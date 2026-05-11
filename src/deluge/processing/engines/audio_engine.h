@@ -48,6 +48,7 @@ class VoiceSample;
 class TimeStretcher;
 class SampleLowLevelReader;
 class String;
+class WaveTable;
 class SideChain;
 class VoiceVector;
 class Freeverb;
@@ -166,8 +167,13 @@ struct PreviewVolume {
 	static PreviewVolume neutral();
 };
 
-void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySound, PreviewVolume const& volume);
+void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySound, PreviewVolume const& volume,
+                   bool asWavetable = false);
 void stopAnyPreviewing();
+
+/// Returns the WaveTable currently being previewed in ping-pong mode, plus the current shaped slice position
+/// in [0, numCycles - 1]. nullptr if not in wavetable-preview mode.
+WaveTable* getPreviewWavetableState(float* slicePos);
 
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);

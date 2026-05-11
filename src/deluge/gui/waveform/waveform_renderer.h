@@ -27,6 +27,7 @@ class Cluster;
 class Sample;
 class MultisampleRange;
 class SampleRecorder;
+class WaveTable;
 namespace deluge::gui {
 
 struct WaveformRenderData;
@@ -57,6 +58,9 @@ public:
 	                       SampleRecorder* recorder, RGB rgb, bool reversed, int32_t xStart, int32_t xEnd);
 	void renderOneCol(Sample* sample, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth],
 	                  WaveformRenderData* data, bool reversed = false, std::optional<RGB> rgb = std::nullopt);
+	void renderOneCol(int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth], WaveformRenderData* data,
+	                  int32_t valueCentrePoint, int32_t valueSpan, bool reversed = false,
+	                  std::optional<RGB> rgb = std::nullopt);
 	void renderOneColForCollapseAnimation(int32_t xDisplay, int32_t xDisplayOutput, int32_t maxPeakFromZero,
 	                                      int32_t progress, RGB thisImage[][kDisplayWidth + kSideBarWidth],
 	                                      WaveformRenderData* data, std::optional<RGB> rgb, bool reversed,
@@ -99,6 +103,11 @@ public:
 	/// Must be called before deleting Samples without checking their reasons, as
 	/// AudioFileManager::deleteAnyTempRecordedSamplesFromMemory() does.
 	void releaseAllLoads();
+
+	/// Renders one cycle of a wavetable to the LED grid, blending between adjacent cycles per the fractional part
+	/// of `slicePos`. Used by the wavetable browser preview to animate the current swept slice in lock-step with
+	/// the audio. Returns true if drawn, false if the wavetable can't be drawn (e.g. no bands).
+	bool renderWaveTableSlice(WaveTable* waveTable, float slicePos, RGB thisImage[][kDisplayWidth + kSideBarWidth]);
 
 	int8_t collapseAnimationToWhichRow;
 
