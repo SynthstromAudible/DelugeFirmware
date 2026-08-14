@@ -2572,6 +2572,9 @@ void SoundEditor::appendCurrentZoneDescription(std::string& out, int32_t sourceI
 	out += zoneText;
 }
 
+bool SoundEditor::inNoteRangePicker() {
+	return getCurrentMenuItem() == &menu_item::multiRangeMenu;
+}
 } // namespace deluge::gui
 
 /*
