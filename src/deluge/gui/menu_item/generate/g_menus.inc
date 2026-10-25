@@ -61,12 +61,6 @@ std::array<MenuItem*, 2> child5 = {
 HorizontalMenu recorderMenu{STRING_FOR_SAMPLE_RECORDER, child5};
 osc::Type osc0TypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 0};
 FileSelector deluge::gui::menu_item::file0SelectorMenu{STRING_FOR_FILE_BROWSER, 0};
-sample::Transpose source0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_OSC_TRANSPOSE_MENU_TITLE, params::LOCAL_OSC_A_PITCH_ADJUST, 0};
-osc::source::WaveIndex source0WaveIndexMenu{STRING_FOR_WAVE_INDEX, STRING_FOR_OSC_WAVE_IND_MENU_TITLE, params::LOCAL_OSC_A_WAVE_INDEX, 0};
-osc::PulseWidth osc0PulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDTH_MENU_TITLE, params::LOCAL_OSC_A_PHASE_WIDTH, 0};
-osc::source::Feedback source0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_CARRIER_FEED_MENU_TITLE, params::LOCAL_CARRIER_0_FEEDBACK, 0};
-osc::RetriggerPhase osc0PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_OSC_R_PHASE_MENU_TITLE, 0, false};
-sample::Reverse sample0ReverseMenu{STRING_FOR_REVERSE, STRING_FOR_SAMP_REVERSE_MENU_TITLE, 0};
 sample::RoundRobinMode sample0RoundRobinModeMenu{STRING_FOR_MODE, 0};
 sample::RoundRobinFileItem sample0RRFile1{STRING_FOR_FILE, 0, 0};
 sample::VariantStart sample0RRStart1{STRING_FOR_START_POINT, 0, 0};
@@ -128,6 +122,12 @@ std::array<MenuItem*, 5> child10 = {
     &sample0RoundRobinSlot4Menu,
 };
 sample::RoundRobinSubmenu sample0RoundRobinMenu{STRING_FOR_VARIANTS, child10, 0};
+sample::Transpose source0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_OSC_TRANSPOSE_MENU_TITLE, params::LOCAL_OSC_A_PITCH_ADJUST, 0};
+osc::source::WaveIndex source0WaveIndexMenu{STRING_FOR_WAVE_INDEX, STRING_FOR_OSC_WAVE_IND_MENU_TITLE, params::LOCAL_OSC_A_WAVE_INDEX, 0};
+osc::PulseWidth osc0PulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDTH_MENU_TITLE, params::LOCAL_OSC_A_PHASE_WIDTH, 0};
+osc::source::Feedback source0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_CARRIER_FEED_MENU_TITLE, params::LOCAL_CARRIER_0_FEEDBACK, 0};
+osc::RetriggerPhase osc0PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_OSC_R_PHASE_MENU_TITLE, 0, false};
+sample::Reverse sample0ReverseMenu{STRING_FOR_REVERSE, STRING_FOR_SAMP_REVERSE_MENU_TITLE, 0};
 sample::Repeat sample0RepeatMenu{STRING_FOR_REPEAT_MODE, STRING_FOR_SAMP_REPEAT_MENU_TITLE, 0};
 sample::LoopCrossfade sample0LoopCrossfadeMenu{STRING_FOR_LOOP_CROSSFADE, STRING_FOR_SAMP_LOOP_XFADE_MENU_TITLE, 0};
 sample::TimeStretch sample0TimeStretchMenu{STRING_FOR_SPEED, STRING_FOR_SAMP_SPEED_MENU_TITLE, 0};
@@ -138,13 +138,13 @@ sample::End sample0EndMenu{STRING_FOR_END_POINT, 0};
 std::array<MenuItem*, 16> child11 = {
     &osc0TypeMenu,
     &deluge::gui::menu_item::file0SelectorMenu,
+    &sample0RoundRobinMenu,
     &source0TransposeMenu,
     &source0WaveIndexMenu,
     &osc0PulseWidthMenu,
     &source0FeedbackMenu,
     &osc0PhaseMenu,
     &sample0ReverseMenu,
-    &sample0RoundRobinMenu,
     &sample0RepeatMenu,
     &sample0LoopCrossfadeMenu,
     &sample0TimeStretchMenu,
@@ -156,12 +156,6 @@ std::array<MenuItem*, 16> child11 = {
 submenu::ActualSource source0Menu{STRING_FOR_OSCILLATOR_1, child11, 0};
 osc::Type osc1TypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 1};
 FileSelector deluge::gui::menu_item::file1SelectorMenu{STRING_FOR_FILE_BROWSER, 1};
-sample::Transpose source1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_OSC_TRANSPOSE_MENU_TITLE, params::LOCAL_OSC_A_PITCH_ADJUST, 1};
-osc::source::WaveIndex source1WaveIndexMenu{STRING_FOR_WAVE_INDEX, STRING_FOR_OSC_WAVE_IND_MENU_TITLE, params::LOCAL_OSC_A_WAVE_INDEX, 1};
-osc::PulseWidth osc1PulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDTH_MENU_TITLE, params::LOCAL_OSC_A_PHASE_WIDTH, 1};
-osc::source::Feedback source1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_CARRIER_FEED_MENU_TITLE, params::LOCAL_CARRIER_0_FEEDBACK, 1};
-osc::RetriggerPhase osc1PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_OSC_R_PHASE_MENU_TITLE, 1, false};
-sample::Reverse sample1ReverseMenu{STRING_FOR_REVERSE, STRING_FOR_SAMP_REVERSE_MENU_TITLE, 1};
 sample::RoundRobinMode sample1RoundRobinModeMenu{STRING_FOR_MODE, 1};
 sample::RoundRobinFileItem sample1RRFile1{STRING_FOR_FILE, 1, 0};
 sample::VariantStart sample1RRStart1{STRING_FOR_START_POINT, 1, 0};
@@ -223,6 +217,12 @@ std::array<MenuItem*, 5> child16 = {
     &sample1RoundRobinSlot4Menu,
 };
 sample::RoundRobinSubmenu sample1RoundRobinMenu{STRING_FOR_VARIANTS, child16, 1};
+sample::Transpose source1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_OSC_TRANSPOSE_MENU_TITLE, params::LOCAL_OSC_A_PITCH_ADJUST, 1};
+osc::source::WaveIndex source1WaveIndexMenu{STRING_FOR_WAVE_INDEX, STRING_FOR_OSC_WAVE_IND_MENU_TITLE, params::LOCAL_OSC_A_WAVE_INDEX, 1};
+osc::PulseWidth osc1PulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDTH_MENU_TITLE, params::LOCAL_OSC_A_PHASE_WIDTH, 1};
+osc::source::Feedback source1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_CARRIER_FEED_MENU_TITLE, params::LOCAL_CARRIER_0_FEEDBACK, 1};
+osc::RetriggerPhase osc1PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_OSC_R_PHASE_MENU_TITLE, 1, false};
+sample::Reverse sample1ReverseMenu{STRING_FOR_REVERSE, STRING_FOR_SAMP_REVERSE_MENU_TITLE, 1};
 sample::Repeat sample1RepeatMenu{STRING_FOR_REPEAT_MODE, STRING_FOR_SAMP_REPEAT_MENU_TITLE, 1};
 sample::LoopCrossfade sample1LoopCrossfadeMenu{STRING_FOR_LOOP_CROSSFADE, STRING_FOR_SAMP_LOOP_XFADE_MENU_TITLE, 1};
 sample::TimeStretch sample1TimeStretchMenu{STRING_FOR_SPEED, STRING_FOR_SAMP_SPEED_MENU_TITLE, 1};
@@ -233,13 +233,13 @@ sample::End sample1EndMenu{STRING_FOR_END_POINT, 1};
 std::array<MenuItem*, 16> child17 = {
     &osc1TypeMenu,
     &deluge::gui::menu_item::file1SelectorMenu,
+    &sample1RoundRobinMenu,
     &source1TransposeMenu,
     &source1WaveIndexMenu,
     &osc1PulseWidthMenu,
     &source1FeedbackMenu,
     &osc1PhaseMenu,
     &sample1ReverseMenu,
-    &sample1RoundRobinMenu,
     &sample1RepeatMenu,
     &sample1LoopCrossfadeMenu,
     &sample1TimeStretchMenu,
