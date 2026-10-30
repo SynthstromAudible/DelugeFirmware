@@ -333,6 +333,9 @@ public:
 
 	virtual const char* getName() { return nullptr; }
 
+	// Transient CC64 controller state; intentionally not an automatable parameter.
+	bool sustainPedalDown{false};
+
 private:
 	uint32_t getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::params::Global param);
 	void recalculateFineTuner();

@@ -83,6 +83,7 @@ public:
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
 	bool previouslyIgnoredNoteOff;
+	bool sustainDeferredNoteOff{false}; // Key released while the pedal was down
 
 	uint32_t orderSounded;
 

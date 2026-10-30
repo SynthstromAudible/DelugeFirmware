@@ -86,7 +86,37 @@ Error SoundInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip
 }
 
 void SoundInstrument::cutAllSound() {
+	sustainPedalDown = false;
 	Sound::killAllVoices();
+}
+
+// The input MIDI handler is already called by MelodicInstrument only for matching channels.
+// Do not write an AutoParam here: CC64 only changes the runtime pedal state.
+void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
+                                                     ModelStackWithTimelineCounter* modelStack) {
+	if (cc != 64) {
+		return;
+	}
+
+	const bool down = value >= 64;
+	if (sustainPedalDown == down) {
+		return;
+	}
+	sustainPedalDown = down;
+	if (down || !modelStack || !modelStack->song) {
+		return;
+	}
+
+	ParamManager* paramManager = getParamManager(modelStack->song);
+	if (!paramManager) {
+		return;
+	}
+	auto* soundStack = modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager)->addSoundFlags();
+	for (const auto& voice : voices()) {
+		if (voice->sustainDeferredNoteOff) {
+			voice->noteOff(soundStack); // Normal envelope release, not a forced voice kill
+		}
+	}
 }
 
 void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
