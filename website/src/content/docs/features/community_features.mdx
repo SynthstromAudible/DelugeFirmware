@@ -1252,8 +1252,8 @@ For a detailed description of this feature, please refer to the feature document
   - It plays like `LOOP`, but turns around at each loop boundary instead of jumping back to the loop start, so it plays
     back and forth between the loop points. With no loop points set, it bounces between the start and end points.
   - It works with `REVERSE`: a reversed sample plays its first pass backwards, then forwards, and so on.
-  - While time-stretching (pitch and speed unlinked with a transpose applied, or a `SPEED` other than 0), it loops like
-    `LOOP` instead.
+  - It needs pitch and speed linked (`PITCH/SPEED`) and `SPEED` at 0. With them unlinked, the Deluge time-stretches any
+    note that isn't at the sample's own pitch (other keys, unison detune, vibrato), and it then loops like `LOOP`.
   - A ping-pong sample doesn't use the playback cache, so a transposed one uses a bit more CPU than in `LOOP` mode.
   - With `LOOP XFADE` on, each turnaround is crossfaded: the pass heading back starts from the loop boundary alongside
     the one arriving at it.
