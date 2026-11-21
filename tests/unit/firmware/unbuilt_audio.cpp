@@ -122,7 +122,6 @@ SoundDrum* sampleForPreview;
 int32_t cpuDireness = 0;
 uint32_t timeThereWasLastSomeReverb = 0x8FFFFFFF;
 uint32_t nextVoiceState = 1;
-bool bypassCulling = false;
 bool renderInStereo = true;
 bool audioRoutineLocked = false;
 uint32_t audioSampleTimer = 0;

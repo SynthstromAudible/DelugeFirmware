@@ -1,56 +1,120 @@
-# Parameter ownership tests
+# Parameter unit tests
 
-`ParameterTests` tests the production `ParamManager`, concrete parameter
-collections, `AutoParam`, parameter vectors, containers, and sorter, built with
-the rest of the firmware above its hardware (`../firmware/README.md`). It also
-runs the existing lazy-vector tests using the same source as `SmallPointerTests`.
-No manager or collection lifecycle algorithm is copied into the tests.
+These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
+32 parameter tests, in the binaries described below.
 
-`StringTests` copies the firmware's `String` on the tests' allocator, which checks each
-block it's asked the size of is one it gave out.
+They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
-The manager tests cover:
+## At a glance
 
-- One shared main allocation, correct concrete-type alignment, and non-overlapping collections.
-- Destruction of populated collections, including automation nodes and patch destination tables.
-- Setup replacement, MIDI setup, and preservation of separately allocated expression parameters.
-- Independent cloning, shallow-copy repair with `beenCloned`, and cloning without automation.
-- Ownership transfer, existing destination collections, both expression-transfer policies, and self-transfer.
-- Failures allocating the main block or expression block, preserving existing ownership and cleaning up partial work.
+| File | Binary | Test groups | Covers |
+| --- | --- | --- | --- |
+| `param_manager_tests.cpp` | `ParameterTests` | `ParamManagerTests` | Allocation, cloning, ownership transfer and destruction of a manager's collections |
+| `string_tests.cpp` | `ParameterTests` | `StringTests` | The firmware's `String`, whose copies share their memory |
+| `patch_cable_read_tests.cpp` | `ParameterTests` | `PatchCableReadTests` | Reading a sound's patch cables, and noting those it drops for the load to show |
+| `dropped_cable_read_tests.cpp` | `ParameterTests` | `DroppedCableReadTests` | Dropping the patch cables a full sound can't hold without reading them |
+| `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
-The patch cable reader tests (`patch_cable_read_tests.cpp`) read a sound's cables through the firmware's own JSON
-reader, as a song or preset gives them:
+## How the tests guard against regressions
 
-- `CablesPastTheLimitAreNotedForTheLoadToShow`: a file with more cables than a sound holds loads those that fit, and
-  notes what it dropped for the load to show once it's finished, rather than showing it as it's read, which a loading
-  animation after the read would hide.
-- `CablesWithinTheLimitNoteNothingDropped`: a file within the limit loads every cable and notes nothing dropped.
+- **The firmware itself.** `ParameterTests` is built on everything the firmware runs above its hardware
+  (`../firmware`), as `InstrumentTests` is: the parameter code, the instruments, clips, song, playback, action logger
+  and UI. Only what's below the hardware stands in (`../firmware/unbuilt.h`). No parameter, manager or collection
+  algorithm is copied into the tests, so a test can't pass against a copy that has drifted from the firmware.
+- **Every allocation can fail.** The host allocator can fail a chosen allocation (`failAllocationAfter()`). Tests
+  which loop over every allocation point check that an operation which runs out of memory either completes or
+  changes nothing, and reports the failure.
+- **No leaks, no double frees.** The allocator tracks live blocks, and rejects interior and duplicate frees. The
+  runner checks after **every** test that it left no firmware allocation behind (`../firmware/leak_checks.h`).
+- **No silent services.** Below the hardware, a question is answered as with nothing connected, and anything else
+  fails the test which reaches it, naming the function (`../firmware/unbuilt.h`).
 
-The firmware's own allocator isn't built: `mocks/memory.cpp` stands in for it.
-It tracks live blocks and frees, rejects interior/duplicate frees, and supports
-allocation-failure injection. A CppUTest plugin checks after **every** test,
-including the shared lazy-vector tests, that the firmware holds no more
-allocations than when the test began (`../firmware/leak_checks.h`): its global
-objects keep allocations of their own. A call reaching the hardware below the
-firmware fails the test instead of silently succeeding.
+## Test categories
 
-The allocator deliberately declines in-place growth and shrinking; these tests
-do not validate firmware allocator size classes, voice stealing, or playback/UI
-behavior. They also do not provide comprehensive AutoParam value/serialization coverage.
+Each category gives the behaviour its tests protect, what a failure means, and the kinds of bug they guard against.
+The tables list every test in the category, with the comment explaining it or, where its name says it all, its name.
 
-The dropped cable tests (`dropped_cable_read_tests.cpp`) read a sound's cables past the limit through the firmware's
-own JSON reader:
+### Manager ownership
 
-- `ACablePastTheLimitIsDroppedUnread`: a cable read once every slot is used is dropped without reading its
-  automation, so reading it costs no memory, however long its automation.
-- `ADepthCableWithoutRoomIsDroppedUnread`: a cable controlling a route's depth without a slot for itself and the
-  route is dropped the same way, and the route still loads.
+**Intent.** A `ParamManager` owns its collections in one shared allocation, with expression parameters allocated
+separately. These tests check setup, cloning, ownership transfer ("stealing") and destruction.
+
+**Detects.** Collections which overlap or are misaligned in the shared block; leaks or double frees of collections,
+automation nodes and patch destination tables; a clone sharing nodes with its source; a shallow copy not repaired by
+`beenCloned()`; expression parameters lost or duplicated by a transfer; and a failed allocation leaving the manager
+half set up.
+
+**Guards against.** Crashes and memory corruption when clips are duplicated, deleted or have their instrument
+changed, and leaks under memory pressure.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `PatchedSetupUsesOneAlignedAllocation` | ParamManagerTests | Patched setup uses one aligned allocation. |
+| `DestructionReleasesAllCollectionsAndSharedBlock` | ParamManagerTests | Destruction releases all collections and shared block. |
+| `RepeatedSetupPreservesExpressionAndReleasesOldCollections` | ParamManagerTests | Repeated setup preserves expression and releases old collections. |
+| `RemovingMainCollectionsRetainsExpression` | ParamManagerTests | Removing main collections retains expression. |
+| `CloneOwnsIndependentCollectionsAndAutomation` | ParamManagerTests | Clone owns independent collections and automation. |
+| `CloneAllocatesOneMainBlockAndSeparateExpressionBlock` | ParamManagerTests | Clone allocates one main block and separate expression block. |
+| `CloneReplacesDestinationMainCollectionsButRetainsExpression` | ParamManagerTests | Clone replaces destination main collections but retains expression. |
+| `StealReleasesDestinationAndKeepsBothExpressionsByDefault` | ParamManagerTests | Steal releases destination and keeps both expressions by default. |
+| `StealTransfersExpressionWhenDestinationHasNone` | ParamManagerTests | Steal transfers expression when destination has none. |
+| `StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne` | ParamManagerTests | Steal discards source expression when destination already has one. |
+| `SelfStealDoesNothing` | ParamManagerTests | Self steal does nothing. |
+| `SetupFailurePreservesExistingCollections` | ParamManagerTests | Setup failure preserves existing collections. |
+| `ExpressionAllocationFailureLeavesMainCollectionsIntact` | ParamManagerTests | Expression allocation failure leaves main collections intact. |
+| `CloneAllocationFailuresPreserveSourceAndDestination` | ParamManagerTests | Clone allocation failures preserve source and destination. |
+| `BeenClonedRepairsShallowCopyWithoutFreeingOriginal` | ParamManagerTests | Been cloned repairs shallow copy without freeing original. |
+| `FailedBeenClonedClearsBorrowedPointers` | ParamManagerTests | Failed been cloned clears borrowed pointers. |
+| `MIDISetupReplacesPatchedBlockAndPreservesExpression` | ParamManagerTests | MIDI setup replaces patched block and preserves expression. |
+| `EmptyAndExpressionOnlyManagersCanBeCloned` | ParamManagerTests | Empty and expression only managers can be cloned. |
+| `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
+| `ProductionSorterKeepsRecordsTogether` | ParamManagerTests | The collection source links QuickSorter. Exercise its host pointer arithmetic with records so the test also checks that sorting preserves payloads. |
+
+### Patch cable reading
+
+**Intent.** A sound's file can hold more patch cables than a sound does. The reader loads those that fit, drops the
+rest without reading them, and notes what it dropped for the load to show once it's finished.
+
+**Detects.** A warning shown as the cables are read, which a loading animation after the read hides; a dropped
+cable's automation read into memory before it's thrown away.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `CablesPastTheLimitAreNotedForTheLoadToShow` | PatchCableReadTests | A sound whose file has more cables than a sound holds loads those that fit. What it drops is noted for the load to show once it's finished, not shown as it's read: a loading animation after the read would hide it. |
+| `CablesWithinTheLimitNoteNothingDropped` | PatchCableReadTests | A file within the limit loads every cable, and shows and notes nothing dropped. |
+| `ACablePastTheLimitIsDroppedUnread` | DroppedCableReadTests | A cable read once every slot is used is dropped without reading its automation: reading the file costs no memory for it, however long its automation. |
+| `ADepthCableWithoutRoomIsDroppedUnread` | DroppedCableReadTests | A cable controlling a route's depth needs a slot as well as the route's: without both, it's dropped without reading its automation, and the route still loads. |
+
+### Strings
+
+**Intent.** A string set from another shares its memory, counting the strings which share it. Before sharing, it
+checks the memory is a block the allocator gave out.
+
+**Detects.** The check asking about an address other than the block's start, such as the string's text, four bytes
+into its block, where the firmware's allocator would read the string's count as the block's size.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `ACopySharesTheOriginalsMemory` | StringTests | A copy shares the original's memory, counted, and leaves it to the original once it's gone. |
+
+## Test infrastructure
+
+### Built on the firmware
+
+- The tests link the firmware above its hardware and the stand-ins for what's below it (see
+  `../firmware/README.md`). The firmware's own allocator isn't built: `mocks/memory.cpp` stands in for it,
+  failing a chosen allocation on request, declining in-place growth and shrinking, so containers always take their
+  copying paths, and rejecting interior and duplicate frees.
+
+### What isn't covered
+
+- Firmware allocator size classes, voice stealing, and playback or UI behaviour.
 
 ## Running
 
-The firmware's sources need 32-bit pointers, so the tests are built only where the tests build 32-bit: on Linux, as
-in CI (`tests/CMakeLists.txt` adds `-m32` there). On macOS, build them in a Linux machine or container with the
-multilib toolchain.
+`ParameterTests` is built on the firmware, whose sources need 32-bit pointers, so only where the tests build
+32-bit: on Linux, as in CI (`tests/CMakeLists.txt` adds `-m32` there). On macOS, build it in a Linux machine or
+container with the multilib toolchain.
 
 ```sh
 cmake -S tests -B build/tests -G Ninja

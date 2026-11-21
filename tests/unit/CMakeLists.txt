@@ -80,7 +80,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
         # For integer formatting tests
-        ../../src/deluge/util/cfunctions.c
+        ../../src/deluge/util/format_integer.c
         # For FFT magnitude tests
         ../../src/deluge/util/fast_pythag.cpp
         # For note parameter lock tests
