@@ -44,7 +44,7 @@ public:
 	// As recordUnautomatedParamChange(), for an edit of the clip value alone, which leaves any curve as it is.
 	void recordClipValueChange(ModelStackWithAutoParam const* modelStack);
 	void recordSwingChange(int8_t swingBefore, int8_t swingAfter);
-	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
+	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter, const int64_t* scalarBefore = nullptr);
 	Action* recordPerformanceViewPress(FXColumnPress fxPressBefore[kDisplayWidth],
 	                                   FXColumnPress fxPressAfter[kDisplayWidth], int32_t xDisplay);
 	void closeAction(ActionType actionType);
