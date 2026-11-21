@@ -121,6 +121,9 @@ int32_t MIDIInstrument::getOutputMasterChannel() {
 bool Song::isOutputActiveInArrangement(Output* /*unused*/) {
 	unexpectedService();
 }
+void Song::updateBPMFromAutomation(bool /*unused*/) {
+	unexpectedService();
+}
 // Only used by the zero-initialized static MidiEngine adapter.
 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 LearnedMIDI::LearnedMIDI() = default;
