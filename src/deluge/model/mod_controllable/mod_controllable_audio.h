@@ -51,11 +51,15 @@ public:
 	ModControllableAudio();
 	virtual ~ModControllableAudio();
 	virtual void cloneFrom(ModControllableAudio* other);
-	// Copies the other's baselines.
+	// Copies the other's baselines, and whether they may be late.
 	void clonePresetsFrom(ModControllableAudio const& other);
-	void bindPresetValues(ParamManager* manager) override;
+	bool bindPresetValues(ParamManager* manager) override;
+	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
+	void presetValuesEstablished() override { presets_late_ = false; }
 	bool isBoundToPresetValues(ParamManager* manager) override;
 	int32_t* reuseZeroPresetPatchCable(Song* song, uint32_t id);
+	// A preset saved the route with this polarity, which a reset recreating it gives it.
+	void notePresetPatchCablePolarity(uint32_t id, Polarity polarity);
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
 	[[nodiscard]] const PatchCablePresetValues& getPresetPatchCableValues() const;
 	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
@@ -73,6 +77,7 @@ private:
 		bool hasPatchCables = false;
 	};
 	PresetValues* presets_ = nullptr;
+	bool presets_late_ = false;
 	PresetValues* ensurePresets();
 	void freePresets();
 	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
