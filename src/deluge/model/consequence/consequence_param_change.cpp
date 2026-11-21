@@ -41,7 +41,7 @@ Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSo
 	// we swap our stored state with that of the param in question - like, actually swap the pointer to the
 	// ParamNodeVector, so it's real efficient!
 
-	if (paramsBelongToNoteRow && !refreshNoteRowPointers()) {
+	if (paramsBelongToNoteRow && !refreshNoteRowPointers(modelStack)) {
 		return Error::NONE; // The NoteRow is gone, and these params with it
 	}
 
@@ -53,7 +53,7 @@ Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSo
 // NoteRows are stored by value in the Clip's NoteRowVector, which moves them when rows are added or removed, so the
 // NoteRow, ParamManager and summary pointers copied when this was recorded can be stale by now. The ParamCollection
 // itself is allocated separately and doesn't move, so find the NoteRow whose ParamManager holds it now.
-bool ConsequenceParamChange::refreshNoteRowPointers() {
+bool ConsequenceParamChange::refreshNoteRowPointers(ModelStackWithParamId& modelStack) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack.getTimelineCounter());
 	for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
 		NoteRow* noteRow = clip->noteRows.getElement(i);

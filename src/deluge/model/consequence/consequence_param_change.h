@@ -32,9 +32,11 @@ public:
 		ModelStackWithParamId modelStack; // TODO: yikes, is this safe? What about NoteRow pointers etc?
 	};
 	AutoParamState state;
+	// NoteRows are stored by value and move when rows are added or removed. Point a copied stack whose
+	// collection belongs to a NoteRow at that row again; false if the row is gone, with its parameters.
+	static bool refreshNoteRowPointers(ModelStackWithParamId& modelStack);
 
 private:
 	// True if the param lives in the ParamManager of modelStack's NoteRow (kit row params, note expression)
 	bool paramsBelongToNoteRow;
-	bool refreshNoteRowPointers();
 };

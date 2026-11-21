@@ -61,7 +61,7 @@ void copyModelStack(void* /*unused*/, void const* /*unused*/, int32_t /*unused*/
 bool isUIModeActive(uint32_t /*unused*/) {
 	unexpectedService();
 }
-Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/) {
+Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/, ActionOrigin /*unused*/) {
 	unexpectedService();
 }
 bool PlaybackHandler::isCurrentlyRecording() {
