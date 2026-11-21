@@ -134,6 +134,3 @@ extern "C" void freezeWithError(char const* errmsg) {
 	std::fputc('\n', stderr);
 	std::abort();
 }
-// Matches the production extern array declaration.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
-alignas(CACHE_LINE_SIZE) char miscStringBuffer[kFilenameBufferSize];

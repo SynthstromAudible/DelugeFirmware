@@ -17,6 +17,8 @@ add_executable(ParameterTests
   ../../../src/deluge/util/d_stringbuf.cpp
   ../../../src/deluge/util/algorithm/quick_sorter.cpp
   ../../../src/deluge/modulation/automation/auto_param.cpp
+  ../../../src/deluge/modulation/automation/auto_param_value.cpp
+  ../../../src/deluge/modulation/automation/auto_param_storage.cpp
   ../../../src/deluge/modulation/params/param_node_vector.cpp
   ../../../src/deluge/util/container/array/resizeable_array.cpp
   ../../../src/deluge/util/container/array/ordered_resizeable_array.cpp
