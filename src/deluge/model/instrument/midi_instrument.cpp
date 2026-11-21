@@ -681,7 +681,7 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 					return Error::INSUFFICIENT_RAM;
 				}
 
-				Error error = midiParam->param.readFromFile(reader, readAutomationUpToPos);
+				Error error = midiParam->readFromFile(reader, readAutomationUpToPos);
 				if (error != Error::NONE) {
 					return error;
 				}
@@ -822,8 +822,8 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 		}
 	}
 	else {
-		((ExpressionParamSet*)modelStackWithAutoParam->paramCollection)
-		    ->params[modelStackWithAutoParam->paramId]
+		((static_cast<ExpressionParamSet*>(modelStackWithAutoParam->paramCollection))
+		     ->params[modelStackWithAutoParam->paramId])
 		    .setCurrentValueBasicForSetup(0);
 	}
 

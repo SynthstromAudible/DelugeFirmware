@@ -47,7 +47,7 @@ void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo)
 		MIDIParam* midiParam = params.getElement(i);
 
 		if (action) {
-			midiParam->param.deleteAutomationBasicForSetup();
+			midiParam->clearAutomation();
 		}
 		midiParam->~MIDIParam();
 	}
@@ -62,11 +62,12 @@ void MIDIParamCollection::tickTicks(int32_t numTicks, ModelStackWithParamCollect
 		MIDIParam* midiParam = params.getElement(i);
 		AutoParam* param = &midiParam->param;
 
-		bool use_float_interpolation = shouldInterpolateWithFloat(modelStack->addParamId(midiParam->cc));
+		bool use_float_interpolation =
+		    shouldInterpolateWithFloat(modelStack->addParamId(static_cast<int32_t>(midiParam->cc)));
 		if (param->hasInterpolationIncrement(use_float_interpolation)) {
 			int32_t oldValue = param->getCurrentValue();
-			bool shouldNotify = param->tickTicks(numTicks, use_float_interpolation);
-			if (shouldNotify) { // Should always actually be true...
+			bool should_notify = param->tickTicks(numTicks, use_float_interpolation);
+			if (should_notify) { // Should always actually be true...
 				ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
 				notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 			}
@@ -260,9 +261,9 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 
 			int32_t oldValue = param->getCurrentValue();
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
-			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
+			bool should_send = midiParam->grabValueFromPos(pos, modelStackWithAutoParam->getLoopLength());
 
-			if (shouldSend) {
+			if (should_send) {
 				notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 			}
 		}
@@ -315,7 +316,8 @@ void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* 
 
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);
-		midiParam->param.notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(midiParam->cc)));
+		midiParam->param.notifyPingpongOccurred(
+		    shouldInterpolateWithFloat(modelStack->addParamId(static_cast<int32_t>(midiParam->cc))));
 	}
 }
 

@@ -22,6 +22,9 @@
 class MIDIParam {
 public:
 	MIDIParam();
+	bool grabValueFromPos(uint32_t pos, int32_t loopLength) { return param.grabValueFromPos(pos, loopLength); }
+	void clearAutomation() { param.deleteAutomationBasicForSetup(); }
+	Error readFromFile(Deserializer& reader, int32_t limit) { return param.readFromFile(reader, limit); }
 
 	uint8_t cc;
 	AutoParam param;

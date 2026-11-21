@@ -476,7 +476,7 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 		if (patchCables[c].destinationParamDescriptor.isNull()) {
 			memcpy(&patchCables[c], &patchCables[numPatchCables - 1], sizeof(PatchCable));
 			// The moved cable's automation now belongs to slot c - don't let the old slot free it too
-			patchCables[numPatchCables - 1].param.nodes.init();
+			patchCables[numPatchCables - 1].param.forgetNodes();
 			break;
 		}
 	}
@@ -583,8 +583,8 @@ void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollectio
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStackWithAutoParam));
-	if (shouldNotify) { // Should always actually be true...
+	bool should_notify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStackWithAutoParam));
+	if (should_notify) { // Should always actually be true...
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
 
@@ -626,8 +626,8 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	int32_t oldValue = param->getCurrentValue();
 	int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
-	if (shouldNotify) {
+	bool should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
+	if (should_notify) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
 
@@ -741,8 +741,9 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 		AutoParam* param = &patchCables[c].param;
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
-		int32_t ticksTilNextEventThisCable = param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
-		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisCable);
+		int32_t ticks_til_next_event_this_cable =
+		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
+		ticksTilNextEvent = std::min(ticksTilNextEvent, ticks_til_next_event_this_cable);
 
 		if (param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
 			flagCable(modelStack->summary->whichParamsAreInterpolating, c);
@@ -1088,13 +1089,10 @@ void PatchCableSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* 
 			int32_t c = getPatchCableIndex(s, destinationParamDescriptor);
 			if (c != 255) {
 
-				// Clone the ModelStack, since we only need the smaller amount of data that makes up a
-				// ModelStackWithParamCollection, and our call we make below could overwrite further-down fields of the
-				// ModelStack. Although I think in this case it actually doesn't - but best to be safe.
-				char localModelStackMemory[MODEL_STACK_MAX_SIZE];
-				copyModelStack(localModelStackMemory, modelStack, sizeof(ModelStackWithParamCollection));
-
-				deletePatchCable((ModelStackWithParamCollection*)localModelStackMemory, c);
+				// Patching may write further fields, such as the param ID, onto the stack it's given while reordering
+				// cables. Work on a local copy so the caller's stack stays intact.
+				auto local_stack = *modelStack;
+				deletePatchCable(&local_stack, c);
 				haveRedoneSetup = true;
 			}
 		}

@@ -3221,7 +3221,7 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		                           arrangerView.getMaxLength());
 	}
 
-	tempoParam->autoParam->setValuePossiblyForRegion(intTempo, tempoParam, pos, length);
+	tempoParam->autoParam->setLiveValuePossiblyForRegion(intTempo, tempoParam, pos, length);
 	setBPMInner(tempoBPM, shouldLogAction);
 }
 
@@ -4866,7 +4866,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated()) {
-				unpatchedParams->params[p].currentValue = unautomatedParamValues[p];
+				unpatchedParams->params[p].setCurrentValueBasicForSetup(unautomatedParamValues[p]);
 			}
 		}
 	}

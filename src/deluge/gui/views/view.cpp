@@ -932,7 +932,8 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 	int32_t new_value = modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
 	// Perform the actual change
-	modelStackWithParam->autoParam->setValuePossiblyForRegion(new_value, modelStackWithParam, modPos, modLength);
+	modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
+	    new_value, modelStackWithParam, static_cast<int32_t>(modPos), static_cast<int32_t>(modLength));
 
 	if (activeModControllableModelStack.timelineCounterIsSet()) {
 		bool noteTailsAllowedAfter =
