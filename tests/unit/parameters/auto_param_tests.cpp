@@ -6,7 +6,7 @@
 #include "modulation/automation/auto_param_data.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/patch_cable_preset_values.h"
-#include "modulation/patch/patch_cable.h"
+#include "playback/tempo.h"
 #include "storage/preset_save_values.h"
 #include <array>
 
@@ -810,6 +810,23 @@ TEST(AutoParamTests, CloningPreservesUnclampedScalar) {
 	cloned.deleteAutomationBasicForSetup();
 }
 
+// Tempo automation which goes to zero or below gives the clock a minimum tempo (deluge::tempo::clockValue()) rather
+// than stopping it, while the curve keeps its offsets, so raising the clip value again restores the tempo the curve
+// had.
+TEST(AutoParamTests, TempoClockClampsNegativeCurveWithoutDestroyingOffsets) {
+	clip.setValue(10000);
+	CHECK(param.setNodeAtPos(0, 10000, false) >= 0);
+	CHECK(param.setNodeAtPos(16, 8000, true) >= 0);
+	clip.setValue(1000);
+	CHECK_EQUAL(1000, deluge::tempo::clockValue(param.getValueAtPos(0, 32)));
+	CHECK_EQUAL(1, deluge::tempo::clockValue(param.getValueAtPos(16, 32)));
+	CHECK_EQUAL(1, deluge::tempo::clockValue(0));
+	CHECK_EQUAL(1, deluge::tempo::clockValue(INT32_MIN));
+	clip.setValue(10000);
+	CHECK_EQUAL(8000, deluge::tempo::clockValue(param.getValueAtPos(16, 32)));
+	CHECK_EQUAL(-2000, param.editNodes().getElement(1)->offset);
+}
+
 // Saving a preset makes the saved value the new baseline, and each clip bound to it is first rebased
 // (ClipParamValue::preserveBeforePresetChange()) so its clip value, curve and any value past the range stay as they
 // were, while values bound to other baselines are untouched. A clip then set to the baseline is at the saved value.
@@ -837,6 +854,27 @@ TEST(AutoParamTests, SavingPresetRebasesClipsWithoutChangingScalarOrCurve) {
 	clip.setValue(preset);
 	CHECK_EQUAL(145, param.getClipValue());
 	CHECK_EQUAL(165, param.getCurrentValue());
+}
+
+// A tempo undo record (deluge::tempo::Change) restores the clip value and timer period together, coalesced encoder
+// turns replacing only the state after, and undo and redo leave the tempo curve's offsets alone, so the automated tempo
+// follows the restored value.
+TEST(AutoParamTests, TempoUndoAndRedoRestoreCoalescedScalarAndClockWithoutChangingCurve) {
+	clip.setValue(12000);
+	CHECK(param.setNodeAtPos(0, 15000, false) >= 0);
+	CHECK(param.grabValueFromPos(0, 32));
+	deluge::tempo::Change change(735, 730, clip.getUnclampedValue(), 12100);
+	clip.setValue(12100);
+	change.updateAfter(725, 12200);
+	clip.setValue(12200);
+	CHECK_EQUAL(15200, param.getCurrentValue());
+	CHECK_EQUAL(735, change.restore(false, clip));
+	CHECK_EQUAL(12000, clip.getValue());
+	CHECK_EQUAL(15000, param.getCurrentValue());
+	CHECK_EQUAL(725, change.restore(true, clip));
+	CHECK_EQUAL(12200, clip.getValue());
+	CHECK_EQUAL(15200, param.getCurrentValue());
+	CHECK_EQUAL(3000, param.editNodes().getElement(0)->offset);
 }
 
 // With a read limit of zero, as when automation isn't to be read, the layered string gives only the clip value and the
@@ -1004,4 +1042,24 @@ TEST(AutoParamTests, LayeredStringStopsAtOffsetsBeyondNodeStorage) {
 	CHECK(param.readLayeredFromFile(reader, 32) == Error::NONE);
 	CHECK_EQUAL(125, param.getClipValue());
 	CHECK_FALSE(param.isAutomated());
+}
+
+// Setting a loaded song's effective tempo from its saved timer (Song::setBPM() without recording) moves only the
+// automation's current offset, leaving the baseline, clip value and nodes as saved; deleting the automation then
+// returns to the saved clip value.
+TEST(AutoParamTests, ReconcilingLoadedTempoDoesNotShiftSavedScalarOrNodes) {
+	preset = 12000;
+	clip.setValue(12000);
+	CHECK(param.setNodeAtPos(0, 15000, false) >= 0);
+	CHECK(param.grabValueFromPos(0, 96));
+	// Song::setBPM(..., false) reaches this production operation through setCurrentValueWithNoReversionOrRecording.
+	// Reconcile the effective BPM from the saved timer, rather than editing its clip scalar.
+	param.setCurrentValueBasicForSetup(14000);
+	CHECK_EQUAL(12000, preset);
+	CHECK_EQUAL(12000, clip.getValue());
+	CHECK_EQUAL(14000, param.getCurrentValue());
+	CHECK_EQUAL(2000, param.getAutomationOffset());
+	CHECK_EQUAL(3000, param.editNodes().getElement(0)->offset);
+	param.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(12000, param.getCurrentValue());
 }

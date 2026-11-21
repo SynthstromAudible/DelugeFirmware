@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-169 parameter tests, in the binaries described below.
+172 parameter tests, in the binaries described below.
 
 They cover how a parameter's value is built from its layers (an output's baseline, a clip's offset from it, and
 automation relative to the clip value), how those layers are stored, edited, saved, loaded and rendered, and
@@ -377,6 +377,22 @@ from a value automation moved during the save; a song save changing a baseline.
 | `PresetSaveRetainsSerializedValueWhileAutomationAdvances` | AutoParamTests | Preset save retains serialized value while automation advances. |
 | `SavingSongDoesNotCaptureOrChangePresetBaseline` | AutoParamTests | Saving song does not capture or change preset baseline. |
 | `PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue` | AutoParamTests | Preset save snapshot indexes multiple parameters and keeps last written value. |
+
+### Song tempo
+
+**Intent.** Tempo automation holds absolute tempos, and the clock can be set exactly by tap tempo. These tests check
+the clock's limits, tempo undo and loading.
+
+**Detects.** A negative tempo reaching the clock; undo or redo of coalesced tempo edits restoring the wrong value or
+clock; reconciling a loaded tempo moving the saved value or nodes.
+
+**Guards against.** The song playing at the wrong tempo after an undo or a load.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `TempoClockClampsNegativeCurveWithoutDestroyingOffsets` | AutoParamTests | Tempo clock clamps negative curve without destroying offsets. |
+| `TempoUndoAndRedoRestoreCoalescedScalarAndClockWithoutChangingCurve` | AutoParamTests | Tempo undo and redo restore coalesced scalar and clock without changing curve. |
+| `ReconcilingLoadedTempoDoesNotShiftSavedScalarOrNodes` | AutoParamTests | Reconciling loaded tempo does not shift saved scalar or nodes. |
 
 ### Converting old files
 

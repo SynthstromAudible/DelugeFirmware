@@ -59,6 +59,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "playback/tempo.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -68,6 +69,8 @@
 #include "storage/storage_manager.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <array>
+#include <cmath>
 #include <cstring>
 #include <hid/buttons.h>
 #include <new>
@@ -318,6 +321,7 @@ PLACE_SDRAM_TEXT void Song::setupDefault() {
 	key.modeNotes = presetScaleNotes[whichScale];
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
+	globalEffectable.bindPresetValues(&paramManager);
 }
 
 void Song::deleteAllOutputs(Output** prevPointer) {
@@ -1315,12 +1319,13 @@ weAreInArrangementEditorOrInClipInstance:
 
 	globalEffectable.writeTagsToFile(writer, NULL, false);
 
-	int32_t* valuesForOverride = paramsInAutomationMode ? unautomatedParamValues : NULL;
+	// Save the evaluated value and the separate song scalar metadata.
+	int32_t* values_for_override = nullptr;
 
 	writer.writeOpeningTagBeginning("songParams");
-	GlobalEffectableForClip::writeParamAttributesToFile(writer, &paramManager, true, valuesForOverride);
+	GlobalEffectableForClip::writeParamAttributesToFile(writer, &paramManager, true, values_for_override);
 	writer.writeOpeningTagEnd();
-	GlobalEffectableForClip::writeParamTagsToFile(writer, &paramManager, true, valuesForOverride);
+	GlobalEffectableForClip::writeParamTagsToFile(writer, &paramManager, true, values_for_override);
 	writer.writeClosingTag("songParams");
 
 	writer.writeArrayStart("instruments");
@@ -2144,6 +2149,11 @@ loadOutput:
 				reader.exitTag();
 			}
 
+			else if ((strcmp(tagName, "presetPatchedParams") == 0) || (strcmp(tagName, "presetUnpatchedParams") == 0)
+			         || (strcmp(tagName, "presetPatchCables") == 0)) {
+				// Song baselines always come from this load, never historical metadata.
+				reader.exitTag(tagName);
+			}
 			else {
 				Error result =
 				    globalEffectable.readTagFromFile(reader, tagName, &paramManager, 2147483647, nullptr, this);
@@ -2390,6 +2400,9 @@ skipInstance:
 
 	AudioEngine::routineWithClusterLoading();
 
+	// Capture after file migration and tempo reconciliation. Relative automation
+	// remains bound to the song scalar; loading establishes a fresh zero offset.
+	globalEffectable.bindPresetValues(&paramManager);
 	return Error::NONE;
 }
 
@@ -3216,13 +3229,21 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		                           arrangerView.getMaxLength());
 	}
 
+	int64_t scalar_before = tempoParam->autoParam->getUnclampedClipValue();
+	uint64_t ticks_before = timePerTimerTickBig;
+	// Song loading and initialization reconcile the live tempo without editing the saved scalar.
+	// Otherwise a held arranger pad writes automation over its region, and user edits set the
+	// scalar, or override or record absolute tempo automation, and request undo logging.
 	if (length == 0 && !shouldLogAction) {
 		tempoParam->autoParam->setCurrentValueWithNoReversionOrRecording(tempoParam, intTempo);
 	}
 	else {
 		tempoParam->paramCollection->setValueFromControl(intTempo, tempoParam, pos, length);
 	}
-	setBPMInner(tempoBPM, shouldLogAction);
+	setBPMInner(tempoBPM, false);
+	if (shouldLogAction) {
+		actionLogger.recordTempoChange(ticks_before, timePerTimerTickBig, &scalar_before);
+	}
 }
 
 void Song::clearTempoAutomation() {
@@ -3237,6 +3258,8 @@ void Song::clearTempoAutomation() {
 }
 
 void Song::setBPMInner(float tempoBPM, bool shouldLogAction) {
+	// Keep the clock period positive, whatever tempo a damaged file holds.
+	tempoBPM = std::max(tempoBPM, 0.01f);
 	if (insideWorldTickMagnitude > 0) {
 		tempoBPM *= ((uint32_t)1 << (insideWorldTickMagnitude));
 	}
@@ -4853,23 +4876,26 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
 
-	// If going automated...
-	if (newState) {
-
-		// Back up the unautomated values
-		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			unautomatedParamValues[p] = unpatchedParams->params[p].getCurrentValue();
+	// Song scalars live independently of automation. Leaving arrangement
+	// playback reveals the current song value, including edits made during
+	// playback, rather than restoring a stale snapshot.
+	if (!newState) {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		auto* stack = setupModelStackWithSongAsTimelineCounter(memory.data());
+		for (int32_t p = 0; p < unpatchedParams->getNumParams(); ++p) {
+			auto* param = getModelStackWithParam(stack, p);
+			int32_t previous = param->autoParam->getCurrentValue();
+			bool automated = param->autoParam->isAutomated();
+			param->autoParam->clearAutomationOffset();
+			unpatchedParams->notifyParamModifiedInSomeWay(param, previous, false, automated, automated);
 		}
-	}
-
-	// Or if going un-automated
-	else {
-
-		// Restore the unautomated values, where automation is present
-		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			if (unpatchedParams->params[p].isAutomated()) {
-				unpatchedParams->params[p].setCurrentValueBasicForSetup(unautomatedParamValues[p]);
-			}
+		// Keep an exact clock, e.g. tapped or taken from an audio clip, which already plays the song tempo.
+		int32_t tempo = deluge::tempo::clockValue(paramManager.getUnpatchedValueForRender(params::UNPATCHED_TEMPO));
+		if (tempo == clockTempo()) {
+			intBPM = tempo;
+		}
+		else {
+			updateBPMFromAutomation(true);
 		}
 	}
 
@@ -6171,12 +6197,60 @@ ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThi
 	return modelStackWithParam;
 }
 
-void Song::updateBPMFromAutomation() {
-	// There seems to be a param manager bug where it occasionally reports unautomated params as 0 so just ignore
-	// that
-	int32_t current_tempo = currentSong->paramManager.getUnpatchedValueForRender(params::UNPATCHED_TEMPO);
-	if (current_tempo != 0 && current_tempo != intBPM) {
-		setBPMInner((float)current_tempo / 100, false);
+namespace {
+int64_t tempoScalar(Song& song) {
+	return song.paramManager.getUnpatchedParamSet()->getClipValueStorage(params::UNPATCHED_TEMPO)->getUnclampedValue();
+}
+
+} // namespace
+
+int32_t Song::clockTempo() {
+	return deluge::tempo::clockValue(static_cast<int32_t>(std::lround(calculateBPM() * 100)));
+}
+
+void Song::followClockWithTempoScalar() {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = setupModelStackWithSongAsTimelineCounter(memory.data());
+	auto* tempo_param = getModelStackWithParam(stack, params::UNPATCHED_TEMPO);
+	int32_t tempo = clockTempo();
+	// Tempo automation holds absolute tempos, so the clock leaves it, and the tempo used without it, alone.
+	if (!tempo_param->autoParam->isAutomated()) {
+		paramManager.getUnpatchedParamSet()->getClipValueStorage(params::UNPATCHED_TEMPO)->setValue(tempo);
+	}
+	clockTempoSetDirectly();
+}
+
+// After the clock was set other than by automation playback. Unautomated tempo already plays the clock's tempo.
+// Automated tempo leaves the clock until the automation's value next changes, rather than at the next tick.
+void Song::clockTempoSetDirectly() {
+	bool automated = paramManager.getUnpatchedParamSet()->params[params::UNPATCHED_TEMPO].isAutomated();
+	intBPM = automated ? deluge::tempo::clockValue(paramManager.getUnpatchedValueForRender(params::UNPATCHED_TEMPO))
+	                   : clockTempo();
+}
+
+int64_t Song::setClockTempo(uint64_t newTimeBig) {
+	int64_t scalar_before = tempoScalar(*this);
+	setTimePerTimerTick(newTimeBig, false);
+	followClockWithTempoScalar();
+	return scalar_before;
+}
+
+int64_t Song::setClockTempoFromNumSamples(double newTempoSamples) {
+	int64_t scalar_before = tempoScalar(*this);
+	setTempoFromNumSamples(newTempoSamples, false);
+	followClockWithTempoScalar();
+	return scalar_before;
+}
+
+void Song::restoreClockTempo(uint64_t timePerTimerTick) {
+	setTimePerTimerTick(timePerTimerTick, false);
+	clockTempoSetDirectly();
+}
+
+void Song::updateBPMFromAutomation(bool force) {
+	int32_t current_tempo = deluge::tempo::clockValue(paramManager.getUnpatchedValueForRender(params::UNPATCHED_TEMPO));
+	if (force || current_tempo != intBPM) {
+		setBPMInner(static_cast<float>(current_tempo) / 100, false);
 		intBPM = current_tempo;
 	}
 }
