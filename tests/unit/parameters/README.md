@@ -328,7 +328,7 @@ or quotes, a literal or a number such as `1.5`; route IDs which aren't canonical
 | `ANestedJsonNamedParameterValueIsSkippedWhole` | ParameterIOTests | A table keyed by name, as a song's baselines are, skips a nested value whole too, keeping the fields after it. |
 | `AJsonParameterValueOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A value of another type than a table holds, e.g. a later format's string or a boolean, or one of an ID the table doesn't hold, is skipped whole, keeping the parameters and fields after it. A number with a fraction or exponent reads as its integer digits. |
 | `ASongsJsonBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's baselines which aren't integers are skipped whole, keeping the baselines and fields after them. |
-| `ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's route strengths which aren't integers are skipped whole and give the route no baseline, keeping the routes and fields after them. |
+| `ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's route strengths and polarities which aren't of the type they're written as are skipped whole and give the route no baseline, keeping the routes and fields after them. |
 | `ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's layered parameter which isn't a string is skipped whole, rather than read on to the next quote, into the parameters after it. |
 | `XmlParameterTablesUseTheSameReaderAndPreserveSiblings` | ParameterIOTests | XML parameter tables use the same reader and preserve siblings. |
 

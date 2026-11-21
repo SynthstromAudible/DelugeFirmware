@@ -421,14 +421,20 @@ PLACE_SDRAM_TEXT Error captureSavedManager(Output* output, Song* song, ModContro
 			if (!value.has_value()) {
 				continue;
 			}
+			std::optional<Polarity> polarity = saved.findPolarity(collection, id);
 			Error error = pass == SavePass::APPLY
-			                  ? output->rebasePresetParameter(song, owner, kind, id, *value, manager,
-			                                                  saved.findPolarity(collection, id))
+			                  ? output->rebasePresetParameter(song, owner, kind, id, *value, manager, polarity)
 			                  : output->preparePresetParameter(song, owner, kind, id, *value);
 			if (error != Error::NONE) {
 				return error;
 			}
+			if (pass == SavePass::APPLY && kind == Kind::PATCH_CABLE && polarity.has_value()) {
+				static_cast<ModControllableAudio*>(owner)->notePresetPatchCablePolarity(id, *polarity);
+			}
 		}
+	}
+	if (pass == SavePass::APPLY) {
+		owner->presetValuesEstablished();
 	}
 	return Error::NONE;
 }

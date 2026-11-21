@@ -26,7 +26,10 @@ public:
 	ConsequenceTempoChange(uint64_t before, uint64_t after);
 	ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter, int64_t scalarBefore,
 	                       int64_t scalarAfter);
-	Error revert(TimeType time, ModelStack* modelStack) override;
+	// Restores the tempo and its clock once the rest of the action, e.g. the tempo's curve, has reverted, so the clock
+	// and the tempo it caches follow the restored automation.
+	Error revert(TimeType /*time*/, ModelStack* /*modelStack*/) override { return Error::NONE; }
+	void actionReverted(TimeType time, ModelStack* modelStack) override;
 
 	deluge::tempo::Change change;
 };

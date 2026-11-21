@@ -4,6 +4,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/params/patch_cable_preset_values.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/parameter_value_io.h"
@@ -222,9 +223,9 @@ TEST(ParameterIOTests, ASongsJsonBaselineOfAnotherTypeIsSkippedWhole) {
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
 }
 
-// A song's route strengths which aren't the integers they're written as, e.g. a later format's strings, are skipped
-// whole and give the route no baseline, keeping the routes and fields after them
-// (ModControllableAudio::readPresetValuesTag()).
+// A song's route strengths and polarities which aren't of the type they're written as, e.g. a later format's string
+// strength or numeric polarity, are skipped whole and give the route no baseline, keeping the routes and fields after
+// them (ModControllableAudio::readPresetValuesTag()).
 TEST(ParameterIOTests, ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole) {
 	auto key = [](PatchSource source, int32_t param) {
 		return std::string(params::paramNameForFile(params::Kind::UNPATCHED_SOUND, param)) + "."
@@ -234,17 +235,22 @@ TEST(ParameterIOTests, ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole) {
 	const std::string kept = key(PatchSource::LFO_GLOBAL_2, params::LOCAL_LPF_FREQ);
 	ParamDescriptor route;
 	route.setToHaveParamAndSource(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_2);
-	std::string json = R"({"presetPatchCables":{")" + skipped + R"(":"strong",")" + kept + R"(":1000},"next":17})";
+	std::string json = R"({"presetPatchCables":{")" + skipped + R"(":"strong",")" + kept
+	                   + R"(":1000},"presetPatchCablePolarities":{")" + skipped + R"(":5,")" + kept + R"(":")"
+	                   + std::string(polarityToString(Polarity::UNIPOLAR)) + R"("},"next":17})";
 	SoundDrum sound;
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
 	CHECK(reader.match('{'));
-	char const* tag = reader.readNextTagOrAttributeName();
-	CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
+	for (int32_t field = 0; field < 2; ++field) {
+		char const* tag = reader.readNextTagOrAttributeName();
+		CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
+	}
 	const PatchCablePresetValues& routes = sound.getPresetPatchCableValues();
 	CHECK_EQUAL(1, routes.count);
 	CHECK_EQUAL(route.data, routes.entries.at(0).id);
 	CHECK_EQUAL(1000, routes.entries.at(0).value);
+	CHECK(routes.polarity(route.data) == Polarity::UNIPOLAR);
 	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
 }

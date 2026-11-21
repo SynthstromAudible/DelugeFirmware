@@ -88,7 +88,7 @@ public:
 	void recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData);
 	// Records the clip value alone of a parameter whose clip value alone is about to change, unless the action already
 	// restores it. False without the memory.
-	bool recordClipValueChange(ModelStackWithAutoParam const* modelStack);
+	bool recordClipValueChange(ModelStackWithAutoParam const* modelStack, bool silentForInactiveMidiClips = false);
 	Error recordNoteArrayChangeIfNotAlreadySnapshotted(InstrumentClip* clip, int32_t noteRowId, NoteVector* noteVector,
 	                                                   bool stealData, bool moveToFrontIfAlreadySnapshotted = false);
 	Error recordNoteArrayChangeDefinitely(InstrumentClip* clip, int32_t noteRowId, NoteVector* noteVector,

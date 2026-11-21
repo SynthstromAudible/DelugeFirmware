@@ -2401,8 +2401,11 @@ skipInstance:
 	AudioEngine::routineWithClusterLoading();
 
 	// Capture after file migration and tempo reconciliation. Relative automation
-	// remains bound to the song scalar; loading establishes a fresh zero offset.
-	globalEffectable.bindPresetValues(&paramManager);
+	// remains bound to the song scalar; loading establishes a fresh zero offset. Without memory to hold the
+	// baselines, fail the load: capturing them later would take whatever the song's values were then.
+	if (!globalEffectable.bindPresetValues(&paramManager)) {
+		return Error::INSUFFICIENT_RAM;
+	}
 	return Error::NONE;
 }
 
@@ -4877,8 +4880,8 @@ void Song::setParamsInAutomationMode(bool newState) {
 	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
 
 	// Song scalars live independently of automation. Leaving arrangement
-	// playback reveals the current song value, including edits made during
-	// playback, rather than restoring a stale snapshot.
+	// playback reveals the current song value, including edits or a reset made
+	// during playback, rather than restoring a stale snapshot.
 	if (!newState) {
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 		auto* stack = setupModelStackWithSongAsTimelineCounter(memory.data());
