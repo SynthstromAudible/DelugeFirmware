@@ -31,17 +31,7 @@ ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* mo
 	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
 	paramsBelongToNoteRow = (noteRow != nullptr && modelStack->paramManager == &noteRow->paramManager);
 
-	state.value = modelStack->autoParam->currentValue;
-
-	// Either steal the data...
-	if (stealData) {
-		state.nodes.swapStateWith(&modelStack->autoParam->nodes);
-	}
-
-	// Or clone it...
-	else {
-		state.nodes.cloneFrom(&modelStack->autoParam->nodes);
-	}
+	modelStack->autoParam->captureState(state, stealData);
 }
 
 Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSong) {

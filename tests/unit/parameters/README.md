@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-31 parameter tests, in the binaries described below.
+32 parameter tests, in the binaries described below.
 
 They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
@@ -98,6 +98,16 @@ AutoParam operations.
 | `ReadsCurrentValueAndNodes` | AutoParamTests | Reads current value and nodes. |
 | `ReadsLegacyScalar` | AutoParamTests | Reads legacy scalar. |
 
+### Access boundaries
+
+**Intent.** AutoParam's node vector and playback state change only through its own operations.
+
+**Detects.** A live parameter edited through its data view rather than its own interface.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection` | AutoParamTests | Editing interface updates the live parameter with read only inspection. |
+
 ### Host adapters
 
 - Host adapters replace memory allocation and external playback and UI services.
@@ -110,6 +120,8 @@ AutoParam operations.
 - AutoParam privately owns the AutoParamData implementation. Standalone data fixtures prepare interpolation and
   undo inputs without mutable access to a live AutoParam's storage. There's no test-only friend, alternate
   implementation or access-check script.
+- C++ compile-time assertions check that the internal value and curve helpers, mutable-base conversion and mutable
+  node storage are inaccessible to ordinary callers.
 
 ### What isn't covered
 

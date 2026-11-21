@@ -38,6 +38,13 @@ void checkPatchedLayout(ParamManager& manager) {
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.setNodeAtPos(0, value, false) >= 0);
 }
+// Set a live parameter's initial value, as firmware setup does.
+void setupValue(AutoParam& param, int32_t value) {
+	param.setCurrentValueBasicForSetup(value);
+}
+int32_t firstNodeValue(AutoParam const& param) {
+	return param.nodeAt(0)->value;
+}
 // Give every concrete collection owned data. The real destructors must release
 // these allocations; clearing the manager's pointers alone cannot pass the test.
 void populateCollections(ParamManager& manager) {
@@ -60,8 +67,8 @@ TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	CHECK_EQUAL(1, allocationAttempts());
 	CHECK_EQUAL(1, liveAllocations());
 	checkPatchedLayout(manager);
-	manager.getUnpatchedParamSet()->params[0].setCurrentValueBasicForSetup(123);
-	manager.getPatchedParamSet()->params[0].setCurrentValueBasicForSetup(456);
+	setupValue(manager.getUnpatchedParamSet()->params[0], 123);
+	setupValue(manager.getPatchedParamSet()->params[0], 456);
 	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->getValue(0));
 	CHECK_EQUAL(456, manager.getPatchedParamSet()->getValue(0));
 	CHECK_EQUAL(0, manager.getPatchCableSet()->numPatchCables);
@@ -91,7 +98,7 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	populateCollections(manager);
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
-	expression->params[0].setCurrentValueBasicForSetup(77);
+	setupValue(expression->params[0], 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
 	CHECK_EQUAL(2, liveAllocations());
@@ -115,7 +122,7 @@ TEST(ParamManagerTests, RemovingMainCollectionsRetainsExpression) {
 	manager.destructAndForgetMainParamCollections();
 	CHECK(!manager.containsAnyMainParamCollections());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(44, expression->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(44, firstNodeValue(expression->params[0]));
 	manager.destructAndForgetParamCollections();
 	CHECK_EQUAL(0, liveAllocations());
 	// Destruction after explicit cleanup must be harmless.
@@ -134,15 +141,15 @@ TEST(ParamManagerTests, CloneOwnsIndependentCollectionsAndAutomation) {
 		checkPatchedLayout(clone);
 		CHECK(clone.getUnpatchedParamSet() != source.getUnpatchedParamSet());
 		CHECK(clone.getExpressionParamSet() != source.getExpressionParamSet());
-		CHECK_EQUAL(11, clone.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
-		CHECK_EQUAL(22, clone.getPatchedParamSet()->params[0].nodes.getFirst()->value);
-		CHECK_EQUAL(33, clone.getPatchCableSet()->patchCables[0].param.nodes.getFirst()->value);
-		CHECK_EQUAL(44, clone.getExpressionParamSet()->params[0].nodes.getFirst()->value);
-		clone.getPatchedParamSet()->params[0].nodes.getFirst()->value = 99;
-		CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+		CHECK_EQUAL(11, firstNodeValue(clone.getUnpatchedParamSet()->params[0]));
+		CHECK_EQUAL(22, firstNodeValue(clone.getPatchedParamSet()->params[0]));
+		CHECK_EQUAL(33, firstNodeValue(clone.getPatchCableSet()->patchCables[0].param));
+		CHECK_EQUAL(44, firstNodeValue(clone.getExpressionParamSet()->params[0]));
+		addNode(clone.getPatchedParamSet()->params[0], 99);
+		CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
 	}
 	CHECK_EQUAL(original_live, liveAllocations());
-	CHECK_EQUAL(11, source.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(11, firstNodeValue(source.getUnpatchedParamSet()->params[0]));
 }
 
 TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
@@ -160,7 +167,7 @@ TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
 TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpression) {
 	ParamManager source;
 	CHECK(source.setupUnpatched() == Error::NONE);
-	source.getUnpatchedParamSet()->params[0].setCurrentValueBasicForSetup(55);
+	setupValue(source.getUnpatchedParamSet()->params[0], 55);
 	CHECK(source.ensureExpressionParamSetExists());
 	ParamManager destination;
 	CHECK(destination.setupWithPatching() == Error::NONE);
@@ -196,9 +203,9 @@ TEST(ParamManagerTests, StealReleasesDestinationAndKeepsBothExpressionsByDefault
 	POINTERS_EQUAL(source_expression, source.getExpressionParamSet());
 	POINTERS_EQUAL(destination_expression, destination.getExpressionParamSet());
 	CHECK(!source.containsAnyMainParamCollections());
-	CHECK_EQUAL(33, destination.getPatchCableSet()->patchCables[0].param.nodes.getFirst()->value);
+	CHECK_EQUAL(33, firstNodeValue(destination.getPatchCableSet()->patchCables[0].param));
 	source.destructAndForgetParamCollections();
-	CHECK_EQUAL(11, destination.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(11, firstNodeValue(destination.getUnpatchedParamSet()->params[0]));
 }
 
 TEST(ParamManagerTests, StealTransfersExpressionWhenDestinationHasNone) {
@@ -293,10 +300,10 @@ TEST(ParamManagerTests, BeenClonedRepairsShallowCopyWithoutFreeingOriginal) {
 		CHECK(clone.beenCloned() == Error::NONE);
 		CHECK(clone.getUnpatchedParamSet() != source.getUnpatchedParamSet());
 		CHECK(clone.getExpressionParamSet() != source.getExpressionParamSet());
-		CHECK_EQUAL(22, clone.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+		CHECK_EQUAL(22, firstNodeValue(clone.getPatchedParamSet()->params[0]));
 	}
 	CHECK_EQUAL(live, liveAllocations());
-	CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
 }
 
 TEST(ParamManagerTests, FailedBeenClonedClearsBorrowedPointers) {
@@ -344,21 +351,21 @@ TEST(ParamManagerTests, EmptyAndExpressionOnlyManagersCanBeCloned) {
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	CHECK(!destination.containsAnyMainParamCollections());
 	CHECK(destination.getExpressionParamSet() != source.getExpressionParamSet());
-	CHECK_EQUAL(66, destination.getExpressionParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(66, firstNodeValue(destination.getExpressionParamSet()->params[0]));
 }
 
 TEST(ParamManagerTests, CloneWithoutAutomationKeepsValuesButDoesNotShareNodes) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
 	populateCollections(source);
-	source.getPatchedParamSet()->params[0].setCurrentValueBasicForSetup(99);
+	setupValue(source.getPatchedParamSet()->params[0], 99);
 	ParamManager destination;
 	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
 	CHECK_EQUAL(99, destination.getPatchedParamSet()->getValue(0));
 	CHECK(!destination.getUnpatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchCableSet()->patchCables[0].param.isAutomated());
-	CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
 }
 
 // The collection source links QuickSorter. Exercise its host pointer arithmetic
