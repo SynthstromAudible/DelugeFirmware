@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-27 parameter tests, in the binaries described below.
+31 parameter tests, in the binaries described below.
 
 They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
@@ -10,12 +10,14 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
 | File | Binary | Test groups | Covers |
 | --- | --- | --- | --- |
 | `param_manager_tests.cpp` | `ParameterTests` | `ParamManagerTests` | Allocation, cloning, ownership transfer and destruction of a manager's collections |
+| `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests` | Automation curves, their storage, undo, evaluation and file strings |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
 
 - **Production code only.** `ParameterTests` compiles the production `ParamManager`, the concrete parameter
   collections, `AutoParam`,
+  its value and storage sources (`auto_param_value.cpp`, `auto_param_storage.cpp`),
   the parameter vectors,
   the containers and the sorter, and runs them with the same CppUTest `TEST_GROUP` / `TEST` fixtures and assertions
   as the existing unit tests. No parameter, manager or collection algorithm is copied into the tests, so a test
@@ -69,6 +71,33 @@ changed, and leaks under memory pressure.
 | `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
 | `ProductionSorterKeepsRecordsTogether` | ParamManagerTests | The collection source links QuickSorter. Exercise its host pointer arithmetic with records so the test also checks that sorting preserves payloads. |
 
+### Automation curves
+
+**Intent.** Automation nodes, their interpolation, and reading and writing them, through the production
+AutoParam operations.
+
+**Detects.** Interpolation between nodes picking the wrong value, and nodes read or written wrongly.
+
+**Guards against.** Automation that plays differently after an edit, a copy or a reload.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `InterpolatesNodes` | AutoParamTests | Interpolates nodes. |
+
+### File strings
+
+**Intent.** Reading and writing a parameter's value and nodes as file attributes.
+
+**Detects.** Values or nodes that don't survive being written and read back.
+
+**Guards against.** Songs that load differently from how they were saved.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `WritesCurrentValueAndNodes` | AutoParamTests | Writes current value and nodes. |
+| `ReadsCurrentValueAndNodes` | AutoParamTests | Reads current value and nodes. |
+| `ReadsLegacyScalar` | AutoParamTests | Reads legacy scalar. |
+
 ### Host adapters
 
 - Host adapters replace memory allocation and external playback and UI services.
@@ -78,6 +107,9 @@ changed, and leaks under memory pressure.
   test target. This is storage for an external dependency, not a replacement for the container logic.
 - Unrelated firmware entry points are discarded by the linker, while virtual collection methods remain linked. The
   mocks supply their external dependencies.
+- AutoParam privately owns the AutoParamData implementation. Standalone data fixtures prepare interpolation and
+  undo inputs without mutable access to a live AutoParam's storage. There's no test-only friend, alternate
+  implementation or access-check script.
 
 ### What isn't covered
 

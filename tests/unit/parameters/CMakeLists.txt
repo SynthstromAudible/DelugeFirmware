@@ -1,6 +1,7 @@
 add_executable(ParameterTests
   RunAllTests.cpp
   param_manager_tests.cpp
+  auto_param_tests.cpp
   ../../32bit_unit_tests/container/lazy_param_node_vector.cpp
   mocks/memory.cpp
   mocks/firmware.cpp
