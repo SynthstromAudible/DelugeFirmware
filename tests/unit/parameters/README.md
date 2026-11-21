@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-32 parameter tests, in the binaries described below.
+36 parameter tests, in the binaries described below.
 
 They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
@@ -13,6 +13,7 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
 | `string_tests.cpp` | `ParameterTests` | `StringTests` | The firmware's `String`, whose copies share their memory |
 | `patch_cable_read_tests.cpp` | `ParameterTests` | `PatchCableReadTests` | Reading a sound's patch cables, and noting those it drops for the load to show |
 | `dropped_cable_read_tests.cpp` | `ParameterTests` | `DroppedCableReadTests` | Dropping the patch cables a full sound can't hold without reading them |
+| `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests` | Automation curves, their storage, undo, evaluation and file strings |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
@@ -70,6 +71,33 @@ changed, and leaks under memory pressure.
 | `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
 | `ProductionSorterKeepsRecordsTogether` | ParamManagerTests | The collection source links QuickSorter. Exercise its host pointer arithmetic with records so the test also checks that sorting preserves payloads. |
 
+### Automation curves
+
+**Intent.** Automation nodes, their interpolation, and reading and writing them, through the production
+AutoParam operations.
+
+**Detects.** Interpolation between nodes picking the wrong value, and nodes read or written wrongly.
+
+**Guards against.** Automation that plays differently after an edit, a copy or a reload.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `InterpolatesNodes` | AutoParamTests | Interpolates nodes. |
+
+### File strings
+
+**Intent.** Reading and writing a parameter's value and nodes as file attributes.
+
+**Detects.** Values or nodes that don't survive being written and read back.
+
+**Guards against.** Songs that load differently from how they were saved.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `WritesCurrentValueAndNodes` | AutoParamTests | Writes current value and nodes. |
+| `ReadsCurrentValueAndNodes` | AutoParamTests | Reads current value and nodes. |
+| `ReadsLegacyScalar` | AutoParamTests | Reads legacy scalar. |
+
 ### Patch cable reading
 
 **Intent.** A sound's file can hold more patch cables than a sound does. The reader loads those that fit, drops the
@@ -105,6 +133,9 @@ into its block, where the firmware's allocator would read the string's count as 
   `../firmware/README.md`). The firmware's own allocator isn't built: `mocks/memory.cpp` stands in for it,
   failing a chosen allocation on request, declining in-place growth and shrinking, so containers always take their
   copying paths, and rejecting interior and duplicate frees.
+- AutoParam privately owns the AutoParamData implementation. Standalone data fixtures prepare interpolation and
+  undo inputs without mutable access to a live AutoParam's storage. There's no test-only friend, alternate
+  implementation or access-check script.
 
 ### What isn't covered
 
