@@ -50,10 +50,11 @@ The allocator deliberately declines in-place growth and shrinking; these tests
 do not validate firmware allocator size classes, voice stealing, or playback/UI
 behavior.
 
-`parameter_control_tests.cpp` tests the production layer-selection and
-automation-transition policies used by the firmware callers, covering
-expression/live input, recording/region exceptions, inactive MIDI automation
-removal and tempo-clock refresh selection. Value tests exercise full-width detachment/rebinding
+`parameter_control_tests.cpp` tests the production layer-selection, automation
+transition, and undo-action policies used by the firmware callers. It covers
+expression/live input, linked controls and feedback, recording/region exceptions,
+inactive MIDI automation removal, tempo-clock refresh selection, and linked
+sound-menu undo eligibility. Value tests exercise full-width detachment/rebinding
 and MIDI backup destruction with the real storage classes. AutoParam tests cover
 effective-tempo edits with positive and negative automation offsets.
 
