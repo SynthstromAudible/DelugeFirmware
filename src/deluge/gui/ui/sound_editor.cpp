@@ -2381,31 +2381,34 @@ AudioFileHolder* SoundEditor::getCurrentAudioFileHolder() {
 }
 
 ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
+	// Song-level menus need no clip, and the song may have none selected, e.g. after deleting it, so look one up only
+	// in a clip's view.
+	if (!rootUIIsClipMinderScreen()) {
+		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
+	}
+
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	Instrument* instrument = getCurrentInstrument();
 
 	// Both are null for an audio clip, whose output isn't an Instrument
 	bool isKit = (instrument != nullptr && instrument->type == OutputType::KIT);
 
-	if (!rootUIIsClipMinderScreen()) {
-		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
-	}
-	else if (isKit && clip->affectEntire) {
+	if (isKit && clip->affectEntire) {
 		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(memory);
 
 		return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
 	}
 	else {
 		NoteRow* noteRow = nullptr;
-		int32_t noteRowIndex;
+		int32_t note_row_index = 0;
 		if (isKit) {
 			Drum* selectedDrum = ((Kit*)instrument)->selectedDrum;
 			if (selectedDrum) {
-				noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
+				noteRow = clip->getNoteRowForDrum(selectedDrum, &note_row_index);
 			}
 		}
 
-		return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
+		return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), note_row_index,
 		                                                          noteRow, currentModControllable, currentParamManager);
 	}
 }

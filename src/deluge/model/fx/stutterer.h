@@ -60,7 +60,7 @@ private:
 	uint8_t sync = 7;
 	StutterConfig stutterConfig;
 	int32_t sizeLeftUntilRecordFinished = 0;
-	int32_t valueBeforeStuttering = 0;
+	int64_t clip_value_before_stuttering_ = 0;
 	int32_t lastQuantizedKnobDiff = 0;
 	/// This functions as cookie, allowing different users to know who is currently stuttering, so only those who
 	/// are will send audio here.
