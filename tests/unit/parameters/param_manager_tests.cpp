@@ -38,15 +38,12 @@ void checkPatchedLayout(ParamManager& manager) {
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.automation().setNodeAtPos(0, value, false) >= 0);
 }
-// Firmware sets a live parameter's initial value through the restricted setup role. These tests stand in
-// for that code, so they reach the parameter's own data, as the AutoParam tests do for standalone data.
-void setupValue(AutoParam& param, int32_t value) {
-	// The parameter itself is mutable; data() only exposes it read-only.
-	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
-	const_cast<AutoParamData&>(param.data()).setCurrentValueBasicForSetup(value);
+// A parameter's value is its clip value until it's automated.
+void setupValue(ParamSet* set, int32_t value) {
+	set->getClipValueStorage(0)->setValue(value);
 }
 int32_t firstNodeValue(AutoParam const& param) {
-	return param.nodeAt(0)->value;
+	return param.getNodeValue(param.nodeAt(0));
 }
 // Give every concrete collection owned data. The real destructors must release
 // these allocations; clearing the manager's pointers alone cannot pass the test.
@@ -70,10 +67,10 @@ TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	CHECK_EQUAL(1, allocationAttempts());
 	CHECK_EQUAL(1, liveAllocations());
 	checkPatchedLayout(manager);
-	setupValue(manager.getUnpatchedParamSet()->params[0], 123);
-	setupValue(manager.getPatchedParamSet()->params[0], 456);
-	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->getValue(0));
-	CHECK_EQUAL(456, manager.getPatchedParamSet()->getValue(0));
+	setupValue(manager.getUnpatchedParamSet(), 123);
+	setupValue(manager.getPatchedParamSet(), 456);
+	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(456, manager.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK_EQUAL(0, manager.getPatchCableSet()->numPatchCables);
 }
 
@@ -101,7 +98,7 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	populateCollections(manager);
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
-	setupValue(expression->params[0], 77);
+	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
 	CHECK_EQUAL(2, liveAllocations());
@@ -110,7 +107,7 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	CHECK_EQUAL(2, liveAllocations());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(77, expression->getValue(0));
+	CHECK_EQUAL(77, expression->params[0].getCurrentValue());
 	CHECK_EQUAL(1, manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0]);
 	checkPatchedLayout(manager);
 }
@@ -170,7 +167,7 @@ TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
 TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpression) {
 	ParamManager source;
 	CHECK(source.setupUnpatched() == Error::NONE);
-	setupValue(source.getUnpatchedParamSet()->params[0], 55);
+	setupValue(source.getUnpatchedParamSet(), 55);
 	CHECK(source.ensureExpressionParamSetExists());
 	ParamManager destination;
 	CHECK(destination.setupWithPatching() == Error::NONE);
@@ -179,7 +176,7 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	auto* expression = destination.getExpressionParamSet();
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
-	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->getValue(0));
+	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
 	CHECK_EQUAL(4, liveAllocations());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
@@ -360,11 +357,12 @@ TEST(ParamManagerTests, EmptyAndExpressionOnlyManagersCanBeCloned) {
 TEST(ParamManagerTests, CloneWithoutAutomationKeepsValuesButDoesNotShareNodes) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
+	// Nodes are relative to the clip value, so set it before the curve exists.
+	setupValue(source.getPatchedParamSet(), 99);
 	populateCollections(source);
-	setupValue(source.getPatchedParamSet()->params[0], 99);
 	ParamManager destination;
 	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
-	CHECK_EQUAL(99, destination.getPatchedParamSet()->getValue(0));
+	CHECK_EQUAL(99, destination.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK(!destination.getUnpatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchCableSet()->patchCables[0].param.isAutomated());

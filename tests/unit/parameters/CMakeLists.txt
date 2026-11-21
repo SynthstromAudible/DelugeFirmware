@@ -2,9 +2,19 @@ add_executable(ParameterTests
   RunAllTests.cpp
   param_manager_tests.cpp
   auto_param_tests.cpp
+  parameter_io_tests.cpp
+  parameter_control_tests.cpp
+  parameter_control_value_tests.cpp
   ../../32bit_unit_tests/container/lazy_param_node_vector.cpp
   mocks/memory.cpp
   mocks/firmware.cpp
+  mocks/file_reader.cpp
+  ../../../src/deluge/storage/JsonDeserializer.cpp
+  ../../../src/deluge/storage/Deserializer.cpp
+  ../../../src/deluge/util/format_integer.c
+  ../../../src/deluge/util/d_string.cpp
+  ../../../src/deluge/util/firmware_version.cpp
+  ../../../src/deluge/util/semver.cpp
   ../../../src/deluge/util/container/list/bidirectional_linked_list.cpp
   ../../../src/deluge/util/container/array/ordered_resizeable_array_with_multi_word_key.cpp
   ../../../src/deluge/modulation/params/param_manager.cpp
@@ -22,6 +32,8 @@ add_executable(ParameterTests
   ../../../src/deluge/modulation/automation/auto_param_storage.cpp
   ../../../src/deluge/modulation/params/param_node_vector.cpp
   ../../../src/deluge/modulation/params/param_value.cpp
+  ../../../src/deluge/modulation/params/param_control_value.cpp
+  ../../../src/deluge/modulation/params/param_control_value.cpp
   ../../../src/deluge/util/container/array/resizeable_array.cpp
   ../../../src/deluge/util/container/array/ordered_resizeable_array.cpp
 )
