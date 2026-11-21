@@ -15,6 +15,10 @@ The manager tests cover:
 - Ownership transfer, existing destination collections, both expression-transfer policies, and self-transfer.
 - Failures allocating the main block or expression block, preserving existing ownership and cleaning up partial work.
 
+The AutoParam tests compile the same AutoParam value and storage source files
+(`auto_param_value.cpp`, `auto_param_storage.cpp`) as firmware, with host adapters
+for attribute IO.
+
 Host adapters replace memory allocation and external playback/UI services.
 The allocator tracks live blocks and frees, rejects interior/duplicate frees,
 and supports allocation-failure injection. A CppUTest plugin checks for leaked
@@ -22,15 +26,15 @@ firmware allocations after **every** test, including the shared lazy-vector test
 Unexpected playback/UI calls fail instead of silently succeeding.
 
 The host defines `AudioEngine::bypassCulling` because the real `ResizeableArray`
-writes it under allocation pressure; its firmware definition lives in the audio
-engine, which is not linked into this test target. This is storage for an external
+writes it under allocation pressure; its firmware definition lives in
+`voice_culling.cpp`, beside the audio engine, which is not linked into this test target. This is storage for an external
 dependency, not a replacement for the container logic.
 
 Unrelated firmware entry points are discarded by the linker, while virtual
 collection methods remain linked. The mocks supply their external dependencies.
 The allocator deliberately declines in-place growth and shrinking; these tests
 do not validate firmware allocator size classes, voice stealing, or playback/UI
-behavior. They also do not provide comprehensive AutoParam value/serialization coverage.
+behavior.
 
 ## Running
 
