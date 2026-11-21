@@ -4609,8 +4609,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 		bool doMPEMode = (distanceToNextNode >= distanceToNextNote);
 
-		param->setCurrentValueInResponseToUserInput(
-		    newValueBig, modelStackWithAutoParam, true, livePos, false,
+		param->setValueForLiveInput(
+		    newValueBig, modelStackWithAutoParam, static_cast<int32_t>(livePos), false,
 		    doMPEMode); // Don't allow deletion of nodes in linear run. See comments above that function
 	}
 

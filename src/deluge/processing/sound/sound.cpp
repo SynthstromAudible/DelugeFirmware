@@ -3209,7 +3209,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	auto setRawParam = [&](int32_t p, int32_t value) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(value, modelStackWithParam);
+			modelStackWithParam->autoParam->setValueForLiveInput(value, modelStackWithParam);
 		}
 	};
 	auto setParam = [&](int32_t p, int32_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
@@ -3234,8 +3234,8 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		ModelStackWithAutoParam* modelStackWithParam =
 		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(
-			    getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
+			modelStackWithParam->autoParam->setValueForLiveInput(getParamFromUserValue(params::PATCH_CABLE, userAmount),
+			                                                     modelStackWithParam);
 		}
 	};
 	auto addExpressionCables = [&] {
@@ -3690,7 +3690,7 @@ void Sound::compensateVolumeForResonance(ModelStackWithThreeMainThings* modelSta
 		    && !patchedParams->params[params::LOCAL_LPF_RESONANCE].isAutomated()
 		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() <= 0
 		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() >= -23) {
-			patchedParams->params[params::LOCAL_LPF_RESONANCE].currentValue = -2147483648;
+			patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
 		}
 	}
 }
