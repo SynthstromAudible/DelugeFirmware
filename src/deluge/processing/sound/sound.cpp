@@ -44,6 +44,7 @@
 #include "model/voice/voice_note_locks_inline.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/automation/auto_param_access.h"
 #include "modulation/envelope.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -211,55 +212,60 @@ void Sound::initParams(ParamManager* paramManager) {
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 	unpatchedParams->kind = params::Kind::UNPATCHED_SOUND;
 
-	unpatchedParams->params[params::UNPATCHED_PORTAMENTO].setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_PORTAMENTO]).setCurrentValueBasicForSetup(-2147483648);
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_VOLUME].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_OSC_A_VOLUME].setCurrentValueBasicForSetup(2147483647);
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(2147483647);
-	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::GLOBAL_VOLUME_POST_FX, kDefaultSoundVolumeUserValue));
-	patchedParams->params[params::GLOBAL_VOLUME_POST_REVERB_SEND].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_FOLD].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_HPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_HPF_FREQ].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_HPF_MORPH].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_LPF_MORPH].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_PITCH_ADJUST].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_REVERB_AMOUNT].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::GLOBAL_DELAY_RATE].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_ARP_RATE].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_DELAY_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_CARRIER_0_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_CARRIER_1_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_MODULATOR_0_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_MODULATOR_1_FEEDBACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_OSC_A_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_OSC_B_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_1_ATTACK, 20));
-	patchedParams->params[params::LOCAL_ENV_1_DECAY].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_1_DECAY, 20));
-	patchedParams->params[params::LOCAL_ENV_1_SUSTAIN].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_1_SUSTAIN, 25));
-	patchedParams->params[params::LOCAL_ENV_1_RELEASE].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_1_RELEASE, 20));
-	patchedParams->params[params::LOCAL_LFO_LOCAL_FREQ_1].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_LFO_FREQ_1].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::GLOBAL_LFO_FREQ_1, 30));
-	patchedParams->params[params::LOCAL_LFO_LOCAL_FREQ_2].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_LFO_FREQ_2].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::GLOBAL_LFO_FREQ_2, 30));
-	patchedParams->params[params::LOCAL_PAN].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_NOISE_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::GLOBAL_MOD_FX_DEPTH].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::GLOBAL_MOD_FX_RATE].setCurrentValueBasicForSetup(0);
-	patchedParams->params[params::LOCAL_OSC_A_PITCH_ADJUST].setCurrentValueBasicForSetup(0);       // Don't change
-	patchedParams->params[params::LOCAL_OSC_B_PITCH_ADJUST].setCurrentValueBasicForSetup(0);       // Don't change
-	patchedParams->params[params::LOCAL_MODULATOR_0_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
-	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
+	AutoParamSetup(patchedParams->params[params::LOCAL_VOLUME]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_A_VOLUME]).setCurrentValueBasicForSetup(2147483647);
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_B_VOLUME]).setCurrentValueBasicForSetup(2147483647);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_VOLUME_POST_FX])
+	    .setCurrentValueBasicForSetup(
+	        getParamFromUserValue(params::GLOBAL_VOLUME_POST_FX, kDefaultSoundVolumeUserValue));
+	AutoParamSetup(patchedParams->params[params::GLOBAL_VOLUME_POST_REVERB_SEND]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_FOLD]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_HPF_RESONANCE]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_HPF_FREQ]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_HPF_MORPH]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_LPF_MORPH]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_PITCH_ADJUST]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_REVERB_AMOUNT]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_DELAY_RATE]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_ARP_RATE]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_DELAY_FEEDBACK]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_CARRIER_0_FEEDBACK]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_CARRIER_1_FEEDBACK]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_0_FEEDBACK]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_1_FEEDBACK]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_A_PHASE_WIDTH]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_B_PHASE_WIDTH]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_ENV_1_ATTACK])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_1_ATTACK, 20));
+	AutoParamSetup(patchedParams->params[params::LOCAL_ENV_1_DECAY])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_1_DECAY, 20));
+	AutoParamSetup(patchedParams->params[params::LOCAL_ENV_1_SUSTAIN])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_1_SUSTAIN, 25));
+	AutoParamSetup(patchedParams->params[params::LOCAL_ENV_1_RELEASE])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_1_RELEASE, 20));
+	AutoParamSetup(patchedParams->params[params::LOCAL_LFO_LOCAL_FREQ_1]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_LFO_FREQ_1])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::GLOBAL_LFO_FREQ_1, 30));
+	AutoParamSetup(patchedParams->params[params::LOCAL_LFO_LOCAL_FREQ_2]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_LFO_FREQ_2])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::GLOBAL_LFO_FREQ_2, 30));
+	AutoParamSetup(patchedParams->params[params::LOCAL_PAN]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_NOISE_VOLUME]).setCurrentValueBasicForSetup(-2147483648);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_MOD_FX_DEPTH]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::GLOBAL_MOD_FX_RATE]).setCurrentValueBasicForSetup(0);
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_A_PITCH_ADJUST])
+	    .setCurrentValueBasicForSetup(0); // Don't change
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_B_PITCH_ADJUST])
+	    .setCurrentValueBasicForSetup(0); // Don't change
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_0_PITCH_ADJUST])
+	    .setCurrentValueBasicForSetup(0); // Don't change
+	AutoParamSetup(patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST])
+	    .setCurrentValueBasicForSetup(0); // Don't change
 }
 
 void Sound::setupSampleRowModes() {
@@ -282,7 +288,7 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	for (auto [p, value] : sampleRowParams()) {
-		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+		AutoParamSetup(patchedParams->params[p]).setCurrentValueBasicForSetup(value);
 	}
 
 	// Velocity to volume only: no pressure or Y cables
@@ -301,13 +307,13 @@ void Sound::setupAsNewSynth(ParamManager* paramManager) {
 	sources[1].transpose = -12;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(kNewSynthOscBVolume);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_LPF_FREQ, kNewSynthLpfFreq));
+	AutoParamSetup(patchedParams->params[params::LOCAL_OSC_B_VOLUME]).setCurrentValueBasicForSetup(kNewSynthOscBVolume);
+	AutoParamSetup(patchedParams->params[params::LOCAL_LPF_FREQ])
+	    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_LPF_FREQ, kNewSynthLpfFreq));
 
 	// Everything else is the ADSR template: its envelopes and expression cables, plus velocity to volume
 	for (auto [p, value] : kDefaultSynthEnvelopes) {
-		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+		AutoParamSetup(patchedParams->params[p]).setCurrentValueBasicForSetup(value);
 	}
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 	patchCableSet->numPatchCables = 1;
@@ -350,7 +356,7 @@ void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	for (auto [p, value] : dxSynthParams()) {
-		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+		AutoParamSetup(patchedParams->params[p]).setCurrentValueBasicForSetup(value);
 	}
 	sources[0].oscType = OscType::DX7;
 	sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
@@ -728,18 +734,18 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 
 		range->getAudioFileHolder()->filePath.set(reader.readTagOrAttributeValue());
 		sources[0].oscType = OscType::SAMPLE;
-		paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0));
-		paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
-		paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50));
-		paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0));
-		paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_A_VOLUME].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_OSC_B_VOLUME, 50));
-		paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_OSC_B_VOLUME, 0));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_ATTACK])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_DECAY])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_SUSTAIN])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_ENV_0_RELEASE])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_A_VOLUME])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_OSC_B_VOLUME, 50));
+		AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_B_VOLUME])
+		    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_OSC_B_VOLUME, 0));
 
 		reader.exitTag("fileName");
 	}
@@ -917,8 +923,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				int32_t i =
 				    (1 - pow(1 - ((float)finalValue / 2147483648), (float)1 / 3)) / 0.74 * 4294967296 - 2147483648;
 				ENSURE_PARAM_MANAGER_EXISTS
-				paramManager->getUnpatchedParamSet()
-				    ->params[params::UNPATCHED_MOD_FX_FEEDBACK]
+				AutoParamSetup(paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_MOD_FX_FEEDBACK])
 				    .setCurrentValueBasicForSetup(i);
 				reader.exitTag("feedback");
 			}
@@ -927,8 +932,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				int32_t contents = reader.readTagOrAttributeValueInt();
 				int32_t value = ((int64_t)contents << 8) - 2147483648;
 				ENSURE_PARAM_MANAGER_EXISTS
-				paramManager->getUnpatchedParamSet()
-				    ->params[params::UNPATCHED_MOD_FX_OFFSET]
+				AutoParamSetup(paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_MOD_FX_OFFSET])
 				    .setCurrentValueBasicForSetup(value);
 				reader.exitTag("offset");
 			}
@@ -1139,8 +1143,8 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		}
 		if (!switchedOn) {
 			ENSURE_PARAM_MANAGER_EXISTS
-			paramManager->getPatchedParamSet()->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
-			    getParamFromUserValue(params::LOCAL_LPF_FREQ, 50));
+			AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_LPF_FREQ])
+			    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_LPF_FREQ, 50));
 		}
 
 		reader.exitTag("lpf", true);
@@ -1177,8 +1181,8 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		}
 		if (!switchedOn) {
 			ENSURE_PARAM_MANAGER_EXISTS
-			paramManager->getPatchedParamSet()->params[params::LOCAL_HPF_FREQ].setCurrentValueBasicForSetup(
-			    getParamFromUserValue(params::LOCAL_HPF_FREQ, 50));
+			AutoParamSetup(paramManager->getPatchedParamSet()->params[params::LOCAL_HPF_FREQ])
+			    .setCurrentValueBasicForSetup(getParamFromUserValue(params::LOCAL_HPF_FREQ, 50));
 		}
 
 		reader.exitTag("hpf", true);
@@ -3046,7 +3050,7 @@ void Sound::ensureParamPresetValueWithoutKnobIsZero(ModelStackWithAutoParam* mod
 
 	// No knobs were assigned to this param, so make it 0
 	if (!any_assigned) {
-		modelStack->autoParam->setCurrentValueWithNoReversionOrRecording(modelStack, 0);
+		AutoParamSetup(*modelStack->autoParam).setCurrentValueWithNoReversionOrRecording(modelStack, 0);
 	}
 }
 
@@ -3073,7 +3077,7 @@ void Sound::ensureParamPresetValueWithoutKnobIsZeroWithMinimalDetails(ParamManag
 
 	// No knobs were assigned to this param, so make it 0
 	if (!any_assigned) {
-		param->setCurrentValueBasicForSetup(0);
+		AutoParamSetup(*param).setCurrentValueBasicForSetup(0);
 	}
 }
 
@@ -3172,7 +3176,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	auto setRawParam = [&](int32_t p, int32_t value) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(value, modelStackWithParam);
+			AutoParamLiveInput(*modelStackWithParam->autoParam).setValueForLiveInput(value, modelStackWithParam);
 		}
 	};
 	auto setParam = [&](int32_t p, int32_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
@@ -3197,8 +3201,8 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		ModelStackWithAutoParam* modelStackWithParam =
 		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(
-			    getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
+			AutoParamLiveInput(*modelStackWithParam->autoParam)
+			    .setValueForLiveInput(getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
 		}
 	};
 	auto addExpressionCables = [&] {
@@ -3598,8 +3602,8 @@ Error Sound::createParamManagerForLoading(ParamManagerForTimeline* paramManager)
 
 	initParams(paramManager);
 
-	paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(
-	    2147483647); // Hmm, why this here? Obviously I had some reason...
+	AutoParamSetup(paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_SIDECHAIN_SHAPE])
+	    .setCurrentValueBasicForSetup(2147483647); // Hmm, why this here? Obviously I had some reason...
 	return Error::NONE;
 }
 
@@ -3640,7 +3644,8 @@ void Sound::compensateVolumeForResonance(ModelStackWithThreeMainThings* modelSta
 		    && !patchedParams->params[params::LOCAL_LPF_RESONANCE].isAutomated()
 		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() <= 0
 		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() >= -23) {
-			patchedParams->params[params::LOCAL_LPF_RESONANCE].currentValue = -2147483648;
+			AutoParamSetup(patchedParams->params[params::LOCAL_LPF_RESONANCE])
+			    .setCurrentValueBasicForSetup(-2147483648);
 		}
 	}
 }
