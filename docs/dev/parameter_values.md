@@ -3,6 +3,7 @@
 Fixed parameters, MIDI CCs and patch-cable strengths each resolve their value from three layers. This document
 describes where the layers live, how controls edit them, how they're saved and loaded, and what they cost.
 Later sections cover the song's own baselines,
+Reset Param Values,
 
 ## Background: parameters before the layers
 
@@ -31,7 +32,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | Deleting automation kept the value of the last node played | The current value stayed where playback left it | Deleting automation reveals the clip value from before the automation |
 | A saved song's value depended on where playback was | Songs saved the current value, wherever the curve had taken it | Songs save the clip value, and the curve as offsets from it |
 | The parameters of all clips of a track couldn't be edited together | Each clip owned its values independently, with no shared preset value | Each output or sound drum owns its baselines, and each clip holds only its offset from them |
-| Nothing could restore a clip's values to the preset's | Nothing recorded which values had come from the preset | Baselines record the preset's values |
+| Nothing could restore a clip's values to the preset's | Nothing recorded which values had come from the preset | [Reset Param Values](#reset-param-values) restores the clip values to their baselines |
 
 ### Before and after
 
@@ -46,6 +47,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | Reading a value | Through `AutoParam::getCurrentValue()` | Each layer directly; rendering reads resolved values |
 | Song files | The current value and absolute nodes | A versioned string of the clip value and node offsets, and baselines saved with the output |
 | The song's own parameters | One current value each | A song baseline, captured on load, with its own clip values |
+| Returning to the preset's values | Not possible | Reset Param Values |
 
 ## The three layers
 
@@ -229,6 +231,7 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
 | `<name>Layered`, e.g. `pitchBendLayered` | An expression parameter's string |
 | `presetPatchedParams`, `presetUnpatchedParams` | An output's fixed-parameter baselines, by parameter key, in decimal |
 | `presetPatchCables` | An output's route baselines, by route name, in decimal |
+| `presetPatchCablePolarities` | The polarity of each route baseline known to have one, by route name: `bipolar` or `unipolar` |
 | `presetMidiValues` | An output's CC baselines, by `p` followed by the CC number, in decimal |
 
 - `params::paramKeyForFile()` gives the name `paramNameForFile()` gives a parameter, and `tempo` for the song's
@@ -244,8 +247,43 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
 
 - Each string is written from a copy of the parameter taken before the parameter's first write, as writing can run
   playback and MIDI input.
+- Copying a parameter to write announces no change (`UnannouncedParameterChanges`), so saving makes no collection
+  resolve its render values again.
 - A song saves each route's polarity from the cable whose curve it copies, before writing any of that route, so MIDI
   input run by the write can't pair one cable's polarity with another's strength.
+- A song writes its route baselines' strengths and polarities from one copy of the baseline table, so a linked edit
+  made while it writes can't pair a route's old strength with its new polarity.
+- A linked edit made while a song is written, e.g. by a learned controller whose MIDI input the write services, waits
+  until the song is written (`Output::SongWrite`). The song then holds every shared baseline, route and polarity as
+  at the start of the write, and every clip against them: an edit applied partway could split clips written before
+  and after it, drop a cleared route from the clips written after, or give a reused baseline slot another route's
+  strength. The table holding them is allocated when the first arrives. An edit without room to be held, past 64
+  or without memory, is refused, changing nothing.
+  - A control reads the value held for its parameter (`Output::SongWrite::held()`), as if the edit had applied. So
+    a relative controller's steps add up, and an absolute one moved away and back ends where it began: read
+    against the baseline from before the write, its return would be taken for no change and dropped.
+  - Once the song is written, the edits apply in the order made, so they end as they would have applied at once. A
+    later edit of the same parameter replaces the one held, keeping its place, so a control swept during the write
+    holds one edit. A route's edit is held after the others instead if it clears the route where the one held
+    creates it, or the other way round, or if an edit held since clears a route: the edits made between may count
+    on the slot the first held took or freed, or the later edit on the slot one between freed.
+  - A clear which changes nothing isn't held, so repeated ones don't use up the table: a clear of a route whose
+    latest edit held clears it, or of a route with no edit held and a zero baseline. A centred pitch bend learned to
+    a route sends one with every message.
+  - A route an edit creates takes the polarity it would have applied with at once. The edit keeps the edited clip's
+    cables and any polarity chosen, e.g. by the menu, and reads the clip's route when it applies
+    (`Output::CreatedRoutePolarity`): an edit held before it may have deleted or created that route. An edit which
+    replaces one held keeps the polarity the first would have given, since that one created the routes.
+  - A control recalling a route which has an edit held sends that edit again, as a retry outside a write would. It
+    merges into the edit held, which creates the route wherever it's lacking once applied, so a repeated CC doesn't
+    put back the strength from before it. With a clear held since, which may free the slot the first finds taken,
+    it's held after the clear. A held clear is recalled as nothing, as the route has no strength to recall.
+  - Each is recorded for undo. They apply under the save screen, which the action logger otherwise takes no
+    parameter action from (`ActionOrigin::HELD_LINKED_EDIT`).
+- An edit of one clip's values still applies at once, as each parameter is written from a copy taken before its
+  first write.
+- A route gone by the time it's written, e.g. cleared, is written as a route the clip lost, so the routes
+  controlling its depth keep their curves. A depth route gone by then isn't written.
 - A song keeps a route controlling the depth of a route a clip lost, e.g. one turned down to zero, under that
   route marked `absent`, which loads as no route and takes no cable, so its automation survives. A preset, which
   would load such a route as nothing, doesn't write it.
@@ -255,14 +293,21 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
 
 - A curve's current value isn't saved. Playback sets it from the curve, and a loaded curve starts at its value at
   the loop start.
-- A MIDI clip's CC instead starts at its clip value, as the legacy format loads it, so the first value playback
-  reaches is sent even when it's the curve's start.
+- A MIDI clip's CC instead starts at its clip value, as the legacy format loads it. What an external synth last
+  received is unknown, so the first playback start after loading which can send, e.g. with the output not muted,
+  sends each automated CC's value, even one unchanged. That includes a CC read from a song saved before layers
+  (`MIDIParamCollection::readLegacyParam()`).
 - Nodes at or past the timeline limit a loader reads up to are dropped.
-- A string which isn't version 1, or is cut short before its clip value, leaves the parameter as it was. A node
-  whose offset is out of range ends the curve there. A saved value beyond 2^52 is rejected.
+- Hex digits read in either case. The firmware writes upper case.
+- A string which isn't version 1, or is cut short before its clip value, or whose clip value isn't hex, leaves the
+  parameter as it was. A node whose position or offset isn't hex, or whose offset is out of range, ends the curve
+  there. A saved value beyond 2^52 is rejected.
+- A MIDI CC's string the firmware doesn't read leaves the CC as it was, including the value its automation plays, and
+  doesn't make the first playback send it.
 - Loading fails, rather than losing values, when there isn't memory to hold them:
   - a curve a loader can't hold every node of. Readers which return no error report it to the deserializer, which
     the load checks once the file is read;
+  - a song whose song baselines can't be held;
   - a MIDI preset or song whose CC baselines can't be held;
   - a song whose synth baselines can't be held.
 
@@ -272,6 +317,10 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
   baselines, takes the value of the first clip bound to the output.
 - A patch route or CC either is in the preset or isn't, so one a saved table doesn't name has none, which reads as
   zero.
+- A route's baseline keeps its polarity too: the polarity of the first clip bound with the route, unless a preset
+  save gives it the saved one. A song saves it in a tag of its own, which firmware reading only the strengths skips.
+  A route whose polarity a song doesn't name, e.g. one saved before polarities were, takes that of the first clip
+  bound with it. A song naming polarities before strengths, as an edited or regenerated file can, reads the same.
 - If a song has no route or CC table, they're taken from the first clip, as for fixed parameters.
 - Older files use their saved instrument or default values as the baseline, or the first associated clip's values
   if no instrument defaults were saved. Loading never rereads a preset file to guess a lost original baseline.
@@ -613,8 +662,8 @@ advances it.
 
 - Song automation stays relative to the independent song value, except tempo automation, which holds absolute
   tempos. Changing the tempo value never moves it.
-- Leaving arrangement playback clears the current automation offset and reveals the song value, including edits
-  made during playback.
+- Leaving arrangement playback clears the current automation offset and reveals the song value, including edits or
+  resets made during playback.
 - Loading a song clears it too, as the song loads into session playback. The tempo then follows the clock the file
   saved.
 
@@ -625,6 +674,7 @@ advances it.
 | A tempo edit | Sets the value of unautomated tempo. Like any live input, it overrides automated tempo until the next node, or records it. |
 | Tap tempo, or tempo taken from an audio clip | Sets the clock exactly. The value of unautomated tempo follows. |
 | Tempo undo or redo | Restores the value together with the timer period. |
+| A reset which changes the tempo value | Leaves tempo automation's absolute tempos unchanged and forces a clock refresh. Otherwise an exact tapped clock is kept. |
 | Leaving arrangement playback | Refreshes the clock unless it already plays the song tempo, so an exact tapped clock is kept. |
 | Removing song tempo automation | Refreshes the clock immediately, so the value applies even while playback is stopped. |
 
@@ -632,6 +682,47 @@ advances it.
   automation's value next changes.
 - Clock-facing reads clamp a nonpositive tempo, which only a damaged file could hold, to 0.01 BPM, without altering
   stored curves.
+
+## Reset Param Values
+
+### What it resets
+
+For users, see [Reset Param Values](../menus/reset_param_values.md).
+
+The Actions menus of sounds, kits, audio clips, MIDI instruments and the song offer **Reset Param Values**, with
+the same confirmation UI as Reset Settings. Cancel leaves all values untouched.
+
+- Confirm restores the clip-value layer to its baseline, without changing relative automation nodes, the current
+  automation offset or interpolation state.
+- Outside the song menu, it applies to the parameter manager being edited: the current clip, or the selected drum.
+  It doesn't reset other clips sharing the output.
+- Song Actions applies only to song parameters.
+- It's a parameter-value reset, not a reload of sample files, oscillator types or other preset configuration.
+- It includes MIDI CCs and patch strengths. It removes new unautomated routes whose baseline strength is zero, and
+  recreates missing baseline routes when there's capacity. Automated routes keep their curves, even with a zero
+  clip value.
+- Expression parameters have no baseline and are excluded.
+
+### When it's refused
+
+A reset is refused before any value changes:
+
+- when it couldn't be undone, for lack of memory or while recording the arrangement;
+- without memory for the baselines it resets to;
+- when its baselines may hold edits: they were taken after an earlier bind failed for memory, e.g. setting up a new
+  song or loading a MIDI clip. Until a preset save sets them all again, Reset refuses them. A clone of the output,
+  e.g. one an audio overdub creates, takes whether its baselines may be late, and marks them late when it can't
+  hold them.
+
+### Undo
+
+- A reset is one undoable action. Every value it changes is snapshotted first, and a snapshot must hold every
+  automation node.
+- Undo deletes a route or CC the reset recreated, and restores the polarity of a route it deleted.
+- Undoing a song reset which changed the tempo also restores the tempo clock. One which left the tempo alone doesn't
+  touch the clock, as tempo automation may have moved it since.
+- The clock, and the tempo it caches from the automation, are restored once the rest of the action, including the
+  tempo's value and curve, has reverted (`Consequence::actionReverted()`), in either direction.
 
 ## Control access boundary
 

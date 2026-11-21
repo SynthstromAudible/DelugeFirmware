@@ -173,6 +173,7 @@
 #include "gui/menu_item/record/countin.h"
 #include "gui/menu_item/record/quantize.h"
 #include "gui/menu_item/record/threshold_mode.h"
+#include "gui/menu_item/reset_param_values.h"
 #include "gui/menu_item/reset_settings/reset.h"
 #include "gui/menu_item/reverb/amount.h"
 #include "gui/menu_item/reverb/amount_unpatched.h"
@@ -866,10 +867,13 @@ Submenu editNameMenu{
     },
 };
 
+menu_item::ResetParamValues reset_param_values_menu{STRING_FOR_RESET_PARAM_VALUES};
+
 Submenu audioClipActionsMenu{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
         &setClipLengthMenu,
     },
 };
@@ -1496,12 +1500,12 @@ Submenu soundFXMenu{
 
 Submenu soundEditorRootActionsMenu{
     STRING_FOR_ACTIONS,
-    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu},
+    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu},
 };
 
 Submenu soundEditorRootDrumActionsMenu{
     STRING_FOR_ACTIONS,
-    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu},
+    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu},
 };
 
 Submenu soundEditorRootMenu{
@@ -1683,6 +1687,7 @@ Submenu soundEditorRootActionsMenuMIDIOrCV{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
     },
 };
 
@@ -1817,10 +1822,13 @@ Submenu songThresholdRecordingSubmenu{
 song::ConfigureMacros configureSongMacrosMenu{STRING_FOR_CONFIGURE_SONG_MACROS};
 song::MidiLearn midiLearnMenu{STRING_FOR_MIDI_LEARN};
 
+Submenu song_actions_menu{STRING_FOR_ACTIONS, {&reset_param_values_menu}};
+
 // Root menu for Song View
 menu_item::Submenu soundEditorRootMenuSongView{
     STRING_FOR_SONG,
     {
+        &song_actions_menu,
         &songMasterMenu,
         &globalFiltersMenu,
         &globalFXMenu,
@@ -1837,6 +1845,7 @@ menu_item::Submenu kitGlobalFXActionsMenu{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
         &kitGlobalFXStemExportMenu,
     },
 };

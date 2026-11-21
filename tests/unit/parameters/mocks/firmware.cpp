@@ -81,7 +81,7 @@ bool isUIModeActive(uint32_t /*unused*/) {
 	unexpectedService();
 }
 } // namespace deluge::gui
-Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/) {
+Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/, ActionOrigin /*unused*/) {
 	unexpectedService();
 }
 bool PlaybackHandler::isCurrentlyRecording() {
