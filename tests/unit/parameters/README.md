@@ -1,36 +1,87 @@
-# Parameter ownership tests
+# Parameter unit tests
 
-`ParameterTests` compiles the production `ParamManager`, concrete parameter
-collections, `AutoParam`, parameter vectors, containers, and sorter from
-`src/deluge`. It also runs the existing lazy-vector tests using the same source
-as `SmallPointerTests`. No manager or collection lifecycle algorithm is copied
-into the tests.
+These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
+27 parameter tests, in the binaries described below.
 
-The manager tests cover:
+They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
-- One shared main allocation, correct concrete-type alignment, and non-overlapping collections.
-- Destruction of populated collections, including automation nodes and patch destination tables.
-- Setup replacement, MIDI setup, and preservation of separately allocated expression parameters.
-- Independent cloning, shallow-copy repair with `beenCloned`, and cloning without automation.
-- Ownership transfer, existing destination collections, both expression-transfer policies, and self-transfer.
-- Failures allocating the main block or expression block, preserving existing ownership and cleaning up partial work.
+## At a glance
 
-Host adapters replace memory allocation and external playback/UI services.
-The allocator tracks live blocks and frees, rejects interior/duplicate frees,
-and supports allocation-failure injection. A CppUTest plugin checks for leaked
-firmware allocations after **every** test, including the shared lazy-vector tests.
-Unexpected playback/UI calls fail instead of silently succeeding.
+| File | Binary | Test groups | Covers |
+| --- | --- | --- | --- |
+| `param_manager_tests.cpp` | `ParameterTests` | `ParamManagerTests` | Allocation, cloning, ownership transfer and destruction of a manager's collections |
+| `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
-The host defines `AudioEngine::bypassCulling` because the real `ResizeableArray`
-writes it under allocation pressure; its firmware definition lives in the audio
-engine, which is not linked into this test target. This is storage for an external
-dependency, not a replacement for the container logic.
+## How the tests guard against regressions
 
-Unrelated firmware entry points are discarded by the linker, while virtual
-collection methods remain linked. The mocks supply their external dependencies.
-The allocator deliberately declines in-place growth and shrinking; these tests
-do not validate firmware allocator size classes, voice stealing, or playback/UI
-behavior. They also do not provide comprehensive AutoParam value/serialization coverage.
+- **Production code only.** `ParameterTests` compiles the production `ParamManager`, the concrete parameter
+  collections, `AutoParam`,
+  the parameter vectors,
+  the containers and the sorter, and runs them with the same CppUTest `TEST_GROUP` / `TEST` fixtures and assertions
+  as the existing unit tests. No parameter, manager or collection algorithm is copied into the tests, so a test
+  can't pass against a copy that has drifted from the firmware.
+- **Every allocation can fail.** The host allocator can fail a chosen allocation (`failAllocationAfter()`). Tests
+  which loop over every allocation point check that an operation which runs out of memory either completes or
+  changes nothing, and reports the failure.
+- **No leaks, no double frees.** The allocator tracks live blocks, and rejects interior and duplicate frees. The
+  target's runner installs a CppUTest plugin which checks for leaked firmware allocations after **every** test.
+- **No silent services.** The UI, playback, MIDI and file services the code reaches are fail-on-call stubs, so a
+  test which unexpectedly reaches one fails rather than passing on a default.
+
+## Test categories
+
+Each category gives the behaviour its tests protect, what a failure means, and the kinds of bug they guard against.
+The tables list every test in the category, with the comment explaining it or, where its name says it all, its name.
+
+### Manager ownership
+
+**Intent.** A `ParamManager` owns its collections in one shared allocation, with expression parameters allocated
+separately. These tests check setup, cloning, ownership transfer ("stealing") and destruction.
+
+**Detects.** Collections which overlap or are misaligned in the shared block; leaks or double frees of collections,
+automation nodes and patch destination tables; a clone sharing nodes with its source; a shallow copy not repaired by
+`beenCloned()`; expression parameters lost or duplicated by a transfer; and a failed allocation leaving the manager
+half set up.
+
+**Guards against.** Crashes and memory corruption when clips are duplicated, deleted or have their instrument
+changed, and leaks under memory pressure.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `PatchedSetupUsesOneAlignedAllocation` | ParamManagerTests | Patched setup uses one aligned allocation. |
+| `DestructionReleasesAllCollectionsAndSharedBlock` | ParamManagerTests | Destruction releases all collections and shared block. |
+| `RepeatedSetupPreservesExpressionAndReleasesOldCollections` | ParamManagerTests | Repeated setup preserves expression and releases old collections. |
+| `RemovingMainCollectionsRetainsExpression` | ParamManagerTests | Removing main collections retains expression. |
+| `CloneOwnsIndependentCollectionsAndAutomation` | ParamManagerTests | Clone owns independent collections and automation. |
+| `CloneAllocatesOneMainBlockAndSeparateExpressionBlock` | ParamManagerTests | Clone allocates one main block and separate expression block. |
+| `CloneReplacesDestinationMainCollectionsButRetainsExpression` | ParamManagerTests | Clone replaces destination main collections but retains expression. |
+| `StealReleasesDestinationAndKeepsBothExpressionsByDefault` | ParamManagerTests | Steal releases destination and keeps both expressions by default. |
+| `StealTransfersExpressionWhenDestinationHasNone` | ParamManagerTests | Steal transfers expression when destination has none. |
+| `StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne` | ParamManagerTests | Steal discards source expression when destination already has one. |
+| `SelfStealDoesNothing` | ParamManagerTests | Self steal does nothing. |
+| `SetupFailurePreservesExistingCollections` | ParamManagerTests | Setup failure preserves existing collections. |
+| `ExpressionAllocationFailureLeavesMainCollectionsIntact` | ParamManagerTests | Expression allocation failure leaves main collections intact. |
+| `CloneAllocationFailuresPreserveSourceAndDestination` | ParamManagerTests | Clone allocation failures preserve source and destination. |
+| `BeenClonedRepairsShallowCopyWithoutFreeingOriginal` | ParamManagerTests | Been cloned repairs shallow copy without freeing original. |
+| `FailedBeenClonedClearsBorrowedPointers` | ParamManagerTests | Failed been cloned clears borrowed pointers. |
+| `MIDISetupReplacesPatchedBlockAndPreservesExpression` | ParamManagerTests | MIDI setup replaces patched block and preserves expression. |
+| `EmptyAndExpressionOnlyManagersCanBeCloned` | ParamManagerTests | Empty and expression only managers can be cloned. |
+| `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
+| `ProductionSorterKeepsRecordsTogether` | ParamManagerTests | The collection source links QuickSorter. Exercise its host pointer arithmetic with records so the test also checks that sorting preserves payloads. |
+
+### Host adapters
+
+- Host adapters replace memory allocation and external playback and UI services.
+- The allocator deliberately declines in-place growth and shrinking, so containers always take their copying paths.
+- The host defines `AudioEngine::bypassCulling` because the real `ResizeableArray` writes it under allocation
+  pressure. Its firmware definition is in `voice_culling.cpp`, beside the audio engine, which isn't linked into the
+  test target. This is storage for an external dependency, not a replacement for the container logic.
+- Unrelated firmware entry points are discarded by the linker, while virtual collection methods remain linked. The
+  mocks supply their external dependencies.
+
+### What isn't covered
+
+- Firmware allocator size classes, voice stealing, and playback or UI behaviour.
 
 ## Running
 
@@ -56,5 +107,5 @@ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
   ctest --test-dir build/parameter-sanitizers -R '^ParameterTests$' --output-on-failure
 ```
 
-The top-level test configuration selects 32-bit builds on Linux and native builds
-on macOS; Linux therefore also needs the usual multilib toolchain and sanitizer libraries.
+The top-level test configuration selects 32-bit builds on Linux and native builds on macOS; Linux therefore also
+needs the usual multilib toolchain and sanitizer libraries.
