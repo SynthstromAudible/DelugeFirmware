@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-37 parameter tests, in the binaries described below.
+55 parameter tests, in the binaries described below.
 
 They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
 
@@ -14,6 +14,7 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
 | `patch_cable_read_tests.cpp` | `ParameterTests` | `PatchCableReadTests` | Reading a sound's patch cables, and noting those it drops for the load to show |
 | `dropped_cable_read_tests.cpp` | `ParameterTests` | `DroppedCableReadTests` | Dropping the patch cables a full sound can't hold without reading them |
 | `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests` | Automation curves, their storage, undo, evaluation and file strings |
+| `../parameter_value_tests.cpp` | `UnitTests` | `ParameterValueTests`, `AutomationValueTests` | The value classes' layered arithmetic |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
@@ -34,6 +35,39 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
 
 Each category gives the behaviour its tests protect, what a failure means, and the kinds of bug they guard against.
 The tables list every test in the category, with the comment explaining it or, where its name says it all, its name.
+
+### Layered value arithmetic
+
+**Intent.** A value is a baseline plus a clip offset, and automation is an offset from the clip value. These tests
+check that arithmetic in the value classes on their own (`ClipParamValue`, `AutoParamValue`).
+
+**Detects.** Offsets which overflow or wrap at the extremes of int32; a hidden overshoot (a clip value carried past
+a parameter's range) lost when it's clamped, copied, detached or rebound; rebinding to another baseline changing
+what's heard; interpolation which overflows on long, full-width curves.
+
+**Guards against.** Values jumping when a baseline changes, saturated values coming back wrong after an edit moves
+them back into range, and ramps that stall or wrap.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `UneditedClipUsesPreset` | ParameterValueTests | Unedited clip uses preset. |
+| `ScalarEditDoesNotChangePreset` | ParameterValueTests | Scalar edit does not change preset. |
+| `SharedPresetChangePreservesIndependentClipOffsets` | ParameterValueTests | Shared preset change preserves independent clip offsets. |
+| `FullWidthClipDifferencesAreRetained` | ParameterValueTests | Full width clip differences are retained. |
+| `ReboundCopyHasIndependentClipValue` | ParameterValueTests | Rebound copy has independent clip value. |
+| `BindingDifferentPresetPreservesClipValue` | ParameterValueTests | Binding different preset preserves clip value. |
+| `RebindingSamePresetPreservesClippedOvershoot` | ParameterValueTests | Rebinding same preset preserves clipped overshoot. |
+| `InterpolationDoesNotOverflowOnLongFullWidthCurves` | ParameterValueTests | Interpolation does not overflow on long full width curves. |
+| `SaturatingPlaybackIncrementRetainsWideEndpoints` | ParameterValueTests | Saturating playback increment retains wide endpoints. |
+| `ZeroOffsetFollowsSuppliedBase` | AutomationValueTests | Zero offset follows supplied base. |
+| `CachedValueTracksBaseAndOffsetChanges` | AutomationValueTests | Cached value tracks base and offset changes. |
+| `FullWidthDifferencesAreRetained` | AutomationValueTests | Full width differences are retained. |
+| `OvershootSurvivesClamping` | AutomationValueTests | Overshoot survives clamping. |
+| `CopiedCacheUsesItsOwnBaseAndOffset` | AutomationValueTests | Copied cache uses its own base and offset. |
+| `InterpolationPrecedesClamping` | AutomationValueTests | Interpolation precedes clamping. |
+| `RebindingPreservesSaturatedClipAdjustment` | ParameterValueTests | Rebinding preserves saturated clip adjustment. |
+| `DetachingFullWidthAdjustmentRetainsBothSigns` | ParameterValueTests | Detaching full width adjustment retains both signs. |
+| `RebindingToOppositeExtremePreservesUnclampedValue` | ParameterValueTests | Rebinding to opposite extreme preserves unclamped value. |
 
 ### Manager ownership
 
@@ -161,11 +195,14 @@ container with the multilib toolchain.
 
 ```sh
 cmake -S tests -B build/tests -G Ninja
-cmake --build build/tests --target ParameterTests
-ctest --test-dir build/tests -R '^ParameterTests$' --output-on-failure
+cmake --build build/tests --target UnitTests ParameterTests
+ctest --test-dir build/tests -R '^(UnitTests|ParameterTests)$' --output-on-failure
 ```
 
-Run a specific group directly with `build/tests/unit/parameters/ParameterTests -g ParamManagerTests -v`.
+Run a specific group directly with the standard CppUTest arguments, for example
+`build/tests/unit/parameters/ParameterTests -g AutoParamTests -v` or
+`build/tests/unit/UnitTests -g ParameterValueTests -v`. Add `-n <name>` for one test. The x86 PR workflow builds
+and runs both binaries through CTest.
 
 Undefined behaviour stops the test which reaches it in a build with `-DTESTS_UBSAN=ON`, which the x86 PR workflow
 runs too:
