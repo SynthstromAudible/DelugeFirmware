@@ -2399,8 +2399,14 @@ ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
 			}
 		}
 
+		// currentModControllable is audio-only and stays null for MIDI/CV menus.
+		// Their parameter model stack still needs the actual output owner.
+		ModControllable* owner = currentModControllable;
+		if ((owner == nullptr) && (clip != nullptr) && currentParamManager == &clip->paramManager) {
+			owner = clip->output->toModControllable();
+		}
 		return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
-		                                                          noteRow, currentModControllable, currentParamManager);
+		                                                          noteRow, owner, currentParamManager);
 	}
 }
 

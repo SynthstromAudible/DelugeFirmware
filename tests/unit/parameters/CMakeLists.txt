@@ -2,6 +2,7 @@ add_executable(ParameterTests
   RunAllTests.cpp
   param_manager_tests.cpp
   auto_param_tests.cpp
+  midi_param_tests.cpp
   parameter_io_tests.cpp
   parameter_control_tests.cpp
   parameter_control_value_tests.cpp
