@@ -16,6 +16,7 @@
  */
 
 #pragma once
+#include "modulation/params/patch_cable_preset_values.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/granular/GranularProcessor.h"
@@ -54,18 +55,22 @@ public:
 	void clonePresetsFrom(ModControllableAudio const& other);
 	void bindPresetValues(ParamManager* manager) override;
 	bool isBoundToPresetValues(ParamManager* manager) override;
+	int32_t* reuseZeroPresetPatchCable(Song* song, uint32_t id);
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
+	[[nodiscard]] const PatchCablePresetValues& getPresetPatchCableValues() const;
 	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
 
 private:
 	// The preset baselines. Only read when a value changes outside playback, so they are kept
 	// in SDRAM, out of the object, allocated when first needed and never moved while it lives.
 	struct PresetValues {
+		PatchCablePresetValues patchCables;
 		std::array<int32_t, deluge::modulation::params::kNumParams> patched{};
 		std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unpatched{};
 		// Which fixed baselines are known: read from a song, or captured from the first clip bound to them.
 		std::bitset<deluge::modulation::params::kNumParams> patchedKnown;
 		std::bitset<deluge::modulation::params::kMaxNumUnpatchedParams> unpatchedKnown;
+		bool hasPatchCables = false;
 	};
 	PresetValues* presets_ = nullptr;
 	PresetValues* ensurePresets();

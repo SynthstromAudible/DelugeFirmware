@@ -18,6 +18,7 @@
 #pragma once
 #include <cstdint>
 
+#include "modulation/automation/region_interpolation.h"
 #include "modulation/params/param.h"
 
 class ParamManagerForTimeline;
@@ -44,9 +45,18 @@ public:
 	virtual ~ParamCollection();
 
 	virtual ClipParamValue* getClipValueStorage(int32_t /*paramId*/) { return nullptr; }
+	// Sets a region of the stack's parameter, then gives the stack the parameter again: a write which leaves a
+	// patch cable or MIDI CC without effect deletes it, which can move another into its place. False if it's gone.
+	// interpolation is the region's edges' (AutoParam::setValueForRegion()).
+	static bool setRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length, int32_t value,
+	                           RegionInterpolation interpolation = {});
+	// As setRegionValue(), setting the region to the parameter's whole value at its start.
+	static bool holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length,
+	                            RegionInterpolation interpolation = {});
 	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
 	// Collections choose which value layer their normal panel controls edit.
-	virtual int32_t getValueForControl(ModelStackWithAutoParam const* modelStack);
+	int32_t getValueForControl(ModelStackWithParamId const* modelStack);
+	virtual int32_t getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) = 0;
 	// A MIDI controller following the parameter (MIDI Follow) shows what the mod-encoder indicators do: the value
 	// playing while a control edits an automated parameter's clip value during playback, otherwise the layer a control
 	// edits.
@@ -55,7 +65,7 @@ public:
 	// Sets a value a controller following the parameter sent. One following the value playing sets the clip value
 	// under the curve so the curve plays that value, moving the rest of the curve with it.
 	void setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack);
-	void setValueFromControl(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos = 0,
+	void setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;
@@ -104,4 +114,9 @@ public:
 
 	const int32_t objectSize;
 	int32_t ticksTilNextEvent;
+
+private:
+	// After a write which may have deleted the stack's parameter, looks it up again, updating the stack's autoParam
+	// to the parameter's current one, or nullptr if it's gone. Returns whether it's still there.
+	static bool findParamAgain(ModelStackWithAutoParam* modelStack);
 };

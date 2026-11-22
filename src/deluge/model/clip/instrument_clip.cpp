@@ -1599,6 +1599,9 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 		}
 	}
 	output = newInstrument;
+	if (newInstrument->type == OutputType::MIDI_OUT) {
+		newInstrument->toModControllable()->bindPresetValues(&paramManager);
+	}
 	affectEntire = true; // Moved here from changeInstrument, March 2021
 
 	return Error::NONE;
@@ -2164,6 +2167,8 @@ void InstrumentClip::setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne
 		// Delete the old one
 		backedUpParamManagerMIDI.destructAndForgetParamCollections();
 	}
+	// Materialize while the previous output still owns its baseline storage.
+	newOne->getMIDIParamCollection()->params.bindPresetValues(nullptr);
 	backedUpParamManagerMIDI.stealParamCollectionsFrom(newOne);
 }
 
@@ -2173,6 +2178,7 @@ void InstrumentClip::restoreBackedUpParamManagerMIDI(ModelStackWithModControllab
 	}
 
 	paramManager.stealParamCollectionsFrom(&backedUpParamManagerMIDI);
+	modelStack->modControllable->bindPresetValues(&paramManager);
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addParamManager(&paramManager);
@@ -3090,10 +3096,28 @@ expressionParam:
 					}
 					reader.exitTag("cc");
 				}
+				else if (strcmp(tagName, "valueLayered") == 0) {
+					if (param != nullptr) {
+						Error error = paramManager.getMIDIParamCollection()->readLayeredParam(*param, reader,
+						                                                                      readAutomationUpToPos);
+						if (error == Error::INSUFFICIENT_RAM) {
+							return error;
+						}
+						if (expressionParams != nullptr && param->isAutomated()) {
+							expressionParams->paramHasAutomationNow(summary, paramId);
+						}
+					}
+					reader.exitTag("valueLayered");
+				}
 				else if (!strcmp(tagName, "value")) {
 					if (param) {
 
-						Error error = param->readFromFile(reader, readAutomationUpToPos);
+						// A CC read from an older song is sent on the first playback after loading, as one read
+						// from the current format is.
+						Error error = expressionParams != nullptr
+						                  ? param->readFromFile(reader, readAutomationUpToPos)
+						                  : paramManager.getMIDIParamCollection()->readLegacyParam(
+						                        *param, reader, readAutomationUpToPos);
 						if (error != Error::NONE) {
 							return error;
 						}

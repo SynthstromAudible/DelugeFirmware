@@ -1,7 +1,7 @@
 # Parameter value layers
 
-Fixed parameters resolve their value from three layers: an output's baseline, the clip's offset from it, and the
-clip's automation relative to the clip value. This document describes how they're stored, edited, saved and read.
+Fixed parameters, MIDI CCs and patch-cable strengths each resolve their value from three layers. This document
+describes where the layers live, how controls edit them, how they're saved and loaded, and what they cost.
 
 ## Background: parameters before the layers
 
@@ -45,18 +45,64 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | Reading a value | Through `AutoParam::getCurrentValue()` | Each layer directly, or the evaluated value |
 | Song files | The current value and absolute nodes | A versioned string of the clip value and node offsets, and baselines saved with the output |
 
-## Values
+## The three layers
 
-- Fixed parameter sets own their clip values independently from AutoParam.
-- Outputs and sound drums keep their loaded patched and unpatched baselines, allocated in SDRAM on first use, out of
-  the object, as they're only read when a value changes outside playback.
-- Each clip offset is stored normally as two int32 endpoints, and evaluated with signed 64-bit arithmetic. A second
-  pointer tag allows a wider offset in the same two words, when detaching or rebinding must preserve a saturated
-  value.
-- Automation nodes store offsets from the clip value in memory, packed into 56 signed bits so each node stays
-  12 bytes. Editing the clip value shifts the relative curve, and deleting automation reveals the clip value.
-- Cloning with automation, and undo, preserve the clip value and relative curve. Cloning without automation keeps
-  the source's effective value as the new clip value.
+| Layer | Owner | Access |
+| --- | --- | --- |
+| Preset baseline | `ModControllableAudio` for audio owners (including sound drums); `MIDIInstrument` for CCs | `getPresetValue(...)`, `getPresetMidiValue(...)`, or `getPresetPatchCableValues()` |
+| Preset + clip offset | `ClipParamValue` owned by a `ParamSet`, `MIDIParam`, or `PatchCable` | `getClipValueStorage(id)->getValue()` |
+| Clip value + current automation offset | `AutoParamValue` in the lazily allocated `ParamNodeVector` | `AutoParam::getCurrentValue()` / `getAutomationOffset()` |
+
+### Where each layer lives
+
+| Values | Baselines | Clip values |
+| --- | --- | --- |
+| Fixed parameters | The audio output or sound drum, allocated in SDRAM on first use, out of the object | Each `ParamSet` |
+| MIDI CCs | The `MIDIInstrument`'s CC array, allocated in SDRAM on first use | Each `MIDIParam` |
+| Patch-cable routes | The audio output or sound drum's table keyed by route, allocated with its fixed baselines | Each `PatchCable` |
+| Expression parameters | None | Each expression set |
+
+- Rendering reads resolved values, not baselines, which is why baselines live in SDRAM. A baseline is read when a
+  value changes outside playback, and by a curve whose cached evaluation is stale, e.g. on its first tick after a
+  preset save moved the baseline under it.
+- A kit captures separate baselines for its global effects and for each sound drum.
+- A route absent from the preset has a zero baseline.
+- A route a clip creates on its own starts at zero, as the clip played nothing without it. Drawing the automation
+  overview reads a shortcut's route without creating it.
+
+### Reading values
+
+- `ParamSet::getValue()` returns the clip value when there are no automation nodes, and the evaluated automation
+  value otherwise.
+- Reading the clip or baseline layer doesn't need an AutoParam: every collection exposes `getClipValueStorage(id)`.
+- `AutoParam` keeps the clip value's binding, and supplies its current value to the curve's runtime state when
+  resolving automation.
+- Offsets use signed 64-bit arithmetic, as the difference between `INT32_MIN` and `INT32_MAX` needs 33 signed bits.
+  Consumers receive a clamped int32 value.
+
+### When baselines change
+
+- Baselines are established on load or on first binding.
+- Ordinary clip edits, playback, clip-value undo and clip deletion leave them unchanged.
+- A successful preset save makes its saved values the baseline (see [Saving a preset](#saving-a-preset)).
+
+## Lifecycle
+
+### Binding
+
+A clip's values bind to their owner's baselines:
+
+- when a preset manager is backed up;
+- when a clip obtains its manager, or claims its output after loading;
+- when a note row obtains its drum;
+- when an output activates a clip which isn't bound to its existing baselines yet. A launch never allocates them.
+
+Binding preserves the clip value, and recalculates its offset against the new owner's baseline.
+
+### Cloning
+
+- Cloning a parameter set rebinds its automation to the destination's clip values after the existing memcpy.
+- A clone without automation keeps the source's effective value as its clip value.
 - Recording an audio clip into the arrangement copies each value to the next clip at the loop, including any part
   past the parameter's range, so every repeat moves the same way with a later baseline change:
   - a repeat without automation takes the whole clip value of the clip before it, with the automation playing over
@@ -81,36 +127,271 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 
 ## Editing values
 
+### Which layer a control edits
+
 | Control | Edits |
 | --- | --- |
-| Normal menus and unselected mod encoders | The clip value |
-| Recording, and explicit selected-region edits | Automation |
-| Expression controls | A live override, rather than shifting the clip value and automation curve |
+| Gold knobs and parameter menus | The clip value, even when the parameter has a curve |
+| Any control during live automation recording | The clip's automation |
+| A held or selected pad, or another explicit region edit | That automation region |
+| Automation editor encoders with no pad held or selected | As gold knobs |
+| Learned MIDI controls and MIDI Follow | As gold knobs |
+| Incoming expression, values received on a melodic track's MIDI input channel, performance pads | A live override |
 
-Stopped indicators show the clip value.
+- `ParamCollection` decides which layer a control edits.
+- A menu editing a fixed parameter's clip value reads it with `ParamSet::getClipValue()`, so turning a knob starts
+  from that value rather than the momentary automated one.
+- Editing a clip value reads no automation nodes. The nodes, the current automation offset and interpolation stay
+  intact, so playback follows the shifted curve.
+- Undo records such an edit as the clip value alone (`ConsequenceClipValueChange`), whatever automation the parameter
+  has. The edit changes no node, so its record copies none.
+- Removing automation from an inactive MIDI clip updates its parameter state without sending its clip value to the
+  active output.
+
+### Deleting automation and undo
+
+- Deleting automation clears its offset and reveals the clip value underneath.
+- Undo snapshots the clip, effective and unclipped curve values, plus the node reference and the nodes.
+
+### Automation nodes
+
+- Each node stores a signed 56-bit offset from the clip value, in seven bytes after its interpolation flag
+  (`ParamNodeOffset`). Arithmetic on offsets is 64-bit. Changing a clip value shifts the whole curve without rewriting
+  the nodes.
+- Interpolation works on those offsets and clamps only the resolved audible value, so a shifted ramp keeps
+  progressing even beyond a parameter limit.
+- Unbound temporary parameters and clipboard nodes use a zero reference, keeping the existing absolute-value paste
+  behaviour across parameter types.
+- Clipboard nodes hold whole, unclamped values, so a pasted curve past a parameter's range keeps its shape.
+- Pasting over every node keeps the curve's current value, which lives with the nodes.
+- Append and stolen-node operations translate between source and destination references to preserve their sound.
+
+### Writing automation regions
+
+- Writing a region over the whole loop, or recording into a loop shorter than the recorder's clearing window,
+  deletes the automation, then sets the value, and notifies once the value is in place. A route left without effect
+  isn't deleted with another cable moved under the value.
+- The automation editor writes each pad's region once, then looks the route up again, as the write can delete it.
+- The nodes it re-creates either side of an edited pad keep their whole values, which may lie past the parameter's
+  range, as does the current value when it comes from one of them.
+- Shortening a clip past all but one of a curve's nodes deletes the curve, and keeps the value playing as the clip
+  value.
+- Nudging a step onto the only other never leaves a curve without nodes: the single node holds the value the nudged
+  step played, rather than exposing the clip value under the curve.
+- Deleting arranger time keeps both passages it leaves as they played, to within one of rounding where a node now
+  splits a ramp. See [The arranger's cut](#the-arrangers-cut) for the rule and how the nodes it needs follow from
+  it.
+- Undoing an insert of arranger time moves the nodes after it back (`ParamSet::removeInsertedTime()`), so a ramp the
+  insert stretched plays as it did before. Cutting the time out instead would keep it stretched, as a cut keeps the
+  passage before it.
 
 ## Persistence
 
-### Song files
-
-- Each fixed and expression parameter's whole state is one versioned string, keyed by name: `1:`, its unclamped clip
-  value, then each node's position, with bit 31 set if it's interpolated, and its offset from the clip value.
-- A value is 8 hex digits, or `w` and 16 digits for one which doesn't fit in 32 bits.
-- Each string is written from a copy of the parameter taken first, as writing can run playback and MIDI input.
-- Older firmware doesn't read these strings, as with newer note data, so songs give community firmware 1.4.0 as the
-  earliest compatible firmware, and earlier firmware refuses to load them.
-- Output baselines are written keyed by name. A fixed parameter without one takes the value of the first clip bound
-  to the output.
-- Existing files use their saved values as the baseline.
-
 ### Preset files
 
-- Preset files keep the legacy attributes, holding effective values.
-- Loading a preset establishes a new baseline from its saved sound.
+- Sound and kit presets keep the existing format: each parameter attribute holds its effective value, and the file
+  itself is the baseline.
+- A MIDI preset writes its nonzero CC baselines in a `presetMidiValues` element, keyed `p` and the CC number, e.g.
+  `p74`.
+- Saving a preset omits the song's historical baseline, so loading it establishes its saved sound as a fresh
+  baseline.
+
+### Song files
+
+Each parameter's whole state is one versioned string, so a loader never combines fields written at different times.
+Older firmware doesn't read these strings, as with newer note data, so songs give community firmware 1.4.0 as the
+earliest compatible firmware, and earlier firmware refuses to load them.
+
+#### Format, version 1
+
+```
+string := "1:" value node*
+value  := 8 hex digits                 (a value that fits in 32 bits)
+        | "w" 16 hex digits            (a wider one)
+node   := 8 hex digits value           (position, with bit 31 set if interpolated; offset)
+```
+
+- Values are two's complement.
+- The first value is the unclamped clip value. Each node's offset is from the clip value, clamped as the parameter's
+  own value is.
+- A value which doesn't fit in 32 bits, such as a clip offset carried past the parameter's maximum, is written as
+  `w` and 16 digits: `1:w0000000080000000`.
+
+#### Tags and keys
+
+| Written as | Holds |
+| --- | --- |
+| `layeredPatchedParams`, `layeredUnpatchedParams` | A clip's fixed parameters, one attribute each, keyed by `params::paramKeyForFile()` |
+| `amountLayered` | A patch cable's string |
+| `valueLayered` | A MIDI CC entry's string |
+| `<name>Layered`, e.g. `pitchBendLayered` | An expression parameter's string |
+| `presetPatchedParams`, `presetUnpatchedParams` | An output's fixed-parameter baselines, by parameter key, in decimal |
+| `presetPatchCables` | An output's route baselines, by route name, in decimal |
+| `presetMidiValues` | An output's CC baselines, by `p` followed by the CC number, in decimal |
+
+- `params::paramKeyForFile()` gives the name `paramNameForFile()` gives a parameter, and `tempo` for the song's
+  tempo. A compile-time check ensures each parameter of a collection has a name of its own which maps back to it.
+- A few keys differ from the legacy attribute names, because the legacy names depend on where the attribute is
+  nested. For example, a sound's legacy `volume` attribute is the `volumePostFX` key, and `attack` in `<envelope1>`
+  is `env1Attack`.
+- A route is named by its destination parameter, then its sources from the nearest to the destination, joined by
+  `.`, such as `lpfFrequency.lfo1` or `lpfFrequency.lfo1.envelope2`.
+- The legacy parameter attributes aren't written in songs.
+
+#### Writing
+
+- Each string is written from a copy of the parameter taken before the parameter's first write, as writing can run
+  playback and MIDI input.
+- A song saves each route's polarity from the cable whose curve it copies, before writing any of that route, so MIDI
+  input run by the write can't pair one cable's polarity with another's strength.
+- A song keeps a route controlling the depth of a route a clip lost, e.g. one turned down to zero, under that
+  route marked `absent`, which loads as no route and takes no cable, so its automation survives. A preset, which
+  would load such a route as nothing, doesn't write it.
+- Saving a song doesn't change the song baseline.
+
+#### Loading
+
+- A curve's current value isn't saved. Playback sets it from the curve, and a loaded curve starts at its value at
+  the loop start.
+- A MIDI clip's CC instead starts at its clip value, as the legacy format loads it, so the first value playback
+  reaches is sent even when it's the curve's start.
+- Nodes at or past the timeline limit a loader reads up to are dropped.
+- A string which isn't version 1, or is cut short before its clip value, leaves the parameter as it was. A node
+  whose offset is out of range ends the curve there. A saved value beyond 2^52 is rejected.
+- Loading fails, rather than losing values, when there isn't memory to hold them:
+  - a curve a loader can't hold every node of. Readers which return no error report it to the deserializer, which
+    the load checks once the file is read;
+  - a MIDI preset or song whose CC baselines can't be held;
+  - a song whose synth baselines can't be held.
+
+#### Missing baselines
+
+- Every fixed parameter has a baseline. A loaded song names each one. One it doesn't name, as in a song saved before
+  baselines, takes the value of the first clip bound to the output.
+- A patch route or CC either is in the preset or isn't, so one a saved table doesn't name has none, which reads as
+  zero.
+- If a song has no route or CC table, they're taken from the first clip, as for fixed parameters.
+- Older files use their saved instrument or default values as the baseline, or the first associated clip's values
+  if no instrument defaults were saved. Loading never rereads a preset file to guess a lost original baseline.
+- MIDI vector relocation and patch-cable sorting rebind AutoParams to their moved clip values.
+
+### Example: a synth's filter frequency
+
+Each case shows one song as firmware before this change saves it ("before"), and as it's
+saved now ("after"). The synth's preset sets `lpfFrequency` to `0x50000000`
+(1342177280). Only the lines for that parameter are shown. Song files list output
+definitions (`<sound>`) before clips (`<instrumentClip>`).
+
+**1. Preset value only.** The clip leaves the filter where the preset has it.
+
+Before: the clip holds the effective value, and nothing records that it's the preset's.
+
+```xml
+<sound name="SYNTH">
+</sound>
+<instrumentClip>
+	<soundParams
+		lpfFrequency="0x50000000" />
+</instrumentClip>
+```
+
+After: the output holds the baseline, and the clip's value equals it, so the clip's
+offset is zero.
+
+```xml
+<sound name="SYNTH">
+	<presetPatchedParams
+		lpfFrequency="1342177280" />
+</sound>
+<instrumentClip>
+	<soundParams>
+		<layeredPatchedParams
+			lpfFrequency="1:50000000" />
+	</soundParams>
+</instrumentClip>
+```
+
+**2. Preset value and clip offset.** The clip turns the filter up to `0x60000000`.
+
+Before: only the effective value is saved.
+
+```xml
+<instrumentClip>
+	<soundParams
+		lpfFrequency="0x60000000" />
+</instrumentClip>
+```
+
+After: the baseline is unchanged, and the clip value is `0x60000000`. Loading binds it to
+the baseline as an offset of `0x10000000`, so if the preset is saved again with another
+frequency, this clip keeps its offset and moves with it.
+
+```xml
+<sound name="SYNTH">
+	<presetPatchedParams
+		lpfFrequency="1342177280" />
+</sound>
+<instrumentClip>
+	<soundParams>
+		<layeredPatchedParams
+			lpfFrequency="1:60000000" />
+	</soundParams>
+</instrumentClip>
+```
+
+**3. Preset value, clip offset and automation offsets.** The clip also automates the
+filter: at tick 0 it steps to `0x70000000`, and by tick 96 it ramps to `0x50000000`.
+The song is saved with playback at tick 0.
+
+Before: the current value, then each node's absolute value and position (bit 31 set if
+the node is reached by a ramp). The clip value under the automation isn't saved.
+
+```xml
+lpfFrequency="0x7000000070000000000000005000000080000060"
+```
+
+| Part       | Meaning                                         |
+|------------|-------------------------------------------------|
+| `70000000` | current value, wherever playback was            |
+| `70000000` | node value                                      |
+| `00000000` | node position: tick 0, a step                   |
+| `50000000` | node value                                      |
+| `80000060` | node position: tick 96, a ramp                  |
+
+After: the clip value, then each node's position and its offset from the clip value.
+
+```xml
+lpfFrequency="1:60000000000000001000000080000060F0000000"
+```
+
+| Part       | Meaning                                                   |
+|------------|-----------------------------------------------------------|
+| `1:`       | version                                                   |
+| `60000000` | clip value                                                |
+| `00000000` | node position: tick 0, a step                             |
+| `10000000` | node offset: +`0x10000000`, so `0x70000000`               |
+| `80000060` | node position: tick 96, a ramp                            |
+| `F0000000` | node offset: −`0x10000000`, so `0x50000000`               |
+
+The values played are the same. Deleting the automation after loading reveals the clip
+value, `0x60000000`, and the curve moves with the clip value and the preset beneath it.
+
+A real save shows the same change. `TEMPOTEST.XML`'s song tempo automation, saved before
+and after:
+
+```xml
+tempo="0x0000BB8000002EE0000000000000177000000060"
+tempo="1:00002EE0000000000000000000000060FFFFE890"
+```
+
+Before, the current value `0xBB80` comes first, then the nodes 12000 at tick 0 and 6000
+at tick 96. After, the clip value is 12000, and the nodes are offsets of 0 and −6000.
 
 ### Saving a preset
 
 After a successful instrument preset save, its saved values become the in-memory baseline.
+
+#### What moves
 
 | Saved with the preset | Values | Undo records |
 | --- | --- | --- |
@@ -120,35 +401,109 @@ After a successful instrument preset save, its saved values become the in-memory
 - The owner's backed-up managers, such as removed kit rows, are bound too, and gain any parameter the save adds to
   its clips.
 - Saving a kit row as a sound preset rebases that drum the same way.
-- The rebase is all or nothing: storage for every parameter is prepared first, and if that fails no baseline
-  changes. The file is still saved and the error is reported.
-- Preset saving temporarily records the exact values serialized (12 bytes per entry on ARM, plus array capacity),
-  then releases the record. Automation advancing during SD IO therefore can't change the new baseline.
+
+#### Routes and CCs
+
+- Clips lacking a saved MIDI CC or patch route gain it with no offset, so it follows the baseline, even if the save
+  doesn't move the baseline. An active clip's sound then recalculates its patching to the route, as when one is
+  deleted.
+- Routes in the baseline table which the preset didn't save, or saved at zero, get a zero baseline. As after any
+  edit, a clip's cable is then removed only if its offset and automation are also zero; otherwise it keeps its
+  offset. Backed-up managers drop such a route too.
+- A preset holds, and records as the baseline, the strength rendering plays, so a layered value beyond the playable
+  range is saved at the limit.
+- A route controlling the depth of a route saved without strength loads as nothing, so the save records it at zero.
+- A route the save creates in another clip takes the polarity written to the file, which the save records with its
+  strength.
+- A CC the saved clip lacks is saved at its baseline, and clips lacking it gain it too.
+
+#### All or nothing
+
+- A save checks that every manager has room for the routes it adds, counting the slots of the routes it clears
+  there, and clears those before adding any.
+- It allocates every MIDI CC a clip lacks before changing any baseline, so running out of memory changes none.
+- Storage for every parameter is prepared first, and if that fails no baseline changes. The file is still saved and
+  the error is reported.
+
+#### The saved values
+
+- Preset saving temporarily records the exact values serialized (16 bytes per entry on ARM, holding a route's
+  polarity, plus array capacity), then releases the record. Automation advancing during SD IO therefore can't
+  change the new baseline.
 - Entries are keyed by collection address and parameter ID, not by the parameter's own address, because file IO
   runs the audio and MIDI routines, which can move parameter storage.
-- Saving a song doesn't change the song baseline.
+
+## Design rules
+
+Each rule below is stated once, enforced in one place, and checked by a test written against the rule rather than
+against the cases that broke it. A change touching one of these should keep its rule, not add a case to it.
+
+### The arranger's cut
+
+`AutoParam::deleteTime()`. The song's curve plays, over its infinite loop length (`AutoParamData::getOffsetAtPos()`):
+
+- before its first node, the first node's value if that's a ramp, otherwise the last node's;
+- between two nodes, the left one's value, or a ramp into the right one if that's a ramp. A ramp between two equal
+  values holds still, as a step does;
+- after its last node, the last node's value.
+
+Cutting ticks `[start, end)` keeps each tick before the cut playing what it did, and each tick after it playing what
+played `end - start` ticks later. The nodes that needs follow from the curve's shape at the cut's two edges, never
+from comparing values after the change:
+
+| Node | Where | When |
+| --- | --- | --- |
+| The end of a ramp running into the cut, at the value it reached | One tick before the cut | The node after the last one kept is a ramp from a different value, and that node isn't already there |
+| The first node's value, as a step | 0 | Every node from the first is cut, the first was a ramp, and its value differs from the last node's |
+| The value at the cut's far edge, as a step | The cut point | Unless a node is at the far edge, which becomes a step |
+
+- A cut with no node in it needs nothing where the curve holds across it, or within the passage before the first
+  node, so it allocates nothing there.
+- The nodes cut become the nodes needed, and any more are reserved before anything changes. Without memory for them,
+  the later nodes still move with the clips, and the curve keeps playing what it did before its first node and after
+  its last. One passage at the cut gives way: the one after it, which runs on from the node before it, except where
+  no node follows the cut. The step there is then the curve's last node, whose value the curve also plays before its
+  first, so it stays, as the end of the ramp into the cut, which then ends at the cut point.
+- Undoing an insert of time moves the nodes back (`ParamSet::removeInsertedTime()`) rather than cutting.
+- Tested by `DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed`, which checks every tick of 20 curves under 7 cuts,
+  and the values after the last node, with memory and with the curves' node storage full, the full storage taking
+  nothing from what the cut leaves after it, and `DeletingArrangerTimeAddsNoNodeItDoesntNeed`.
 
 ## Validation and costs
 
-The CppUTest suites compile production code. They cover the value model, node evaluation and attribute IO; full UI
-and audio behaviour needs emulator testing.
+See [the parameter tests](../../tests/unit/parameters/README.md) for the CI-executable production-code tests.
+Emulator A/B/C inspection uses layout offsets compiled from each revision, not assumed shared object layouts.
 
 ### Memory
 
 | Item | Size on ARM | Notes |
 | --- | --- | --- |
-| `AutoParam` | 8 bytes | |
-| Clip value | 12 bytes | |
+| `AutoParam` without automation | 8 bytes | Only its lazy curve pointer and clip-value binding |
+| Clip value (`ClipParamValue`) | 12 bytes | Its offset, normally as the difference of two int32 endpoints |
 | Curve runtime value | 24 bytes | The full-width offset, its cached base and result, and the baseline version it was evaluated against |
 | `ParamNodeVector` | 96 bytes | Before allocator rounding |
-| Automation node | 12 bytes | |
+| Automation node | 12 bytes | `ParamNodeOffset` packs the offset into 56 signed bits after the interpolation flag |
+| Preset-save record entry | 16 bytes | Plus array capacity, only while a preset saves |
 
-- Automation playback state is allocated with the curve. The binding and standalone value stay with `AutoParam`.
-- Undo keeps live interpolation and override context while exchanging curve ownership.
-- A parameter manager's fixed collections share one allocation.
-- Shared audio getters limit duplicated layer-resolution code.
-- Render reads with parameter-manager context can use its existing automation summary to read the clip value
-  directly for an unautomated parameter. No pointer to that movable summary is kept in the parameter set.
+- Detaching or rebinding saturated values can need more than 33 bits. A second pointer tag then stores a signed
+  64-bit offset in the clip value's same two words, preserving the full unclamped value without growing the object.
+  The zero-offset tag still gives a direct shared-baseline read.
+- Automation playback state is allocated with the node vector, only when needed. The binding and standalone value
+  stay with `AutoParam`.
+- Offsets saturate rather than wrap.
+- All parameter storage keeps the allocator's power-of-two size classes, so freed blocks can be reused by later
+  allocations rather than fragmenting the heap.
+- The collections a `ParamManager` sets up together (unpatched, patched and patch cable sets) share one allocation,
+  as they're always moved and freed together. Expression parameters, which come and go separately, have their own.
+- Preset arrays and additional firmware code still consume memory. Emulator A/B measurements must include those
+  costs as well as heap allocations. Hardware rendering performance needs separate verification before release.
+
+### Cloning and undoing curves
+
+- Cloning copies curve data into independent storage. `AutoParam::cloneFrom()` resets interpolation increments and
+  override timing; `AutoParam::beenCloned()` clears override timing.
+- Undo swaps curve ownership while keeping the owning parameter's clip binding and live interpolation and override
+  context.
 
 ### Evaluating curves
 
@@ -160,20 +515,24 @@ and audio behaviour needs emulator testing.
   directly must call `parameterBaselinesChanged()`.
 - Attaching, copying or structurally editing a curve marks its evaluation as unchecked, so an emptied curve reads as
   unautomated.
+- Render reads with parameter-manager context can use its existing automation summary to read the clip value
+  directly for an unautomated parameter. No pointer to that movable summary is kept in the parameter set.
+- Audio-path collection getters share a non-inlined resolver, to reduce duplicated layer-selection code and
+  instruction-cache pressure.
 
 ### Code placement
 
-- Code that runs only on load, save, clone, undo/redo or a user edit is placed in SDRAM with `PLACE_SDRAM_TEXT`, as
-  GUI code is, leaving internal RAM for the audio path.
+- Code that runs only on load, save, clone, undo/redo or a user edit is placed in SDRAM with `PLACE_SDRAM_TEXT`,
+  as GUI code is, leaving internal RAM for the audio path.
 - `PLACE_SDRAM_TEXT` must never be used on code that can run while rendering.
 
 ## Control access boundary
 
 ### Control API
 
-Normal parameter controls call `ParamCollection::getValueForControl(parameterContext)` and
-`setValueFromControl(value, parameterContext, position, length)`. The context includes AutoParam, but fixed-parameter
-reads of the clip value don't dereference it.
+Normal parameter controls call `ParamCollection::getValueForControl(id, context)` and
+`setValueFromControl(value, parameterContext, position, length)`. The context needs a parameter ID and collection,
+not an AutoParam pointer.
 
 | Edit | Selects |
 | --- | --- |
@@ -185,8 +544,8 @@ reads of the clip value don't dereference it.
 - Changed clip-value edits still access automation, for undo and effective-value notifications.
 - Automation drawing in the editor calls `setValueForRegion` explicitly. Empty regions are skipped, including
   endpoint remainders at the smallest zoom, so drawing can't fall through to clip-value editing.
-- Fixed-parameter reads use the production `readControlValue` operation. Baseline and clip reads don't dereference
-  AutoParam.
+- Fixed, MIDI and cable reads share the production `readControlValue` operation. Baseline and clip reads don't
+  dereference AutoParam, and MIDI reads don't create missing CC entries.
 
 ### Render API
 
@@ -200,10 +559,9 @@ AutoParam for unautomated parameters.
 
 - Benchmark hot callers before replacing compact calls: extra inlined code and longer-lived references can increase
   cache misses and register pressure.
-- Only ParamManager can construct a `ParamRenderValues` reader, pairing the set with its own automation summary. The
-  raw ParamSet render accessor is private.
-- The reader is a live view, not a value snapshot: it mustn't outlive collection replacement, cloning or song
-  loading. It adds no persistent parameter storage.
+- Only ParamManager can construct a `ParamRenderValues` reader, pairing the set with its own automation summary.
+- The raw ParamSet render accessor is private. The reader is a live view, not a value snapshot: it mustn't outlive
+  collection replacement, cloning or song loading. It adds no persistent parameter storage.
 - Render readers must not be used to choose which value a control edits. That decision belongs to the control API.
 
 ### AutoParam access
@@ -218,7 +576,8 @@ AutoParam for unautomated parameters.
   `auto_param_storage.cpp`. AutoParam returns only `const AutoParamData&` from `data()`, so a caller can't convert a
   live AutoParam to mutable data or use that view to edit nodes.
 - Standalone data objects remain usable for production data operations and unit tests. Tests exercise these exact
-  production implementations, not copies, and have no test-only friendship.
+  production implementations, not copies, and have no test-only friendship. MIDI tests exercise the real owning
+  entry and vector APIs for loading, playback and cleanup.
 - C++ assertions check the inaccessible constructors, private setters, immutable live data view and hidden node
   storage.
 - The interfaces contain only transient references and inline forwarding methods. They add no per-parameter fields

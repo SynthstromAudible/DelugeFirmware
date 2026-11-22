@@ -142,7 +142,10 @@ void AutoParam::setValueForLiveInput(int32_t value, ModelStackWithAutoParam cons
 			// If the Clip is too short to meaningfully record anything / not cause an error
 			int32_t effectiveLength = modelStack->getLoopLength();
 			if (ticksToClear >= effectiveLength) {
-				deleteAutomation(nullptr, modelStack);
+				// Notified once the value is in place, at getOut: notifying now could delete a patch cable left with
+				// no effect, moving another cable into this one's place.
+				automationChanged = isAutomated();
+				deleteAutomation(nullptr, modelStack, false);
 				goto getOut;
 			}
 
@@ -1080,9 +1083,25 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, true, true, isAutomated());
 }
 
+void AutoParam::holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
+                                   RegionInterpolation interpolation) {
+	int64_t offset = getOffsetAtPos(pos, modelStack);
+	// The live value, if the write sets it, gets the whole offset too, so playback and the stored step agree when the
+	// clip value changes.
+	setValueForRegion(pos, length, resolveOffset(offset), modelStack, ActionType::NOTE_EDIT, &offset, interpolation);
+	// A write over the whole loop leaves no nodes, and can delete a route.
+	if (length >= static_cast<uint32_t>(modelStack->getLoopLength())) {
+		return;
+	}
+	int32_t i = nodes.search(static_cast<int32_t>(pos), GREATER_OR_EQUAL);
+	if (i < nodes.getNumElements() && nodes.getElement(i)->pos == static_cast<int32_t>(pos)) {
+		nodes.getElement(i)->offset = offset;
+	}
+}
+
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
                                   ModelStackWithAutoParam const* modelStack, ActionType actionType,
-                                  RegionInterpolation interpolation) {
+                                  int64_t const* liveOffset, RegionInterpolation interpolation) {
 
 	int32_t old_value = getCurrentValue();
 	bool automatedBefore = isAutomated();
@@ -1108,7 +1127,10 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 	// First, special case if our region covers the whole NoteRow / Clip / TimelineCounter
 	if (length == effectiveLength) {
 		if (isAutomated()) {
-			deleteAutomation(action, modelStack);
+			// Notified once the value is in place, below: notifying now could delete a patch cable left with no
+			// effect, moving another cable into this one's place.
+			deleteAutomation(action, modelStack, false);
+			automationChanged = true;
 		}
 		else {
 			if (action) {
@@ -1148,7 +1170,12 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 		if (mostRecentI == firstI) {
 			resetInterpolationIncrement();
 yesChangeCurrentValue:
-			setCurrentValueBasicForSetup(value);
+			if (liveOffset != nullptr) {
+				setCurveValue(*liveOffset);
+			}
+			else {
+				setCurrentValueBasicForSetup(value);
+			}
 		}
 		else {
 			view.notifyParamAutomationOccurred(modelStack->paramManager);
