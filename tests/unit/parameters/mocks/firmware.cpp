@@ -15,6 +15,9 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "storage/flash_storage.h"
+#include <array>
+#include <charconv>
+#include <cstdint>
 #include <cstdlib>
 #include <source_location>
 
@@ -57,6 +60,19 @@ Polarity defaultPatchCablePolarity = Polarity::BIPOLAR;
 // Matches the production patcher global, including its name and array type.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,readability-identifier-naming)
 int32_t rangeFinalValues[kMaxNumPatchCables]{};
+// Patch source names are in util/functions.cpp, which needs the firmware's file system and display. The tests name
+// each source by its number, which reads back as the same source.
+char const* sourceToString(PatchSource source) {
+	static std::array<std::array<char, 4>, 256> names{};
+	auto& name = names.at(static_cast<uint8_t>(source));
+	std::to_chars(name.data(), name.data() + name.size() - 1, static_cast<uint8_t>(source));
+	return name.data();
+}
+PatchSource stringToSource(char const* name) {
+	uint8_t number = 0;
+	std::from_chars(name, name + strlen(name), number);
+	return static_cast<PatchSource>(number);
+}
 void copyModelStack(void* /*unused*/, void const* /*unused*/, int32_t /*unused*/) {
 	unexpectedService();
 }

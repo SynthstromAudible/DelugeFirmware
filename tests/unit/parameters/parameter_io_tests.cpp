@@ -1,4 +1,5 @@
 #include "CppUTest/TestHarness.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "storage/parameter_value_io.h"
 #include <array>
 #include <string>
@@ -103,6 +104,27 @@ TEST(ParameterIOTests, UnknownJsonNumbersDoNotConsumeFollowingParameters) {
 	CHECK_EQUAL(1, count);
 	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+TEST(ParameterIOTests, OnlyCanonicalRouteIdsAreValid) {
+	ParamDescriptor direct;
+	direct.setToHaveParamAndSource(0, static_cast<PatchSource>(1));
+	ParamDescriptor range;
+	range.setToHaveParamAndTwoSources(0, static_cast<PatchSource>(1), static_cast<PatchSource>(2));
+	CHECK(PatchCableSet::isValidParamId(static_cast<uint32_t>(direct.data)));
+	CHECK(PatchCableSet::isValidParamId(static_cast<uint32_t>(range.data)));
+	// A reserved bit changes how patching classifies the route.
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(direct.data) & 0x7FFFFFFFU));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(range.data) & 0x7FFFFFFFU));
+	ParamDescriptor no_parameter;
+	no_parameter.setToHaveParamAndSource(deluge::modulation::params::kNumParams, static_cast<PatchSource>(1));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(no_parameter.data)));
+	ParamDescriptor no_source;
+	no_source.setToHaveParamAndSource(0, static_cast<PatchSource>(kNumPatchSources));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(no_source.data)));
+	ParamDescriptor parameter_only;
+	parameter_only.setToHaveParamOnly(0);
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(parameter_only.data)));
 }
 
 // NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)

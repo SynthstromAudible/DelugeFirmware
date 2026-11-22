@@ -2,6 +2,7 @@ add_executable(ParameterTests
   RunAllTests.cpp
   param_manager_tests.cpp
   auto_param_tests.cpp
+  midi_param_tests.cpp
   parameter_io_tests.cpp
   parameter_save_tests.cpp
   parameter_control_value_tests.cpp
@@ -9,8 +10,10 @@ add_executable(ParameterTests
   mocks/memory.cpp
   mocks/firmware.cpp
   mocks/file_reader.cpp
+  mocks/file_writer.cpp
   ../../../src/deluge/storage/JsonDeserializer.cpp
   ../../../src/deluge/storage/Deserializer.cpp
+  ../../../src/deluge/storage/JSONSerializer.cpp
   ../../../src/deluge/util/format_integer.c
   ../../../src/deluge/util/d_string.cpp
   ../../../src/deluge/util/firmware_version.cpp
@@ -19,6 +22,7 @@ add_executable(ParameterTests
   ../../../src/deluge/util/container/array/ordered_resizeable_array_with_multi_word_key.cpp
   ../../../src/deluge/modulation/params/param_manager.cpp
   ../../../src/deluge/modulation/params/param_collection.cpp
+  ../../../src/deluge/modulation/params/param.cpp
   ../../../src/deluge/modulation/params/param_set.cpp
   ../../../src/deluge/modulation/patch/patch_cable_set.cpp
   ../../../src/deluge/modulation/patch/patch_cable.cpp
