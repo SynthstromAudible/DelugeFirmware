@@ -733,8 +733,8 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 			// once first or last pad in a multi pad press is adjusted, re-render calculate multi pad
-			// press based on revised start/ending values
-			if (getMultiPadPressSelected()) {
+			// press based on revised start/ending values. Not if the edit deleted the route.
+			if (getMultiPadPressSelected() && modelStackWithParam->autoParam != nullptr) {
 
 				handleAutomationMultiPadPress(modelStackWithParam, clip, getLeftPadSelectedX(), 0,
 				                              getRightPadSelectedX(), 0, effectiveLength, xScroll, xZoom, true);
@@ -997,31 +997,29 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 
 	// create a node to the left with the current interpolation status
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
+	// Each keeps the whole of its value, which may lie past the parameter's range.
 	if (squareNodeLeftStart >= 0) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->setValueForRegion(squareNodeLeftStart, kParamNodeWidth, currentValue, modelStack,
-		                                         ActionType::NOTE_EDIT, editorInterpolation());
+		if (!ParamCollection::holdRegionValue(modelStack, squareNodeLeftStart, kParamNodeWidth,
+		                                      editorInterpolation())) {
+			return;
+		}
 	}
 
 	// create a node to the right with the current interpolation status
 	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
 	if (squareNodeRightStart < effectiveLength) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
-		modelStack->autoParam->setValueForRegion(squareNodeRightStart, kParamNodeWidth, currentValue, modelStack,
-		                                         ActionType::NOTE_EDIT, editorInterpolation());
+		if (!ParamCollection::holdRegionValue(modelStack, squareNodeRightStart, kParamNodeWidth,
+		                                      editorInterpolation())) {
+			return;
+		}
 	}
 
 	// reset interpolation to false for the single pad we're changing (so that the nodes around it don't
 	// also change)
 	initInterpolation();
 
-	// called twice because there was a weird bug where for some reason the first call wasn't taking
-	// effect on one pad (and whatever pad it was changed every time)...super weird...calling twice
-	// fixed it...
-	modelStack->autoParam->setValueForRegion(squareStart, squareWidth, newValue, modelStack, ActionType::NOTE_EDIT,
-	                                         editorInterpolation());
-	modelStack->autoParam->setValueForRegion(squareStart, squareWidth, newValue, modelStack, ActionType::NOTE_EDIT,
-	                                         editorInterpolation());
+	// A whole-loop write of zero deletes a route, so nothing below may assume it's still there.
+	ParamCollection::setRegionValue(modelStack, squareStart, squareWidth, newValue, editorInterpolation());
 
 	if (!getOnArrangerView()) {
 		modelStack->getTimelineCounter()->instrumentBeenEdited();
@@ -1266,14 +1264,21 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 		// reset interpolation settings to default
 		initInterpolation();
 
-		// set value for beginning pad press at the very first node position within that pad
-		setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge, firstPadX,
-		                            effectiveLength, xScroll, xZoom);
-
-		// set value for ending pad press at the very last node position within that pad
 		int32_t squareStart = std::min(effectiveLength, secondPadRightEdge) - kParamNodeWidth;
-		setAutomationParameterValue(modelStackWithParam, secondPadValue - kKnobPosOffset, squareStart, secondPadX,
-		                            effectiveLength, xScroll, xZoom);
+		// An encoder turn has already written the endpoint it moved, and leaves the other as it is: rewriting that
+		// from its knob position would lose any part of its value past the range.
+		if (!modEncoderAction) {
+			// set value for beginning pad press at the very first node position within that pad
+			setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge,
+			                            firstPadX, effectiveLength, xScroll, xZoom);
+
+			// set value for ending pad press at the very last node position within that pad
+			// A write which deletes the route, e.g. zero over the whole loop, leaves nothing more to write.
+			if (modelStackWithParam->autoParam != nullptr) {
+				setAutomationParameterValue(modelStackWithParam, secondPadValue - kKnobPosOffset, squareStart,
+				                            secondPadX, effectiveLength, xScroll, xZoom);
+			}
+		}
 
 		// converting variables to float for more accurate interpolation calculation
 		float firstPadValueFloat = static_cast<float>(firstPadValue);
@@ -1283,7 +1288,7 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 		// loop from first pad to last pad, setting values for nodes in between
 		// these values will serve as "key frames" for the interpolation to flow through
-		for (int32_t x = firstPadX; x <= secondPadX; x++) {
+		for (int32_t x = firstPadX; x <= secondPadX && modelStackWithParam->autoParam != nullptr; x++) {
 
 			int32_t new_knob_pos = 0;
 			int32_t square_width = 0;
@@ -1336,10 +1341,8 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			// set value for pads in between
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
-			modelStackWithParam->autoParam->setValueForRegion(squareStart, square_width, newValue, modelStackWithParam,
-			                                                  ActionType::NOTE_EDIT, editorInterpolation());
-			modelStackWithParam->autoParam->setValueForRegion(squareStart, square_width, newValue, modelStackWithParam,
-			                                                  ActionType::NOTE_EDIT, editorInterpolation());
+			ParamCollection::setRegionValue(modelStackWithParam, squareStart, square_width, newValue,
+			                                editorInterpolation());
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();

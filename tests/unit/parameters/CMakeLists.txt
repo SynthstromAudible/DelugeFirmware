@@ -7,6 +7,7 @@ add_executable(ParameterTests
   string_tests.cpp
   patch_cable_read_tests.cpp
   auto_param_tests.cpp
+  midi_param_tests.cpp
   parameter_io_tests.cpp
   parameter_save_tests.cpp
   parameter_control_value_tests.cpp

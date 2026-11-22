@@ -838,8 +838,24 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 					ParamDescriptor paramDescriptor;
 					params::getPatchCableFromShortcut(xDisplay, yDisplay, &paramDescriptor);
 
+					// Drawing mustn't create a route the clip lacks, which would take one of its cable slots. The
+					// route's destination finds the parameters of the clip or drum.
 					modelStackWithParam = getModelStackWithParamForClip(
-					    modelStackWithTimelineCounter, clip, paramDescriptor.data, params::Kind::PATCH_CABLE);
+					    modelStackWithTimelineCounter, clip, paramDescriptor.getJustTheParam(), params::Kind::PATCHED);
+					auto route_id = static_cast<int32_t>(paramDescriptor.data);
+					if (modelStackWithParam != nullptr) {
+						ParamCollectionSummary* summary = modelStackWithParam->paramManager->getPatchCableSetSummary();
+						auto* cables = static_cast<PatchCableSet*>(summary->paramCollection);
+						AutoParam* route = cables->getParam(route_id);
+						if (route == nullptr) {
+							// An unautomated route, as it reads once created.
+							pixel = colours::grey;
+							occupancyMask[yDisplay][xDisplay] = 64;
+							continue;
+						}
+						modelStackWithParam = modelStackWithParam->addParamCollectionAndId(cables, summary, route_id)
+						                          ->addAutoParam(route);
+					}
 				}
 				// expression params, so sounds or midi/cv, or a single drum
 				else if (params::expressionParamFromShortcut(xDisplay, yDisplay) != kNoParamID) {

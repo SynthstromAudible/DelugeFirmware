@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-122 parameter tests, in the binaries described below.
+149 parameter tests, in the binaries described below.
 
 They cover how a parameter's value is built from its layers (an output's baseline, a clip's offset from it, and
 automation relative to the clip value), how those layers are stored, edited, saved, loaded and rendered, and
@@ -15,11 +15,12 @@ along with the bugs found while building them.
 | `string_tests.cpp` | `ParameterTests` | `StringTests` | The firmware's `String`, whose copies share their memory |
 | `patch_cable_read_tests.cpp` | `ParameterTests` | `PatchCableReadTests` | Reading a sound's patch cables, and noting those it drops for the load to show |
 | `dropped_cable_read_tests.cpp` | `ParameterTests` | `DroppedCableReadTests` | Dropping the patch cables a full sound can't hold without reading them |
-| `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests` | Automation curves, their storage, undo, evaluation and file strings |
+| `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests`, `BoundParamDataTests` | Automation curves, their storage, undo, evaluation and file strings |
 | `../parameter_value_tests.cpp` | `UnitTests` | `ParameterValueTests`, `AutomationValueTests` | The value classes' layered arithmetic |
 | `parameter_control_value_tests.cpp` | `ParameterTests` | `ParameterControlValueTests` | Which layer a control reads and edits |
 | `parameter_io_tests.cpp` | `ParameterTests` | `ParameterIOTests` | The JSON and XML parameter readers |
 | `parameter_save_tests.cpp` | `ParameterTests` | `ParameterSaveTests` | Writing parameters to files, and loading them back |
+| `midi_param_tests.cpp` | `ParameterTests` | `MIDIParamVectorTests` | MIDI CC storage |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
@@ -46,10 +47,11 @@ fail with its fix removed.
 
 | Bug | How it showed | Tests |
 | --- | --- | --- |
-| A parameter changing while the file was written | A saved value mixing two states, a CC written twice, or a polarity paired with another cable's strength | `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges`<br>`ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy`<br>`PresetSaveRetainsSerializedValueWhileAutomationAdvances` |
-| A load losing data without saying so | A curve shortened, or baselines missing, after loading without memory | `LayeredStringReportsNodesItCouldNotHold` |
+| Routes created with a different polarity in each clip | Switching clips changed how a source modulated its destination | `ASongSavesARoutesPolarityWithItsStrength` |
+| A parameter changing while the file was written | A saved value mixing two states, a CC written twice, or a polarity paired with another cable's strength | `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges`<br>`MidiCurveEditedDuringSaveIsWrittenFromOneCopy`<br>`MidiCCAddedDuringSaveIsCreatedAndEachCCIsWrittenOnce`<br>`ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy`<br>`PresetSaveRetainsSerializedValueWhileAutomationAdvances` |
+| A load losing data without saying so | A curve shortened, or baselines missing, after loading without memory | `ACurveWithoutMemoryForItsNodesFailsTheLoad`<br>`LayeredStringReportsNodesItCouldNotHold` |
 | The JSON reader losing the fields after one it didn't know | Parameters after an unknown field, string, literal, decimal number or object value didn't load | `UnknownJsonFieldsAreSkippedWithoutLosingNextParameter`<br>`UnknownJsonValuesIgnoreBracesAndQuotesInStrings`<br>`UnknownJsonLiteralsDoNotConsumeFollowingParameters`<br>`UnknownJsonNumbersDoNotConsumeFollowingParameters`<br>`EmptyJsonParameterTableDoesNotConsumeNextValue`<br>`ANestedJsonParameterValueIsSkippedWhole`<br>`ANestedJsonNamedParameterValueIsSkippedWhole` |
-| The JSON reader reading a value of another type | A known parameter's string, boolean or null value, or a number with a fraction or exponent, left the reader inside it, losing the parameters and fields after it | `AJsonParameterValueOfAnotherTypeIsSkippedWhole`<br>`ASongsJsonBaselineOfAnotherTypeIsSkippedWhole`<br>`ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` |
+| The JSON reader reading a value of another type | A known parameter's string, boolean or null value, or a number with a fraction or exponent, left the reader inside it, losing the parameters and fields after it | `AJsonParameterValueOfAnotherTypeIsSkippedWhole`<br>`ASongsJsonBaselineOfAnotherTypeIsSkippedWhole`<br>`ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole`<br>`ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` |
 | A song string or CC read wrongly | Lower-case hex loaded as another value, an unreadable CC string changed the CC, or an older song's CC wasn't sent on the first play | `LayeredStringsReadHexDigitsInEitherCase` |
 | A value past a parameter's range clamped by an edit | A hidden overshoot lost, so the value came back wrong after moving into range | `ClipEditRetainsUnclampedCurveOvershoot`<br>`UndoPreservesScalarOvershootAfterLinkedBaselineChange`<br>`RebindingSamePresetPreservesClippedOvershoot` |
 | A loaded curve keeping room it doesn't use | A curve of wide offsets kept half as much memory again as its nodes, and one read up to a limit the room of every node in the file | `LayeredStringOfWideOffsetsKeepsOnlyItsNodes`<br>`LayeredStringCutShortKeepsOnlyTheNodesItRead` |
@@ -151,11 +153,13 @@ the wrong value; a deleted and recreated curve losing its clip binding; a clone 
 | `RestoringScalarToPresetRetainsRelativeCurve` | AutoParamTests | Restoring scalar to preset retains relative curve. |
 | `DeleteAutomationRestoresScalarFromBeforeAutomation` | AutoParamTests | Delete automation restores scalar from before automation. |
 | `ReadingAbsoluteNodesAndRestoringScalarReconstructsOffsets` | AutoParamTests | Reading absolute nodes and restoring scalar reconstructs offsets. |
+| `AutoParamCloneOwnsIndependentCurveAndScalar` | BoundParamDataTests | Auto param clone owns independent curve and scalar. |
 | `InterpolatesAcrossLoopBoundary` | AutoParamTests | Interpolates across loop boundary. |
 | `InfiniteTimelineHoldsEndpointsOutsideCurve` | AutoParamTests | Infinite timeline holds endpoints outside curve. |
 | `ReversePlaybackSelectsLeftValueAtSteppedNode` | AutoParamTests | Reverse playback selects left value at stepped node. |
 | `DeletingAndRecreatingCurveRetainsClipBinding` | AutoParamTests | Deleting and recreating curve retains clip binding. |
 | `UnboundParametersKeepFullWidthValuesWithoutAllocating` | AutoParamTests | Unbound parameters keep full width values without allocating. |
+| `ClonePreservesEvaluatedCurveAndIndependentScalar` | BoundParamDataTests | Clone preserves evaluated curve and independent scalar. |
 | `ClearingBindingActivatesStandaloneValueAndRebasesNodes` | AutoParamTests | Clearing binding activates standalone value and rebases nodes. |
 | `CloningPreservesUnclampedScalar` | AutoParamTests | Cloning preserves unclamped scalar. |
 
@@ -181,6 +185,8 @@ real vector ownership and undo and redo state exchange, without the UI's action 
 | `UndoableTrimPreservesPlaybackStateAndSupportsUndoRedo` | AutoParamTests | Undoable trim preserves playback state and supports undo redo. |
 | `UndoableTrimPreservesFloatInterpolationAndRelativeOffset` | AutoParamTests | Undoable trim preserves float interpolation and relative offset. |
 | `UndoPreservesScalarOvershootAfterLinkedBaselineChange` | AutoParamTests | Undo preserves scalar overshoot after linked baseline change. |
+| `ReusingZeroPresetRouteDoesNotChangeDetachedAutomation` | AutoParamTests | Reusing zero preset route does not change detached automation. |
+| `ReusingAZeroPresetSlotLeavesOtherZeroRoutesBound` | AutoParamTests | Reusing a zero preset slot leaves other zero routes bound. |
 | `UndoPreservesAutomatedScalarOvershootAndRelativeNodes` | AutoParamTests | Undo preserves automated scalar overshoot and relative nodes. |
 
 ### Evaluation cache and render values
@@ -216,11 +222,36 @@ differently from a fixed parameter.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
+| `ControlReadDoesNotCreateMissingCCOrAllocateAutomation` | MIDIParamVectorTests | Control read does not create missing CC or allocate automation. |
+| `ControlReadDistinguishesBaselineScalarAndAutomation` | MIDIParamVectorTests | Control read distinguishes baseline scalar and automation. |
 | `ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage` | ParameterControlValueTests | Scalar reads do not require automation or allocate curve storage. |
 | `AutomatedControlReadsChoosePresetClipOrLiveValue` | ParameterControlValueTests | Automated control reads choose preset clip or live value. |
 | `ClipEditPreservesCurveAndLiveInterpolationState` | ParameterControlValueTests | Clip edit preserves curve and live interpolation state. |
 | `ClipEditRetainsUnclampedCurveOvershoot` | ParameterControlValueTests | Clip edit retains unclamped curve overshoot. |
+| `PatchCableEditUsesSameScalarOperation` | ParameterControlValueTests | Patch cable edit uses same scalar operation. |
 | `EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection` | ParameterControlValueTests | Editing interface updates the live parameter with read only inspection. |
+| `LiveParameterSerializationReportsTheWrittenValue` | ParameterControlValueTests | Live parameter serialization reports the written value. |
+
+### MIDI CC storage
+
+**Intent.** A MIDI clip's CCs live in a sorted vector which relocates as CCs come and go. These tests check the keys
+and that every CC stays bound to its clip value and automation as the vector moves.
+
+**Detects.** Duplicate or out-of-order keys, including the internal ones above 127; a relocation leaving an AutoParam
+bound to its old storage; a detached backup not surviving its owner's destruction.
+
+**Guards against.** Use-after-free crashes and CCs swapping values after another CC is added or removed.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `NewParameterUsesBoundPreset` | MIDIParamVectorTests | New parameter uses bound preset. |
+| `AllKeysRemainUniqueAndSortedIncludingAbove127` | MIDIParamVectorTests | All keys remain unique and sorted including above 127. |
+| `InsertionRelocationPreservesScalarAndAutomationBinding` | MIDIParamVectorTests | Insertion relocation preserves scalar and automation binding. |
+| `DeletionRelocationRebindsSurvivingParameter` | MIDIParamVectorTests | Deletion relocation rebinds surviving parameter. |
+| `RejectsOutOfRangeKeys` | MIDIParamVectorTests | Rejects out of range keys. |
+| `DetachedBackupSurvivesPresetDestructionAndRebinding` | MIDIParamVectorTests | Detached backup survives preset destruction and rebinding. |
+| `SaturatedBackupSurvivesOwnerDestructionAndRebinding` | MIDIParamVectorTests | Saturated backup survives owner destruction and rebinding. |
+| `LayeredStringSurvivesLoadAndVectorRelocation` | MIDIParamVectorTests | Layered string survives load and vector relocation. |
 
 ### File strings
 
@@ -234,6 +265,7 @@ offsets; nodes past the read limit or beyond node storage being kept; a malforme
 
 | Test | Group | What it checks |
 | --- | --- | --- |
+| `CopiedCurveIsWrittenAgainstADetachedClipValue` | AutoParamTests | Copied curve is written against a detached clip value. |
 | `WritesEvaluatedValueAndAbsoluteNodes` | AutoParamTests | Writes evaluated value and absolute nodes. |
 | `ReadsLegacyDecimalScalarAndRemovesExistingCurve` | AutoParamTests | Reads legacy decimal scalar and removes existing curve. |
 | `LayeredStringRoundTripsSaturatedCurveAndScalar` | AutoParamTests | Layered string round trips saturated curve and scalar. |
@@ -245,6 +277,7 @@ offsets; nodes past the read limit or beyond node storage being kept; a malforme
 | `LayeredStringReadsNoNodesWhenAutomationIsNotRead` | AutoParamTests | Layered string reads no nodes when automation is not read. |
 | `LayeredStringsReadHexDigitsInEitherCase` | AutoParamTests | The layered string's hex digits read in either case, as the format allows, and a character which isn't one is corrupt, leaving the parameter as it was, rather than read as some other value. |
 | `MalformedLayeredStringDoesNotChangeLoadedValue` | AutoParamTests | Malformed layered string does not change loaded value. |
+| `LayeredStringSurvivesCableLoadAndClone` | BoundParamDataTests | Layered string survives cable load and clone. |
 | `LayeredStringRetainsValuesBeyondEndpointDifferences` | AutoParamTests | Layered string retains values beyond endpoint differences. |
 | `PackedNodeOffsetsRoundTripAndSaturate` | AutoParamTests | Packed node offsets round trip and saturate. |
 | `LayeredStringStopsAtOffsetsBeyondNodeStorage` | AutoParamTests | Layered string stops at offsets beyond node storage. |
@@ -269,10 +302,12 @@ or quotes, a literal or a number such as `1.5`; route IDs which aren't canonical
 | `UnknownJsonValuesIgnoreBracesAndQuotesInStrings` | ParameterIOTests | Unknown JSON values ignore braces and quotes in strings. |
 | `UnknownJsonLiteralsDoNotConsumeFollowingParameters` | ParameterIOTests | Unknown JSON literals do not consume following parameters. |
 | `UnknownJsonNumbersDoNotConsumeFollowingParameters` | ParameterIOTests | An unknown field's number is skipped whole, in any form, not only as an integer. |
+| `OnlyCanonicalRouteIdsAreValid` | ParameterIOTests | Only canonical route IDs are valid. |
 | `ANestedJsonParameterValueIsSkippedWhole` | ParameterIOTests | A known parameter's value which is an object or array, as a later format might write, is skipped whole: read as a number, it would leave the reader inside it, losing the parameters and fields after it. |
 | `ANestedJsonNamedParameterValueIsSkippedWhole` | ParameterIOTests | A table keyed by name, as a song's baselines are, skips a nested value whole too, keeping the fields after it. |
 | `AJsonParameterValueOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A value of another type than a table holds, e.g. a later format's string or a boolean, or one of an ID the table doesn't hold, is skipped whole, keeping the parameters and fields after it. A number with a fraction or exponent reads as its integer digits. |
 | `ASongsJsonBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's baselines which aren't integers are skipped whole, keeping the baselines and fields after them. |
+| `ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's route strengths which aren't integers are skipped whole and give the route no baseline, keeping the routes and fields after them. |
 | `ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's layered parameter which isn't a string is skipped whole, rather than read on to the next quote, into the parameters after it. |
 | `XmlParameterTablesUseTheSameReaderAndPreserveSiblings` | ParameterIOTests | XML parameter tables use the same reader and preserve siblings. |
 
@@ -290,9 +325,17 @@ hold silently shortened instead of failing the load.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
+| `APresetSavesARoutesStrengthAsHeard` | ParameterSaveTests | A route's layered strength can exceed what rendering plays, e.g. after a shared baseline change. A preset saves, and records as its baseline, the strength heard. |
+| `APresetRecordsADepthRouteOfARouteWithoutStrengthAtZero` | ParameterSaveTests | A preset loads a route controlling the depth of a route without strength as nothing, so the save records it at zero, as reloading the preset would give. |
+| `ASongKeepsADepthRouteWhosePrimaryRouteIsMissing` | ParameterSaveTests | A route can lose its primary route, e.g. turned down to zero, while a route controlling its depth keeps automation. A song keeps the depth route under its primary route marked absent, which reloads as no route, taking no cable, so a clip with every other cable slot used keeps the curve too. |
+| `MidiCurveEditedDuringSaveIsWrittenFromOneCopy` | ParameterSaveTests | MIDI curve edited during save is written from one copy. |
+| `MidiCCAddedDuringSaveIsCreatedAndEachCCIsWrittenOnce` | ParameterSaveTests | MIDI CC added during save is created and each CC is written once. |
+| `JsonMidiCCsAreWrittenAsReadableStrings` | ParameterSaveTests | JSON MIDI c cs are written as readable strings. |
 | `ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy` | ParameterSaveTests | Expression automation started during save is written from one copy. |
 | `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges` | ParameterSaveTests | Layered string is written from one copy while the parameter changes. |
+| `ASongSavesARoutesPolarityWithItsStrength` | ParameterSaveTests | A route replaced while a song saves, e.g. by MIDI input the write runs, is saved as one cable: the polarity written is from the cable whose strength is. |
 | `LayeredStringReportsNodesItCouldNotHold` | ParameterSaveTests | Layered string reports nodes it could not hold. |
+| `ACurveWithoutMemoryForItsNodesFailsTheLoad` | ParameterSaveTests | A curve which can't be held fully, without memory for its nodes, fails the song's load rather than loading without it: the fixed-parameter and patch-cable readers report the error, which the load returns once the file is read. |
 | `UnreadableJsonStringsLeaveFollowingParametersReadable` | ParameterSaveTests | Unreadable JSON strings leave following parameters readable. |
 | `UnreadableXmlStringsLeaveFollowingParametersReadable` | ParameterSaveTests | Unreadable XML strings leave following parameters readable. |
 
@@ -368,6 +411,7 @@ into its block, where the firmware's allocator would read the string's count as 
   implementation or access-check script.
 - C++ compile-time assertions check that the internal value and curve helpers, mutable-base conversion and mutable
   node storage are inaccessible to ordinary callers.
+- The production JSON writer writes into memory instead of a file, and the production JSON reader reads it back.
 
 ### What isn't covered
 
@@ -376,6 +420,7 @@ into its block, where the firmware's allocator would read the string's count as 
   value object, not its callers.
 - Whole-song loading and physical SD IO: there's no card, so the readers and writers are tested on their own.
 - Whole-song save, reset and stop routing through the UIs, which is checked in the emulator (delugemu).
+- Song loading's JSON reading of `midiParams`, which doesn't enter the JSON objects, and predates this format.
 
 ## Running
 

@@ -73,9 +73,15 @@ public:
 	                                   int32_t length, bool mayDeleteNodesInLinearRun = true);
 	int32_t processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
 	                          bool mayInterpolate = true, bool mustUpdateValueAtEveryNode = false);
-	// interpolation is the region's edges': only the automation editor asks for it.
+	// Sets a region to the parameter's value at its start, keeping the whole of it in the region's first node, which
+	// a value clamped to the parameter's range would lose.
+	void holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
+	                        RegionInterpolation interpolation = {});
+	// liveOffset, if given, is the whole offset the live value takes if the write sets it, e.g. when value is it
+	// clamped. interpolation is the region's edges': only the automation editor asks for it.
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, ModelStackWithAutoParam const* modelStack,
-	                       ActionType actionType = ActionType::NOTE_EDIT, RegionInterpolation interpolation = {});
+	                       ActionType actionType = ActionType::NOTE_EDIT, int64_t const* liveOffset = nullptr,
+	                       RegionInterpolation interpolation = {});
 	// Each returns whether the current value changed, and the value before the tick in old_value.
 	/// tick the interpolator by a number of samples - used for internal synths
 	bool tickSamples(int32_t numSamples, bool use_float_interpolation, int32_t& old_value);

@@ -24,6 +24,7 @@
 #include "modulation/params/param.h"
 #include "util/d_string.h"
 #include <cstdint>
+#include <optional>
 
 class InstrumentClip;
 class Song;
@@ -45,6 +46,7 @@ class ParamManager;
 class Serializer;
 class Deserializer;
 class PresetSaveValues;
+enum class Polarity : uint8_t;
 
 inline const char* outputTypeToString(OutputType type) {
 	switch (type) {
@@ -94,12 +96,18 @@ public:
 	Error captureSavedDrumPreset(Song* song, SoundDrum* drum, ParamManager* manager, PresetSaveValues& saved);
 	// Makes value the parameter's baseline. saved, the manager whose values were saved, keeps them.
 	// Every other clip, note row and backup keeps its offset and relative curve, so its value moves with
-	// the baseline. Call preparePresetParameter() first.
+	// the baseline. A route created in one takes the polarity saved. Call preparePresetParameter() first.
 	Error rebasePresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
-	                            int32_t value, ParamManager* saved);
+	                            int32_t value, ParamManager* saved, std::optional<Polarity> polarity = std::nullopt);
 	// Value-neutral: allocates any clip storage the rebase will need.
 	Error preparePresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
 	                             int32_t value);
+	// A live clip deletes a route left with no offset, automation or baseline when it's notified of the change. The
+	// owner's backed-up managers aren't notified, so this deletes theirs.
+	static void deleteEmptyBackedUpRoutes(Song* song, ModControllable* owner, int32_t id);
+	// A route created without its baseline moving isn't announced, so an active clip's sound recalculates its
+	// patching to the route's destination, as it does when a route is deleted.
+	void recalculateActivePatching(Song* song, ModControllable* owner, int32_t id);
 	// Announces each clip value a baseline change from previous has moved. Values in preserved did not move.
 	Error announcePresetParameterChange(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind,
 	                                    int32_t id, int32_t previous, const ParamManager* preserved);

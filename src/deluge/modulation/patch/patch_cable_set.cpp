@@ -23,13 +23,19 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
+#include "modulation/automation/auto_param_snapshot.h"
+#include "modulation/params/param_control_value.h"
+#include "modulation/params/patch_cable_preset_values.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
 #include "util/algorithm/quick_sorter.h"
+#include "util/d_stringbuf.h"
 #include "util/misc.h"
+#include <array>
 #include <string.h>
 
 namespace params = deluge::modulation::params;
@@ -105,6 +111,8 @@ void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 	memcpy(&temp, &patchCables[c1], sizeof(PatchCable));
 	memcpy(&patchCables[c1], &patchCables[c2], sizeof(PatchCable));
 	memcpy(&patchCables[c2], &temp, sizeof(PatchCable));
+	patchCables[c1].param.rebindClipValueAfterMove(&patchCables[c1].clipValue);
+	patchCables[c2].param.rebindClipValueAfterMove(&patchCables[c2].clipValue);
 }
 
 Destination* PatchCableSet::getDestinationForParam(int32_t p) {
@@ -131,6 +139,9 @@ const int32_t neutralRangeAdjustmentValue = 536870912;
 extern int32_t rangeFinalValues[];
 
 void PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStack) {
+	if (presetValues_ != nullptr) {
+		bindPresetValues(presetValues_);
+	}
 
 	// Deallocate any old memory
 	freeDestinationMemory(false);
@@ -440,6 +451,7 @@ uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, ParamDescriptor dest
 	else {
 		c = numPatchCables++;
 claimPatchCable:
+		// A route a clip creates plays nothing until edited, as the clip without it did.
 		patchCables[c].initAmount(0);
 		patchCables[c].from = from;
 		patchCables[c].destinationParamDescriptor = destinationParamDescriptor;
@@ -475,6 +487,7 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 	for (int32_t c = numUsablePatchCables; c < numPatchCables - 1; c++) {
 		if (patchCables[c].destinationParamDescriptor.isNull()) {
 			memcpy(&patchCables[c], &patchCables[numPatchCables - 1], sizeof(PatchCable));
+			patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
 			// The moved cable's automation now belongs to slot c - don't let the old slot free it too
 			patchCables[numPatchCables - 1].param.forgetNodes();
 			break;
@@ -519,7 +532,7 @@ int32_t PatchCableSet::getModifiedPatchCableAmount(int32_t c, int32_t p) {
 	// For some params, we square the cable strength, to make it slope up more slowly at first, so we have access
 	// to small effects as well as big
 	int32_t output;
-	int32_t amount = patchCables[c].param.getCurrentValue();
+	int32_t amount = patchCables[c].getValue();
 	switch (p) {
 	case params::LOCAL_PITCH_ADJUST:
 	case params::LOCAL_OSC_A_PITCH_ADJUST:
@@ -719,9 +732,11 @@ AutoParam* PatchCableSet::getParam(ModelStackWithParamCollection const* modelSta
 ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
 	PatchSource s;
 	ParamDescriptor paramDescriptor;
-	dissectParamId(modelStack->paramId, &paramDescriptor, &s);
+	int32_t param_id = modelStack->paramId;
+	dissectParamId(param_id, &paramDescriptor, &s);
 	AutoParam* autoParam = getParam(modelStack, s, paramDescriptor, allowCreation);
-	return modelStack->addAutoParam(autoParam);
+	// Creating a cable sets up patching, which writes other cables' IDs onto the stack.
+	return modelStack->addParamId(param_id)->addAutoParam(autoParam);
 }
 
 void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
@@ -755,11 +770,13 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	int32_t c;
 	for (c = 0; c < numUsablePatchCables; c++) {
+		patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
 		patchCables[c].param.beenCloned(copyAutomation, reverseDirectionWithLength);
 	}
 
 	// This initialization avoids a rare crash! (Ok that comment was from ages ago; not sure about now.)
 	for (; c < kMaxNumPatchCables; c++) {
+		patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
 		patchCables[c].param.init();
 	}
 
@@ -835,9 +852,14 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 			PatchSource source = PatchSource::NONE;
 			ParamDescriptor destinationParamDescriptor;
 			destinationParamDescriptor.setToNull();
+			ClipParamValue temp_clip;
 			AutoParam tempParam;
+			tempParam.bindClipValue(&temp_clip);
+			bool has_layered_value = false;
 			Polarity polarity = Polarity::BIPOLAR;
 			bool rangeAdjustable = false;
+			// A song marks a route a clip lacks while routes controlling its depth remain: those load, it doesn't.
+			bool absent = false;
 			while (*(tagName = reader.readNextTagOrAttributeName())) {
 				if (!strcmp(tagName, "source")) {
 					source = stringToSource(reader.readTagOrAttributeValue());
@@ -854,11 +876,22 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 						tempParam.readFromFile(reader, readAutomationUpToPos);
 					}
 				}
+				else if (strcmp(tagName, "amountLayered") == 0 && !no_slot) {
+					Error error = tempParam.readLayeredFromFile(reader, readAutomationUpToPos);
+					has_layered_value = error != Error::FILE_UNSUPPORTED;
+					// Without memory for all its nodes, the song fails to load, rather than losing the curve.
+					if (error == Error::INSUFFICIENT_RAM) {
+						reader.reportError(error);
+					}
+				}
 				else if (!strcmp(tagName, "rangeAdjustable")) { // Files before V3.2 had this
 					rangeAdjustable = reader.readTagOrAttributeValueInt();
 				}
 				else if (!strcmp(tagName, "polarity")) {
 					polarity = stringToPolarity(reader.readTagOrAttributeValue());
+				}
+				else if (strcmp(tagName, "absent") == 0) {
+					absent = reader.readTagOrAttributeValueInt() != 0;
 				}
 				else if (!strcmp(tagName, "depthControlledBy")) {
 					reader.match('[');
@@ -866,10 +899,14 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 						if (!strcmp(tagName, "patchCable")) {
 							reader.match('{');
 							PatchSource rangeSource = PatchSource::NONE;
+							ClipParamValue temp_range_clip;
 							AutoParam tempRangeParam;
+							tempRangeParam.bindClipValue(&temp_range_clip);
+							bool has_layered_range = false;
 							Polarity rangePolarity = Polarity::BIPOLAR;
-							// A slot for this cable and the one whose depth it controls, or it's dropped unread.
-							bool no_range_slot = numPatchCables >= kMaxNumPatchCables - 1;
+							// A slot for this cable, and for the one whose depth it controls if the clip has that
+							// route, or it's dropped unread.
+							bool no_range_slot = numPatchCables >= kMaxNumPatchCables - (absent ? 0 : 1);
 							while (*(tagName = reader.readNextTagOrAttributeName())) {
 								if (!strcmp(tagName, "source")) {
 									rangeSource = stringToSource(reader.readTagOrAttributeValue());
@@ -877,6 +914,13 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 								else if (!strcmp(tagName, "amount")) {
 									if (!no_range_slot) {
 										tempRangeParam.readFromFile(reader, readAutomationUpToPos);
+									}
+								}
+								else if (strcmp(tagName, "amountLayered") == 0 && !no_range_slot) {
+									Error error = tempRangeParam.readLayeredFromFile(reader, readAutomationUpToPos);
+									has_layered_range = error != Error::FILE_UNSUPPORTED;
+									if (error == Error::INSUFFICIENT_RAM) {
+										reader.reportError(error);
 									}
 								}
 								else if (!strcmp(tagName, "polarity")) {
@@ -889,7 +933,8 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 							if (no_range_slot) {
 								skippedDepthCable |= rangeSource != PatchSource::NONE;
 							}
-							else if (rangeSource != PatchSource::NONE && tempRangeParam.containsSomething(0)) {
+							else if (rangeSource != PatchSource::NONE
+							         && (has_layered_range || tempRangeParam.containsSomething(0))) {
 								// Ensure no previous patch cable matches this combination
 								for (int32_t c = numCablesAtStartOfThing; c < numPatchCables; c++) {
 									if (patchCables[c].from == rangeSource) {
@@ -900,6 +945,10 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 								// And write this range-adjusting cable's details
 								patchCables[numPatchCables].from = rangeSource;
 								patchCables[numPatchCables].param.cloneFrom(&tempRangeParam, true);
+								// Copying the curve needs memory too.
+								if (patchCables[numPatchCables].param.nodeCount() != tempRangeParam.nodeCount()) {
+									reader.reportError(Error::INSUFFICIENT_RAM);
+								}
 								patchCables[numPatchCables].polarity = rangePolarity;
 								numPatchCables++;
 							}
@@ -915,8 +964,15 @@ doneWithThisRangeCable:
 			if (no_slot) {
 				skippedCables |= source != PatchSource::NONE && !destinationParamDescriptor.isNull();
 			}
+			else if (absent && source != PatchSource::NONE && !destinationParamDescriptor.isNull()) {
+				skippedCables |= skippedDepthCable;
+				for (int32_t c = numCablesAtStartOfThing; c < numPatchCables; c++) {
+					patchCables[c].destinationParamDescriptor = destinationParamDescriptor;
+					patchCables[c].destinationParamDescriptor.addSource(source);
+				}
+			}
 			else if (source != PatchSource::NONE && !destinationParamDescriptor.isNull()
-			         && tempParam.containsSomething(0)) {
+			         && (has_layered_value || tempParam.containsSomething(0))) {
 				// Just make sure this cable is allowed in some capacity
 				// Deactivated because maySourcePatchToParam() is a Sound function, and this probably isn't really
 				// necessary anyway
@@ -956,6 +1012,10 @@ doneWithThisRangeCable:
 				patchCables[numPatchCables].from = source;
 				patchCables[numPatchCables].destinationParamDescriptor = destinationParamDescriptor;
 				patchCables[numPatchCables].param.cloneFrom(&tempParam, true);
+				// Copying the curve needs memory too.
+				if (patchCables[numPatchCables].param.nodeCount() != tempParam.nodeCount()) {
+					reader.reportError(Error::INSUFFICIENT_RAM);
+				}
 				patchCables[numPatchCables].polarity = polarity;
 				numPatchCables++;
 			}
@@ -993,35 +1053,114 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		return;
 	}
 
-	// Patch cables
-	writer.writeArrayStart("patchCables");
-	for (int32_t c = 0; c < numPatchCables;
-	     c++) { // I have a feeling this should actually only do up to "numUsablePatchCables"... otherwise we end up
-		        // with like FM-related cables written to file for a subtractive preset... etc.
-		if (!patchCables[c].destinationParamDescriptor.isJustAParam()) {
-			continue; // If it's a depth-controlling cable, we'll deal with that separately, below.
-		}
+	// Writing can run MIDI input, which may create, delete or reorder cables. Take every route, with the amount a
+	// preset save records for it, before writing anything, and find a cable by its route only to write its curve.
+	struct Route {
+		ParamDescriptor destination;
+		PatchSource from;
+		Polarity polarity;
+		int32_t amount;
+	};
+	std::array<Route, kMaxNumPatchCables> routes{};
+	int32_t num_routes = numPatchCables;
+	for (int32_t c = 0; c < num_routes; c++) {
+		const PatchCable& cable = patchCables[c];
+		// A layered value can exceed the strength rendering plays, e.g. after a shared baseline change. A preset
+		// holds the strength heard.
+		routes[c] = {
+		    .destination = cable.destinationParamDescriptor,
+		    .from = cable.from,
+		    .polarity = cable.polarity,
+		    .amount = std::clamp(cable.param.getCurrentValue(), -PatchCable::kMaxStrength, PatchCable::kMaxStrength)};
+	}
 
-		writer.writeOpeningTagBeginning("patchCable", true);
-		writer.writeAttribute("source", sourceToString(patchCables[c].from));
-		writer.writeAttribute("destination",
-		                      params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
-		                                               patchCables[c].destinationParamDescriptor.getJustTheParam()));
-		writer.writeAttribute("polarity", polarityToString(patchCables[c].polarity).data());
+	// A song holds the cable's whole state in one string. Write it from a copy made before writing any of the route:
+	// writing can run MIDI input, which may move, replace or delete the cable, and playback, which moves its value.
+	// The polarity written comes from the same cable, so the song never pairs one cable's polarity with another's
+	// strength.
+	enum class Taken : uint8_t { COPY, AMOUNT, GONE };
+	auto take = [&](const Route& route, AutoParamSnapshot& copy, Polarity& polarity) {
+		polarity = route.polarity;
+		if (!writeAutomation) {
+			return Taken::AMOUNT;
+		}
+		uint8_t c = getPatchCableIndex(route.from, route.destination);
+		if (c == 255) {
+			return Taken::GONE;
+		}
+		if (!copy.take(patchCables[c].param, &patchCables[c].clipValue)) {
+			// Without memory for the copy, write the amount alone, and fail the save.
+			writer.reportError(Error::INSUFFICIENT_RAM);
+			return Taken::AMOUNT;
+		}
+		polarity = patchCables[c].polarity;
+		return Taken::COPY;
+	};
+
+	// A route whose primary route has no strength loads as nothing, so a preset save records it at zero.
+	auto write_amount = [&](const Route& route, AutoParamSnapshot* copy, bool loads_as_nothing = false) {
 		writer.insertCommaIfNeeded();
 		writer.write("\n");
 		writer.printIndents();
+		if (copy != nullptr) {
+			writer.writeTagNameAndSeperator("amountLayered");
+			writer.write("\"");
+			copy->param().writeLayeredToFile(writer);
+			writer.write("\"");
+			return;
+		}
 		writer.writeTagNameAndSeperator("amount");
 		writer.write("\"");
-		patchCables[c].param.writeToFile(writer, writeAutomation);
+		std::array<char, 11> amount{'0', 'x'};
+		intToHex(route.amount, &amount[2]);
+		writer.write(amount.data());
 		writer.write("\"");
+		if (!writeAutomation) {
+			PresetSaveValues::record(this, getParamId(route.destination, route.from),
+			                         loads_as_nothing ? 0 : route.amount, route.polarity);
+		}
+	};
+
+	// Writes a route to a parameter, with the routes controlling its depth. A placeholder stands in for a route a
+	// clip lost, e.g. turned down to zero, while routes controlling its depth remain: a song keeps them under a primary
+	// route marked absent, which reads back as none, taking no cable, so recreating the route restores their
+	// automation.
+	auto write_primary = [&](const Route& route, bool placeholder) {
+		AutoParamSnapshot copy;
+		Polarity polarity = route.polarity;
+		Taken taken = placeholder ? Taken::GONE : take(route, copy, polarity);
+		bool copied = taken == Taken::COPY;
+		// A route gone since the routes were taken, e.g. cleared by MIDI input the write ran, is written as a
+		// placeholder too, so the routes controlling its depth keep their curves.
+		placeholder = taken == Taken::GONE;
+		writer.writeOpeningTagBeginning("patchCable", true);
+		writer.writeAttribute("source", sourceToString(route.from));
+		writer.writeAttribute("destination", params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
+		                                                              route.destination.getJustTheParam()));
+		writer.writeAttribute("polarity", polarityToString(polarity).data());
+		if (placeholder) {
+			writer.writeAttribute("absent", 1);
+		}
+		else {
+			write_amount(route, copied ? &copy : nullptr);
+		}
 
 		// See if another cable(s) controls the range/depth of this cable
-		ParamDescriptor paramDescriptor = patchCables[c].destinationParamDescriptor;
-		paramDescriptor.addSource(patchCables[c].from);
+		ParamDescriptor paramDescriptor = route.destination;
+		paramDescriptor.addSource(route.from);
 		bool anyDepthControllingCablesFound = false;
-		for (int32_t d = 0; d < numPatchCables; d++) {
-			if (patchCables[d].destinationParamDescriptor == paramDescriptor) {
+		for (int32_t d = 0; d < num_routes; d++) {
+			const Route& depth = routes[d];
+			if (depth.destination == paramDescriptor) {
+				AutoParamSnapshot depth_copy;
+				Polarity depth_polarity = depth.polarity;
+				Taken taken = take(depth, depth_copy, depth_polarity);
+				// A song doesn't keep a route gone since the routes were taken, e.g. deleted by MIDI input the write
+				// ran: written from what was taken, it would load without its curve.
+				if (taken == Taken::GONE) {
+					continue;
+				}
+				bool depth_copied = taken == Taken::COPY;
 				if (!anyDepthControllingCablesFound) {
 					anyDepthControllingCablesFound = true;
 					writer.writeOpeningTagEnd();
@@ -1029,15 +1168,9 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 				}
 
 				writer.writeOpeningTagBeginning("patchCable", true);
-				writer.writeAttribute("source", sourceToString(patchCables[d].from));
-				writer.writeAttribute("polarity", polarityToString(patchCables[d].polarity).data());
-				writer.insertCommaIfNeeded();
-				writer.write("\n");
-				writer.printIndents();
-				writer.writeTagNameAndSeperator("amount");
-				writer.write("\"");
-				patchCables[d].param.writeToFile(writer, writeAutomation);
-				writer.write("\"");
+				writer.writeAttribute("source", sourceToString(depth.from));
+				writer.writeAttribute("polarity", polarityToString(depth_polarity).data());
+				write_amount(depth, depth_copied ? &depth_copy : nullptr, route.amount == 0);
 				writer.closeTag(true);
 			}
 		}
@@ -1049,6 +1182,44 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		else {
 			writer.closeTag(true);
 		}
+	};
+	auto has_primary = [&](ParamDescriptor depth_destination) {
+		for (int32_t c = 0; c < num_routes; c++) {
+			if (routes[c].destination.isJustAParam()
+			    && getParamId(routes[c].destination, routes[c].from) == static_cast<int32_t>(depth_destination.data)) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	// Patch cables
+	writer.writeArrayStart("patchCables");
+	for (int32_t c = 0; c < num_routes;
+	     c++) { // I have a feeling this should actually only do up to "numUsablePatchCables"... otherwise we end up
+		        // with like FM-related cables written to file for a subtractive preset... etc.
+		if (routes[c].destination.isJustAParam()) {
+			write_primary(routes[c], false);
+		}
+	}
+	// A preset loads a depth route without its primary route as nothing, so only a song keeps one.
+	for (int32_t d = 0; writeAutomation && d < num_routes; d++) {
+		ParamDescriptor depth_destination = routes[d].destination;
+		if (depth_destination.isJustAParam() || has_primary(depth_destination)) {
+			continue;
+		}
+		bool written = false;
+		for (int32_t earlier = 0; earlier < d; earlier++) {
+			written = written || routes[earlier].destination == depth_destination;
+		}
+		if (!written) {
+			PatchSource from = depth_destination.getBottomLevelSource();
+			write_primary({.destination = depth_destination.getDestination(),
+			               .from = from,
+			               .polarity = PatchCable::getDefaultPolarity(from),
+			               .amount = 0},
+			              true);
+		}
 	}
 	writer.writeArrayEnding("patchCables");
 }
@@ -1056,6 +1227,27 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 int32_t PatchCableSet::getParamId(ParamDescriptor destinationParamDescriptor, PatchSource s) {
 	destinationParamDescriptor.addSource(s);
 	return destinationParamDescriptor.data;
+}
+
+bool PatchCableSet::isValidParamId(uint32_t paramId) {
+	// A route is a parameter with one source, or, for a range-adjusting route, the source of another route to it.
+	uint32_t p = paramId & 0xFF;
+	uint32_t source = (paramId >> 8) & 0xFF;
+	uint32_t range_source = (paramId >> 16) & 0xFF;
+	if (p >= params::kNumParams || source >= kNumPatchSources
+	    || (range_source != 0xFF && range_source >= kNumPatchSources)) {
+		return false;
+	}
+	// Rebuild the descriptor, so no reserved bit can make patching classify the route differently.
+	ParamDescriptor canonical;
+	if (range_source == 0xFF) {
+		canonical.setToHaveParamAndSource(static_cast<int32_t>(p), static_cast<PatchSource>(source));
+	}
+	else {
+		canonical.setToHaveParamAndTwoSources(static_cast<int32_t>(p), static_cast<PatchSource>(source),
+		                                      static_cast<PatchSource>(range_source));
+	}
+	return canonical.data == paramId;
 }
 
 void PatchCableSet::dissectParamId(uint32_t paramId, ParamDescriptor* destinationParamDescriptor, PatchSource* s) {
@@ -1069,6 +1261,9 @@ void PatchCableSet::dissectParamId(uint32_t paramId, ParamDescriptor* destinatio
 // Watch the heck out! This might delete the PatchCable, and AutoParam, in question.
 void PatchCableSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
                                                  bool automationChanged, bool automatedBefore, bool automatedNow) {
+	if (automatedBefore && !automatedNow) {
+		modelStack->autoParam->clearAutomationOffset();
+	}
 
 	ParamCollection::notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore,
 	                                              automatedNow);
@@ -1083,9 +1278,11 @@ void PatchCableSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* 
 		ParamDescriptor destinationParamDescriptor;
 		dissectParamId(modelStack->paramId, &destinationParamDescriptor, &s);
 
-		// Delete the patch cable if its value is now 0 and no automation. This is a bit "dangerous" - it will probably
-		// delete the AutoParam that called us!
-		if (!modelStack->autoParam->containsSomething(0)) {
+		// Delete the patch cable if it has no automation, clip offset or baseline, since it then has no effect. Each
+		// clip has its own PatchCableSet, so this deletes only this clip's cable; another clip's offset is on its own
+		// cable. This is a bit "dangerous" - it will probably delete the AutoParam that called us!
+		if (!modelStack->autoParam->containsSomething(0) && (getClipValueStorage(modelStack->paramId)->getOffset() == 0)
+		    && (getClipValueStorage(modelStack->paramId)->getPresetValue() == 0)) {
 			int32_t c = getPatchCableIndex(s, destinationParamDescriptor);
 			if (c != 255) {
 
@@ -1128,9 +1325,12 @@ void PatchCableSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* 
 void PatchCableSet::remotelySwapParamState(AutoParamState* state, ModelStackWithParamId* modelStack) {
 	PatchSource s;
 	ParamDescriptor destinationParamDescriptor;
-	dissectParamId(modelStack->paramId, &destinationParamDescriptor, &s);
+	int32_t param_id = modelStack->paramId;
+	dissectParamId(param_id, &destinationParamDescriptor, &s);
 
-	int32_t c = getPatchCableIndex(s, destinationParamDescriptor);
+	int32_t c = getPatchCableIndex(s, destinationParamDescriptor, modelStack, true);
+	// Creating a cable sets up patching, which writes other cables' IDs onto the stack: an undo record's own.
+	modelStack->addParamId(param_id);
 	if (c == 255) {
 		return;
 	}
@@ -1142,15 +1342,22 @@ void PatchCableSet::remotelySwapParamState(AutoParamState* state, ModelStackWith
 }
 
 void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
-
-	int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
-	AutoParam* autoParam = &patchCables[c].param;
-	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, autoParam);
-	autoParam->deleteAutomation(action, modelStackWithParam, false);
-
-	FOR_EACH_PARAM_END
-
+	// Deletion can remove a zero-strength route and reorder the array. Snapshot
+	// IDs first, then resolve each route again before sending its notification.
+	std::array<int32_t, kMaxNumPatchCables> ids_storage{};
+	int32_t* ids = ids_storage.data();
+	int32_t count = 0;
+	for (int32_t c = 0; c < numPatchCables; ++c) {
+		if (patchCables[c].param.isAutomated()) {
+			ids[count++] = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+		}
+	}
+	for (int32_t i = 0; i < count; ++i) {
+		auto* param = getParam(ids[i]);
+		if (param != nullptr) {
+			param->deleteAutomation(action, modelStack->addAutoParam(ids[i], param));
+		}
+	}
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
@@ -1188,6 +1395,8 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 }
 
 int32_t PatchCableSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
+	// A layered value can exceed the strength rendering plays, e.g. after a clip value change. Show what plays.
+	paramValue = std::clamp(paramValue, -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
 	return (paramValue >> 23) - 64;
 }
 
@@ -1240,4 +1449,48 @@ PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {
 		return nullptr;
 	}
 	return &patchCables[i];
+}
+
+PLACE_SDRAM_TEXT void PatchCableSet::bindPresetValues(const PatchCablePresetValues* values) {
+	presetValues_ = values;
+	for (int32_t c = 0; c < numPatchCables; ++c) {
+		auto& cable = patchCables[c];
+		cable.clipValue.bindPreset(
+		    values != nullptr ? values->find(getParamId(cable.destinationParamDescriptor, cable.from)) : nullptr);
+	}
+}
+
+ClipParamValue* PatchCableSet::getClipValueStorage(int32_t paramId) {
+	PatchSource source = PatchSource::NOT_AVAILABLE;
+	ParamDescriptor destination;
+	dissectParamId(paramId, &destination, &source);
+	int32_t c = getPatchCableIndex(source, destination);
+	return c == 255 ? nullptr : &patchCables[c].clipValue;
+}
+
+int32_t PatchCableSet::getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) {
+	using namespace deluge::modulation::params;
+	auto layer = controlLayer(Kind::PATCH_CABLE, true, controlsEditClipValue(modelStack), false);
+	// A route this clip doesn't have plays nothing, unless the control edits the shared baseline.
+	int32_t baseline = (layer == ControlLayer::PRESET && presetValues_ != nullptr) ? *presetValues_->find(paramId) : 0;
+	auto* automation = layer == ControlLayer::LIVE ? getParam(paramId) : nullptr;
+	// A layered value can exceed the editable range, e.g. after a shared baseline change. Controls read the
+	// strength rendering uses; the stored layers keep any overshoot.
+	return std::clamp(readControlValue(layer, getClipValueStorage(paramId),
+	                                   automation != nullptr ? &automation->data() : nullptr, baseline),
+	                  -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
+}
+
+AutoParam* PatchCableSet::getParam(int32_t paramId) {
+	PatchSource source = PatchSource::NOT_AVAILABLE;
+	ParamDescriptor destination;
+	dissectParamId(paramId, &destination, &source);
+	int32_t c = getPatchCableIndex(source, destination);
+	return c == 255 ? nullptr : &patchCables[c].param;
+}
+
+void PatchCableSet::detachPresetSlot(const int32_t* slot) {
+	for (uint32_t c = 0; c < numPatchCables; ++c) {
+		patchCables[c].clipValue.detachFromPreset(slot);
+	}
 }

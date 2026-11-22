@@ -3,8 +3,11 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/patch_cable_preset_values.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/parameter_value_io.h"
+#include "util/functions.h"
 #include <array>
 #include <string>
 #include <utility>
@@ -122,6 +125,30 @@ TEST(ParameterIOTests, UnknownJsonNumbersDoNotConsumeFollowingParameters) {
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
 }
 
+// Only route IDs naming a real parameter and source, directly or as a route's depth, are valid
+// (PatchCableSet::isValidParamId()), so an ID read from a file with a reserved bit cleared, or naming no parameter or
+// source, or a parameter alone, isn't loaded as a route patching would misclassify.
+TEST(ParameterIOTests, OnlyCanonicalRouteIdsAreValid) {
+	ParamDescriptor direct;
+	direct.setToHaveParamAndSource(0, static_cast<PatchSource>(1));
+	ParamDescriptor range;
+	range.setToHaveParamAndTwoSources(0, static_cast<PatchSource>(1), static_cast<PatchSource>(2));
+	CHECK(PatchCableSet::isValidParamId(static_cast<uint32_t>(direct.data)));
+	CHECK(PatchCableSet::isValidParamId(static_cast<uint32_t>(range.data)));
+	// A reserved bit changes how patching classifies the route.
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(direct.data) & 0x7FFFFFFFU));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(range.data) & 0x7FFFFFFFU));
+	ParamDescriptor no_parameter;
+	no_parameter.setToHaveParamAndSource(deluge::modulation::params::kNumParams, static_cast<PatchSource>(1));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(no_parameter.data)));
+	ParamDescriptor no_source;
+	no_source.setToHaveParamAndSource(0, static_cast<PatchSource>(kNumPatchSources));
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(no_source.data)));
+	ParamDescriptor parameter_only;
+	parameter_only.setToHaveParamOnly(0);
+	CHECK_FALSE(PatchCableSet::isValidParamId(static_cast<uint32_t>(parameter_only.data)));
+}
+
 // NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
 // A known parameter's value which is an object or array, as a later format might write, is skipped whole: read as a
 // number, it would leave the reader inside it, losing the parameters and fields after it.
@@ -191,6 +218,33 @@ TEST(ParameterIOTests, ASongsJsonBaselineOfAnotherTypeIsSkippedWhole) {
 	CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
 	CHECK_EQUAL(123, sound.getPresetValue(params::Kind::PATCHED, params::LOCAL_OSC_A_VOLUME));
 	CHECK_EQUAL(0, sound.getPresetValue(params::Kind::PATCHED, params::LOCAL_PAN));
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A song's route strengths which aren't the integers they're written as, e.g. a later format's strings, are skipped
+// whole and give the route no baseline, keeping the routes and fields after them
+// (ModControllableAudio::readPresetValuesTag()).
+TEST(ParameterIOTests, ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole) {
+	auto key = [](PatchSource source, int32_t param) {
+		return std::string(params::paramNameForFile(params::Kind::UNPATCHED_SOUND, param)) + "."
+		       + sourceToString(source);
+	};
+	const std::string skipped = key(PatchSource::LFO_GLOBAL_1, params::LOCAL_PAN);
+	const std::string kept = key(PatchSource::LFO_GLOBAL_2, params::LOCAL_LPF_FREQ);
+	ParamDescriptor route;
+	route.setToHaveParamAndSource(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_2);
+	std::string json = R"({"presetPatchCables":{")" + skipped + R"(":"strong",")" + kept + R"(":1000},"next":17})";
+	SoundDrum sound;
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	char const* tag = reader.readNextTagOrAttributeName();
+	CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
+	const PatchCablePresetValues& routes = sound.getPresetPatchCableValues();
+	CHECK_EQUAL(1, routes.count);
+	CHECK_EQUAL(route.data, routes.entries.at(0).id);
+	CHECK_EQUAL(1000, routes.entries.at(0).value);
 	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
 }

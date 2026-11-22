@@ -25,6 +25,7 @@
 #include "hid/display/oled.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
+#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -32,8 +33,13 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
+#include "storage/parameter_value_io.h"
+#include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
 #include "util/d_stringbuf.h"
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <cstring>
 #include <string_view>
 
@@ -45,6 +51,24 @@ MIDIInstrument::MIDIInstrument()
       modKnobCCAssignments() {
 	modKnobMode = 0;
 	modKnobCCAssignments.fill(CC_NUMBER_NONE);
+}
+
+MIDIInstrument::~MIDIInstrument() {
+	if (presetMidiValues_ != nullptr) {
+		delugeDealloc(presetMidiValues_);
+	}
+}
+
+bool MIDIInstrument::ensurePresetMidiValues() {
+	if (presetMidiValues_ == nullptr) {
+		void* memory = GeneralMemoryAllocator::get().allocLowSpeed(kNumPresetMidiValues * sizeof(int32_t));
+		if (memory == nullptr) {
+			return false;
+		}
+		presetMidiValues_ = static_cast<int32_t*>(memory);
+		std::fill_n(presetMidiValues_, kNumPresetMidiValues, 0);
+	}
+	return true;
 }
 
 // Returns whether any change made. For MIDI Instruments, this has no consequence
@@ -367,12 +391,95 @@ void MIDIInstrument::sendMIDIPGM() {
 	}
 }
 
+// Clip launches call this, so it stays in internal RAM.
+bool MIDIInstrument::isBoundToPresetValues(ParamManager* manager) {
+	if ((manager->summaries[0].paramCollection == nullptr)
+	    || manager->summaries[0].paramCollection->getParamKind() != deluge::modulation::params::Kind::MIDI) {
+		return true;
+	}
+	auto* collection = manager->getMIDIParamCollection();
+	// Without baselines there's nothing to bind to; binding now would only allocate them.
+	return collection == nullptr || presetMidiValues_ == nullptr
+	       || (hasPresetMidiValues_ && collection->params.boundPresetValues() == presetMidiValues_);
+}
+
+PLACE_SDRAM_TEXT void MIDIInstrument::bindPresetValues(ParamManager* manager) {
+	if ((manager->summaries[0].paramCollection == nullptr)
+	    || manager->summaries[0].paramCollection->getParamKind() != deluge::modulation::params::Kind::MIDI) {
+		return;
+	}
+	auto* collection = manager->getMIDIParamCollection();
+	if (collection == nullptr) {
+		return;
+	}
+	if (!ensurePresetMidiValues()) {
+		// Without storage every baseline reads as zero, as an unbound collection does.
+		collection->params.bindPresetValues(nullptr);
+		return;
+	}
+	if (!hasPresetMidiValues_) {
+		for (int32_t i = 0; i < collection->params.getNumElements(); ++i) {
+			auto* entry = collection->params.getElement(i);
+			if (entry->cc < kNumPresetMidiValues) {
+				presetMidiValues_[entry->cc] = entry->clipValue.getValue();
+			}
+		}
+		hasPresetMidiValues_ = true;
+		// Clips may already be bound to the baselines just filled. Otherwise rebinding changes a value
+		// only where its binding changes, which records the change itself.
+		parameterBaselinesChanged();
+	}
+	collection->params.bindPresetValues(presetMidiValues_);
+}
+
+void MIDIInstrument::writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const {
+	if (hasPresetMidiValues_ || clipForSavingOutputOnly != nullptr) {
+		writer.writeOpeningTagBeginning("presetMidiValues");
+		for (int32_t cc = 0; cc < kNumPresetMidiValues; ++cc) {
+			int32_t value = getPresetMidiValue(cc);
+			if (clipForSavingOutputOnly != nullptr) {
+				auto* collection = clipForSavingOutputOnly->paramManager.getMIDIParamCollection();
+				auto* entry = collection != nullptr ? collection->params.getParamFromCC(cc) : nullptr;
+				value = entry != nullptr ? entry->param.getCurrentValue() : value;
+				// A CC the clip lacks is saved at its baseline, which clips lacking it then gain too.
+				if (collection != nullptr && (entry != nullptr || value != 0)) {
+					PresetSaveValues::record(collection, cc, value);
+				}
+			}
+			if (value != 0) {
+				std::array<char, 8> name_storage{};
+				char* name = name_storage.data();
+				name[0] = 'p';
+				std::to_chars(name + 1, name + name_storage.size() - 1, cc);
+				writer.writeAttribute(name, value);
+			}
+		}
+		writer.closeTag();
+	}
+}
+
+void MIDIInstrument::readPresetMidiValuesFromFile(Deserializer& reader) {
+	bool stored = ensurePresetMidiValues();
+	if (!stored) {
+		// Loading without the baselines would lose them, so the load fails.
+		presetMidiValuesReadError_ = Error::INSUFFICIENT_RAM;
+	}
+	if (stored) {
+		std::fill_n(presetMidiValues_, kNumPresetMidiValues, 0);
+	}
+	readParameterValueObject(
+	    reader, "presetMidiValues", [&](uint32_t cc) { return stored && cc < kNumPresetMidiValues; },
+	    [&](uint32_t cc, int32_t value) { presetMidiValues_[cc] = value; });
+	hasPresetMidiValues_ = stored;
+	parameterBaselinesChanged();
+}
+
 bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) {
 	// NonAudioInstrument::writeDataToFile(writer, clipForSavingOutputOnly, song); // Nope, this gets called within the
 	// below call
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 
-	if (editedByUser || clipForSavingOutputOnly) { // Otherwise, there'll be nothing in here
+	if (editedByUser || (clipForSavingOutputOnly != nullptr)) { // Otherwise, there'll be nothing in here
 		writer.writeOpeningTagEnd();
 		writer.writeOpeningTag("modKnobs");
 		for (int32_t m = 0; m < kNumModButtons * kNumPhysicalModKnobs; m++) {
@@ -405,7 +512,7 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		writeDeviceDefinitionFile(writer, true);
 	}
 	else {
-		if (!clipForSavingOutputOnly && !midiInput.containsSomething()) {
+		if ((clipForSavingOutputOnly == nullptr) && !midiInput.containsSomething() && !hasPresetMidiValues_) {
 			// If we don't need to write a "device" tag, opt not to end the opening tag, unless we're saving the output
 			// since then it's the whole tag
 			return false;
@@ -414,6 +521,7 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		writer.writeOpeningTagEnd();
 	}
 
+	writePresetMidiValuesToFile(writer, clipForSavingOutputOnly);
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);
 	return true;
 }
@@ -464,7 +572,17 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 	writer.closeTag();
 }
 
+Error MIDIInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	presetMidiValuesReadError_ = Error::NONE;
+	Error error = NonAudioInstrument::readFromFile(reader, song, clip, readAutomationUpToPos);
+	return error != Error::NONE ? error : presetMidiValuesReadError_;
+}
+
 bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) {
+	if (strcmp(tagName, "presetMidiValues") == 0) {
+		readPresetMidiValuesFromFile(reader);
+		return true;
+	}
 
 	char const* subSlotXMLTag = getSubSlotXMLTag();
 
@@ -1337,4 +1455,12 @@ void MIDIInstrument::setNameForCC(int32_t cc, std::string_view name) {
 	if (cc >= 0 && cc < kNumRealCCNumbers) {
 		labels[cc] = name;
 	}
+}
+
+int32_t* MIDIInstrument::getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) {
+	if (kind != deluge::modulation::params::Kind::MIDI || id < 0 || id >= kNumPresetMidiValues
+	    || !ensurePresetMidiValues()) {
+		return nullptr;
+	}
+	return &presetMidiValues_[id];
 }
