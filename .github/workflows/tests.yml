@@ -67,6 +67,14 @@ jobs:
           # another suite's.
           ../unit/parameters/ParameterTests -ojunit -k ParameterTests
 
+      # The firmware's verifier checks every resolved render read against the parameter's layers. The run fails if
+      # any read mismatched.
+      - name: Run the parameter tests with render reads verified
+        run: |
+          cmake -B build-verify -S tests -G Ninja -DPARAMETER_TESTS_RESOLVED_VERIFY=ON
+          cmake --build build-verify --target ParameterTests
+          build-verify/unit/parameters/ParameterTests
+
       - name: Upload Test Results
         uses: actions/upload-artifact@v7
         if: always()
