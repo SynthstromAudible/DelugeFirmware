@@ -25,6 +25,12 @@ class ModelStackWithAutoParam;
 class CopiedParamAutomation;
 struct StolenParamNodes;
 
+// The current value a playback step moved a parameter from and to.
+struct AutomationStep {
+	int32_t oldValue = 0;
+	int32_t newValue = 0;
+};
+
 // AutoParam inherits its storage privately: callers change a parameter only through its
 // operations, and data() gives a read-only view of the storage.
 class AutoParam : private AutoParamData {
@@ -37,6 +43,9 @@ public:
 	using AutoParamData::searchNodes;
 
 	using AutoParamData::getAutomationOffset;
+#ifdef PARAMETER_RESOLVED_VERIFY
+	using AutoParamData::holdsRampIn;
+#endif
 	using AutoParamData::getClipValue;
 	using AutoParamData::getCurrentValue;
 	using AutoParamData::getNodeValue;
@@ -56,7 +65,7 @@ public:
 	// NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
 	/// identifies if a parameter is currently interpolating
 	[[nodiscard]] bool hasInterpolationIncrement(bool use_float_interpolation) const {
-		const ParamNodeVector* curve = nodes.get();
+		const ParamNodeVector* curve = nodes.peek();
 		if (curve == nullptr) {
 			return false;
 		}
@@ -82,11 +91,17 @@ public:
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, ModelStackWithAutoParam const* modelStack,
 	                       ActionType actionType = ActionType::NOTE_EDIT, int64_t const* liveOffset = nullptr,
 	                       RegionInterpolation interpolation = {});
-	// Each returns whether the current value changed, and the value before the tick in old_value.
+	// Each returns whether the current value changed. step receives the value before the tick, and
+	// the value after it when it changed.
+	// Interpolation does not announce its changes: slot, if given, receives the new render value.
+	// inverse is PlaybackHandler::getTimePerInternalTickInverse(), read once per collection.
+	// baselines_unchanged: no baseline has changed since this parameter was last ticked or read.
+	// ramp_slot, if given with slot, is where the collection may hold this parameter's ramp.
 	/// tick the interpolator by a number of samples - used for internal synths
-	bool tickSamples(int32_t numSamples, bool use_float_interpolation, int32_t& old_value);
+	bool tickSamples(int32_t numSamples, uint32_t inverse, bool use_float_interpolation, bool baselines_unchanged,
+	                 AutomationStep& step, int32_t* slot, int32_t* ramp_slot);
 	/// tick the interpolator by a number of ticks - used for midi
-	bool tickTicks(int32_t numTicks, bool use_float_interpolation, int32_t& old_value);
+	bool tickTicks(int32_t numTicks, bool use_float_interpolation, AutomationStep& step, int32_t* slot);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
 	bool grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack);
 	void generateRepeats(uint32_t oldLength, uint32_t newLength, bool shouldPingpong);
@@ -126,6 +141,7 @@ public:
 	void cloneFrom(AutoParam* other, bool copyAutomation) { AutoParamData::cloneFrom(other, copyAutomation); }
 	using AutoParamData::bindClipValue;
 	using AutoParamData::captureState;
+	using AutoParamData::clipValueChangedLocally;
 	using AutoParamData::deleteAutomationBasicForSetup;
 	using AutoParamData::init;
 	using AutoParamData::readFromFile;
@@ -133,6 +149,7 @@ public:
 	using AutoParamData::rebindClipValueAfterMove;
 	using AutoParamData::setClipValueKeepingCurve;
 	using AutoParamData::setCurrentValueBasicForSetup;
+	using AutoParamData::storeHeldRamp;
 	void releaseNodes() { nodes.empty(); }
 	void forgetNodes() { nodes.init(); }
 	using AutoParamData::cancelOverriding;
@@ -142,6 +159,9 @@ public:
 	void testSequentiality(const char* code) { nodes.testSequentiality(code); }
 
 private:
+	// Sets the value a live input or an expression's reset gives the parameter. Only its own resolved render value
+	// changes, so the other parameters and collections, e.g. of other playing tracks, keep theirs.
+	void setLiveValue(int32_t value, ModelStackWithAutoParam const* modelStack);
 	using AutoParamData::getOffsetAtPos;
 	int64_t getOffsetAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	bool deleteRedundantNodeInLinearRun(int32_t lastNodeInRunI, int32_t effectiveLength,
@@ -157,7 +177,14 @@ private:
 	void potentiallyOverrideInterpolationIncrement(int32_t limit, bool use_float_interpolation);
 	void reverseInterpolationIncrement(bool use_float_interpolation);
 	int64_t consumeFloatInterpolationIncrement(float value_increment);
-	bool applyValueIncrement(int64_t value_increment, int32_t& old_value);
+	bool applyValueIncrement(int64_t value_increment, AutomationStep& step, int32_t* slot);
+	bool tickSamplesGeneral(int32_t numSamples, uint32_t inverse, bool use_float_interpolation, AutomationStep& step,
+	                        int32_t* slot);
+	static bool advanceHeldRamp(int32_t ramp_step, int32_t numSamples, uint32_t inverse, AutomationStep& step,
+	                            int32_t* slot);
+#ifdef PARAMETER_RESOLVED_VERIFY
+	void verifyHeldRamp(int32_t old_value, const int32_t* slot, const int32_t* ramp_slot) const;
+#endif
 };
 static_assert(sizeof(AutoParam) == 2 * sizeof(void*));
 static_assert(std::is_standard_layout_v<AutoParam>);

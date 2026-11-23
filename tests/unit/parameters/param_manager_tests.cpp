@@ -119,7 +119,8 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
-	CHECK_EQUAL(2, held());
+	// The unpatched set, its resolved values' block and the expression set.
+	CHECK_EQUAL(3, held());
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -202,7 +203,8 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
-	CHECK_EQUAL(4, held());
+	// Each manager's unpatched set, its resolved values' block and its expression set.
+	CHECK_EQUAL(6, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
 		POINTERS_EQUAL(nullptr, destination.summaries[i].paramCollection);
@@ -292,8 +294,42 @@ TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	CHECK(manager.setupWithPatching() == Error::INSUFFICIENT_RAM);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(2, held());
+	CHECK_EQUAL(3, held());
 	CHECK_EQUAL(0, freeCount());
+}
+
+// Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB
+// class. A clone gets its own block, before anything else, so failing to get it allocates nothing.
+TEST(ParamManagerTests, AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues) {
+	ParamManager source;
+	CHECK(source.setupUnpatched() == Error::NONE);
+	setupValue(source.getUnpatchedParamSet(), 55);
+	auto* set = source.getUnpatchedParamSet();
+	CHECK_EQUAL(UnpatchedParamSet::kResolvedBytes, set->separateStorageSize());
+	CHECK_EQUAL(sizeof(UnpatchedParamSet), static_cast<size_t>(set->objectSize));
+	ParamManager clone;
+	CHECK(clone.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
+	CHECK_EQUAL(55, clone.getUnpatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(4, held());
+	ParamManager failed;
+	size_t attempts = allocationAttempts();
+	failAllocationAfter(0);
+	CHECK(failed.cloneParamCollectionsFrom(&source, true, true) == Error::INSUFFICIENT_RAM);
+	CHECK_EQUAL(attempts + 1, allocationAttempts());
+	CHECK_EQUAL(4, held());
+	resetAllocator();
+	CHECK_FALSE(failed.containsAnyMainParamCollections());
+}
+
+// With patched parameters and cables, the unpatched set's resolved values follow it in their shared block.
+TEST(ParamManagerTests, ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBlock) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	CHECK_EQUAL(0, manager.getUnpatchedParamSet()->separateStorageSize());
+	CHECK_EQUAL(1, held());
+	ParamManager clone;
+	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
+	CHECK_EQUAL(2, held());
 }
 
 // Failing to allocate an expression set reports the failure and leaves no expression set, with the main collections

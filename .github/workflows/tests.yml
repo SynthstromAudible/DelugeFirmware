@@ -92,6 +92,11 @@ jobs:
           - name: UBSan
             option: -DTESTS_UBSAN=ON
             tests: unit/UnitTests unit/instruments/InstrumentTests unit/parameters/ParameterTests
+          # The firmware's verifier checks every resolved render read against the parameter's layers. The run fails if
+          # any read mismatched.
+          - name: render reads verified
+            option: -DPARAMETER_TESTS_RESOLVED_VERIFY=ON
+            tests: unit/parameters/ParameterTests
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

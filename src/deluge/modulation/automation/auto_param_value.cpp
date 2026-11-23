@@ -18,11 +18,9 @@
 #include "modulation/automation/auto_param_data.h"
 #include "modulation/params/param_node.h"
 
-AutoParamData::AutoParamData() {
-	init();
-	setCurrentValueBasicForSetup(0);
-	resetInterpolationIncrement();
-}
+// A new parameter has a standalone value of zero and no curve, so it changes no value anything reads, and announces
+// nothing.
+AutoParamData::AutoParamData() = default;
 
 void AutoParamData::init() {
 	nodes.init();
@@ -202,6 +200,16 @@ bool AutoParamData::grabValueFromPos(uint32_t pos, int32_t loopLength) {
 	return (getCurrentValue() != old_value);
 }
 
+[[gnu::noinline]] void AutoParamData::setCurveValueForPlayback(int64_t offset) {
+	if (clipValue() == nullptr) {
+		setStandaloneValue(ClipParamValue::resolve(offset));
+	}
+	else if (nodes.get() != nullptr) {
+		nodes.get()->value.setOffsetForBase(offset, getNodeBaseForPlayback());
+		announceValueChange();
+	}
+}
+
 void AutoParamData::setCurrentValueBasicForSetup(int32_t value) {
 	if (clipValue() == nullptr) {
 		setStandaloneValue(value);
@@ -209,6 +217,7 @@ void AutoParamData::setCurrentValueBasicForSetup(int32_t value) {
 	else if (isAutomated()) {
 		int32_t base = getNodeBase();
 		nodes.get()->value.setOffsetForBase(int64_t{value} - base, base);
+		announceValueChange();
 	}
 	else {
 		clipValue()->setValue(value);

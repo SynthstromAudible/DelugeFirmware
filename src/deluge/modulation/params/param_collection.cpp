@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/model_stack.h"
@@ -32,6 +33,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
 #include <algorithm>
+#include <cstring>
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary) : objectSize(newObjectSize) {
 	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
@@ -44,6 +46,21 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::~ParamCollection() {
+	if (rampSteps_ != nullptr) {
+		delugeDealloc(rampSteps_);
+	}
+}
+
+int32_t* ParamCollection::allocateRampSteps(int32_t count) {
+	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(count * sizeof(int32_t));
+	if (memory != nullptr) {
+		std::memset(memory, 0, count * sizeof(int32_t));
+		rampSteps_ = static_cast<int32_t*>(memory);
+	}
+	else {
+		rampStepsFailed_ = true;
+	}
+	return rampSteps_;
 }
 
 bool ParamCollection::controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack) {
@@ -135,24 +152,40 @@ PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelS
 		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
 		return;
 	}
-	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated() || absolute) {
+	if (layer == ControlLayer::LIVE || absolute || clip == nullptr) {
 		param_stack->autoParam->setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
 		return;
 	}
-	actionLogger.recordUnautomatedParamChange(param_stack);
-	int32_t old_value =
-	    setClipValueFromControl(*getClipValueStorage(modelStack->paramId), param_stack->autoParam->data(), value);
-	view.notifyParamAutomationOccurred(param_stack->paramManager);
-	notifyParamModifiedInSomeWay(param_stack, old_value, false, true, true);
+	bool automated = param_stack->autoParam->isAutomated();
+	if (param_stack->autoParam->getCurrentValue() != value || automated) {
+		actionLogger.recordClipValueChange(param_stack);
+	}
+	// A clip value is read only by its own parameter, so invalidate just that parameter.
+	int32_t old_value = setClipValueFromControl(*clip, param_stack->autoParam->data(), value);
+	clipValueChanged(param_stack);
+	if (automated) {
+		view.notifyParamAutomationOccurred(param_stack->paramManager);
+	}
+	notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 }
 
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
+	if (automatedBefore && !automatedNow) {
+		modelStack->autoParam->clearAutomationOffset();
+	}
+	notifyParamValueModified(modelStack, oldValue, modelStack->autoParam->getCurrentValue(), automationChanged,
+	                         automatedBefore, automatedNow);
+}
 
-	bool currentValueChanged = (oldValue != modelStack->autoParam->getCurrentValue());
-	if (currentValueChanged || automationChanged) {
-		modelStack->paramManager->notifyParamModifiedInSomeWay(modelStack, currentValueChanged, automationChanged,
-		                                                       automatedNow);
+void ParamCollection::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+                                               int32_t newValue, bool automationChanged,
+                                               [[maybe_unused]] bool automatedBefore, bool automatedNow) {
+
+	bool current_value_changed = (oldValue != newValue);
+	if (current_value_changed || automationChanged) {
+		modelStack->paramManager->notifyParamModifiedInSomeWay(modelStack, static_cast<int32_t>(current_value_changed),
+		                                                       automationChanged, automatedNow);
 	}
 
 	if (automationChanged && automatedNow) {
@@ -181,6 +214,10 @@ int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAuto
 
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 	ticksTilNextEvent = 0;
+}
+
+void ParamCollection::clipValueChanged(ModelStackWithAutoParam const* /*modelStack*/) {
+	parameterBaselinesChanged();
 }
 
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {

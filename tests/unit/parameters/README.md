@@ -1,7 +1,7 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-149 parameter tests, in the binaries described below.
+169 parameter tests, in the binaries described below.
 
 They cover how a parameter's value is built from its layers (an output's baseline, a clip's offset from it, and
 automation relative to the clip value), how those layers are stored, edited, saved, loaded and rendered, and
@@ -21,6 +21,7 @@ along with the bugs found while building them.
 | `parameter_io_tests.cpp` | `ParameterTests` | `ParameterIOTests` | The JSON and XML parameter readers |
 | `parameter_save_tests.cpp` | `ParameterTests` | `ParameterSaveTests` | Writing parameters to files, and loading them back |
 | `midi_param_tests.cpp` | `ParameterTests` | `MIDIParamVectorTests` | MIDI CC storage |
+| `param_render_values_tests.cpp` | `ParameterTests` | `ParamRenderValuesTests` | The resolved values rendering reads |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
@@ -84,6 +85,9 @@ them back into range, and ramps that stall or wrap.
 | `RebindingSamePresetPreservesClippedOvershoot` | ParameterValueTests | Rebinding same preset preserves clipped overshoot. |
 | `InterpolationDoesNotOverflowOnLongFullWidthCurves` | ParameterValueTests | Interpolation does not overflow on long full width curves. |
 | `SaturatingPlaybackIncrementRetainsWideEndpoints` | ParameterValueTests | Saturating playback increment retains wide endpoints. |
+| `FractionMultiplyIsExactBeyondSixtyFourBitProducts` | ParameterValueTests | Fraction multiply is exact beyond sixty four bit products. |
+| `SampleIncrementSaturatesForTheWidestNodeOffsets` | ParameterValueTests | Sample increment saturates for the widest node offsets. |
+| `SampleIncrementMatchesTheWideCalculation` | ParameterValueTests | Sample increment matches the wide calculation. |
 | `ZeroOffsetFollowsSuppliedBase` | AutomationValueTests | Zero offset follows supplied base. |
 | `CachedValueTracksBaseAndOffsetChanges` | AutomationValueTests | Cached value tracks base and offset changes. |
 | `FullWidthDifferencesAreRetained` | AutomationValueTests | Full width differences are retained. |
@@ -122,6 +126,8 @@ changed, and leaks under memory pressure.
 | `StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne` | ParamManagerTests | Steal discards source expression when destination already has one. |
 | `SelfStealDoesNothing` | ParamManagerTests | Self steal does nothing. |
 | `SetupFailurePreservesExistingCollections` | ParamManagerTests | Setup failure preserves existing collections. |
+| `AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues` | ParamManagerTests | Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB class. A clone gets its own block, before anything else, so failing to get it allocates nothing. |
+| `ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBlock` | ParamManagerTests | With patched parameters and cables, the unpatched set's resolved values follow it in their shared block. |
 | `ExpressionAllocationFailureLeavesMainCollectionsIntact` | ParamManagerTests | Expression allocation failure leaves main collections intact. |
 | `CloneAllocationFailuresPreserveSourceAndDestination` | ParamManagerTests | Clone allocation failures preserve source and destination. |
 | `BeenClonedRepairsShallowCopyWithoutFreeingOriginal` | ParamManagerTests | Been cloned repairs shallow copy without freeing original. |
@@ -192,21 +198,36 @@ real vector ownership and undo and redo state exchange, without the UI's action 
 ### Evaluation cache and render values
 
 **Intent.** A curve reuses its evaluated value until a baseline changes, and
-rendering reads an unautomated parameter's clip value directly.
+each collection keeps resolved values which rendering reads in one load. Playback writes the value it moves
+straight into them, while any other change is announced so they're resolved again.
 
 **Detects.** A stale value read after a baseline, clip value or binding change, or after a curve is emptied; a
-clone reusing its source's evaluation.
+clone reusing its source's evaluation; playback announcing changes it should write directly, or advancing the
+version so every collection resolves again; nested playback scopes not restoring the outer parameter.
 
 **Guards against.** Audio playing an old value after an edit, and the CPU cost of resolving every collection again on
 each tick.
+
+Every render read goes through `ParamRenderValues`, as rendering's do, so a stale resolved array fails the test.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
 | `CollectionReadFollowsBaseChangesWithoutCacheInvalidation` | AutoParamTests | Collection read follows base changes without cache invalidation. |
 | `RenderReadReusesCurveValueUntilABaselineChanges` | AutoParamTests | Render read reuses curve value until a baseline changes. |
+| `OwnerClipValueEditUpdatesOnlyItsParameter` | AutoParamTests | Owner clip value edit updates only its parameter. |
+| `ValueChangesOutsidePlaybackAdvanceTheValueVersion` | AutoParamTests | Value changes outside playback advance the value version. |
+| `PlaybackScopeWritesItsParameterWithoutAdvancingTheVersion` | AutoParamTests | Playback scope writes its parameter without advancing the version. |
+| `NestedPlaybackScopesRestoreTheOuterParameter` | AutoParamTests | Nested playback scopes restore the outer parameter. |
 | `RenderReadOfAnEmptiedCurveFollowsTheClipValue` | AutoParamTests | Render read of an emptied curve follows the clip value. |
 | `RenderReadFollowsANewBinding` | AutoParamTests | Render read follows a new binding. |
 | `CloneDoesNotReuseTheSourceEvaluation` | AutoParamTests | Clone does not reuse the source evaluation. |
+| `FirstReadResolvesEveryValue` | ParamRenderValuesTests | First read resolves every value. |
+| `ReadsReuseResolvedValuesUntilAValueChanges` | ParamRenderValuesTests | Reads reuse resolved values until a value changes. |
+| `ClipValueEditAfterPopulationIsRead` | ParamRenderValuesTests | Clip value edit after population is read. |
+| `BaselineEditAfterPopulationIsRead` | ParamRenderValuesTests | Baseline edit after population is read. |
+| `AutomatedParameterReadsItsCurve` | ParamRenderValuesTests | Automated parameter reads its curve. |
+| `PlaybackUpdatesTheResolvedValueWithoutARefresh` | ParamRenderValuesTests | Playback updates the resolved value without a refresh. |
+| `CloneResolvesFromItsOwnLayers` | ParamRenderValuesTests | Clone resolves from its own layers. |
 
 ### Control routing
 
@@ -334,6 +355,7 @@ hold silently shortened instead of failing the load.
 | `ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy` | ParameterSaveTests | Expression automation started during save is written from one copy. |
 | `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges` | ParameterSaveTests | Layered string is written from one copy while the parameter changes. |
 | `ASongSavesARoutesPolarityWithItsStrength` | ParameterSaveTests | A route replaced while a song saves, e.g. by MIDI input the write runs, is saved as one cable: the polarity written is from the cable whose strength is. |
+| `CopyingAParameterToWriteItAnnouncesNothing` | ParameterSaveTests | Copying a parameter to write it announces no change: the copy is the writer's alone, and an announcement would make every collection, e.g. of the clips playing while a song saves, resolve its render values again. The copy writes what the parameter would. |
 | `LayeredStringReportsNodesItCouldNotHold` | ParameterSaveTests | Layered string reports nodes it could not hold. |
 | `ACurveWithoutMemoryForItsNodesFailsTheLoad` | ParameterSaveTests | A curve which can't be held fully, without memory for its nodes, fails the song's load rather than loading without it: the fixed-parameter and patch-cable readers report the error, which the load returns once the file is read. |
 | `UnreadableJsonStringsLeaveFollowingParametersReadable` | ParameterSaveTests | Unreadable JSON strings leave following parameters readable. |
@@ -459,3 +481,13 @@ cmake -S tests -B build/tests-asan -G Ninja \
 cmake --build build/tests-asan --target ParameterTests
 ASAN_OPTIONS=detect_leaks=0 build/tests-asan/unit/parameters/ParameterTests
 ```
+
+To check every resolved render read against the parameters' layers, build with the firmware's verifier:
+
+```sh
+cmake -S tests -B build/parameter-verify -G Ninja -DPARAMETER_TESTS_RESOLVED_VERIFY=ON
+cmake --build build/parameter-verify --target ParameterTests
+build/parameter-verify/unit/parameters/ParameterTests
+```
+
+The run prints the verifier's counters and fails if any read mismatched. The x86 PR workflow runs it.
