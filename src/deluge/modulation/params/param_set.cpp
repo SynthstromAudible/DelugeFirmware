@@ -19,6 +19,7 @@
 #include "deluge/model/settings/runtime_feature_settings.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
+#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -33,6 +34,7 @@
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "storage/flash_storage.h"
@@ -68,11 +70,44 @@ void ParamSet::bindPresetValues(const int32_t* values) const {
 	}
 }
 
+void refreshRenderValues(const ParamCollectionSummary& summary) {
+	static_cast<const ParamSet*>(summary.paramCollection)->renderSource(summary).refresh();
+}
+
+#ifdef PARAMETER_RESOLVED_VERIFY
+void verifyRenderValue(const ParamCollectionSummary& summary, int32_t p, int32_t value) {
+	auto source = static_cast<const ParamSet*>(summary.paramCollection)->renderSource(summary);
+	parameterVerifyReads = parameterVerifyReads + 1;
+	// A ramp the collection holds in this slot is the parameter's value by definition, and every tick checks it
+	// against its curve (AutoParam::verifyHeldRamp()). It's left held: resolving it from the layers would store it
+	// back, and a build which verifies every read would then hardly ever advance a held ramp.
+	if (source.params[p].holdsRampIn(&source.values[p])) {
+		parameterVerifyHeldReads = parameterVerifyHeldReads + 1;
+		return;
+	}
+	if (value != source.resolve(p)) {
+		parameterVerifyMismatches = parameterVerifyMismatches + 1;
+		parameterVerifyLastMismatch = (static_cast<uint32_t>(source.count) << 16) | static_cast<uint32_t>(p);
+	}
+}
+#endif
+
+void ParamSet::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
+	modelStack->autoParam->clipValueChangedLocally(resolvedValueSlot(modelStack->paramId));
+}
+
 void ParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+	// The source's ramps stay with it.
+	forgetRampSteps();
 	bindAutomationValues();
 	int32_t numParams = getNumParams();
+	bool automated = false;
 	for (int32_t p = 0; p < numParams; p++) {
 		params[p].beenCloned(copyAutomation, reverseDirectionWithLength);
+		automated = automated || params[p].isAutomated();
+	}
+	if (automated) {
+		prepareRampSteps(numParams_);
 	}
 }
 
@@ -84,8 +119,8 @@ void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
 	}
 }
 
-void ParamSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-                                            bool automationChanged, bool automatedBefore, bool automatedNow) {
+void ParamSet::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+                                        bool automationChanged, bool automatedBefore, bool automatedNow) {
 	if (automatedBefore != automatedNow) {
 		if (automatedNow) {
 			paramHasAutomationNow(modelStack->summary, modelStack->paramId);
@@ -94,8 +129,8 @@ void ParamSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* model
 			paramHasNoAutomationNow(modelStack, modelStack->paramId);
 		}
 	}
-	ParamCollection::notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore,
-	                                              automatedNow);
+	ParamCollection::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
+	                                          automatedNow);
 }
 
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
@@ -108,6 +143,8 @@ void ParamSet::shiftParamVolumeByDB(int32_t p, float offset) {
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
 	summary->whichParamsAreAutomated[p >> 5] |= ((uint32_t)1 << (p & 31));
+	prepareRampSteps(numParams_);
+	parameterValuesChanged();
 }
 
 void ParamSet::paramHasNoAutomationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
@@ -116,6 +153,7 @@ void ParamSet::paramHasNoAutomationNow(ModelStackWithParamCollection const* mode
 	uint32_t mask = ~((uint32_t)1 << (p & 31));
 	modelStack->summary->whichParamsAreAutomated[p >> 5] &= mask;
 	modelStack->summary->whichParamsAreInterpolating[p >> 5] &= mask;
+	parameterValuesChanged();
 }
 
 #define FOR_EACH_FLAGGED_PARAM(whichParams)                                                                            \
@@ -150,6 +188,7 @@ void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int3
 
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
+		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
 		int32_t ticksTilNextEventThisParam =
 		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
 		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
@@ -161,20 +200,31 @@ void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int3
 }
 
 void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) {
+	uint32_t inverse = playbackHandler.getTimePerInternalTickInverse();
+	// Ramps held in parameters were started against the baselines of the last tick.
+	uint32_t baseline_epoch = parameter_baseline_epoch;
+	bool baselines_unchanged = tickedBaselineEpoch_ == baseline_epoch;
+	// Only a collection with an interpolating parameter reads the step array, which gaining automation allocated.
+	int32_t* ramps = nullptr;
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
 
+	if (ramps == nullptr) {
+		ramps = rampSteps(numParams_);
+	}
 	AutoParam* param = &params[p];
 
-	int32_t old_value = 0;
-	bool should_notify =
-	    param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStack->addParamId(p)), old_value);
+	AutomationStep step;
+	bool should_notify = param->tickSamples(numSamples, inverse, shouldInterpolateWithFloat(modelStack->addParamId(p)),
+	                                        baselines_unchanged && parameter_baseline_epoch == baseline_epoch, step,
+	                                        resolvedSlot(p), (ramps != nullptr) ? &ramps[p] : nullptr);
 	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, false, true, true);
+		notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
 	}
 
 	FOR_EACH_PARAM_END
+	tickedBaselineEpoch_ = baseline_epoch;
 }
 void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) {
 
@@ -182,11 +232,12 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 
 	AutoParam* param = &params[p];
 
-	int32_t old_value = 0;
-	bool should_notify = param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)), old_value);
+	AutomationStep step;
+	bool should_notify =
+	    param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)), step, resolvedSlot(p));
 	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, false, true, true);
+		notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
 	}
 
 	FOR_EACH_PARAM_END
@@ -201,7 +252,10 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
 	int32_t oldValue = param->getCurrentValue();
-	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
+	{
+		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
+		param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
+	}
 
 	checkWhetherParamHasInterpolationNow(modelStack, p);
 
@@ -269,7 +323,11 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	int32_t oldValue = param->getCurrentValue();
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-	bool should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
+	bool should_notify = false;
+	{
+		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
+		should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
+	}
 	if (should_notify) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
@@ -450,17 +508,34 @@ void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack)
 
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
 
-UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(UnpatchedParamSet), summary) {
+UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary, int32_t* separate_resolved)
+    : ParamSet(static_cast<int32_t>(sizeof(UnpatchedParamSet) + (separate_resolved != nullptr ? 0 : kResolvedBytes)),
+               summary),
+      resolved_(separate_resolved), owns_resolved_(separate_resolved != nullptr) {
+	if (!owns_resolved_) {
+		resolved_ = followingResolved();
+	}
+	std::fill_n(resolved_, params_.size(), 0);
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolved_);
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
 }
 
+UnpatchedParamSet::~UnpatchedParamSet() {
+	if (owns_resolved_) {
+		delugeDealloc(resolved_);
+	}
+}
+
 void UnpatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+	// A clone sharing a block has its values after it, copied with it. One owning them was given its own block.
+	if (!owns_resolved_) {
+		resolved_ = followingResolved();
+	}
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolved_);
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -537,7 +612,7 @@ bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId
 
 PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(PatchedParamSet), summary) {
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolvedValues_.data());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -545,7 +620,7 @@ PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(siz
 
 void PatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolvedValues_.data());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -553,13 +628,15 @@ void PatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWi
 	ParamSet::beenCloned(copyAutomation, reverseDirectionWithLength);
 }
 
-void PatchedParamSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore, automatedNow);
+void PatchedParamSet::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+                                               int32_t newValue, bool automationChanged, bool automatedBefore,
+                                               bool automatedNow) {
+	ParamSet::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
+	                                   automatedNow);
 
 	// If the Clip is active (or there isn't one)...
 	if (!modelStack->timelineCounterIsSet() || ((Clip*)modelStack->getTimelineCounter())->isActiveOnOutput()) {
-		int32_t current_value = modelStack->autoParam->getCurrentValue();
+		int32_t current_value = newValue;
 		bool current_value_changed = modelStack->modControllable->valueChangedEnoughToMatter(
 		    oldValue, current_value, getParamKind(), modelStack->paramId);
 		if (current_value_changed) {
@@ -672,7 +749,7 @@ bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const
 ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool forDrum)
     : ParamSet(sizeof(ExpressionParamSet), summary) {
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolvedValues_.data());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -684,7 +761,7 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 
 void ExpressionParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	params = params_.data();
-	setClipValueStorage(clipValues_.data());
+	setValueStorage(clipValues_.data(), resolvedValues_.data());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -692,13 +769,15 @@ void ExpressionParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectio
 	ParamSet::beenCloned(copyAutomation, reverseDirectionWithLength);
 }
 
-void ExpressionParamSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-                                                      bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore, automatedNow);
+void ExpressionParamSet::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+                                                  int32_t newValue, bool automationChanged, bool automatedBefore,
+                                                  bool automatedNow) {
+	ParamSet::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
+	                                   automatedNow);
 
 	// If the Clip is active (or there isn't one)...
 	if (!modelStack->timelineCounterIsSet() || ((Clip*)modelStack->getTimelineCounter())->isActiveOnOutput()) {
-		int32_t current_value = modelStack->autoParam->getCurrentValue();
+		int32_t current_value = newValue;
 		bool current_value_changed = modelStack->modControllable->valueChangedEnoughToMatter(
 		    oldValue, current_value, getParamKind(), modelStack->paramId);
 		if (current_value_changed) {
