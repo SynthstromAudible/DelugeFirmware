@@ -51,10 +51,11 @@ Frame readFrame = 0;
 uint32_t dropped = 0;
 bool inService = false;
 
-// The output sent to the codec, by the frame it plays at: mono, 16 bits. Twice the input ring, so a frame's output
-// (written up to a TX ring ahead) is still there when the reader gets to it up to a ring later.
-constexpr int32_t kRefRing = kRing * 2;
+// The output sent to the codec, by the frame it plays at: mono, 16 bits. Four input rings, so a frame's output
+// (written up to a TX ring ahead) is still there when the reader gets to it, up to a ring late and sentDelay later.
+constexpr int32_t kRefRing = kRing * 4;
 PLACE_SDRAM_BSS std::array<int16_t, kRefRing> refRing;
+Frame sentDelay = 0;
 
 int32_t dmaIndex() {
 	auto const* const place = static_cast<int32_t const*>(getRxBufferCurrentPlace());
@@ -106,6 +107,10 @@ uint32_t framesDropped() {
 	return dropped;
 }
 
+void setSentDelay(Frame frames) {
+	sentDelay = std::min<Frame>(frames, kMaxSentDelay);
+}
+
 void service() {
 	if (consumer == nullptr || inService) {
 		return;
@@ -128,7 +133,7 @@ void service() {
 		for (int32_t i = 0; i < n; i++) {
 			Frame const f = readFrame + i;
 			mic[i] = ring[(f & (kRing - 1)) * NUM_MONO_INPUT_CHANNELS]; // Left: the internal mic
-			int16_t& r = refRing[f & (kRefRing - 1)];
+			int16_t& r = refRing[(f - sentDelay) & (kRefRing - 1)];
 			ref[i] = r;
 			r = 0; // So a frame the engine didn't output (it fell behind) reads as silence next time round
 		}

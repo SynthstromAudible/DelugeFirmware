@@ -83,6 +83,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/dsp/mic_velocity/thump_detector.cpp
         ../../src/deluge/dsp/mic_velocity/echo_canceller.cpp
         ../../src/deluge/dsp/mic_velocity/velocity_map.cpp
+        ../../src/deluge/dsp/mic_velocity/delay_finder.cpp
 )
 
 add_executable(UnitTests
@@ -116,6 +117,7 @@ add_executable(UnitTests
         mic_velocity_detector_tests.cpp
         mic_velocity_echo_tests.cpp
         mic_velocity_map_tests.cpp
+        mic_velocity_delay_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

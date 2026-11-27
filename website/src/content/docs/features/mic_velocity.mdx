@@ -24,9 +24,10 @@ recordings, and by the arpeggiator.
 
 - Nothing can be plugged into the `MIC` or `LINE IN` sockets. Either one switches the built-in microphone off, and
   presses play at the default velocity until it's unplugged again.
-- It works whether you're listening on headphones, through the line outputs, or on the built-in speaker. The Deluge
-  takes most of its own sound back out of what the microphone hears, but with the speaker loud, very soft taps can
-  be drowned out. They then play at `MIN VELOCITY`.
+- It works whether you're listening on headphones, on the built-in speaker, or on speakers fed from the line outputs.
+  With the built-in speaker, the Deluge takes most of its sound back out of what the microphone hears. It can do
+  the same for speakers on the line outputs once you've run `CALIBRATE SPEAKERS` (see below). With the speakers loud,
+  very soft taps can still be drowned out. They then play at `MIN VELOCITY`.
 - Calibrate with the Deluge where you usually play it. If velocities ever feel off, for example after moving it
   somewhere new, calibrate again.
 
@@ -54,17 +55,28 @@ recordings, and by the arpeggiator.
 
 `BACK` leaves at any point without saving, keeping the calibration you had before.
 
+## Speakers on the line outputs
+
+If you play through speakers connected to the line outputs, run `SETTINGS > PADS > MIC VELOCITY > CALIBRATE SPEAKERS`
+with them set up where you'll play. The Deluge plays a short, quiet hiss through them and works out how far away they
+are, then shows the result. From then on it takes their sound back out of what the microphone hears, as it does for
+the built-in speaker.
+
+Run it again if you move the speakers or change them. Until you've run it, speakers on the line outputs aren't taken
+out, so loud playback through them can drown out soft taps.
+
 ## Settings
 
 All in `SETTINGS > PADS > MIC VELOCITY`. They're saved when you leave the settings menu.
 
-| Setting        | What it does                                                                                             | Range     | Default |
-| -------------- | -------------------------------------------------------------------------------------------------------- | --------- | ------- |
-| `CALIBRATE`    | Teaches the Deluge how your taps sound (see above).                                                      |           |         |
-| `ENABLED`      | Turns mic velocity on or off. Only shown once you've calibrated.                                         | ON / OFF  |         |
-| `MIN VELOCITY` | The velocity your softest calibrated taps, and anything softer, play at.                                 | 1 to 127  | 20      |
-| `MAX VELOCITY` | The velocity your hardest calibrated taps, and anything harder, play at.                                 | 1 to 127  | 127     |
-| `CURVE`        | How quickly velocity rises from soft to hard. Higher makes lighter taps louder; lower needs harder taps. | -50 to 50 | 25      |
+| Setting              | What it does                                                                                             | Range     | Default |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | --------- | ------- |
+| `CALIBRATE`          | Teaches the Deluge how your taps sound (see above).                                                      |           |         |
+| `CALIBRATE SPEAKERS` | Finds how far away speakers on the line outputs are (see above).                                         |           |         |
+| `ENABLED`            | Turns mic velocity on or off. Only shown once you've calibrated.                                         | ON / OFF  |         |
+| `MIN VELOCITY`       | The velocity your softest calibrated taps, and anything softer, play at.                                 | 1 to 127  | 20      |
+| `MAX VELOCITY`       | The velocity your hardest calibrated taps, and anything harder, play at.                                 | 1 to 127  | 127     |
+| `CURVE`              | How quickly velocity rises from soft to hard. Higher makes lighter taps louder; lower needs harder taps. | -50 to 50 | 25      |
 
 `CURVE` doesn't move the two ends: soft taps always play at `MIN VELOCITY` and hard ones at `MAX VELOCITY`. It changes
 what happens in between. For a tap halfway between your soft and hard ones, with `MIN VELOCITY` 1 and
@@ -81,5 +93,5 @@ what happens in between. For a tap halfway between your soft and hard ones, with
 - A press can be held back by up to a few milliseconds while the Deluge waits for the sound of the tap.
 - Pads pressed together usually play at the same velocity.
 - A press the microphone can't pick out (a very gentle tap, or one in a noisy room or under a loud song on the
-  speaker) plays at `MIN VELOCITY`.
+  speakers) plays at `MIN VELOCITY`.
 - The calibration and settings are kept on the SD card, in `SETTINGS/MicVelocity.XML`.

@@ -1011,6 +1011,7 @@ PLACE_SDRAM_BSS Submenu coloursSubmenu{
 
 // Mic velocity
 PLACE_SDRAM_BSS menu_item::mic_velocity::Calibrate micVelocityCalibrateMenu{STRING_FOR_CALIBRATE};
+PLACE_SDRAM_BSS menu_item::mic_velocity::CalibrateSpeakers micVelocitySpeakersMenu{STRING_FOR_CALIBRATE_SPEAKERS};
 PLACE_SDRAM_BSS menu_item::mic_velocity::Enabled micVelocityEnabledMenu{STRING_FOR_ENABLED, STRING_FOR_MIC_VELOCITY};
 PLACE_SDRAM_BSS menu_item::mic_velocity::MinVelocity micVelocityMinMenu{STRING_FOR_MIN_VELOCITY};
 PLACE_SDRAM_BSS menu_item::mic_velocity::MaxVelocity micVelocityMaxMenu{STRING_FOR_MAX_VELOCITY};
@@ -1019,6 +1020,7 @@ PLACE_SDRAM_BSS Submenu micVelocitySubmenu{
     STRING_FOR_MIC_VELOCITY,
     {
         &micVelocityCalibrateMenu,
+        &micVelocitySpeakersMenu,
         &micVelocityEnabledMenu,
         &micVelocityMinMenu,
         &micVelocityMaxMenu,

@@ -1075,6 +1075,11 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_SELECT_SAVES, "SELECT saves"},
         {STRING_FOR_UNPLUG_MIC_AND_LINE_IN, "Unplug mic / line in"},
         {STRING_FOR_CALIBRATED, "Calibrated"},
+        {STRING_FOR_CALIBRATE_SPEAKERS, "Calibrate speakers"},
+        {STRING_FOR_SPEAKERS_ON_LINE_OUT, "Speakers on line out?"},
+        {STRING_FOR_LISTENING, "Listening"},
+        {STRING_FOR_NO_SPEAKERS_HEARD, "No speakers heard"},
+        {STRING_FOR_SPEAKERS, "Speakers"},
     },
 };
 } // namespace deluge::l10n::built_in

@@ -17,6 +17,7 @@
 
 #include "hid/mic_velocity/mic_velocity.h"
 #include "definitions_cxx.hpp"
+#include "dsp/mic_velocity/delay_finder.h"
 #include "dsp/mic_velocity/echo_canceller.h"
 #include "dsp/mic_velocity/thump_detector.h"
 #include "hid/mic_velocity/mic_input.h"
@@ -28,6 +29,7 @@
 namespace deluge::mic_velocity {
 
 bool enabled = false;
+int32_t lineOutDelay = -1;
 dsp::mic_velocity::VelocityCurve curve{};
 
 namespace {
@@ -59,6 +61,58 @@ Decimator micDecimator;
 Decimator sentDecimator;
 EchoCanceller canceller;
 ThumpDetector detector;
+
+/// The internal speaker reaches the mic this long after the codec is given its sound (decimated samples: 2.5 ms,
+/// measured on a Deluge). The echo canceller's filter is placed for it, so speakers further off have what was sent held
+/// back by the difference (input::setSentDelay), and look the same to it.
+constexpr int32_t kInternalSpeakerDelay = 14;
+Frame sentHeldBack = 0;
+
+// Speaker calibration: a burst of noise through the outputs, and the delay it comes back at
+using dsp::mic_velocity::DelayFinder;
+PLACE_SDRAM_BSS DelayFinder speakerFinder; // Only used while calibrating, so out of internal RAM
+SpeakerCalibration speakerCalibrationState = SpeakerCalibration::IDLE;
+int32_t speakerCalibrationSamples = 0;
+bool probeOn = false;
+uint32_t probeNoise = 1;
+/// The noise plays for 1.5 s; listening goes on long enough after for it to come back from speakers 64 ms off
+constexpr int32_t kProbeSamples = static_cast<int32_t>(dsp::mic_velocity::kRate * 1.5f);
+constexpr int32_t kListenSamples = kProbeSamples + DelayFinder::kMaxLag + 32;
+/// -30 dBFS: well over the room, not loud
+constexpr int32_t kProbeAmplitude = static_cast<int32_t>(0.03 * 2147483647.0);
+
+/// The delay to the speakers playing now (decimated samples), or -1 if there's nothing to cancel: headphones only,
+/// speakers on the line outputs that haven't been calibrated, or the speaker calibration itself
+int32_t speakerDelayNow() {
+	if (speakerCalibrationState == SpeakerCalibration::LISTENING) {
+		return -1;
+	}
+	if (AudioEngine::speakerOn) {
+		return kInternalSpeakerDelay;
+	}
+	if (AudioEngine::lineOutPluggedIn && lineOutDelay >= 0) {
+		return lineOutDelay;
+	}
+	return -1;
+}
+
+void listenForSpeakers(float mic, float sent) {
+	speakerFinder.process(mic, sent);
+	if (++speakerCalibrationSamples == kProbeSamples) {
+		probeOn = false;
+	}
+	if (speakerCalibrationSamples >= kListenSamples) {
+		DelayFinder::Result const result = speakerFinder.result();
+		if (result.delay >= 0) {
+			lineOutDelay = result.delay;
+			settingsChanged();
+			speakerCalibrationState = SpeakerCalibration::FOUND;
+		}
+		else {
+			speakerCalibrationState = SpeakerCalibration::NOT_FOUND;
+		}
+	}
+}
 bool running = false;
 bool calibratingNow = false;
 float lastLevelDb = -200.f;
@@ -79,15 +133,28 @@ uint8_t velocityFromLevel(int32_t x, int32_t y, float level) {
 	return dsp::mic_velocity::velocityFor(currentCalibration, curve, x, y, levelDb);
 }
 
-/// Frames from the mic reader: decimate, take the speaker out (when it's on) and look for thumps
+/// Frames from the mic reader: decimate, take the speakers out (the internal one, or calibrated speakers on the line
+/// outputs) and look for thumps
 void consume(Frame first, std::span<int32_t const> mic, std::span<int16_t const> sent) {
-	bool const cancel = AudioEngine::speakerOn;
+	int32_t const speakerDelay = speakerDelayNow();
+	bool const cancel = speakerDelay >= 0;
+	Frame const heldBack =
+	    static_cast<Frame>(std::max<int32_t>(0, speakerDelay - kInternalSpeakerDelay) * dsp::mic_velocity::kDecimation);
+	if (heldBack != sentHeldBack) { // Different speakers: start learning them afresh (from the next frames)
+		sentHeldBack = heldBack;
+		input::setSentDelay(heldBack);
+		canceller.reset();
+	}
+	bool const listening = speakerCalibrationState == SpeakerCalibration::LISTENING;
 	for (size_t i = 0; i < mic.size(); i++) {
 		Frame const frame = first + i;
 		auto m = micDecimator.push(mic[i]);
 		auto s = sentDecimator.push(static_cast<int32_t>(sent[i]) << 16);
 		if (!m || !s) {
 			continue;
+		}
+		if (listening) {
+			listenForSpeakers(*m, *s);
 		}
 		float x = *m;
 		if (cancel) {
@@ -102,6 +169,40 @@ void consume(Frame first, std::span<int32_t const> mic, std::span<int16_t const>
 
 bool active() {
 	return running;
+}
+
+void startSpeakerCalibration() {
+	speakerFinder.reset();
+	speakerCalibrationSamples = 0;
+	speakerCalibrationState = SpeakerCalibration::LISTENING;
+	update(); // Starts the mic reader if it isn't already
+	probeOn = running;
+	if (!running) {
+		speakerCalibrationState = SpeakerCalibration::NOT_FOUND;
+	}
+}
+
+void stopSpeakerCalibration() {
+	probeOn = false;
+	speakerCalibrationState = SpeakerCalibration::IDLE;
+	update();
+}
+
+SpeakerCalibration speakerCalibration() {
+	return speakerCalibrationState;
+}
+
+int32_t lineOutDelayMs() {
+	return lineOutDelay < 0 ? -1 : static_cast<int32_t>(std::lround(lineOutDelay * 1000.f / dsp::mic_velocity::kRate));
+}
+
+bool probing() {
+	return probeOn;
+}
+
+int32_t probeSample() {
+	probeNoise = probeNoise * 1664525u + 1013904223u;
+	return static_cast<int32_t>((static_cast<int64_t>(static_cast<int32_t>(probeNoise)) * kProbeAmplitude) >> 31);
 }
 
 bool calibrated() {
@@ -134,7 +235,8 @@ void setCalibration(dsp::mic_velocity::Calibration const& newCalibration) {
 
 void update() {
 	bool const shouldRun =
-	    ((enabled && calibrated()) || calibratingNow) && micAvailable() && !stemExport.processStarted;
+	    ((enabled && calibrated()) || calibratingNow || speakerCalibrationState != SpeakerCalibration::IDLE)
+	    && micAvailable() && !stemExport.processStarted;
 	if (shouldRun == running) {
 		return;
 	}

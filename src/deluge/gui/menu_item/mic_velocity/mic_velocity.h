@@ -21,6 +21,7 @@
 #include "gui/menu_item/menu_item.h"
 #include "gui/menu_item/toggle.h"
 #include "gui/ui/mic_velocity_calibration.h"
+#include "gui/ui/mic_velocity_speakers.h"
 #include "hid/mic_velocity/mic_velocity.h"
 
 /// Settings > Pads > Mic velocity (hid/mic_velocity/mic_velocity.h). The settings are saved on leaving the menu.
@@ -32,6 +33,17 @@ public:
 	using MenuItem::MenuItem;
 	MenuItem* selectButtonPress() override {
 		openUI(&micVelocityCalibration);
+		return NO_NAVIGATION;
+	}
+	bool shouldEnterSubmenu() override { return false; }
+};
+
+/// With speakers on the line outputs, finds how far away they are (gui/ui/mic_velocity_speakers.h)
+class CalibrateSpeakers final : public MenuItem {
+public:
+	using MenuItem::MenuItem;
+	MenuItem* selectButtonPress() override {
+		openUI(&micVelocitySpeakers);
 		return NO_NAVIGATION;
 	}
 	bool shouldEnterSubmenu() override { return false; }

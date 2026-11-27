@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "definitions.h"
 #include <cstdint>
 #include <span>
 
@@ -55,5 +56,10 @@ void feedOutput(std::span<StereoSample const> written, int32_t framesQueuedAfter
 
 /// Frames lost because the reader fell more than a ring behind (since boot)
 [[nodiscard]] uint32_t framesDropped();
+
+/// Hands each mic frame the output sent this many frames before it instead of at the same moment: how much later
+/// speakers further off are heard. Up to kMaxSentDelay (136 ms).
+constexpr Frame kMaxSentDelay = SSI_RX_BUFFER_NUM_SAMPLES * 3 - SSI_TX_BUFFER_NUM_SAMPLES;
+void setSentDelay(Frame frames);
 
 } // namespace deluge::mic_velocity::input

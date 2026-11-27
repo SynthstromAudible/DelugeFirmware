@@ -17,6 +17,7 @@
 
 #include "processing/engines/audio_engine.h"
 #include "hid/mic_velocity/mic_input.h"
+#include "hid/mic_velocity/mic_velocity.h"
 
 #include "chrono"
 #include "definitions.h"
@@ -300,6 +301,7 @@ bool headphonesPluggedIn;
 bool micPluggedIn;
 bool lineInPluggedIn;
 bool speakerOn;
+bool lineOutPluggedIn;
 InputMonitoringMode inputMonitoringMode = InputMonitoringMode::SMART;
 bool routineBeenCalled;
 uint8_t numHopsEndedThisRoutineCall;
@@ -1611,6 +1613,8 @@ bool doSomeOutputting() {
 
 	// Copy to actual output buffer, and apply heaps of gain too, with clipping
 	int32_t numSamplesOutputted = 0;
+	// Mic velocity's speaker calibration plays a burst of noise over everything
+	bool const micVelocityProbe = deluge::mic_velocity::probing();
 
 	std::span<StereoSample> outputBufferForResampling{reinterpret_cast<StereoSample*>(spareRenderingBuffer), 128 * 2};
 	StereoSample* __restrict__ renderingBufferOutputPosNow = renderingBufferOutputPos;
@@ -1728,6 +1732,13 @@ bool doSomeOutputting() {
 
 		outputBufferForResampling[numSamplesOutputted].l = lshiftAndSaturate<AUDIO_OUTPUT_GAIN_DOUBLINGS>(lAdjusted);
 		outputBufferForResampling[numSamplesOutputted].r = lshiftAndSaturate<AUDIO_OUTPUT_GAIN_DOUBLINGS>(rAdjusted);
+		if (micVelocityProbe) [[unlikely]] {
+			int32_t const probe = deluge::mic_velocity::probeSample();
+			outputBufferForResampling[numSamplesOutputted].l =
+			    add_saturate(outputBufferForResampling[numSamplesOutputted].l, probe);
+			outputBufferForResampling[numSamplesOutputted].r =
+			    add_saturate(outputBufferForResampling[numSamplesOutputted].r, probe);
+		}
 		if (!stemExport.processStarted || (stemExport.processStarted && !stemExport.renderOffline)) {
 			i2sTXBufferPosNow[0] = outputBufferForResampling[numSamplesOutputted].l;
 			i2sTXBufferPosNow[1] = outputBufferForResampling[numSamplesOutputted].r;

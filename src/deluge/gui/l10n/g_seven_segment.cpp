@@ -611,6 +611,11 @@ PLACE_SDRAM_DATA Language seven_segment{
         {STRING_FOR_SELECT_SAVES, "SAVE"},
         {STRING_FOR_UNPLUG_MIC_AND_LINE_IN, "UNPL"},
         {STRING_FOR_CALIBRATED, "DONE"},
+        {STRING_FOR_CALIBRATE_SPEAKERS, "SPKR"},
+        {STRING_FOR_SPEAKERS_ON_LINE_OUT, "LOUT"},
+        {STRING_FOR_LISTENING, "LISN"},
+        {STRING_FOR_NO_SPEAKERS_HEARD, "NONE"},
+        {STRING_FOR_SPEAKERS, "SPKR"},
     },
     &built_in::english,
 };

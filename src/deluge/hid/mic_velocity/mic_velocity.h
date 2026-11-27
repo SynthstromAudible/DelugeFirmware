@@ -76,6 +76,22 @@ extern dsp::mic_velocity::VelocityCurve curve;
 [[nodiscard]] dsp::mic_velocity::Calibration const& calibration();
 void setCalibration(dsp::mic_velocity::Calibration const& newCalibration);
 
+/// Speaker calibration, for speakers on the line outputs: plays a 1.5 s burst of quiet noise through the outputs and
+/// finds how long it takes to come back to the mic, so the echo canceller can take those speakers out too. (The
+/// internal speaker's delay is fixed.) Moved speakers need calibrating again.
+enum class SpeakerCalibration : uint8_t { IDLE, LISTENING, FOUND, NOT_FOUND };
+void startSpeakerCalibration();
+/// Back to IDLE, after a result or to cancel
+void stopSpeakerCalibration();
+[[nodiscard]] SpeakerCalibration speakerCalibration();
+/// The delay to the speakers on the line outputs (decimated samples), -1 until they've been calibrated (a setting)
+extern int32_t lineOutDelay;
+[[nodiscard]] int32_t lineOutDelayMs();
+
+/// For the audio engine's output: whether the speaker calibration's noise is playing, and its next sample (q31)
+[[nodiscard]] bool probing();
+int32_t probeSample();
+
 /// The settings (enabled, curve, calibration), in SETTINGS/MicVelocity.XML: read at boot, and written when they've
 /// changed, from places the card can be written from (leaving the settings menu, finishing a calibration)
 void readSettings();

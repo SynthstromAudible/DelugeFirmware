@@ -22,12 +22,14 @@
 //   <minVelocity>20</minVelocity>
 //   <maxVelocity>127</maxVelocity>
 //   <shape>25</shape>
+//   <lineOutDelay>138</lineOutDelay>   (speakers on the line outputs, in 5.5 kHz samples; absent until calibrated)
 //   <calibration>
 //     <point><x>7</x><y>4</y><soft>-5500</soft><hard>-3800</hard></point>   (levels in hundredths of a dB)
 //     ...
 //   </calibration>
 // </micVelocity>
 
+#include "dsp/mic_velocity/delay_finder.h"
 #include "hid/mic_velocity/mic_velocity.h"
 #include "storage/storage_manager.h"
 #include <algorithm>
@@ -141,6 +143,10 @@ void readSettings() {
 			curve.shape = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), VelocityCurve::kMinShape,
 			                                  VelocityCurve::kMaxShape);
 		}
+		else if (!strcmp(tag, "lineOutDelay")) {
+			lineOutDelay = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), -1,
+			                                   dsp::mic_velocity::DelayFinder::kMaxLag - 1);
+		}
 		else if (!strcmp(tag, "calibration")) {
 			readCalibration(reader);
 		}
@@ -168,6 +174,9 @@ void writeSettingsIfChanged() {
 	writer.writeTag("minVelocity", curve.minVelocity);
 	writer.writeTag("maxVelocity", curve.maxVelocity);
 	writer.writeTag("shape", curve.shape);
+	if (lineOutDelay >= 0) {
+		writer.writeTag("lineOutDelay", lineOutDelay);
+	}
 
 	if (calibrated()) {
 		Calibration const& c = calibration();

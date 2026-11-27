@@ -142,6 +142,7 @@ void inputRoutine() {
 		renderUIsForOled();
 	}
 
+	AudioEngine::lineOutPluggedIn = outputPluggedInL || outputPluggedInR;
 	AudioEngine::speakerOn = (!AudioEngine::headphonesPluggedIn && !outputPluggedInR && !outputPluggedInL);
 	setOutputState(SPEAKER_ENABLE.port, SPEAKER_ENABLE.pin, AudioEngine::speakerOn);
 
