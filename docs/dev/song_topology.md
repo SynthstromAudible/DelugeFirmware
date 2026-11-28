@@ -105,13 +105,22 @@ Song
    the track and its instrument device, `DocDrum` for the kit row, `DocClip` for the clip value layer, and the song
    for the mapping table. The engine stays as it is behind projections.
 2. **The scenes bind to those records** (P3d-1c steps 2-4), and the legacy menus retire.
-3. **The topology refactor** (the domain split's P5): the model's records take the target shape (Track, Chain with
-   device slots, Kit and KitRow), mostly renaming and re-nesting the records step 1 made, and the render
-   materialises runtime objects by id through the reconciler.
+3. **The topology refactor** (the domain split's P5; `docs/superpowers/specs/2026-11-28-p5-topology-design.md`): new
+   record types (Song, Track, Device, Kit, KitRow, Clip) designed against the target, and a reconciler that builds
+   the render's runtime objects from them by id, container by container.
+
+### Where it lives now
+
+The song's topology — its tracks in order with their device kind, each kit's rows in order, the session and
+arrangement-only clip lists, each clip's track, and each track's arrangement instances with their durable ids — is
+`project::Topology` (`src/project/topology/`), held by `project::Song`. Until each container makes the model its
+authority, the runtime still owns the lists and the records mirror them: `bridge::refresh_topology` rebuilds them at
+load and at each publish point after a structural change was marked (`bridge::mark_topology_dirty`). The records name
+each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`) until its container moves it in.
 
 ## Open
 
-- Where the track's mixer values (level, pan) live: the track, or the chain's last device.
+Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
+a melodic clip's pitch rows keep their own values.
+
 - Stutter's place on a synth track (song-owned, but rendered mid-chain today; see the domain split's P3d notes).
-- Whether a melodic clip's notes keep pitch rows with their own row values (today's note rows), or rows become
-  kit rows only in kits.
