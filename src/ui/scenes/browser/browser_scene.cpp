@@ -84,10 +84,6 @@ bool char_case_equal(char a, char b) {
 	return la == lb;
 }
 
-bool is_ascii_letter(char c) {
-	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
 /// @brief `memcasecmp` == 0 over the first @p n characters (`util/functions.cpp`).
 /// @param a First string.
 /// @param b Second string.
@@ -181,17 +177,6 @@ void sample_start_at(const menu::MenuContext& ctx, std::string& dir, std::string
 }
 
 /// The way a listing came into its folder, as `arrivedInNewFolder`'s direction: into a folder 1, up one -1, else 0.
-int8_t entry_direction(bind::ListingStep step) {
-	switch (step) {
-	case bind::ListingStep::INTO_FOLDER:
-		return 1;
-	case bind::ListingStep::UP_LEVEL:
-		return -1;
-	default:
-		return 0;
-	}
-}
-
 uint16_t sample_folder_refusal(std::string_view dir, std::string_view name) {
 	// "Don't allow user to go into TEMP clips folder" (`SampleBrowser::enterKeyPress` in
 	// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
@@ -368,14 +353,6 @@ const Descriptor& descriptor(BrowserId id) {
 	return kDescriptors[i < kDescriptors.size() ? i : 0];
 }
 
-std::string_view row_label(std::string_view name, bool is_folder) {
-	if (is_folder) {
-		return name;
-	}
-	const size_t dot = name.rfind('.');
-	return dot == std::string_view::npos ? name : name.substr(0, dot);
-}
-
 // ---------------------------------------------------------------------------------------------
 
 namespace {
@@ -394,7 +371,7 @@ BrowserHost& null_browser_host() {
 
 void BrowserScene::open(const menu::MenuContext& ctx) {
 	ctx_ = ctx;
-	listing_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_catalogue(ctx_.ports.catalogue);
 }
 
 bool BrowserScene::on_enter(const SceneId& id) {
@@ -432,16 +409,13 @@ bool BrowserScene::on_enter(const SceneId& id) {
 		}
 	}
 
-	entered_len_ = 0;
-	file_index_ = -1;
-	scroll_ = 0;
-	edit_ = deluge::ui::widgets::oled::TextEditState{};
+	browse_.begin(
+	    FileBrowse::Config{.kinds = descriptor(id_).kinds,
+	                       .allow_folders_sharing_name_with_file = descriptor(id_).allow_folders_sharing_name_with_file,
+	                       .interpret_note_names = descriptor(id_).interpret_note_names});
 	kb_ = deluge::ui::widgets::grid::TextKeyboardState{};
 	resp_ = {};
 	reveal_press_.reset();
-	pending_.reset();
-	searching_ = false;
-	select_after_listing_.clear();
 	// `SampleBrowser::opened`: no keyboard and no preview yet, so the root view shows and the BROWSE pad blinks. The
 	// MIDI device definition browser shows its keyboard for good (`qwertyAlwaysVisible`).
 	pads_ = id_ == BrowserId::Sample ? BrowserPads::Root : BrowserPads::Keyboard;
@@ -502,8 +476,7 @@ void BrowserScene::on_exit() {
 	// and the next `on_enter`'s
 	// `request_open` is refused as `ResultPending` until `after_render` drains it -- a visible jam
 	// rather than a corrupted vector, which is the trade `listing.h` documents.
-	(void)listing_.take_result();
-	pending_.reset();
+	browse_.end();
 	// `SampleBrowser::exitAction` and `exitAndNeverDeleteDrum` stop the preview; nothing is left to preview.
 	if (id_ == BrowserId::Sample) {
 		preview_outstanding_ = true;
@@ -527,28 +500,23 @@ void BrowserScene::on_exit() {
 	// descriptor's `can`, and `on_enter` refuses.
 	ctx_ = menu::MenuContext{};
 	grid_pass_ = false;
-	searching_ = false;
-	select_after_listing_.clear();
 	browse_blink_ = BrowseBlink::Off;
 }
 
 std::string_view BrowserScene::current_dir() const {
-	return ctx_.ports.catalogue != nullptr ? ctx_.ports.catalogue->dir() : std::string_view{};
+	return browse_.current_dir();
 }
 
 std::optional<bind::CatalogueEntry> BrowserScene::entry_at(int32_t index) const {
-	if (index < 0 || ctx_.ports.catalogue == nullptr) {
-		return std::nullopt;
-	}
-	return ctx_.ports.catalogue->entry(static_cast<size_t>(index));
+	return browse_.entry_at(index);
 }
 
 int32_t BrowserScene::entry_count() const {
-	return ctx_.ports.catalogue != nullptr ? static_cast<int32_t>(ctx_.ports.catalogue->count()) : 0;
+	return browse_.entry_count();
 }
 
 bind::SearchHit BrowserScene::search(std::string_view name) {
-	return ctx_.ports.catalogue != nullptr ? ctx_.ports.catalogue->search(name) : bind::SearchHit{};
+	return browse_.search(name);
 }
 
 int32_t BrowserScene::search_index(std::string_view name) {
@@ -556,11 +524,11 @@ int32_t BrowserScene::search_index(std::string_view name) {
 }
 
 bool BrowserScene::culled_before() const {
-	return ctx_.ports.catalogue != nullptr && ctx_.ports.catalogue->culled_before();
+	return browse_.culled_before();
 }
 
 bool BrowserScene::culled_after() const {
-	return ctx_.ports.catalogue != nullptr && ctx_.ports.catalogue->culled_after();
+	return browse_.culled_after();
 }
 
 std::optional<ScrollRequest> BrowserScene::take_scroll() {
@@ -641,7 +609,7 @@ void BrowserScene::file_preview(int8_t direction) {
 	// `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`): a folder or no
 	// selection previews nothing, and stops what was previewing.
 	PreviewRequest request{.id = id_, .direction = direction};
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
 	if (item.has_value() && !item->folder) {
 		const std::string_view dir = current_dir();
 		request.path = join_path(dir, item->name);
@@ -764,7 +732,7 @@ Result BrowserScene::favourite_press(uint8_t position) {
 		break;
 	}
 	if (shift_) {
-		const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+		const std::optional<bind::CatalogueEntry> item = browse_.selected();
 		if (favourites().is_empty(position)) {
 			if (item.has_value() && !item->folder) {
 				const std::string_view dir = current_dir();
@@ -785,29 +753,14 @@ Result BrowserScene::favourite_press(uint8_t position) {
 		return r;
 	}
 	// `setFileByFullPath`: list the favourite's folder and land on it.
-	entered_len_ = 0;
-	edit_ = deluge::ui::widgets::oled::TextEditState{};
 	arrive_in_new_folder();
-	bind::ListingSpec req = make_request(bind::ListingStep::BY_PATH);
-	req.path = path;
-	file_request(std::move(req));
+	browse_.by_path(path);
 	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Listings
-
-bind::ListingSpec BrowserScene::make_request(bind::ListingStep step) const {
-	const Descriptor& d = descriptor(id_);
-	bind::ListingSpec req;
-	req.step = step;
-	req.kinds = d.kinds;
-	req.allow_folders = true; // `Browser::arrivedInNewFolder` passes `allowFolders = true`
-	req.allow_folders_sharing_name_with_file = d.allow_folders_sharing_name_with_file;
-	req.interpret_note_names = d.interpret_note_names;
-	return req;
-}
 
 void BrowserScene::request_open() {
 	const Descriptor& d = descriptor(id_);
@@ -817,341 +770,34 @@ void BrowserScene::request_open() {
 	if (dir.empty()) {
 		dir = d.default_dir;
 	}
-	bind::ListingSpec req = make_request(bind::ListingStep::OPEN);
-	// Only the opening listing has a default folder to fall back to and create, as main's `opened()`: entering,
-	// leaving and reloading a folder that has gone is the card's error.
-	req.default_dir = d.default_dir;
-	req.path = std::move(dir);
-	req.start_at = name;
-	select_after_listing_ = std::move(name);
-	file_request(std::move(req));
+	browse_.open(std::move(dir), std::move(name), std::string{d.default_dir});
 }
 
-void BrowserScene::file_request(bind::ListingSpec req) {
-	if (listing_.request(req) != RequestOutcome::Accepted) {
-		// `Busy` (something else holds the catalogue), `ResultPending` (this seam owes a collect) or
-		// `Dropped` (the owner's queue was full). None of the three loses the request: it is kept and
-		// retried from `after_render`.
-		pending_ = std::move(req);
-		return;
+Result BrowserScene::answer(const Browsed& b) {
+	switch (b.event) {
+	case BrowseEvent::ListFailed:
+		return close();
+	case BrowseEvent::Arrived:
+		// `folderContentsReady(direction)`, which previews the entry the listing landed on.
+		file_preview(b.direction);
+		break;
+	case BrowseEvent::Moved:
+		moved(b.direction);
+		break;
+	case BrowseEvent::Predicted:
+		// "If we're now on a different file than before, preview it" (`Browser::continuePrediction`).
+		file_preview(0);
+		break;
+	case BrowseEvent::None:
+	case BrowseEvent::Repaint:
+		break;
 	}
-	pending_.reset();
-}
-
-Result BrowserScene::apply(const ListingResult& out) {
-	// `runPendingListing`'s failure arm -> `Browser::onListingFailed`:
-	// `displayError` (already raised by the seam, which is why nothing is announced here) then
-	// `close()`. Reload is legacy's one silent exception (`gui/ui/browser/browser.cpp`): it empties the
-	// catalogue and leaves the browser standing.
-	if (out.error.has_value()) {
-		if (out.step != bind::ListingStep::RELOAD) {
-			return close();
-		}
-		entered_len_ = 0;
-		file_index_ = -1;
-		scroll_ = 0;
-		edit_ = deluge::ui::widgets::oled::TextEditState{};
-		searching_ = false;
-		return repaint_all();
-	}
-
-	// The second pass of `Browser::continuePrediction`'s `doNewRead` arm (`gui/ui/browser/browser.cpp`), one
-	// tick later: the folder has been re-read around the typed text, so run the search again.
-	if (searching_) {
-		searching_ = false;
-		if (search_for_entered_text() != SearchOutcome::Found) {
-			// `notFound` with `mayDefaultToBrandNewNameOnEntry` false (`Browser::continuePrediction` in
-			// `gui/ui/browser/browser.cpp`): put the selected file's name back, and undo the cursor advance the
-			// keystroke made (`QwertyUI::padAction` in `qwerty_ui.cpp`). This is the same pair
-			// `run_search_after_typing` applies on the synchronous miss; the only difference is that the cursor had to
-			// be carried across the re-read in `search_revert_cursor_`.
-			if (file_index_ >= 0) {
-				set_entered_text_from_current_filename();
-			}
-			edit_.cursor = static_cast<int16_t>(search_revert_cursor_);
-		}
-		clamp(visible_rows_);
-		return repaint_all();
-	}
-
-	if (out.step == bind::ListingStep::RELOAD) {
-		// `reloadImpl`'s tail (`gui/ui/browser/browser.cpp`).
-		const int32_t count = entry_count();
-		int32_t index;
-		if (reload_from_end_) {
-			index = (reload_direction_ == bind::SearchFrom::LEFT) ? count - 1 : 0;
-		}
-		else {
-			index = search_index(entered_text()) + reload_offset_;
-		}
-		finish_select(index, reload_offset_);
-		return repaint_all();
-	}
-
-	// `arrivedInNewFolder`'s post-read tail (`gui/ui/browser/browser.cpp`).
-	edit_.cursor = 0;
-	edit_.scroll = 0;
-
-	std::string name = std::move(select_after_listing_);
-	select_after_listing_.clear();
-	// `UpLevel` fills its own: legacy assigns the folder it just left to `enteredText` and lists starting at it
-	// (`Browser::goUpOneDirectoryLevelImpl` in `gui/ui/browser/browser.cpp`), so the entry to land on is the one you
-	// came out of.
-	if (name.empty()) {
-		name = out.entered_text;
-	}
-
-	const int32_t count = entry_count();
-	if (count == 0) {
-		// "No files found at all." with `mayDefaultToBrandNewNameOnEntry` false
-		// (`Browser::applyListingSelection` in `gui/ui/browser/browser.cpp`): no text, no selection, top of the list.
-		entered_len_ = 0;
-		file_index_ = -1;
-		scroll_ = 0;
-		file_preview(entry_direction(out.step));
-		return repaint_all();
-	}
-
-	file_index_ = 0;
-	if (!name.empty()) {
-		const bind::SearchHit hit = search(name);
-		const bool exact = hit.exact;
-		const int32_t i = static_cast<int32_t>(hit.index);
-		if (exact) {
-			file_index_ = i;
-		}
-		else if (culled_before()) {
-			// `noExactFileFound`'s re-read (`Browser::applyListingSelection` in `gui/ui/browser/browser.cpp`): the
-			// search string culled entries off the start of the folder and we are about to fall back to "the first
-			// one", so the window has to be read again without it. Legacy `goto`s; here it is another listing.
-			bind::ListingSpec req = make_request(bind::ListingStep::OPEN);
-			file_request(std::move(req));
-			return repaint_all();
-		}
-	}
-
-	set_entered_text_from_current_filename();
-	scroll_ = file_index_;
-	// "Starting in the middle or end of a short folder should still fill as many display rows as
-	// possible" (`Browser::useFoundFile` in `gui/ui/browser/browser.cpp`).
-	clamp(visible_rows_);
-	// `folderContentsReady(direction)`, which previews the entry the listing landed on.
-	file_preview(entry_direction(out.step));
 	return repaint_all();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Selection and text
-
-void BrowserScene::clamp(int32_t visible_rows, bool allow_no_file_selection) {
-	// `Browser::clampFileSelectionAndScroll` (`gui/ui/browser/browser.cpp`), statement for statement.
-	const int32_t count = entry_count();
-	if (count <= 0) {
-		file_index_ = -1;
-		scroll_ = 0;
-		return;
-	}
-	if (file_index_ >= count) {
-		file_index_ = count - 1;
-	}
-	else if (file_index_ < 0) {
-		file_index_ = allow_no_file_selection ? -1 : 0;
-	}
-
-	const int32_t rows = visible_rows < 1 ? 1 : visible_rows;
-	int32_t last_allowed_scroll = count - rows;
-	if (last_allowed_scroll < 0) {
-		last_allowed_scroll = 0;
-	}
-
-	if (file_index_ == -1) {
-		scroll_ = 0;
-		return;
-	}
-	if (scroll_ > file_index_) {
-		scroll_ = file_index_;
-	}
-	else if (scroll_ < file_index_ - rows + 1) {
-		scroll_ = file_index_ - rows + 1;
-	}
-	if (scroll_ > last_allowed_scroll) {
-		scroll_ = last_allowed_scroll;
-	}
-	if (scroll_ < 0) {
-		scroll_ = 0;
-	}
-}
-
-void BrowserScene::set_entered_text(std::string_view s) {
-	entered_len_ = static_cast<uint16_t>(std::min(s.size(), kMaxEnteredChars));
-	std::copy_n(s.data(), entered_len_, entered_);
-}
-
-void BrowserScene::set_entered_text_from_current_filename() {
-	// `Browser::setEnteredTextFromCurrentFilename`: the entry's display
-	// name, with the extension cut off for a file.
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
-	if (!item) {
-		entered_len_ = 0;
-		return;
-	}
-	set_entered_text(row_label(item->name, item->folder));
-}
-
-BrowserScene::SearchOutcome BrowserScene::search_for_entered_text() {
-	// The in-memory half of `Browser::predictExtendedText`. Legacy searches
-	// for the text **left of the cursor**, not the whole string (`Browser::predictExtendedText`'s `searchString.resize
-	// (enteredTextEditPos)`), which is what makes typing over a prediction search for the prefix
-	// rather than for the prediction.
-	//
-	// The catalogue port's search re-pins the name comparator to the last sort's first, as
-	// `Browser::predictExtendedText` does by setting `shouldInterpretNoteNames` and `octaveStartsFromA`: that
-	// pinning is the only one under which the entries' order means anything.
-	const size_t n = static_cast<size_t>(std::max<int32_t>(edit_.cursor, 0));
-	const std::string search{entered_, std::min<size_t>(n, entered_len_)};
-	const int32_t count = entry_count();
-
-	const int32_t i = search_index(search);
-	// "If that search takes us off the right-hand end of the list..." (`Browser::continuePrediction`): the cached
-	// window cannot answer, so the folder has to be read again around the search string.
-	if (i >= count) {
-		return SearchOutcome::NeedsRead;
-	}
-
-	const bind::CatalogueEntry item = *entry_at(i);
-	if (!case_prefix_equal(item.name, search, search.size())) {
-		// "If the search landed on the first cached item, the folder cache may be missing earlier
-		// entries" (`Browser::continuePrediction`, issue #4584).
-		if (i == 0) {
-			return SearchOutcome::NeedsRead;
-		}
-		// Legacy's remaining arm appends up to four '0's to the search string and tries again
-		// (`Browser::continuePrediction`), a slot-browser behaviour whose comment says "this code is original but I
-		// don't know what it does". None of this scene's three descriptors is a slot browser --
-		// each was split off `Browser` directly, and `filePrefix` is null for all three -- so the arm is
-		// deliberately not ported rather than transcribed unexercised.
-		return SearchOutcome::NotFound;
-	}
-
-	const bool moved = i != file_index_;
-	file_index_ = i;
-	// "Typing/prediction can land on a cached item without needing to move the viewport unless it is
-	// offscreen" (`Browser::continuePrediction`).
-	clamp(visible_rows_);
-	// Replaces the typed text with the found entry's name and leaves the cursor where the typing
-	// left it -- which is what `text_edit` draws as the prediction highlight.
-	set_entered_text_from_current_filename();
-	// "If we're now on a different file than before, preview it" (`Browser::continuePrediction` in
-	// `gui/ui/browser/browser.cpp`).
-	if (moved) {
-		file_preview(0);
-	}
-	return SearchOutcome::Found;
-}
-
-void BrowserScene::run_search_after_typing(int32_t revert_cursor_to) {
-	switch (search_for_entered_text()) {
-	case SearchOutcome::Found:
-		break;
-	case SearchOutcome::NotFound:
-		// The `notFound` arm of `Browser::continuePrediction`, with `mayDefaultToBrandNewNameOnEntry` false for every
-		// descriptor: put the selected file's name back and undo the cursor advance (`QwertyUI::padAction` in
-		// `qwerty_ui.cpp`).
-		if (file_index_ >= 0) {
-			set_entered_text_from_current_filename();
-		}
-		edit_.cursor = static_cast<int16_t>(revert_cursor_to);
-		break;
-	case SearchOutcome::NeedsRead: {
-		// Legacy loops synchronously (`doNewRead` in `Browser::continuePrediction`); the seam cannot, so the read is
-		// dispatched and the search runs again when it lands. A window either side of the search string is
-		// legacy's own direction for this read.
-		//
-		// The cursor to fall back to travels with the request. Legacy decrements
-		// `enteredTextEditPos` whenever `predictExtendedText()` answers false
-		// (`QwertyUI::padAction` in `qwerty_ui.cpp`) -- and that includes the `doNewRead -> doSearch -> notFound`
-		// route, which here lands a whole tick later. Without carrying it, a typed character that
-		// needs a re-read and then still finds nothing would leave the cursor one column past
-		// legacy's: the prediction highlight starts a column late and the NEXT keystroke truncates
-		// at the wrong index.
-		search_revert_cursor_ = revert_cursor_to;
-		bind::ListingSpec req = make_request(bind::ListingStep::RELOAD);
-		req.start_at = std::string{entered_, entered_len_};
-		req.search = bind::SearchFrom::BOTH;
-		searching_ = true;
-		file_request(std::move(req));
-		break;
-	}
-	}
-}
-
-void BrowserScene::type_char(char c) {
-	// `QwertyUI::padAction`'s "normal keys" arm (`qwerty_ui.cpp`), minus the four
-	// `currentUIMode` guards (prediction-in-progress, preset-loading) that have no counterpart
-	// here: this scene's equivalent of "the card is busy" is `Listing::in_flight()`, and `handle()`
-	// has already refused the press in that state.
-	const int32_t pos = edit_.cursor;
-
-	// "First character must be alphanumerical" (`QwertyUI::padAction` in `gui/ui/qwerty_ui.cpp`).
-	if (pos == 0 && !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
-		return;
-	}
-
-	// "If this char was already predicted, that's easy and we can just move forward" (`QwertyUI::padAction`).
-	if (pos < entered_len_ && char_case_equal(entered_[pos], c)) {
-		edit_.cursor = static_cast<int16_t>(pos + 1);
-		return;
-	}
-
-	char nc = c;
-	// "If char is a letter... If following another letter, make it lowercase" (`QwertyUI::padAction`).
-	if (nc >= 'A' && nc <= 'Z' && pos > 0 && is_ascii_letter(entered_[pos - 1])) {
-		nc = static_cast<char>(nc + 32);
-	}
-	if (pos >= static_cast<int32_t>(kMaxEnteredChars)) {
-		return; // the buffer's own ceiling; see `kMaxEnteredChars`
-	}
-
-	// `enteredText.resize(enteredTextEditPos); enteredText.append(...)` (`QwertyUI::padAction`): typing
-	// mid-string truncates the tail rather than inserting.
-	entered_len_ = static_cast<uint16_t>(pos);
-	entered_[entered_len_++] = nc;
-	edit_.cursor = static_cast<int16_t>(entered_len_);
-	run_search_after_typing(pos);
-}
-
-void BrowserScene::arm_backspace_hold() {
-	backspace_due_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatDelayMs;
-}
-
-void BrowserScene::backspace() {
-	// `QwertyUI::processBackspace`, including its asymmetry: the edit
-	// position steps back whether or not there is any text, and the string is only truncated -- and
-	// the search only re-run -- when there is.
-	if (edit_.cursor > 0) {
-		edit_.cursor--;
-	}
-	if (entered_len_ != 0) {
-		entered_len_ = static_cast<uint16_t>(edit_.cursor);
-		run_search_after_typing(edit_.cursor);
-	}
-}
-
-void BrowserScene::finish_select(int32_t new_index, int32_t offset) {
-	// `Browser::finishSelectEncoderAction`.
-	file_index_ = new_index;
-	// "A fast turn may be delivered as a multi-file offset; after a folder-window re-read, that
-	// offset can still overshoot."
-	clamp(visible_rows_, /*allow_no_file_selection=*/false);
-	if (file_index_ == -1) {
-		return;
-	}
-	edit_.cursor = 0;
-	edit_.scroll = 0;
-	set_entered_text_from_current_filename();
+void BrowserScene::moved(int8_t direction) {
 	// `finishSelectEncoderAction` hides the keyboard unless it is always up, before `currentFileChanged` (given only
 	// the move's sign) reads it: so the pads scroll out at once, while the next preview loads, only from a waveform.
-	const int8_t direction = static_cast<int8_t>(offset > 0 ? 1 : (offset < 0 ? -1 : 0));
 	if (!keyboard_always_visible_) {
 		keyboard_visible_ = false;
 	}
@@ -1163,75 +809,11 @@ void BrowserScene::finish_select(int32_t new_index, int32_t offset) {
 	file_preview(direction);
 }
 
-void BrowserScene::step_selection(int32_t offset) {
-	// `Browser::selectEncoderAction`, the non-slot path.
-	//
-	// @note Legacy's shift/`numberEditPos` arm (`Browser::selectEncoderAction`) walks whole slot numbers -- "SONG12" ->
-	//       "SONG13" -- and is guarded by `nameAfterPrefix`, which returns null unless the name
-	//       starts with `filePrefix`. Every descriptor here leaves `filePrefix` null (only the
-	//       slot-based load/save browsers set it), so legacy's own guard takes the `nonNumeric`
-	//       branch for every name either of them can show, and the arm is not ported.
-	const int32_t count = entry_count();
-	int32_t index;
-	if (file_index_ < 0) {
-		if (count == 0) {
-			return;
-		}
-		index = search_index(entered_text());
-		if (offset < 0) {
-			index--;
-		}
-	}
-	else {
-		index = file_index_ + offset;
-	}
+// ---------------------------------------------------------------------------------------------
+// Selection and text
 
-	// From here a reload of the folder window off the card may be needed; `apply()` runs the tail
-	// once it lands, exactly as legacy's `reloadImpl` does on the fiber.
-	if (index < 0) {
-		if (culled_before()) {
-			scroll_ = 9999;
-			request_reload(/*from_end=*/false, bind::SearchFrom::BOTH, offset);
-			return;
-		}
-		scroll_ = 0;
-		if (culled_after()) {
-			request_reload(/*from_end=*/true, bind::SearchFrom::LEFT, offset);
-			return;
-		}
-		index = count - 1;
-	}
-	else if (index >= count) {
-		if (culled_after()) {
-			scroll_ = 0;
-			request_reload(/*from_end=*/false, bind::SearchFrom::BOTH, offset);
-			return;
-		}
-		scroll_ = 9999;
-		if (culled_before()) {
-			request_reload(/*from_end=*/true, bind::SearchFrom::RIGHT, offset);
-			return;
-		}
-		index = 0;
-	}
-	finish_select(index, offset);
-}
-
-void BrowserScene::request_reload(bool from_end, bind::SearchFrom direction, int32_t offset) {
-	// Legacy's `Browser::ReloadTail` (`gui/ui/browser/browser.h`) carries the same two facts: the two facts
-	// `reloadImpl` needs and `bind::ListingSpec`'s generic fields do not carry.
-	reload_from_end_ = from_end;
-	reload_direction_ = direction;
-	reload_offset_ = offset;
-	bind::ListingSpec req = make_request(bind::ListingStep::RELOAD);
-	if (from_end) {
-		req.search = direction;
-	}
-	else {
-		req.start_at = std::string{entered_text()};
-		req.search = bind::SearchFrom::BOTH;
-	}
-	file_request(std::move(req));
+void BrowserScene::arm_backspace_hold() {
+	backspace_due_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatDelayMs;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1239,7 +821,7 @@ void BrowserScene::request_reload(bool from_end, bind::SearchFrom direction, int
 
 Result BrowserScene::enter_key_press(bool shift) {
 	const Descriptor& d = descriptor(id_);
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
 	if (!item) {
 		// `SampleBrowser::enterKeyPress` announces
 		// `Error::FILE_NOT_FOUND`; `LoadMidiDeviceDefinitionUI::enterKeyPress` returns silently. The
@@ -1261,12 +843,8 @@ Result BrowserScene::enter_key_press(bool shift) {
 			return r;
 		}
 		// `Browser::goIntoFolderImpl` clears the entered text before it lists.
-		entered_len_ = 0;
-		edit_ = deluge::ui::widgets::oled::TextEditState{};
 		arrive_in_new_folder();
-		bind::ListingSpec req = make_request(bind::ListingStep::INTO_FOLDER);
-		req.path = item->name;
-		file_request(std::move(req));
+		browse_.into_folder(item->name);
 		return repaint_all();
 	}
 
@@ -1329,14 +907,10 @@ Result BrowserScene::back() {
 	if (id_ == BrowserId::MidiDeviceDefinition && dir == kMidiDeviceDir) {
 		return close();
 	}
-	const size_t slash = dir.rfind('/');
-	if (slash == std::string_view::npos || slash == 0) {
+	if (!browse_.up_level()) {
 		return close();
 	}
-	entered_len_ = 0;
-	edit_ = deluge::ui::widgets::oled::TextEditState{};
 	arrive_in_new_folder();
-	file_request(make_request(bind::ListingStep::UP_LEVEL));
 	return repaint_all();
 }
 
@@ -1367,8 +941,9 @@ void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::Oled
 		cursor_blink_.period_ms = static_cast<uint16_t>(kFlashTime);
 		cursor_blink_.restart_lit(now);
 	}
-	edit_.cursor_lit = deluge::ui::widgets::core::blink_lit(cursor_blink_, now);
-	if (edit_.cursor == static_cast<int16_t>(entered_len_)) {
+	deluge::ui::widgets::oled::TextEditState& edit = browse_.edit();
+	edit.cursor_lit = deluge::ui::widgets::core::blink_lit(cursor_blink_, now);
+	if (edit.cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		// `text_edit` takes no clock and owns no state, so the panel's own repaint gate has to be
 		// armed here or the bar would be computed correctly and never repainted -- exactly
 		// `RenameScene::render_oled`'s reason.
@@ -1376,12 +951,13 @@ void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::Oled
 	}
 	// ...and this is the arm that keeps the *listing* alive: see `kListingPollMs`. Without it a
 	// quiet tick never redraws, `after_render` never runs, and the landed result is never collected.
-	if (listing_.in_flight() || pending_.has_value()) {
+	if (browse_.awaiting_listing()) {
 		f.gate().request_repaint_after(kListingPollMs, now);
 	}
 
 	// Legacy's `display->getNumBrowserAndMenuLines()`, as `Style::menu_rows`: see `present_list`.
-	visible_rows_ = std::min(f.style.menu_rows < 1 ? 1 : f.style.menu_rows, static_cast<int32_t>(kMaxBrowserRows));
+	browse_.set_visible_rows(
+	    std::min(f.style.menu_rows < 1 ? 1 : f.style.menu_rows, static_cast<int32_t>(kMaxBrowserRows)));
 
 	std::array<deluge::ui::views::oled::BrowserRow, kMaxBrowserRows> rows{};
 	const deluge::ui::views::oled::BrowserList list = present_list(f.style, f.bounds().w, rows);
@@ -1390,7 +966,7 @@ void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::Oled
 			row_scroll_ = deluge::ui::widgets::core::ScrollText{};
 		}
 	}
-	deluge::ui::views::oled::browser_list(f, list, edit_, row_scroll_);
+	deluge::ui::views::oled::browser_list(f, list, edit, row_scroll_);
 }
 
 void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
@@ -1638,8 +1214,8 @@ Result BrowserScene::after_render() {
 
 	// 2. Collect a landed listing. **Every tick** -- `listing.h`'s `@warning`: a seam left in
 	//    `Ready` refuses every later request, and the natural home for the poll is here.
-	if (const std::optional<ListingResult> out = listing_.take_result(); out.has_value()) {
-		const Result applied = apply(*out);
+	if (browse_.has_result()) {
+		const Result applied = answer(browse_.collect());
 		r.handled = true;
 		for (const Action& a : applied.actions) {
 			(void)r.actions.push_back(a);
@@ -1649,11 +1225,8 @@ Result BrowserScene::after_render() {
 
 	// 3. Retry a request the seam refused. `Busy` can clear at any tick (a legacy browser or
 	//    another seam finishing), and `Dropped` clears as soon as the owner's queue drains.
-	if (pending_.has_value() && !listing_.in_flight()) {
-		bind::ListingSpec req = std::move(*pending_);
-		pending_.reset();
-		file_request(std::move(req));
-		if (!pending_.has_value()) {
+	if (browse_.retry_due()) {
+		if (browse_.collect().event == BrowseEvent::Repaint) {
 			r.handled = true;
 			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 		}
@@ -1661,7 +1234,7 @@ Result BrowserScene::after_render() {
 	}
 
 	// 4. Nothing may touch the catalogue while a listing is running over it.
-	if (listing_.in_flight()) {
+	if (browse_.listing_in_flight()) {
 		return r;
 	}
 
@@ -1683,7 +1256,7 @@ Result BrowserScene::after_render() {
 			backspace_due_ms_.reset();
 		}
 		else if (static_cast<int32_t>(last_render_ms_ - *backspace_due_ms_) >= 0) {
-			backspace();
+			(void)answer(browse_.backspace());
 			backspace_due_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatMs;
 			r.handled = true;
 			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
@@ -1735,7 +1308,7 @@ Result BrowserScene::after_render() {
 		if (!keyboard_visible_) {
 			reveal_keyboard();
 			browse_blink_ = BrowseBlink::Off; // `padAction`'s reveal unsets the timer
-			edit_.cursor = 0;
+			browse_.edit().cursor = 0;
 		}
 		const char c = reveal->y < favourite_row()
 		                   ? deluge::ui::widgets::grid::text_keyboard_char_at(
@@ -1781,13 +1354,7 @@ Result BrowserScene::press_key(char c) {
 		// `QwertyUI::padAction`'s enter arm (`qwerty_ui.cpp`) -> `enterKeyPress()`.
 		return enter_key_press(shift_);
 	}
-	if (c == deluge::ui::widgets::grid::kTextKeyboardBackspace) {
-		backspace();
-	}
-	else {
-		type_char(c);
-	}
-	return repaint_all();
+	return answer(c == deluge::ui::widgets::grid::kTextKeyboardBackspace ? browse_.backspace() : browse_.type_char(c));
 }
 
 Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -1838,7 +1405,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// file offers to be deleted, a folder is refused.
 			Result r;
 			r.handled = true;
-			const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+			const std::optional<bind::CatalogueEntry> item = browse_.selected();
 			if (!event.on || mode_up() || !item) {
 				return r;
 			}
@@ -1921,7 +1488,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select) {
 			// `Browser::selectEncoderAction`, applied here, before the tick's render; the
 			// `RepaintAll` makes that render draw the moved selection.
-			step_selection(event.delta);
+			(void)answer(browse_.step(event.delta));
 			Result r;
 			r.handled = true;
 			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
@@ -1996,12 +1563,9 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 	// `QwertyUI::horizontalEncoderAction`: walk the cursor, and at either end do nothing. Legacy's two
 	// `predictExtendedText()` calls at the ends are what extend a prediction further; here the search runs on every
 	// keystroke instead, so re-running it on a turn that moves nothing would only re-read the card.
-	const int32_t at = edit_.cursor;
-	if ((delta > 0 && at >= entered_len_) || (delta < 0 && at == 0) || delta == 0) {
+	if (!browse_.cursor_turn(delta)) {
 		return r;
 	}
-	// Legacy clamps the accumulated delta to the string (`QwertyUI::horizontalEncoderAction`).
-	edit_.cursor = static_cast<int16_t>(std::clamp<int32_t>(at + delta, 0, entered_len_));
 	(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 	return r;
 }
@@ -2049,7 +1613,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		if (!shift_) {
 			return std::nullopt;
 		}
-		const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+		const std::optional<bind::CatalogueEntry> item = browse_.selected();
 		if (!on || mode_up() || !item || item->folder) {
 			return r;
 		}
@@ -2087,7 +1651,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 }
 
 void BrowserScene::request_operation(BrowserChoice::Op op, BrowserChoice::ClaimArgs claim) {
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
 	if (!item) {
 		return;
 	}
@@ -2117,25 +1681,9 @@ void BrowserScene::slice_ready(bool opened) {
 
 void BrowserScene::file_deleted(std::string_view path) {
 	// `Browser::currentFileDeleted`, only while the deleted file is still the one selected.
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
-	if (!item || item->folder) {
+	if (!browse_.selected_file_deleted(path)) {
 		return;
 	}
-	const std::string_view dir = current_dir();
-	const std::string selected = join_path(dir, item->name);
-	if (selected != path) {
-		return;
-	}
-	ctx_.ports.catalogue->erase(static_cast<size_t>(file_index_));
-	if (file_index_ == entry_count()) {
-		file_index_--; // none left: no selection
-		entered_len_ = 0;
-		edit_.cursor = 0;
-	}
-	else {
-		set_entered_text_from_current_filename();
-	}
-	clamp(visible_rows_);
 	file_preview(0); // `currentFileChanged(0)`
 	pads_changed_ = true;
 }
@@ -2162,14 +1710,14 @@ void BrowserScene::long_press_done(bool success) {
 }
 
 bool BrowserScene::current_is_folder() const {
-	const std::optional<bind::CatalogueEntry> item = entry_at(file_index_);
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
 	return item.has_value() && item->folder;
 }
 
 Result BrowserScene::long_press() {
 	Result r;
 	r.handled = true;
-	if (!entry_at(file_index_)) {
+	if (!browse_.selected()) {
 		return r;
 	}
 	const auto popup = [&r](String text) {
@@ -2203,14 +1751,14 @@ std::optional<uint32_t> BrowserScene::next_timer() const {
 
 	// The cursor bar moves without input, but only while the cursor sits at the end of the string
 	// (`text_edit`: `cursor_lit` gates that arm and nothing else).
-	if (cursor_blink_.armed() && edit_.cursor == static_cast<int16_t>(entered_len_)) {
+	if (cursor_blink_.armed() && browse_.edit().cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		next = deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, last_render_ms_);
 	}
 
 	// The listing poll, and the reason this scene must be woken with no input at all: nothing else
 	// would render it, and `after_render` is the only place a landed result can be collected or a
 	// refused request retried. See `kListingPollMs`.
-	if (listing_.in_flight() || pending_.has_value()) {
+	if (browse_.awaiting_listing()) {
 		next = next.has_value() ? std::min(*next, kListingPollMs) : kListingPollMs;
 	}
 

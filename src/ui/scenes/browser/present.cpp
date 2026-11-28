@@ -37,28 +37,29 @@ views::oled::BrowserList BrowserScene::present_list(const widgets::core::Style& 
 	const int32_t room = std::min(style.menu_rows < 1 ? 1 : style.menu_rows, static_cast<int32_t>(rows.size()));
 	// "If we're currently typing a filename which doesn't (yet?) have a file..." (`Browser::renderOLED`): one
 	// row, showing the edited text against the file icon.
-	const int32_t drawn = (file_index_ == -1) ? std::min<int32_t>(1, room) : room;
+	const int32_t drawn = (file_index() == -1) ? std::min<int32_t>(1, room) : room;
 
 	// With the cursor at the start a name too wide for the row side-scrolls (`OLED::setupSideScroller`, which legacy
 	// arms only for a name that does not fit).
 	const int32_t text_x = views::oled::browser_text_x(style);
 	const int32_t height = widgets::oled::text_height_for(style.row_font);
-	const bool scrolls = edit_.cursor == 0 && ui::gfx::oled::string_width_px(entered_text(), height) > width - text_x;
+	const bool scrolls =
+	    browse_.edit().cursor == 0 && ui::gfx::oled::string_width_px(entered_text(), height) > width - text_x;
 
 	const int32_t count = entry_count();
 	size_t n = 0;
 	for (int32_t o = 0; o < drawn; o++) {
-		if (file_index_ == -1) {
+		if (file_index() == -1) {
 			rows[n++] = {.label = entered_text(), .folder = false, .selected = true, .scrolls = scrolls};
 			continue;
 		}
-		const int32_t i = o + scroll_;
+		const int32_t i = o + scroll();
 		if (i >= count) {
 			break;
 		}
 		const bind::CatalogueEntry item = *entry_at(i);
 		// The name points into the catalogue, which nothing changes between this and the list's draw.
-		const bool selected = i == file_index_;
+		const bool selected = i == file_index();
 		rows[n++] = {.label = row_label(item.name, item.folder),
 		             .folder = item.folder,
 		             .selected = selected,

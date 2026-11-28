@@ -18,13 +18,11 @@
 /// (`SlotBrowser`'s brand-new-name machinery, `mayDefaultToBrandNewNameOnEntry`,
 /// `getUnusedSlot`). They are not ported; they need their own descriptors or their own scene.
 ///
-/// **Ports.** `Browser::renderOLED`, `Browser::clampFileSelectionAndScroll`,
-/// `Browser::setEnteredTextFromCurrentFilename`, `Browser::backButtonAction`,
-/// `Browser::mainButtonAction`, `Browser::selectEncoderAction`'s in-window arm and its four
-/// reload arms, `Browser::predictExtendedText`'s in-memory search, and the enter-key bodies of
-/// both subclasses (`SampleBrowser::enterKeyPress`,
-/// `LoadMidiDeviceDefinitionUI::enterKeyPress`). The SD half is not here: it is
-/// `browser::Listing`, which this scene owns one of.
+/// **Ports.** `Browser::renderOLED`, `Browser::backButtonAction`, `Browser::mainButtonAction` and the enter-key
+/// bodies of the three browsers (`SampleBrowser::enterKeyPress`, `LoadMidiDeviceDefinitionUI::enterKeyPress`,
+/// `DxSyxBrowser`'s). What every file browser shares -- the listing and its retries, the selection and its window
+/// reloads, the folders, typing with prediction -- is `FileBrowse` (`core/file_browse.h`), which this scene owns one
+/// of and drives, answering each `Browsed` it returns with what is the sample browser's own (its preview, its pads).
 ///
 /// **What this scene may not do.** Like `MenuScene`, `RenameScene` and `ContextMenuScene` it never
 /// calls an `OledFrame` drawing primitive: the title, the row icons, the plain rows and the edited
@@ -49,8 +47,8 @@
 ///      beneath it sees those events either.
 ///
 ///      **Pad events do not come this way.** They are claimed by the keyboard widget during
-///      `render_grid` and consumed in `after_render`, whose three early returns (`has_result`,
-///      a parked `pending_` with nothing in flight, and `in_flight`) are exactly the union
+///      `render_grid` and consumed in `after_render`, whose three early returns (a landed result,
+///      a parked request with nothing in flight, and a listing in flight) are exactly the union
 ///      `seam_busy()` computes. So the gate is these two together, not `handle()` alone --
 ///      which matters, because with no input lock `after_render`'s
 ///      returns are the only thing standing between a held pad and a second listing.
@@ -67,14 +65,15 @@
 ///      the request and retries it on the next tick, which is legacy's own answer to the same return
 ///      (`Browser`'s `listingInProgress_` is cleared so the next HID event retries).
 ///
-/// @warning **The `Listing` is a member of this scene and must stay one.** See the Lifetime section
-///          on `browser::Listing`: a dispatched op holds `this`, there is no cancel, and
+/// @warning **The `FileBrowse`, and its `Listing`, are members of this scene and must stay so.** See the Lifetime
+///          section on `browser::Listing`: a dispatched op holds `this`, there is no cancel, and
 ///          `~Listing` asserts it is not in flight. Scenes are long-lived singletons, which is what
 ///          makes that satisfiable.
 
 #include "base/error.h"
 #include "project/device_settings.h"
 #include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/listing.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/shortcut_blink.h"
@@ -358,34 +357,6 @@ public:
 /// @return The one shared instance.
 BrowserHost& null_browser_host();
 
-/// @brief The longest name or path this scene will build.
-///
-/// The edited text is a fixed buffer, so the string this scene draws every frame is never a heap
-/// object. 128 covers a FAT long name (255 is the filesystem ceiling, but nothing in a shipped card
-/// comes close) with room for the extension the search string carries; past it a keypress simply
-/// types nothing.
-///
-/// @note **This scene is not allocation-free, unlike `RenameScene` and `ContextMenuScene`, and the
-///       buffer should not be read as claiming otherwise** It sits on
-///       `browser::Listing`, whose `bind::ListingSpec` carries three owning `std::string`s by
-///       construction (`listing.h`: on Embassy the caller's buffers are gone by the time the op
-///       runs), and over `FileCatalogue`, whose `currentDir` and `FileItem::filename` are
-///       `std::string`s. `step_selection`, `request_reload` and `search_for_entered_text` each
-///       build a NUL-terminated copy of the edited text for `searchFileItems`, which takes a
-///       `char const*`. What the fixed buffer does buy is that the *render* path allocates nothing.
-inline constexpr size_t kMaxEnteredChars = 128;
-
-/// @brief What `Browser::renderOLED` draws of a row's name.
-///
-/// Legacy takes `strrchr(displayName, finalChar)` with `finalChar = isFolder ? 0 : '.'`, and falls
-/// back to `finalChar = 0` when there is no dot at all (`Browser::renderOLED` in `gui/ui/browser/browser.cpp`) -- so a
-/// folder shows its whole name, a file shows everything before its **last** dot, and an extensionless file shows its
-/// whole name too.
-/// @param name     The entry's name, with its extension.
-/// @param is_folder Whether the entry is a directory.
-/// @return The part of @p name legacy inks.
-std::string_view row_label(std::string_view name, bool is_folder);
-
 /// @brief The most rows the list draws: the tallest shipped style's `menu_rows` (`kDelugeStyle64`).
 inline constexpr size_t kMaxBrowserRows = 5;
 
@@ -510,16 +481,16 @@ public:
 	///        legacy `LoadUI`, whose `focusRegained` blinks LOAD, and the blink outlives it under the menu.
 	bool take_load_blink() { return std::exchange(load_blink_pending_, false); }
 	/// @brief `QwertyUI::enteredText` -- the name shown on the selected row.
-	std::string_view entered_text() const { return std::string_view{entered_, entered_len_}; }
+	std::string_view entered_text() const { return browse_.entered_text(); }
 	/// @brief `Browser::fileIndexSelected`; -1 while there is no real selection.
-	int32_t file_index() const { return file_index_; }
+	int32_t file_index() const { return browse_.file_index(); }
 	/// @brief `Browser::scrollPosVertical` -- the top visible row.
-	int32_t scroll() const { return scroll_; }
+	int32_t scroll() const { return browse_.scroll(); }
 	/// @brief `QwertyUI::enteredTextEditPos` -- the insertion point, and the left edge of
 	///        `text_edit`'s prediction highlight.
-	int32_t cursor() const { return edit_.cursor; }
+	int32_t cursor() const { return browse_.edit().cursor; }
 	/// @brief `QwertyUI::scrollPosHorizontal` -- the first character `text_edit` draws.
-	int32_t text_scroll() const { return edit_.scroll; }
+	int32_t text_scroll() const { return browse_.edit().scroll; }
 	/// @brief The catalogue's folder, empty at the card's root or with no catalogue.
 	std::string_view current_dir() const;
 	/// @return The catalogue's entry at @p index, or none out of range or with no catalogue.
@@ -535,7 +506,7 @@ public:
 	/// @return Whether the listing left out entries after its window.
 	bool culled_after() const;
 	/// @brief Is a listing dispatched and not yet collected?
-	bool listing_in_flight() const { return listing_.in_flight(); }
+	bool listing_in_flight() const { return browse_.listing_in_flight(); }
 	/// @brief `UI_MODE_HOLDING_BUTTON_POTENTIAL_LONG_PRESS`: Select is down and its release will enter the item.
 	bool holding() const { return holding_; }
 	/// @brief Whether the selected item is a folder; false with nothing selected.
@@ -650,46 +621,23 @@ public:
 	/// the in-flight state -- which is most of this scene's behaviour -- can never be observed.
 	/// See the honesty note in `listing.h`.
 	/// @param dispatch The dispatcher; must satisfy `Listing::Dispatch`'s contract.
-	void set_dispatch(Listing::Dispatch dispatch) { listing_.set_dispatch(dispatch); }
+	void set_dispatch(Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	/// @brief The installed host, or the one that performs nothing.
 	BrowserHost& host() const { return host_ != nullptr ? *host_ : null_browser_host(); }
-	/// @brief What the in-memory search over the cached window could say.
-	enum class SearchOutcome : uint8_t {
-		/// It named an entry, which is now selected.
-		Found,
-		/// Nothing in the folder starts with the typed text (legacy's `notFound`, `Browser::continuePrediction` in
-		/// `gui/ui/browser/browser.cpp`).
-		NotFound,
-		/// The cached window cannot answer -- the folder has to be read again around the search
-		/// string. Legacy loops synchronously (`doNewRead` in `Browser::continuePrediction`); this scene dispatches.
-		NeedsRead,
-	};
 
-	/// @brief Build and file the request that opens the browser (`bind::ListingStep::OPEN`).
+	/// @brief Build and file the request that opens the browser: the descriptor's folder and entry.
 	void request_open();
-	/// @brief Fill in the fields every request of this scene's shares (extensions, flags). The
-	///        opening listing adds the default directory itself (`request_open`).
-	/// @param step Which listing.
-	/// @return The request, ready for `file_request`.
-	bind::ListingSpec make_request(bind::ListingStep step) const;
-	/// @brief Try to dispatch @p req now; keep it for the next tick if the seam refuses.
-	/// @param req The request.
-	void file_request(bind::ListingSpec req);
-	/// @brief Apply a landed listing: selection, entered text, scroll.
-	/// @param out The collected result.
-	/// @return What the shell should do about it.
-	deluge::ui::shell::Result apply(const ListingResult& out);
-
-	/// @brief `Browser::clampFileSelectionAndScroll`.
-	/// @param visible_rows How many rows the panel shows (legacy's
-	///                     `display->getNumBrowserAndMenuLines()`).
-	/// @param allow_no_file_selection Legacy's parameter of the same name.
-	void clamp(int32_t visible_rows, bool allow_no_file_selection = true);
-	/// @brief `Browser::setEnteredTextFromCurrentFilename`: the selected
-	///        entry's name with its extension cut off.
-	void set_entered_text_from_current_filename();
+	/// @brief Answer what the browse core did: preview the entry a listing or a move landed on, close on a failed
+	///        listing, and repaint.
+	/// @param b The core's answer.
+	/// @return What the shell should do.
+	deluge::ui::shell::Result answer(const Browsed& b);
+	/// @brief `finishSelectEncoderAction`'s tail for this browser: the keyboard hides unless it is always up, a shown
+	///        preview scrolls out at once, and the entry landed on is previewed.
+	/// @param direction The move's sign.
+	void moved(int8_t direction);
 	/// @brief Apply one keyboard key: enter enters, backspace deletes, anything else types and searches.
 	deluge::ui::shell::Result press_key(char c);
 	/// @brief `Browser::arrivedInNewFolder`'s first step: hide the keyboard unless it is always visible.
@@ -730,39 +678,7 @@ private:
 	///        path for a folder or no selection. Only the sample browser previews.
 	/// @param direction The selection's move: -1, 0 or 1.
 	void file_preview(int8_t direction);
-	/// @brief Replace the edited text with @p s, truncated at `kMaxEnteredChars`.
-	/// @param s The new text.
-	void set_entered_text(std::string_view s);
 
-	/// @brief `QwertyUI::padAction`'s "normal keys" arm followed by
-	///        `Browser::predictExtendedText` -- type one character, then find
-	///        the entry it names.
-	/// @param c The character typed.
-	void type_char(char c);
-	/// @brief `QwertyUI::processBackspace`, then the same search.
-	void backspace();
-	/// @brief The in-memory half of `predictExtendedText`: search the cached window for the edited
-	///        text and select what it names.
-	/// @return What the cached window could say.
-	SearchOutcome search_for_entered_text();
-	/// @brief `search_for_entered_text` plus the two arms its caller owes -- restore the previous text
-	///        on a miss, dispatch a wider read on `NeedsRead`.
-	/// @param revert_cursor_to Where the cursor was before the keystroke, for legacy's `enteredTextEditPos--` on a
-	///                         failed prediction (`QwertyUI::padAction` in `qwerty_ui.cpp`).
-	void run_search_after_typing(int32_t revert_cursor_to);
-	/// @brief `Browser::selectEncoderAction`, including its four reload arms.
-	/// @param offset Signed detents.
-	void step_selection(int32_t offset);
-	/// @brief `Browser::finishSelectEncoderAction`: apply a new selection.
-	/// @param new_index The index to select.
-	/// @param offset    The turn that produced it.
-	void finish_select(int32_t new_index, int32_t offset);
-	/// @brief File one of `selectEncoderAction`'s four folder-window re-reads.
-	/// @param from_end   Legacy's `Browser::ReloadTail::searchFromEnd` (`gui/ui/browser/browser.h`).
-	/// @param direction  Legacy's `Browser::ReloadTail::searchDirection`; read only when
-	///                   @p from_end.
-	/// @param offset     The turn that provoked it, applied to the search on landing.
-	void request_reload(bool from_end, bind::SearchFrom direction, int32_t offset);
 	/// @brief `Browser::mainButtonAction`'s release arm -> `enterKeyPress`.
 	/// @param shift Whether SHIFT is held: on a file in a kit's sample browser, `SlicerScene`'s door
 	///              (`SampleBrowser::enterKeyPress`, `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
@@ -785,17 +701,17 @@ private:
 	/// @brief Is a listing outstanding in any sense -- running, owing a collect, or waiting to be
 	///        re-filed?
 	///
-	/// All three, and the third is the one that bites. `pending_` is a
+	/// All three, and the third is the one that bites. The core's parked request is a
 	/// single slot, so an input that files a second listing over a parked one **loses** the first:
 	/// a BACK press would replace a parked `Open` with an `UpLevel`, and the browser would then
 	/// list a directory derived from whatever `currentDir` the *foreign* holder of the catalogue
-	/// claim left behind. And `pending_` is created in exactly the case the other two miss -- a
+	/// claim left behind. And a parked request exists in exactly the case the other two miss -- a
 	/// `Busy` refusal, where nothing is in flight and no result is owed. `after_render` already got
 	/// this right (its retry step returns before the keyboard arm); this is the `handle()` path, which
 	/// did not.
 	/// @return True when nothing outside `after_render` may touch `FileCatalogue` or file a
 	///         listing.
-	bool seam_busy() const { return listing_.in_flight() || listing_.has_result() || pending_.has_value(); }
+	bool seam_busy() const { return browse_.busy(); }
 	/// @brief Whether a legacy UI mode is up: Select held for a long press, X_ENC held, or a backspace pad held
 	///        (`UI_MODE_HOLDING_BACKSPACE`). The buttons that legacy gates on `currentUIMode` (BACK, Select's press,
 	///        RECORD, Shift+SAVE, X_ENC) do nothing meanwhile.
@@ -821,36 +737,9 @@ private:
 	menu::MenuContext ctx_{};
 	BrowserId id_ = BrowserId::Sample;
 
-	/// The SD half. **A member, and the lifetime rule says it must stay one** -- see `listing.h`.
-	Listing listing_{};
-	/// A request the seam refused (`Busy`/`Dropped`), retried on the next `after_render`.
-	std::optional<bind::ListingSpec> pending_{};
-	/// The entry to select once the pending listing lands -- legacy's `filenameToStartAt`, kept on
-	/// this side because `bind::ListingStep::OPEN` performs no selection search of its own
-	/// (`listing.h`: the seam carries no selection state).
-	std::string select_after_listing_{};
-	/// Legacy's `Browser::ReloadTail` (`gui/ui/browser/browser.h`) and the turn that provoked the reload.
-	/// @{
-	bool reload_from_end_ = false;
-	bind::SearchFrom reload_direction_ = bind::SearchFrom::RIGHT;
-	int32_t reload_offset_ = 0;
-	/// @}
-	/// True while a listing was dispatched to widen the search window: `search_for_entered_text`
-	/// runs again when it lands. Legacy's `Browser::PredictionTarget::doneNewRead`, one tick later.
-	bool searching_ = false;
-	/// Where the cursor goes if that second search also finds nothing -- legacy's
-	/// `enteredTextEditPos--` on a false `predictExtendedText()` (`QwertyUI::padAction` in `qwerty_ui.cpp`), which
-	/// has to survive the tick boundary the re-read introduces. Only read while `searching_`.
-	int32_t search_revert_cursor_ = 0;
-
-	char entered_[kMaxEnteredChars] = {};
-	uint16_t entered_len_ = 0;
-
-	/// `Browser::fileIndexSelected` (`gui/ui/browser/browser.h`) / `scrollPosVertical`.
-	/// @{
-	int32_t file_index_ = -1;
-	int32_t scroll_ = 0;
-	/// @}
+	/// The listing, the selection, the folders and the typed name. **A member, and the lifetime rule says it must
+	/// stay one** -- see `core/file_browse.h`.
+	FileBrowse browse_;
 
 	std::optional<ScrollRequest> pad_scroll_{};
 	/// A waveform to scroll in once drawn: the move's direction, or 0. `after_render` files it after a grid pass
@@ -919,7 +808,6 @@ private:
 	/// Whether the last `on_enter` refused; see `last_enter_refused`.
 	bool last_enter_refused_ = false;
 
-	deluge::ui::widgets::oled::TextEditState edit_{};
 	deluge::ui::widgets::grid::TextKeyboardState kb_{};
 	deluge::ui::widgets::grid::KeyboardLayoutKind layout_ = deluge::ui::widgets::grid::KeyboardLayoutKind::Qwerty;
 
@@ -948,10 +836,6 @@ private:
 	/// The end-of-string cursor's blink -- the same idiom `RenameScene` uses.
 	deluge::ui::widgets::core::Blink cursor_blink_{};
 	uint32_t last_render_ms_ = 0;
-	/// How many rows the last OLED pass had room for, so `clamp` outside a render can use the
-	/// panel's real answer rather than a guess. Seeded to the shipped 48-row panel's 3, which is
-	/// also what legacy's `getNumBrowserAndMenuLines()` returns on every panel.
-	int32_t visible_rows_ = 3;
 
 	/// What this tick's `render_grid` observed, for `after_render` to act on -- the same
 	/// render-observes / after_render-acts split `MenuScene` and `RenameScene` use.

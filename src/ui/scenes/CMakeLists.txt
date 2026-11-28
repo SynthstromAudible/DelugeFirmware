@@ -79,6 +79,8 @@ add_library(deluge_ui_scenes STATIC
     browser/listing.cpp
     # the save browsers' name variations, pure functions.
     browser/naming.cpp
+    # what every file browser does with the card's listing: the selection, the folders, the typed name.
+    browser/core/file_browse.cpp
     # the one scene that replaces the two `gui/ui/browser/` subclasses the menu tree
     # reaches -- `SampleBrowser` and `LoadMidiDeviceDefinitionUI` -- over the seam above.
     browser/browser_scene.cpp
