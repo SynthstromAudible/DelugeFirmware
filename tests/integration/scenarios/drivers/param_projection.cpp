@@ -1270,7 +1270,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		smSerializer.reset();
 		smSerializer.writeOpeningTagBeginning("params");
 		smSerializer.writeOpeningTagEnd();
-		const deluge::bridge::DocParamAttr lpfMorphMember[] = {{"morph", deluge::host::chains::param::kLpfMorph}};
+		const deluge::plugin::ParamElementName lpfMorphMember[] = {
+		    {.group = "lpf", .name = "morph", .id = deluge::host::chains::param::kLpfMorph}};
 		deluge::bridge::writeDocParamGroup(smSerializer, "lpf", lpfMorphMember, morphDoc, true);
 		smSerializer.writeClosingTag("params");
 		int32_t legacyLen = smSerializer.bytesWritten();

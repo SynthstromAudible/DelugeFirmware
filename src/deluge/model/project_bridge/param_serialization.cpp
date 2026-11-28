@@ -17,10 +17,13 @@
 
 #include "model/project_bridge/param_serialization.h"
 
+#include "arp/element_names.h"
 #include "arp/params.h"
 #include "instruments/classic/cable_codec.h"
+#include "instruments/classic/element_names.h"
 #include "instruments/classic/engine_params.h"
 
+#include "host/chains/element_names.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
@@ -29,17 +32,20 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
+#include "project/expression_names.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
 #include <algorithm>
 #include <cstdint>
+#include <string>
 
 namespace deluge::bridge {
 
 using deluge::plugin::ParamId;
 namespace ip = deluge::instruments::classic::param;
 namespace gp = deluge::host::chains::param;
+namespace classic = deluge::instruments::classic;
 
 using namespace deluge::project;
 
@@ -91,36 +97,6 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 }
 
 namespace {
-// The shared effects param block: the flat attribute
-// sequence + the <equalizer> group, in file order. All written unconditionally (onlyIfContainsSomething
-// is false in the engine for every one).
-// The first six shared effects attrs honour the value-override array; the engine passes
-// valuesForOverride only to these (serializeModControllableParamAttributes's callers).
-constexpr DocParamAttr kModControllableOverrideAttrs[] = {
-    {"stutterRate", ip::kStutterRate},     {"sampleRateReduction", ip::kSampleRateReduction},
-    {"bitCrush", ip::kBitcrushAmount},     {"modFXOffset", ip::kModFXOffset},
-    {"modFXFeedback", ip::kModFXFeedback}, {"compressorThreshold", ip::kCompressorThreshold},
-};
-// The arp / probability / spread attrs, by the arp's ids (arp/params.h), written without override.
-constexpr DocParamAttr kArpAttrs[] = {
-    {"arpeggiatorGate", arp::param::kGate},
-    {"noteProbability", arp::param::kNoteProbability},
-    {"bassProbability", arp::param::kBassProbability},
-    {"swapProbability", arp::param::kSwapProbability},
-    {"glideProbability", arp::param::kGlideProbability},
-    {"reverseProbability", arp::param::kReverseProbability},
-    {"chordProbability", arp::param::kChordProbability},
-    {"ratchetProbability", arp::param::kRatchetProbability},
-    {"ratchetAmount", arp::param::kRatchetAmount},
-    {"sequenceLength", arp::param::kSequenceLength},
-    {"chordPolyphony", arp::param::kChordPolyphony},
-    {"rhythm", arp::param::kRhythm},
-    {"spreadVelocity", arp::param::kSpreadVelocity},
-    {"spreadGate", arp::param::kSpreadGate},
-    {"spreadOctave", arp::param::kSpreadOctave},
-};
-// An arp's rate: a kit's, and a sound's (the base of its matrix's arp-rate destination).
-constexpr DocParamAttr kArpRateAttr[] = {{"arpeggiatorRate", arp::param::kRate}};
 
 /// @brief The arp params as a global effectable with no arp (the song, an audio clip) saves them: a kit's arp's
 ///        starting values, which nothing plays.
@@ -134,38 +110,39 @@ const DocParamSet& arpDefaultsForSave() {
 	}();
 	return defaults;
 }
-constexpr DocParamAttr kEqualizerGroup[] = {
-    {"bass", ip::kBass},
-    {"treble", ip::kTreble},
-    {"bassFrequency", ip::kBassFreq},
-    {"trebleFrequency", ip::kTrebleFreq},
-};
 } // namespace
 
-void writeDocParamGroup(Serializer& out, const char* groupName, std::span<const DocParamAttr> params_,
+void writeDocParamGroup(Serializer& out, const char* groupName, std::span<const plugin::ParamElementName> names,
                         const DocParamSet& doc, bool writeAutomation, const int32_t* valuesForOverride) {
 	out.writeOpeningTagBeginning(groupName);
-	for (const DocParamAttr& a : params_) {
-		writeDocParamAsAttribute(doc, a.name, a.id, out, writeAutomation, false, valuesForOverride);
+	for (const plugin::ParamElementName& row : names) {
+		if (row.group == groupName) {
+			writeDocParamAsAttribute(doc, row.name.data(), row.id, out, writeAutomation, false, valuesForOverride);
+		}
 	}
 	out.closeTag();
 }
 
 void serializeModControllableParamAttributes(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
                                              const int32_t* valuesForOverride, const DocParamSet* arp) {
-	for (const DocParamAttr& a : kModControllableOverrideAttrs) {
-		writeDocParamAsAttribute(unpatched, a.name, a.id, out, writeAutomation, false, valuesForOverride);
+	for (const plugin::ParamElementName& row : classic::kSharedEffectNames) {
+		if (row.group.empty()) {
+			writeDocParamAsAttribute(unpatched, row.name.data(), row.id, out, writeAutomation, false,
+			                         valuesForOverride);
+		}
 	}
-	// The arp/probability/spread attrs are always written without the override (engine parity).
+	// The arp/probability/spread attrs are always written without the override; its rate is written by the owner.
 	const DocParamSet& arpParams = arp != nullptr ? *arp : arpDefaultsForSave();
-	for (const DocParamAttr& a : kArpAttrs) {
-		writeDocParamAsAttribute(arpParams, a.name, a.id, out, writeAutomation && arp != nullptr);
+	for (const plugin::ParamElementName& row : arp::kElementNames) {
+		if (row.id != arp::param::kRate) {
+			writeDocParamAsAttribute(arpParams, row.name.data(), row.id, out, writeAutomation && arp != nullptr);
+		}
 	}
 }
 
 void serializeModControllableParamTags(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
                                        const int32_t* valuesForOverride) {
-	writeDocParamGroup(out, "equalizer", kEqualizerGroup, unpatched, writeAutomation, valuesForOverride);
+	writeDocParamGroup(out, "equalizer", classic::kSharedEffectNames, unpatched, writeAutomation, valuesForOverride);
 }
 
 namespace {
@@ -174,19 +151,6 @@ namespace {
 bool docContainsSomething(const DocAutoParam& param, uint32_t neutral) {
 	return !param.nodes.empty() || static_cast<uint32_t>(param.current_value) != neutral;
 }
-// The host chain block's <delay> / <lpf> / <hpf> nested groups, in file order.
-constexpr DocParamAttr kGlobalDelayGroup[] = {
-    {"rate", gp::kDelayRate},
-    {"feedback", gp::kDelayFeedback},
-};
-constexpr DocParamAttr kGlobalLpfGroup[] = {
-    {"frequency", gp::kLpfFrequency},
-    {"resonance", gp::kLpfResonance},
-};
-constexpr DocParamAttr kGlobalHpfGroup[] = {
-    {"frequency", gp::kHpfFrequency},
-    {"resonance", gp::kHpfResonance},
-};
 } // namespace
 
 void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
@@ -225,26 +189,19 @@ void serializeGlobalEffectableParamTags(const DocParamSet& unpatched, Serializer
                                         const int32_t* ovr) {
 	// Byte-for-byte what main's `GlobalEffectable::writeParamTagsToFile` writes: the <delay>/<lpf>/<hpf>
 	// groups, then the shared effects tags (<equalizer>).
-	writeDocParamGroup(out, "delay", kGlobalDelayGroup, unpatched, writeAutomation, ovr);
-	writeDocParamGroup(out, "lpf", kGlobalLpfGroup, unpatched, writeAutomation, ovr);
-	writeDocParamGroup(out, "hpf", kGlobalHpfGroup, unpatched, writeAutomation, ovr);
+	writeDocParamGroup(out, "delay", host::chains::kElementNames, unpatched, writeAutomation, ovr);
+	writeDocParamGroup(out, "lpf", host::chains::kElementNames, unpatched, writeAutomation, ovr);
+	writeDocParamGroup(out, "hpf", host::chains::kElementNames, unpatched, writeAutomation, ovr);
 	serializeModControllableParamTags(unpatched, out, writeAutomation, ovr);
 }
 
-namespace {
-// The ExpressionParamSet (MPE) dimensions, by index.
-constexpr DocParamAttr kExpressionParams[] = {
-    {"pitchBend", ParamId{0}},
-    {"yExpression", ParamId{1}},
-    {"pressure", ParamId{2}},
-};
-} // namespace
+namespace {} // namespace
 
 bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, bool mustWriteOpeningTagEndFirst,
                                bool writeAutomation) {
 	// Byte-for-byte reproduction of ExpressionParamSet::writeToFile.
 	bool writtenAnyYet = false;
-	for (const DocParamAttr& a : kExpressionParams) {
+	for (const plugin::ParamElementName& a : project::kExpressionWrittenNames) {
 		if (docContainsSomething(*expression.find(a.id), 0)) {
 			if (!writtenAnyYet) {
 				writtenAnyYet = true;
@@ -253,7 +210,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 				}
 				out.writeOpeningTagBeginning("expressionData");
 			}
-			writeDocParamAsAttribute(expression, a.name, a.id, out, writeAutomation);
+			writeDocParamAsAttribute(expression, a.name.data(), a.id, out, writeAutomation);
 		}
 	}
 	if (writtenAnyYet) {
@@ -262,34 +219,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 	return writtenAnyYet;
 }
 
-namespace {
-// Sound's four <envelope*> nested groups (sound.cpp), each {attack, decay, sustain, release} from the
-// patched collection.
-constexpr DocParamAttr kEnvelope1[] = {
-    {"attack", ip::kEnv1Attack},
-    {"decay", ip::kEnv1Decay},
-    {"sustain", ip::kEnv1Sustain},
-    {"release", ip::kEnv1Release},
-};
-constexpr DocParamAttr kEnvelope2[] = {
-    {"attack", ip::kEnv2Attack},
-    {"decay", ip::kEnv2Decay},
-    {"sustain", ip::kEnv2Sustain},
-    {"release", ip::kEnv2Release},
-};
-constexpr DocParamAttr kEnvelope3[] = {
-    {"attack", ip::kEnv3Attack},
-    {"decay", ip::kEnv3Decay},
-    {"sustain", ip::kEnv3Sustain},
-    {"release", ip::kEnv3Release},
-};
-constexpr DocParamAttr kEnvelope4[] = {
-    {"attack", ip::kEnv4Attack},
-    {"decay", ip::kEnv4Decay},
-    {"sustain", ip::kEnv4Sustain},
-    {"release", ip::kEnv4Release},
-};
-} // namespace
+namespace {} // namespace
 
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
                           std::span<const deluge::synth::CableRecord> cables,
@@ -368,10 +298,10 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 
 	out.writeOpeningTagEnd();
 
-	writeDocParamGroup(out, "envelope1", kEnvelope1, patched, writeAutomation);
-	writeDocParamGroup(out, "envelope2", kEnvelope2, patched, writeAutomation);
-	writeDocParamGroup(out, "envelope3", kEnvelope3, patched, writeAutomation);
-	writeDocParamGroup(out, "envelope4", kEnvelope4, patched, writeAutomation);
+	writeDocParamGroup(out, "envelope1", classic::kElementNames, patched, writeAutomation);
+	writeDocParamGroup(out, "envelope2", classic::kElementNames, patched, writeAutomation);
+	writeDocParamGroup(out, "envelope3", classic::kElementNames, patched, writeAutomation);
+	writeDocParamGroup(out, "envelope4", classic::kElementNames, patched, writeAutomation);
 
 	// A cable is saved while the param its chain roots at is
 	std::vector<deluge::synth::CableRecord> liveCables;
@@ -522,239 +452,123 @@ void readLiveParam(Deserializer& in, ParamSet& set, ParamCollectionSummary& summ
 	}
 }
 
-// If tagName matches a flat attr in the table, read it into the live set and return true.
-bool readLiveParamFromTable(Deserializer& in, char const* tagName, std::span<const DocParamAttr> table, ParamSet& set,
-                            ParamCollectionSummary& summary, int32_t readAutomationUpToPos) {
-	for (const DocParamAttr& a : table) {
-		if (!strcmp(tagName, a.name)) {
-			readLiveParam(in, set, summary, a.id, readAutomationUpToPos);
-			in.exitTag(a.name);
-			return true;
+/// If @p tagName is a flat attribute or a group element @p names has, read each param it holds with @p read (given
+/// the param's id) and return true. A group's members @p names does not have are passed over.
+template <class Read>
+bool readNamedParams(Deserializer& in, char const* tagName, std::span<const plugin::ParamElementName> names,
+                     Read&& read) {
+	if (plugin::is_element_group(names, tagName)) {
+		const std::string group{tagName};
+		in.match('{');
+		while (*(tagName = in.readNextTagOrAttributeName())) {
+			const plugin::ParamElementName* row = plugin::find_element_name(names, group, tagName);
+			if (row == nullptr) {
+				in.exitTag(tagName);
+				continue;
+			}
+			read(row->id);
+			in.exitTag(row->name.data()); // the reader's tag buffer may hold the value by now
 		}
+		in.exitTag(group.c_str(), true);
+		return true;
 	}
-	return false;
-}
-
-// If tagName is the nested group tag, read its member attrs (current-format) into the live set and
-// return true. Members the table doesn't know (legacy-only, e.g. morph in <lpf>) are skipped here and
-// must be handled by the caller's legacy tail before calling this — so this is only invoked for groups
-// whose current members are exhaustive, or the caller pre-handles the legacy members.
-bool readLiveParamGroup(Deserializer& in, char const* tagName, const char* groupName,
-                        std::span<const DocParamAttr> members, ParamSet& set, ParamCollectionSummary& summary,
-                        int32_t readAutomationUpToPos) {
-	if (strcmp(tagName, groupName) != 0) {
+	const plugin::ParamElementName* row = plugin::find_element_name(names, {}, tagName);
+	if (row == nullptr) {
 		return false;
 	}
-	in.match('{');
-	while (*(tagName = in.readNextTagOrAttributeName())) {
-		if (!readLiveParamFromTable(in, tagName, members, set, summary, readAutomationUpToPos)) {
-			in.exitTag(tagName);
-		}
-	}
-	in.exitTag(groupName, true);
+	read(row->id);
+	in.exitTag(row->name.data());
 	return true;
+}
+
+/// The live set a sound's param @p id is in: the patched block's, else the unpatched.
+ParamSet& soundSetOf(ParamId id, ParamSet& patched, ParamSet& unpatched) {
+	return classic::kParamBlocks[0].contains(id) ? patched : unpatched;
 }
 } // namespace
 
 bool readModControllableParamTag(Deserializer& in, char const* tagName, ParamSet& unpatched,
                                  ParamCollectionSummary& unpatchedSummary, int32_t readAutomationUpToPos, LiveArp arp) {
-	return readLiveParamGroup(in, tagName, "equalizer", kEqualizerGroup, unpatched, unpatchedSummary,
-	                          readAutomationUpToPos)
-	       || readLiveParamFromTable(in, tagName, kModControllableOverrideAttrs, unpatched, unpatchedSummary,
-	                                 readAutomationUpToPos)
-	       || (arp.set != nullptr
-	           && readLiveParamFromTable(in, tagName, kArpAttrs, *arp.set, *arp.summary, readAutomationUpToPos));
+	return readNamedParams(
+	           in, tagName, classic::kSharedEffectNames,
+	           [&](ParamId id) { readLiveParam(in, unpatched, unpatchedSummary, id, readAutomationUpToPos); })
+	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	           }));
 }
-
-namespace {
-// All host chain block flat attr names (read lookup — order-independent). The writer emits some of these
-// conditionally (pitchAdjust / sidechainCompressorVolume), but on read every present tag is read.
-constexpr DocParamAttr kGlobalEffectableFlatAttrs[] = {
-    {"reverbAmount", gp::kReverbAmount},
-    {"volume", gp::kVolume},
-    {"pan", gp::kPan},
-    {"pitchAdjust", gp::kPitchAdjust},
-    {"sidechainCompressorVolume", gp::kSidechainCompressorVolume},
-    {"sidechainCompressorShape", ip::kCompressorShape},
-    {"modFXDepth", gp::kModFXDepth},
-    {"modFXRate", gp::kModFXRate},
-    {"lpfMorph", gp::kLpfMorph},
-    {"hpfMorph", gp::kHpfMorph},
-    {"tempo", gp::kTempo},
-};
-// Read-side <lpf>/<hpf> groups: as the writer writes them (each filter's morph is flat, lpfMorph / hpfMorph).
-constexpr DocParamAttr kGlobalLpfReadGroup[] = {
-    {"frequency", gp::kLpfFrequency},
-    {"resonance", gp::kLpfResonance},
-};
-constexpr DocParamAttr kGlobalHpfReadGroup[] = {
-    {"frequency", gp::kHpfFrequency},
-    {"resonance", gp::kHpfResonance},
-};
-} // namespace
 
 bool readGlobalEffectableParamTag(Deserializer& in, char const* tagName, ParamSet& unpatched,
                                   ParamCollectionSummary& unpatchedSummary, int32_t readAutomationUpToPos,
                                   LiveArp arp) {
-	return (arp.set != nullptr
-	        && readLiveParamFromTable(in, tagName, kArpRateAttr, *arp.set, *arp.summary, readAutomationUpToPos))
-	       || readLiveParamGroup(in, tagName, "delay", kGlobalDelayGroup, unpatched, unpatchedSummary,
-	                             readAutomationUpToPos)
-	       || readLiveParamGroup(in, tagName, "lpf", kGlobalLpfReadGroup, unpatched, unpatchedSummary,
-	                             readAutomationUpToPos)
-	       || readLiveParamGroup(in, tagName, "hpf", kGlobalHpfReadGroup, unpatched, unpatchedSummary,
-	                             readAutomationUpToPos)
-	       || readLiveParamFromTable(in, tagName, kGlobalEffectableFlatAttrs, unpatched, unpatchedSummary,
-	                                 readAutomationUpToPos)
-	       || readModControllableParamTag(in, tagName, unpatched, unpatchedSummary, readAutomationUpToPos, arp);
+	return readNamedParams(
+	           in, tagName, host::chains::kElementNames,
+	           [&](ParamId id) { readLiveParam(in, unpatched, unpatchedSummary, id, readAutomationUpToPos); })
+	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	           }));
+}
+
+bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched, ParamCollectionSummary& patchedSummary,
+                       ParamSet& unpatched, ParamCollectionSummary& unpatchedSummary, int32_t readAutomationUpToPos,
+                       LiveArp arp) {
+	return readNamedParams(in, tagName, classic::kElementNames,
+	                       [&](ParamId id) {
+		                       ParamSet& set = soundSetOf(id, patched, unpatched);
+		                       readLiveParam(in, set, &set == &patched ? patchedSummary : unpatchedSummary, id,
+		                                     readAutomationUpToPos);
+	                       })
+	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	           }));
+}
+
+bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& expression,
+                            ParamCollectionSummary& summary, int32_t readAutomationUpToPos) {
+	return readNamedParams(in, tagName, project::kExpressionElementNames,
+	                       [&](ParamId id) { readLiveParam(in, expression, summary, id, readAutomationUpToPos); });
 }
 
 namespace {
-// DOM-target leaf/table/group helpers — mirror readLiveParam* but land the DocAutoParam in the store's lane for its
-// id (the persistent DOM store) instead of a live engine param. `doc.params` must be pre-sized.
+/// Read the leaf at the reader into @p doc's lane for @p id.
 void readDocParamLeaf(Deserializer& in, DocParamSet& doc, ParamId id, int32_t readAutomationUpToPos) {
 	*doc.find(id) = readDocAutoParam(in, readAutomationUpToPos);
-}
-
-bool readDocParamFromTable(Deserializer& in, char const* tagName, std::span<const DocParamAttr> table, DocParamSet& doc,
-                           int32_t readAutomationUpToPos) {
-	for (const DocParamAttr& a : table) {
-		if (!strcmp(tagName, a.name)) {
-			readDocParamLeaf(in, doc, a.id, readAutomationUpToPos);
-			in.exitTag(a.name);
-			return true;
-		}
-	}
-	return false;
-}
-
-bool readDocParamGroup(Deserializer& in, char const* tagName, const char* groupName,
-                       std::span<const DocParamAttr> members, DocParamSet& doc, int32_t readAutomationUpToPos) {
-	if (strcmp(tagName, groupName) != 0) {
-		return false;
-	}
-	in.match('{');
-	while (*(tagName = in.readNextTagOrAttributeName())) {
-		if (!readDocParamFromTable(in, tagName, members, doc, readAutomationUpToPos)) {
-			in.exitTag(tagName);
-		}
-	}
-	in.exitTag(groupName, true);
-	return true;
 }
 } // namespace
 
 bool readModControllableParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                       int32_t readAutomationUpToPos, DocParamSet* arp) {
-	return readDocParamGroup(in, tagName, "equalizer", kEqualizerGroup, doc, readAutomationUpToPos)
-	       || readDocParamFromTable(in, tagName, kModControllableOverrideAttrs, doc, readAutomationUpToPos)
-	       || (arp != nullptr && readDocParamFromTable(in, tagName, kArpAttrs, *arp, readAutomationUpToPos));
+	return readNamedParams(in, tagName, classic::kSharedEffectNames,
+	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); })
+	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
+	           }));
 }
 
 bool readGlobalEffectableParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                        int32_t readAutomationUpToPos, DocParamSet* arp) {
-	return (arp != nullptr && readDocParamFromTable(in, tagName, kArpRateAttr, *arp, readAutomationUpToPos))
-	       || readDocParamGroup(in, tagName, "delay", kGlobalDelayGroup, doc, readAutomationUpToPos)
-	       || readDocParamGroup(in, tagName, "lpf", kGlobalLpfReadGroup, doc, readAutomationUpToPos)
-	       || readDocParamGroup(in, tagName, "hpf", kGlobalHpfReadGroup, doc, readAutomationUpToPos)
-	       || readDocParamFromTable(in, tagName, kGlobalEffectableFlatAttrs, doc, readAutomationUpToPos)
-	       || readModControllableParamTagToDoc(in, tagName, doc, readAutomationUpToPos, arp);
-}
-
-namespace {
-// Sound's two unpatched flat attrs (read lookup).
-constexpr DocParamAttr kSoundUnpatchedAttrs[] = {
-    {"portamento", ip::kPortamento},
-    {"compressorShape", ip::kCompressorShape},
-};
-// Sound's patched flat attrs (read lookup; order-independent), matching Sound::writeParamsToFile.
-constexpr DocParamAttr kSoundPatchedAttrs[] = {
-    {"oscAVolume", ip::kOscAVolume},
-    {"oscAPulseWidth", ip::kOscAPhaseWidth},
-    {"oscAWavetablePosition", ip::kOscAWavetablePosition},
-    {"oscBVolume", ip::kOscBVolume},
-    {"oscBPulseWidth", ip::kOscBPhaseWidth},
-    {"oscBWavetablePosition", ip::kOscBWavetablePosition},
-    {"noiseVolume", ip::kNoiseVolume},
-    {"volume", ip::kVolumePostFX},
-    {"pan", ip::kPan},
-    {"lpfFrequency", ip::kLpfFrequency},
-    {"lpfResonance", ip::kLpfResonance},
-    {"hpfFrequency", ip::kHpfFrequency},
-    {"hpfResonance", ip::kHpfResonance},
-    {"lfo1Rate", ip::kLfo1Rate},
-    {"lfo2Rate", ip::kLfo2Rate},
-    {"lfo3Rate", ip::kLfo3Rate},
-    {"lfo4Rate", ip::kLfo4Rate},
-    {"modulator1Amount", ip::kModulator1Volume},
-    {"modulator1Feedback", ip::kModulator1Feedback},
-    {"modulator2Amount", ip::kModulator2Volume},
-    {"modulator2Feedback", ip::kModulator2Feedback},
-    {"carrier1Feedback", ip::kCarrier1Feedback},
-    {"carrier2Feedback", ip::kCarrier2Feedback},
-    {"pitchAdjust", ip::kPitch},
-    {"oscAPitchAdjust", ip::kOscAPitch},
-    {"oscBPitchAdjust", ip::kOscBPitch},
-    {"mod1PitchAdjust", ip::kModulator1Pitch},
-    {"mod2PitchAdjust", ip::kModulator2Pitch},
-    {"modFXRate", ip::kModFXRate},
-    {"modFXDepth", ip::kModFXDepth},
-    {"delayRate", ip::kDelayRate},
-    {"delayFeedback", ip::kDelayFeedback},
-    {"reverbAmount", ip::kReverbAmount},
-    {"lpfMorph", ip::kLpfMorph},
-    {"hpfMorph", ip::kHpfMorph},
-    {"waveFold", ip::kWaveFold},
-    {"dx7Level", ip::kDx7Level},
-    {"dx7AmpMod", ip::kDx7AmpMod},
-    {"dx7PitchAdjust", ip::kDx7Pitch},
-};
-} // namespace
-
-bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched, ParamCollectionSummary& patchedSummary,
-                       ParamSet& unpatched, ParamCollectionSummary& unpatchedSummary, int32_t readAutomationUpToPos,
-                       LiveArp arp) {
-	return readLiveParamFromTable(in, tagName, kSoundUnpatchedAttrs, unpatched, unpatchedSummary, readAutomationUpToPos)
-	       || readLiveParamFromTable(in, tagName, kSoundPatchedAttrs, patched, patchedSummary, readAutomationUpToPos)
-	       || (arp.set != nullptr
-	           && readLiveParamFromTable(in, tagName, kArpRateAttr, *arp.set, *arp.summary, readAutomationUpToPos))
-	       || readLiveParamGroup(in, tagName, "envelope1", kEnvelope1, patched, patchedSummary, readAutomationUpToPos)
-	       || readLiveParamGroup(in, tagName, "envelope2", kEnvelope2, patched, patchedSummary, readAutomationUpToPos)
-	       || readLiveParamGroup(in, tagName, "envelope3", kEnvelope3, patched, patchedSummary, readAutomationUpToPos)
-	       || readLiveParamGroup(in, tagName, "envelope4", kEnvelope4, patched, patchedSummary, readAutomationUpToPos)
-	       || readModControllableParamTag(in, tagName, unpatched, unpatchedSummary, readAutomationUpToPos, arp);
+	return readNamedParams(in, tagName, host::chains::kElementNames,
+	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); })
+	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
+	           }));
 }
 
 bool readSoundParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& patched, DocParamSet& unpatched,
                             int32_t readAutomationUpToPos, DocParamSet* arp) {
-	return readDocParamFromTable(in, tagName, kSoundUnpatchedAttrs, unpatched, readAutomationUpToPos)
-	       || readDocParamFromTable(in, tagName, kSoundPatchedAttrs, patched, readAutomationUpToPos)
-	       || (arp != nullptr && readDocParamFromTable(in, tagName, kArpRateAttr, *arp, readAutomationUpToPos))
-	       || readDocParamGroup(in, tagName, "envelope1", kEnvelope1, patched, readAutomationUpToPos)
-	       || readDocParamGroup(in, tagName, "envelope2", kEnvelope2, patched, readAutomationUpToPos)
-	       || readDocParamGroup(in, tagName, "envelope3", kEnvelope3, patched, readAutomationUpToPos)
-	       || readDocParamGroup(in, tagName, "envelope4", kEnvelope4, patched, readAutomationUpToPos)
-	       || readModControllableParamTagToDoc(in, tagName, unpatched, readAutomationUpToPos, arp);
-}
-
-bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& expression,
-                            ParamCollectionSummary& summary, int32_t readAutomationUpToPos) {
-	// kExpressionParams maps pitchBend/yExpression/pressure to dimensions 0/1/2 (shared with the writer).
-	return readLiveParamFromTable(in, tagName, kExpressionParams, expression, summary, readAutomationUpToPos);
+	return readNamedParams(in, tagName, classic::kElementNames,
+	                       [&](ParamId id) {
+		                       readDocParamLeaf(in, classic::kParamBlocks[0].contains(id) ? patched : unpatched, id,
+		                                        readAutomationUpToPos);
+	                       })
+	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
+		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
+	           }));
 }
 
 bool readExpressionParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                  int32_t readAutomationUpToPos) {
-	if (readDocParamFromTable(in, tagName, kExpressionParams, doc, readAutomationUpToPos)) {
-		return true;
-	}
-	// Legacy alias: early-alpha files stored pressure (dimension 2) as <channelPressure>.
-	if (!strcmp(tagName, "channelPressure")) {
-		readDocParamLeaf(in, doc, ParamId{2}, readAutomationUpToPos);
-		in.exitTag(tagName);
-		return true;
-	}
-	return false;
+	return readNamedParams(in, tagName, project::kExpressionElementNames,
+	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); });
 }
 
 } // namespace deluge::bridge

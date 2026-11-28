@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/types/param_naming.h"
 #include "synth/modulation/cable.h"
 #include "synth/types/synth_mode.h"
 
@@ -74,26 +75,17 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, deluge::
                               bool writeAutomation, bool onlyIfContainsSomething = false,
                               const int32_t* valuesForOverride = nullptr);
 
-/// @brief One entry of an owner's param block: a file tag/attribute name and the id of the param it holds (its
-/// engine's id; for the expression block, the dimension).
-///
-/// Owner blocks are expressed as compact arrays of these driving the generic helpers.
-struct DocParamAttr {
-	const char* name;
-	deluge::plugin::ParamId id;
-};
-
 /// @brief Write a nested group of params (e.g. `<equalizer>` / `<lpf>`) from a collection: the group's opening tag,
 /// each member as an attribute (writeDocParamAsAttribute), then closeTag().
 ///
 /// @param out              The serializer to write to.
 /// @param groupName        The group's tag name.
-/// @param params           The group's members.
+/// @param names            The names of the owner's params: the rows in @p groupName are the group's members.
 /// @param doc              The collection holding the params.
 /// @param writeAutomation  Whether to write the automation nodes.
 /// @param valuesForOverride When non-null, indexed by each param's position in @p doc: those entries are the
 ///                          override values (see writeDocAutoParam).
-void writeDocParamGroup(Serializer& out, const char* groupName, std::span<const DocParamAttr> params,
+void writeDocParamGroup(Serializer& out, const char* groupName, std::span<const deluge::plugin::ParamElementName> names,
                         const DocParamSet& doc, bool writeAutomation, const int32_t* valuesForOverride = nullptr);
 
 /// @brief Serialize the shared effects param block's flat attrs from the unpatched collection (what a
@@ -219,8 +211,8 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos);
 // The read counterpart of the serializers above. Each `read*ParamTag` is the table-driven DOM reader for one owner's
 // param block: if `tagName` is a current-format param tag, it reads the leaf via `readDocAutoParam` into the live
 // collection (and marks the summary's automation flag, matching `ParamSet::readParam`) and returns true; otherwise it
-// returns false so the engine's remaining (legacy-only) dispatch can handle it. Driven by the same `DocParamAttr`
-// tables the serializers use.
+// returns false so the engine's remaining (legacy-only) dispatch can handle it. Driven by the names each owner's
+// plugin publishes (its ParamNaming's elements), as the model's decoder is.
 
 /// @brief Where a live read lands an arp's params: the owner's arp set, or none (they land in the unpatched set).
 struct LiveArp {
@@ -244,9 +236,6 @@ bool readModControllableParamTag(Deserializer& in, char const* tagName, ParamSet
 
 /// @brief Read one host chain param-block tag into the live collection: the `<delay>`/`<lpf>`/`<hpf>` groups +
 /// the host chain flat attrs, then the shared effects block.
-///
-/// The `<lpf>`/`<hpf>` read groups also accept the legacy nested `morph` member (which the writer emits as a flat
-/// `lpfMorph`/`hpfMorph` attr).
 ///
 /// @param in                    The deserializer.
 /// @param tagName               The tag just opened.
@@ -283,7 +272,7 @@ bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched,
 /// @brief Read one ExpressionParamSet (MPE) tag (pitchBend / yExpression / pressure) into the live expression
 /// collection.
 ///
-/// @note The legacy `channelPressure` alias is not handled here: the caller keeps it as a tail.
+/// The older `channelPressure` name of pressure is read too.
 ///
 /// @param in                    The deserializer.
 /// @param tagName               The tag just opened.
@@ -296,8 +285,7 @@ bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& exp
 
 // DOM-target variants: identical dispatch, but each leaf lands in a `DocParamSet` (the persistent DOM store) instead
 // of a live engine `ParamSet`. `doc.params` must be pre-sized to the collection's param count; the engine is then
-// reprojected from the store via `fromDocParamSet`. These share the same `DocParamAttr` tables as the
-// engine-target readers above.
+// reprojected from the store via `fromDocParamSet`. These read the same names as the engine-target readers above.
 
 /// @brief Read one shared effects-block tag into @p doc (the `<equalizer>` group + the flat shared
 /// attrs).
@@ -312,7 +300,7 @@ bool readModControllableParamTagToDoc(Deserializer& in, char const* tagName, Doc
                                       int32_t readAutomationUpToPos, DocParamSet* arp = nullptr);
 
 /// @brief Read one host chain param-block tag into @p doc: the `<delay>`/`<lpf>`/`<hpf>` groups + host chain flat
-/// attrs (incl. the legacy nested `morph` members) + the shared effects block.
+/// attrs + the shared effects block.
 ///
 /// @param in                    The deserializer.
 /// @param tagName               The tag just opened.
