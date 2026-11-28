@@ -2977,7 +2977,9 @@ void ArrangerView::shiftAutomationHorizontally(int32_t offset, int32_t scroll_am
 	        ->addParamCollection(unpatchedParams, unpatchedParamsSummary);
 
 	if (offset >= 0) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceArrangerParamsTimeInserted));
+		// No action (it couldn't be allocated) means nothing to hang the consequence on: the insert isn't undoable then
+		void* consMemory =
+		    (action != nullptr) ? deluge::memory::alloc_sdram(sizeof(ConsequenceArrangerParamsTimeInserted)) : nullptr;
 		if (consMemory) {
 			ConsequenceArrangerParamsTimeInserted* consequence = new (consMemory) ConsequenceArrangerParamsTimeInserted(
 			    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT], scroll_amount);
