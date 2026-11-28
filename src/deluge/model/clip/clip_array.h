@@ -48,7 +48,7 @@ public:
 
 	std::expected<void, Error> reserveExtra(int32_t numAdditionalElementsNeeded) {
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
-		noteEdit();
+		noteStorageEdit();
 		try {
 			clips_.reserve(clips_.size() + numAdditionalElementsNeeded);
 		} catch (deluge::exception&) {
@@ -104,6 +104,9 @@ private:
 	/// marks the MIDI mapping index stale: it offers a session clip's mute command at the clip's place in the session.
 	/// Another song's (one a load is building) is indexed once it is made current, which marks the index itself.
 	void noteEdit() const;
+	/// A change of storage alone (a reserve): reported to the probe, since the clips may move, but the list's order
+	/// and contents stay, so neither the mapping index nor the topology is marked.
+	void noteStorageEdit() const;
 
 	deluge::fast_vector<Clip*> clips_{};
 };

@@ -114,6 +114,7 @@
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
 #include "instruments/classic/state_access.h"
+#include "model/topology/topology_publication.h"
 #include "processing/engines/render_domain.h"
 
 namespace params = deluge::modulation::params;
@@ -1000,6 +1001,12 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// A new block: advance the lifetime epoch, then let go of everything retired since the last one -- before any
 	// walk below can reach it.
 	renderRetirementStep();
+#ifdef DELUGE_HOST
+	// The published topology snapshot, held to the lists this block walks
+	if (currentSong != nullptr) {
+		deluge::model::check_topology_shadow(*currentSong);
+	}
+#endif
 
 	bool offline = stemExport.processStarted && stemExport.renderOffline;
 

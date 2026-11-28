@@ -415,8 +415,12 @@ static void noteOutputListEdit(const Song* song) {
 	}
 }
 
-void ClipArray::noteEdit() const {
+void ClipArray::noteStorageEdit() const {
 	deluge::noteStructuralEdit(deluge::StructuralContainer::CLIP_ARRAY);
+}
+
+void ClipArray::noteEdit() const {
+	noteStorageEdit();
 	if (currentSong != nullptr
 	    && (this == &currentSong->live.clips.session_clips
 	        || this == &currentSong->live.clips.arrangement_only_clips)) {
@@ -5753,6 +5757,7 @@ void Song::cullAudioClipVoice() {
 void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 	live.clips.session_clips[clipIndex] = newClip;
 	deluge::markMappingIndexStale(); // the index offers the new clip's mute command at this place
+	deluge::bridge::mark_topology_dirty();
 
 	if (oldClip == getSyncScalingClip()) {
 		setSyncScalingClipRaw(newClip);

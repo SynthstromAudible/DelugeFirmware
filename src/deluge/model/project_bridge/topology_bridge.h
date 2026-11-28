@@ -18,6 +18,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 
 class Song;
 
@@ -42,15 +43,19 @@ namespace deluge::bridge {
 void refresh_topology(::Song& song);
 
 namespace detail {
-/// Whether a list the topology mirrors changed since the last refresh. Inline, so the structural-edit hooks mark it
-/// without linking the bridge.
-inline std::atomic<bool> topology_dirty{false};
+/// How many changes to the lists the topology mirrors were noted. Inline, so the structural-edit hooks mark it without
+/// linking the bridge.
+inline std::atomic<uint32_t> topology_generation{0};
 } // namespace detail
 
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
 inline void mark_topology_dirty() noexcept {
-	detail::topology_dirty.store(true, std::memory_order_release);
+	detail::topology_generation.fetch_add(1, std::memory_order_acq_rel);
 }
+
+/// @brief [task] [audio] Whether the published snapshot reflects every change noted so far.
+/// @return True once the refresh that saw the latest noted change has published.
+[[nodiscard]] bool topology_publication_current() noexcept;
 
 /// @brief [task] Refreshes @p song's topology when a change was noted since the last refresh. On a failure the
 ///        records stay as they were and the change stays noted.

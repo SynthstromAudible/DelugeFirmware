@@ -69,6 +69,7 @@
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
@@ -314,6 +315,12 @@ void stepCapturing() {
 }
 
 void report() {
+	const uint32_t shadow_mismatches = deluge::model::topology_mismatches();
+	printf("RP-TOPOLOGY-SHADOW mismatches=%u stale=%u\n", static_cast<unsigned>(shadow_mismatches),
+	       static_cast<unsigned>(deluge::model::topology_stale_blocks()));
+	if (shadow_mismatches != 0) {
+		g_report.fail("TOPOLOGY-SHADOW the published snapshot differed from the render's lists");
+	}
 	const uint32_t released = deluge_host_midi_script_released();
 	printf("RP-MIDI events=%d released=%u\n", std::max(g_midiEvents, 0), released);
 	if (g_midiEvents > 0 && released != static_cast<uint32_t>(g_midiEvents)) {

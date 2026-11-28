@@ -19,6 +19,8 @@
 
 #include "model/topology/topology_snapshot.h"
 
+#include <cstdint>
+
 class Song;
 
 namespace deluge::model {
@@ -27,7 +29,8 @@ namespace deluge::model {
 ///        replaces is retired through the engine's retire list. Records that name a missing runtime object publish
 ///        nothing: they are stale, and their refresh publishes again.
 /// @param song The current song.
-void publish_topology(::Song& song);
+/// @return Whether a snapshot was published.
+[[nodiscard]] bool publish_topology(::Song& song);
 
 /// @brief [interaction] Withdraws the published snapshot, retiring it: the song it describes is going.
 void clear_published_topology();
@@ -35,5 +38,18 @@ void clear_published_topology();
 /// @brief [audio] [interaction] The snapshot published last.
 /// @return The snapshot, or nullptr when none is published.
 [[nodiscard]] const TopologySnapshot* published_topology() noexcept;
+
+/// @brief [audio] Compares the published snapshot's pointer sequences with the render's own lists: the output list,
+///        each kit's drums, each output's instances, both clip arrays. A snapshot's pointer is compared, never
+///        dereferenced. A difference counts as a mismatch, or as a stale block while a noted change is not yet
+///        published.
+/// @param song The current song.
+void check_topology_shadow(const ::Song& song) noexcept;
+
+/// @brief Blocks whose published snapshot differed from the render's lists with every noted change published.
+[[nodiscard]] uint32_t topology_mismatches() noexcept;
+
+/// @brief Blocks whose published snapshot differed from the render's lists while a noted change was unpublished.
+[[nodiscard]] uint32_t topology_stale_blocks() noexcept;
 
 } // namespace deluge::model

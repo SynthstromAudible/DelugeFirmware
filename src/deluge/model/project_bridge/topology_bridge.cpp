@@ -45,6 +45,10 @@ using project::TopologyClip;
 using project::Track;
 using project::TrackId;
 
+/// The generation of noted changes the records were last refreshed from, and the one the published snapshot reflects.
+uint32_t refreshed_generation = 0;
+std::atomic<uint32_t> published_generation{0};
+
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
 	case OutputType::KIT:
@@ -130,18 +134,22 @@ void refresh_topology(::Song& song) {
 }
 
 void refresh_topology_if_dirty(::Song& song) {
-	if (!detail::topology_dirty.exchange(false, std::memory_order_acq_rel)) {
+	const uint32_t generation = detail::topology_generation.load(std::memory_order_acquire);
+	if (generation == refreshed_generation) {
 		return;
 	}
-	try {
-		refresh_topology(song);
-		if (&song == currentSong) {
-			model::publish_topology(song);
+	refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
+	refreshed_generation = generation;
+	if (&song == currentSong) {
+		if (model::publish_topology(song)) {
+			published_generation.store(generation, std::memory_order_release);
 		}
-	} catch (...) {
-		mark_topology_dirty(); // the records are as they were: the next publish point tries again
-		throw;
 	}
+}
+
+bool topology_publication_current() noexcept {
+	return published_generation.load(std::memory_order_acquire)
+	       == detail::topology_generation.load(std::memory_order_acquire);
 }
 
 void refresh_topology_if_dirty() {

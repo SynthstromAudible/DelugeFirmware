@@ -135,6 +135,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
@@ -1303,6 +1304,12 @@ void report() {
 	printf("RS-TOPOLOGY coherent=%d %s\n", topology.empty() ? 1 : 0, topology.c_str());
 	if (!topology.empty()) {
 		g_report.fail("TOPOLOGY the records differ from the song's lists");
+	}
+	const uint32_t shadow_mismatches = deluge::model::topology_mismatches();
+	printf("RS-TOPOLOGY-SHADOW mismatches=%u stale=%u\n", static_cast<unsigned>(shadow_mismatches),
+	       static_cast<unsigned>(deluge::model::topology_stale_blocks()));
+	if (shadow_mismatches != 0) {
+		g_report.fail("TOPOLOGY-SHADOW the published snapshot differed from the render's lists");
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {

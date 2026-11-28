@@ -1397,6 +1397,17 @@ void testTwoOutputsOneIdInFile() {
 		deluge::bridge::refresh_topology_if_dirty(*song);
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow an added instance");
 	}
+	if (currentSong != nullptr && !currentSong->live.clips.session_clips.empty()) {
+		// A reserve moves storage, not the order: the interaction tier reserves every pass, and each mark republishes
+		ClipArray& clips = currentSong->live.clips.session_clips;
+		const uint32_t before = deluge::bridge::detail::topology_generation.load();
+		(void)clips.reserveExtra(1);
+		check(deluge::bridge::detail::topology_generation.load() == before,
+		      "topology: reserving room in the current song's clips does not mark the topology");
+		clips.swapClips(0, 0);
+		check(deluge::bridge::detail::topology_generation.load() != before,
+		      "topology: an edit of the current song's clips marks the topology");
+	}
 	check(synths[0]->id() != synths[1]->id(), "read ids: the second synth on one id takes an id of its own");
 	for (SoundInstrument* synth : synths) {
 		Sound& sound = *synth;
