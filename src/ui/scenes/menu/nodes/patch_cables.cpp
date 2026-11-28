@@ -310,17 +310,9 @@ deluge::synth::CableTarget destination_for(const MenuState& state, bool range) {
 	return desc;
 }
 
-/// @brief The frame-local rect the two list pages draw their rows into, and the node whose title
-///        they draw -- the same three lines `nodes/midi_command.cpp`'s `draw_title_for` owns.
+/// @brief The node these pages are drawn for: the top of @p state's path, whose title the lists present.
 const Node* focused_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
-}
-
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
 }
 
 /// @brief The per-depth widget state a list page borrows (`MenuState::list` / `::scroll`).
@@ -401,20 +393,13 @@ void PatchCablesItem::on_reread(const MenuContext& ctx, MenuState& state) const 
 	}
 }
 
-deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                          const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
+deluge::ui::views::oled::MenuList PatchCablesItem::present(const MenuContext& ctx, const MenuState& state,
+                                                           Rows& text) const {
 	// `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`). Legacy keeps its row
 	// buffers in SDRAM BSS because its `options` vector holds views into them across frames; this port rebuilds them
-	// every frame in the render frame's own stack, which is what an immediate-mode widget wants and costs 32 x 32
-	// bytes.
-	constexpr size_t kRowChars = 32;
-	static_assert(instruments::classic::kMaxCables <= 64, "the row buffer below is sized for legacy's 32 cables");
-	char bufs[instruments::classic::kMaxCables][kRowChars];
-	deluge::ui::widgets::oled::ListRow rows[instruments::classic::kMaxCables];
+	// every frame in storage `draw` owns, 32 x 32 bytes.
+	constexpr size_t kRowChars = sizeof(Rows::text[0]);
 	size_t n = 0;
-
 	for (const deluge::ui::scenes::bind::CableFact& cable : cables_of(ctx)) {
 		if (n >= instruments::classic::kMaxCables) {
 			break;
@@ -422,7 +407,7 @@ deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::o
 		const CableEnds ends = ends_of(cable.depth);
 		const deluge::synth::CableTarget desc = ends.destination;
 		size_t len = 0;
-		char* buf = bufs[n];
+		char* buf = text.text[n];
 		append(buf, len, kRowChars, source_short_name(ends.from));
 		append(buf, len, kRowChars, " ");
 		if (!desc.is_param()) { // a cable modulating another cable's depth
@@ -433,25 +418,26 @@ deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::o
 		append(buf, len, kRowChars, " ");
 		// The destination's short name, from `l10n::patched_param_short_name_at`.
 		append(buf, len, kRowChars, destination_short_name(ctx, static_cast<uint8_t>(desc.param_index())));
-		rows[n].label = std::string_view{buf, len};
-		rows[n].selectable = true;
+		text.rows[n] = {};
+		text.rows[n].label = std::string_view{buf, len};
+		text.rows[n].selectable = true;
 		n++;
 	}
+	const Node* node = focused_of(state);
+	// `PatchCables::drawPixelsForOled` is `drawItemsForOled(options, ...)`, the vertical list, with
+	// `selectEncoderAction`'s clamp and scroll; a press with no cables goes up a level (`selectButtonPress`'s "there
+	// were no items" arm).
+	return {.title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{text.rows, n},
+	        .accelerate = true,
+	        .empty_press_enters = true};
+}
 
-	// `PatchCables::drawPixelsForOled` is `drawItemsForOled(options, ...)`, i.e. exactly
-	// the vertical list `ui::widgets::oled::list` is the port of -- including `selectEncoderAction`'s clamp
-	// and scroll (`PatchCables::selectEncoderAction`), which `list` already owns.
-	state.tick.render_resp = deluge::ui::widgets::oled::list(
-	    f, deluge::ui::widgets::oled::menu_rect(f), state.list[depth_of(state)],
-	    std::span<const deluge::ui::widgets::oled::ListRow>{rows, n}, state.scroll[depth_of(state)],
-	    /*allow_motion=*/true, /*accelerate=*/true);
-	if (n == 0 && f.select_pressed()) {
-		// `PatchCables::selectButtonPress`'s "There were no items" arm: with nothing to select, the
-		// press goes up a level -- `MenuItem::selectButtonPress`'s own `return nullptr`. `list` never
-		// reports `entered` on an empty span, so this is the only way that press is seen.
-		state.tick.render_resp.entered = true;
-	}
-	return state.tick.render_resp;
+deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
+	Rows text;
+	return deluge::ui::views::oled::menu_list(f, present(ctx, state, text), state.list[depth_of(state)],
+	                                          state.scroll[depth_of(state)]);
 }
 
 deluge::ui::shell::Result PatchCablesItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -523,43 +509,44 @@ void SourceSelectionItem::on_focus(const MenuContext& ctx, MenuState& state) con
 	}
 }
 
-deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                              const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
-	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
-	PatchSource sources[kNumPatchSources];
-	const size_t n = allowed_sources(ctx, destination, sources);
-
-	deluge::ui::widgets::oled::ListRow rows[kNumPatchSources];
-	deluge::ui::shell::TextScratch scratch[kNumPatchSources];
+deluge::ui::views::oled::MenuList SourceSelectionItem::present(const MenuState& state,
+                                                               std::span<const PatchSource> sources, Rows& text) const {
+	const size_t n = std::min(sources.size(), kMaxSources);
 	for (size_t i = 0; i < n; i++) {
 		// The names alone: `shouldDrawDotOnValue` (`origin/main:src/deluge/gui/menu_item/source_selection.cpp`) is the
 		// 7-segment display's dot, and `drawPixelsForOled` marks nothing.
-		rows[i].label = deluge_profile().text_or_digits(source_display_string(sources[i]), scratch[i]);
-		rows[i].selectable = true;
+		text.rows[i] = {};
+		text.rows[i].label = deluge_profile().text_or_digits(source_display_string(sources[i]), text.names[i]);
+		text.rows[i].selectable = true;
 	}
-
+	const Node* node = focused_of(state);
 	// `SourceSelection::drawPixelsForOled` hand-builds a three-row window over the *unfiltered* source table, skipping
-	// disallowed entries as it walks. This port filters first and hands `list` the allowed sources only, which shows
+	// disallowed entries as it walks. This port filters first and hands the list the allowed sources only, which shows
 	// the same rows in the same order and gets the windowing, the clamp and `selectEncoderAction`'s allowed-only walk
-	// (`SourceSelection::selectEncoderAction`) from the widget instead of re-deriving them.
-	state.tick.render_resp = deluge::ui::widgets::oled::list(
-	    f, deluge::ui::widgets::oled::menu_rect(f), state.list[depth_of(state)],
-	    std::span<const deluge::ui::widgets::oled::ListRow>{rows, n}, state.scroll[depth_of(state)],
-	    /*allow_motion=*/true, /*accelerate=*/true);
+	// from the widget instead of re-deriving them.
+	return {.title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{text.rows, n},
+	        .accelerate = true,
+	        .empty_press_enters = true};
+}
 
-	// `selectEncoderAction`'s `s = sourceMenuContents[newValue]`: the cursor IS the value,
-	// so it is republished every frame rather than only when it moves.
+deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
+	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
+	PatchSource sources[kNumPatchSources];
+	const size_t n = allowed_sources(ctx, destination, sources);
+	Rows text;
+	const deluge::ui::widgets::core::Response r =
+	    deluge::ui::views::oled::menu_list(f, present(state, std::span<const PatchSource>{sources, n}, text),
+	                                       state.list[depth_of(state)], state.scroll[depth_of(state)]);
+	// `selectEncoderAction`'s `s = sourceMenuContents[newValue]`: the cursor IS the value, so the scene republishes it
+	// from the list's cursor every frame, after the view has moved it.
 	const int32_t cursor = state.list[depth_of(state)].cursor;
 	if (n != 0 && cursor >= 0 && static_cast<size_t>(cursor) < n) {
 		PatchSource& chosen = which_ == Which::Range ? state.walk.patch_range_source : state.walk.patch_source;
 		chosen = sources[cursor];
 	}
-	if (n == 0 && f.select_pressed()) {
-		state.tick.render_resp.entered = true; // nothing to pick: the press goes up, as an empty list must
-	}
-	return state.tick.render_resp;
+	return r;
 }
 
 deluge::ui::shell::Result SourceSelectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -682,128 +669,89 @@ void PatchCableStrengthItem::on_reread(const MenuContext& ctx, MenuState& state)
 	state.edit_int = strength_read(ctx, state, which_);
 }
 
-/// @name This page's layout, which is legacy's own.
-///
-/// **The whole page is frame-local**: every row below is measured from the top of the visible panel, which is what
-/// `f.origin.y` carries. On the reference geometry (`OLED_MAIN_TOPMOST_PIXEL` is 5) each lands on the canvas row
-/// `PatchCableStrength::renderOLED` names, and on the taller panel the page hugs the visible top as one piece:
-///
-///   * the diagram's first row, `extraY + OLED_MAIN_TOPMOST_PIXEL` -- canvas 6; here the rect's own y of 0,
-///     plus `routing_chain`'s internal `+1`;
-///   * the number's top, `textY = extraY + OLED_MAIN_TOPMOST_PIXEL + 4` -- canvas 10; here `kValueTextY` = 5,
-///     its cursor and tick on frame rows 19-21;
-///   * the switch's slot band, `startY = 34` -- canvas 34; here `kPolaritySwitchY` = 29.
-///
-/// @{
-
-/// @brief The number band's first column. Legacy's number is right-aligned at the panel's edge, and its widest string,
-///        `-5000` with the cursor on the hundredths, starts at column 70. Clearing the band from there leaves every
-///        column a diagram label can reach on the band's rows, and the diagram itself draws across the whole panel,
-///        unclipped as legacy's is (`SIDE LEVEL` runs to column 60).
-constexpr int32_t kValueBandX = 70;
-
-/// @brief The number's top row, frame-local (`textY`, `patch_cable_strength.cpp renderOLED`), and its band's
-///        height: the 13-row digits, a clear row, and the cursor's and tick's three.
-/// @{
-constexpr int32_t kValueTextY = 5;
-constexpr int32_t kValueBandHeight = deluge::ui::gfx::oled::kTextBigSizeY + 4;
-/// @}
-
-/// @brief The polarity switch's slot band, frame-local -- legacy's `startY = 34`
-///        (`patch_cable_strength.cpp renderOLED`).
-///
-/// `segmented_switch` inks two rows *above* this one for its bracket (`ui/widgets/oled/routing.h`), so the page's real
-/// ink starts at 27; the number's band ends at 21. Five clear rows between them, which is legacy's own gap.
-constexpr int32_t kPolaritySwitchY = 29;
-/// @}
-
-/// @brief The polarity switch's two slot widths -- `biSlotWidth` / `uniSlotWidth`
-///        (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
-/// @{
-constexpr std::array<int32_t, 2> kPolarityWidths{{25, 28}};
-constexpr std::array<int32_t, 1> kNoPolarityWidth{{53}};
-/// @}
+deluge::ui::views::oled::MenuCableStrength
+PatchCableStrengthItem::present(const MenuContext& ctx, const MenuState& state,
+                                deluge::ui::widgets::oled::DecimalTick tick) const {
+	const PatchSource source = strength_source(state, which_);
+	const deluge::synth::CableTarget destination = strength_destination(state, which_);
+	deluge::ui::views::oled::MenuCableStrength m{};
+	// `PatchCableStrength::renderOLED`'s first block: the cable's own source first, then -- for a cable modulating
+	// another cable's depth -- that outer cable's source, then the destination param.
+	m.stages[m.stage_count++] = source_short_name(source);
+	if (!destination.is_param()) {
+		m.stages[m.stage_count++] = source_short_name(destination.top_source());
+	}
+	m.stages[m.stage_count++] = destination_short_name(ctx, static_cast<uint8_t>(destination.param_index()));
+	m.polarised = instruments::classic::has_polarity(source);
+	m.unipolar = state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR;
+	m.only_polarity = instruments::classic::to_string(default_polarity(ctx, source));
+	m.value = state.edit_int;
+	m.edit_pos = state.decimal_pos;
+	m.tick = tick;
+	return m;
+}
 
 deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                                  const MenuContext& ctx, MenuState& state) const {
+	using namespace deluge::ui::widgets::oled;
 	const PatchSource source = strength_source(state, which_);
-	const deluge::synth::CableTarget destination = strength_destination(state, which_);
-	const deluge::ui::gfx::oled::Rect bounds = f.bounds();
-
-	// `PatchCableStrength::renderOLED`'s first block (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`),
-	// through the toolkit widget that ports it (`ui/widgets/oled/routing.h`). The stage order is legacy's: the cable's
-	// own source first, then -- for a cable modulating another cable's depth -- that outer cable's source, then the
-	// destination param.
-	//
-	// **No title.** Legacy draws none on this page: `renderOLED` replaces `drawPixelsForOled`
-	// wholesale, and the diagram is the page's identity.
-	std::array<std::string_view, deluge::ui::widgets::oled::kMaxRoutingStages> stages{};
-	size_t n = 0;
-	stages[n++] = source_short_name(source);
-	if (!destination.is_param()) {
-		stages[n++] = source_short_name(destination.top_source());
-	}
-	stages[n++] = destination_short_name(ctx, static_cast<uint8_t>(destination.param_index()));
-	deluge::ui::widgets::oled::routing_chain(f, deluge::ui::gfx::oled::Rect{0, 0, bounds.w, bounds.h},
-	                                         std::span<const std::string_view>{stages.data(), n});
-
-	// `PatchCableStrength::renderOLED`'s polarity switcher, through `segmented_switch`. The band's left
-	// edge is `bounds.w - 55`, which is legacy's own `startX` of 73 on a 128-column panel, and its
-	// row is `kPolaritySwitchY` -- legacy's `startY` of 34, expressed frame-local (see the layout
-	// block above). Below the number, which is where legacy puts it.
-	const deluge::ui::gfx::oled::Rect switch_area{bounds.w - 55, kPolaritySwitchY, 53,
-	                                              deluge::ui::gfx::oled::kTextSpacingY};
-	if (instruments::classic::has_polarity(source)) {
-		static constexpr std::array<std::string_view, 2> kPolarityLabels{{"BI", "UNI"}};
-		deluge::ui::widgets::oled::segmented_switch(
-		    f, switch_area, kPolarityLabels, kPolarityWidths,
-		    state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR ? 1 : 0);
-	}
-	else {
-		// A param with no polarity shows only the default one, full width, uninverted.
-		const std::string_view only = instruments::classic::to_string(default_polarity(ctx, source));
-		deluge::ui::widgets::oled::segmented_switch(f, switch_area, std::span<const std::string_view>{&only, 1},
-		                                            kNoPolarityWidth, -1);
-	}
-
 	// `getMinValue`/`getMaxValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`).
 	constexpr IntRange kRange{-plugin::kCableMenuMax, plugin::kCableMenuMax, 1};
+
+	// The turn and the horizontal tick are this item's to apply, before it presents (`owned_input` grants both).
+	f.claim_horizontal();
+	f.claim_turn();
+	const int8_t horizontal = f.horizontal();
+	const int8_t turn = f.turn();
+	// `Decimal::horizontalEncoderAction`: right to a lower place, left while the next place's step fits the maximum.
+	state.decimal_pos =
+	    step_decimal_place(static_cast<int8_t>(std::max<int32_t>(0, state.decimal_pos)), horizontal, kRange);
 
 	// `PatchCableStrength::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`): a
 	// turn while Select is held switches a polarised source's polarity -- up unipolar, down bipolar --, edits nothing,
 	// and uses the press up so its release opens nothing. This page is never a horizontal column here (a column draws
 	// through `present_column`), which is legacy's `!isInHorizontalMenu()`.
-	const int8_t turn = f.turn();
-	const bool polarity_turn = turn != 0 && f.select_held() && instruments::classic::has_polarity(source);
-	if (polarity_turn) {
-		set_polarity(ctx, state,
-		             turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR);
+	bool changed = false;
+	if (turn != 0 && f.select_held() && instruments::classic::has_polarity(source)) {
+		// Staged, not written: `after_render` writes it (`commit_pending`), as no draw writes the model.
+		const instruments::classic::Polarity polarity =
+		    turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR;
+		stage_polarity(state, polarity);
+		state.walk.pending_polarity = polarity;
 		state.tick.use_up_select = true;
 	}
-
-	// `renderOLED`'s number, right of the diagram.
-	const deluge::ui::gfx::oled::Rect value_rect{kValueBandX, kValueTextY, bounds.w - kValueBandX, kValueBandHeight};
-	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::cable_strength_value(
-	    f, value_rect, state.edit_int, kRange, state.decimal_pos, state.cursor_blink, /*take_turn=*/!polarity_turn);
-	state.tick.render_resp = r;
-	if (r.changed) {
-		state.tick.value_changed = true;
-		state.tick.value_node = focused_of(state);
+	else if (turn != 0) {
+		// `Decimal::selectEncoderAction`, with `SoundEditor::selectEncoderAction`'s 5x under SHIFT.
+		const int32_t next =
+		    step_decimal(state.edit_int, select_offset(turn, f.shift()), kRange, state.decimal_pos, false);
+		if (next != state.edit_int) {
+			state.edit_int = next;
+			changed = true;
+			f.gate().request_repaint();
+			state.tick.value_changed = true;
+			state.tick.value_node = focused_of(state);
+		}
 	}
 
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true; // -> `patch_cable_strength_chain`
-	}
-	return state.tick.render_resp;
+	// The press goes to `patch_cable_strength_chain`.
+	deluge::ui::widgets::core::Response r = deluge::ui::views::oled::menu_cable_strength(
+	    f, present(ctx, state, DecimalTick{.cursor_moved = horizontal != 0, .value_changed = changed}),
+	    state.cursor_blink);
+	r.changed = changed;
+	return r;
 }
 
-void PatchCableStrengthItem::set_polarity(const MenuContext& ctx, MenuState& state,
-                                          instruments::classic::Polarity polarity) const {
-	// `polarity_in_the_ui_` first, then `setPatchCablePolarity` (main's `PatchCableStrength::buttonAction`), which is a
-	// no-op while no cable exists -- `commit` makes a new cable with it.
+void PatchCableStrengthItem::stage_polarity(MenuState& state, instruments::classic::Polarity polarity) const {
+	// `polarity_in_the_ui_` first; `commit` makes a new cable with it.
 	state.walk.patch_polarity = polarity;
 	// `updatePolarityUI`'s `renderUIsForOled` restarts the cursor's blink dark (`OLED::setupBlink`).
 	state.cursor_blink = deluge::ui::widgets::core::Blink{};
+	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
+}
+
+bool PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuState& state,
+                                            instruments::classic::Polarity polarity) const {
+	bool written = false;
 	const PatchSource source = strength_source(state, which_);
 	const deluge::synth::CableTarget destination = strength_destination(state, which_);
 	if (ctx.ports.writes != nullptr && find_cable(ctx, source, destination).has_value()) {
@@ -814,9 +762,20 @@ void PatchCableStrengthItem::set_polarity(const MenuContext& ctx, MenuState& sta
 			     .where = ctx.addresses,
 			     .polarity = polarity,
 			     .polarity_only = true});
+			written = true;
 		}
 	}
 	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
+	return written;
+}
+
+bool PatchCableStrengthItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
+	if (!state.walk.pending_polarity.has_value()) {
+		return false;
+	}
+	const bool written = write_polarity(ctx, state, *state.walk.pending_polarity);
+	state.walk.pending_polarity.reset();
+	return written;
 }
 
 std::optional<deluge::project::ParamAddress> PatchCableStrengthItem::automation_address(const MenuContext& ctx,
@@ -853,9 +812,12 @@ deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell
 	    || !instruments::classic::has_polarity(strength_source(state, which_))) {
 		return {};
 	}
-	set_polarity(ctx, state,
-	             event.button == ButtonId::Midi ? instruments::classic::Polarity::BIPOLAR
-	                                            : instruments::classic::Polarity::UNIPOLAR);
+	// An event handler is a commit point (legacy's `buttonAction`): the buttons write at once.
+	const instruments::classic::Polarity polarity = event.button == ButtonId::Midi
+	                                                    ? instruments::classic::Polarity::BIPOLAR
+	                                                    : instruments::classic::Polarity::UNIPOLAR;
+	stage_polarity(state, polarity);
+	(void)write_polarity(ctx, state, polarity);
 	return deluge::ui::shell::Result{.handled = true};
 }
 

@@ -9,19 +9,24 @@
 /// `SceneId::arg` selects one, so the subclass hierarchy becomes a table exactly as
 /// `rename::Target` turned `gui/ui/rename/`'s into one.
 ///
-/// **Ports.** `ContextMenu::renderOLED` (the pixels, already in `ui::widgets::oled::option_window`),
-/// `selectEncoderAction`, `buttonAction`, `padAction`, `focusRegained`,
+/// **Ports.** `ContextMenu::renderOLED`, `selectEncoderAction`, `buttonAction`, `padAction`, `focusRegained`,
 /// `getGreyoutColsAndRows` and `setupAndCheckAvailability`.
 ///
-/// **What this scene may not do.** Like `MenuScene` and `RenameScene`, it never calls an
-/// `OledFrame` drawing primitive: the window, its heading, its rule and its rows all come from
-/// `ui::widgets::oled::option_window`, so the layout rules stay in one place. It never allocates and never
-/// reads a wall clock other than the frame's own `now_ms()`.
+/// **How it draws.** The scene keeps the state and makes every decision; `present_window`
+/// (`ui/scenes/context_menu/present_window.h`) fills a `views::oled::ContextMenuWindow` from the descriptor and the
+/// selection, and `views::oled::context_menu` draws it. The select turn is the scene's: a descriptor's `on_move` can
+/// write the model, so `render_oled` claims the turn, moves the selection and runs `on_move` before the window is
+/// filled, and the frame shows the result. The select press and BACK are the view's to claim; the scene acts on what it
+/// returns in `after_render`. It never allocates and reads no clock but the frame's own `now_ms()`.
 
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/scene.h"
+#include "ui/views/oled/context_menu.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+
+#include "gui/l10n/strings.h"
 
 #include <array>
 #include <cstddef>
@@ -38,12 +43,12 @@ namespace deluge::ui::scenes::context_menu {
 /// (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`, `nodes::reset_flash` .. `nodes::reset_all`),
 /// `audio_clip::AudioSourceSelector` (`nodes::audio_source_selector`), and the sample browser's two long-press menus
 /// (`origin/main:src/deluge/gui/context_menu/sample_browser/kit.cpp`,
-/// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens. The others are
-/// opened from the legacy views and browsers in `src/deluge` -- `clearSong` from `gui/views/view.cpp`, `clipSettings` /
-/// `newClipType` from `session_view.cpp`, `overwriteFile` / `saveSongOrInstrument` / `deleteFile` /
-/// `loadInstrumentPreset` from `gui/ui/save/` and `gui/ui/browser/`, `cancelStemExport` from the views -- and
-/// `midiLearnMode` and `configureSongMacros` go through the action seam (`ui/scenes/menu/action.h`) to the legacy
-/// objects.
+/// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
+/// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
+/// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
+/// from the legacy views and browsers in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`,
+/// `overwriteFile` / `saveSongOrInstrument` / `deleteFile` / `loadInstrumentPreset` from `gui/ui/save/` and
+/// `gui/ui/browser/`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -66,31 +71,70 @@ enum class DescriptorId : uint16_t {
 	/// `context_menu::deleteFile` (`gui/context_menu/delete_file.{h,cpp}`), opened by the sample browser's
 	/// Shift+SAVE: "DELETE?", {OK}.
 	DeleteFile,
+	/// `context_menu::clearSong` (`origin/main:src/deluge/gui/context_menu/clear_song.cpp`), opened by SHIFT+LOAD in a
+	/// view and by the root scenes' clear-song open: "CLEAR SONG?", {OK}; OK replaces the song.
+	ClearSong,
+	/// `context_menu::cancelStemExport` (`origin/main:src/deluge/gui/context_menu/stem_export/cancel_stem_export.cpp`),
+	/// opened by BACK while stems export: "STOP EXPORT STEMS?", {OK}.
+	CancelStemExport,
+	/// `context_menu::doneStemExport` (`origin/main:src/deluge/gui/context_menu/stem_export/done_stem_export.cpp`),
+	/// opened when the export ends: "DONE EXPORT STEMS", {OK}.
+	DoneStemExport,
+	/// `context_menu::midiLearnMode` (`origin/main:src/deluge/gui/context_menu/midi_learn_mode.cpp`), opened by the
+	/// song menu's MIDI LEARN over the song view, whose MIDI learn mode it holds: "MIDI LEARN", {EXIT}.
+	MidiLearnMode,
+	/// `context_menu::configureSongMacros` (`origin/main:src/deluge/gui/context_menu/configure_song_macros.cpp`),
+	/// opened by the song menu's SONG MACROS over the song view, whose macro configuration it holds: "SONG MACROS",
+	/// {EXIT}.
+	SongMacros,
 	Count,
 };
 
 /// @brief The cursor and the scroll window, as one value: legacy's `currentOption` / `scrollPos`
-///        pair (`context_menu.h`).
+///        pair (`gui/context_menu/context_menu.h`).
 struct Selection {
 	uint8_t option = 0;
 	uint8_t scroll = 0;
 	bool operator==(const Selection&) const = default;
 };
 
+/// @brief What a menu does once its option is accepted: legacy's "returns false, so the UI exits" made explicit.
+enum class AfterAccept : uint8_t {
+	Close,    ///< The menu closes.
+	StayOpen, ///< The menu stays up: work the accept started closes it once it ends.
+};
+
+/// @brief One LED a descriptor sets while its menu is up, beyond the BACK blink every menu has.
+struct LedSetting {
+	deluge::ui::widgets::core::LedId led;
+	deluge::ui::widgets::core::LedState state;
+};
+
+/// @name The descriptor's hooks
+/// @{
+using AcceptFn = AfterAccept (*)(const menu::MenuContext&, uint8_t option);
+using InitialFn = uint8_t (*)(const menu::MenuContext&);
+using OnMoveFn = void (*)(const menu::MenuContext&, Selection&);
+using FooterFn = std::optional<std::string_view> (*)(const menu::MenuContext&, std::span<char> scratch);
+using OptionsNowFn = std::size_t (*)(const menu::MenuContext&, std::span<uint8_t> out);
+using PadFn = deluge::ui::shell::Result (*)(const menu::MenuContext&, const deluge::ui::shell::UiEvent&,
+                                            const deluge::ui::shell::UiContext&);
+using BackFn = void (*)(const menu::MenuContext&);
+using BusyFn = bool (*)(const menu::MenuContext&);
+/// @}
+
 /// @brief What one context menu shows and does -- one legacy `ContextMenu` subclass, as data.
 struct Descriptor {
-	/// @brief l10n string id for the window heading (`ContextMenu::getTitle`).
-	uint16_t title;
+	/// @brief The window heading (`ContextMenu::getTitle`).
+	deluge::l10n::String title;
 
-	/// @brief l10n string ids for the options, in legacy's `getOptions()` order.
+	/// @brief The options, in legacy's `getOptions()` order.
 	///
 	/// @note Dynamic availability (`isCurrentOptionAvailable()`) is `options_now`: the scene works on the list
 	///       with the unavailable entries removed, which is what legacy's render and turn loops amount to.
-	std::span<const uint16_t> options;
+	std::span<const deluge::l10n::String> options;
 
-	/// @brief `ContextMenu::acceptCurrentOption()`. **False closes the menu**, which is legacy's
-	///        own convention ("If returns false, will cause UI to exit", `context_menu.h`) and
-	///        is what every `ResetSettings` action returns after doing its work.
+	/// @brief `ContextMenu::acceptCurrentOption()`, saying whether the menu then closes.
 	///
 	/// @note The factory resets ignore both parameters (global calls, one option each); the sample
 	///       browser's synth menu switches on the option. They are what `acceptCurrentOption()`
@@ -98,7 +142,7 @@ struct Descriptor {
 	///       remaining legacy subclass needs both: `ClipSettingsMenu`
 	///       and `NewClipType` switch on the option, and all of them address a model object the
 	///       `MenuContext` carries.
-	bool (*accept)(const menu::MenuContext&, uint8_t option);
+	AcceptFn accept;
 
 	/// @brief Which option the menu opens on, or null for legacy's own "the first available one".
 	///
@@ -111,7 +155,7 @@ struct Descriptor {
 	///
 	/// @return The option to open on. Clamped into the list by the scene, so a hook cannot open the
 	///         menu on a row that is not there.
-	uint8_t (*initial_option)(const menu::MenuContext&) = nullptr;
+	InitialFn initial_option = nullptr;
 
 	/// @brief Commit-on-turn, or null for a menu that commits only when the accept button is pressed.
 	///
@@ -124,7 +168,7 @@ struct Descriptor {
 	/// Takes the `Selection` by reference because legacy's override writes `scrollPos` as well
 	/// ("Keep Track on the first visible row so the selected track name has room below
 	/// it").
-	void (*on_move)(const menu::MenuContext&, Selection& selection) = nullptr;
+	OnMoveFn on_move = nullptr;
 
 	/// @brief An extra line under the option rows, or null for none.
 	///
@@ -135,8 +179,8 @@ struct Descriptor {
 	///
 	/// @param scratch Storage the returned view may point into; it outlives the render call. May be
 	///                ignored by a hook returning a static or model-owned string.
-	/// @return The footer text, or an empty view for none.
-	std::string_view (*footer)(const menu::MenuContext&, std::span<char> scratch) = nullptr;
+	/// @return The footer text, or nothing for none.
+	FooterFn footer = nullptr;
 
 	/// @brief `isCurrentOptionAvailable()`, or null for a menu whose every option always is.
 	///
@@ -144,16 +188,28 @@ struct Descriptor {
 	/// item -- can change under the open menu.
 	/// @param out Receives the available options' indexes into `options`, in order.
 	/// @return How many were written; zero refuses to open.
-	size_t (*options_now)(const menu::MenuContext&, std::span<uint8_t> out) = nullptr;
+	OptionsNowFn options_now = nullptr;
 
 	/// @brief `padAction`, or null for the base class's: a press closes the menu.
-	deluge::ui::shell::Result (*pad)(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&) = nullptr;
+	PadFn pad = nullptr;
 
 	/// @brief While true, BACK, Select and pads are refused: the menu has started work that closes it once it ends.
-	bool (*busy)(const menu::MenuContext&) = nullptr;
+	BusyFn busy = nullptr;
 
-	/// @brief `ContextMenuForSaving`: SAVE blinks and LOAD is off while the menu is up.
-	bool for_saving = false;
+	/// @brief The LEDs the menu sets while it is up, beyond the BACK blink (`focusRegained`): `ContextMenuForSaving`'s
+	///        SAVE blink and LOAD off, for one.
+	std::span<const LedSetting> leds{};
+
+	/// @brief What BACK does before the menu closes, or null for nothing.
+	BackFn on_back = nullptr;
+
+	/// @brief The menu holds a mode of the song view: the song view takes the main grid, the first sidebar column and
+	///        both scroll encoders (`Scene::passes_scroll_to_root`, `GridPadClaim::AuditionOnly`), and the audition
+	///        column is the menu's.
+	bool session_beneath = false;
+
+	/// @brief `getGreyoutColsAndRows`: the base class's every column and no rows unless a descriptor says otherwise.
+	deluge::ui::widgets::grid::GreyoutMask greyout{.cols = 0xFFFFFFFFu, .rows = 0};
 };
 
 /// @brief The scratch a `Descriptor::footer` hook is handed.
@@ -183,11 +239,11 @@ const Descriptor& descriptor(DescriptorId id);
 /// @brief The most options one descriptor may carry.
 ///
 /// Nine, which is `AudioInputSelector`'s option count -- the widest legacy context menu there is
-/// -- so the fixed arrays `render_oled` resolves the l10n ids into never truncate a descriptor a
-/// later task adds. Nothing here allocates, so the ceiling has to be a number.
+/// -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates, so the
+/// ceiling has to be a number.
 inline constexpr size_t kMaxOptions = 9;
 
-/// @brief `ContextMenu::selectEncoderAction` (`context_menu.cpp`), as a pure function.
+/// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.
 ///
 /// Split out of the scene so the window rule can be exercised at any option count -- every shipped
 /// descriptor has exactly one option and therefore never scrolls.
@@ -205,7 +261,28 @@ inline constexpr size_t kMaxOptions = 9;
 /// @param offset Signed detents, as `selectEncoderAction`'s parameter.
 /// @param count  How many options there are.
 /// @return The new pair, or @p s unchanged when the turn would leave the list.
-Selection step(Selection s, int32_t offset, uint8_t count);
+[[nodiscard]] constexpr Selection step(Selection s, int32_t offset, std::size_t count) noexcept {
+	// The `do/while (!isCurrentOptionAvailable())` loop collapses to one pass, because unavailable options are not in
+	// the list at all (see `Descriptor::options`).
+	const int32_t old_option = s.option;
+	const int32_t next = old_option + offset;
+	if (count == 0 || next < 0 || static_cast<std::size_t>(next) >= count) {
+		// A turn off either end changes nothing at all, not even the scroll, and does not clamp to the last option.
+		return s;
+	}
+	const bool was_on_scroll_pos = s.option == s.scroll;
+	Selection out{.option = static_cast<uint8_t>(next), .scroll = s.scroll};
+	if (next < out.scroll) {
+		out.scroll = static_cast<uint8_t>(next);
+	}
+	else if (offset >= 0 && !was_on_scroll_pos) {
+		// The cursor had already left the top row, so the window follows it downwards and the cursor stays on the
+		// bottom of the two rows: not `ui::widgets::oled::list`'s centre-the-cursor rule, which is why the window is
+		// `option_window`.
+		out.scroll = static_cast<uint8_t>(old_option);
+	}
+	return out;
+}
 
 /// @brief The `SceneKind` this scene is registered under: `FirstApp + 2` (`registry.h`).
 inline constexpr deluge::ui::shell::SceneKind kContextMenuSceneKind =
@@ -226,8 +303,14 @@ public:
 	deluge::ui::shell::SceneKind kind() const override { return kContextMenuSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
+	/// @brief The select turn, the select press and BACK are the render's, except a press the descriptor refuses
+	///        right now (an audition held under a sample-browser menu, a load it started still running), which
+	///        `handle` swallows.
+	bool owns(const deluge::ui::shell::UiEvent& event) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
+	/// @brief The select press accepts and BACK closes, as the view claimed them this tick.
+	deluge::ui::shell::Result after_render() override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
@@ -237,20 +320,29 @@ public:
 	/// @brief False: `ContextMenu` paints no pads at all, so the view underneath is what shows.
 	bool occludes_grid() const override { return false; }
 	/// @brief True: `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true`
-	///        (`context_menu.h`), and `renderOLED` then clears only its own window.
+	///        (`gui/context_menu/context_menu.h`), and `renderOLED` then clears only its own window.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
-	/// @brief `ContextMenu::getGreyoutColsAndRows` (`context_menu.cpp`): `*cols = 0xFFFFFFFF`, `*rows` left at the
-	///        caller's zero (`getUIGreyoutColsAndRows` in `gui/ui/ui.cpp`) -- every column, no rows.
-	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0xFFFFFFFFu, 0}; }
+	/// @brief The window's box: legacy's `renderOLED` leaves everything outside it to the UI underneath.
+	std::optional<deluge::ui::gfx::oled::Rect> oled_footprint(deluge::ui::shell::SurfaceRole role,
+	                                                          deluge::ui::gfx::oled::Size panel) const override;
+	/// @brief `getGreyoutColsAndRows`, the descriptor's.
+	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return descriptor(id_).greyout; }
 	/// @brief True for a descriptor with a `pad` hook: the sample browser's menus hand a pad press to the browser's
 	///        keyboard beneath (`Kit::padAction`/`Synth::padAction` -> `SampleBrowser`), which reads it as it draws.
-	bool passes_pads_beneath() const override { return descriptor(id_).pad != nullptr; }
+	bool passes_pads_beneath() const override {
+		return descriptor(id_).pad != nullptr && !descriptor(id_).session_beneath;
+	}
 	/// @brief `Kit::padAction` / `Synth::padAction` hand pads to the browser beneath, whose audition column is the clip
 	///        view's; every other menu takes every pad.
 	deluge::ui::shell::GridPadClaim grid_pad_claim() const override {
+		if (descriptor(id_).session_beneath) {
+			return deluge::ui::shell::GridPadClaim::AuditionOnly;
+		}
 		return descriptor(id_).pad != nullptr ? deluge::ui::shell::GridPadClaim::AllButAudition
 		                                      : deluge::ui::shell::GridPadClaim::All;
 	}
+	/// @brief True for a menu that holds a song view mode: the song view scrolls under it.
+	bool passes_scroll_to_root() const noexcept override { return descriptor(id_).session_beneath; }
 	/// @brief `ContextMenu::focusRegained`: the BACK blink restarts when the menu is the input top again.
 	void on_resume() override { blink_restart_ = true; }
 
@@ -270,6 +362,8 @@ private:
 	void refresh_available();
 	/// @brief `buttonAction`'s `probablyAcceptCurrentOption` arm.
 	deluge::ui::shell::Result accept_current_option();
+	/// @brief Whether the descriptor refuses the select press, BACK and pads right now.
+	[[nodiscard]] bool presses_refused() const;
 
 	menu::MenuContext ctx_{};
 	DescriptorId id_ = DescriptorId::ResetAll;
@@ -277,6 +371,8 @@ private:
 	std::array<uint8_t, kMaxOptions> available_{};
 	uint8_t available_count_ = 0;
 
+	/// The presses the view claimed this tick, for `after_render`.
+	deluge::ui::views::oled::ContextMenuInput input_{};
 	/// Side-scroller state for the focused row (`OLED::setupSideScroller`).
 	deluge::ui::widgets::core::ScrollText scroll_{};
 	/// Side-scroller state for the footer (`AudioInputSelector`'s scroller 1).

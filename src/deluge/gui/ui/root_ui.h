@@ -35,6 +35,15 @@ public:
 	virtual void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) {}
 	virtual void playbackEnded() {}
 	virtual void clipNeedsReRendering(Clip* clip) {}
+
+	/// @brief A pad a window over this view hands it, as the song menu's mode windows hand the song view theirs.
+	/// @return The view's answer; `padAction`'s by default.
+	virtual ActionResult padPassedBeneath(int32_t x, int32_t y, int32_t velocity) { return padAction(x, y, velocity); }
+	/// @brief A horizontal (@p horizontal) or vertical turn a window over this view hands it.
+	/// @return The view's answer; the encoder action's by default.
+	virtual ActionResult scrollPassedBeneath(bool horizontal, int32_t offset) {
+		return horizontal ? horizontalEncoderAction(offset) : verticalEncoderAction(offset);
+	}
 	virtual void sampleNeedsReRendering(Sample* sample) {}
 	virtual void midiLearnFlash() {}
 };

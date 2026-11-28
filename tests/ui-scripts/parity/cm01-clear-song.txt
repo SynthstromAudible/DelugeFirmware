@@ -1,0 +1,35 @@
+# CLEAR SONG?: SHIFT + LOAD from the song view opens it; BACK leaves the song alone; OK replaces it with a new song.
+# Then the same window from the audio clip view, the root scene's open.
+# card: tests/fixtures/card-audio-clips.card
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load audioclips
+14000 snapshot song
+14200 button Shift down
+14300 button Load down
+14320 button Load up
+14400 button Shift up
+15000 snapshot window
+15200 button Back down
+15220 button Back up
+16000 snapshot after_back
+16200 pad 0 7 down
+16320 pad 0 7 up
+18000 snapshot clip
+18200 button Shift down
+18300 button Load down
+18320 button Load up
+18400 button Shift up
+19000 snapshot clip_window
+19200 button Back down
+19220 button Back up
+20000 snapshot clip_after_back
+20200 button Shift down
+20300 button Load down
+20320 button Load up
+20400 button Shift up
+21000 snapshot clip_window_again
+21200 button SelectEnc down
+21220 button SelectEnc up
+24000 snapshot after_ok

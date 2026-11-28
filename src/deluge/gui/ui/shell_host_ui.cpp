@@ -148,6 +148,7 @@ bool ShellHostUI::opened() {
 	if (shell().stack().depth() <= before) {
 		return false;
 	}
+	refreshOledUnderneath();
 
 	// **Install the three services, and re-seed everything they borrow from legacy.** They are not
 	// members of this class -- see `gui/ui/shell_guest_services.h` for why the host spec suite
@@ -363,7 +364,41 @@ void ShellHostUI::syncPads() {
 // ---------------------------------------------------------------------------------------------
 
 void ShellHostUI::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) {
-	runtime_.copyOled(canvas);
+	runtime_.copyOled(canvas, oledFootprint());
+}
+
+std::optional<deluge::ui::gfx::oled::Rect> ShellHostUI::oledFootprint() {
+	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
+	if (scenes.empty()) {
+		return std::nullopt;
+	}
+	const deluge::ui::gfx::oled::Size panel{OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS};
+	std::optional<deluge::ui::gfx::oled::Rect> all;
+	for (const deluge::ui::shell::Scene* scene : scenes) {
+		if (!scene->oled_transparent(deluge::ui::shell::SurfaceRole::Main)) {
+			return std::nullopt;
+		}
+		const std::optional<deluge::ui::gfx::oled::Rect> mine =
+		    scene->oled_footprint(deluge::ui::shell::SurfaceRole::Main, panel);
+		if (!mine.has_value()) {
+			return std::nullopt;
+		}
+		if (!all.has_value()) {
+			all = mine;
+			continue;
+		}
+		const int32_t x = std::min(all->x, mine->x);
+		const int32_t y = std::min(all->y, mine->y);
+		all = deluge::ui::gfx::oled::Rect{x, y, std::max(all->right(), mine->right()) - x,
+		                                  std::max(all->bottom(), mine->bottom()) - y};
+	}
+	return all;
+}
+
+void ShellHostUI::refreshOledUnderneath() {
+	const std::optional<deluge::ui::gfx::oled::Rect> footprint = oledFootprint();
+	oledShowsUIUnderneath = footprint.has_value();
+	runtime_.surfaces().setOledFootprint(footprint);
 }
 
 bool ShellHostUI::serveGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1,
@@ -582,6 +617,13 @@ void ShellHostUI::wakeForPendingFacts() {
 }
 
 void ShellHostUI::armTickSoon() {
+	// While an offline stem export waits on the card, the sample clock the UI timers run on hardly moves, so an armed
+	// tick would wait for the export: the cancel window would not draw, nor take its OK. The guest ticks at once
+	// instead, as legacy's UIs act inside their own handlers.
+	if (stemExportRendersOffline() && getCurrentUI() == this && !runtime_.ticking()) {
+		(void)timerCallback();
+		return;
+	}
 	ShellRuntime::armTickSoon();
 }
 
@@ -625,6 +667,8 @@ bool ShellHostUI::claimsGridPad(int32_t x, int32_t y, int32_t velocity) {
 		return x != kDisplayWidth + 1 || !rootTakesAuditionPad();
 	case deluge::ui::shell::GridPadClaim::AllButClipAudition:
 		return x != kDisplayWidth + 1;
+	case deluge::ui::shell::GridPadClaim::AuditionOnly:
+		return x == kDisplayWidth + 1;
 	case deluge::ui::shell::GridPadClaim::ShortcutsOnly:
 		// `SoundEditor::potentialShortcutPadAction`'s gate (`shortcutPadGate`): SHIFT, or an audition held over the
 		// instrument clip view. A pad the root view keeps (`rootKeepsShortcutPad`: the automation view's interpolation
@@ -696,8 +740,13 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			// the guest (`timerCallback`).
 			shell().note_activity(nowMs()); // as `dispatchInputEvent` (`deluge/deluge.cpp`) notes it: every pad is
 			                                // activity, forwarded or not
-			if (shell().stack().input_top().grid_pad_claim() == deluge::ui::shell::GridPadClaim::AllButClipAudition) {
+			const deluge::ui::shell::GridPadClaim claim = shell().stack().input_top().grid_pad_claim();
+			if (claim == deluge::ui::shell::GridPadClaim::AllButClipAudition) {
 				forwardClipAuditionPad(x, y, velocity);
+			}
+			else if (claim == deluge::ui::shell::GridPadClaim::AuditionOnly) {
+				// The view beneath takes the pad as it is: the song view, under its MIDI-learn or song-macro window.
+				(void)getRootUI()->padPassedBeneath(x, y, velocity);
 			}
 			else {
 				(void)forwardGridPad(x, y, velocity);
@@ -908,6 +957,19 @@ void ShellHostUI::modButtonAction(uint8_t whichButton, bool on) {
 	armTickSoon();
 }
 
+std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int32_t offset) {
+	// The input top passes the scroll to the root view (`Scene::passes_scroll_to_root`), and the guest's root view is
+	// the legacy one under every scene it stacks.
+	if (!shell().stack().has_input_scene() || !shell().stack().input_top().passes_scroll_to_root()) {
+		return std::nullopt;
+	}
+	RootUI* const root = getRootUI();
+	if (root == nullptr) {
+		return std::nullopt;
+	}
+	return root->scrollPassedBeneath(horizontal, offset);
+}
+
 ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
 	// `SoundEditor::horizontalEncoderAction`'s note arms, which come before
 	// anything else it does. The forwarded handler's own result is returned.
@@ -923,6 +985,10 @@ ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
+		return *result;
+	}
+	if (const std::optional<ActionResult> result = forwardRootScroll(true, offset)) {
+		shell().note_activity(nowMs());
 		return *result;
 	}
 	feedDetents(EncoderRole::Horizontal, offset);
@@ -946,6 +1012,10 @@ ActionResult ShellHostUI::verticalEncoderAction(int32_t offset) {
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
+		return *result;
+	}
+	if (const std::optional<ActionResult> result = forwardRootScroll(false, offset)) {
+		shell().note_activity(nowMs());
 		return *result;
 	}
 	if (const std::optional<ActionResult> result = forwardMarkerVertical(offset)) {
@@ -997,6 +1067,7 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 
 void ShellHostUI::tickShell(uint32_t now) {
 	runtime_.tick(now, this);
+	refreshOledUnderneath();
 }
 
 void ShellHostUI::uisTakenDown() {
@@ -1209,7 +1280,11 @@ void ShellHostUI::closeGuest() {
 	// hierarchy for this guest rather than assuming it is on top (`closeUI` in `gui/ui/ui.cpp`).
 	exitNoteModeBeforeClose();
 	// And its settings arm, which comes first there; the two roots never meet.
-	saveSettingsBeforeClose();
+	// A visit with no editor open (a song menu, the browser or recorder a view opened) closes as main's UIs do there,
+	// saving nothing; the settings menu's close saves.
+	if (!visitWithoutEditor_) {
+		saveSettingsBeforeClose();
+	}
 	// A drum the creator made and the browser was backed out of: `SampleBrowser::exitAction` deletes it before closing.
 	discardShellDrumCreatorBeforeClose();
 	releaseShellSlicerBeforeClose();

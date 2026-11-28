@@ -24,12 +24,11 @@
 #include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/context_menu/clip_settings/new_clip_type.h"
 #include "gui/context_menu/context_menu.h"
-#include "gui/context_menu/midi_learn_mode.h"
-#include "gui/context_menu/stem_export/cancel_stem_export.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -441,11 +440,7 @@ moveAfterClipInstance:
 	// cancel stem export process
 	else if (b == BACK && isUIModeActive(UI_MODE_STEM_EXPORT)) {
 		if (on) {
-			bool available = context_menu::cancelStemExport.setupAndCheckAvailability();
-
-			if (available) {
-				openUI(&context_menu::cancelStemExport);
-			}
+			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
 		}
 	}
 
@@ -948,7 +943,7 @@ removePendingOverdub:
 
 					// AudioClip
 					if (clip->type == ClipType::AUDIO) {
-						if (getCurrentUI() != &deluge::gui::context_menu::midiLearnMode) {
+						if (!learningFromMenu_) {
 							view.endMIDILearn();
 						}
 						gui::context_menu::audioInputSelector.audioOutput = (AudioOutput*)clip->output;
@@ -1436,8 +1431,7 @@ ActionResult SessionView::verticalEncoderAction(int32_t offset) {
 		currentSong->commandTranspose(offset);
 	}
 	else if (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW
-	         || currentUIMode == UI_MODE_VIEWING_RECORD_ARMING
-	         || getCurrentUI() == &deluge::gui::context_menu::midiLearnMode) {
+	         || currentUIMode == UI_MODE_VIEWING_RECORD_ARMING || learningFromMenu_) {
 
 		// Change row colour by pressing row & shift - same shortcut as in clip view.
 		if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW
@@ -3206,14 +3200,37 @@ void SessionView::exitMacrosConfigMode() {
 	selectSpecificLayout(previousLayout);
 }
 
-void SessionView::enterMidiLearnMode() {
+ActionResult SessionView::padPassedBeneath(int32_t x, int32_t y, int32_t velocity) {
+	// The song macros window hands its pads straight to the grid's macro handling; the MIDI learn window to the view's
+	// own pad action.
+	if (gridModeActive == SessionGridModeMacros) {
+		return gridHandlePads(x, y, velocity);
+	}
+	return padAction(x, y, velocity);
+}
+
+ActionResult SessionView::scrollPassedBeneath(bool horizontal, int32_t offset) {
+	if (gridModeActive == SessionGridModeMacros) {
+		return horizontal ? gridHandleScroll(offset, 0) : gridHandleScroll(0, offset);
+	}
+	return horizontal ? horizontalEncoderAction(offset) : verticalEncoderAction(offset);
+}
+
+bool SessionView::enterMidiLearnMode() {
+	// `View::startMIDILearn` arms only from these two; anything else leaves the grid mode as it was.
+	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_MIDI_LEARN) {
+		return false;
+	}
+	learningFromMenu_ = true;
 	previousGridModeActive = gridModeActive;
 	gridModeActive = SessionGridModeLaunch;
 	requestRendering(&sessionView, 0xFFFFFFFF, 0xFFFFFFFF);
 	view.startMIDILearn();
+	return true;
 }
 
 void SessionView::exitMidiLearnMode() {
+	learningFromMenu_ = false;
 	view.endMIDILearn();
 	gridModeActive = previousGridModeActive;
 	requestRendering(&sessionView, 0xFFFFFFFF, 0xFFFFFFFF);
@@ -3374,7 +3391,7 @@ RGB SessionView::gridRenderClipColor(Clip* clip, int32_t x, int32_t y, bool rend
 
 	// MIDI Learning
 	if (view.midiLearnFlashOn) {
-		if (getCurrentUI() == &deluge::gui::context_menu::midiLearnMode) {
+		if (learningFromMenu_) {
 			// Clip arm learned
 			if (clip->muteMIDICommand.containsSomething()) {
 				return colours::midi_command;
@@ -4081,7 +4098,7 @@ ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
 	if (x > kDisplayWidth) {
 
 		if (on) {
-			if (getCurrentUI() != &deluge::gui::context_menu::midiLearnMode) {
+			if (!learningFromMenu_) {
 				clipPressEnded();
 			}
 			gridActiveModeUsed = false;
@@ -4473,7 +4490,7 @@ ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on,
 
 	// Learn MIDI ARM
 	if (currentUIMode == UI_MODE_MIDI_LEARN) {
-		if (getCurrentUI() == &deluge::gui::context_menu::midiLearnMode) {
+		if (learningFromMenu_) {
 			view.clipStatusMidiLearnPadPressed(on, clip);
 		}
 		else {
@@ -4582,7 +4599,7 @@ void SessionView::gridHandlePadsWithMidiLearnPressed(int32_t x, int32_t on, Clip
 			}
 		}
 		else {
-			if (getCurrentUI() != &deluge::gui::context_menu::midiLearnMode) {
+			if (!learningFromMenu_) {
 				view.endMIDILearn();
 			}
 			gui::context_menu::audioInputSelector.audioOutput = (AudioOutput*)clip->output;
@@ -4673,7 +4690,7 @@ ActionResult SessionView::gridHandleScroll(int32_t offsetX, int32_t offsetY) {
 		return ActionResult::DEALT_WITH;
 	}
 
-	if (getCurrentUI() != &deluge::gui::context_menu::midiLearnMode) {
+	if (!learningFromMenu_) {
 		const bool endingInteraction = currentUIMode != UI_MODE_NONE || gridFirstPadActive();
 		gridResetPresses();
 		// Ordinary scrolling only changes the pad viewport. Ending a nonexistent clip press

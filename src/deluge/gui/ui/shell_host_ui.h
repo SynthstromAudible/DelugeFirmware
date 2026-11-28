@@ -415,6 +415,16 @@ private:
 	void flushPendingInput();
 	/// @brief The shell's tick, with the facts every tick reads first.
 	void tickShell(uint32_t now);
+	/// @brief Where the guest paints the panel when every scene on its stack is OLED-transparent and can say where it
+	///        paints, so the view beneath is drawn and this is copied over it; nothing otherwise.
+	[[nodiscard]] std::optional<deluge::ui::gfx::oled::Rect> oledFootprint();
+	/// @brief Set `oledShowsUIUnderneath` from `oledFootprint`: legacy draws the view beneath first while the guest
+	///        paints only part of the panel.
+	void refreshOledUnderneath();
+	/// @brief Hand a horizontal (@p horizontal) or vertical turn to the legacy root view, when the input top passes the
+	///        scroll to the root.
+	/// @return The view's answer, or nothing when the turn stays with the guest.
+	std::optional<ActionResult> forwardRootScroll(bool horizontal, int32_t offset);
 
 	/// @brief Does the scene that would receive this pad claim it? The grid-claim predicate.
 	///

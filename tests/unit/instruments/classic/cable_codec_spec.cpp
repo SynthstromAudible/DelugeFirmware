@@ -125,6 +125,17 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		}
 		expect(decode_cables(many, [](const Value&) { return true; }).size()).to_equal(kMaxCables);
 	});
+
+	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
+		const Value amount = Value::makeScalar(std::string{"0x10000000"});
+		const std::vector<CableState> cables{
+		    {.source = PatchSource::LFO_GLOBAL_1, .destination = param::kPitch, .amount = &amount},
+		    {.source = PatchSource::LFO_GLOBAL_1, .destination = ParamId{300}, .amount = &amount}};
+		const std::vector<CableDepthLeaf> leaves = depth_leaves(cables);
+		expect(leaves.size()).to_equal(std::size_t{1});
+		expect(leaves[0].depth).to_equal(*cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kPitch));
+		expect(leaves[0].amount).to_equal(&amount);
+	});
 });
 
 CPPSPEC_SPEC(cable_codec)

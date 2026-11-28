@@ -280,9 +280,9 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 		std::vector<std::string> port_names;
-		for (const uint16_t id : d.options) {
+		for (const String id : d.options) {
 			deluge::ui::shell::TextScratch scratch;
-			port_names.emplace_back(deluge_profile().text_or_digits(id, scratch));
+			port_names.emplace_back(deluge_profile().text_or_digits(std::to_underlying(id), scratch));
 		}
 		expect(port_names).to_equal(legacy_names);
 		expect(static_cast<int>(d.options.size())).to_equal(kOptionCount);
@@ -295,7 +295,7 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 
 		deluge::ui::shell::TextScratch scratch;
-		expect(std::string(deluge_profile().text_or_digits(d.title, scratch)))
+		expect(std::string(deluge_profile().text_or_digits(std::to_underlying(d.title), scratch)))
 		    .to_equal(std::string(deluge::gui::context_menu::audioInputSelector.getTitle()));
 
 		// The three this descriptor needs. Asserted present here and
@@ -547,12 +547,12 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 
 		seed(f.output, AudioInputChannel::LEFT, nullptr);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		expect(d.footer(ctx, std::span{scratch}).empty()).to_be_true();
+		expect(d.footer(ctx, std::span{scratch}).has_value()).to_be_false();
 
 		seed(f.output, AudioInputChannel::SPECIFIC_OUTPUT, nullptr);
 		// The fixture's only output is the `AudioOutput` itself, which `canRecordFrom` refuses
 		// (`processing/audio_output.h`), so there is nothing to record from.
-		expect(std::string(d.footer(ctx, std::span{scratch}))).to_equal(std::string("No track"));
+		expect(std::string(d.footer(ctx, std::span{scratch}).value_or(""))).to_equal(std::string("No track"));
 	});
 
 	it("records the goldens at both panel geometries", _ {

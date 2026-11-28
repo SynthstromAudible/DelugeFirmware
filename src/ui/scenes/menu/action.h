@@ -15,8 +15,8 @@
 /// | `perform_editor` | `performance_session_view::EditingMode::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) | writes `performanceView.defaultEditingMode`/`editingParam`, resets the performance view, `openUI(&performanceView)` |
 /// | `start_stem_export` | `stem_export::Start::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`) | `soundEditor.exitCompletely()`, then `getRootUI()` chooses one of four `StemExportType`s |
 /// | `set_clip_length` | `audio_clip::SetClipLengthEqualToSampleLength::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/audio_clip/set_clip_length_equal_to_sample_length.h`) | the audio clip scene's `set_clip_length_equal_to_sample_length()` |
-/// | `song_midi_learn` | `song::MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) | `context_menu::midiLearnMode.setupAndCheckAvailability()` + `openUI(...)` |
-/// | `configure_song_macros` | `song::ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) | `context_menu::configureSongMacros.setupAndCheckAvailability()` + `openUI(...)` |
+/// | `song_midi_learn` | `song::MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) | the song actions' `enter_midi_learn`, then `gui::ui::openSongMenu(SongMenu::MidiLearnMode)` when it took |
+/// | `configure_song_macros` | `song::ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) | the song actions' `enter_macros_config`, then `gui::ui::openSongMenu(SongMenu::SongMacros)` |
 // clang-format on
 ///
 /// Every one of those five statements names a symbol in `gui/views/`, `gui/ui/` or
@@ -107,11 +107,10 @@ enum class MenuAction : uint8_t {
 	///        `arg` is unused.
 	SetClipLengthToSampleLength,
 
-	/// @brief Open the song MIDI-learn context menu (`context_menu::midiLearnMode`). `arg` is unused.
+	/// @brief Turn the song view's MIDI learn mode on and open its window. `arg` is unused.
 	OpenSongMidiLearn,
 
-	/// @brief Open the song-macros context menu (`context_menu::configureSongMacros`). `arg` is
-	///        unused.
+	/// @brief Turn the song view's macro configuration on and open its window. `arg` is unused.
 	OpenSongMacros,
 };
 

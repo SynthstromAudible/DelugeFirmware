@@ -35,6 +35,13 @@ describe value_steps("ui::widgets::oled::value_steps", ${
 		expect(step_decimal(5, 0, Range{.min = 10, .max = 20}, 0, false)).to_equal(5);  // no turn: no clamp either
 	});
 
+	it("steps a cable strength in hundredths: 10^place a detent, five times that under SHIFT", _ {
+		expect(step_decimal(2200, 1, Range{.min = -5000, .max = 5000}, 2, false)).to_equal(2300);
+		expect(step_decimal(2300, select_offset(1, true), Range{.min = -5000, .max = 5000}, 2, false)).to_equal(2800);
+		expect(int32_t{step_decimal_place(3, -1, Range{.min = -5000, .max = 5000})}).to_equal(3); // 10000 > 5000
+		expect(int32_t{step_decimal_place(2, -1, Range{.min = -5000, .max = 5000})}).to_equal(3);
+	});
+
 	it("restarts a decimal's turn up from below zero at minus one step", _ {
 		expect(step_decimal(-1, 1, Range{.min = -1, .max = 360}, 1, true)).to_equal(0);
 		expect(step_decimal(-1, 1, Range{.min = -1, .max = 360}, 1, false)).to_equal(9);

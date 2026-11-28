@@ -155,45 +155,22 @@ void segmented_switch(OledFrame& f, Rect area, std::span<const std::string_view>
 	}
 }
 
-core::Response cable_strength_value(OledFrame& f, Rect rect, int32_t& value, Range range, int8_t& edit_pos,
-                                    core::Blink& blink, bool take_turn) {
+core::Response show_cable_strength(OledFrame& f, Rect rect, int32_t value, int8_t edit_pos, core::Blink& blink,
+                                   DecimalTick tick) {
 	core::Response resp{};
 	resp.focused = true;
 	const uint32_t now = f.now_ms();
 	edit_pos = static_cast<int8_t>(std::max<int32_t>(0, edit_pos));
-
-	// `Decimal::horizontalEncoderAction`: right to a lower place, left while the next place's step fits the maximum.
-	f.claim_horizontal();
-	f.claim_turn();
-	const int8_t horizontal = f.horizontal();
-	if (horizontal > 0 && edit_pos > 0) {
-		edit_pos--;
-	}
-	else if (horizontal < 0 && static_cast<int64_t>(place_value(edit_pos)) * 10 <= range.max) {
-		edit_pos++;
-	}
-	// `Decimal::selectEncoderAction`, with `SoundEditor::selectEncoderAction`'s 5x under SHIFT.
-	const int8_t turn = f.turn();
-	if (take_turn && turn != 0) {
-		const int64_t detents = f.shift() ? int64_t{turn} * 5 : int64_t{turn};
-		const int64_t next =
-		    std::clamp<int64_t>(int64_t{value} + detents * place_value(edit_pos), range.min, range.max);
-		if (next != value) {
-			value = static_cast<int32_t>(next);
-			resp.changed = true;
-			f.gate().request_repaint();
-		}
-	}
 
 	// `OLED::setupBlink` restarts on every render: lit at once for a cursor move (`movingCursor`), dark otherwise.
 	if (!blink.armed()) {
 		blink.period_ms = core::kFlashTime;
 		blink.restart_dark(now);
 	}
-	if (horizontal != 0) {
+	if (tick.cursor_moved) {
 		blink.restart_lit(now);
 	}
-	else if (resp.changed) {
+	else if (tick.value_changed) {
 		blink.restart_dark(now);
 	}
 	f.gate().request_repaint_after(blink_next_flip_in(blink, now), now);

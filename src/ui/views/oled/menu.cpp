@@ -15,7 +15,13 @@ widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m
 	widgets::oled::title(f, m.title);
 	// `menu_rect(f)` is the legacy-reproducing rect (`menu_rect` in `ui/widgets/oled/list.h`), never a hand-computed
 	// one.
-	return widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll);
+	widgets::core::Response r =
+	    widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll, /*allow_motion=*/true, m.accelerate);
+	// `list` never reports `entered` on an empty span, so a list whose press goes up when empty reads it itself.
+	if (m.rows.empty() && m.empty_press_enters) {
+		r.entered = widgets::oled::select_press(f).entered;
+	}
+	return r;
 }
 
 void menu_page(widgets::oled::OledFrame& f, const MenuPage& m) {

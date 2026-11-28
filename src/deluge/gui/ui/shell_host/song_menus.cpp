@@ -1,0 +1,77 @@
+/// @file
+/// @brief The song context menus, opened as the context menu scene through the guest. See `gui/ui/song_menus.h`.
+
+#include "gui/ui/song_menus.h"
+
+#include "ui/scenes/context_menu/context_menu_scene.h"
+
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "hid/display/display.h"
+
+#include <utility>
+
+namespace deluge::gui::ui {
+
+namespace {
+
+/// @return The context menu scene's descriptor for @p menu.
+deluge::ui::scenes::context_menu::DescriptorId descriptor_of(SongMenu menu) {
+	using deluge::ui::scenes::context_menu::DescriptorId;
+	switch (menu) {
+	case SongMenu::ClearSong:
+		return DescriptorId::ClearSong;
+	case SongMenu::CancelStemExport:
+		return DescriptorId::CancelStemExport;
+	case SongMenu::DoneStemExport:
+		return DescriptorId::DoneStemExport;
+	case SongMenu::MidiLearnMode:
+		return DescriptorId::MidiLearnMode;
+	case SongMenu::SongMacros:
+		return DescriptorId::SongMacros;
+	}
+	return DescriptorId::ClearSong;
+}
+
+} // namespace
+
+bool openSongMenu(SongMenu menu) {
+	namespace cm = deluge::ui::scenes::context_menu;
+	const cm::DescriptorId id = descriptor_of(menu);
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
+	if (isUIOpen(&shellHostUI)) {
+		deluge::ui::shell::SceneStack& stack = shellHostUI.shell().stack();
+		// One context menu at a time: DONE takes the cancel window's place when the export ends under it. Only the
+		// export's windows can be up then: MIDI learn and the song macros do not open while an export runs. The scene
+		// is one object, and the remove's exit clears its context, so it is pointed at this one after.
+		(void)stack.remove(cm::kContextMenuSceneKind);
+		cm::context_menu_scene().open(ctx);
+		const bool pushed = stack.push(scene);
+		ShellRuntime::armTickSoon();
+		return pushed;
+	}
+	cm::context_menu_scene().open(ctx);
+	shellHostUI.setInitialScene(scene);
+	// As every guest opens: whatever popup legacy's display holds does not stay over the menu.
+	display->cancelPopup();
+	if (!openUI(&shellHostUI)) {
+		return false;
+	}
+	// Legacy opens the menu over the view with no editor: its close saves no settings and leaves the UI mode alone.
+	shellHostUI.markVisitWithoutEditor();
+	return true;
+}
+
+bool contextMenuIsUp() {
+	if (getCurrentUI()->getUIType() == UIType::CONTEXT_MENU) {
+		return true;
+	}
+	return getCurrentUI() == &shellHostUI && shellHostUI.shell().stack().has_input_scene()
+	       && shellHostUI.shell().stack().input_top().kind() == deluge::ui::scenes::context_menu::kContextMenuSceneKind;
+}
+
+} // namespace deluge::gui::ui

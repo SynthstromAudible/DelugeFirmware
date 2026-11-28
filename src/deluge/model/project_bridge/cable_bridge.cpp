@@ -22,19 +22,28 @@
 #include "model/project_bridge/param_serialization.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "storage/value_tree_deserializer.h"
+#include "project/automation_codec.h"
+#include "serialization/tree.h"
 #include "synth/modulation/cable.h"
 
 namespace deluge::bridge {
 
 deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
-	// The leaf parser reads a tag's value, so the leaf is read as the one entry of a map.
-	deluge::serialization::Value holder = deluge::serialization::Value::makeMap();
-	holder.set("amount", leaf);
-	deluge::storage::ValueTreeDeserializer reader(holder);
-	reader.match('{'); // enter the holder, as a JSON document's root is entered
-	reader.readNextTagOrAttributeName();
-	return readDocAutoParam(reader, readAutomationUpToPos);
+	return deluge::project::decode_automation(leaf, readAutomationUpToPos).value_or(deluge::project::DocAutoParam{});
+}
+
+std::vector<deluge::project::DocCableDepth> decodeCableDepths(const deluge::serialization::Value& patchCables,
+                                                              int32_t readAutomationUpToPos) {
+	const std::vector<deluge::instruments::classic::CableState> cables = deluge::instruments::classic::decode_cables(
+	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
+		    return containsSomething(leaf, readAutomationUpToPos);
+	    });
+	std::vector<deluge::project::DocCableDepth> lanes;
+	for (const deluge::instruments::classic::CableDepthLeaf& leaf :
+	     deluge::instruments::classic::depth_leaves(cables)) {
+		lanes.push_back({.depth = leaf.depth, .amount = amountOf(*leaf.amount, readAutomationUpToPos)});
+	}
+	return lanes;
 }
 
 bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {

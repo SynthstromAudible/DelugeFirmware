@@ -671,6 +671,10 @@ bool hostInhibitsScreensaver() {
 	return false;
 }
 
+bool stemExportRendersOffline() {
+	return false;
+}
+
 void saveSettingsBeforeClose() {
 	fakelegacyui::settings_saves++;
 	fakelegacyui::settings_save_saw_close = !fakelegacyui::closed.empty();

@@ -1,0 +1,156 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief The host's SongActions: each the legacy song context menu's own call.
+
+#include "gui/ui/shell_host/shell_host.h"
+
+#include "base/panic.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/session_view.h"
+#include "hid/display/display.h"
+#include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
+#include "model/fx/chain_params.h"
+#include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param_manager.h"
+#include "playback/mode/arrangement.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/stem_export/stem_export.h"
+#include "storage/audio/audio_file_manager.h"
+
+#include <memory>
+#include <utility>
+
+extern void setUIForLoadedSong(Song* song);
+extern void deleteOldSongBeforeLoadingNew();
+
+namespace deluge::gui::shell_host {
+namespace {
+
+/// @brief `currentUIMode` set for a scope, and `UI_MODE_NONE` again on every way out of it.
+class UiModeScope {
+public:
+	explicit UiModeScope(uint32_t mode) noexcept { currentUIMode = mode; }
+	~UiModeScope() { currentUIMode = UI_MODE_NONE; }
+	UiModeScope(const UiModeScope&) = delete;
+	UiModeScope& operator=(const UiModeScope&) = delete;
+};
+
+/// @brief No memory for the new song: the old one may be gone already and every UI is down, so nothing can go on.
+[[noreturn]] void freezeOutOfMemory() {
+	FREEZE_WITH_ERROR("E458");
+	for (;;) {}
+}
+
+/// Whether the clear-song menu's OK is waiting for the drain to run it.
+bool clearSongPending = false;
+
+class HostSongActions final : public deluge::ui::scenes::bind::SongActions {
+public:
+	/// The clear tears every UI down, the guest whose menu asked for it among them, so it runs from the drain, outside
+	/// any tick, as legacy's ran from its button handler.
+	void clear_song() override { clearSongPending = true; }
+
+	void cancel_stem_export() override { stemExport.stopStemExportProcess(); }
+
+	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
+		if (!sessionView.enterMidiLearnMode()) {
+			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
+		}
+		return {};
+	}
+
+	void exit_midi_learn() override { sessionView.exitMidiLearnMode(); }
+	void enter_macros_config() override { sessionView.enterMacrosConfigMode(); }
+	void exit_macros_config() override { sessionView.exitMacrosConfigMode(); }
+
+	std::optional<std::string_view> selected_macro_kind() const override {
+		if (sessionView.selectedMacro == -1 || currentSong == nullptr) {
+			return std::nullopt;
+		}
+		return std::string_view{sessionView.getMacroKindString(
+		    currentSong->project.arrangement.session_macros[sessionView.selectedMacro].kind)};
+	}
+};
+
+} // namespace
+
+void clearSong() {
+	// Nothing that checks the UI mode may start a gesture on either song while one replaces the other.
+	const UiModeScope gate{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES};
+	if (playbackHandler.playbackState
+	    && (playbackHandler.isInternalClockActive() || currentPlaybackMode == &arrangement)) {
+		playbackHandler.endPlayback();
+	}
+	actionLogger.deleteAllLogs();
+	playbackHandler.dropHeldNextSong();
+	nullifyUIs();
+	if (!playbackHandler.isEitherClockActive()) {
+		deleteOldSongBeforeLoadingNew();
+	}
+	else {
+		AudioEngine::songSwapAboutToHappen();
+	}
+
+	void* const memory = deluge::memory::alloc_fast(sizeof(Song));
+	if (memory == nullptr) {
+		freezeOutOfMemory();
+	}
+	preLoadedSong = std::construct_at(static_cast<Song*>(memory));
+	preLoadedSong->paramManager.setupUnpatched();
+	deluge::model::initGlobalParams(&preLoadedSong->paramManager);
+	preLoadedSong->setupDefault();
+
+	Song* const old = currentSong;
+	preLoadedSong->ensureAtLeastOneSessionClip();               // the built-in default synth; reads no card
+	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap below hands it to the render
+	playbackHandler.doSongSwap(playbackHandler.isEitherClockActive());
+	if (old != nullptr) {
+		AudioEngine::retire(old);
+		AudioEngine::awaitRetired();
+	}
+
+	audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
+	setUIForLoadedSong(currentSong);
+	display->removeWorkingAnimation();
+}
+
+bool songActionsPending() {
+	return clearSongPending;
+}
+
+void forgetPendingSongActions() {
+	clearSongPending = false;
+}
+
+void runPendingSongActions() {
+	if (std::exchange(clearSongPending, false)) {
+		clearSong();
+	}
+}
+
+deluge::ui::scenes::bind::SongActions& song_actions() {
+	static HostSongActions actions;
+	return actions;
+}
+
+} // namespace deluge::gui::shell_host

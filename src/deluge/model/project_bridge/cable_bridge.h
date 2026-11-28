@@ -22,6 +22,8 @@
 
 #include <cstdint>
 
+#include <vector>
+
 class PatchCableSet;
 
 namespace deluge::bridge {
@@ -49,5 +51,14 @@ namespace deluge::bridge {
 /// @param patchCables           The `patchCables` node.
 /// @param readAutomationUpToPos Automation nodes past this position are not read.
 void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos);
+
+/// @brief The lanes of the cable depths @p patchCables holds, as loadCables reads them: the instrument's cables (its
+/// decode_cables), each with its depth's lane read up to @p readAutomationUpToPos; a cable whose depth has no id has no
+/// lane. The model's instrument codec reads a sound's cables so.
+/// @param patchCables           The `patchCables` node.
+/// @param readAutomationUpToPos The automation bound in ticks.
+/// @return The lanes, in the cables' order.
+[[nodiscard]] std::vector<deluge::project::DocCableDepth>
+decodeCableDepths(const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos);
 
 } // namespace deluge::bridge

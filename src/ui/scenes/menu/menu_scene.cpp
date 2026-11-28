@@ -1109,6 +1109,13 @@ Result MenuScene::after_render_navigation() {
 	    || ((st_.tick.value_changed || value_turned) && visit_.select_held)) {
 		(void)r.actions.push_back(Action{.kind = Action::Kind::UseUpSelect});
 	}
+	// A bespoke item's own staged writes (`CustomItem::commit_pending`, the cable strength page's polarity): first, on
+	// the item that was on screen, so no arm below -- an exit, a retarget, a navigation -- can leave it unwritten. No
+	// repaint: the write raises its own dirty fact, as the old write from the render did.
+	if (shown != nullptr && shown->kind == Kind::Custom && shown->custom != nullptr
+	    && shown->custom->commit_pending(ctx_, st_)) {
+		trace_drain(DrainBand::ItemPending);
+	}
 	if (walk_.take_close_request()) {
 		// `ascend()` went up from depth 0 since the last render (`on_resume`'s go-up): `exitCompletely()`.
 		r.handled = true;

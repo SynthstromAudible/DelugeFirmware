@@ -16,6 +16,8 @@
  */
 
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/song_menus.h"
+#include "processing/stem_export/stem_export.h"
 
 #include "board_controls.hpp"
 #include "gui/ui/shell_guest_knobs.h"
@@ -467,6 +469,8 @@ void wireShellGuestServices() {
 	// whether the guest is up or not.
 	setUITeardownHook([] { shellHostUI.uisTakenDown(); });
 	wireShellKitGlobalShortcuts();
+	// The export's progress popup gives way to a context menu over it (its cancel window).
+	stemExport.setProgressPopupHeld(&contextMenuIsUp);
 
 	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act
 	// through and read.

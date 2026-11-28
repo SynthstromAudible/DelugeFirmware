@@ -18,6 +18,7 @@
 #include "instruments/classic/naming.h"
 
 #include "instruments/classic/cables.h"
+#include "instruments/classic/element_names.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 
@@ -90,6 +91,9 @@ const plugin::ParamNaming kNaming{.plugin = plugin::kDelugeInstrument,
                                   .id_of = &id_of,
                                   .ref_of = &ref_of,
                                   .mod_knob_target = &mod_knob_target,
-                                  .knob_pages = kDevicePages};
+                                  .knob_pages = kDevicePages,
+                                  .elements = kElementNames,
+                                  .blocks = kParamBlocks,
+                                  .params = kParams};
 
 } // namespace deluge::instruments::classic

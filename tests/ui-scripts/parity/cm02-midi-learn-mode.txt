@@ -1,0 +1,29 @@
+# MIDI LEARN from the song menu: its window over the menu, a clip pad and the scroll handed to the song view beneath,
+# EXIT leaving the mode; then BACK out of a second visit.
+# card: content/bare.img
+100   snapshot boot
+300   button Session down
+320   button Session up
+1000  snapshot song
+1300  button SelectEnc down
+1320  button SelectEnc up
+2000  snapshot song-menu
+2300  encoder Select +7
+2800  snapshot on-midi-learn
+3100  button SelectEnc down
+3120  button SelectEnc up
+3800  snapshot window
+4100  pad 0 0 down
+4220  pad 0 0 up
+4800  snapshot pad
+5100  encoder Vertical +1
+5800  snapshot scrolled
+6100  button SelectEnc down
+6120  button SelectEnc up
+6800  snapshot exited
+7100  button SelectEnc down
+7120  button SelectEnc up
+7800  snapshot window-again
+8100  button Back down
+8120  button Back up
+8800  snapshot backed

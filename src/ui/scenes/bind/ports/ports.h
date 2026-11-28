@@ -21,6 +21,7 @@
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
@@ -53,6 +54,7 @@ struct Ports {
 	ui::controls::Sink* controls_sink{nullptr};   ///< where the knobs' writes and an effect setting's exact word go
 	DeviceSettings* device{nullptr};              ///< the device's own settings, by DEVICE row
 	DeviceActions* device_actions{nullptr};       ///< the device's own actions: saving its settings, forgetting undo
+	SongActions* song_actions{nullptr};           ///< the song's own actions, as the song context menus run them
 	MidiFeedback* midi_feedback{nullptr};         ///< MIDI follow's feedback to a controller
 	const Transport* transport{nullptr};          ///< the transport's state
 	TransportActions* transport_actions{nullptr}; ///< what the transport is asked to do

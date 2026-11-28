@@ -22,7 +22,6 @@
 #include "extern.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
-#include "gui/context_menu/clear_song.h"
 #include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
@@ -31,6 +30,7 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -267,10 +267,7 @@ doEndMidiLearnPressSession:
 				if (currentUIMode == UI_MODE_NONE) {
 
 					if (Buttons::isShiftButtonPressed()) {
-						bool available = context_menu::clearSong.setupAndCheckAvailability();
-						if (available) {
-							openUI(&context_menu::clearSong);
-						}
+						(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);
 					}
 
 					else {
