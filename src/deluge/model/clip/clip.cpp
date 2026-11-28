@@ -634,6 +634,7 @@ setupClipInstance:
 		clipInstance->clip = this;
 		clipInstance->length = loopLength();
 		clipInstance->pos = arrangementRecordPos;
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -647,6 +648,7 @@ void Clip::endInstance(int32_t arrangementRecordPos, bool evenIfOtherClip) {
 		// has already been changed on Instrument because other Clip became it already in same launch.
 		if (clipInstance->clip == this || evenIfOtherClip) {
 			clipInstance->length = arrangementRecordPos - clipInstance->pos;
+			deluge::bridge::mark_topology_dirty();
 		}
 	}
 
@@ -1166,6 +1168,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 					clipInstance = &output->clipInstances[clipInstanceI];
 
 					clipInstance->pos = oldClipInstancePos + repeatCount * loopLength();
+					deluge::bridge::mark_topology_dirty();
 				}
 			}
 

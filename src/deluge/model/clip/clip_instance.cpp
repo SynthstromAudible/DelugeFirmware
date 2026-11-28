@@ -25,9 +25,7 @@
 #include "util/functions.h"
 #include <new>
 
-ClipInstance::ClipInstance() {
-	// TODO Auto-generated constructor stub
-}
+ClipInstance::ClipInstance() = default;
 
 RGB ClipInstance::getColour() {
 	if (!clip || clip->isArrangementOnlyClip()) {

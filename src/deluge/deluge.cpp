@@ -357,6 +357,7 @@ void setupBlankSong() {
 	currentSong = preLoadedSong;
 	preLoadedSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
@@ -793,6 +794,7 @@ void deleteOldSongBeforeLoadingNew() {
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	deluge::bridge::mark_topology_dirty();
 	AudioEngine::retire(toDelete);
 	AudioEngine::awaitRetired();
 }

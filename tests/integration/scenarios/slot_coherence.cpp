@@ -37,7 +37,6 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
-#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -49,6 +48,7 @@
 
 #include <cstdio>
 #include <functional>
+#include <set>
 #include <utility>
 
 namespace deluge::harness {
@@ -448,6 +448,14 @@ std::string topology_incoherence(::Song& song) {
 	if (i != topology.tracks.size()) {
 		return "tracks: more recorded tracks than the song has outputs";
 	}
+	std::set<deluge::project::InstanceId> instance_ids;
+	for (const deluge::project::Track& track : topology.tracks) {
+		for (const deluge::project::Instance& instance : track.instances) {
+			if (!instance_ids.insert(instance.id).second) {
+				return "instances: id " + std::to_string(std::to_underlying(instance.id)) + " is held twice";
+			}
+		}
+	}
 	if (std::string what =
 	        clip_list_incoherence(song.live.clips.session_clips, topology.session_clips, topology, "session clips");
 	    !what.empty()) {
@@ -489,11 +497,6 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 		}
 	}
 	if (checks.topology) {
-		// The records are current at each publish point; the check stands at one. A change no mark noted stays
-		// unrefreshed and is found below.
-		if (&song == currentSong) {
-			deluge::bridge::refresh_topology_if_dirty();
-		}
 		if (const std::string what = topology_incoherence(song); !what.empty()) {
 			std::printf("SLOT-COHERENT %s leg=%s topology: %s\n", label, leg, what.c_str());
 			failures++;

@@ -63,6 +63,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -1541,6 +1542,7 @@ ClipInstance* ArrangerView::createClipInstance(Output* output, int32_t y, int32_
 			FREEZE_WITH_ERROR("E045");
 		}
 	}
+	deluge::bridge::mark_topology_dirty();
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	if (action) {

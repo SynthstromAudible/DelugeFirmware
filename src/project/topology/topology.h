@@ -43,7 +43,7 @@ struct Instance {
 	bool operator==(const Instance&) const = default;
 };
 
-/// @brief A kit's row. Its payload stays in the drum store, by id, until kit rows move into the model.
+/// @brief A kit's row. Its payload is the drum store's record with the same id.
 struct KitRow {
 	KitRowId id{};
 	bool operator==(const KitRow&) const = default;
@@ -55,8 +55,7 @@ struct Kit {
 	bool operator==(const Kit&) const = default;
 };
 
-/// @brief A track's device. Its payload stays in the output store, by the track's id, until the track list moves into
-///        the model.
+/// @brief A track's device. Its payload is the output store's record with the track's id.
 struct Device {
 	DeviceKind kind{DeviceKind::SYNTH};
 	std::optional<Kit> kit; ///< present exactly when kind is KIT
@@ -100,7 +99,12 @@ public:
 	/// @return The id.
 	[[nodiscard]] InstanceId mint_instance();
 
-	/// @brief Whether two topologies hold the same tracks, clip lists and clips; the instance counter is not compared.
+	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance id it
+	///        has held, @p other's included.
+	/// @param other The lists to take.
+	void assign_lists(Topology&& other);
+
+	/// @brief Whether two topologies hold the same tracks, clip lists and clips.
 	/// @param other The topology to compare with.
 	/// @return True when they are the same.
 	[[nodiscard]] bool operator==(const Topology& other) const;

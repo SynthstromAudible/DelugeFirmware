@@ -147,6 +147,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "scenarios/slot_coherence.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -1296,6 +1297,12 @@ void report() {
 	       g_direnessMax);
 	if (g_stops != 0) {
 		g_report.fail("RENDER playback stopped before the blocks asked for were rendered");
+	}
+	// The app's own job ends refreshed the records: launches, arrangement recording and its end included
+	const std::string topology = currentSong != nullptr ? deluge::harness::topology_incoherence(*currentSong) : "";
+	printf("RS-TOPOLOGY coherent=%d %s\n", topology.empty() ? 1 : 0, topology.c_str());
+	if (!topology.empty()) {
+		g_report.fail("TOPOLOGY the records differ from the song's lists");
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {

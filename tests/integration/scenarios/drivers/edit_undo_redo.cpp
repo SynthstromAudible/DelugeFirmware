@@ -98,7 +98,6 @@
 #include <string_view>
 #include <vector>
 
-#include "model/project_bridge/topology_bridge.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 
@@ -130,7 +129,6 @@ void check_topology(const char* when) {
 	if (currentSong == nullptr) {
 		return;
 	}
-	deluge::bridge::refresh_topology_if_dirty(); // the check stands at a publish point
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;

@@ -31,7 +31,12 @@ void refresh_topology(::Song& song);
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
 void mark_topology_dirty() noexcept;
 
-/// @brief [task] Refreshes the current song's topology when a change was noted since the last refresh.
+/// @brief [task] Refreshes @p song's topology when a change was noted since the last refresh. On a failure the
+///        records stay as they were and the change stays noted.
+/// @param song The song to refresh: the current one, at a publish point.
+void refresh_topology_if_dirty(::Song& song);
+
+/// @brief [task] refresh_topology_if_dirty for the current song, if there is one.
 void refresh_topology_if_dirty();
 
 } // namespace deluge::bridge

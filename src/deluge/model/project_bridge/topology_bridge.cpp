@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/topology_bridge.h"
 
+#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/drum/drum.h"
@@ -80,11 +81,11 @@ std::atomic<bool> dirty{false};
 	return device;
 }
 
-/// The output's instances, each keeping the id it carries or given a new one.
-void read_instances(Output& output, Track& track, Topology& topology) {
+/// The output's instances, each keeping the id it carries or given a new one by @p ids.
+void read_instances(Output& output, Track& track, Topology& ids) {
 	for (ClipInstance& instance : output.clipInstances) {
 		if (!instance.id) {
-			instance.id = topology.mint_instance();
+			instance.id = ids.mint_instance();
 		}
 		track.instances.push_back(Instance{
 		    .id = *instance.id,
@@ -108,30 +109,44 @@ void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, To
 } // namespace
 
 void refresh_topology(::Song& song) {
-	Topology& topology = song.project.topology;
-	topology.tracks.clear();
-	topology.session_clips.clear();
-	topology.arrangement_only_clips.clear();
-	topology.clips.clear();
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		const std::optional<uint32_t> id = output->id();
-		if (!id) {
-			continue;
+	Topology& records = song.project.topology;
+	Topology fresh;
+	{
+		// The render edits these lists itself (launches, arrangement recording): it waits until they are read
+		AudioExcludedSection section;
+		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+			const std::optional<uint32_t> id = output->id();
+			if (!id) {
+				continue;
+			}
+			Track& track = fresh.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
+			read_instances(*output, track, records);
 		}
-		Track& track = topology.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-		read_instances(*output, track, topology);
+		read_clips(song.live.clips.session_clips, fresh.session_clips, fresh);
+		read_clips(song.live.clips.arrangement_only_clips, fresh.arrangement_only_clips, fresh);
 	}
-	read_clips(song.live.clips.session_clips, topology.session_clips, topology);
-	read_clips(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips, topology);
+	records.assign_lists(std::move(fresh));
 }
 
 void mark_topology_dirty() noexcept {
 	dirty.store(true, std::memory_order_release);
 }
 
+void refresh_topology_if_dirty(::Song& song) {
+	if (!dirty.exchange(false, std::memory_order_acq_rel)) {
+		return;
+	}
+	try {
+		refresh_topology(song);
+	} catch (...) {
+		mark_topology_dirty(); // the records are as they were: the next publish point tries again
+		throw;
+	}
+}
+
 void refresh_topology_if_dirty() {
-	if (currentSong != nullptr && dirty.exchange(false, std::memory_order_acq_rel)) {
-		refresh_topology(*currentSong);
+	if (currentSong != nullptr) {
+		refresh_topology_if_dirty(*currentSong);
 	}
 }
 

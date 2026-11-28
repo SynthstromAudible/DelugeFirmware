@@ -4695,6 +4695,7 @@ Error Song::placeFirstInstancesOfActiveClips(int32_t pos) {
 			clipInstance->clip = clip;
 			clipInstance->length = clip->loopLength();
 			clipInstance->pos = pos;
+			deluge::bridge::mark_topology_dirty();
 		}
 	}
 

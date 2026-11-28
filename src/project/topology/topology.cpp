@@ -18,6 +18,7 @@
 #include "project/topology/topology.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace deluge::project {
 
@@ -36,6 +37,19 @@ std::optional<TrackId> Topology::track_of(ClipId clip) const {
 
 InstanceId Topology::mint_instance() {
 	return InstanceId{next_instance_++};
+}
+
+void Topology::assign_lists(Topology&& other) {
+	for (const Track& track : other.tracks) {
+		for (const Instance& instance : track.instances) {
+			next_instance_ = std::max(next_instance_, std::to_underlying(instance.id) + 1);
+		}
+	}
+	next_instance_ = std::max(next_instance_, other.next_instance_);
+	tracks = std::move(other.tracks);
+	session_clips = std::move(other.session_clips);
+	arrangement_only_clips = std::move(other.arrangement_only_clips);
+	clips = std::move(other.clips);
 }
 
 bool Topology::operator==(const Topology& other) const {

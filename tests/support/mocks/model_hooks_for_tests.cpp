@@ -66,5 +66,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case deluge::project::ModelEdit::NODE_KERNEL:
 		counts.kernels++;
 		break;
+	case deluge::project::ModelEdit::TOPOLOGY:
+		break;
 	}
 }

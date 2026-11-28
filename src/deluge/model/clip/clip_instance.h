@@ -31,6 +31,9 @@ class Clip;
 
 class ClipInstance : public Positionable {
 public:
+	/// A clip instance is part of the song's topology: its vector's edits report as topology edits.
+	static constexpr bool kTopologyElement = true;
+
 	ClipInstance();
 	RGB getColour();
 	void change(Action* action, Output* output, int32_t newPos, int32_t newLength, Clip* newClip);
