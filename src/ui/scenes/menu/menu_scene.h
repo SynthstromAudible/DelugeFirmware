@@ -43,9 +43,9 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
+#include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
 #include "ui/scenes/menu/value_session.h"
-#include "ui/scenes/menu/view.h"
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/scene.h"
@@ -594,6 +594,32 @@ private:
 	///        storing the input, and redraw.
 	void read_learned_value_again();
 
+	/// @brief Draw @p node, the focused screen, through its present step and view, claiming its value turn first.
+	/// @return What the screen's view observed, for `MenuTick::render_resp`.
+	deluge::ui::widgets::core::Response draw_screen(deluge::ui::widgets::oled::OledFrame& f, const Node& node);
+
+	/// @brief Apply a vertical value leaf's select turn to the staged value, before its present step: the node's own
+	///        turn rule where it has one, the kind's step function otherwise, setting `MenuTick::value_changed` and
+	///        `value_node` on a change. A decimal's horizontal tick moves its edit place first, as legacy's encoders
+	///        do.
+	/// @param offset     The select turn, scaled by SHIFT (`select_offset`).
+	/// @param horizontal The horizontal encoder's tick (a decimal's cursor).
+	/// @param tick       Set to what moved, for a decimal's cursor blink.
+	/// @return Whether the value moved.
+	bool apply_value_turn(const Node& node, int32_t offset, int32_t horizontal,
+	                      deluge::ui::widgets::oled::DecimalTick& tick);
+
+	/// @brief The edit a horizontal page's select turn makes: each of the tick's turns times
+	///        `HorizontalMenu::calcNextKnobSpeed`'s multiplier on its own time, truncated, added up.
+	/// @param turned The tick's detents, timed on the tick's clock when the host gave no turns.
+	int32_t accelerated_detents(deluge::ui::widgets::oled::OledFrame& f, int8_t turned);
+
+	/// @brief `HorizontalMenu::selectEncoderAction`: read and claim the select turn and stage it on the page's focused
+	///        value column, before the columns are presented -- `Binding::permitted` first, then the acceleration,
+	///        `reverse_in_horizontal`, the step, wrap and clamp; a `Binding::adjust` column accumulates the detents.
+	/// @param kids The page's columns, as `build_column_list` lists them.
+	void apply_column_turn(deluge::ui::widgets::oled::OledFrame& f, std::span<const Node* const> kids);
+
 	MenuState st_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
@@ -609,8 +635,13 @@ private:
 	}
 	/// The voice usage page's clock and counters; process-lifetime, like legacy's `cpu::VoiceUsage`.
 	VoiceUsageClock voice_usage_;
-	/// The renders, and the storage a horizontal page draws from.
-	MenuView view_;
+	/// The words the focused screen's present step writes and its view reads.
+	MenuText text_;
+	/// What a horizontal page's columns draw from, here rather than on the stack: a group page has up to
+	/// `kMaxMenuColumns` of them, and the scene lives in SDRAM.
+	ColumnSlot column_slots_[kMaxMenuColumns];
+	/// `HorizontalMenu::acceleration()`: one select-turn acceleration for every horizontal page, as legacy's static is.
+	deluge::ui::widgets::core::EncoderAcceleration horizontal_acceleration_{};
 	MenuContext ctx_{};
 	/// @brief The host's live kit-global answer (`set_kit_global_shortcut_source`).
 	KitGlobalShortcutFn kit_global_shortcut_source_ = nullptr;

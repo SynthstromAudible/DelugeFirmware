@@ -28,6 +28,12 @@ namespace deluge::modulation {
 /// @return The default sidechain settings.
 [[nodiscard]] effects::SidechainState default_sidechain_state();
 
+/// @brief The settings an owner's sidechain starts with in a song of @p tick_magnitude: the menus' attack and release,
+/// synced to an eighth note.
+/// @param tick_magnitude The song's input tick magnitude.
+/// @return The default sidechain settings.
+[[nodiscard]] effects::SidechainState default_sidechain_state(int32_t tick_magnitude);
+
 /// @brief A sidechain's volume from a preset number: 50 is 2^30, less the truncation of its step.
 /// @param number The preset number, −50..50.
 /// @return The volume word.

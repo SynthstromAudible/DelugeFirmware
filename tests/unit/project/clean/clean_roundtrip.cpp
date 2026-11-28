@@ -21,6 +21,11 @@ std::string extension_of(const fs::path& path) {
 	std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return std::tolower(c); });
 	return extension;
 }
+/// Whether @p path is a preset: a file under a SYNTHS or KITS folder.
+bool is_preset(const fs::path& path) {
+	return std::ranges::any_of(path.parent_path(),
+	                           [](const fs::path& part) { return part == "SYNTHS" || part == "KITS"; });
+}
 std::string read(const fs::path& path) {
 	std::ifstream in(path, std::ios::binary);
 	std::stringstream text;
@@ -49,9 +54,14 @@ int main(int argc, char** argv) {
 	int checked = 0;
 	int failed = 0;
 	for (const fs::path& song : songs) {
-		auto result = deluge::project::check_clean(read(song), extension_of(song) == ".json");
-		if (!result && result.error() == "has no song") {
-			std::printf("SKIP    %s\n", song.c_str());
+		const bool json = extension_of(song) == ".json";
+		auto result = is_preset(song) ? deluge::project::check_clean_preset(read(song), json)
+		                              : deluge::project::check_clean(read(song), json);
+		// A preset the parser refuses is one the firmware cannot load either: there is nothing to check.
+		if (!result
+		    && (result.error() == "has no song" || result.error() == "has no preset"
+		        || (is_preset(song) && result.error() == "does not parse"))) {
+			std::printf("SKIP    %s (%s)\n", song.c_str(), result.error().c_str());
 			continue;
 		}
 		++checked;

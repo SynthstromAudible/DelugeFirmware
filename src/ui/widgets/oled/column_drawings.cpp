@@ -3,6 +3,7 @@
 #include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/page_drawing.h"
 #include "ui/widgets/oled/waveform.h"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 
 namespace deluge::ui::widgets::oled {
 
@@ -486,6 +488,48 @@ void draw_column(OledFrame& slot_frame, bool focused, void* ctx) {
 		clip_end(slot_frame, slot_frame.bounds());
 		break;
 	}
+}
+
+void option_list_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
+	const auto* call = static_cast<const OptionListColumn*>(ctx);
+	if (call == nullptr) {
+		return;
+	}
+	OledFrame panel = panel_frame(slot_frame);
+	const int32_t top = panel.canvas.geometry().visible_top;
+	const int32_t width = panel.canvas.geometry().width;
+	panel.hline(top + core::kTitleSeparatorY, 0, width - 1);
+
+	const auto n = static_cast<int32_t>(std::min<size_t>(call->names.size(), kMaxOptionListNames));
+	if (n == 0) {
+		return;
+	}
+	// `Selection::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/selection.cpp`): the current option in the
+	// middle row where the list allows, else as near it as the ends let it be.
+	const int32_t visible = panel.style.menu_rows;
+	const int32_t current = std::clamp(call->value, int32_t{0}, n - 1);
+	const int32_t n_before = current - std::max<int32_t>(0, current - visible);
+	const int32_t n_after = std::min<int32_t>(current + visible, n) - current;
+	int32_t pos = (visible - 1) / 2;
+	int32_t tail = visible - pos;
+	if (n_before < pos) {
+		pos = n_before;
+	}
+	else if (n_after < tail) {
+		tail = n_after;
+		pos = std::min<int32_t>(visible - tail, n_before);
+	}
+	ListRow rows[kMaxOptionListNames];
+	for (int32_t i = 0; i < n; i++) {
+		rows[i].label = call->names[static_cast<size_t>(i)];
+	}
+	core::ListState state{.cursor = static_cast<int16_t>(current), .scroll = static_cast<int16_t>(current - pos)};
+	core::ScrollText scroll{};
+	const gfx::oled::Rect below_title{0, top, width, panel.canvas.geometry().height - top};
+	panel.region(below_title, core::InputMask::none(), [&](OledFrame& f) {
+		(void)list(f, menu_rect(f), state, std::span<const ListRow>{rows, static_cast<size_t>(n)}, scroll,
+		           /*allow_motion=*/false);
+	});
 }
 
 } // namespace deluge::ui::widgets::oled

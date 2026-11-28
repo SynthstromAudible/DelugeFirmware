@@ -29,12 +29,12 @@ void velocity_drums(widgets::oled::OledFrame& f, const VelocityDrums& d) {
 	int32_t v = std::clamp(d.velocity, 0, 127);
 	const int32_t w = f.bounds().w;
 	const int32_t h = f.bounds().h;
-	// the digits where a big value sits: `int_value` draws them core::kValueY under its rect's top. Not its continuous
+	// the digits where a big value sits: `show_int` draws them core::kValueY under its rect's top. Not its continuous
 	// layout, whose bar sits on a fixed panel row and runs through the digits on the 64-row panel. A view draws and
-	// never reads input: the value goes in a region granted none.
+	// never reads input: the value goes in a region granted none, and `show_int` is told it is not focused.
 	const int32_t digits_top = detail::row_y(f, 0) - 1 - widgets::core::kValueY;
 	f.region({0, 0, w, h}, false, [&](widgets::oled::OledFrame& g) {
-		widgets::oled::int_value(g, {0, digits_top, w, h - digits_top}, v, {0, 127}, {}, false);
+		widgets::oled::show_int(g, {0, digits_top, w, h - digits_top}, v, {0, 127}, {}, false);
 	});
 	// the velocity as a bar along the last 8 rows, inset as the continuous bar is
 	constexpr int32_t kBar = 8;

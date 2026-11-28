@@ -246,7 +246,10 @@ struct CountingCustom final : menu::CustomItem {
 	mutable int focused = 0;
 	bool consumes;
 	explicit CountingCustom(bool consumes_back) : consumes(consumes_back) {}
-	void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, menu::MenuState&) const override {}
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&,
+	                                         menu::MenuState&) const override {
+		return {};
+	}
 	Result handle(const UiEvent& e, const UiContext&, const MenuContext&, menu::MenuState&) const override {
 		if (e.kind == UiEvent::Kind::Button && e.button == ButtonId::Back && e.on) {
 			handled++;
@@ -310,7 +313,7 @@ constexpr const Node* deep_outer_children[] = {&deep_inner};
 constexpr Node deep_outer = menu::submenu(sid(String::STRING_FOR_FILTERS), deep_outer_children);
 
 // `sync_leaf` is appended last, like `deep_outer` before it, so the visible window at cursor 0 --
-// and therefore the recorded root goldens -- is unchanged (`render_vertical` draws no scrollbar,
+// and therefore the recorded root goldens -- is unchanged (`present_list` draws no scrollbar,
 // so even the total count moving from 7 to 8 does not move a pixel there). `chain_source_leaf`
 // follows it, for the same reason and with the same effect.
 constexpr const Node* settings_children[] = {&lpf_page,   &int_leaf,    &decimal_leaf,
@@ -832,7 +835,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// `oled::list`'s selected row runs its label through `scroll_text`, which
 		// self-arms the panel's own gate (`request_repaint_after`) whenever the label overflows
 		// its row; `tests/unit/ui/widgets/list_spec.cpp`'s "scrolls a selected label..." already pins that
-		// mechanics directly. What was untested is the OTHER half: does `MenuView::render_vertical`
+		// mechanics directly. What was untested is the OTHER half: does `present_list`
 		// actually reach it with a real, focused, over-long node? Every over-long row the goldens
 		// record is unselected -- legacy truncates that case too, so nothing was
 		// missing there -- and nothing exercised the selected one through the real scene.
@@ -2421,7 +2424,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		expect(menu_scene().focused()).to_equal(&int_leaf);
 		expect(menu::bindings::read(int_leaf, ctx)).to_equal(3);
 
-		// `int_value` edits on the select encoder, not the gold knobs
+		// `show_int` edits on the select encoder, not the gold knobs
 		// (`ui/widgets/oled/values.cpp`'s `select_delta`) -- legacy's `Integer::selectEncoderAction`.
 		r.turn(2, 50);
 		r.shell.tick(60);
@@ -2546,7 +2549,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		r.shell.tick(110);
 		expect(menu_scene().focused()).to_equal(&decimal_leaf);
 
-		// `decimal_value`'s select-detent amount is 10^edit_pos, and `edit_pos` starts on `Binding::default_edit_pos`
+		// `show_decimal`'s select-detent amount is 10^edit_pos, and `edit_pos` starts on `Binding::default_edit_pos`
 		// (2, `Decimal::getDefaultEditPos` (`origin/main:src/deluge/gui/menu_item/decimal.h`)): one detent is 1.00.
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
 		r.turn(1, 120);
@@ -3132,7 +3135,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 		//
 		// Two other, unrelated reasons an OLED blit can legitimately happen here, both excluded by
 		// construction rather than by luck:
-		//   * `decimal_value` (`lpf_freq` is a Decimal leaf) owns its own edit-cursor blink
+		//   * `show_decimal` (`lpf_freq` is a Decimal leaf) owns its own edit-cursor blink
 		//     (`kFlashTime` = 110 ms half-period, `ui/widgets/oled/values.cpp`), armed once from the tick
 		//     that first draws it and not again until that half-period elapses -- settled below,
 		//     before the measured window opens.

@@ -11,12 +11,15 @@
 
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/values.h"
 
 #include "gui/l10n/strings.h" // the only `gui/` the scenes layer may reach (see CMakeLists.txt)
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
@@ -45,12 +48,38 @@ constexpr bind::Target device_output_row(std::string_view pattern) {
 	        .group = project::SettingGroupId::DEVICE};
 }
 
-/// @brief The words a toggle's own page lists for its two states, off then on (`MenuView::render_leaf_toggle`):
+/// @brief The words a toggle's own page lists for its two states, off then on (`present_toggle`):
 ///        main's `Toggle::getNameFor`, DISABLED and ENABLED.
 ///
 /// The menu dump spells every toggle with them, and a toggle drawn as a custom checkbox row names them as its values.
 inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR_DISABLED),
                                             sid(deluge::l10n::String::STRING_FOR_ENABLED)};
+
+/// @brief A bespoke item's own option list on its page, as an `Enum` leaf's: the select turn moves @p index (five a
+///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
+///        press. Claims the turn and the select whether or not there are options.
+/// @return `changed` when @p index moved; `entered` on a press over a non-empty list.
+inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
+                                                       std::span<const std::string_view> names,
+                                                       deluge::ui::widgets::core::ListState& state,
+                                                       deluge::ui::widgets::core::ScrollText& scroll) {
+	const auto n = static_cast<int32_t>(names.size());
+	f.claim_turn();
+	int32_t next = index;
+	if (n > 0) {
+		next = deluge::ui::widgets::oled::step_enum(
+		    index, deluge::ui::widgets::oled::select_offset(f.turn(), f.shift()), n, /*wrap=*/false);
+	}
+	const bool changed = next != index;
+	index = next;
+	if (changed) {
+		f.gate().request_repaint();
+	}
+	deluge::ui::widgets::core::Response resp =
+	    deluge::ui::widgets::oled::show_enum(f, deluge::ui::widgets::oled::menu_rect(f), index, names, state, scroll);
+	resp.changed = changed;
+	return resp;
+}
 
 /// @brief @p n with a title that differs from its name.
 ///
@@ -99,8 +128,8 @@ constexpr Node with_range(Node n, IntRange r) {
 
 /// @brief @p n with an explicit `Binding::style` -- the unit suffix, or "OFF" in place of 0.
 ///
-/// `int_value`/`decimal_value` take a `ValueStyle` (`ui/widgets/oled/values.h`) and
-/// `MenuView::render_leaf_int` hands it `node.bind.style`, but no builder has an argument for one.
+/// `show_int`/`show_decimal` take a `ValueStyle` (`ui/widgets/oled/values.h`) and
+/// `present_int` hands it `node.bind.style`, but no builder has an argument for one.
 /// The port of legacy's presentation *subclasses* of `Integer`: `IntegerWithOff` draws 0 as "OFF"
 /// (`IntegerWithOff::drawPixelsForOled` in `origin/main:src/deluge/gui/menu_item/integer.cpp`), which is `off_at_zero`.
 ///

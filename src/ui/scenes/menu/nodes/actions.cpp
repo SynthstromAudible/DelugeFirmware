@@ -68,7 +68,8 @@ void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& st
 // ---------------------------------------------------------------------------------------------
 // `ActionItem` -- the four pure verbs
 
-void ActionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::widgets::core::Response ActionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                     const MenuContext& /*ctx*/, MenuState& state) const {
 	// **Never reached on the shipped path, and that is the fidelity result, not an oversight.** `after_render` runs
 	// `enter_child` -> `enter_leaf` -> `on_focus` and then the action drain's `ascend()` within the *same* call, so the
 	// item is focused for zero renders -- which is exactly legacy, where `shouldEnterSubmenu() == false` means
@@ -80,6 +81,7 @@ void ActionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuConte
 	// or a `SceneId::arg` deep link -- lands on it at depth 0, where `ascend()` is a no-op, and then
 	// this is the whole screen. The item's own title, exactly what `PendingCustom::render` draws.
 	draw_title_for(f, state);
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result ActionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -123,19 +125,18 @@ std::array<std::string_view, 3> PerformEditorItem::option_names() {
 	};
 }
 
-void PerformEditorItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                               MenuState& state) const {
+deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                            const MenuContext& /*ctx*/, MenuState& state) const {
 	draw_title_for(f, state);
 
 	const std::array<std::string_view, 3> names = option_names();
 
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = deluge::ui::widgets::oled::enum_value(f, deluge::ui::widgets::oled::menu_rect(f), index,
-	                                                               names, state.list[d], state.scroll[d]);
+	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
 
 	if (!state.tick.render_resp.entered) {
-		return;
+		return state.tick.render_resp;
 	}
 
 	// `EditingMode::selectButtonPress`
@@ -149,7 +150,7 @@ void PerformEditorItem::render(deluge::ui::widgets::oled::OledFrame& f, const Me
 		// `DISABLED` is main's `return nullptr`, i.e. go up a level. `render_resp.entered` is left set, and
 		// `MenuScene::after_render`'s leaf arm ascends. No request is filed: legacy does not touch
 		// `performanceView` on this arm either.
-		return;
+		return state.tick.render_resp;
 	}
 
 	// The request carries the mode; the dispatcher writes the performance view's two bools from it
@@ -160,12 +161,13 @@ void PerformEditorItem::render(deluge::ui::widgets::oled::OledFrame& f, const Me
 	// The other two modes are main's `return NO_NAVIGATION`. Clearing `entered` is how a `CustomItem` says "I consumed
 	// this press" (`actions.h`); leaving it set would ascend out of a page legacy stays on.
 	state.tick.render_resp.entered = false;
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result PerformEditorItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
                                                     const deluge::ui::shell::UiContext& /*ui_ctx*/,
                                                     const MenuContext& /*ctx*/, MenuState& /*state*/) const {
-	// `enum_value` claims the turn and the select during the render, as every other list page here
+	// `option_list` claims the turn and `show_enum` the select during the draw, as every other list page here
 	// does. Nothing left to consume.
 	return {};
 }

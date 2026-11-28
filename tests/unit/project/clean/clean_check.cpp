@@ -1,6 +1,7 @@
 #include "clean/clean_check.h"
 
 #include "controls_test_plugins.h"
+#include "instruments/classic/deluge_synth.h"
 #include "project/clean_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
@@ -73,6 +74,32 @@ std::expected<std::vector<std::string>, std::string> clamped_in(const sch::LoadR
 	return clamped;
 }
 
+/// @p slot with its sound's recall cleared: the settings it keeps for its other synth modes, which a load reads from an
+/// old file but no save writes (the firmware's own save writes each mode's settings only), so no format holds them.
+void forget_recall(std::optional<InstrumentSlot>& slot) {
+	if (!slot) {
+		return;
+	}
+	if (const auto* sound = slot->state.as<instruments::classic::DelugeSynth>()) {
+		instruments::classic::SoundState kept = *sound;
+		kept.recall = {};
+		slot->state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(std::move(kept));
+	}
+}
+
+/// @p document with every sound's recall cleared (forget_recall): what a document holds that a format can. Songs and
+/// presets alike; that a load keeps the recall the engine keeps is model-decode-diff's to check.
+template <typename R>
+R held_by_a_format(R document) {
+	for (auto& [id, output] : document.outputs) {
+		forget_recall(output.instrument);
+	}
+	for (auto& [id, drum] : document.drums) {
+		forget_recall(drum.instrument);
+	}
+	return document;
+}
+
 /// That @p before and @p after hold the same record but at @p clamped, and that @p after's clean save is stable.
 template <typename R, typename Encode, typename Decode>
 std::expected<void, std::string> survives(const R& before, const R& after, const std::vector<std::string>& clamped,
@@ -86,7 +113,7 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 			return std::unexpected("changed at " + path + ", which the load did not clamp");
 		}
 	}
-	if (clamped.empty() && !(after == before)) {
+	if (clamped.empty() && !(held_by_a_format(after) == held_by_a_format(before))) {
 		return std::unexpected("its model changed through the clean format");
 	}
 	const std::string text = serialization::write_json(rewrote);
@@ -152,6 +179,35 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 		++summary.presets;
 	}
 	return summary;
+}
+
+std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json) {
+	auto parsed = is_json ? serialization::parseJson(text) : serialization::parseXml(text);
+	if (!parsed) {
+		return std::unexpected("does not parse");
+	}
+	// A preset read alone is read into a song of the default tick magnitude.
+	constexpr int32_t kMagnitude = 1;
+	auto legacy = decode_preset(*parsed, plugins(), kMagnitude);
+	if (!legacy) {
+		return std::unexpected("has no preset");
+	}
+	const auto encode = [](const PresetDocument& preset) {
+		return encode_preset_clean(preset, kMagnitude, kFirmware, plugins());
+	};
+	const auto decode = [](const Value& root) { return decode_preset_clean(root, plugins()); };
+	auto back = decode(*serialization::parseJson(serialization::write_json(encode(*legacy))));
+	if (!back) {
+		return std::unexpected("its clean save does not load, at " + back.error().path);
+	}
+	auto clamped = clamped_in(back->report);
+	if (!clamped) {
+		return std::unexpected(clamped.error());
+	}
+	if (auto kept = survives(*legacy, back->value, *clamped, encode, decode); !kept) {
+		return std::unexpected(kept.error());
+	}
+	return CleanSummary{.clamped = std::move(*clamped), .presets = 1};
 }
 
 } // namespace deluge::project

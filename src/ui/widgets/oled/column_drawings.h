@@ -7,6 +7,10 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
+#include <cstddef>
+#include <span>
+#include <string_view>
+
 #include <cstdint>
 
 namespace deluge::ui::widgets::oled {
@@ -107,5 +111,24 @@ void envelope_graph(OledFrame& f, const EnvelopeGraph& envelope, int32_t selecte
 /// @param treble_freq Treble frequency, 0..1 (value clamped to 0..32, / 32).
 /// @param selected    The focused handle, 0..3 in that order.
 void eq_graph(OledFrame& f, float bass, float treble, float bass_freq, float treble_freq, int32_t selected);
+
+/// @brief The most options `option_list_column` lists.
+inline constexpr size_t kMaxOptionListNames = 64;
+
+/// @brief `ctx` type for `option_list_column`: every option's name, finished, and the current one.
+struct OptionListColumn {
+	std::span<const std::string_view> names;
+	int32_t value = 0;
+};
+
+/// @brief `Column::render` for a column drawn as its whole option list: `drawHorizontalLine(kScreenTitleSeparatorY,
+///        ...)` and `Selection::drawPixelsForOled` across the panel (`FilterRouting::renderInHorizontalMenu` in
+///        `origin/main:src/deluge/gui/menu_item/filter_route.h`, `Type::renderInHorizontalMenu`
+///        (`origin/main:src/deluge/gui/menu_item/mod_fx/type.h`)): the current option in the middle row where the
+///        list allows. Draws through a frame granted no input.
+/// @param slot_frame The column's value region; the drawing covers the panel below the title.
+/// @param focused    Unused.
+/// @param ctx        Must point at an `OptionListColumn`.
+void option_list_column(OledFrame& slot_frame, bool focused, void* ctx);
 
 } // namespace deluge::ui::widgets::oled

@@ -679,7 +679,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		// **Why this script pins a popup rather than a menu edit.** Legacy edits
 		// a menu value with the *select* encoder; the gold knobs never touch a menu at all --
 		// `SoundEditor::modEncoderAction` falls through to `View::modEncoderAction`
-		// (`View::modEncoderAction`), which edits the mod-controllable's param instead. `int_value`
+		// (`View::modEncoderAction`), which edits the mod-controllable's param instead. `show_int`
 		// claims only the select turn (`ui/widgets/oled/values.cpp`'s `select_delta`), so the two
 		// `GoldUpper` turns below are unclaimed by `MenuScene` and reach `services::ModKnobs`
 		// through the routing chain `View::modEncoderAction` names.
@@ -722,14 +722,14 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		    uitest::expect_script_goldens(self, "menu_gold_turn", ui::scenes::scene_registry(), svc.slots(), opts);
 		expect(result.snapshots).to_equal(uint32_t{3});
 
-		// **`nodes::saturation` itself never moves.** `int_value` claims only the select turn now,
+		// **`nodes::saturation` itself never moves.** `show_int` claims only the select turn now,
 		// so the `+1`/`+2` `GoldUpper` steps below are entirely unclaimed by `MenuScene` -- and
 		// `int_item()` never gave this node a `bind.param` for `ModKnobs` to write through even if
 		// they did reach it (it has its own `get`/`set` pair instead, in `nodes/sound_fx.h`). So the
 		// node this script opens is not, and cannot be, the thing a gold turn here moves.
 		expect(bindings::read(nodes::saturation, ctx)).to_equal(before);
 
-		// **`ModKnobs` DOES see the turn now, and shows it.** With `int_value` claiming only the
+		// **`ModKnobs` DOES see the turn now, and shows it.** With `show_int` claiming only the
 		// turn, the two `GoldUpper` steps reach `services::ModKnobs::turn_knob`, the counterpart of main's
 		// `View::modEncoderAction` (`origin/main:src/deluge/gui/views/view.cpp`) -- the `+1` at 100 ms is swallowed
 		// exactly as before, and the `+2` at 150 ms edits whatever real
@@ -767,7 +767,7 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		// reaches the real `ModKnobs` and moves a real mod-controllable param, exactly as it does
 		// everywhere else in the firmware -- and pushes the same popup it would over any other view,
 		// because this particular node has nothing to suppress it with. That is a claim no
-		// `Services{}` golden can make, and it is the one that will break first if `int_value` ever
+		// `Services{}` golden can make, and it is the one that will break first if `show_int` ever
 		// starts claiming the gold knobs again.
 	});
 

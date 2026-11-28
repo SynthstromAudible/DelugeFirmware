@@ -17,6 +17,8 @@
 
 #include "project/structure_codec.h"
 
+#include "project/note_codec.h"
+
 #include "plugin/types/setting.h"
 #include "project/arp_codec.h"
 #include "project/audio_input.h"
@@ -190,7 +192,8 @@ Value encode(const DocNoteRow& row, bool in_kit) {
 	return map;
 }
 
-std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, int32_t& min_y) {
+std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, int32_t& min_y,
+                                      const DecodeContext& context) {
 	if (!rowElement.isMap()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
@@ -214,6 +217,7 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 	}
 	row.y = static_cast<int16_t>(std::max<int32_t>(row.y, static_cast<int16_t>(min_y)));
 	min_y = row.y + 1;
+	row.notes = decode_notes(rowElement, context.firmware);
 	return {};
 }
 
@@ -283,8 +287,12 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocAudioClip& cl
 
 DocOutput new_output(std::string_view element) {
 	DocOutput output;
+	// The mod knobs a new output's gold knobs start on: the second set (1), but a MIDI output's first (0). A file
+	// without `activeModFunction` (every preset) leaves it here.
+	output.mod_knob_mode = 1;
 	if (is_midi_element(element)) {
 		output.output_mpe_y = kMidiOutputMpeYDefault;
+		output.mod_knob_mode = 0;
 	}
 	return output;
 }

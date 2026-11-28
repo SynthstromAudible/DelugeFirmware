@@ -16,7 +16,13 @@ these differences.
 
 - **A view may return `widgets::core::Response`** (or a struct of them): drawing is hit-testing, and on the grid pads
   are input. The same struct and the same frame input give the same pixels and the same `Response`. An OLED view
-  returns `void`.
+  that takes no input returns `void`.
+- **Input, split by what it changes (both view libraries).** Input that changes only UI state (a list's cursor, the
+  focused column, a select press, held select, pads) is claimed by the view through the widgets it calls and returned
+  as their `widgets::core::Response` (or a struct of them); the view never acts on one, and the scene alone decides
+  what it means. Input that changes a model value (a turn that edits a parameter) is read and claimed by the scene's
+  `render_*` and applied to the staged value before the present call, in the same frame; the present step formats the
+  new value and the view only draws it. A view takes no other input.
 - **Retained widget state** (a keyboard's held keys, `WaveformState`, a tick-flash latch, a zoom's slide) is a reference parameter
   after the struct, so a trailing reference marks exactly the state a view may update.
 - **Includes:** only `ui/views/grid/`, `ui/widgets/grid/`, `ui/widgets/core/`, `ui/gfx/grid/` and the standard library

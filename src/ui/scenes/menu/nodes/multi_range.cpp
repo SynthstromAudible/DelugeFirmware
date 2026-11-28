@@ -213,7 +213,8 @@ void MultiRangeItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	state.walk.range_choice = static_cast<int16_t>(cursor);
 }
 
-void MultiRangeItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response MultiRangeItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                         const MenuContext& ctx, MenuState& state) const {
 	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch title_scratch;
 	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, title_scratch)
@@ -330,6 +331,7 @@ void MultiRangeItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuC
 	if (count == 0 && f.select_pressed()) {
 		state.tick.render_resp.entered = true; // nothing to pick: the press ascends
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims MultiRangeItem::owned_input(const MenuContext& /*ctx*/,

@@ -101,7 +101,8 @@ namespace deluge::ui::scenes::menu::nodes {
 /// (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp` `PatchCables::selectButtonPress`).
 class PatchCablesItem final : public CustomItem {
 public:
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;
@@ -143,7 +144,8 @@ public:
 	};
 	explicit constexpr SourceSelectionItem(Which which) : which_{which} {}
 
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;
@@ -197,7 +199,8 @@ public:
 	constexpr PatchCableStrengthItem(Which which, uint8_t param = 0, PatchSource source = PatchSource::NOT_AVAILABLE)
 	    : which_{which}, param_{param}, source_{source} {}
 
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return deluge::ui::widgets::core::InputClaims{.turn = true, .horizontal = true, .select = true};

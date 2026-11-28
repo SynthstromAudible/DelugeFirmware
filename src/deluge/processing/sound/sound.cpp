@@ -66,6 +66,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
+#include "model/project_bridge/slot_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -2410,8 +2411,8 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		return Error::FILE_CORRUPTED;
 	}
 	deluge::instruments::classic::SoundState decoded = *state_;
-	if (const auto read = deluge::instruments::classic::decode(
-	        *element, decoded, {.input_tick_magnitude = modelStack->song->getInputTickMagnitude()});
+	if (const auto read = deluge::bridge::readSoundElement(*element, decoded, modelStack->song->getInputTickMagnitude(),
+	                                                       song_firmware_version);
 	    !read) {
 		// A form only released firmware wrote (a DX7 on an oscillator) is the upgrader's to convert
 		return read.error() == deluge::plugin::StateError::LEGACY_FORM ? Error::FILE_UNSUPPORTED
@@ -2436,12 +2437,6 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		}
 	}
 
-	// Old FM patches can have a filter mode saved in them even though it wouldn't have rendered at the time
-	if (deluge::instruments::classic::synth_mode(decoded) == SynthMode::FM
-	    && song_firmware_version < FirmwareVersion::community({1, 2, 0})) {
-		deluge::instruments::classic::sound_effects(decoded).filter.hpf_mode = FilterMode::OFF;
-		deluge::instruments::classic::sound_effects(decoded).filter.lpf_mode = FilterMode::OFF;
-	}
 	if (Error error = applyState(decoded); error != Error::NONE) {
 		return error;
 	}

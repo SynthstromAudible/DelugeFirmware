@@ -47,6 +47,18 @@
 
 namespace deluge::bridge {
 
+std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::serialization::Value& element,
+                                                                 deluge::instruments::classic::SoundState& state,
+                                                                 int32_t tick_magnitude,
+                                                                 const FirmwareVersion& firmware) {
+	if (auto read = deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
+	    !read) {
+		return read;
+	}
+	deluge::instruments::classic::settle_as_written(state, deluge::serialization::firmware_of(element, firmware));
+	return {};
+}
+
 void adoptSoundState(::Sound& sound, std::optional<deluge::project::InstrumentSlot>& slot, const ::Song& song) {
 	if (slot && slot->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr
 	    && slot->state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state()) {

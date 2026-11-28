@@ -638,7 +638,7 @@ describe dx_pages("the DX7 menu pages", ${
 			menu::MenuState st{};
 			st.path[0] = &page;
 			deluge::ui::test::GridRig rig;
-			menu::render_overlay(rig.frame, ctx, st, nullptr);
+			deluge::ui::views::grid::pads(rig.frame, menu::present_overlay(ctx, st, nullptr, rig.frame.held_pads()));
 			std::array<std::array<RGB, 18>, 8> out{};
 			for (uint8_t y = 0; y < 8; y++) {
 				for (uint8_t x = 0; x < 16; x++) {

@@ -18,6 +18,7 @@
 #include "instruments/classic/naming.h"
 
 #include "instruments/classic/cables.h"
+#include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 
 #include <algorithm>
@@ -84,6 +85,11 @@ std::optional<plugin::ParamId> id_of(const plugin::ParamRef& ref) {
 
 } // namespace
 
-const plugin::ParamNaming kNaming{plugin::kDelugeInstrument, &id_of, &ref_of, &mod_knob_target};
+// A new sound's knobs are its device pages: a file's knob that names no param leaves its slot there.
+const plugin::ParamNaming kNaming{.plugin = plugin::kDelugeInstrument,
+                                  .id_of = &id_of,
+                                  .ref_of = &ref_of,
+                                  .mod_knob_target = &mod_knob_target,
+                                  .knob_pages = kDevicePages};
 
 } // namespace deluge::instruments::classic

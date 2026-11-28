@@ -1,5 +1,5 @@
 {
- "revision": 1,
+ "revision": 2,
  "records": [
   {
    "name": "transport",
@@ -1319,6 +1319,76 @@
    ]
   },
   {
+   "name": "note",
+   "open": false,
+   "fields": [
+    {
+     "key": "pos",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 1610612736
+    },
+    {
+     "key": "length",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 1,
+     "max": 1610612736
+    },
+    {
+     "key": "velocity",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 1,
+     "max": 127
+    },
+    {
+     "key": "lift",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 1,
+     "max": 127
+    },
+    {
+     "key": "probability",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 20
+    },
+    {
+     "key": "followsPrevious",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "iteranceDivisor",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 8
+    },
+    {
+     "key": "iteranceSteps",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 255
+    },
+    {
+     "key": "fill",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "off",
+      "notFill",
+      "fill"
+     ]
+    }
+   ]
+  },
+  {
    "name": "noteRow",
    "open": true,
    "fields": [
@@ -1368,6 +1438,14 @@
      "key": "muted",
      "kind": "scalar",
      "form": "bool"
+    },
+    {
+     "key": "notes",
+     "kind": "list",
+     "element": {
+      "kind": "record",
+      "record": "note"
+     }
     }
    ]
   },

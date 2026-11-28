@@ -33,7 +33,7 @@
 /// **`PerformEditorItem` -- the one that is a value *and* a verb.** `EditingMode` is a `Selection` with three options
 /// (`EditingMode::getOptions` in `origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) whose
 /// `selectButtonPress` acts on the *chosen* one, so it is a page the user enters, turns, and presses. It draws with
-/// `enum_value`, the same widget `Kind::Enum` uses, and files the request from its own render when the select lands.
+/// `show_enum`, the same widget `Kind::Enum` uses, and files the request from its own render when the select lands.
 ///
 /// @note **The DISABLED arm is legacy's `return nullptr`, and is ported as such.**
 ///       `EditingMode::selectButtonPress` returns `nullptr` on `DISABLED` -- "go up a level"
@@ -42,7 +42,7 @@
 ///       on `DISABLED` it leaves `MenuTick::render_resp.entered` set, so `after_render`'s leaf arm
 ///       ascends; on `VALUE`/`PARAM` it files the request and *clears* `entered`, so nothing
 ///       navigates. Clearing it is the only way a `CustomItem` can say "I consumed this press",
-///       because `enum_value` sets the flag before the item sees it.
+///       because `show_enum` sets the flag before the item sees it.
 ///
 /// ## Divergences, named rather than absorbed
 ///
@@ -88,7 +88,8 @@ public:
 	///               `SceneId::arg` in disguise, and `menu/action.h` is inside this layer.
 	explicit ActionItem(MenuAction action) : action_{action} {}
 
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -130,7 +131,8 @@ public:
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	void on_reread(const MenuContext& ctx, MenuState& state) const override;
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;

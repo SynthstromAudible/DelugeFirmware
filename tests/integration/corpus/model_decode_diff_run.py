@@ -10,7 +10,8 @@ Gate model-decode-diff:
     decode reads a saved song's model records exactly as the engine loader does: every synthetic song (and every corpus
     song when there is a corpus) is loaded, saved, and the saved bytes both loaded by the engine and decoded by the
     model alone; the song-level records, the arrangement, the MIDI mapping table and every clip, audio clip, output and
-    drum record must be equal
+    drum record must be equal; and every preset in the SYNTHS and KITS folders beside the corpus, loaded into a fresh
+    song as the app loads one, must hold the records, slots and bindings the model decodes from it
 """
 
 import argparse
@@ -31,20 +32,35 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
 
-    songs = [(song, True) for song in driver.find_songs(SYNTHETIC)]
+    # Each case: the file, its driver arguments, and whether it must load.
+    cases = [(song, [song], True) for song in driver.find_songs(SYNTHETIC)]
     if os.path.isdir(args.corpus):
-        songs += [(song, False) for song in driver.find_songs(args.corpus)]
+        cases += [(song, [song], False) for song in driver.find_songs(args.corpus)]
+        beside = os.path.dirname(os.path.normpath(args.corpus))
+        for folder, kind in (("SYNTHS", "SYNTH"), ("KITS", "KIT")):
+            presets = os.path.join(beside, folder)
+            if os.path.isdir(presets):
+                # In a song of the default tick magnitude, and of another: a new sound's defaults follow it.
+                for preset in driver.find_songs(presets):
+                    cases.append((preset, ["--preset", preset, kind, "1"], False))
+                    cases.append(
+                        (
+                            f"{preset} (tick magnitude 2)",
+                            ["--preset", preset, kind, "2"],
+                            False,
+                        )
+                    )
 
     ok = fail = 0
     results = driver.run_all(
         args.binary,
         "model_decode_diff",
-        [[song] for song, _ in songs],
+        [arguments for _, arguments, _ in cases],
         args.timeout,
         args.wrapper,
         args.jobs,
     )
-    for (song, required), r in zip(songs, results):
+    for (song, _, required), r in zip(cases, results):
         if r.returncode == 0:
             print(f"OK      {song}")
             ok += 1

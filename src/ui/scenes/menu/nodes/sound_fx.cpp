@@ -310,14 +310,16 @@ constexpr const Node* kRoots[] = {&sound_fx};
 
 const std::span<const Node* const> kSoundFxChildren{kRoots};
 
-void eq_page_draw(ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, int32_t focused) {
+deluge::ui::views::oled::MenuPage eq_page(const MenuContext& ctx, int32_t focused) {
 	// `EqMenu::ensureCorrectItemsOrderAndGetValues` (`origin/main:src/deluge/gui/menu_item/eq/eq_menu.h`): treble
 	// frequency counts up to 32 only.
-	ui::widgets::oled::eq_graph(
-	    panel, static_cast<float>(bindings::read(eq_bass, ctx)) / 50.f,
-	    static_cast<float>(bindings::read(eq_treble, ctx)) / 50.f,
-	    static_cast<float>(bindings::read(eq_bass_freq, ctx)) / 50.f,
-	    static_cast<float>(std::clamp<int32_t>(bindings::read(eq_treble_freq, ctx), 0, 32)) / 32.f, focused);
+	return {.kind = deluge::ui::views::oled::MenuPage::Kind::Eq,
+	        .eq = {.bass = static_cast<float>(bindings::read(eq_bass, ctx)) / 50.f,
+	               .treble = static_cast<float>(bindings::read(eq_treble, ctx)) / 50.f,
+	               .bass_freq = static_cast<float>(bindings::read(eq_bass_freq, ctx)) / 50.f,
+	               .treble_freq =
+	                   static_cast<float>(std::clamp<int32_t>(bindings::read(eq_treble_freq, ctx), 0, 32)) / 32.f},
+	        .focused = focused};
 }
 
 } // namespace deluge::ui::scenes::menu::nodes

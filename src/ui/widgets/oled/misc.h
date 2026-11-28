@@ -77,7 +77,7 @@ void output_name(OledFrame& f, gfx::oled::Rect rect, const OutputNameData& data)
 ///
 /// @note A full-panel renderer with canvas-absolute constants: legacy laid it out against
 ///       `main` with no `OLED_MAIN_TOPMOST_PIXEL` term anywhere, so the constants are converted
-///       here by subtracting the frame's origin -- the same convention `decimal_value` uses for
+///       here by subtracting the frame's origin -- the same convention `show_decimal` uses for
 ///       its rows 20 and 41. @p rect positions the block; `f.bounds()` reproduces legacy exactly
 ///       on either panel.
 /// @param f the OLED frame to draw into

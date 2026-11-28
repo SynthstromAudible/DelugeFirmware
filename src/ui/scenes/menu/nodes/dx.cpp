@@ -270,8 +270,10 @@ void DxBrowseItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	    deluge::ui::shell::SceneId{browser::kBrowserSceneKind, static_cast<uint16_t>(browser::BrowserId::DxSyx)};
 }
 
-void DxBrowseItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::widgets::core::Response DxBrowseItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                       const MenuContext& /*ctx*/, MenuState& state) const {
 	draw_title_for(f, state); // never on screen: the item is left the tick it is entered
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result DxBrowseItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -300,12 +302,13 @@ void DxCartridgeItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	load_program(ctx, 0);
 }
 
-void DxCartridgeItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response DxCartridgeItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 	const std::optional<bind::DxCartridgeNames> bank =
 	    ctx.ports.sound != nullptr ? ctx.ports.sound->dx_cartridge() : std::optional<bind::DxCartridgeNames>{};
 	if (!bank || bank->count <= 0) {
-		return; // `drawPixelsForOled` draws nothing with no bank
+		return state.tick.render_resp; // `drawPixelsForOled` draws nothing with no bank
 	}
 	deluge::ui::widgets::core::ListState& list = state.list[depth_of(state)];
 	// `selectEncoderAction`: the cursor clamps to the bank, and only a move loads the program.
@@ -328,6 +331,7 @@ void DxCartridgeItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 		// `selectButtonPress`: `soundEditor.exitCompletely()`.
 		state.walk.exit_completely = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims DxCartridgeItem::owned_input(const MenuContext& /*ctx*/,
@@ -368,8 +372,8 @@ void DxEngineSelectItem::on_reread(const MenuContext& ctx, MenuState& state) con
 	state.list[depth_of(state)].cursor = static_cast<int16_t>(patch ? patch->engine_mode : 0);
 }
 
-void DxEngineSelectItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                MenuState& state) const {
+deluge::ui::widgets::core::Response DxEngineSelectItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                             const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 	deluge::ui::widgets::core::ListState& list = state.list[depth_of(state)];
 	// `selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/dx/engine_select.cpp`): a turn that would leave the
@@ -387,6 +391,7 @@ void DxEngineSelectItem::render(deluge::ui::widgets::oled::OledFrame& f, const M
 		}
 	}
 	(void)draw_list(f, state, kEngineModes); // SELECT ascends: `selectButtonPress` answers nothing
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims DxEngineSelectItem::owned_input(const MenuContext& /*ctx*/,
@@ -407,8 +412,8 @@ void DxGlobalParamsItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) 
 	focus_list(state, state.dx.global_cursor);
 }
 
-void DxGlobalParamsItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                                MenuState& state) const {
+deluge::ui::widgets::core::Response DxGlobalParamsItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                             const MenuContext& /*ctx*/, MenuState& state) const {
 	draw_title_for(f, state);
 	std::array<std::string_view, dx::kGlobalRows> names{};
 	for (int32_t row = 0; row < dx::kGlobalRows; row++) {
@@ -427,6 +432,7 @@ void DxGlobalParamsItem::render(deluge::ui::widgets::oled::OledFrame& f, const M
 			state.dx.op = static_cast<int8_t>(6 + param);
 		}
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims DxGlobalParamsItem::owned_input(const MenuContext& /*ctx*/,
@@ -451,8 +457,8 @@ void DxOperatorParamsItem::on_focus(const MenuContext& /*ctx*/, MenuState& state
 	focus_list(state, state.dx.operator_cursor);
 }
 
-void DxOperatorParamsItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                                  MenuState& state) const {
+deluge::ui::widgets::core::Response DxOperatorParamsItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                               const MenuContext& /*ctx*/, MenuState& state) const {
 	// `FormattedTitle::format(N)`: "DX7 operator *" with its asterisk replaced by the operator's number.
 	const std::string_view format = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_DX_OPERATOR_PARAMS));
 	std::array<char, 32> title{};
@@ -474,6 +480,7 @@ void DxOperatorParamsItem::render(deluge::ui::widgets::oled::OledFrame& f, const
 		// `DxOperatorParams::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/dx/operator_params.cpp`)
 		state.dx.param = dx::operator_row_param(state.dx.op, cursor);
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims DxOperatorParamsItem::owned_input(const MenuContext& /*ctx*/,
@@ -494,7 +501,8 @@ const Node* dx_operator_params_chain(const MenuContext& /*ctx*/, const MenuState
 // ---------------------------------------------------------------------------------------------
 // `DxParam` (`origin/main:src/deluge/gui/menu_item/dx/param.cpp`)
 
-void DxParamItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+                                                      MenuState& state) const {
 	std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx);
 	int16_t& param = state.dx.param;
 	f.claim_turn();
@@ -545,6 +553,7 @@ void DxParamItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuCont
 		deluge::ui::widgets::oled::OledFrame panel = deluge::ui::widgets::oled::panel_frame(f);
 		draw_param(panel, f.origin.y, *patch, state.dx.param);
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::widgets::core::InputClaims DxParamItem::owned_input(const MenuContext& /*ctx*/,

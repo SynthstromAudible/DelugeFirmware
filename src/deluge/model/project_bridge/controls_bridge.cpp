@@ -21,13 +21,16 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
+#include "instruments/classic/state_rules.h"
 #include "io/debug/log.h"
 #include "model/drum/drum.h"
 #include "model/edits/set_controls.h"
+#include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
@@ -369,10 +372,13 @@ void recordOutputControls(::Output& output, ::Song& song) {
 
 namespace {
 
-/// A sound element's instrument, read onto a new synth's state as a load reads it.
-deluge::plugin::StateHandle decodeInstrument(const deluge::serialization::Value& element, int32_t tick_magnitude) {
-	deluge::instruments::classic::SoundState state = deluge::instruments::classic::SoundState{};
-	(void)deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
+/// A sound element's instrument, read onto a new synth's state as a load reads it: a new sound's state follows the song
+/// of @p tick_magnitude (its delay and sidechain sync), and a file that leaves those out keeps them.
+deluge::plugin::StateHandle decodeInstrument(const deluge::serialization::Value& element, int32_t tick_magnitude,
+                                             const FirmwareVersion& firmware) {
+	deluge::instruments::classic::SoundState state = deluge::instruments::classic::with_song_defaults(
+	    deluge::instruments::classic::SoundState{}, deluge::model::songDefaults(tick_magnitude));
+	(void)readSoundElement(element, state, tick_magnitude, firmware);
 	return deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(std::move(state));
 }
 

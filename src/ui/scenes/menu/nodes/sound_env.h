@@ -104,12 +104,12 @@ constexpr Node envelope_segment(uint16_t name, uint16_t title, deluge::plugin::P
 	inline constexpr const Node* kEnv##n##Children[] = {&env##n##_attack,  &env##n##_decay, &env##n##_sustain,         \
 	                                                    &env##n##_release, &env##n##_mode,  &env##n##_curve,           \
 	                                                    &env##n##_follow};                                             \
-	void env##n##_page_draw(deluge::ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, int32_t focused);     \
-	inline constexpr Node env##n = with_page_draw(                                                                     \
+	deluge::ui::views::oled::MenuPage env##n##_page(const MenuContext& ctx, int32_t focused);                          \
+	inline constexpr Node env##n = with_page_present(                                                                  \
 	    with_fixed_columns(with_title_arg(                                                                             \
 	        submenu(sid(deluge::l10n::String::STRING_FOR_ENVELOPE_MENU_TITLE), kEnv##n##Children, Layout::Horizontal), \
 	        (n))),                                                                                                     \
-	    env##n##_page_draw, 4)
+	    env##n##_page, 4)
 
 DELUGE_ENVELOPE(1, 0);
 DELUGE_ENVELOPE(2, 1);

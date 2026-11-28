@@ -42,7 +42,7 @@ const Node* pad_subject(const MenuContext& ctx, const MenuState& st);
 
 /// @brief Turn @p node's visible children into a `Column` span carrying label, slots,
 ///        relevance and `is_submenu` -- the part of a horizontal page's presentation
-///        `handle()`'s button code needs as well as `render_horizontal`'s full render, factored
+///        `handle()`'s button code needs as well as `list_columns`' full listing, factored
 ///        so the two read one list rather than two copies of the same rule
 ///        (`kid.relevant == nullptr || kid.relevant(ctx_)`, `kid.kind == Kind::Submenu`).
 ///        `render`/`ctx` are left null; only the renderer fills those in, and only when

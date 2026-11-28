@@ -23,6 +23,7 @@
 #include "effects/codec.h"
 #include "effects/plugin.h"
 #include "effects/settings.h"
+#include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -63,8 +64,11 @@ FxChain chainFrom(deluge::effects::EffectStates states, ChainHome home, deluge::
 	return chain;
 }
 
+/// An owner element's effects, read onto a new owner's as a load reads them: they follow the song of @p tick_magnitude
+/// (the delay's and sidechain's sync), and a file that leaves those out keeps them.
 FxChain decodeChain(const deluge::serialization::Value& element, ChainHome home, int32_t tick_magnitude) {
-	deluge::effects::EffectStates states;
+	deluge::effects::EffectStates states = deluge::effects::with_song_defaults(
+	    deluge::effects::EffectStates{}, deluge::model::songDefaults(tick_magnitude));
 	deluge::effects::decode(element, states, {.input_tick_magnitude = tick_magnitude});
 	return chainFrom(std::move(states), home, deluge::effects::read_view(element));
 }

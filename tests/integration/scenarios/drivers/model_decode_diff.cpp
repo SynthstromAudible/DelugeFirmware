@@ -20,19 +20,32 @@
 // require D's records to equal the model records E's load left behind.
 //
 //   model_decode_diff <song.XML>
+//   model_decode_diff --preset <preset.XML> <SYNTH|KIT> [song tick magnitude, default 1]
+//
+// A preset is loaded into a fresh song of that tick magnitude as the app loads one and compared with the model's
+// decode of the same bytes; the defaults a new sound, chain and arp take follow the song's magnitude.
 //
 // Exit: 0 = equal; 1 = load error; 2 = usage/IO; 3 = a record differs (printed).
 
+#include "instruments/classic/deluge_synth.h"
 #include "memory/general_memory_allocator.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/fx/chain_params.h"
+#include "model/instrument/kit.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "project/arp_codec.h"
 #include "project/document.h"
+#include "project/preset_document.h"
 #include "scenarios/drivers/tree_load.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
+#include "storage/tree_document.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/printers/doc_note_printer.h"
 
 #include <algorithm>
 #include <array>
@@ -42,6 +55,8 @@
 #include <cstring>
 #include <map>
 #include <optional>
+#include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -276,7 +291,59 @@ int compare_loaded_controls(const deluge::project::Song& loaded, const SongDocum
 	return 0;
 }
 
-template <class Store, class Map>
+/// Every note row's notes, the engine's against the decoded document's, clip by clip and row by row: every instrument
+/// clip and row of the one must pair with the other's. The engine's are projected into its records first, as a save
+/// projects them. The engine reads notes through the model's decoder, so this guards the wiring of that read: which
+/// rows reach it, with which firmware.
+int compare_notes(Song& engineSong, const SongDocument& decoded) {
+	for (Clip* clip : AllClips::everywhere(&engineSong)) {
+		if (clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
+		for (int32_t i = 0; i < std::ssize(instrumentClip->noteRows); ++i) {
+			instrumentClip->noteRows[i].rebuildDocNotes();
+		}
+	}
+	const deluge::project::Song& engine = engineSong.project;
+	for (const auto& [id, clip] : decoded.clips) {
+		if (clip.note_rows.empty()) {
+			continue;
+		}
+		const auto engineClip = engine.clip_structure.by_id.find(id);
+		if (engineClip == engine.clip_structure.by_id.end()) {
+			std::fprintf(io.err, "DECODE DIFF: clip %u's note rows are not in the engine\n", id);
+			return 3;
+		}
+		const auto& engineRows = engineClip->second.note_rows;
+		if (engineRows.size() != clip.note_rows.size()) {
+			std::fprintf(io.err, "DECODE DIFF: clip %u: engine %zu note rows, decoded %zu\n", id, engineRows.size(),
+			             clip.note_rows.size());
+			return 3;
+		}
+		std::size_t row = 0;
+		for (auto engineRow = engineRows.begin(); const auto& decodedRow : clip.note_rows) {
+			const auto& e = (engineRow++)->notes;
+			const auto& d = decodedRow.notes;
+			if (e == d) {
+				++row;
+				continue;
+			}
+			const auto at = static_cast<std::size_t>(std::ranges::mismatch(e, d).in1 - e.begin());
+			std::ostringstream first;
+			first << "note " << at << ": engine ";
+			at < e.size() ? first << e[at] : first << "none";
+			first << ", decoded ";
+			at < d.size() ? first << d[at] : first << "none";
+			std::fprintf(io.err, "DECODE DIFF: clip %u row %zu (engine %zu notes, decoded %zu), %s\n", id, row,
+			             e.size(), d.size(), first.str().c_str());
+			return 3;
+		}
+	}
+	return 0;
+}
+
+template <typename Store, typename Map>
 int compare_store(const char* what, const Store& engine, const Map& decoded) {
 	for (const auto& [id, record] : engine) {
 		auto it = decoded.find(id);
@@ -312,9 +379,12 @@ int compare_store(const char* what, const Store& engine, const Map& decoded) {
 	return 0;
 }
 
-/// 0 when every synth track's and sound kit row's slot in @p project equals the one decoded from the file, else 3 after
-/// printing which and where.
-int compare_slots(const char* label, const deluge::project::Song& project, const SongDocument& d) {
+/// 0 when every synth track's and sound kit row's slot in the engine's records equals the one decoded from the file,
+/// else 3 after printing which and where. With @p withRecall, each sound's recall (the settings it keeps for its other
+/// synth modes, which no save writes) must be equal too: for records read from the same bytes as the decode.
+template <typename Outputs, typename Drums, typename Document>
+int compare_slots(const char* label, const Outputs& engineOutputs, const Drums& engineDrums, const Document& d,
+                  bool withRecall) {
 	// Compared by what each writes: the file's decode starts from a new sound, so a field no file holds (an FM sound's
 	// oscillator types) may differ from the loaded sound's without the slots saying anything different.
 	const auto encoded = [](const deluge::project::InstrumentSlot& slot) {
@@ -327,8 +397,17 @@ int compare_slots(const char* label, const deluge::project::Song& project, const
 		                      || (record->instrument->plugin == decoded.instrument->plugin
 		                          && record->instrument->tick_magnitude == decoded.instrument->tick_magnitude
 		                          && encoded(*record->instrument) == encoded(*decoded.instrument)));
-		if (same) {
+		const auto recall = [](const deluge::project::InstrumentSlot& slot) {
+			const auto* sound = slot.state.as<deluge::instruments::classic::DelugeSynth>();
+			return sound != nullptr ? std::optional{sound->recall} : std::nullopt;
+		};
+		if (same
+		    && (!withRecall || !decoded.instrument || recall(*record->instrument) == recall(*decoded.instrument))) {
 			return 0;
+		}
+		if (same) {
+			std::fprintf(io.err, "DECODE DIFF: %s slot of %s %u keeps another recall\n", label, what, id);
+			return 3;
 		}
 		std::string where = "a slot is missing";
 		if (record != nullptr && record->instrument && decoded.instrument) {
@@ -340,18 +419,22 @@ int compare_slots(const char* label, const deluge::project::Song& project, const
 		return 3;
 	};
 	for (const auto& [id, decoded] : d.outputs) {
-		auto it = project.output_structure.by_id.find(id);
-		if (int r = check("output", id, it == project.output_structure.by_id.end() ? nullptr : &it->second, decoded)) {
+		auto it = engineOutputs.find(id);
+		if (int r = check("output", id, it == engineOutputs.end() ? nullptr : &it->second, decoded)) {
 			return r;
 		}
 	}
 	for (const auto& [id, decoded] : d.drums) {
-		auto it = project.drum_structure.by_id.find(id);
-		if (int r = check("drum", id, it == project.drum_structure.by_id.end() ? nullptr : &it->second, decoded)) {
+		auto it = engineDrums.find(id);
+		if (int r = check("drum", id, it == engineDrums.end() ? nullptr : &it->second, decoded)) {
 			return r;
 		}
 	}
 	return 0;
+}
+
+int compare_slots(const char* label, const deluge::project::Song& project, const SongDocument& d, bool withRecall) {
+	return compare_slots(label, project.output_structure.by_id, project.drum_structure.by_id, d, withRecall);
 }
 
 /// Every synth track's arp @p file holds is the one @p project's record holds: what loading kept, or what a save and
@@ -412,10 +495,160 @@ int compare_synth_arps(const char* when, const deluge::project::Song& project, c
 	return 0;
 }
 
+template <class... Fs>
+struct Overloaded : Fs... {
+	using Fs::operator()...;
+};
+
+/// The engine's ids for a preset's output and drums, mapped to the ids its decode gave them: the engine mints its own
+/// when a preset joins a song, the decode mints from 1, and the two pair up by place.
+struct IdPairs {
+	std::map<uint32_t, uint32_t> outputs;
+	std::map<uint32_t, uint32_t> drums;
+};
+
+/// @p mapping with its ids the decode's, when its target is the preset's output or one of its drums; nullopt for a
+/// target of anything else in the song.
+std::optional<deluge::project::Mapping> as_decoded(deluge::project::Mapping mapping, const IdPairs& ids) {
+	using namespace deluge::project;
+	const auto swap = [](const std::map<uint32_t, uint32_t>& pairs, uint32_t& id) {
+		const auto it = pairs.find(id);
+		if (it == pairs.end()) {
+			return false;
+		}
+		id = it->second;
+		return true;
+	};
+	const bool own = std::visit(
+	    Overloaded{
+	        [&](OwnerParamTarget& target) {
+		        return (target.owner.kind == ControlsAddress::Kind::OUTPUT && swap(ids.outputs, target.owner.id))
+		               || (target.owner.kind == ControlsAddress::Kind::DRUM && swap(ids.drums, target.owner.id));
+	        },
+	        [](ClipMuteTarget& /*target*/) { return false; },
+	        [&](DrumMuteTarget& target) { return swap(ids.drums, target.drum_id); },
+	        [](SectionLaunchTarget& /*target*/) { return false; },
+	        [&](TrackInputTarget& target) { return swap(ids.outputs, target.output_id); },
+	        [&](LaneInputTarget& target) { return swap(ids.drums, target.drum_id); },
+	    },
+	    mapping.target);
+	return own ? std::optional{std::move(mapping)} : std::nullopt;
+}
+
+/// A preset file loaded into a fresh song as the app loads one (parsed, then added to the song), against the model's
+/// decode of the same bytes: the output's record and slot, each drum's, and the bindings aimed at them.
+int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
+	std::string bytes;
+	if (FILE* f = std::fopen(path, "rb")) {
+		char buffer[4096];
+		for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;) {
+			bytes.append(buffer, n);
+		}
+		std::fclose(f);
+	}
+	else {
+		std::fprintf(io.err, "cannot open %s\n", path);
+		return 2;
+	}
+	const deluge::storage::DocumentFormat format = deluge::storage::formatOfPath(path);
+
+	void* memory = GeneralMemoryAllocator::get().alloc(sizeof(Song));
+	Song* song = new (memory) Song();
+	song->paramManager.setupUnpatched();
+	deluge::model::initGlobalParams(&song->paramManager);
+	song->project.transport.inside_world_tick_magnitude = songMagnitude;
+	song->project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
+	currentSong = song;
+	const int32_t magnitude = song->project.transport.input_tick_magnitude();
+
+	char const* firstTag = nullptr;
+	char const* altTag = nullptr;
+	StorageManager::instrumentDocumentTags(type, &firstTag, &altTag);
+	deluge::storage::TreeDocument document;
+	Error e = document.open(std::span{reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()},
+	                        format == deluge::storage::DocumentFormat::JSON, firstTag, altTag);
+	Instrument* instrument = nullptr;
+	const std::string name = "PRESET";
+	const std::string dir = type == OutputType::SYNTH ? "SYNTHS" : "KITS";
+	if (e == Error::NONE) {
+		std::string loadName = name;
+		std::string loadDir = dir;
+		e = StorageManager::parseInstrumentDocument(document, song, nullptr, type, false, &instrument, &loadName,
+		                                            &loadDir);
+	}
+	document.release();
+	if (e != Error::NONE || instrument == nullptr) {
+		std::fprintf(io.err, "LOADFAIL -> Error %d\n", static_cast<int>(e));
+		return 1;
+	}
+	song->addOutput(instrument); // as the app's preset load adds it, so its records join the song's model
+
+	const std::optional<deluge::serialization::Value> tree = parseDocument(bytes, format);
+	const auto decoded = tree ? deluge::project::decode_preset(*tree, deluge::bridge::codecPlugins(), magnitude)
+	                          : std::unexpected(deluge::project::LoadError::NOT_A_MAP);
+	if (!decoded) {
+		return differs("the preset does not decode");
+	}
+	// A preset's name and folder are not in its file: the app's load gives them, from the path it loads.
+	deluge::project::PresetDocument d = *std::move(decoded);
+	const SongDocument::OutputEntry& entry = d.output_order.front();
+	d.outputs.at(entry.id).name = name;
+	d.outputs.at(entry.id).dir_path = dir;
+
+	IdPairs ids;
+	ids.outputs.emplace(*instrument->id(), entry.id);
+	std::vector<uint32_t> engineDrums;
+	if (type == OutputType::KIT) {
+		for (Drum* drum = static_cast<Kit*>(instrument)->firstDrum; drum != nullptr; drum = drum->next) {
+			engineDrums.push_back(*drum->id());
+		}
+	}
+	if (engineDrums.size() != entry.drums.size()) {
+		std::fprintf(io.err, "DECODE DIFF: the engine's kit has %zu drums, the decoded %zu\n", engineDrums.size(),
+		             entry.drums.size());
+		return 3;
+	}
+	for (size_t i = 0; i < engineDrums.size(); ++i) {
+		ids.drums.emplace(engineDrums[i], entry.drums[i].id);
+	}
+
+	const deluge::project::Song& m = song->project;
+	std::map<uint32_t, deluge::project::DocOutput> outputs;
+	for (const auto& [engineId, decodedId] : ids.outputs) {
+		outputs.emplace(decodedId, m.output_structure.by_id.at(engineId));
+	}
+	std::map<uint32_t, deluge::project::DocDrum> drums;
+	for (const auto& [engineId, decodedId] : ids.drums) {
+		drums.emplace(decodedId, m.drum_structure.by_id.at(engineId));
+	}
+	if (int r = compare_store("output", outputs, d.outputs)) {
+		return r;
+	}
+	if (int r = compare_store("drum", drums, d.drums)) {
+		return r;
+	}
+	if (int r = compare_slots("loaded", outputs, drums, d, true)) {
+		return r;
+	}
+	deluge::project::MappingTable own;
+	for (const deluge::project::Mapping& mapping : m.mappings.entries()) {
+		if (auto mine = as_decoded(mapping, ids)) {
+			own.restore(std::move(*mine));
+		}
+	}
+	return compare_mappings("the preset's mappings differ", own, "engine", d.mappings, "decoded");
+}
+
 int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
+	if (argc >= 4 && std::string_view{argv[1]} == "--preset") {
+		const int32_t magnitude = argc >= 5 ? static_cast<int32_t>(std::strtol(argv[4], nullptr, 10)) : 1;
+		return preset_diff(argv[2], std::string_view{argv[3]} == "KIT" ? OutputType::KIT : OutputType::SYNTH,
+		                   magnitude);
+	}
 	if (argc < 2) {
-		std::fprintf(io.err, "usage: %s <song.XML>\n", argv[0]);
+		std::fprintf(io.err, "usage: %s <song.XML> | --preset <preset.XML> <SYNTH|KIT> [song tick magnitude]\n",
+		             argv[0]);
 		return 2;
 	}
 	FILE* f = std::fopen(argv[1], "rb");
@@ -451,6 +684,10 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		return 1;
 	}
 	if (original) {
+		// The original file's notes, in whatever form it holds them, as the engine read them.
+		if (int r = compare_notes(*song, *original)) {
+			return r;
+		}
 		if (int r = compare_loaded_controls(song->project, *original)) {
 			return r;
 		}
@@ -524,6 +761,9 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	if (int r = compare_store("clip", m.clip_structure.by_id, clips)) {
 		return r;
 	}
+	if (int r = compare_notes(*engine, d)) {
+		return r;
+	}
 	if (int r = compare_store("audio clip", m.audio_clip_structure.by_id, d.audio_clips)) {
 		return r;
 	}
@@ -543,10 +783,13 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	}
 	// The slots: each sound plays its slot's state, so the song that wrote the file holds what it wrote and the song
 	// read from it holds what it read; both encode to the file's elements without the model's keys.
-	for (const auto& [label, project] : {std::pair{"saved", &song->project}, std::pair{"loaded", &engine->project}}) {
-		if (int r = compare_slots(label, *project, d)) {
-			return r;
-		}
+	// The song read from the saved bytes also holds the recall their decode holds; the song that wrote them holds the
+	// original file's, which the save does not write.
+	if (int r = compare_slots("saved", song->project, d, false)) {
+		return r;
+	}
+	if (int r = compare_slots("loaded", engine->project, d, true)) {
+		return r;
 	}
 	return 0;
 }

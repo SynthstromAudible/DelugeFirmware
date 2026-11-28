@@ -65,7 +65,7 @@ void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& st
 }
 
 /// @brief Draw @p names as `Selection::drawPixelsForOled` would (`origin/main:src/deluge/gui/menu_item/selection.cpp`
-///        -> `enum_value`, the toolkit's port of it), and publish the cursor as the chosen output.
+///        -> `show_enum`, the toolkit's port of it), and publish the cursor as the chosen output.
 ///
 /// The cursor lives in `MenuState::list[depth]` rather than in `enum_index`, so it survives the descent into the page
 /// the select press opens and the walk back up -- which is what legacy's `Selection` value member does, and what its
@@ -104,8 +104,7 @@ void render_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState&
 
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = deluge::ui::widgets::oled::enum_value(f, deluge::ui::widgets::oled::menu_rect(f), index,
-	                                                               names, state.list[d], state.scroll[d]);
+	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
 	if (state.tick.render_resp.entered && !names.empty()) {
 		state.walk.source_choice =
 		    static_cast<int8_t>(std::clamp<int32_t>(index, 0, static_cast<int32_t>(names.size()) - 1));
@@ -161,8 +160,8 @@ void CvSelectionItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) con
 	focus_output_selection(state); // `origin/main:src/deluge/gui/menu_item/cv/selection.h` `beginSession`
 }
 
-void CvSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                             MenuState& state) const {
+deluge::ui::widgets::core::Response CvSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& /*ctx*/, MenuState& state) const {
 	static_assert(std::size(kCvOutputNames) == project::kCvOutputCount,
 	              "cv::Selection::getOptions names one row per physical CV output");
 	const std::string_view names[] = {
@@ -170,6 +169,7 @@ void CvSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 	    deluge::ui::scenes::text_lookup(kCvOutputNames[1]),
 	};
 	render_output_selection(f, state, names, std::size(names)); // both rows are real outputs
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result CvSelectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -213,8 +213,8 @@ void GateSelectionItem::on_focus_backward(const MenuContext& /*ctx*/, MenuState&
 	    std::clamp<int32_t>(state.real_output_choice, 0, static_cast<int32_t>(project::kGateOutputCount) - 1));
 }
 
-void GateSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                               MenuState& state) const {
+deluge::ui::widgets::core::Response GateSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                            const MenuContext& /*ctx*/, MenuState& state) const {
 	static_assert(std::size(kGateOutputNames) == project::kGateOutputCount + 1,
 	              "gate::Selection::getOptions names every gate output, then the off-time page");
 	const std::string_view names[] = {
@@ -227,6 +227,7 @@ void GateSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const Me
 	// `on_focus_backward` and `render_output_selection`'s own note. `source_choice` still publishes
 	// unconditionally either way; only the second field this call adds is limited.
 	render_output_selection(f, state, names, project::kGateOutputCount);
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result GateSelectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -274,7 +275,8 @@ void MidiDevicesItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	state.walk.midi_device_choice = cursor < n ? devices[cursor] : deluge::midi::kDin;
 }
 
-void MidiDevicesItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response MidiDevicesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	// `Devices::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp`) builds
@@ -303,6 +305,7 @@ void MidiDevicesItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 	if (n > 0 && cursor >= 0 && static_cast<size_t>(cursor) < n) {
 		state.walk.midi_device_choice = devices[cursor];
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result MidiDevicesItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

@@ -19,6 +19,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "support/printers/rgb_printer.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
@@ -137,6 +138,25 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		expect(menu::overlay_shown(ctx, true)).to_be_false();
 	});
 
+	it("presents the overlay as the shortcut colours with the source column over them", _ {
+		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3};
+		select_language();
+		Rig r;
+		const MenuContext ctx = r.menu_context();
+		menu::MenuState st{};
+		st.path[0] = &nodes::master_volume;
+		const deluge::ui::widgets::core::PadMask none{};
+		const deluge::ui::views::grid::PadImage whole = menu::present_overlay(ctx, st, &nodes::master_volume, none);
+		deluge::ui::views::grid::PadImage parts{};
+		menu::fill_shortcut_colours(parts, ctx);
+		menu::fill_source_column(parts, ctx, st, &nodes::master_volume, none);
+		for (uint8_t y = 0; y < 8; y++) {
+			for (uint8_t x = 0; x < 16; x++) {
+				expect(whole.pads[y][x]).to_equal(parts.pads[y][x]);
+			}
+		}
+	});
+
 	it("paints the source column blue where a source may patch to the focused param", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
 		select_language();
@@ -145,7 +165,9 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		menu::MenuState st{};
 		st.path[0] = &nodes::master_volume;
 		deluge::ui::test::GridRig rig;
-		menu::paint_source_column(rig.frame, ctx, st, &nodes::master_volume);
+		deluge::ui::views::grid::PadImage image{};
+		menu::fill_source_column(image, ctx, st, &nodes::master_volume, rig.frame.held_pads());
+		deluge::ui::views::grid::pads(rig.frame, image);
 		size_t blue = 0;
 		for (uint8_t sx = 0; sx < 2; sx++) {
 			for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
@@ -173,7 +195,9 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		st.walk.patch_source = PatchSource::VELOCITY;
 		deluge::ui::test::GridRig rig;
 		rig.input.held_pads.set(15, 1, true); // VELOCITY's pad, held
-		menu::paint_source_column(rig.frame, ctx, st, &nodes::patch_cable_strength_regular);
+		deluge::ui::views::grid::PadImage image{};
+		menu::fill_source_column(image, ctx, st, &nodes::patch_cable_strength_regular, rig.frame.held_pads());
+		deluge::ui::views::grid::pads(rig.frame, image);
 		size_t range_cells = 0;
 		for (uint8_t sx = 0; sx < 2; sx++) {
 			for (uint8_t y = 0; y < menu::kShortcutRows; y++) {

@@ -37,25 +37,21 @@ int32_t releaseFromPreset(int8_t number) {
 }
 } // namespace
 
-effects::SidechainState default_sidechain_state() {
-	effects::SidechainState settings{
+effects::SidechainState default_sidechain_state(int32_t tick_magnitude) {
+	return {
 	    .attack = attackFromPreset(7),
 	    .release = releaseFromPreset(28),
 	    .sync_type = SYNC_TYPE_EVEN,
+	    .sync_level = static_cast<SyncLevel>(7 - tick_magnitude),
 	};
+}
+
+effects::SidechainState default_sidechain_state() {
 	// The default sync level follows the song being loaded, or else the current one: the default synth with no card,
 	// and presets saved without a sync level, take it when they are read.
 	const Song* song = preLoadedSong != nullptr ? preLoadedSong : currentSong;
-	if (song != nullptr) {
-		settings.sync_level =
-		    static_cast<SyncLevel>(7
-		                           - (song->project.transport.inside_world_tick_magnitude
-		                              + song->project.transport.inside_world_tick_magnitude_offset_from_bpm));
-	}
-	else {
-		settings.sync_level = static_cast<SyncLevel>(7 - FlashStorage::defaultMagnitude);
-	}
-	return settings;
+	return default_sidechain_state(song != nullptr ? song->project.transport.input_tick_magnitude()
+	                                               : FlashStorage::defaultMagnitude);
 }
 
 } // namespace deluge::modulation

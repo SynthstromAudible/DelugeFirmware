@@ -149,4 +149,9 @@ void decode(const Value& arpElement, ArpRecord& record, std::optional<int32_t> t
 	}
 }
 
+ArpRecord new_arp_record(int32_t tick_magnitude) {
+	// The level itself, unclamped, as the firmware's new arpeggiator casts it.
+	return ArpRecord{.sync_level = static_cast<uint8_t>(8 - tick_magnitude)};
+}
+
 } // namespace deluge::project

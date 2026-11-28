@@ -75,7 +75,7 @@ static_assert(node_spec_decimal.bind.decimal_places == 2);
 // expression regardless of the object's own type or how it was constructed -- this does not
 // require CustomItem itself to be a literal type).
 struct NodeSpecNullItem : CustomItem {
-	void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, MenuState&) const override {}
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, MenuState&) const override { return {}; }
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&,
 	                                  const MenuContext&, MenuState&) const override {
 		return {};

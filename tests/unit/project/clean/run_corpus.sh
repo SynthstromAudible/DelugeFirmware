@@ -14,7 +14,14 @@ if [[ ! -f "$tree/build.ninja" ]]; then
     echo "clean-roundtrip-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-cmake --build "$tree" --target clean_roundtrip --config Debug >/dev/null
+# The gates run side by side and build the one host tree: each build holds the tree's build lock, as dbt's ctest
+# gates' builds do (scripts/tasks/task-test.py's tree_build; no flock: macOS, unlocked).
+build=(cmake --build "$tree" --target clean_roundtrip --config Debug)
+if command -v flock >/dev/null; then
+    flock "$tree/.build.lock" "${build[@]}" >/dev/null
+else
+    "${build[@]}" >/dev/null
+fi
 corpus=""
 for candidate in "${DELUGE_SONG_CORPUS:-}" "${DELUGE_BACKUP:+$DELUGE_BACKUP/SONGS}" "$HOME/Deluge Backup/SONGS"; do
     if [[ -n "$candidate" && -d "$candidate" ]]; then
@@ -30,4 +37,14 @@ corpora=("$corpus")
 if [[ -n "${DELUGE_LEGACY_CORPUS:-}" && -d "$DELUGE_LEGACY_CORPUS" && "$DELUGE_LEGACY_CORPUS" != "$corpus" ]]; then
     corpora+=("$DELUGE_LEGACY_CORPUS")
 fi
-exec "$tree/unit/project/clean/Debug/clean_roundtrip" "${corpora[@]}"
+# The presets beside each song corpus: its SYNTHS and KITS folders.
+roots=()
+for songs in "${corpora[@]}"; do
+    roots+=("$songs")
+    for folder in SYNTHS KITS; do
+        if [[ -d "$(dirname "$songs")/$folder" ]]; then
+            roots+=("$(dirname "$songs")/$folder")
+        fi
+    done
+done
+exec "$tree/unit/project/clean/Debug/clean_roundtrip" "${roots[@]}"

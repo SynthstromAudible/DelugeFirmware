@@ -1195,7 +1195,7 @@ describe tables_2_pixels("scenes::menu sound-editor tables: pixels", $ {
 
 	it("renders the mod-matrix list and the cable-strength page, on both shipped panel geometries", _ {
 		// Both geometries for both pages, because neither screen has a golden anywhere else and the
-		// row arithmetic behind them (`menu_rect`, `title`, `decimal_value`) is panel-dependent --
+		// row arithmetic behind them (`menu_rect`, `title`, `show_decimal`) is panel-dependent --
 		// a 64-row bug once shipped for exactly this reason.
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);

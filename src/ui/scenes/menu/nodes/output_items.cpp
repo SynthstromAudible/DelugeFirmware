@@ -302,8 +302,8 @@ void MidiDeviceLinkedItem::on_focus(const MenuContext& ctx, MenuState& state) co
 	state.walk.pending_scene = deluge::ui::shell::SceneId{browser::kBrowserSceneKind, browser_arg_};
 }
 
-void MidiDeviceLinkedItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                                  MenuState& state) const {
+deluge::ui::widgets::core::Response MidiDeviceLinkedItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                               const MenuContext& /*ctx*/, MenuState& state) const {
 	// Reached on the **unlink** arm only. On the link arm `after_render` files the `Push` at the end
 	// of the very tick that focused this item, and `BrowserScene` is not `oled_transparent`, so the
 	// menu never renders again until the browser closes -- by which time `go_up_on_resume` has
@@ -326,6 +326,7 @@ void MidiDeviceLinkedItem::render(deluge::ui::widgets::oled::OledFrame& f, const
 	// screen, and this drives a no-op `ascend()` every frame: `ascend` returns immediately at depth
 	// 0 (`menu_scene.cpp`). Harmless and cheap, but not accidental.
 	state.tick.render_resp.entered = true;
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result MidiDeviceLinkedItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -363,8 +364,8 @@ void SpecificOutputItem::on_focus(const MenuContext& ctx, MenuState& state) cons
 	state.list[d].cursor = static_cast<int16_t>(index);
 }
 
-void SpecificOutputItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                MenuState& state) const {
+deluge::ui::widgets::core::Response SpecificOutputItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                             const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	const size_t d = depth_of(state);
@@ -443,6 +444,7 @@ void SpecificOutputItem::render(deluge::ui::widgets::oled::OledFrame& f, const M
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 void SpecificOutputItem::commit(const MenuContext& ctx, MenuState& state) const {

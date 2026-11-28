@@ -12,7 +12,7 @@
 # so the cable it opens is row 0 -- and the spec asserts that row 0 moved and the added cable did not,
 # which is what makes "the chain picked the right cable" a tested claim.
 #
-# `decimal_value` edits with the select turn (`ui/widgets/oled/values.cpp`'s `select_delta`). Both edit turns
+# `show_decimal` edits with the select turn (`ui/widgets/oled/values.cpp`'s `select_delta`). Both edit turns
 # below are `Select`, at `+4` and `-64`: a select detent is *not* doubled by `edges_per_detent` the
 # way an `EncoderKind::Accelerating` gold knob's magnitude is.
 0     snapshot idle                  # MOD MATRIX: three rows, each drawn by the routing-diagram widget

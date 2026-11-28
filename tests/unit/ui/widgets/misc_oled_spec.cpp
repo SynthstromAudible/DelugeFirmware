@@ -49,7 +49,7 @@ namespace uitest = deluge::ui::test;
 //    which is what legacy draws on the first frame. Pinned below.
 //  - `segment_digits`' constants are canvas-absolute -- `renderEmulated7Seg` laid out against
 //    `main` with no `OLED_MAIN_TOPMOST_PIXEL` term -- so the port converts them by subtracting
-//    the frame's origin, as `decimal_value` does for its rows 20 and 41. On the 48-row panel
+//    the frame's origin, as `show_decimal` does for its rows 20 and 41. On the 48-row panel
 //    that reproduces legacy exactly; on a flush 64-row panel the digits sit at legacy's rows
 //    with a topmost pixel of 0, which is the same routine.
 //  - `vu` has no legacy at all -- there is no OLED VU anywhere under `hid/display` (the VU meter is

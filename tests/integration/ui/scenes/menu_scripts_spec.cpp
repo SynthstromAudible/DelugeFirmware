@@ -513,11 +513,11 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// value that has to be pinned.
 		expect(menu_scene().focused()).to_equal(&nodes::saturation);
 		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_SATURATION)));
-		// `int_value` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
+		// `show_int` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
 		// `select_delta`): the script's `100 encoder Select +1` step -- once a claimed-and-ignored
 		// no-op -- is what moves the value, by exactly 1 select detent * the
 		// node's own `IntRange{0,15,1}.step` (1). A closing `GoldUpper` step would test nothing (gold
-		// reaches nobody: `int_value` claims no gold input, and the unseeded `ModKnobs` behind it has
+		// reaches nobody: `show_int` claims no gold input, and the unseeded `ModKnobs` behind it has
 		// no target to write through) -- so that step is `encoder Select +2` too, a second select
 		// edit on the same leaf, landing at `1 + 2 = 3`.
 		expect(bindings::read(nodes::saturation, ctx)).to_equal(std::min(before + 3, 15));
@@ -558,7 +558,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// one that moves the value a second time.
 		expect(menu_scene().focused()).to_equal(&nodes::source0_transpose);
 		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_TRANSPOSE)));
-		// `decimal_value` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), by `10^edit_pos` per
+		// `show_decimal` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), by `10^edit_pos` per
 		// detent. `edit_pos` starts on 2 (`Decimal::getDefaultEditPos`
 		// (`origin/main:src/deluge/gui/menu_item/decimal.h`)), so the script's `Select +1` moves the value 1.00 and its
 		// closing `Select +2` moves it 2.00, landing at `before + 300`. The `GoldUpper` turn between them reaches
@@ -601,7 +601,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 		expect(menu_scene().focused()).to_equal(&nodes::lpf_mode);
 		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_MODE)));
-		// `enum_value` owns the Select turn itself: one detent moves the option index by one, and it
+		// `show_enum` owns the Select turn itself: one detent moves the option index by one, and it
 		// commits on the same tick (`Response::changed`). The later SelectEnc press/release and
 		// GoldUpper turn (unclaimed by this widget) do not move it again.
 		expect(bindings::read(nodes::lpf_mode, ctx)).to_equal(before + 1);
@@ -717,7 +717,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// Five: `lpf_freq` is a `PatchedParam` node too, so the script gained a second GoldUpper turn
 		// after the Back -- and the first one's snapshot would be empty, same as `menu_decimal` above. The
 		// `after_select_turn` snapshot is not recorded either (byte-identical to `after_shortcut`, for
-		// the reason `render_leaf_decimal` claims-and-ignores the select encoder) -- see the script
+		// the reason `MenuScene::draw_screen` claims-and-ignores the select encoder) -- see the script
 		// file's own notes for both.
 		expect(result.snapshots).to_equal(uint32_t{5});
 
@@ -728,12 +728,12 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 		expect(static_cast<uint32_t>(menu_scene().focused_value()->name))
 		    .to_equal(static_cast<uint32_t>(sid(String::STRING_FOR_FREQUENCY)));
-		// `int_value` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), so the
+		// `show_int` edits on the select encoder (`ui/widgets/oled/values.cpp`'s `select_delta`), so the
 		// script's `200 encoder Select +1` step -- once claimed-and-ignored here too -- is what moves
 		// the value first, by 1 select detent * the node's own step (1). The `GoldUpper` turn that
 		// follows still lands on the source picker the select press opens and still does nothing
 		// there. A closing `GoldUpper` turn (back
-		// on this leaf) would test nothing either, since `int_value` claims no gold input at
+		// on this leaf) would test nothing either, since `show_int` claims no gold input at
 		// all -- so that step is `encoder Select +2`, landing at `1 + 2 = 3`.
 		expect(bindings::read(nodes::lpf_freq, ctx)).to_equal(std::min(before + 3, 50));
 	});
@@ -819,7 +819,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// than wraps. So the +40 detents stop at the top of the node's own range instead of coming back round to OFF.
 		//
 		// **And this is what backs the missing gold-turn snapshot.** The script's last
-		// step is `GoldUpper -4`, after the clamp: `render_leaf_sync_level` never calls `f.edit()`, so
+		// step is `GoldUpper -4`, after the clamp: `views::oled::menu_sync_level` never calls `f.edit()`, so
 		// the value must still be sitting on `range.max`. A gold knob that was live would have dragged
 		// it 8 steps down off the clamp and failed here. (The gold step comes after the clamp on purpose: placed between
 		// the two select turns, the following clamp would make this assertion true whatever the gold
@@ -855,8 +855,8 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// *into* the spread, so the press must not have ascended -- and the second select turn, after
 		// the Back, must have landed on the count again.
 		expect(menu_scene().focused()).to_equal(&nodes::unison_count);
-		// `int_value` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
-		// `select_delta`); a `GoldUpper` turn here would test nothing, since `int_value` claims no
+		// `show_int` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
+		// `select_delta`); a `GoldUpper` turn here would test nothing, since `show_int` claims no
 		// gold input. The script's three turns (on the count, on the spread the select press opens, on
 		// the count again after the Back) are `encoder Select` turns, sized at `+/-4` (a select
 		// detent is not doubled by `edges_per_detent` the way an `Accelerating` gold knob's magnitude
@@ -892,10 +892,10 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		    self, "menu_range", ui::scenes::scene_registry(), svc.slots(), opts);
 		expect(result.snapshots).to_equal(uint32_t{5});
 
-		// `range_value` edits the selected edge on the select encoder, not the gold knobs
+		// `show_range` edits the selected edge on the select encoder, not the gold knobs
 		// (`ui/widgets/oled/values.cpp`'s `select_delta`, and its doc's note on the two ported
 		// `selectEncoderAction`s). This script only ever turns `GoldUpper`, so neither edge moves:
-		// `range_value` claims none of those turns, and the unseeded `ModKnobs` behind them (`@par
+		// `show_range` claims none of those turns, and the unseeded `ModKnobs` behind them (`@par
 		// Every script here installs the real three, unseeded`, above) has no target to write
 		// through. The horizontal encoder still walks the edge -- that half of
 		// this script's own name holds -- it is only the edit half that goes quiet.
@@ -1109,9 +1109,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// is 1.00" is pinned rather than inherited -- and so is the arithmetic behind the two frames
 		// the font choice is judged on.
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
-		// `decimal_value` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
+		// `show_decimal` edits on the select encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s
 		// `select_delta`); a `GoldUpper` turn on the strength page would test nothing, since
-		// `decimal_value` claims no gold input. The script's two turns are `encoder Select` turns
+		// `show_decimal` claims no gold input. The script's two turns are `encoder Select` turns
 		// sized `+4` and `-64` -- a select detent is not doubled by `edges_per_detent` the way an
 		// `Accelerating` gold knob's magnitude is, so the cable the press selected moves.
 		expect(set->patchCables[0].param.getCurrentValue()).not_().to_equal(selected_before);
@@ -1224,9 +1224,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(result.snapshots).to_equal(uint32_t{10});
 
 		// The script picked the SECOND row, the OUT direction and the UPPER zone -- the non-default arm of all three --
-		// and then turned the select encoder twice on the member-channel count. `int_value` edits on the select
+		// and then turned the select encoder twice on the member-channel count. `show_int` edits on the select
 		// encoder, not the gold knobs (`ui/widgets/oled/values.cpp`'s `select_delta`); a `GoldUpper` turn would test nothing,
-		// since `int_value` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
+		// since `show_int` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
 		// `0 -> 4`. `commit` writes `15 - 4` into the UPPER zone's field (`ZoneNumMemberChannels::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
 		expect(static_cast<int>(usb.ports[1].mpeUpperZoneLastMemberChannel)).to_equal(11);

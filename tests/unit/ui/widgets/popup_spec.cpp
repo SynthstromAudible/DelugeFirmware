@@ -46,7 +46,7 @@ namespace uitest = deluge::ui::test;
 //  - **The popup is centred on the whole panel, as legacy centres it** -- 48 rows on the shipped
 //    board, the five the faceplate hides included (`popupMinY = (OLED_MAIN_HEIGHT_PIXELS -
 //    height) / 2`, and `textPixelY` the same way). The port reads `f.canvas.geometry()` and
-//    converts by `f.origin`, the same canvas-absolute idiom `segment_digits` and `decimal_value`
+//    converts by `f.origin`, the same canvas-absolute idiom `segment_digits` and `show_decimal`
 //    use, so the oracles below need **no shim at all**: both geometries are compared byte for
 //    byte against verbatim legacy handed 128x48 and 128x64.
 //  - `popup_rect_for` returns legacy's `{minX, minY, width, height}` in *frame* coordinates, and

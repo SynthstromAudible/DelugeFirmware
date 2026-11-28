@@ -29,6 +29,10 @@
 
 namespace deluge::ui::scenes::menu {
 
+static_assert(kShortcutCols == deluge::ui::gfx::grid::kDelugeGrid.main_cols
+                  && kShortcutRows == deluge::ui::gfx::grid::kDelugeGrid.rows,
+              "the overlay's pad image covers exactly the shortcut map");
+
 namespace {
 
 namespace c = deluge::gui::colours;
@@ -127,17 +131,17 @@ RGB shortcut_colour(const MenuContext& ctx, project::ShortcutsVersion version, u
 	return kShortcutColours[x][y];
 }
 
-void paint_shortcut_colours(deluge::ui::widgets::grid::GridFrame& f, const MenuContext& ctx) {
+void fill_shortcut_colours(deluge::ui::views::grid::PadImage& image, const MenuContext& ctx) {
 	const project::ShortcutsVersion version = shortcuts_version(ctx);
 	for (uint8_t x = 0; x < kShortcutCols; x++) {
 		for (uint8_t y = 0; y < kShortcutRows; y++) {
-			(void)f.pad(x, y, shortcut_colour(ctx, version, x, y));
+			image.pads[y][x] = shortcut_colour(ctx, version, x, y);
 		}
 	}
 }
 
-void paint_source_column(deluge::ui::widgets::grid::GridFrame& f, const MenuContext& ctx, const MenuState& st,
-                         const Node* focused) {
+void fill_source_column(deluge::ui::views::grid::PadImage& image, const MenuContext& ctx, const MenuState& st,
+                        const Node* focused, const deluge::ui::widgets::core::PadMask& held) {
 	// A patched param, or a cable page patching `patching_param`; and a sound to patch on.
 	if (focused == nullptr || (ctx.root != MenuContext::Root::Sound && ctx.root != MenuContext::Root::Drum)) {
 		return;
@@ -196,7 +200,7 @@ void paint_source_column(deluge::ui::widgets::grid::GridFrame& f, const MenuCont
 	for (uint8_t sx = 0; sx < 2; sx++) {
 		const auto x = static_cast<uint8_t>(kShortcutCols - 2 + sx);
 		for (uint8_t y = 0; y < kShortcutRows; y++) {
-			const bool previous_held = other_source_pad_held(f.held_pads(), x, y);
+			const bool previous_held = other_source_pad_held(held, x, y);
 			// The items from the focused one up answer what the pad patches to, while they defer.
 			SourceTarget target = SourceTarget::Parameter;
 			for (int32_t depth = st.depth; depth >= 0; depth--) {
@@ -213,29 +217,31 @@ void paint_source_column(deluge::ui::widgets::grid::GridFrame& f, const MenuCont
 			const bool edits_range = target == SourceTarget::Range;
 			if (allowed(patching::mod_source_shortcut(version, sx, y, false), edits_range)
 			    || allowed(patching::mod_source_shortcut(version, sx, y, true), edits_range)) {
-				(void)f.pad(x, y, c::blue);
+				image.pads[y][x] = c::blue;
 			}
 		}
 	}
 }
 
-void paint_dx_shortcut_colours(deluge::ui::widgets::grid::GridFrame& f) {
+void fill_dx_shortcut_colours(deluge::ui::views::grid::PadImage& image) {
 	for (uint8_t x = 0; x < kShortcutCols; x++) {
 		for (uint8_t y = 0; y < kShortcutRows; y++) {
-			(void)f.pad(x, y, kDxShortcutColours[x][y]);
+			image.pads[y][x] = kDxShortcutColours[x][y];
 		}
 	}
 }
 
-void render_overlay(deluge::ui::widgets::grid::GridFrame& f, const MenuContext& ctx, const MenuState& st,
-                    const Node* focused) {
+deluge::ui::views::grid::PadImage present_overlay(const MenuContext& ctx, const MenuState& st, const Node* focused,
+                                                  const deluge::ui::widgets::core::PadMask& held) {
+	deluge::ui::views::grid::PadImage image{};
 	if (nodes::dx_pad_layout(ctx, st)) {
-		paint_dx_shortcut_colours(f);
+		fill_dx_shortcut_colours(image);
 	}
 	else {
-		paint_shortcut_colours(f, ctx);
+		fill_shortcut_colours(image, ctx);
 	}
-	paint_source_column(f, ctx, st, focused);
+	fill_source_column(image, ctx, st, focused, held);
+	return image;
 }
 
 } // namespace deluge::ui::scenes::menu

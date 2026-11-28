@@ -5,6 +5,7 @@
 /// plugin's codec as it writes a legacy element today, inside a versioned node (serialization/schema/plugin_node.h).
 
 #include "project/controller_mapping.h"
+#include "serialization/firmware_version.h"
 #include "serialization/schema/descriptor.h"
 
 #include <cstdint>
@@ -22,6 +23,9 @@ struct CleanContext {
 
 /// The node version the instrument's entries are written in: today's sound element's form.
 inline constexpr uint32_t kInstrumentStateVersion = 1;
+/// The firmware a version-1 node's entries are read as: today's form, which no older file's rule applies to.
+inline constexpr FirmwareVersion kInstrumentStateFirmware =
+    FirmwareVersion::community({.major = 2, .minor = 0, .patch = 0});
 /// The node version a chain's entries are written in: today's element form.
 inline constexpr uint32_t kChainStateVersion = 1;
 

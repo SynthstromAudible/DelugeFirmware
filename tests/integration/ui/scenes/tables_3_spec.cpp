@@ -2101,7 +2101,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 
 	it("every follow channel draws its own screen and turns its own way", _ {
 		for (const Node* node : nodes::kMidiFollowChannelChildren) {
-			expect(node->bind.leaf_draw).not_().to_be_null();
+			expect(node->bind.leaf_lines).not_().to_be_null();
 			expect(node->bind.turn).not_().to_be_null();
 		}
 	});
@@ -2116,7 +2116,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 	// `midi_device_choice` write-back `nodes/settings.h` recorded as owed.
 	//
 	// **These are NOT `Node::dynamic_children` nodes**, as one might expect them to be. A submenu row is labelled by
-	// `display_text` (`MenuView::render_vertical`; `menu/present.cpp`) -- a `Binding::name_text` hook with no row index, or
+	// `display_text` (`present_list`; `menu/present.cpp`) -- a `Binding::name_text` hook with no row index, or
 	// the `Node::name` l10n id -- and `Devices` labels its rows with
 	// `MIDICable::getDisplayName()` (`Devices::drawPixelsForOled` in
 	// `origin/main:src/deluge/gui/menu_item/midi/devices.cpp`) -- a runtime string with no id at all -- while the two

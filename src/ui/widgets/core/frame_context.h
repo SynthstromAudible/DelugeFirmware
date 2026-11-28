@@ -182,7 +182,7 @@ struct InputMask {
 ///    have but cannot move, change or enter on that input.
 ///
 ///    `region(rect, false)` (mask `none()`) is how a composite widget draws a sub-widget for its
-///    looks alone -- `enum_value` renders a `list` to get the legacy window and highlight while
+///    looks alone -- `show_enum` renders a `list` to get the legacy window and highlight while
 ///    keeping the cursor for itself. A partial mask is how a *container* keeps one input and hands
 ///    the rest on: `columns` grants the focused column everything but the turn, because the scene
 ///    has already spent the detent editing that column's value. `focused()` is shorthand

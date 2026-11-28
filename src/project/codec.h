@@ -23,19 +23,24 @@
 #include "serialization/value.h"
 
 #include <cstdint>
+#include <string>
 
 namespace deluge::project {
 
 /// @brief Why a document could not be read into the model.
 enum class LoadError : uint8_t {
-	NOT_A_MAP,    ///< a record's node is not a Map
-	MISSING_SONG, ///< the document holds no song
+	NOT_A_MAP,      ///< a record's node is not a Map
+	MISSING_SONG,   ///< the document holds no song
+	MISSING_PRESET, ///< the document holds no synth, kit or MIDI preset
 };
 
 /// @brief What decoding a song needs to know about its document beyond each record's own keys.
 struct DecodeContext {
 	/// The file's input tick magnitude (`inputTickMagnitude`): sync values are stored relative to it.
 	int32_t input_tick_magnitude{1};
+	/// The firmware that wrote the file (`firmwareVersion`): an official 0.0.0 when it names none, as the firmware's
+	/// reader takes such a file. Some forms are read only from files older than a version.
+	FirmwareVersion firmware{FirmwareVersion::official({})};
 };
 
 using deluge::plugin::sync_level_from_file;
@@ -50,6 +55,7 @@ using deluge::plugin::sync_level_to_file;
 		if (auto magnitude = serialization::int_of(song.find("inputTickMagnitude"))) {
 			context.input_tick_magnitude = *magnitude;
 		}
+		context.firmware = serialization::firmware_of(song, context.firmware);
 	}
 	return context;
 }

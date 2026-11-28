@@ -11,6 +11,9 @@
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
+#include "project/iterance.h"
+#include "support/printers/doc_note_printer.h"
+
 #include <cppspec.hpp>
 
 #include <cstdlib>
@@ -61,6 +64,18 @@ describe clean_codec("the clean format's envelope", ${
 		expect(back->value).to_equal(song);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 		expect(write_json(encode_clean(back->value, kFirmware, plugins()))).to_equal(write_json(written));
+	});
+
+	it("reads a row's notes as the firmware's reader would hold them, whatever the file's fields say", _ {
+		SongDocument song = legacy_song();
+		song.clips.at(10).note_rows.front().notes = {
+		    {.pos = 0, .length = 8, .probability = kFollowPreviousProbability | kProbabilityValueCount},
+		    {.pos = 4, .length = 2}, // starts before the note before ends
+		    {.pos = 8, .length = 2, .iterance = 0x0005}}; // no cycle of divisor 0 plays these steps
+		const auto back = decode_clean(through_text(encode_clean(song, kFirmware, plugins())), plugins());
+		expect(back->value.clips.at(10).note_rows.front().notes)
+		    .to_equal(std::vector<DocNote>{{.pos = 0, .length = 8, .probability = kProbabilityValueCount},
+		                                   {.pos = 8, .length = 2, .iterance = kIteranceOff.packed()}});
 	});
 
 	it("heads a document with its kind, schema revision and firmware", _ {

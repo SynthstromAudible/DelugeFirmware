@@ -52,8 +52,8 @@ constexpr uint16_t kSampleBrowserArg = static_cast<uint16_t>(browser::BrowserId:
 
 } // namespace
 
-void SampleSceneItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                             MenuState& state) const {
+deluge::ui::widgets::core::Response SampleSceneItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& /*ctx*/, MenuState& state) const {
 	// Drawn for at most the one tick between `on_focus` asking for the push and the router applying
 	// it, so what matters is only that it is never a blank frame -- `EditNameItem::render`'s own
 	// reasoning (`nodes/edit_name.cpp`). Legacy never draws any of these five items: `beginSession`
@@ -62,6 +62,7 @@ void SampleSceneItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
 	                                                    : std::string_view{});
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result SampleSceneItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

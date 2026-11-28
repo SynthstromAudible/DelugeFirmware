@@ -29,6 +29,12 @@ namespace deluge::model {
 /// stored default tick magnitude).
 [[nodiscard]] deluge::effects::SongDefaults songDefaults();
 
+/// @brief The effect settings a new owner takes in a song of @p tick_magnitude (its input tick magnitude): the delay
+/// and the sidechain synced to the song.
+/// @param tick_magnitude The song's input tick magnitude.
+/// @return The defaults.
+[[nodiscard]] deluge::effects::SongDefaults songDefaults(int32_t tick_magnitude);
+
 /// @brief An effects owner's settings and the render's copy of them. The settings live in a record (a sound's
 /// SoundState, a host chain's FxChain) while one is bound, else here. The render reads only the copy, which project()
 /// replaces with the render excluded, together with the ring, grain and delay memory the settings need.

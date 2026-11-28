@@ -121,7 +121,7 @@ void segmented_switch(OledFrame& f, gfx::oled::Rect area, std::span<const std::s
 /// The digits are the exact value. Legacy's GCC build divides by `std::pow(10, hidden)` under fast-math and truncates,
 /// drawing one less for a non-zero value with hidden places (DIFFERENCES.md D71, accepted).
 ///
-/// Input, as `decimal_value`'s: a horizontal tick moves the cursor a place (`Decimal::horizontalEncoderAction`), up to
+/// Input, as `show_decimal`'s: a horizontal tick moves the cursor a place (`Decimal::horizontalEncoderAction`), up to
 /// the highest place whose step fits under `range.max`; a select turn moves the value by 10^place a detent, five times
 /// that with SHIFT held (`SoundEditor::selectEncoderAction`), clamped to @p range -- unless @p take_turn is false, for
 /// a turn the caller has spent on something else. A value change restarts the blink dark, a cursor move lit.

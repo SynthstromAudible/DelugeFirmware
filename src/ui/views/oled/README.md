@@ -1,8 +1,8 @@
 # deluge_ui_views_oled
 
 Whole OLED screens for the OLED-first UI: each view draws one screen, a resting screen or a moment, from a plain
-struct describing what it shows. A view is a pure function of its argument: it reads no port, model, global or clock,
-and it formats nothing. The scene that will call it fills the struct from its ports.
+struct describing what it shows. A view is a pure function of its argument and its frame: it reads no port, model, global or
+clock, and it formats nothing. The scene that will call it fills the struct from its ports.
 
 | target | holds | links |
 |---|---|---|
@@ -29,6 +29,12 @@ not called yet. The pad pictures are the grid views' (`src/ui/views/grid/README.
   or formats its own quantity (`scroll_text`, `zoom_transition`, `sample_position`); the view itself reads no clock
   and formats no word, it only passes the frame on. Retained widget state (`TextEditState`, `ScrollText`) is a
   trailing reference parameter of the view, never a field of its struct, a static or a member.
+- **Input, split by what it changes (both view libraries).** Input that changes only UI state (a list's cursor, the
+  focused column, a select press, held select, pads) is claimed by the view through the widgets it calls and returned
+  as their `widgets::core::Response` (or a struct of them); the view never acts on one, and the scene alone decides
+  what it means. Input that changes a model value (a turn that edits a parameter) is read and claimed by the scene's
+  `render_*` and applied to the staged value before the present call, in the same frame; the present step formats the
+  new value and the view only draws it. A view takes no other input.
 
 ## The row layout (`detail/`)
 

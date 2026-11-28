@@ -4,6 +4,8 @@
 /// @brief A note's iterance: which repeats of its clip it plays. The packed form is what a song stores
 ///        (`project::DocNote::iterance`), and the presets are what the note menus step through.
 
+#include "project/note_probability.h"
+
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -88,6 +90,18 @@ inline constexpr std::array<Iterance, kIterancePresetCount> kIterancePresets{{
     {7, 0b100},  {7, 0b1000},  {7, 0b10000},  {7, 0b100000},  {7, 0b1000000},  {8, 0b1},      {8, 0b10},   {8, 0b100},
     {8, 0b1000}, {8, 0b10000}, {8, 0b100000}, {8, 0b1000000}, {8, 0b10000000},
 }};
+
+/// @brief The iterance a pre-community-1.3 probability byte named: kProbabilityValueCount + n meant the old preset n
+/// (1-based, 35 of them), which sits at kIterancePresets[n + 1] because the table opens with FIRST and LAST.
+/// @param probability The byte.
+/// @return The preset, or kIteranceOff for a byte that names none.
+[[nodiscard]] constexpr Iterance iterance_of_legacy_probability(int32_t probability) {
+	const int32_t index = probability - kProbabilityValueCount + 1;
+	if (index < 2 || index >= kIterancePresetCount) {
+		return kIteranceOff;
+	}
+	return kIterancePresets[static_cast<std::size_t>(index)];
+}
 
 constexpr Iterance Iterance::from_packed(int32_t value) {
 	const auto divisor = static_cast<uint8_t>(value >> 8);
