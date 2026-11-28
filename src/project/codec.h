@@ -29,8 +29,9 @@ namespace deluge::project {
 
 /// @brief Why a document could not be read into the model.
 enum class LoadError : uint8_t {
-	NOT_A_MAP,    ///< a record's node is not a Map
-	MISSING_SONG, ///< the document holds no song
+	NOT_A_MAP,      ///< a record's node is not a Map
+	MISSING_SONG,   ///< the document holds no song
+	MISSING_PRESET, ///< the document holds no synth, kit or MIDI preset
 };
 
 /// @brief What decoding a song needs to know about its document beyond each record's own keys.
