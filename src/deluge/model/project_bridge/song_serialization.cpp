@@ -25,6 +25,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/slot_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
@@ -180,6 +181,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	recordLoadedMappings(song);
 	deluge::midi::rebuildMappingIndex(song); // a song loaded as the current one; any other is indexed once current
 	refreshControls(song);
+	refresh_topology(song);
 	return Error::NONE;
 }
 

@@ -19,7 +19,10 @@
 
 #include "gui/colour/colour.h"
 #include "model/positionable.h"
+#include "project/topology/ids.h"
+
 #include <cstdint>
+#include <optional>
 
 class InstrumentClip;
 class Action;
@@ -34,4 +37,6 @@ public:
 
 	int32_t length{};
 	Clip* clip{};
+	/// Its durable id, once the model has minted one; not saved.
+	std::optional<deluge::project::InstanceId> id;
 };
