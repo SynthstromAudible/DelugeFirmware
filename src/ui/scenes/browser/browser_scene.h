@@ -73,6 +73,7 @@
 #include "base/error.h"
 #include "project/device_settings.h"
 #include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/listing.h"
 #include "ui/scenes/menu/context.h"
@@ -357,30 +358,6 @@ public:
 /// @return The one shared instance.
 BrowserHost& null_browser_host();
 
-/// @brief How often the scene asks to be woken while a listing is outstanding.
-///
-/// **This is what keeps the seam from jamming, and it is not decoration.** `Listing` must be polled
-/// every tick (`listing.h`'s `@warning`: an uncollected `Ready` refuses every later request), and
-/// the only hook that can file an `Action` is `after_render()` -- which the shell calls only for
-/// scenes that actually *drew* this tick (`Shell::tick`'s `after_render` loop). With no input arriving and
-/// nothing else asking for a frame, the browser would neither render nor poll, and the listing would
-/// land into silence. So while a request is in flight or waiting to be retried, `next_timer()` asks
-/// the shell to come back at this interval, and `Shell::tick`'s step 8b turns that answer into the
-/// repaint that makes the woken tick draw. `render_oled` arms the panel's own gate at the same
-/// interval as well, so a reader of this scene sees the poll where the listing is drawn.
-///
-/// 10 ms is one tick of the shipped UI loop, i.e. "next tick", spelled as a duration because that is
-/// what both APIs take.
-inline constexpr uint32_t kListingPollMs = 10;
-
-/// @brief The favourites row while the keyboard shows (`Browser::favouriteRow`) in the default layout, without banks;
-/// with
-///        banks it is the row below, and the banks take this one. A first press there reveals the keyboard and does
-///        nothing else.
-inline constexpr int32_t kFavouriteRow = 7;
-/// @brief How often the current favourite (and bank) flash: `QwertyUI::timerCallback`'s period.
-inline constexpr uint32_t kFavouriteFlashMs = 500;
-
 /// @brief The sample browser's BROWSE pad blink: `SoundEditor`'s `SHORTCUT_BLINK` timer as the browser leaves it.
 enum class BrowseBlink : uint8_t {
 	Off,     ///< Unset: a preview landed, a move left a shown preview, or a pad or turn revealed the keyboard.
@@ -559,7 +536,7 @@ public:
 	present_waveform(const services::WaveformFrame& wf, int32_t main_cols) const;
 	/// @}
 	/// @brief Use @p favourites in place of the host's, or null to put the host's back. For specs.
-	void set_favourites(bind::Favourites* favourites) { favourites_override_ = favourites; }
+	void set_favourites(bind::Favourites* favourites) { favourites_.set_override(favourites); }
 	/// @brief Hand every request to @p host, or to `null_browser_host()` for null. The application installs its own
 	///        (`gui::ui::wireShellBrowserHost`); a spec installs a recording one.
 	void set_host(BrowserHost* host) { host_ = host; }
@@ -647,20 +624,8 @@ private:
 	/// @brief `SampleBrowser::buttonAction`'s X_ENC, LOAD, RECORD and Shift+SAVE arms.
 	/// @return The answer, or nullopt for a button those arms do not take.
 	std::optional<deluge::ui::shell::Result> sample_button(deluge::ui::shell::ButtonId button, bool on);
-	/// @brief The favourites the browser shows: its port's, unless a spec gave its own; with neither, a bank that is
-	///        never available.
-	bind::Favourites& favourites();
-	/// @brief `favourites()`, read-only, for the present steps.
-	const bind::Favourites& favourites() const;
-	/// @brief The port both `favourites()` answer with.
-	bind::Favourites* favourites_port() const;
-	/// @brief The favourite flash's period at @p now_ms, counted from its anchor, which must be set.
-	uint32_t favourite_flash_step_at(uint32_t now_ms) const;
-	/// @brief `Browser::isFavouritesVisible` / `isBanksVisible`: the sample browser's keyboard is up and the layout
-	///        shows them.
+	/// @brief `Browser::isFavouritesVisible`: the sample browser's keyboard is up and the layout shows the row.
 	bool favourites_visible() const;
-	/// @return The DEVICE row's favourites layout, read through the device port.
-	project::FavouritesLayout favourites_layout() const;
 	/// @return Whether a foreground recording source is chosen (any but NONE), which keeps RECORD off the recorder.
 	bool foreground_recording_chosen() const;
 	bool banks_visible() const;
@@ -766,16 +731,10 @@ private:
 	bool back_blink_restart_ = true;
 	/// The browser that opened blinks LOAD (`take_load_blink`): set by a successful `on_enter`.
 	bool load_blink_pending_ = false;
-	/// A spec's favourites, in place of the host's.
-	bind::Favourites* favourites_override_ = nullptr;
 	/// The application's half of the browser (`set_host`); null until one is installed.
 	BrowserHost* host_ = nullptr;
-	/// What this tick's favourites and bank rows reported, for `after_render`.
-	deluge::ui::widgets::core::Response favourite_resp_{};
-	deluge::ui::widgets::core::Response bank_resp_{};
-	/// The current favourite's flash: when the rows were last drawn afresh, and the last period flashed.
-	std::optional<uint32_t> favourite_flash_anchor_ms_{};
-	uint32_t favourite_flash_step_ = 0;
+	/// The favourites over the keyboard: the bank, the rows, their flash and presses.
+	FavouritesRow favourites_;
 	/// The selected row's side-scroller, armed while the cursor is at the start.
 	deluge::ui::widgets::core::ScrollText row_scroll_{};
 	/// The host changed the pads, or the list, between ticks; the next tick repaints them.
@@ -842,10 +801,6 @@ private:
 	/// arrives here with `resp_` default-constructed.
 	bool grid_pass_ = false;
 };
-
-/// @brief How long Select is held before the sample browser answers it as a long press (`LONG_PRESS_DURATION`,
-///        `gui/ui/ui.h`).
-inline constexpr uint32_t kLongPressMs = 400;
 
 /// @brief The application's one file browser.
 ///

@@ -81,12 +81,16 @@ add_library(deluge_ui_scenes STATIC
     browser/naming.cpp
     # what every file browser does with the card's listing: the selection, the folders, the typed name.
     browser/core/file_browse.cpp
+    # a browser's favourites over its keyboard.
+    browser/core/favourites_row.cpp
     # the one scene that replaces the two `gui/ui/browser/` subclasses the menu tree
     # reaches -- `SampleBrowser` and `LoadMidiDeviceDefinitionUI` -- over the seam above.
     browser/browser_scene.cpp
     browser/present.cpp
     # the save browser: the song's, and the table the preset saves become rows of.
     save/save_scene.cpp
+    # the song browser: songs to load, with their preview pads.
+    song_load/song_load_scene.cpp
     # the sample marker editor.
     marker/marker_scene.cpp
     marker/present.cpp

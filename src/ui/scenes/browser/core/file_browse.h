@@ -40,6 +40,26 @@ inline constexpr size_t kMaxEnteredChars = 128;
 /// @brief The most rows the list draws: the tallest shipped style's `menu_rows` (`kDelugeStyle64`).
 inline constexpr size_t kMaxBrowserRows = 5;
 
+/// @brief How often the scene asks to be woken while a listing is outstanding.
+///
+/// **This is what keeps the seam from jamming, and it is not decoration.** `Listing` must be polled
+/// every tick (`listing.h`'s `@warning`: an uncollected `Ready` refuses every later request), and
+/// the only hook that can file an `Action` is `after_render()` -- which the shell calls only for
+/// scenes that actually *drew* this tick (`Shell::tick`'s `after_render` loop). With no input arriving and
+/// nothing else asking for a frame, the browser would neither render nor poll, and the listing would
+/// land into silence. So while a request is in flight or waiting to be retried, `next_timer()` asks
+/// the shell to come back at this interval, and `Shell::tick`'s step 8b turns that answer into the
+/// repaint that makes the woken tick draw. `render_oled` arms the panel's own gate at the same
+/// interval as well, so a reader of this scene sees the poll where the listing is drawn.
+///
+/// 10 ms is one tick of the shipped UI loop, i.e. "next tick", spelled as a duration because that is
+/// what both APIs take.
+inline constexpr uint32_t kListingPollMs = 10;
+
+/// @brief How long Select (or SAVE) is held before a browser answers it as a long press (`LONG_PRESS_DURATION`,
+///        `gui/ui/ui.h`).
+inline constexpr uint32_t kLongPressMs = 400;
+
 /// @brief The label a listed entry shows: a file's name without its extension, a folder's whole name.
 std::string_view row_label(std::string_view name, bool is_folder);
 

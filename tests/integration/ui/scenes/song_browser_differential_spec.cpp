@@ -43,6 +43,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/song_load/song_load_scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -320,6 +321,7 @@ private:
 namespace bind = deluge::ui::scenes::bind;
 namespace cm = deluge::ui::scenes::context_menu;
 namespace sv = deluge::ui::scenes::save;
+namespace sl = deluge::ui::scenes::song_load;
 
 /// @brief The LEDs the digest lists, as the scenes set them: each up scene's own over the one beneath.
 std::string scene_leds(bool menu_up) {
@@ -504,6 +506,171 @@ private:
 	std::string calls_;
 	size_t steps_ = 0;
 	size_t saves_ = 0;
+	uint32_t offset_ms_ = 0;
+};
+
+/// @brief The song browser on a shell over the fake surfaces, over the card's real catalogue, with a loader and a
+///        preview reader that answer what the case's seams answered. Each step is followed by the slides' time, as the
+///        freezer ran legacy's scrolls to their end.
+class LoadSceneSide final : public diff::Side {
+public:
+	explicit LoadSceneSide(const CaseSpec& spec) : spec_(spec) {}
+	~LoadSceneSide() override {
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+	}
+	LoadSceneSide(const LoadSceneSide&) = delete;
+	LoadSceneSide& operator=(const LoadSceneSide&) = delete;
+
+	void enter() override {
+		offset_ms_ = 0;
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.song_load = &load_;
+		ctx.ports.song_preview = &preview_;
+		ctx.ports.song_save = &song_;
+		sl::song_load_scene().open(ctx);
+		shell_.init(deluge::ui::shell::SceneId{sl::kSongLoadSceneKind, 0});
+		settle(diff::kFirstFrameMs);
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		const uint32_t now = at_ms + offset_ms_;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] = deluge::ui::scenes::spec::board_xy(s.button);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)},
+			                      now);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
+			                      now);
+			break;
+		case diff::Step::Kind::Encoder: {
+			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
+			                      now);
+			break;
+		}
+		}
+		settle(at_ms);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		answer();
+		drain_notices();
+		shell_.tick(at_ms + offset_ms_);
+		diff::Frame f;
+		const bool open = shell_.stack().depth() > 0 && shell_.stack().input_top().kind() == sl::kSongLoadSceneKind
+		                  && sl::song_load_scene().is_open();
+		if (open) {
+			f.oled = fake_.pbm(0);
+			const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+			for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+				for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+					const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+					f.pads[y][x] = {c.r, c.g, c.b};
+				}
+			}
+		}
+		const sl::SongLoadScene& scene = sl::song_load_scene();
+		f.model = deluge::ui::scenes::spec::browser_digest(
+		    open ? "load" : "none", calls_, open ? load_leds() : std::string{kAllOff}, scene.current_dir(),
+		    scene.entered_text(), scene.file_index());
+		calls_.clear();
+		f.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+private:
+	/// @brief Run the slides' time after a step, a tick at a time, answering what the scene asks on the way.
+	void settle(uint32_t at_ms) {
+		for (uint32_t t = 0; t <= kSettleMs; t += 10) {
+			answer();
+			drain_notices();
+			shell_.tick(at_ms + offset_ms_ + t);
+		}
+		offset_ms_ += kSettleMs;
+	}
+
+	/// @brief Record what the scene asked of the loader and the preview reader, and answer as the case's seams did.
+	void answer() {
+		for (; begun_ < load_.begun.size(); ++begun_) {
+			log(std::format("begin_load({})", load_.begun[begun_]));
+			if (spec_.stage_failure.has_value()) {
+				deluge::base::notify::notice_error_code(static_cast<int16_t>(*spec_.stage_failure));
+				load_.now = bind::LoadState::Idle;
+			}
+		}
+		for (; previewed_ < preview_.requested.size(); ++previewed_) {
+			const std::string& path = preview_.requested[previewed_];
+			if (path.empty() || previewed_ + 1 < preview_.requested.size()) {
+				continue; // a cancel, or a request the next one replaced before it was read
+			}
+			log(std::format("preview({})", path));
+			if (spec_.preview_failure.has_value()) {
+				deluge::base::notify::notice_error_code(static_cast<int16_t>(*spec_.preview_failure));
+				preview_.answer = std::unexpected(static_cast<int16_t>(*spec_.preview_failure));
+			}
+			else {
+				preview_.answer = bind::PreviewPads{};
+			}
+		}
+	}
+
+	void log(const std::string& call) {
+		if (!calls_.empty()) {
+			calls_ += ' ';
+		}
+		calls_ += call;
+	}
+
+	static void drain_notices() {
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	}
+
+	std::string load_leds() {
+		deluge::ui::widgets::core::LedFrame frame;
+		sl::song_load_scene().leds(frame);
+		static constexpr std::array kIds{ButtonId::Load,     ButtonId::Save,  ButtonId::Back,
+		                                 ButtonId::Keyboard, ButtonId::Synth, ButtonId::Kit,
+		                                 ButtonId::Midi,     ButtonId::Cv,    ButtonId::CrossScreen};
+		std::string out;
+		for (size_t i = 0; i < kLeds.size(); i++) {
+			std::string_view state = "off";
+			for (const auto& [id, led] : frame.entries()) {
+				if (id != static_cast<deluge::ui::widgets::core::LedId>(kIds[i])) {
+					continue;
+				}
+				using Kind = deluge::ui::widgets::core::LedState::Kind;
+				state = led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+			}
+			if (!out.empty()) {
+				out += ' ';
+			}
+			out += std::format("{}={}", kLeds[i].name, state);
+		}
+		return out;
+	}
+
+	static constexpr uint32_t kSettleMs = 400;
+
+	const CaseSpec& spec_;
+	deluge::ui::scenes::spec::FakeSongLoad load_;
+	deluge::ui::scenes::spec::FakeSongPreview preview_;
+	deluge::ui::scenes::spec::FakeSongSave song_;
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	uitest::FakeSurfaceSet fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell shell_{fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	                                deluge::ui::shell::ShellConfig{}};
+	PopupCapture popups_;
+	std::string calls_;
+	size_t begun_ = 0;
+	size_t previewed_ = 0;
 	uint32_t offset_ms_ = 0;
 };
 
@@ -700,6 +867,28 @@ describe song_browser_differential_body("song load and save browsers against leg
 			SongScope song;
 			diff::FrozenSide frozen{*frames};
 			SaveSceneSide scene{spec};
+			const std::optional<diff::Divergence> d = diff::run(spec.c, frozen, scene);
+			expect(diff::report(spec.c, d)).to_equal(std::string{});
+		}
+	});
+
+	it("draws and does what legacy's song browser did, for every load case", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		for (const CaseSpec& spec : cases()) {
+			if (spec.opens != Opens::Load) {
+				continue;
+			}
+			const std::optional<std::string> text =
+			    diff::read_file(deluge::ui::scenes::spec::song_browser_oracle_dir() / diff::frozen_file_name(spec.c.name));
+			const std::optional<std::vector<diff::Frame>> frames =
+			    text.has_value() ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(spec.c.name + " is frozen");
+			if (!frames.has_value()) {
+				continue;
+			}
+			SongScope song;
+			diff::FrozenSide frozen{*frames};
+			LoadSceneSide scene{spec};
 			const std::optional<diff::Divergence> d = diff::run(spec.c, frozen, scene);
 			expect(diff::report(spec.c, d)).to_equal(std::string{});
 		}

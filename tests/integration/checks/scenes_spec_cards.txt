@@ -15,3 +15,4 @@ song_browser_differential_spec tests/fixtures/card-song-browsers.card
 file_browse_spec tests/fixtures/card-song-browsers.card
 song_ports_spec tests/fixtures/card-song-browsers.card
 save_scene_spec tests/fixtures/card-song-browsers.card
+song_load_scene_spec tests/fixtures/card-song-browsers.card

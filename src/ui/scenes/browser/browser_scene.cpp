@@ -446,12 +446,9 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};
 
-	favourite_resp_ = {};
-	bank_resp_ = {};
-	favourite_flash_anchor_ms_.reset();
 	back_blink_restart_ = true;
 	if (id_ == BrowserId::Sample) {
-		favourites().set_category("SAMPLES"); // `SampleBrowser::opened`
+		favourites_.open(ctx_.ports.favourites, ctx_.ports.device, "SAMPLES"); // `SampleBrowser::opened`
 	}
 
 	// `LoadUI::focusRegained`, the last step of a definition browser's successful `opened`.
@@ -482,7 +479,7 @@ void BrowserScene::on_exit() {
 		preview_outstanding_ = true;
 		preview_path_.clear();
 		preview_direction_ = 0;
-		favourites().close(); // `Browser::close`
+		favourites_.close(); // `Browser::close`
 		host().preview(PreviewRequest{.id = id_});
 	}
 	xenc_held_ = false;
@@ -631,62 +628,8 @@ void BrowserScene::reveal_keyboard() {
 	keyboard_visible_ = true;
 	keys_drawn_ = true;
 	pads_ = BrowserPads::Keyboard;
-	waveform_scroll_ = 0;               // the keys replace a waveform still to scroll in
-	favourite_flash_anchor_ms_.reset(); // `drawKeys` draws the favourites afresh
-}
-
-namespace {
-
-static_assert(bind::kFavouriteSlots == deluge::ui::widgets::grid::kFavourites,
-              "the favourites port's bank is the favourites row the grid draws");
-
-/// @brief The favourites a browser opened with no favourites port shows: a bank whose read never answers.
-class NoFavourites final : public bind::Favourites {
-public:
-	void set_category(std::string_view) override {}
-	void close() override {}
-	[[nodiscard]] bind::FavouritesBank bank_state() const override { return bind::FavouritesBank::Unavailable; }
-	[[nodiscard]] std::array<std::optional<uint8_t>, deluge::ui::scenes::bind::kFavouriteSlots>
-	colours() const override {
-		return {};
-	}
-	[[nodiscard]] std::optional<uint8_t> current_favourite() const override { return std::nullopt; }
-	[[nodiscard]] uint8_t current_bank() const override { return 0; }
-	[[nodiscard]] bool is_empty(uint8_t) const override { return true; }
-	std::string recall(uint8_t) override { return {}; }
-	void set(uint8_t, std::string_view) override {}
-	void unset(uint8_t) override {}
-	void select_bank(uint8_t) override {}
-	void change_colour(uint8_t, int32_t) override {}
-};
-
-} // namespace
-
-bind::Favourites* BrowserScene::favourites_port() const {
-	if (favourites_override_ != nullptr) {
-		return favourites_override_;
-	}
-	if (ctx_.ports.favourites != nullptr) {
-		return ctx_.ports.favourites;
-	}
-	static NoFavourites none;
-	return &none;
-}
-
-bind::Favourites& BrowserScene::favourites() {
-	return *favourites_port();
-}
-
-const bind::Favourites& BrowserScene::favourites() const {
-	return *favourites_port();
-}
-
-uint32_t BrowserScene::favourite_flash_step_at(uint32_t now_ms) const {
-	return (now_ms - *favourite_flash_anchor_ms_) / kFavouriteFlashMs;
-}
-
-project::FavouritesLayout BrowserScene::favourites_layout() const {
-	return bind::read_device<project::FavouritesLayout>(ctx_.ports.device, project::device_path::kFavouritesLayout);
+	waveform_scroll_ = 0;  // the keys replace a waveform still to scroll in
+	favourites_.changed(); // `drawKeys` draws the favourites afresh
 }
 
 bool BrowserScene::foreground_recording_chosen() const {
@@ -696,66 +639,41 @@ bool BrowserScene::foreground_recording_chosen() const {
 }
 
 bool BrowserScene::favourites_visible() const {
-	return id_ == BrowserId::Sample && keyboard_visible_ && favourites_layout() != project::FavouritesLayout::OFF;
+	return id_ == BrowserId::Sample && favourites_.shown(keyboard_visible_);
 }
 
 bool BrowserScene::banks_visible() const {
-	return id_ == BrowserId::Sample && keyboard_visible_
-	       && favourites_layout() == project::FavouritesLayout::FAVOURITES_AND_BANKS;
+	return id_ == BrowserId::Sample && favourites_.banks_shown(keyboard_visible_);
 }
 
 int32_t BrowserScene::favourite_row() const {
-	// `QwertyUI::opened`: row 7, or 6 with the bank row beneath it.
-	return favourites_layout() == project::FavouritesLayout::FAVOURITES_AND_BANKS ? kFavouriteRow - 1 : kFavouriteRow;
+	return favourites_.row();
 }
 
 void BrowserScene::favourites_changed() {
-	favourite_flash_anchor_ms_.reset();
+	favourites_.changed();
 	pads_changed_ = true;
 }
 
 Result BrowserScene::favourite_press(uint8_t position) {
 	Result r;
 	r.handled = true;
-	const auto popup = [&r](String text) {
-		(void)r.actions.push_back(Action{
-		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
-	};
-	// A bank still arriving, or one that could not be read, may be neither edited nor recalled from.
-	switch (favourites().bank_state()) {
-	case bind::FavouritesBank::Loading:
-		return r;
-	case bind::FavouritesBank::Unavailable:
-		popup(String::STRING_FOR_SD_CARD_ERROR);
-		return r;
-	case bind::FavouritesBank::Loaded:
-		break;
-	}
-	if (shift_) {
-		const std::optional<bind::CatalogueEntry> item = browse_.selected();
-		if (favourites().is_empty(position)) {
-			if (item.has_value() && !item->folder) {
-				const std::string_view dir = current_dir();
-				favourites().set(position, join_path(dir, item->name));
-				favourites_changed();
-			}
-		}
-		else {
-			favourites().unset(position);
-			favourites_changed();
-		}
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::string file = item.has_value() && !item->folder ? browse_.selected_path() : std::string{};
+	const FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
+	pads_changed_ = favourites_.take_dirty() || pads_changed_;
+	if (const auto* refused = std::get_if<FavouritesRow::Refused>(&pressed)) {
+		(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
+		                                 .surface = SurfaceRole::Main,
+		                                 .popup_string = static_cast<uint16_t>(refused->popup)});
 		return r;
 	}
-	const std::string path = favourites().recall(position);
-	favourites_changed();
-	if (path.empty()) {
-		popup(String::STRING_FOR_FAVOURITES_EMPTY);
-		return r;
+	if (const auto* recall = std::get_if<FavouritesRow::Recall>(&pressed)) {
+		// `setFileByFullPath`: list the favourite's folder and land on it.
+		arrive_in_new_folder();
+		browse_.by_path(recall->path);
+		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
-	// `setFileByFullPath`: list the favourite's folder and land on it.
-	arrive_in_new_folder();
-	browse_.by_path(path);
-	(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -992,25 +910,8 @@ void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		if (id_ == BrowserId::DxSyx) {
 			return;
 		}
-		if (const std::optional<deluge::ui::views::grid::FavouritePads> rows = present_favourites(f.now_ms())) {
-			const deluge::ui::views::grid::FavouriteResponses pressed = deluge::ui::views::grid::favourites(f, *rows);
-			favourite_resp_ = pressed.favourite;
-			if (rows->banks.has_value()) {
-				bank_resp_ = pressed.bank;
-			}
-			if (!favourites_visible()) {
-				favourite_flash_anchor_ms_.reset();
-			}
-			else {
-				const uint32_t now = f.now_ms();
-				if (!favourite_flash_anchor_ms_.has_value()) {
-					favourite_flash_anchor_ms_ = now;
-				}
-				const uint32_t step = favourite_flash_step_at(now);
-				favourite_flash_step_ = step;
-				f.grid_gate().request_repaint_after(*favourite_flash_anchor_ms_ + (step + 1) * kFavouriteFlashMs - now,
-				                                    now);
-			}
+		if (id_ == BrowserId::Sample) {
+			favourites_.render(f, keyboard_visible_);
 		}
 		break;
 	}
@@ -1276,22 +1177,20 @@ Result BrowserScene::after_render() {
 	// scrolled in over it) the press types blind, as `Browser::padAction` does.
 	const std::optional<deluge::ui::widgets::core::PadEvent> reveal = reveal_press_;
 	reveal_press_.reset();
-	const deluge::ui::widgets::core::Response favourite = favourite_resp_;
-	const deluge::ui::widgets::core::Response bank = bank_resp_;
-	favourite_resp_ = {};
-	bank_resp_ = {};
-	if (grid_pass && favourite.index >= 0 && favourites_visible()) {
-		const Result pressed = favourite_press(static_cast<uint8_t>(favourite.index));
+	const std::optional<uint8_t> favourite = favourites_.take_favourite_press();
+	const std::optional<uint8_t> bank = favourites_.take_bank_press();
+	if (grid_pass && favourite.has_value() && favourites_visible()) {
+		const Result pressed = favourite_press(*favourite);
 		r.handled = true;
 		for (const Action& a : pressed.actions) {
 			(void)r.actions.push_back(a);
 		}
 		return r;
 	}
-	if (grid_pass && bank.index >= 0 && banks_visible()) {
+	if (grid_pass && bank.has_value() && banks_visible()) {
 		// `Browser::padAction`'s bank-row arm.
-		favourites().select_bank(static_cast<uint8_t>(bank.index));
-		favourites_changed();
+		favourites_.select_bank(*bank);
+		pads_changed_ = favourites_.take_dirty() || pads_changed_;
 		r.handled = true;
 		return r;
 	}
@@ -1501,16 +1400,12 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// `Browser::verticalEncoderAction`: SHIFT recolours the current favourite.
 			Result r;
 			r.handled = true;
-			if (favourites().bank_state() == bind::FavouritesBank::Unavailable) {
-				(void)r.actions.push_back(
-				    Action{.kind = Action::Kind::Popup,
-				           .surface = SurfaceRole::Main,
-				           .popup_string = static_cast<uint16_t>(String::STRING_FOR_SD_CARD_ERROR)});
+			if (const std::optional<String> popup = favourites_.recolour(event.delta)) {
+				(void)r.actions.push_back(Action{.kind = Action::Kind::Popup,
+				                                 .surface = SurfaceRole::Main,
+				                                 .popup_string = static_cast<uint16_t>(*popup)});
 			}
-			else if (const std::optional<uint8_t> current = favourites().current_favourite()) {
-				favourites().change_colour(*current, event.delta);
-				favourites_changed();
-			}
+			pads_changed_ = favourites_.take_dirty() || pads_changed_;
 			return r;
 		}
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Vertical) {

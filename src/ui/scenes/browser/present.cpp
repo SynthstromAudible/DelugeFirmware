@@ -35,34 +35,10 @@ views::grid::KeyboardPads BrowserScene::present_keys() const {
 }
 
 std::optional<views::grid::FavouritePads> BrowserScene::present_favourites(uint32_t now_ms) const {
-	// The rows stay drawn with the keys once the keyboard is hidden, as `main`'s pads keep them; only the
-	// flash and the presses need the keyboard visible.
-	const project::FavouritesLayout layout = favourites_layout();
-	if (id_ != BrowserId::Sample || layout == project::FavouritesLayout::OFF) {
+	if (id_ != BrowserId::Sample) {
 		return std::nullopt;
 	}
-	// `QwertyUI::renderFavourites`, then `timerCallback`'s flash of the current favourite and bank every 500 ms from
-	// the draw.
-	const bind::Favourites& bank = favourites();
-	views::grid::FavouritePads d{.row = favourite_row(),
-	                             .colours = widgets::grid::favourite_row_colours(bank.colours()),
-	                             .banks = std::nullopt,
-	                             .flash_favourite = std::nullopt,
-	                             .flash_bank = std::nullopt};
-	if (layout == project::FavouritesLayout::FAVOURITES_AND_BANKS) {
-		d.banks = widgets::grid::favourite_bank_colours();
-	}
-	// A flash restarts from the draw that finds no anchor, and that draw's period has nothing to flash.
-	if (!favourites_visible() || !favourite_flash_anchor_ms_.has_value()) {
-		return d;
-	}
-	if (favourite_flash_step_at(now_ms) != favourite_flash_step_) {
-		d.flash_favourite = bank.current_favourite();
-		if (banks_visible()) {
-			d.flash_bank = bank.current_bank();
-		}
-	}
-	return d;
+	return favourites_.present(now_ms, keyboard_visible_);
 }
 
 views::grid::BlinkPads BrowserScene::present_browse_blink(uint32_t now_ms) const {
