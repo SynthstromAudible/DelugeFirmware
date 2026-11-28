@@ -118,6 +118,23 @@ authority, the runtime still owns the lists and the records mirror them: `bridge
 load and at each publish point after a structural change was marked (`bridge::mark_topology_dirty`). The records name
 each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`) until its container moves it in.
 
+A mark bumps a generation counter. Only an edit of order or contents marks: a reserve that only moves a list's
+storage does not, since the interaction tier reserves on every pass.
+
+The render's view of the topology is `model::TopologySnapshot` (`src/deluge/model/topology/`): the tracks in order,
+each with its runtime output, its kit's drums and its instances, plus both clip lists, all as runtime pointers. It is
+built from the records on the interaction tier (`build_topology_snapshot`) and published with each refresh of the
+current song (`publish_topology`): an atomic swap, with the old snapshot handed to the engine's retire list so it
+outlives every block that read it. The render does not walk it yet.
+
+In host builds, a shadow check holds it to the render's own lists at every block start
+(`model::check_topology_shadow`). The check compares pointers and never follows one from the snapshot. It counts a
+difference as a mismatch only when the latest generation has been published; otherwise the block is stale.
+`render_song` reports both counts, and the golden harness fails on any mismatch.
+
+`edit_undo_redo` checks, after every apply, undo and redo, that the published snapshot equals one rebuilt from the
+runtime.
+
 ## Open
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
