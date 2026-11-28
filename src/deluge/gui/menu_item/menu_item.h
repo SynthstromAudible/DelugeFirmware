@@ -326,6 +326,10 @@ public:
 
 	virtual void renderInHorizontalMenu(const SlotPosition& slot) {};
 
+	/// Called on each item of a horizontal menu when that menu closes. Items in a horizontal menu get no session of
+	/// their own, so this is where one can drop state it only keeps while the menu is open
+	virtual void parentMenuClosed() {}
+
 	deluge::gui::menu_item::HorizontalMenu* parent{nullptr};
 
 	virtual bool selectEncoderActionIsPermitted() { return true; }

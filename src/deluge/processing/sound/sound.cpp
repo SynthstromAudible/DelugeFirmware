@@ -75,6 +75,61 @@ extern "C" {
 #include "RZA1/mtu/mtu.h"
 }
 
+namespace {
+struct ParamValue {
+	int32_t param;
+	int32_t value;
+};
+
+/// Envelopes 1 and 2 of a new synth (setupAsDefaultSynth), which the ADSR template puts back
+constexpr std::array<ParamValue, 8> kDefaultSynthEnvelopes{{
+    {params::LOCAL_ENV_0_ATTACK, static_cast<int32_t>(0x80000000)},
+    {params::LOCAL_ENV_0_DECAY, static_cast<int32_t>(0xE6666654)},
+    {params::LOCAL_ENV_0_SUSTAIN, 0x7FFFFFFF},
+    {params::LOCAL_ENV_0_RELEASE, static_cast<int32_t>(0x851EB851)},
+    {params::LOCAL_ENV_1_ATTACK, static_cast<int32_t>(0xA3D70A37)},
+    {params::LOCAL_ENV_1_DECAY, static_cast<int32_t>(0xA3D70A37)},
+    {params::LOCAL_ENV_1_SUSTAIN, static_cast<int32_t>(0xFFFFFFE9)},
+    {params::LOCAL_ENV_1_RELEASE, static_cast<int32_t>(0xE6666654)},
+}};
+
+/// The params a new kit row gets (setupAsSample), which the Sample template puts back
+std::array<ParamValue, 7> sampleRowParams() {
+	return {{
+	    {params::LOCAL_OSC_B_VOLUME, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_ATTACK, getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0)},
+	    {params::LOCAL_ENV_0_DECAY, getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20)},
+	    {params::LOCAL_ENV_0_SUSTAIN, getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50)},
+	    {params::LOCAL_ENV_0_RELEASE, getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0)},
+	    {params::LOCAL_LPF_RESONANCE, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_LPF_FREQ, std::numeric_limits<int32_t>::max()},
+	}};
+}
+
+struct CableDefault {
+	PatchSource source;
+	int32_t param;
+	int8_t userAmount;
+};
+
+/// The expression cables a new sound gets: pressure to volume, and Y to the brightness control for the synth mode
+std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode) {
+	return {{
+	    {PatchSource::AFTERTOUCH, params::LOCAL_VOLUME, 33},
+	    synthMode == SynthMode::FM ? CableDefault{PatchSource::Y, params::LOCAL_MODULATOR_0_VOLUME, 15}
+	                               : CableDefault{PatchSource::Y, params::LOCAL_LPF_FREQ, 20},
+	}};
+}
+
+// Sound templates, as user values (0 to 50)
+constexpr int8_t kDrumTemplateEnv1Hold = 5;
+constexpr int8_t kDrumTemplateEnv1Decay = 14;
+constexpr int8_t kDrumTemplateEnv2Decay = 10;
+constexpr int8_t kMpeTemplateSlewUp = 2;
+constexpr int8_t kMpeTemplateSlewDown = 8;
+constexpr int8_t kMpeTemplateEnv2Level = 25;
+} // namespace
+
 constexpr Patcher::Config kPatcherConfigForSound = {
     .firstParam = params::FIRST_GLOBAL,
     .firstNonVolumeParam = params::FIRST_GLOBAL_NON_VOLUME,
@@ -197,19 +252,9 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 	sources[1].oscType = OscType::SAMPLE;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0));
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50));
-	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0));
-
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(2147483647);
+	for (auto [p, value] : sampleRowParams()) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+	}
 
 	modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
 
@@ -229,14 +274,9 @@ void Sound::setupAsDefaultSynth(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(0x47AE1457);
 	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(0xA2000000);
 	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(0x10000000);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(0x80000000);
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(0xE6666654);
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(0x7FFFFFFF);
-	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(0x851EB851);
-	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setCurrentValueBasicForSetup(0xA3D70A37);
-	patchedParams->params[params::LOCAL_ENV_1_DECAY].setCurrentValueBasicForSetup(0xA3D70A37);
-	patchedParams->params[params::LOCAL_ENV_1_SUSTAIN].setCurrentValueBasicForSetup(0xFFFFFFE9);
-	patchedParams->params[params::LOCAL_ENV_1_RELEASE].setCurrentValueBasicForSetup(0xE6666654);
+	for (auto [p, value] : kDefaultSynthEnvelopes) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+	}
 	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(0x50000000);
 
 	paramManager->getPatchCableSet()->patchCables[0].setup(PatchSource::NOTE, params::LOCAL_LPF_FREQ, 0x08F5C28C);
@@ -276,24 +316,12 @@ void Sound::possiblySetupDefaultExpressionPatching(ParamManager* paramManager) {
 
 void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
-
-	if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
-		return;
-	}
-	patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(PatchSource::AFTERTOUCH, params::LOCAL_VOLUME,
-	                                                                  getParamFromUserValue(params::PATCH_CABLE, 33));
-
-	if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
-		return;
-	}
-
-	if (synthMode == SynthMode::FM) {
+	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
+			return;
+		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
-		    PatchSource::Y, params::LOCAL_MODULATOR_0_VOLUME, getParamFromUserValue(params::PATCH_CABLE, 15));
-	}
-	else {
-		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
-		    PatchSource::Y, params::LOCAL_LPF_FREQ, getParamFromUserValue(params::PATCH_CABLE, 20));
+		    source, p, getParamFromUserValue(params::PATCH_CABLE, userAmount));
 	}
 }
 
@@ -3115,6 +3143,157 @@ void Sound::setupUnisonStereoSpread() {
 void Sound::calculateEffectiveVolume() {
 	// volumeNeutralValueForUnison = (float)getParamNeutralValue(params::LOCAL_VOLUME) / sqrt(numUnison);
 	volumeNeutralValueForUnison = (float)134217728 / sqrtf(numUnison);
+}
+
+void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack) {
+	using deluge::SoundTemplate;
+	using deluge::modulation::EnvelopeFollow;
+	using deluge::modulation::EnvelopeMode;
+
+	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
+	killAllVoices();
+
+	auto setModes = [&](EnvelopeMode mode, EnvelopeFollow env2Follow = EnvelopeFollow::Z) {
+		envelopeConfig[0].mode = mode;
+		envelopeConfig[0].follow = EnvelopeFollow::Z;
+		envelopeConfig[1].mode = mode;
+		envelopeConfig[1].follow = env2Follow;
+	};
+
+	// Through the model stack, so it's undoable and records into automation like turning the knob would
+	auto setRawParam = [&](int32_t p, int32_t value) {
+		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(value, modelStackWithParam);
+		}
+	};
+	auto setParam = [&](int32_t p, int32_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
+
+	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
+	// The model stacks for params and cables share modelStack's memory, so build this one afresh for each use
+	auto cablesModelStack = [&] {
+		return modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary());
+	};
+
+	auto cableIndex = [&](PatchSource s, int32_t p) {
+		ParamDescriptor destination;
+		destination.setToHaveParamOnly(p);
+		return patchCableSet->getPatchCableIndex(s, destination);
+	};
+	auto addCable = [&](PatchSource s, int32_t p, int32_t userAmount) {
+		if (cableIndex(s, p) != 255) {
+			return;
+		}
+		ParamDescriptor cable;
+		cable.setToHaveParamAndSource(p, s);
+		ModelStackWithAutoParam* modelStackWithParam =
+		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(
+			    getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
+		}
+	};
+	auto addExpressionCables = [&] {
+		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+			addCable(source, p, userAmount);
+		}
+	};
+	// Deleting re-sorts the cables, so start again after each one
+	auto deleteCablesIf = [&](auto shouldDelete) {
+		for (int32_t c = 0; c < patchCableSet->numPatchCables;) {
+			if (shouldDelete(patchCableSet->patchCables[c])) {
+				patchCableSet->deletePatchCable(cablesModelStack(), c);
+				c = 0;
+			}
+			else {
+				c++;
+			}
+		}
+	};
+
+	switch (soundTemplate) {
+	case SoundTemplate::ADSR:
+		// The envelopes and expression cables a new synth has
+		setModes(EnvelopeMode::ADSR);
+		for (auto [p, value] : kDefaultSynthEnvelopes) {
+			setRawParam(p, value);
+		}
+		addExpressionCables();
+		break;
+
+	case SoundTemplate::DRUM:
+		setModes(EnvelopeMode::AHD);
+		// In AHD, the decay param sets the hold and the release param the decay. Sustain is unused
+		setParam(params::LOCAL_ENV_0_ATTACK, 0);
+		setParam(params::LOCAL_ENV_0_DECAY, kDrumTemplateEnv1Hold);
+		setParam(params::LOCAL_ENV_0_RELEASE, kDrumTemplateEnv1Decay);
+		setParam(params::LOCAL_ENV_1_ATTACK, 0);
+		setParam(params::LOCAL_ENV_1_DECAY, 0);
+		setParam(params::LOCAL_ENV_1_RELEASE, kDrumTemplateEnv2Decay);
+		addExpressionCables();
+		break;
+
+	case SoundTemplate::MPE:
+		setModes(EnvelopeMode::MPE, EnvelopeFollow::Y);
+		// In MPE mode attack and release are how fast the envelope follows its input, and sustain is its level with
+		// no input. Envelope 1 is silent without pressure; envelope 2 sits half way so centred Y leaves it there.
+		// Decay is unused
+		setParam(params::LOCAL_ENV_0_ATTACK, kMpeTemplateSlewUp);
+		setParam(params::LOCAL_ENV_0_SUSTAIN, 0);
+		setParam(params::LOCAL_ENV_0_RELEASE, kMpeTemplateSlewDown);
+		setParam(params::LOCAL_ENV_1_ATTACK, kMpeTemplateSlewUp);
+		setParam(params::LOCAL_ENV_1_SUSTAIN, kMpeTemplateEnv2Level);
+		setParam(params::LOCAL_ENV_1_RELEASE, kMpeTemplateSlewDown);
+
+		// The envelopes now carry the expression, so drop cables that would apply it a second time: pressure to
+		// volume (envelope 1 is the volume envelope), and Y to anything envelope 2 is already patched to
+		deleteCablesIf([&](const PatchCable& cable) {
+			if (!cable.destinationParamDescriptor.isJustAParam()) {
+				return false;
+			}
+			int32_t p = cable.destinationParamDescriptor.getJustTheParam();
+			if (cable.from == PatchSource::AFTERTOUCH) {
+				return p == params::LOCAL_VOLUME;
+			}
+			return cable.from == PatchSource::Y && cableIndex(PatchSource::ENVELOPE_1, p) != 255;
+		});
+		break;
+
+	case SoundTemplate::SAMPLE: {
+		// What a new kit row gets (see setupAsSample), applied to a sound that already exists. FX, arp and the like
+		// are left alone
+		if (synthMode != SynthMode::SUBTRACTIVE) {
+			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
+		}
+		setModes(EnvelopeMode::ADSR);
+		polyphonic = PolyphonyMode::AUTO;
+		lpfMode = FilterMode::TRANSISTOR_24DB;
+		for (Source& source : sources) {
+			source.setOscType(OscType::SAMPLE);
+			source.transpose = 0;
+			source.setCents(0);
+		}
+		transpose = 0;
+		set_cents(0);
+		ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
+		setNumUnison(1, modelStackWithSoundFlags);
+		setUnisonDetune(kDefaultUnisonDetune, modelStackWithSoundFlags);
+
+		for (auto [p, value] : sampleRowParams()) {
+			setRawParam(p, value);
+		}
+		modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
+
+		// Only the cables a new kit row has
+		deleteCablesIf([](const PatchCable&) { return true; });
+		addCable(PatchSource::VELOCITY, params::LOCAL_VOLUME, kSampleDrumVelocityCableUserValue);
+		addExpressionCables();
+
+		// The filter mode decides which cables are allowed
+		setupPatchingForAllParamManagers(modelStack->song);
+		break;
+	}
+	}
 }
 
 // May change mod knob functions. You must update mod knob levels after calling this

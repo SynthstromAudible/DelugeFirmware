@@ -597,6 +597,7 @@ PLACE_SDRAM_DATA Language seven_segment{
         {STRING_FOR_ENV_LEVEL, "LEVL"},
         {STRING_FOR_ENV_FOLLOW_Z, "Z"},
         {STRING_FOR_ENV_FOLLOW_Y, "Y"},
+        {STRING_FOR_SOUND_TEMPLATE, "TMPL"},
         {STRING_FOR_LOOP_CROSSFADE, "XFAD"},
     },
     &built_in::english,

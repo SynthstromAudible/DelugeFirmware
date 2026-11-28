@@ -585,6 +585,7 @@ void HorizontalMenu::endSession() {
 	}
 
 	for (const auto it : items) {
+		it->parentMenuClosed();
 		it->parent = nullptr;
 	}
 }

@@ -1334,6 +1334,28 @@ For a detailed description of this feature, please refer to the feature document
     default of 32 is the classic Deluge shape.
   - In a kit hold :key[AffectEntire] while changing `MODE`, `CURVE` or `FOLLOW` to change it for every sound row.
 
+### 4.5.16 - Sound Templates <Badge text="c1.4" variant="tip" />
+
+- A new `TEMPLATE` setting in the sound's `MASTER` menu, next to `SYNTH MODE`, sets a sound up for a style of playing
+  in one step. To get to it from the grid, press the `SYNTH MODE` shortcut pad twice. Turn the select encoder to choose
+  a template, then press it to apply the template, or press :key[Back] to leave without applying. A template sets the
+  sound up the same way whatever it was like before.
+  - `ADSR`: envelopes 1 and 2 go back to `ADSR` with the settings a new synth has, and the pressure-to-volume and
+    Y-to-filter patch cables a new synth has are added if they're missing.
+  - `DRUM`: envelopes 1 and 2 become `AHD`, with no attack and a short hold and decay, for one-shot hits that play
+    through whether or not the note is held. Envelope 2 decays faster than envelope 1, so in the default patch the
+    filter gives each hit a click. Use the release gold knob to change how long the hit lasts. Like `ADSR`, it adds
+    the pressure and Y patch cables if they're missing.
+  - `MPE`: envelope 1 becomes `MPE` following pressure, so the note's volume follows pressure and is silent without
+    it. Envelope 2 becomes `MPE` following Y, so in the default patch the filter follows Y. The pressure-to-volume and
+    Y-to-filter patch cables are removed, because the envelopes now do that job.
+  - `SAMPLE`: sets the sound up the way a new kit row is (sample oscillators, subtractive mode, open filter, no
+    transpose or unison, ADSR envelopes, and only the velocity, pressure and Y patch cables), then opens the sample
+    browser. Effects and the arpeggiator are left as they are.
+  - Nothing records which template was applied, so songs load on older firmware as before.
+  - In a kit, hold :key[AffectEntire] while pressing the select encoder to apply the template to every sound row, for
+    example to make a whole kit one-shot.
+
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
 ### 4.6.1 - Keyboard View
