@@ -35,6 +35,7 @@
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -332,6 +333,36 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(r.st().walk.patch_polarity).to_equal(Polarity::BIPOLAR);
 		expect(r.st().edit_int).to_equal(strength);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
+	});
+
+	it("presents one row per cable the sound holds, accelerated, its empty press going up", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::patch_cables);
+		static nodes::PatchCablesItem::Rows text;
+		const deluge::ui::views::oled::MenuList m =
+		    nodes::kPatchCablesItem.present(menu_scene().menu_context(), r.st(), text);
+		expect(m.rows.empty()).to_be_false();
+		for (const deluge::ui::widgets::oled::ListRow& row : m.rows) {
+			expect(row.label.empty()).to_be_false();
+			expect(row.selectable).to_be_true();
+		}
+		expect(m.accelerate).to_be_true();
+		expect(m.empty_press_enters).to_be_true();
+		expect(m.title.empty()).to_be_false();
+	});
+
+	it("presents the source picker's given sources as named rows", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::master_volume);
+		r.shift_press(15, 1);
+		const std::array<PatchSource, 2> sources{PatchSource::VELOCITY, PatchSource::AFTERTOUCH};
+		static nodes::SourceSelectionItem::Rows text;
+		const deluge::ui::views::oled::MenuList m = nodes::kSourceSelectionRegularItem.present(r.st(), sources, text);
+		expect(m.rows.size()).to_equal(size_t{2});
+		expect(m.rows[0].label.empty()).to_be_false();
+		expect(std::string{m.rows[0].label}).not_().to_equal(std::string{m.rows[1].label});
 	});
 
 	it("a press on a non-empty cable list enters the cable under the cursor", _ {

@@ -80,9 +80,12 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
 
 #include <cstdint>
 #include <optional>
@@ -101,6 +104,15 @@ namespace deluge::ui::scenes::menu::nodes {
 /// (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp` `PatchCables::selectButtonPress`).
 class PatchCablesItem final : public CustomItem {
 public:
+	/// @brief The words the cable list's rows point at: one "src [src2] value dest" per cable, and the title.
+	struct Rows {
+		char text[instruments::classic::kMaxCables][32];
+		deluge::ui::widgets::oled::ListRow rows[instruments::classic::kMaxCables];
+		deluge::ui::shell::TextScratch title;
+	};
+	/// @brief `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`): one row per cable
+	///        the sound holds, in its order, and the page's title. Reads the model; writes only @p text.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, Rows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -143,6 +155,19 @@ public:
 		Range,
 	};
 	explicit constexpr SourceSelectionItem(Which which) : which_{which} {}
+
+	/// @brief The most sources a picker lists: every `PatchSource` before `NONE`.
+	static constexpr size_t kMaxSources = static_cast<size_t>(PatchSource::NONE);
+	/// @brief The words the source picker's rows point at.
+	struct Rows {
+		deluge::ui::widgets::oled::ListRow rows[kMaxSources];
+		deluge::ui::shell::TextScratch names[kMaxSources];
+		deluge::ui::shell::TextScratch title;
+	};
+	/// @brief `SourceSelection::drawPixelsForOled`'s rows: the names of @p sources (the allowed ones, in the picker's
+	///        order) and the page's title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, std::span<const PatchSource> sources,
+	                                          Rows& text) const;
 
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;

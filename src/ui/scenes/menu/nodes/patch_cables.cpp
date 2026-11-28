@@ -401,20 +401,13 @@ void PatchCablesItem::on_reread(const MenuContext& ctx, MenuState& state) const 
 	}
 }
 
-deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                          const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
+deluge::ui::views::oled::MenuList PatchCablesItem::present(const MenuContext& ctx, const MenuState& state,
+                                                           Rows& text) const {
 	// `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`). Legacy keeps its row
 	// buffers in SDRAM BSS because its `options` vector holds views into them across frames; this port rebuilds them
-	// every frame in the render frame's own stack, which is what an immediate-mode widget wants and costs 32 x 32
-	// bytes.
-	constexpr size_t kRowChars = 32;
-	static_assert(instruments::classic::kMaxCables <= 64, "the row buffer below is sized for legacy's 32 cables");
-	char bufs[instruments::classic::kMaxCables][kRowChars];
-	deluge::ui::widgets::oled::ListRow rows[instruments::classic::kMaxCables];
+	// every frame in storage `draw` owns, 32 x 32 bytes.
+	constexpr size_t kRowChars = sizeof(Rows::text[0]);
 	size_t n = 0;
-
 	for (const deluge::ui::scenes::bind::CableFact& cable : cables_of(ctx)) {
 		if (n >= instruments::classic::kMaxCables) {
 			break;
@@ -422,7 +415,7 @@ deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::o
 		const CableEnds ends = ends_of(cable.depth);
 		const deluge::synth::CableTarget desc = ends.destination;
 		size_t len = 0;
-		char* buf = bufs[n];
+		char* buf = text.text[n];
 		append(buf, len, kRowChars, source_short_name(ends.from));
 		append(buf, len, kRowChars, " ");
 		if (!desc.is_param()) { // a cable modulating another cable's depth
@@ -433,25 +426,26 @@ deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::o
 		append(buf, len, kRowChars, " ");
 		// The destination's short name, from `l10n::patched_param_short_name_at`.
 		append(buf, len, kRowChars, destination_short_name(ctx, static_cast<uint8_t>(desc.param_index())));
-		rows[n].label = std::string_view{buf, len};
-		rows[n].selectable = true;
+		text.rows[n] = {};
+		text.rows[n].label = std::string_view{buf, len};
+		text.rows[n].selectable = true;
 		n++;
 	}
+	const Node* node = focused_of(state);
+	// `PatchCables::drawPixelsForOled` is `drawItemsForOled(options, ...)`, the vertical list, with
+	// `selectEncoderAction`'s clamp and scroll; a press with no cables goes up a level (`selectButtonPress`'s "there
+	// were no items" arm).
+	return {.title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{text.rows, n},
+	        .accelerate = true,
+	        .empty_press_enters = true};
+}
 
-	// `PatchCables::drawPixelsForOled` is `drawItemsForOled(options, ...)`, i.e. exactly
-	// the vertical list `ui::widgets::oled::list` is the port of -- including `selectEncoderAction`'s clamp
-	// and scroll (`PatchCables::selectEncoderAction`), which `list` already owns.
-	state.tick.render_resp = deluge::ui::widgets::oled::list(
-	    f, deluge::ui::widgets::oled::menu_rect(f), state.list[depth_of(state)],
-	    std::span<const deluge::ui::widgets::oled::ListRow>{rows, n}, state.scroll[depth_of(state)],
-	    /*allow_motion=*/true, /*accelerate=*/true);
-	if (n == 0 && f.select_pressed()) {
-		// `PatchCables::selectButtonPress`'s "There were no items" arm: with nothing to select, the
-		// press goes up a level -- `MenuItem::selectButtonPress`'s own `return nullptr`. `list` never
-		// reports `entered` on an empty span, so this is the only way that press is seen.
-		state.tick.render_resp.entered = true;
-	}
-	return state.tick.render_resp;
+deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
+	Rows text;
+	return deluge::ui::views::oled::menu_list(f, present(ctx, state, text), state.list[depth_of(state)],
+	                                          state.scroll[depth_of(state)]);
 }
 
 deluge::ui::shell::Result PatchCablesItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -523,43 +517,44 @@ void SourceSelectionItem::on_focus(const MenuContext& ctx, MenuState& state) con
 	}
 }
 
-deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                              const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
-	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
-	PatchSource sources[kNumPatchSources];
-	const size_t n = allowed_sources(ctx, destination, sources);
-
-	deluge::ui::widgets::oled::ListRow rows[kNumPatchSources];
-	deluge::ui::shell::TextScratch scratch[kNumPatchSources];
+deluge::ui::views::oled::MenuList SourceSelectionItem::present(const MenuState& state,
+                                                               std::span<const PatchSource> sources, Rows& text) const {
+	const size_t n = std::min(sources.size(), kMaxSources);
 	for (size_t i = 0; i < n; i++) {
 		// The names alone: `shouldDrawDotOnValue` (`origin/main:src/deluge/gui/menu_item/source_selection.cpp`) is the
 		// 7-segment display's dot, and `drawPixelsForOled` marks nothing.
-		rows[i].label = deluge_profile().text_or_digits(source_display_string(sources[i]), scratch[i]);
-		rows[i].selectable = true;
+		text.rows[i] = {};
+		text.rows[i].label = deluge_profile().text_or_digits(source_display_string(sources[i]), text.names[i]);
+		text.rows[i].selectable = true;
 	}
-
+	const Node* node = focused_of(state);
 	// `SourceSelection::drawPixelsForOled` hand-builds a three-row window over the *unfiltered* source table, skipping
-	// disallowed entries as it walks. This port filters first and hands `list` the allowed sources only, which shows
+	// disallowed entries as it walks. This port filters first and hands the list the allowed sources only, which shows
 	// the same rows in the same order and gets the windowing, the clamp and `selectEncoderAction`'s allowed-only walk
-	// (`SourceSelection::selectEncoderAction`) from the widget instead of re-deriving them.
-	state.tick.render_resp = deluge::ui::widgets::oled::list(
-	    f, deluge::ui::widgets::oled::menu_rect(f), state.list[depth_of(state)],
-	    std::span<const deluge::ui::widgets::oled::ListRow>{rows, n}, state.scroll[depth_of(state)],
-	    /*allow_motion=*/true, /*accelerate=*/true);
+	// from the widget instead of re-deriving them.
+	return {.title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{text.rows, n},
+	        .accelerate = true,
+	        .empty_press_enters = true};
+}
 
-	// `selectEncoderAction`'s `s = sourceMenuContents[newValue]`: the cursor IS the value,
-	// so it is republished every frame rather than only when it moves.
+deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
+	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
+	PatchSource sources[kNumPatchSources];
+	const size_t n = allowed_sources(ctx, destination, sources);
+	Rows text;
+	const deluge::ui::widgets::core::Response r =
+	    deluge::ui::views::oled::menu_list(f, present(state, std::span<const PatchSource>{sources, n}, text),
+	                                       state.list[depth_of(state)], state.scroll[depth_of(state)]);
+	// `selectEncoderAction`'s `s = sourceMenuContents[newValue]`: the cursor IS the value, so the scene republishes it
+	// from the list's cursor every frame, after the view has moved it.
 	const int32_t cursor = state.list[depth_of(state)].cursor;
 	if (n != 0 && cursor >= 0 && static_cast<size_t>(cursor) < n) {
 		PatchSource& chosen = which_ == Which::Range ? state.walk.patch_range_source : state.walk.patch_source;
 		chosen = sources[cursor];
 	}
-	if (n == 0 && f.select_pressed()) {
-		state.tick.render_resp.entered = true; // nothing to pick: the press goes up, as an empty list must
-	}
-	return state.tick.render_resp;
+	return r;
 }
 
 deluge::ui::shell::Result SourceSelectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
