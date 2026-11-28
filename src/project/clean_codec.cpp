@@ -1,5 +1,7 @@
 #include "project/clean_codec.h"
 
+#include "project/note_codec.h"
+
 #include "project/schema/song_schema.h"
 #include "serialization/schema/codec.h"
 #include "serialization/tree.h"
@@ -99,7 +101,16 @@ Value encode_clean(const SongDocument& song, std::string_view firmware, const Co
 }
 
 std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Value& root, const CodecPlugins& plugins) {
-	return read_document(root, kSongKind, kSongKind, schema::kSongSchema, plugins);
+	auto loaded = read_document(root, kSongKind, kSongKind, schema::kSongSchema, plugins);
+	if (loaded) {
+		// Each note's fields are read alone; a row holds them as the firmware's reader would make it.
+		for (auto& [id, clip] : loaded->value.clips) {
+			for (DocNoteRow& row : clip.note_rows) {
+				normalise_notes(row.notes);
+			}
+		}
+	}
+	return loaded;
 }
 
 PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {

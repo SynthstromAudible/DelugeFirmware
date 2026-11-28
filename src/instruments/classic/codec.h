@@ -19,6 +19,7 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
+#include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
 #include <expected>
@@ -113,6 +114,12 @@ encode_entry(const SoundState& state, std::string_view key, const plugin::CodecC
 /// @return Nothing, or why the element cannot be read (two ranges of a source with the same top note).
 [[nodiscard]] std::expected<void, plugin::StateError> decode(const serialization::Value& element, SoundState& state,
                                                              const plugin::CodecContext& context);
+
+/// @brief Settle @p state, just read, as the firmware that wrote its element played it: an FM sound written before
+/// community 1.2 rendered no filter, whatever filter modes it saved, so its filters are off.
+/// @param state    The state decode read.
+/// @param firmware The firmware that wrote the element.
+void settle_as_written(SoundState& state, const FirmwareVersion& firmware);
 
 /// @brief What a sound's slot says once it is changed: the record it decodes to, and its instrument entries the change
 /// touched, in file order.

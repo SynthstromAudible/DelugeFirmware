@@ -5,6 +5,7 @@
 /// load clamped, and so does every output of it as a preset.
 
 #include "project/document.h"
+#include "project/preset_document.h"
 #include "serialization/value.h"
 
 #include <cstddef>
@@ -35,5 +36,12 @@ struct CleanSummary {
 /// @return What it showed, or what failed.
 [[nodiscard]] std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool is_json,
                                                                    const CleanFaults& faults = {});
+
+/// @brief Check one legacy synth or kit preset: read into the model, through the clean format and back, it must hold
+/// what it held but for what its clean load clamps, and its clean save must be stable.
+/// @param text    The preset document.
+/// @param is_json True when @p text is JSON, false when it is XML.
+/// @return What it showed (one preset), or what failed; "has no preset" for a document that holds none.
+[[nodiscard]] std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json);
 
 } // namespace deluge::project

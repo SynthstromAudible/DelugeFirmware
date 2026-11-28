@@ -46,14 +46,15 @@ struct DocNoteRow {
 	// NoteRow::syncDrumId().
 	std::optional<uint32_t> drum_id;
 
-	/// SAVE-time note representation, rebuilt from the engine note vector at write and freed after (transient
-	/// scratch -- must not permanently double note RAM). Contiguous vector (no stable-address requirement: nothing
-	/// holds a pointer into it, unlike the note-row pool).
+	/// The row's notes, in order: a decoded document's notes, or the save's projection of the engine's (rebuilt from
+	/// the engine note vector at write and freed after, so the live model never holds them twice). Nothing holds a
+	/// pointer into it.
 	std::vector<DocNote> notes;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the persistent fields are; drum_id is a shadow and notes are save-time scratch.
+	/// Equal when the persistent fields are. drum_id is a shadow; notes are left out because the live model holds them
+	/// only while it saves, so a round trip compares them by the text it writes.
 	bool operator==(const DocNoteRow& other) const {
 		return y == other.y && loop_length_if_independent == other.loop_length_if_independent
 		       && colour_offset == other.colour_offset && sequence_direction == other.sequence_direction

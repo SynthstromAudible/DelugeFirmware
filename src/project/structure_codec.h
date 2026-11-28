@@ -54,9 +54,10 @@ namespace deluge::project {
 /// @param rowElement The note row's element.
 /// @param row        The record to fill.
 /// @param min_y The lowest y this row may take, raised past it on return: a clip's rows rise strictly in file order.
+/// @param context The document's context: its firmware version decides which form of notes is read.
 /// @return Nothing on success, or the LoadError.
 [[nodiscard]] std::expected<void, LoadError> decode(const serialization::Value& rowElement, DocNoteRow& row,
-                                                    int32_t& min_y);
+                                                    int32_t& min_y, const DecodeContext& context);
 
 /// @brief An audio clip's sample, its positions (as the int32 the file holds), pitch, playback and priority.
 /// @param clip The audio clip record to encode.

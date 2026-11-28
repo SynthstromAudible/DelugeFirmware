@@ -7,6 +7,9 @@
 
 #include <cppspec.hpp>
 
+#include <optional>
+#include <vector>
+
 #include "support/printers/param_target_printer.h"
 
 using namespace deluge::project;
@@ -18,31 +21,53 @@ namespace {
 Value element(std::string_view xml, std::string_view name) {
 	return *deluge::serialization::parseXml(xml)->find(name);
 }
+
+/// The target of mod button @p button's knob @p knob in @p controls; none when it has no entry.
+std::optional<ParamTarget> target_at(const std::vector<ControllerMapping>& controls, int button, int knob) {
+	for (const ControllerMapping& mapping : controls) {
+		if (mapping.control.button == button && mapping.control.knob == knob) {
+			return mapping.target;
+		}
+	}
+	return std::nullopt;
+}
+
+/// A classic sound's knob on @p id.
+ParamTarget engine(ParamId id) {
+	return engine_target(id.value);
+}
 } // namespace
 
 // clang-format off
 describe controls("a sound's mod knobs as model records", ${
-	it("reads mod knobs by button and knob, a cable's depth included", _ {
+	it("reads mod knobs by button and knob over a new sound's pages, a cable's depth included", _ {
 		Value sound = element(R"(<sound><modKnobs>
 			<modKnob controlsParam="pan" /><modKnob controlsParam="volumePostFX" />
 			<modKnob controlsParam="pitch" patchAmountFromSource="lfo1" /><modKnob controlsParam="nosuchparam" />
 			<modKnob controlsParam="lfo1Rate" /></modKnobs></sound>)", "sound");
 		auto controls = decode_controls(sound, deluge::instruments::classic::kNaming);
-		expect(controls.size()).to_equal(size_t{4});
-		expect(controls[2].target.id.value)
-		    .to_equal(deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kPitch)->value);
-		const auto& lfo = controls[2].control;
-		expect(static_cast<int>(lfo.button)).to_equal(1);
-		expect(static_cast<int>(lfo.knob)).to_equal(0);
-		// the unnamed fourth entry is skipped but still takes (1, 1); lfo1Rate is button 2, knob 0
-		const auto& rate = controls[3].control;
-		expect(static_cast<int>(rate.button)).to_equal(2);
-		expect(static_cast<int>(rate.knob)).to_equal(0);
+		// every knob a sound has: the file's five places over the device pages' sixteen
+		expect(controls.size()).to_equal(size_t{16});
+		expect(target_at(controls, 1, 0))
+		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kPitch))});
+		// the unnamed fourth knob, (1, 1), stays on its page's; lfo1Rate is button 2, knob 0
+		expect(target_at(controls, 1, 1)).to_equal(std::optional{engine(ip::kLpfFrequency)});
+		expect(target_at(controls, 2, 0)).to_equal(std::optional{engine(ip::kLfo1Rate)});
+		// a knob past the file's keeps its page's
+		expect(target_at(controls, 7, 0)).to_equal(std::optional{engine(ip::kBitcrushAmount)});
+	});
+
+	it("keeps a pre-3.2 cable range knob on its page, as the firmware reads it", _ {
+		Value sound = element(R"(<sound><modKnobs><modKnob controlsParam="range" patchAmountFromSource="lfo2" />
+			</modKnobs></sound>)", "sound");
+		expect(target_at(decode_controls(sound, deluge::instruments::classic::kNaming), 0, 0))
+		    .to_equal(std::optional{engine(ip::kPan)});
 	});
 
 	it("points a mod knob's volume target where the runtime does", _ {
 		Value sound = element(R"(<sound><modKnobs><modKnob controlsParam="volume" /></modKnobs></sound>)", "sound");
-		expect(decode_controls(sound, deluge::instruments::classic::kNaming)[0].target.id.value).to_equal(ip::kVolumePostFX.value);
+		expect(target_at(decode_controls(sound, deluge::instruments::classic::kNaming), 0, 0))
+		    .to_equal(std::optional{engine(ip::kVolumePostFX)});
 	});
 
 	it("reads a plain arp name as the arp's param, and arpRate with a source as the cable to its row", _ {
@@ -50,17 +75,11 @@ describe controls("a sound's mod knobs as model records", ${
 			<modKnob controlsParam="arpGate" /><modKnob controlsParam="arpRate" />
 			<modKnob controlsParam="arpRate" patchAmountFromSource="lfo1" /></modKnobs></sound>)", "sound");
 		const auto controls = decode_controls(sound, deluge::instruments::classic::kNaming);
-		expect(controls.size()).to_equal(size_t{3});
-		if (controls.size() != 3) {
-			return;
-		}
-		using deluge::project::ParamSpace;
-		using deluge::project::ParamTarget;
-		expect(controls[0].target).to_equal(ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate});
-		expect(controls[1].target).to_equal(ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate});
-		expect(controls[2].target)
-		    .to_equal(deluge::project::engine_target(deluge::instruments::classic::cable_depth_id(
-		        deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kArpRate)->value));
+		expect(target_at(controls, 0, 0)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate}});
+		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate}});
+		expect(target_at(controls, 1, 0))
+		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(
+		        deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kArpRate))});
 
 		Value again = Value::makeMap();
 		encode_controls(controls, deluge::instruments::classic::kNaming, again);

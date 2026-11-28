@@ -19,6 +19,7 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
 
 #include <optional>
 #include <span>
@@ -36,13 +37,15 @@ struct ParamRef {
 	[[nodiscard]] constexpr bool operator==(const ParamRef&) const = default;
 };
 
-/// @brief How a plugin names its params in files: its id, a file name → id map, the inverse, and the rule a mod
-/// knob's target follows (nullptr: none). The views a ref holds point into the plugin's static names.
+/// @brief How a plugin names its params in files: its id, a file name → id map, the inverse, the rule a mod knob's
+/// target follows (nullptr: none), and the pages a new owner's mod knobs start on (none: they start on nothing). The
+/// views a ref holds point into the plugin's static names.
 struct ParamNaming {
 	PluginId plugin;
 	std::optional<ParamId> (*id_of)(const ParamRef& ref);
 	ParamRef (*ref_of)(ParamId id);
 	ParamId (*mod_knob_target)(ParamId id);
+	std::span<const RemotePage> knob_pages;
 };
 
 /// @brief The naming of @p plugin in @p namings, or nullptr.

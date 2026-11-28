@@ -1296,4 +1296,12 @@ serialization::Value dump_state(const SoundState& state) {
 	return dump_flat(state, to_flat(state));
 }
 
+void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
+	if (synth_mode(state) == SynthMode::FM
+	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
+		sound_effects(state).filter.hpf_mode = effects::FilterMode::OFF;
+		sound_effects(state).filter.lpf_mode = effects::FilterMode::OFF;
+	}
+}
+
 } // namespace deluge::instruments::classic

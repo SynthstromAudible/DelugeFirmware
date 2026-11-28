@@ -17,6 +17,8 @@
 
 #include "project/document.h"
 
+#include "project/preset_document.h"
+
 #include "project/audio_input.h"
 #include "project/sound_routing_codec.h"
 
@@ -29,7 +31,11 @@
 #include "serialization/tree.h"
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
+#include <optional>
+#include <string_view>
+#include <utility>
 
 namespace deluge::project {
 
@@ -131,6 +137,96 @@ Value boxed(std::string_view name, Value element) {
 	return box;
 }
 
+/// Lets the minters see the ids @p output and its drums hold, so the ids they mint pass every one of them.
+void see_output(const Value& output, IdMinter& outputIds, IdMinter& drumIds) {
+	outputIds.see(output);
+	if (const Value* sources = output.find("soundSources")) {
+		for (const NamedChild& drum : children(*sources)) {
+			if (is_drum_element(drum.name) && drum.node->isMap()) {
+				drumIds.see(*drum.node);
+			}
+		}
+	}
+}
+
+/// The output @p output as the records of @p document: its entry, its record, a kit's drums, and its mappings. Ids
+/// come from the minters, which have already seen every element's id.
+/// @tparam Document A SongDocument or a PresetDocument: each holds outputs, their order, drums and mappings.
+/// @return An audio track's `outputRecordingIndex` when its input is a specific track, which the song resolves to an
+///         id once every output is read; nullopt otherwise.
+template <typename Document>
+std::optional<int64_t> decode_output(const NamedChild& output, Document& document, IdMinter& outputIds,
+                                     IdMinter& drumIds, int32_t magnitude, const FirmwareVersion& firmware,
+                                     const CodecPlugins& plugins) {
+	SongDocument::OutputEntry entry{.id = outputIds.id_of(*output.node), .element = std::string(output.name)};
+	DocOutput& record = document.outputs[entry.id] = new_output(output.name);
+	(void)decode_identity(*output.node, output.name, record);
+	// The source is read only for a track whose channel is a specific track: the file writes an index either way.
+	std::optional<int64_t> recordingIndex;
+	if (auto index = int_of(output.node->find("outputRecordingIndex"));
+	    index && output.name == "audioTrack" && record.input_channel == kInputChannelSpecificTrack) {
+		recordingIndex = *index;
+	}
+	if (output.name == "sound") {
+		if (plugins.instruments.decode != nullptr) {
+			record.instrument = InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
+			                                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
+			                                   .routing = decode_routing(*output.node),
+			                                   .tick_magnitude = magnitude};
+		}
+		if (const Value* arp = output.node->find("arpeggiator")) {
+			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
+			decode(*arp, record.arp.emplace(new_arp_record(magnitude)), std::optional<int32_t>{magnitude});
+		}
+	}
+	if (const deluge::plugin::ParamNaming* naming = naming_of(output.name, plugins)) {
+		record.controls = decode_controls(*output.node, *naming);
+		decode_mappings(*output.node, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, document.mappings,
+		                naming);
+	}
+	if (has_input(output.name)) {
+		decode_mappings(*output.node, TrackOwner{entry.id, output.name == "kit"}, document.mappings);
+	}
+	if (has_chain(output.name) && plugins.chains.decode != nullptr) {
+		record.effects = plugins.chains.decode(*output.node, ChainHome::TRACK, magnitude);
+	}
+	if (const Value* sources = output.node->find("soundSources")) {
+		for (const NamedChild& drum : children(*sources)) {
+			if (!is_drum_element(drum.name) || !drum.node->isMap()) {
+				continue;
+			}
+			const uint32_t id = drumIds.id_of(*drum.node);
+			DocDrum& drumRecord = document.drums[id];
+			(void)decode_identity(*drum.node, drum.name, drumRecord);
+			// Every kit row has an arp, a new row's when its element holds none.
+			drumRecord.arp = new_arp_record(magnitude);
+			if (const Value* arp = drum.node->find("arpeggiator")) {
+				// A sound's element holds the arp's sync level relative to the song's tick magnitude.
+				decode(*arp, *drumRecord.arp,
+				       drumRecord.drum_type == DrumType::SOUND ? std::optional<int32_t>{magnitude} : std::nullopt);
+			}
+			if (drumRecord.drum_type == DrumType::SOUND) {
+				if (plugins.instruments.decode != nullptr) {
+					drumRecord.instrument =
+					    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
+					                   .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
+					                   .routing = decode_routing(*drum.node),
+					                   .tick_magnitude = magnitude};
+				}
+				if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
+					drumRecord.controls = decode_controls(*drum.node, *naming);
+					decode_mappings(*drum.node, ControlsAddress{ControlsAddress::Kind::DRUM, id}, document.mappings,
+					                naming);
+				}
+			}
+			decode_mappings(*drum.node, DrumOwner{id}, document.mappings);
+			entry.drums.push_back({.id = id, .element = std::string(drum_element(document.drums[id].drum_type))});
+		}
+	}
+	document.output_order.push_back(std::move(entry));
+	return recordingIndex;
+}
+
 } // namespace
 
 const SongDocument::ClipEntry* SongDocument::clip_entry(uint32_t id) const {
@@ -182,16 +278,8 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 		}
 	}
 	for (const NamedChild& output : outputs) {
-		if (!is_output_element(output.name) || !output.node->isMap()) {
-			continue;
-		}
-		outputIds.see(*output.node);
-		if (const Value* sources = output.node->find("soundSources")) {
-			for (const NamedChild& drum : children(*sources)) {
-				if (is_drum_element(drum.name) && drum.node->isMap()) {
-					drumIds.see(*drum.node);
-				}
-			}
+		if (is_output_element(output.name) && output.node->isMap()) {
+			see_output(*output.node, outputIds, drumIds);
 		}
 	}
 
@@ -200,69 +288,9 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 		if (!is_output_element(output.name) || !output.node->isMap()) {
 			continue;
 		}
-		SongDocument::OutputEntry entry{.id = outputIds.id_of(*output.node), .element = std::string(output.name)};
-		DocOutput& record = document.outputs[entry.id] = new_output(output.name);
-		(void)decode_identity(*output.node, output.name, record);
-		// The source is read only for a track whose channel is a specific track: the file writes an index either way.
-		if (auto index = int_of(output.node->find("outputRecordingIndex"));
-		    index && output.name == "audioTrack" && record.input_channel == kInputChannelSpecificTrack) {
-			recordingFrom.emplace_back(entry.id, *index);
+		if (auto index = decode_output(output, document, outputIds, drumIds, magnitude, context.firmware, plugins)) {
+			recordingFrom.emplace_back(document.output_order.back().id, *index);
 		}
-		if (output.name == "sound") {
-			if (plugins.instruments.decode != nullptr) {
-				record.instrument = InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-				                                   .state = plugins.instruments.decode(*output.node, magnitude),
-				                                   .routing = decode_routing(*output.node),
-				                                   .tick_magnitude = magnitude};
-			}
-			if (const Value* arp = output.node->find("arpeggiator")) {
-				// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-				decode(*arp, record.arp.emplace(), std::optional<int32_t>{magnitude});
-			}
-		}
-		if (const deluge::plugin::ParamNaming* naming = naming_of(output.name, plugins)) {
-			record.controls = decode_controls(*output.node, *naming);
-			decode_mappings(*output.node, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, document.mappings,
-			                naming);
-		}
-		if (has_input(output.name)) {
-			decode_mappings(*output.node, TrackOwner{entry.id, output.name == "kit"}, document.mappings);
-		}
-		if (has_chain(output.name) && plugins.chains.decode != nullptr) {
-			record.effects = plugins.chains.decode(*output.node, ChainHome::TRACK, magnitude);
-		}
-		if (const Value* sources = output.node->find("soundSources")) {
-			for (const NamedChild& drum : children(*sources)) {
-				if (!is_drum_element(drum.name) || !drum.node->isMap()) {
-					continue;
-				}
-				const uint32_t id = drumIds.id_of(*drum.node);
-				DocDrum& drumRecord = document.drums[id];
-				(void)decode_identity(*drum.node, drum.name, drumRecord);
-				if (const Value* arp = drum.node->find("arpeggiator")) {
-					// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-					decode(*arp, drumRecord.arp.emplace(),
-					       drumRecord.drum_type == DrumType::SOUND ? std::optional<int32_t>{magnitude} : std::nullopt);
-				}
-				if (drumRecord.drum_type == DrumType::SOUND) {
-					if (plugins.instruments.decode != nullptr) {
-						drumRecord.instrument =
-						    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-						                   .state = plugins.instruments.decode(*drum.node, magnitude),
-						                   .routing = decode_routing(*drum.node),
-						                   .tick_magnitude = magnitude};
-					}
-					if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
-						drumRecord.controls = decode_controls(*drum.node, *naming);
-						decode_mappings(*drum.node, ControlsAddress{ControlsAddress::Kind::DRUM, id}, document.mappings,
-						                naming);
-					}
-				}
-				decode_mappings(*drum.node, DrumOwner{id}, document.mappings);
-				entry.drums.push_back({.id = id, .element = std::string(drum_element(document.drums[id].drum_type))});
-			}
-		}
-		document.output_order.push_back(std::move(entry));
 	}
 
 	for (const auto* list : {&sessionClips, &arrangementClips}) {
@@ -292,7 +320,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 					DocNoteRow& docRow = record.note_rows.emplace_back();
 					docRow.y = -32768; // a new row's place, before the file or the rows above it move it
 					docRow.sequence_direction = SequenceDirection::OBEY_PARENT;
-					(void)decode(*row, docRow, minY);
+					(void)decode(*row, docRow, minY, context);
 				}
 				entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
 			}
@@ -455,6 +483,32 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 	auto root = Value::makeMap();
 	root.set("song", std::move(map));
 	return root;
+}
+
+std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const CodecPlugins& plugins,
+                                                       int32_t tick_magnitude) {
+	if (!root.isMap()) {
+		return std::unexpected(LoadError::NOT_A_MAP);
+	}
+	// A synth preset's element is `sound`; files before it was renamed call it `synth`.
+	constexpr std::array<std::pair<std::string_view, std::string_view>, 4> kRoots{
+	    {{"sound", "sound"}, {"synth", "sound"}, {"kit", "kit"}, {"midi", "midi"}}};
+	for (const auto& [key, element] : kRoots) {
+		const Value* node = root.find(key);
+		if (node == nullptr || !node->isMap()) {
+			continue;
+		}
+		PresetDocument document;
+		IdMinter outputIds;
+		IdMinter drumIds;
+		see_output(*node, outputIds, drumIds);
+		// A preset's root names the firmware that wrote it; one that names none is read as the oldest. A preset has no
+		// other output to record from, so a recording index has nothing to name.
+		(void)decode_output(NamedChild{.name = element, .node = node}, document, outputIds, drumIds, tick_magnitude,
+		                    serialization::firmware_of(*node, FirmwareVersion::official({})), plugins);
+		return document;
+	}
+	return std::unexpected(LoadError::MISSING_PRESET);
 }
 
 } // namespace deluge::project

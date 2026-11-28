@@ -305,6 +305,18 @@ class Builds:
         return None
 
 
+# The lock every build of one test tree takes: the gates run side by side, and a corpus gate's script builds its
+# target in the tree a ctest gate builds, so two links would race over the same archives.
+TREE_BUILD_LOCK = ".build.lock"
+
+
+def tree_build(tree: Path, argv: list[str]) -> list[str]:
+    """`argv`, a build of `tree`, holding the tree's build lock (none where there is no flock: macOS)."""
+    if shutil.which("flock") is None:
+        return argv
+    return ["flock", str(tree / TREE_BUILD_LOCK), *argv]
+
+
 def _steps(
     root: Path, h: hr.Harness, passthrough: list[str], junit_dir: Path | None
 ) -> list[tuple[str, list[str]]]:
@@ -324,7 +336,7 @@ def _steps(
                 ["cmake", "-S", str(root / h.source), "-B", str(tree), *h.configure],
             )
         )
-    steps.append(("build", ["cmake", "--build", str(tree)]))
+    steps.append(("build", tree_build(tree, ["cmake", "--build", str(tree)])))
     # --no-tests=error: a -R filter that matches nothing must fail, not pass having run nothing.
     run = [
         "ctest",

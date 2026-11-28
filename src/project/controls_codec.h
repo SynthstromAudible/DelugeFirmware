@@ -26,9 +26,9 @@
 namespace deluge::project {
 
 /// @brief The controls a sound's @p element holds: its mod knobs (`modKnobs`, knob 0 then 1 of each button in turn),
-/// each pointed at the param @p naming gives its target. A knob whose target the naming cannot name is left out (it
-/// still takes its place); a knob's target follows the naming's mod-knob rule. Learned MIDI knobs are bindings
-/// (mapping_codec).
+/// each pointed at the param @p naming gives its target, over the naming's starting pages. A knob whose target the
+/// naming cannot name leaves its slot on its page (or on nothing); a knob's target follows the naming's mod-knob rule.
+/// Learned MIDI knobs are bindings (mapping_codec).
 [[nodiscard]] std::vector<ControllerMapping> decode_controls(const serialization::Value& element,
                                                              const deluge::plugin::ParamNaming& naming);
 

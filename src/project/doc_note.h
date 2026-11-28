@@ -16,24 +16,27 @@
  */
 
 #pragma once
+#include "project/note_probability.h"
+
 #include <cstdint>
 
 namespace deluge::project {
 
-/// @brief The DOM-owned save representation of one engine Note: a flat mirror of the fields the note serializer
-/// emits.
+/// @brief One note as a song holds it: a decoded document's notes, and the save's projection of the engine's (rebuilt
+/// from the engine's note vector at save, while the engine `Note` stays authoritative at runtime).
 ///
 /// `iterance` is `project::Iterance`'s packed form (`Iterance::packed`, read back with `Iterance::from_packed`), the
-/// form a song file stores. Rebuilt from the engine note vector at save; the engine `Note`
-/// stays authoritative at runtime.
+/// form a song file stores; `probability` is the stored byte, its bit 7 kFollowPreviousProbability. A member a
+/// document leaves out takes the value a new note has: one tick long, at the default velocity and lift, always played.
 struct DocNote {
 	int32_t pos{0};
-	int32_t length{0};
-	uint8_t velocity{0};
-	uint8_t probability{0};
-	uint16_t iterance{0}; ///< `Iterance::packed()`
-	uint8_t fill{0};
-	uint8_t lift{0}; ///< noteOff velocity
+	int32_t length{1};
+	uint8_t velocity{kDefaultVelocity};
+	uint8_t probability{kProbabilityValueCount};
+	uint16_t iterance{0};       ///< `Iterance::packed()`; 0 is kIteranceOff
+	uint8_t fill{0};            ///< FillMode::OFF
+	uint8_t lift{kDefaultLift}; ///< noteOff velocity
+	bool operator==(const DocNote&) const = default;
 };
 
 } // namespace deluge::project

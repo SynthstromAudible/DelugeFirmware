@@ -6,6 +6,7 @@
 
 #include "project/document.h"
 #include "project/launch_style.h"
+#include "project/schema/note_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
 
@@ -50,6 +51,7 @@ struct ConstClipView {
 namespace clip_detail {
 
 inline constexpr sch::FieldDesc kBendRange = sch::value_scalar<int32_t>({.min = 0, .max = kMaxBendRange});
+inline constexpr sch::FieldDesc kNote = sch::value_record(kNoteDesc);
 
 inline constexpr std::array kNoteRowFields{
     sch::scalar<&DocNoteRow::y>("y"),
@@ -58,6 +60,7 @@ inline constexpr std::array kNoteRowFields{
     sch::scalar<&DocNoteRow::sequence_direction>("sequenceDirection", {.words = kSequenceDirectionWords}),
     sch::optional<&DocNoteRow::bend_range>("bendRange", kBendRange),
     sch::scalar<&DocNoteRow::muted>("muted"),
+    sch::list<&DocNoteRow::notes>("notes", kNote),
 };
 static_assert(sch::keys_unique(kNoteRowFields));
 

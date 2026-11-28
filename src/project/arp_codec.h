@@ -33,6 +33,12 @@ namespace deluge::project {
 /// @return The element: the settings, then each host value the record holds.
 [[nodiscard]] serialization::Value encode(const ArpRecord& record, std::optional<int32_t> tick_magnitude);
 
+/// @brief The arp a new sound or kit row starts with, in a song of @p tick_magnitude: every setting at its default, and
+///        its sync level the song's (`8 - tick_magnitude`, as the firmware's new arpeggiator takes it).
+/// @param tick_magnitude The song's input tick magnitude.
+/// @return The record.
+[[nodiscard]] ArpRecord new_arp_record(int32_t tick_magnitude);
+
 /// @brief Read an arp element's settings and host values into @p record. Attributes the element lacks keep
 ///        @p record's values; an older file's single `mode` word sets the mode, octave mode and note mode when the
 ///        element has no `arpMode`.

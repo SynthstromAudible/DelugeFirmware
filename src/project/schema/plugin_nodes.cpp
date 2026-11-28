@@ -85,7 +85,7 @@ sch::PluginRead read_instrument_state(void* member, const Value& node, sch::Walk
 		context.note(sch::LoadNote::Kind::PLUGIN_VERSION_DIFFERS);
 	}
 	slot.tick_magnitude = parsed->tick_magnitude;
-	slot.state = held.plugins->instruments.decode(*parsed->entries, slot.tick_magnitude);
+	slot.state = held.plugins->instruments.decode(*parsed->entries, slot.tick_magnitude, kInstrumentStateFirmware);
 	return sch::PluginRead::DECODED;
 }
 

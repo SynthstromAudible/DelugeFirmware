@@ -18,7 +18,7 @@ namespace deluge::project {
 
 /// @brief The schema revision this firmware's documents record. Every change to the schema bumps it; the schema-lock
 /// gate (tests/golden/schema/schema.lock.json) holds the two together.
-inline constexpr uint32_t kSchemaRevision = 1;
+inline constexpr uint32_t kSchemaRevision = 2;
 
 /// @brief Whether @p root is a clean-format document (it has the `deluge` header).
 /// @param root A parsed document.
@@ -33,7 +33,8 @@ inline constexpr uint32_t kSchemaRevision = 1;
 [[nodiscard]] serialization::Value encode_clean(const SongDocument& song, std::string_view firmware,
                                                 const CodecPlugins& plugins);
 
-/// @brief The song a clean document holds.
+/// @brief The song a clean document holds, each note row normalised as the firmware's reader makes one
+/// (normalise_notes): the file's notes are read field by field, and a combination no row holds is settled after.
 /// @param root    A parsed clean document.
 /// @param plugins The codecs of the instrument and chain nodes.
 /// @return The song and what its load did that the document did not say; or why it could not be read.

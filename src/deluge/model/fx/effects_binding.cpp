@@ -24,15 +24,16 @@
 
 namespace deluge::model {
 
+deluge::effects::SongDefaults songDefaults(int32_t tick_magnitude) {
+	return {.delay_sync_level = static_cast<SyncLevel>(8 - tick_magnitude),
+	        .sidechain = modulation::default_sidechain_state(tick_magnitude)};
+}
+
 deluge::effects::SongDefaults songDefaults() {
 	// The song being loaded, or else the current one; with none, the stored default magnitude
 	const Song* song = preLoadedSong != nullptr ? preLoadedSong : currentSong;
-	const int32_t magnitude = song != nullptr
-	                              ? song->project.transport.inside_world_tick_magnitude
-	                                    + song->project.transport.inside_world_tick_magnitude_offset_from_bpm
-	                              : FlashStorage::defaultMagnitude;
-	return {.delay_sync_level = static_cast<SyncLevel>(8 - magnitude),
-	        .sidechain = modulation::default_sidechain_state()};
+	return songDefaults(song != nullptr ? song->project.transport.input_tick_magnitude()
+	                                    : FlashStorage::defaultMagnitude);
 }
 
 EffectsBinding::EffectsBinding() {

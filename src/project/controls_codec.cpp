@@ -21,6 +21,9 @@
 #include "project/knob_ref.h"
 #include "serialization/tree.h"
 
+#include <array>
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -39,31 +42,43 @@ constexpr uint8_t kModButtons = 8;
 } // namespace
 
 std::vector<ControllerMapping> decode_controls(const Value& element, const deluge::plugin::ParamNaming& naming) {
-	std::vector<ControllerMapping> controls;
-	if (!element.isMap()) {
-		return controls;
+	// Each knob's target, by its place (button * 2 + knob): the naming's page first, then the file's.
+	std::array<std::optional<ParamTarget>, kModButtons * 2> targets{};
+	for (const deluge::plugin::RemotePage& page : naming.knob_pages) {
+		for (std::size_t which = 0; which < 2 && page.section < kModButtons; ++which) {
+			if (const std::optional<deluge::plugin::ParamId> param = page.slots[which].param) {
+				targets[page.section * 2 + which] = engine_target(param->value);
+			}
+		}
 	}
-	if (const Value* modKnobs = element.find("modKnobs")) {
-		uint8_t place = 0;
+	const Value* modKnobs = element.isMap() ? element.find("modKnobs") : nullptr;
+	if (modKnobs != nullptr) {
+		std::size_t place = 0;
 		for (const Value* knob : serialization::elements_named(*modKnobs, "modKnob")) {
-			const auto button = static_cast<uint8_t>(place / 2);
-			const auto which = static_cast<uint8_t>(place % 2);
-			++place;
-			if (button >= kModButtons || !knob->isMap()) {
+			const std::size_t at = place++;
+			if (at >= targets.size() || !knob->isMap()) {
 				continue;
 			}
 			const deluge::plugin::ParamRef ref = ref_in(*knob);
-			// The plugin's param of the name, else the arp's (a plain name the plugin does not take)
+			// The plugin's param of the name, else the arp's (a plain name the plugin does not take); a knob that
+			// names neither leaves its slot as it was
 			if (std::optional<deluge::plugin::ParamId> id = naming.id_of(ref)) {
 				if (naming.mod_knob_target != nullptr) {
 					id = naming.mod_knob_target(*id);
 				}
-				controls.push_back({ModKnobControl{button, which}, engine_target(id->value)});
+				targets[at] = engine_target(id->value);
 			}
 			else if (const std::optional<deluge::plugin::ParamId> arp =
 			             ref.source.empty() ? deluge::arp::find_by_file_name(ref.param) : std::nullopt) {
-				controls.push_back({ModKnobControl{button, which}, ParamTarget{.space = ParamSpace::ARP, .id = *arp}});
+				targets[at] = ParamTarget{.space = ParamSpace::ARP, .id = *arp};
 			}
+		}
+	}
+	std::vector<ControllerMapping> controls;
+	for (std::size_t at = 0; at < targets.size(); ++at) {
+		if (targets[at]) {
+			controls.push_back(
+			    {ModKnobControl{static_cast<uint8_t>(at / 2), static_cast<uint8_t>(at % 2)}, *targets[at]});
 		}
 	}
 	return controls;

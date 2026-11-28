@@ -13,7 +13,14 @@ if [[ ! -f "$tree/build.ninja" ]]; then
     echo "model-equality-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-cmake --build "$tree" --target model_equality --config Debug >/dev/null
+# The gates run side by side and build the one host tree: each build holds the tree's build lock, as dbt's ctest
+# gates' builds do (scripts/tasks/task-test.py's tree_build; no flock: macOS, unlocked).
+build=(cmake --build "$tree" --target model_equality --config Debug)
+if command -v flock >/dev/null; then
+    flock "$tree/.build.lock" "${build[@]}" >/dev/null
+else
+    "${build[@]}" >/dev/null
+fi
 corpus=""
 for candidate in "${DELUGE_SONG_CORPUS:-}" "${DELUGE_BACKUP:+$DELUGE_BACKUP/SONGS}" "$HOME/Deluge Backup/SONGS"; do
     if [[ -n "$candidate" && -d "$candidate" ]]; then
