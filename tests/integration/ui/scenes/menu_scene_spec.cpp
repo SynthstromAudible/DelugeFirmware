@@ -312,7 +312,7 @@ constexpr const Node* deep_outer_children[] = {&deep_inner};
 constexpr Node deep_outer = menu::submenu(sid(String::STRING_FOR_FILTERS), deep_outer_children);
 
 // `sync_leaf` is appended last, like `deep_outer` before it, so the visible window at cursor 0 --
-// and therefore the recorded root goldens -- is unchanged (`render_vertical` draws no scrollbar,
+// and therefore the recorded root goldens -- is unchanged (`present_list` draws no scrollbar,
 // so even the total count moving from 7 to 8 does not move a pixel there). `chain_source_leaf`
 // follows it, for the same reason and with the same effect.
 constexpr const Node* settings_children[] = {&lpf_page,   &int_leaf,    &decimal_leaf,
@@ -834,7 +834,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// `oled::list`'s selected row runs its label through `scroll_text`, which
 		// self-arms the panel's own gate (`request_repaint_after`) whenever the label overflows
 		// its row; `tests/unit/ui/widgets/list_spec.cpp`'s "scrolls a selected label..." already pins that
-		// mechanics directly. What was untested is the OTHER half: does `MenuView::render_vertical`
+		// mechanics directly. What was untested is the OTHER half: does `present_list`
 		// actually reach it with a real, focused, over-long node? Every over-long row the goldens
 		// record is unselected -- legacy truncates that case too, so nothing was
 		// missing there -- and nothing exercised the selected one through the real scene.

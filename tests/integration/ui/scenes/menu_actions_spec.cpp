@@ -164,7 +164,7 @@ constexpr uint8_t kSelectEncoder = 3;
 /// The same table's 4 = `EncoderRole::GoldUpper` (`kDelugeEncoders`, `ui/shell/profiles/deluge.cpp`), which lowers to
 /// `InputSnapshot::edit[0]` (`InputLowering::end_tick`). It does not move a `Kind::Int` leaf:
 /// `int_value` claims the select turn instead (`ui/widgets/oled/values.cpp`'s `select_delta`),
-/// as `render_leaf_int` records (`MenuView::render_leaf_int`, `ui/scenes/menu/view.cpp`).
+/// as `MenuScene::draw_screen` records (`MenuScene::draw_screen`, `ui/scenes/menu/menu_scene.cpp`).
 constexpr uint8_t kGoldUpperEncoder = 4;
 /// Matrix coordinates of the select-encoder button (`kMatrix`, `ui/shell/profiles/deluge.cpp`).
 constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;

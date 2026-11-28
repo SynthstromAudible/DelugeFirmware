@@ -740,7 +740,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// Five: `lpf_freq` is a `PatchedParam` node too, so the script gained a second GoldUpper turn
 		// after the Back -- and the first one's snapshot would be empty, same as `menu_decimal` above. The
 		// `after_select_turn` snapshot is not recorded either (byte-identical to `after_shortcut`, for
-		// the reason `render_leaf_decimal` claims-and-ignores the select encoder) -- see the script
+		// the reason `MenuScene::draw_screen` claims-and-ignores the select encoder) -- see the script
 		// file's own notes for both.
 		expect(result.snapshots).to_equal(uint32_t{5});
 
@@ -842,7 +842,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// than wraps. So the +40 detents stop at the top of the node's own range instead of coming back round to OFF.
 		//
 		// **And this is what backs the missing gold-turn snapshot.** The script's last
-		// step is `GoldUpper -4`, after the clamp: `render_leaf_sync_level` never calls `f.edit()`, so
+		// step is `GoldUpper -4`, after the clamp: `views::oled::menu_sync_level` never calls `f.edit()`, so
 		// the value must still be sitting on `range.max`. A gold knob that was live would have dragged
 		// it 8 steps down off the clamp and failed here. (The gold step comes after the clamp on purpose: placed between
 		// the two select turns, the following clamp would make this assertion true whatever the gold

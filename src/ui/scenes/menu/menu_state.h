@@ -31,7 +31,7 @@ inline constexpr uint8_t kMenuDepth = 8;
 ///
 /// Matches `kMaxDynamicChildren` (`node.h`), so a `dynamic_children` hook that fills its whole
 /// window is never truncated by the renderer. The row array this sizes is the scene's one large
-/// stack allocation (~4 KB in `render_vertical`); it is a frame local rather than a member so it
+/// stack allocation (~4 KB in `present_list`); it is a frame local rather than a member so it
 /// costs nothing between ticks.
 inline constexpr size_t kMaxMenuChildren = kMaxDynamicChildren;
 

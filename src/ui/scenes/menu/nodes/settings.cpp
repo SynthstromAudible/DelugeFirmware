@@ -248,7 +248,7 @@ deluge::ui::widgets::core::Response FirmwareVersionItem::draw(deluge::ui::widget
 	// A context with no UI facts has no version to show: the readout is empty.
 	draw_readout(f, ctx.ports.ui != nullptr ? ctx.ports.ui->firmware_version() : std::string_view{});
 	// The select press leaves the item, same as every other leaf's arm (`menu_scene.cpp`'s
-	// `render_leaf_sync_level`, for one) -- `Kind::Custom`'s own dispatch draws nothing else, so
+	// `views::oled::menu_sync_level`, for one) -- `Kind::Custom`'s own dispatch draws nothing else, so
 	// this item claims it itself.
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;

@@ -363,7 +363,7 @@ deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widget
 
 	// `IntegerWithOff::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the huge centred
 	// number, or "OFF" at 0. `f.bounds()`, not `menu_rect(f)`, for the reason
-	// `MenuView::render_leaf_int` spells out -- `int_value` places its digits at a rect-relative
+	// `views::oled::menu_int` spells out -- `int_value` places its digits at a rect-relative
 	// `kValueY` calibrated for the full panel.
 	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::int_value(
 	    f, f.bounds(), state.edit_int, mpe_zone_channels_range(ctx, state),
@@ -375,7 +375,7 @@ deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widget
 	}
 	// `int_value` owns the gold knobs only, so the select press that leaves the item
 	// (`MenuItem::selectButtonPress` returning nullptr -> `goUpOneLevel`) is this scene's to claim,
-	// and the select *encoder* is claimed for the same reason `render_leaf_int` claims it.
+	// and the select *encoder* is claimed for the same reason `MenuScene::draw_screen` claims it.
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
