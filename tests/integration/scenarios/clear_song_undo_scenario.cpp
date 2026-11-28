@@ -28,11 +28,11 @@
 #include "scenarios/support/scenario_report.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/context_menu/clear_song.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/reversion.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -124,7 +124,7 @@ bool g_unBoundToFile = false;
 int32_t g_unPreloadsBefore = 0;
 int32_t g_unPreloads = 0;
 
-/// What the clear was seen to have done by the time `acceptCurrentOption()` returned.
+/// What the clear was seen to have done by the time `shell_host::clearSong()` returned.
 bool g_swappedOnReturn = false;
 bool g_modeReleasedOnReturn = false;
 /// Whether a next song held as the clear began was still held when it returned.
@@ -442,7 +442,7 @@ void runTick() {
 		g_runsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
 
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during a take or a slice leaves
-		(void)deluge::gui::context_menu::clearSong.acceptCurrentOption();
+		deluge::gui::shell_host::clearSong();
 		g_nextHeldAfterClear = playbackHandler.nextSongPending_;
 		playbackHandler.nextSongPending_ = false;
 

@@ -31,7 +31,6 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/clear_song.h"
 #include "gui/context_menu/load_instrument_preset.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
@@ -40,6 +39,7 @@
 #include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/load/preset_walk.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -2938,7 +2938,7 @@ void runBlankTick() {
 			deluge_audio_load_set_latency_ms(kHoldMs);
 			deluge_file_bytes_set_latency_ms(kDocumentHoldMs);
 		}
-		(void)deluge::gui::context_menu::clearSong.acceptCurrentOption();
+		deluge::gui::shell_host::clearSong();
 		printf("PL-PROBE leg=%s cleared=1\n", legName(g_leg));
 		startWait("the cleared song's preset arriving", kMaxLegTicks);
 		g_blankStep = BlankStep::Wait;

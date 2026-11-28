@@ -177,6 +177,9 @@ private:
 	///        (the latter only once the claim gate has let the event through).
 	/// @return True if a step reported `handled`; false once `dropped_` has been incremented.
 	bool run_chain(const UiEvent& event, const UiContext& ctx);
+	/// @brief The scene @p event goes to: the input top, or the bottom scene for a horizontal or vertical encoder the
+	///        input top passes to the root view (`Scene::passes_scroll_to_root`).
+	Scene& target_for(const UiEvent& event);
 
 	/// Real surfaces a `Repaint` action can name -- `Main` through `Aux`. `None` is excluded: it
 	/// keeps `surfaces.h`'s "no surface, never matches" meaning and is never itself a slot (see

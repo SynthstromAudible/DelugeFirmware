@@ -326,6 +326,9 @@ enum class GridPadClaim : uint8_t {
 	/// The scene owns every pad but the audition column, which goes to the instrument clip view whenever the clip is
 	/// an instrument clip, whatever the root view, and is swallowed otherwise: the sample marker editor's `padAction`.
 	AllButClipAudition,
+	/// The scene owns the audition column alone; every other pad goes to the root view as it is: the MIDI-learn and
+	/// song-macro context menus' `padAction`, which hand the grid and the first sidebar column to the song view.
+	AuditionOnly,
 };
 
 /// @brief The parts of the pad grid a scene draws itself -- `Scene::pad_regions()`'s return type.
@@ -458,6 +461,15 @@ public:
 	/// @return False by default.
 	virtual bool passes_pads_beneath() const { return false; }
 
+	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
+	///
+	/// A cover that answers true leaves the scrolling to the view the whole stack is over, whatever else is stacked
+	/// between, as legacy's MIDI-learn and song-macro context menus hand both encoders to the song view past the menu
+	/// that opened them. The router gives such an encoder to the bottom scene; a host whose root view is not a scene
+	/// hands it to that view.
+	/// @return False by default.
+	[[nodiscard]] virtual bool passes_scroll_to_root() const noexcept { return false; }
+
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
 	virtual void tick(uint32_t dt_ms) {}
@@ -515,6 +527,15 @@ public:
 	/// @brief Should the scene beneath still draw \p role, with this scene drawn over it?
 	/// @param role The surface in question.
 	virtual bool oled_transparent(SurfaceRole role) const { return false; }
+	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
+	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
+	///        (`gui/ui/shell_host_ui.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
+	///        over it.
+	/// @return Nothing by default: the scene cannot say, so a host copies the whole panel.
+	[[nodiscard]] virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,
+	                                                                    gfx::oled::Size /*panel*/) const {
+		return std::nullopt;
+	}
 	/// @brief Is this scene passive: drawn over whatever is beneath, but never taking its input?
 	///
 	/// A popup, a console line and the working animation are the shipped cases: legacy draws all

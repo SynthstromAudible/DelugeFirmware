@@ -1,0 +1,26 @@
+# SONG MACROS from the song menu: its window over the menu, a macro chosen in the first sidebar column so the window
+# names its kind, the scroll and a grid pad handed to the song view, EXIT leaving the mode.
+# card: content/bare.img
+100   snapshot boot
+300   button Session down
+320   button Session up
+1000  snapshot song
+1300  button SelectEnc down
+1320  button SelectEnc up
+2000  snapshot song-menu
+2300  encoder Select +6
+2800  snapshot on-macros
+3100  button SelectEnc down
+3120  button SelectEnc up
+3800  snapshot window
+4100  pad 16 7 down
+4220  pad 16 7 up
+4800  snapshot macro-chosen
+5100  encoder Horizontal +1
+5800  snapshot scrolled
+6100  pad 2 3 down
+6220  pad 2 3 up
+6800  snapshot pad
+7100  button SelectEnc down
+7120  button SelectEnc up
+7800  snapshot exited

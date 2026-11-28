@@ -210,6 +210,10 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
                    int32_t first, core::ScrollText& label, bool allow_motion = true, std::string_view footer = {},
                    core::ScrollText* footer_label = nullptr);
 
+/// @brief Where `option_window` draws its window on a panel of @p panel's size, in the panel's own coordinates: the
+///        box with its outline. Everything the window draws, its footer included, lies inside it.
+[[nodiscard]] gfx::oled::Rect option_window_rect(gfx::oled::Size panel);
+
 /// @brief Ports legacy `Slicer::renderOLED` (`origin/main:src/deluge/gui/ui/slicer.cpp`): a framed 100x31 window
 ///        with a left-aligned heading, a rule under it, and one value centred below the rule.
 ///

@@ -1,8 +1,8 @@
-#include "gui/context_menu/clear_song.h"
 #include "gui/ui/load/load_song_ui.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/automation_view.h"
@@ -105,9 +105,7 @@ void dispatchRootViewOpens() {
 		(void)openUI(&loadSongUI);
 		break;
 	case HostRootViews::Open::CLEAR_SONG:
-		if (deluge::gui::context_menu::clearSong.setupAndCheckAvailability()) {
-			(void)openUI(&deluge::gui::context_menu::clearSong);
-		}
+		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);
 		break;
 	case HostRootViews::Open::NONE:
 		break;

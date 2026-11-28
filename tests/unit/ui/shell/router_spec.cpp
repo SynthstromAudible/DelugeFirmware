@@ -35,11 +35,13 @@ public:
 	}
 
 	bool select_acts_on_release() const override { return acts_on_release; }
+	bool passes_scroll_to_root() const noexcept override { return passes_scroll; }
 
 	Result next_result = Result::unhandled();
 	int calls = 0;
 	bool last_shift = false;
 	bool acts_on_release = false;
+	bool passes_scroll = false;
 
 private:
 	SceneKind kind_;
@@ -154,6 +156,32 @@ struct FullRig {
 
 // clang-format off
 describe shell_router("shell::Router", $ {
+	it("gives a scroll encoder to the root scene when the cover passes the scroll to it", _ {
+		Rig r;
+		r.stack.push({kB});
+		r.scene_b.passes_scroll = true;
+		r.scene_a.next_result = handled_no_actions();
+		UiEvent turn{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Horizontal, .delta = 1};
+		r.router.route(turn, make_ctx(r.lowering));
+		turn.encoder = EncoderRole::Vertical;
+		r.router.route(turn, make_ctx(r.lowering));
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "scene"});
+		expect(r.scene_b.calls).to_equal(0);
+	});
+
+	it("keeps a scroll encoder on the cover when it does not pass it, and the select turn on the cover always", _ {
+		Rig r;
+		r.stack.push({kB});
+		r.scene_b.next_result = handled_no_actions();
+		r.router.route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Horizontal, .delta = 1},
+		               make_ctx(r.lowering));
+		r.scene_b.passes_scroll = true;
+		r.router.route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Select, .delta = 1},
+		               make_ctx(r.lowering));
+		expect(r.log).to_equal(std::vector<std::string>{"scene_b", "scene_b"});
+		expect(r.scene_a.calls).to_equal(0);
+	});
+
 	it("routes in the legacy order and stops at the first handler", _ {
 		Rig r;
 		r.scene_a.next_result = handled_no_actions();

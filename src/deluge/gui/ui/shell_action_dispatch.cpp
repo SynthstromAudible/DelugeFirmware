@@ -22,11 +22,11 @@
 #include "gui/ui/shell_action_dispatch.h"
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
-#include "gui/context_menu/configure_song_macros.h"
-#include "gui/context_menu/midi_learn_mode.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -353,27 +353,25 @@ void performMenuAction(const MenuActionRequest& req) {
 		break;
 
 	case MenuAction::OpenSongMidiLearn:
-		// `song::MidiLearn::selectButtonPress`'s two statements
-		// (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`), in legacy's order.
-		// **The `bool` is discarded here because it is discarded there**, and this is the one of the two whose answer
-		// can be false -- what that means, and what it costs, is the header's "@par The two context menus open even
-		// when setupAndCheckAvailability() says no".
-		(void)gui::context_menu::midiLearnMode.setupAndCheckAvailability();
-		openUI(&gui::context_menu::midiLearnMode);
+		// `song::MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`): the mode,
+		// then its window -- only when the mode took (the header's "@par The song menu's two mode windows").
+		if (shell_host::song_actions().enter_midi_learn().has_value()) {
+			(void)openSongMenu(SongMenu::MidiLearnMode);
+		}
 		break;
 
 	case MenuAction::OpenSongMacros:
-		// `song::ConfigureMacros::selectButtonPress`'s two statements
-		// (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`), in legacy's order. The discarded `bool`
-		// here can only ever be `true` (`ConfigureSongMacros::setupAndCheckAvailability` in
-		// `gui/context_menu/configure_song_macros.cpp`, its `return true`), so the discard costs nothing at this site
-		// -- see the header for the site where it does.
-		(void)gui::context_menu::configureSongMacros.setupAndCheckAvailability();
-		openUI(&gui::context_menu::configureSongMacros);
+		// `song::ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`).
+		shell_host::song_actions().enter_macros_config();
+		(void)openSongMenu(SongMenu::SongMacros);
 		break;
 	}
 }
 } // namespace
+
+bool stemExportRendersOffline() {
+	return stemExport.renderingOffline();
+}
 
 bool hostInhibitsScreensaver() {
 	return deluge::hid::display::OLED::isPermanentPopupPresent() || stemExport.processStarted;

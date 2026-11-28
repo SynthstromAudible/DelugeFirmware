@@ -2775,7 +2775,7 @@ describe browser_slicer_doors("scenes::browser::BrowserScene the slicer's two do
 		(void)fake_browser_host().take_choice();
 		select_folder(r, false);
 		const context_menu::Descriptor& kit = context_menu::descriptor(context_menu::DescriptorId::SampleBrowserKit);
-		expect(kit.accept(sound_context(f), 1)).to_be_true();
+		expect(kit.accept(sound_context(f), 1)).to_equal(context_menu::AfterAccept::StayOpen);
 		const std::optional<browser::BrowserChoice> choice = fake_browser_host().take_choice();
 		expect(choice.has_value()).to_be_true();
 		if (choice.has_value()) {

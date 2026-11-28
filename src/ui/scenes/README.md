@@ -21,7 +21,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `l10n_bridge.{h,cpp}`, `ui/scenes/profile.{h,cpp}` | the l10n lookups the shell's profile leaves null, and `scenes::deluge_profile()` that fills them in |
 | `menu/` | the `Node` data model (`node.h`), `MenuContext` (`context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
 | `bind/` | `deluge_ui_scenes_bind`, its own library: what a node edits (`bind::Target`), read from the model's records and the engines' descriptors; the ports (`bind/ports/`, collected in `bind::Ports`) a scene reads and writes the host through; writes leave as requests |
-| `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each of these scenes but the context menu holds its const present members in `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp` and `recorder/present.cpp` |
+| `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each holds its present step beside it: `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp`, `recorder/present.cpp` and `context_menu/present_window.cpp` |
 | `overlay/` | the param popup, the count-in digit and the screensaver drawing |
 | `slicing/`, `audio_clip/`, `timeline/` | the slicer (its present members in `slicing/present.cpp`), the audio clip view (the first root scene; its present members in `audio_clip/present.cpp`), and the scroll/zoom state clip views share |
 | `services/` | `ModKnobs`, `GlobalControls`, `MidiLearn` and what they share (knob pushes, source names, view state, the waveform read and paint, the peak retry, favourites) |
@@ -491,15 +491,27 @@ While the hold is up, the keys, Enter, BACK, SELECT and the sidebar do nothing.
 ### The context menu (`context_menu/`)
 
 `context_menu::ContextMenuScene` is one scene plus a `Descriptor` table, opened with
-`Action::Kind::Push` and a `DescriptorId` argument. Nine descriptors ship: the five settings resets,
+`Action::Kind::Push` and a `DescriptorId` argument. Fourteen descriptors ship: the five settings resets,
 the audio clip's source selector, the sample browser's two long-press menus (SAMPLES for a kit,
-LOAD FILES for a synth), and its DELETE? menu, which blinks SAVE as `main`'s saving menus do
-(`Descriptor::for_saving`). The browser's folder menus use the last three hooks: `options_now` (legacy's
-`isCurrentOptionAvailable`, re-asked before every render, turn and accept), `pad` (the keyboard
-beneath reads the press; `passes_pads_beneath`) and `busy` (BACK, Select and pads refused while
-their load runs). The window is `ui::widgets::oled::option_window`, not `ui::widgets::oled::list`: legacy insets the
+LOAD FILES for a synth) and its DELETE? menu, and the song's five, which the app opens through
+`gui::ui::openSongMenu` (`gui/ui/song_menus.h`): CLEAR SONG?, the stem export's STOP and DONE, and the song menu's
+MIDI LEARN and SONG MACROS. The scene reaches the app through `bind::SongActions` and `bind::DeviceActions`.
+
+It draws as the other scenes do: `present_window` (`context_menu/present_window.h`) fills a
+`views::oled::ContextMenuWindow` and `views::oled::context_menu` draws it. The select turn is the scene's, claimed in
+`render_oled` before the window is filled, because a descriptor's `on_move` can write the model (the audio source's
+commit-on-move); the view claims the select press and BACK, and `after_render` acts on them. What an accept does next
+is `AfterAccept`. A descriptor's LEDs (`leds`, DELETE?'s SAVE blink and CLEAR SONG?'s LOAD blink among them) and greyout
+are data. The browser's folder menus use three more hooks: `options_now` (legacy's `isCurrentOptionAvailable`,
+re-asked before every render, turn and accept), `pad` (the keyboard beneath reads the press; `passes_pads_beneath`) and
+`busy` (BACK, Select and pads refused while their load runs). The song menu's two mode windows hold a song view mode:
+the song view takes the grid, the first sidebar column and both scroll encoders (`GridPadClaim::AuditionOnly`,
+`Scene::passes_scroll_to_root`), and the window keeps the audition column.
+
+The window is `ui::widgets::oled::option_window`, not `ui::widgets::oled::list`: legacy insets the
 label by 1, sizes the highlight at 106 and pins the cursor to the bottom row, none of which `list`
-does. The box is a fixed 100×40 `PopupStyle::Permanent` square with the title drawn at x 22.
+does. The box is a fixed 100×40 `PopupStyle::Permanent` square with the title drawn at x 22; it is the scene's
+`oled_footprint`, so over a legacy view the guest copies only the box and the view shows around it.
 
 ### The file browser (`browser/`)
 

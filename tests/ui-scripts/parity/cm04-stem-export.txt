@@ -1,0 +1,35 @@
+# The stem export's cancel window: in the arranger, SAVE held and RECORD starts an export; BACK opens STOP EXPORT
+# STEMS?, whose BACK leaves the export running and whose OK stops it. (An export run to its end is longer than the
+# emulator runs; DONE EXPORT STEMS is covered by context_menu_entry_spec.)
+# card: content/sweep-bare.img
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load kitchen
+14000 snapshot loaded
+22000 button Session down
+22020 button Session up
+23000 snapshot arranger
+23200 button Save down
+23400 button Record down
+23420 button Record up
+23600 button Save up
+25000 snapshot exporting
+25200 button Back down
+25220 button Back up
+26000 snapshot cancel_window
+26200 button SelectEnc down
+26220 button SelectEnc up
+28000 snapshot stopped
+29000 button Back down
+29020 button Back up
+30000 snapshot cancel_again
+30200 button Back down
+30220 button Back up
+31000 snapshot still_exporting
+31200 button Back down
+31220 button Back up
+32000 snapshot cancel_third
+32200 button SelectEnc down
+32220 button SelectEnc up
+34000 snapshot stopped_again

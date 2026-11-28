@@ -1,8 +1,10 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
@@ -24,6 +26,8 @@ static PopupType popup_type_of(const deluge::base::notify::Notice& n) {
 
 void drain_notifications() {
 	using namespace deluge::base::notify;
+	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
+	deluge::gui::shell_host::runPendingSongActions();
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
 	// The shell keeps its own copy of every fact; a guest asleep when one arrives is woken for it.
 	shellHostUI.wakeForPendingFacts();
@@ -33,6 +37,10 @@ void drain_notifications() {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 	if (d.any()) {
+		// The stem export ended: its DONE window, in place of the cancel window if that is up.
+		if (d.has(Dirty::StemExportFinished)) {
+			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
+		}
 		const LegacyRedraw r = legacy_redraw_for(d);
 		RootUI* root = getRootUI();
 

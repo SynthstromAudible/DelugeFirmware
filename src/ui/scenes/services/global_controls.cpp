@@ -212,8 +212,7 @@ void GlobalControls::handle_load(bool on, const UiContext& ctx) {
 			return;
 		}
 		if (ctx.shift) {
-			// `context_menu::clearSong.setupAndCheckAvailability()` then `openUI(&context_menu::clearSong)`: the legacy
-			// menu, which the host checks and opens.
+			// Main's `context_menu::clearSong`, which the host opens as the context menu scene's clear-song menu.
 			open_song_ui(SongOpen::ClearSong);
 			return;
 		}

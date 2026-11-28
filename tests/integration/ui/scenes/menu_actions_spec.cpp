@@ -62,8 +62,6 @@
 #include "support/card_access.h"
 #include "support/popup_capture.h"
 
-#include "gui/context_menu/configure_song_macros.h"
-#include "gui/context_menu/midi_learn_mode.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
@@ -94,6 +92,7 @@
 #include "processing/engines/audio_engine.h" // audioSampleTimer, the KEYBOARD release arm's clock
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
+#include "ui/scenes/context_menu/context_menu_scene.h"
 
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
@@ -630,6 +629,16 @@ struct ActionLogGuard {
 	}
 	~ActionLogGuard() { actionLogger.deleteAllLogs(); }
 };
+
+/// @return Whether the guest shows the context menu scene on @p id, as the song menu's two mode windows open.
+bool song_window_up(deluge::ui::scenes::context_menu::DescriptorId id) {
+	namespace cm = deluge::ui::scenes::context_menu;
+	if (!isUIOpen(&shellHostUI) || !shellHostUI.shell().stack().has_input_scene()) {
+		return false;
+	}
+	return shellHostUI.shell().stack().input_top().kind() == cm::kContextMenuSceneKind
+	       && cm::context_menu_scene().descriptor_id() == id;
+}
 
 /// @brief The `View` and UI-mode state `OpenSongMidiLearn` moves, saved and put back by hand.
 ///
@@ -1864,71 +1873,18 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 });
 
 describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one-line verbs", $ {
-	// The last three arms. Each is one legacy statement -- or, for the two context
-	// menus, one legacy *pair* -- so they share a group rather than getting three of their own.
-	//
-	// **All three run the real legacy callee, and none of them needs a decision function.** That
-	// was not obvious: `StartStemExport` has a separate chooser (`stemExportTypeForRootUI`) because its
-	// acting half arms the recorder and enters `UI_MODE_STEM_EXPORT`. None of these three does anything
-	// comparable -- `setClipLengthEqualToSampleLength` writes the model and shows a popup, and the
-	// two openers move a view mode and push a UI onto `uiNavigationHierarchy`, all of which a spec
-	// can seat, observe and put back.
+	// The last three arms. Each is one legacy statement -- or, for the two mode windows, the mode and its window -- so
+	// they share a group rather than getting three of their own.
 	//
 	// Every example is a control leg and a subject that **differ in exactly one call**,
 	// `dispatchShellActions()` -- same rig, same fixture, same root, same press, same ticks. The
 	// control's job is to say the press really filed, so the subject's effect is attributable to the
 	// arm and not to a press that never landed.
 	//
-	// What each example can and cannot see is stated where it bites: `SessionView::gridModeActive`
-	// and `previousGridModeActive` are private (`gui/views/session_view.h`), so the half
-	// of `enterMidiLearnMode`/`enterMacrosConfigMode` that moves them is asserted only through the
-	// state that *is* reachable -- `currentUIMode` and `currentSong->persistentView.sessionLayout`.
-	//
-	// @par What these examples do NOT pin, and why that is a fact about legacy rather than a hole
-	//
-	// **The ORDER of the two statements in each context-menu arm.** Swapping them -- `openUI(...)` first,
-	// `setupAndCheckAvailability()` second -- leaves this group green; measured, not assumed. The arms are written in
-	// main's order because they are a transcription (`MidiLearn::selectButtonPress` in
-	// `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`), and it is worth knowing that no test defends it.
-	//
-	// It is not merely unobserved, though. **It is unobservable**, and the reason is every effect
-	// `openUI` has, not just the one that is easy to name. `openUI` does
-	// five things, and each is inert with respect to `setupAndCheckAvailability`:
-	//
-	//   1. **The push** (`uiNavigationHierarchy[numUIsOpen] = newUI`), which happens FIRST inside `openUI` -- before
-	//      any of the four below -- so nothing here observes a half-open stack either way.
-	//   2. **`uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC)`** (the call right after the push). A *different* timer
-	//      from the only one this arm's other statement arms: `View::midiLearnFlash` sets `TimerName::MIDI_LEARN_FLASH`
-	//      (`gui/views/view.cpp`). Neither clears the other.
-	//   3. **`PadLEDs::reassessGreyout()`** (the call after that). **This is the one that could have made the
-	//      order observable, which is why it belongs in the argument rather than being left out of
-	//      it.** It recomputes from `getUIGreyoutColsAndRows`, which walks the
-	//      hierarchy top-down and takes the first UI that answers true -- and by then the context
-	//      menu is already top, in either order. `MidiLearnMode::getGreyoutColsAndRows`
-	//      (`gui/context_menu/midi_learn_mode.cpp`) then answers two **constants** and reads no
-	//      state at all, `currentUIMode` included. Had that greyout depended on the MIDI-learn mode,
-	//      the two orders would give different pad greyouts and this example would be hiding a real
-	//      difference.
-	//   4. **`newUI->opened()`**. Neither context menu overrides it, so it is `UI::opened`:
-	//      `focusRegained()` -- for a `ContextMenu`, one
-	//      `blinkLed(IndicatorLED::BACK)` (`gui/context_menu/context_menu.cpp`) -- and then
-	//      `return true`, **unconditionally**. That last word matters: the `!success` branch
-	//      (`openUI` in `gui/ui/ui.cpp`) pops the UI and calls `oldUI->focusRegained()`, which WOULD be
-	//      order-sensitive, and it is unreachable here for that reason rather than by luck. Nothing
-	//      on the path -- `getTitle`/`getOptions` included (`midi_learn_mode.cpp`) -- reads
-	//      `currentUIMode`, and the LED is not the `IndicatorLED::LEARN` that `View::startMIDILearn`
-	//      blinks (`View::startMIDILearn` in `gui/views/view.cpp`).
-	//   5. **`renderUIsForOled()`**, which sets `doesOLEDNeedRendering = true` and nothing
-	//      else. No frame is composed inside `openUI`, so there is no transient render
-	//      in which the mode could differ.
-	//
-	// And the reverse direction is closed too, which the list above does not cover on its own:
-	// `View::midiLearnFlash` calls `getRootUI()->midiLearnFlash()`, so
-	// running `setupAndCheckAvailability()` *after* the open would be observable if the open moved
-	// the root. It cannot: `getRootUI()` reads `uiNavigationHierarchy[0]` (`gui/ui/ui.cpp`)
-	// and `openUI` writes index `numUIsOpen`, which is >= 1 whenever a root view is open --
-	// the precondition `stemExportTypeForRootUI`'s own note in `gui/ui/shell_action_dispatch.cpp`
-	// states and these examples establish with `setRootUILowLevel(&sessionView)`.
+	// `SessionView::gridModeActive` and `previousGridModeActive` are private (`gui/views/session_view.h`), so the half of
+	// `enterMidiLearnMode`/`enterMacrosConfigMode` that moves them is asserted only through the state that is
+	// reachable -- `currentUIMode` and `currentSong->persistentView.sessionLayout` -- and the window through the guest's
+	// stack.
 
 	it("SetClipLengthToSampleLength: sets the clip's length from the sample, as legacy's view does", _ {
 		select_language();
@@ -2005,7 +1961,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
 	});
 
-	it("OpenSongMidiLearn: arms MIDI learn and opens the context menu, which is both statements", _ {
+	it("OpenSongMidiLearn: arms MIDI learn and opens its window", _ {
 		select_language();
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
@@ -2014,9 +1970,8 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 			// The control. One call different.
 			Rig control;
 			// `sessionView` as the root, because that is the only root the item is relevant under
-			// (`song::MidiLearn::isRelevant`, `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and because
-			// `MidiLearnMode::setupAndCheckAvailability` acts on `sessionView` by name
-			// (`gui/context_menu/midi_learn_mode.cpp`).
+			// (`song::MidiLearn::isRelevant`, `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and because the
+			// song actions enter the mode on `sessionView` by name.
 			setRootUILowLevel(&sessionView);
 			// `View::startMIDILearn` only arms from `UI_MODE_NONE` or `UI_MODE_MIDI_LEARN`
 			// (`View::startMIDILearn`), so the seed is the mode under which legacy succeeds.
@@ -2024,7 +1979,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 			expect(press_child_leaving_request(control, nodes::root_song, nodes::song_midi_learn)).to_be_true();
 
 			expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-			expect(isUIOpen(&deluge::gui::context_menu::midiLearnMode)).to_be_false();
+			expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
 			expect(scene().take_action().action).to_equal(MenuAction::OpenSongMidiLearn);
 		}
 
@@ -2034,18 +1989,32 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(press_child_leaving_request(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
 		deluge::gui::ui::dispatchShellActions();
 
-		// `origin/main:src/deluge/gui/menu_item/song/midi_learn.h` `MidiLearn::selectButtonPress` --
-		// `MidiLearnMode::setupAndCheckAvailability`
-		// (`gui/context_menu/midi_learn_mode.cpp`) -> `SessionView::enterMidiLearnMode`
-		// -> `View::startMIDILearn`, whose one globally visible write is
-		// `currentUIMode = UI_MODE_MIDI_LEARN`. It is also exactly what
-		// `setupAndCheckAvailability` returns (`midi_learn_mode.cpp`), so this assertion says the
-		// discarded bool was `true` here as well.
+		// `MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`): the song actions'
+		// `enter_midi_learn` -> `SessionView::enterMidiLearnMode` -> `View::startMIDILearn`, whose one globally
+		// visible write is `currentUIMode = UI_MODE_MIDI_LEARN`, then the window, since the mode took.
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_MIDI_LEARN));
-		// `origin/main:src/deluge/gui/menu_item/song/midi_learn.h` `MidiLearn::selectButtonPress` -- the `openUI` that
-		// runs whatever the bool said.
-		expect(isUIOpen(&deluge::gui::context_menu::midiLearnMode)).to_be_true();
+		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_true();
 		expect(scene().take_action().engaged()).to_be_false();
+	});
+
+	it("OpenSongMidiLearn: opens no window when another UI mode keeps MIDI learn from arming (D214)", _ {
+		select_language();
+		UiStackGuard ui_guard;
+		MidiLearnGuard learn_guard;
+		Rig r;
+		setRootUILowLevel(&sessionView);
+		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself.
+		const SessionGridMode grid_mode_before = sessionView.gridMode();
+		const bool learning_before = sessionView.learningFromMenu();
+		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+		expect(press_child_leaving_request(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
+		deluge::gui::ui::dispatchShellActions();
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_SAVE_BUTTON));
+		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
+		// Nothing of the mode is left behind: the song view's grid mode and its learning flag stay as they were.
+		expect(static_cast<int>(sessionView.gridMode())).to_equal(static_cast<int>(grid_mode_before));
+		expect(sessionView.learningFromMenu()).to_equal(learning_before);
+		currentUIMode = UI_MODE_NONE;
 	});
 
 	it("OpenSongMacros: enters the macros grid mode and opens the context menu", _ {
@@ -2060,7 +2029,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 			expect(press_child_leaving_request(control, nodes::root_song, nodes::configure_song_macros)).to_be_true();
 
 			expect(currentSong->persistentView.sessionLayout).to_equal(SessionLayoutType::SessionLayoutTypeRows);
-			expect(isUIOpen(&deluge::gui::context_menu::configureSongMacros)).to_be_false();
+			expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::SongMacros)).to_be_false();
 			expect(scene().take_action().action).to_equal(MenuAction::OpenSongMacros);
 		}
 
@@ -2073,14 +2042,13 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(press_child_leaving_request(r, nodes::root_song, nodes::configure_song_macros)).to_be_true();
 		deluge::gui::ui::dispatchShellActions();
 
-		// `ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) --
-		// `ConfigureSongMacros::setupAndCheckAvailability` (`gui/context_menu/configure_song_macros.cpp`) ->
-		// `SessionView::enterMacrosConfigMode`, whose one write to state this spec can read is
+		// `ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`): the song
+		// actions' `enter_macros_config` -> `SessionView::enterMacrosConfigMode`, whose one write to state this spec can
+		// read is
 		// `currentSong->persistentView.sessionLayout = ...Grid`. Its other two
 		// writes, `previousLayout` and `gridModeActive`, are private members of `SessionView`.
 		expect(currentSong->persistentView.sessionLayout).to_equal(SessionLayoutType::SessionLayoutTypeGrid);
-		// `ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`).
-		expect(isUIOpen(&deluge::gui::context_menu::configureSongMacros)).to_be_true();
+		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::SongMacros)).to_be_true();
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 

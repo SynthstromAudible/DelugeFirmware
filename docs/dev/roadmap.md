@@ -200,7 +200,7 @@ The small-UIs stage runs as five sub-projects (decided 2026-11-27):
 | 2 | The performance view (the 2026-10-13 `PerformanceScene` design is an input; takes the view's 45 `no-param-kind-outside-runtime` entries) | Needs 1 |
 | 3 | The keyboard view | Needs 1; may share a merge and an emulator sweep with 2 |
 | 4 | The load and save browsers (song, preset, pattern, kit row), a guest | Can run now; the root scenes' SAVE and LOAD open the legacy browsers until then |
-| 5 | The qwerty and rename screens and the song context menus, a guest | Can run now; the root scenes' clear-song menu is the legacy one until then |
+| 5 | The song context menus, and the context menu drawn as present step and view | Done: clear song, the stem export's two and the song menu's MIDI LEARN and SONG MACROS are context-menu descriptors. Rename and qwerty were already views; rename's remaining openers (the arranger's, clip settings', the automation view's) go with those views |
 
 Every port follows four rules: a completeness ledger of the view's arms, each closed by a differential case or a D-row
 Kate rules on; widgets another scene also draws are shared in `src/ui/widgets/`; a scene's header states its own

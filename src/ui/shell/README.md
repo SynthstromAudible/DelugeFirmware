@@ -210,7 +210,10 @@ renders with `none()`, painting normally but reading 0/false and claiming nothin
 (`ui::FrameInput::covered`): it reads no pads, held pads, shift or held Select. A cover can pass
 them down with `Scene::passes_pads_beneath` (the sample browser's context menu types into the
 browser's keyboard). Pads go to whoever could read them when the tick's first pad event arrived,
-so a press that closes a context menu is not typed into the scene it uncovers.
+so a press that closes a context menu is not typed into the scene it uncovers. A cover can also give the horizontal
+and vertical encoders to the root view with `Scene::passes_scroll_to_root`: the router hands them to the bottom
+scene, past anything stacked between (the song menu's MIDI LEARN and SONG MACROS windows scroll the song view under
+the menu that opened them); a host whose root view is not a scene hands them to that view.
 
 **A scene reads any one input in at most one render pass per tick.** Reading through a frame *is*
 claiming it (`ui/widgets/core/frame_context.h`, rule 2), and a scene on two surfaces builds two

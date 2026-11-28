@@ -25,9 +25,9 @@
 ///
 /// @par What this spec counts as uncovered (oracle discipline)
 ///
-///   * **`openUI(&saveSongUI)` / `openUI(&loadSongUI)` / `context_menu::clearSong`**
-///     (`View::buttonAction`'s SAVE and LOAD arms). Not ported (see `global_controls.h`): the arm's decision is
-///     compared, and the open is counted through `GlobalControls::song_opens(SongOpen)`, a tally per SITE so an
+///   * **The save and load browsers and the clear-song menu** (`View::buttonAction`'s SAVE and LOAD arms). The host
+///     opens them (`RootViews`; the clear-song menu through `gui::ui::openSongMenu`), so here the arm's decision is
+///     compared and the open is counted through `GlobalControls::song_opens(SongOpen)`, a tally per SITE so an
 ///     assertion about one arm cannot be satisfied by another.
 ///   * **The `THRESHOLD_RECORDING_MODE` popup arm** (`buttonAction` in `hid/buttons.cpp`). Not ported, and
 ///     it is a behaviour difference rather than a missing call; there is no port-side state that

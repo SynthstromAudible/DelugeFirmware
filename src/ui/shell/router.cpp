@@ -43,12 +43,23 @@ bool is_mod_or_gold(const UiEvent& e) {
 
 } // namespace
 
+Scene& Router::target_for(const UiEvent& event) {
+	Scene& top = stack_.input_top();
+	const bool scroll = event.kind == UiEvent::Kind::Encoder
+	                    && (event.encoder == widgets::core::EncoderRole::Horizontal
+	                        || event.encoder == widgets::core::EncoderRole::Vertical);
+	if (!scroll || !top.passes_scroll_to_root() || stack_.scenes().empty()) {
+		return top;
+	}
+	return *stack_.scenes().front();
+}
+
 bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	// `input_top()`, not `top()`: a popup, a console line or the working animation sits on the
 	// stack without ever taking the input of the scene it is drawn over (`Scene::input_transparent`,
 	// and legacy's own popups, which are composited into the OLED image and route nothing --
 	// `OLED::sendMainImage` (`hid/display/oled.cpp`)).
-	Result scene_result = stack_.input_top().handle(event, ctx);
+	Result scene_result = target_for(event).handle(event, ctx);
 	apply(scene_result);
 	if (scene_result.handled) {
 		return true;

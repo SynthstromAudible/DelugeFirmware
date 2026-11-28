@@ -242,8 +242,16 @@ public:
 	char const* getMacroKindString(deluge::project::SessionMacroKind kind);
 
 	// Midi learn mode
-	void enterMidiLearnMode();
+	/// @brief Turn MIDI learn mode on from the song menu's window.
+	/// @return Whether it took: only from no UI mode or from MIDI learn itself, and nothing changes when it does not.
+	bool enterMidiLearnMode();
+	ActionResult padPassedBeneath(int32_t x, int32_t y, int32_t velocity) override;
+	ActionResult scrollPassedBeneath(bool horizontal, int32_t offset) override;
 	void exitMidiLearnMode();
+	/// @return Whether MIDI learn mode is on from the song menu's MIDI LEARN window, rather than from LEARN held.
+	[[nodiscard]] bool learningFromMenu() const { return learningFromMenu_; }
+	/// @return The grid layout's pad mode.
+	[[nodiscard]] SessionGridMode gridMode() const { return gridModeActive; }
 
 	// display tempo
 	void displayPotentialTempoChange(UI* ui);
@@ -348,6 +356,8 @@ private:
 	bool viewingRecordArmingActive = false;
 	// Members for grid layout
 private:
+	/// MIDI learn mode is on from the song menu's window: `enterMidiLearnMode` until `exitMidiLearnMode`.
+	bool learningFromMenu_ = false;
 	bool gridRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                       uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 	void gridRenderActionModes(int32_t y, RGB image[][kDisplayWidth + kSideBarWidth],
