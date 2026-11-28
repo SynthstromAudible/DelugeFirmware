@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_browser_seams.h"
 #include "model/fx/chain_params.h"
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -472,6 +473,14 @@ void LoadSongUI::beginLoad(void (*onComplete)(SongLoadOutcome)) {
 	display->displayLoadingAnimationText("Loading");
 
 	loadPhase_ = LoadPhase::STAGE;
+
+	if (auto seam = deluge::gui::load::seams::song_browser_calls().begin_load) {
+		if (const std::optional<Error> failed = seam(getCurrentFilePath()); failed.has_value()) {
+			display->displayError(*failed);
+			endLoad(SongLoadOutcome::NotLoaded);
+		}
+		return;
+	}
 
 	// Attempt it once here rather than waiting for the next loadRoutine() pass. Boot loads the startup
 	// song before the jobs are running, so a beginLoad() that only parked would never be
@@ -1263,7 +1272,8 @@ void LoadSongUI::dispatchPreview(const PreviewTarget& target) {
 }
 
 void LoadSongUI::drivePreview() {
-	if (!deluge::boot::finished()) {
+	// A recorded preview stands for the device after boot, so it takes the deferred arm.
+	if (!deluge::boot::finished() && deluge::gui::load::seams::song_browser_calls().preview == nullptr) {
 		// Read the file inline. During boot -- which in the unit tests, with no Rust prefix channel linked, is
 		// always -- nothing would ever answer a request. After boot this arm would hold the interaction tier for
 		// the whole read
@@ -1299,6 +1309,22 @@ void LoadSongUI::drivePreview() {
 }
 
 bool LoadSongUI::collectPreview(const deluge::storage::DeferredLoad<PreviewTarget>::Attempt& attempt) {
+	if (auto seam = deluge::gui::load::seams::song_browser_calls().preview) {
+		// A deferred read: pending on an attempt's first collect, then landing as a decode that drew nothing (blank
+		// pads, or the answered error).
+		static std::optional<std::pair<uint32_t, std::string>> seen;
+		if (!seen.has_value() || seen->first != attempt.generation || seen->second != attempt.target.path) {
+			seen.emplace(attempt.generation, attempt.target.path);
+			return true;
+		}
+		seen.reset();
+		const std::optional<Error> failed = seam(attempt.target.path);
+		if (beginPreviewRender(attempt.target.toStore) != nullptr && failed.has_value()) {
+			reportPreviewOutcome(deluge::storage::SongPreviewOutcome::Error, *failed);
+		}
+		finishPreviewRender(attempt.target.toStore);
+		return false;
+	}
 	if (attempt.generation != previewWaitGeneration_ || attempt.target.path != previewWaitPath_) {
 		// A different attempt: its wait starts from nothing.
 		previewWaitGeneration_ = attempt.generation;

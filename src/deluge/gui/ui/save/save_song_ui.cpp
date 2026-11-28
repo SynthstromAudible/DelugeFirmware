@@ -18,6 +18,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/song_browser_seams.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -264,6 +265,26 @@ bool SaveSongUI::beginUnstagedSave(const deluge::storage::SaveRequest& request) 
 		return false;
 	}
 	display->displayLoadingAnimationText("Saving");
+
+	if (auto seam = deluge::gui::load::seams::song_browser_calls().save_song) {
+		existsRequest_ = request;
+		switch (seam(request.filePath, request.mayOverwrite, request.collectingSamples)) {
+		case deluge::gui::load::seams::SongSaveAnswer::Saved:
+			display->removeWorkingAnimation();
+			endUnstagedDispatch(request, true);
+			close();
+			break;
+		case deluge::gui::load::seams::SongSaveAnswer::Exists:
+			resolveExists(std::expected<bool, deluge::io::Status>(true));
+			break;
+		case deluge::gui::load::seams::SongSaveAnswer::Failed:
+			display->removeLoadingAnimation();
+			display->displayError(Error::WRITE_FAIL);
+			endUnstagedDispatch(request, false);
+			break;
+		}
+		return true;
+	}
 
 	// The target name is checked on a later tick, by runExistsPhase(). Nothing is planned and no
 	// sample is copied until the answer says the name may be written: the collection copies media into
