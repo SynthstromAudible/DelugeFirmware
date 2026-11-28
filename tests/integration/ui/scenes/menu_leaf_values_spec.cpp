@@ -859,6 +859,7 @@ describe leaf_present("scenes::menu -- the present step's structs for a list and
 		static menu::MenuText text;
 		static menu::ColumnSlot slots[menu::kMaxMenuColumns];
 		menu::MenuState st{};
+		(void)menu::list_columns(r.ctx, nodes::sound_master, text);
 		const deluge::ui::views::oled::MenuColumns m = menu::present_columns(r.ctx, st, nodes::sound_master, slots, text);
 		const menu::Node* kids[menu::kMaxMenuColumns];
 		static deluge::ui::widgets::oled::Column cols[menu::kMaxMenuColumns];

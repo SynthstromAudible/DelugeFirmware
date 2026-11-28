@@ -36,11 +36,11 @@
 700   button SelectEnc down
 720   button SelectEnc up
 740   snapshot after_channels_press  # the member-channel count for out/upper: 15-15 = 0, drawn OFF
-# `show_int` edits with the select turn (`ui/widgets/oled/values.cpp`'s `select_delta`): both turns below act, two
+# the select turn edits the value (`MenuScene::apply_value_turn`, over `ui/widgets/oled/value_steps.cpp`): both turns below act, two
 # edits of `+2` each.
 800   encoder Select +2              # 0 -> 2
 820   encoder Select +2              # 2 -> 4
-840   snapshot after_select_edit     # `show_int` owns the select encoder: 0 -> 4, both turns count
+840   snapshot after_select_edit     # the scene applies the select turn: 0 -> 4, both turns count
 900   button Back down
 920   button Back up
 940   snapshot after_back            # the zone selector again, still on UPPER ZONE

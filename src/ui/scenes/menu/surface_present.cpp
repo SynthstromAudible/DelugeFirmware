@@ -58,8 +58,8 @@ deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const
 	switch (node->kind) {
 	case Kind::Submenu:
 		if (is_horizontal(ctx, *node)) {
-			// `render_horizontal` reads the turn on every page; the press goes to `columns` on a relevant submenu
-			// column and to the value column's own read otherwise, which leaves an irrelevant submenu column's.
+			// `MenuScene::apply_column_turn` reads the turn on every page; the press goes to `columns` on a relevant
+			// submenu column and to the value column's own read otherwise, which leaves an irrelevant submenu column's.
 			c.turn = true;
 			const Node* kids[kMaxMenuColumns];
 			const size_t n = visible_children(ctx, *node, std::span<const Node*>{kids, kMaxMenuColumns});
@@ -78,7 +78,7 @@ deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const
 		c.turn = c.select = true;
 		break;
 	case Kind::Range:
-		// `render_leaf_range` draws only the title for a range without a spec.
+		// `present_range` presents only the title for a range without a spec.
 		if (node->bind.range_spec != nullptr && node->bind.range_spec->format != nullptr) {
 			c.turn = c.select = c.horizontal = true;
 		}
@@ -191,12 +191,17 @@ deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const M
 	return m;
 }
 
+std::span<const Node* const> list_columns(const MenuContext& ctx, const Node& page, MenuText& text) {
+	text.column_count = build_column_list(ctx, page, std::span<const Node*>{text.column_nodes, kMaxMenuColumns},
+	                                      std::span<deluge::ui::widgets::oled::Column>{text.columns, kMaxMenuColumns},
+	                                      std::span<NodeText>{text.column_labels, kMaxMenuColumns});
+	return {text.column_nodes, text.column_count};
+}
+
 deluge::ui::views::oled::MenuColumns present_columns(const MenuContext& ctx, const MenuState& st, const Node& page,
                                                      std::span<ColumnSlot> slots, MenuText& text) {
-	const Node* kids[kMaxMenuColumns];
-	const size_t n = build_column_list(ctx, page, std::span<const Node*>{kids, kMaxMenuColumns},
-	                                   std::span<deluge::ui::widgets::oled::Column>{text.columns, kMaxMenuColumns},
-	                                   std::span<NodeText>{text.column_labels, kMaxMenuColumns});
+	const Node* const* kids = text.column_nodes;
+	const size_t n = text.column_count;
 	for (size_t i = 0; i < n; i++) {
 		const Node& kid = *kids[i];
 		// A `Binding::adjust` node stages no absolute value -- only `bindings::read` is ever meaningful for it, so its

@@ -33,6 +33,18 @@ describe views_oled_menu_sync_level("ui::views::oled::menu_sync_level", $ {
 		expect(resp.entered).to_be_true();
 		expect(r.ctx.claims.turn).to_be_false();
 	});
+	it("draws the same with SELECT held and SHIFT, which are the scene's, and still reports a press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 held;
+		
+		(void)menu_sync_level(quiet.frame, {.title = "SWING INTERVAL", .name = "16TH"});
+		held.input.select_held = true;
+		held.input.shift = true;
+		held.input.select_pressed = true;
+		const widgets::core::Response resp = menu_sync_level(held.frame, {.title = "SWING INTERVAL", .name = "16TH"});
+		expect(resp.entered).to_be_true();
+		expect(held.pbm()).to_equal(quiet.pbm());
+	});
 });
 // clang-format on
 

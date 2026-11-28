@@ -167,9 +167,11 @@ core::Response show_toggle(OledFrame& f, gfx::oled::Rect rect, bool value, std::
 core::Response show_range(OledFrame& f, gfx::oled::Rect rect, RangeEdge edge, std::string_view lower_text,
                           std::string_view upper_text, bool focused = true);
 
-/// @brief The select press a value screen drawn without a value widget reports (the sync level's centred name).
-/// @return `entered` on a select press; nothing else set.
-core::Response select_press(OledFrame& f);
+/// @brief The select press a value screen drawn without a value widget reports (the sync level's centred name, an
+///        item's own lines).
+/// @param focused What `Response::focused` echoes, as the value widgets' do.
+/// @return `entered` on a select press; `focused` echoes @p focused.
+core::Response select_press(OledFrame& f, bool focused = false);
 
 /// @brief An item's own screen in place of an integer's digits (`midi::FollowChannel::drawInteger`): `IntLines`' three
 ///        rows, laid out as `MidiCommandItem` lays the same rows.

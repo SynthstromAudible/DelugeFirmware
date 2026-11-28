@@ -52,6 +52,19 @@ describe views_oled_menu_enum("ui::views::oled::menu_enum", $ {
 		expect(r.ctx.claims.turn).to_be_false();
 		expect(int32_t{s.cursor}).to_equal(4);
 	});
+	it("draws the same with SELECT held and SHIFT, which are the scene's, and still reports a press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 held;
+		ListState s{};
+		ScrollText c{};
+		(void)menu_enum(quiet.frame, kEnum, s, c);
+		held.input.select_held = true;
+		held.input.shift = true;
+		held.input.select_pressed = true;
+		const widgets::core::Response resp = menu_enum(held.frame, kEnum, s, c);
+		expect(resp.entered).to_be_true();
+		expect(held.pbm()).to_equal(quiet.pbm());
+	});
 });
 // clang-format on
 

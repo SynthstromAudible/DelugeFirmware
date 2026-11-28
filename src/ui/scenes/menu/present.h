@@ -24,6 +24,9 @@ struct NodeText {
 	deluge::ui::shell::TextScratch digits;
 };
 
+static_assert(deluge::ui::widgets::oled::kMaxOptionListNames >= kMaxDynamicNames,
+              "an option-list column lists every name `bindings::names` can write");
+
 /// @brief The storage one horizontal column's drawing points into; it outlives the `columns` call that draws it.
 struct ColumnSlot {
 	deluge::ui::widgets::oled::MeterColumn meter;

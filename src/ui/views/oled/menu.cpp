@@ -39,8 +39,8 @@ MenuColumnsResponse menu_columns(widgets::oled::OledFrame& f, const MenuColumns&
 	widgets::oled::PageRender page{};
 	if (m.page.kind != MenuPage::Kind::None) {
 		page = {.draw = [](widgets::oled::OledFrame& frame, int32_t,
-		                   void* ctx) { menu_page(frame, *static_cast<const MenuPage*>(ctx)); },
-		        .ctx = const_cast<MenuPage*>(&m.page)};
+		                   const void* ctx) { menu_page(frame, *static_cast<const MenuPage*>(ctx)); },
+		        .ctx = &m.page};
 	}
 	// `f.bounds()`, not `menu_rect(f)`: `columns` owns the whole panel including its own title band.
 	r.page = widgets::oled::columns(f, f.bounds(), state, m.cols, m.title, page);
@@ -60,7 +60,8 @@ widgets::core::Response menu_int(widgets::oled::OledFrame& f, const MenuInt& m, 
 	widgets::oled::title(f, m.title);
 	if (m.has_lines) {
 		widgets::oled::int_lines(f, m.lines, scroll);
-		return widgets::oled::select_press(f);
+		// `focused`, as the number screen it stands in for reports it.
+		return widgets::oled::select_press(f, /*focused=*/true);
 	}
 	// `f.bounds()`, not `menu_rect(f)`: `show_int` places its digits at a rect-relative `kValueY` calibrated for the
 	// whole panel; `menu_rect` would add `Style::menu_base_y` on top and clip the huge digits off the bottom edge.

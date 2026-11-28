@@ -58,8 +58,8 @@ struct Column {
 ///        (`EnvelopeMenu`, `EqMenu`). The title and the page counter still draw.
 struct PageRender {
 	/// Draws the page; @p focused is the focused column's index. Null: the columns draw.
-	void (*draw)(OledFrame& f, int32_t focused, void* ctx) = nullptr;
-	void* ctx = nullptr;
+	void (*draw)(OledFrame& f, int32_t focused, const void* ctx) = nullptr;
+	const void* ctx = nullptr;
 };
 
 /// @brief Where the focused column sits in the page sequence.

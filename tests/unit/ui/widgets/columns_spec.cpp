@@ -614,7 +614,7 @@ describe columns_w("ui::widgets::oled::columns", $ {
 		cols[1].render = [](OledFrame&, bool, void*) { column_calls++; };
 		uitest::Rig48 r;
 		widgets::core::ColumnsState state{.focused = 1};
-		const PageRender page{.draw = [](OledFrame&, int32_t focused, void*) {
+		const PageRender page{.draw = [](OledFrame&, int32_t focused, const void*) {
 			page_calls++;
 			page_focused = focused;
 		}};

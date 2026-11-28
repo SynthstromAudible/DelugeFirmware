@@ -167,7 +167,7 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 deluge::ui::shell::Result PerformEditorItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
                                                     const deluge::ui::shell::UiContext& /*ui_ctx*/,
                                                     const MenuContext& /*ctx*/, MenuState& /*state*/) const {
-	// `show_enum` claims the turn and the select during the render, as every other list page here
+	// `option_list` claims the turn and `show_enum` the select during the draw, as every other list page here
 	// does. Nothing left to consume.
 	return {};
 }

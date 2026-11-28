@@ -77,6 +77,18 @@ describe views_oled_menu_columns("ui::views::oled::menu_columns", $ {
 		expect(b.page.entered).to_be_false();
 		expect(b.value_press).to_be_true();
 	});
+	it("draws the same with SELECT held and SHIFT, which are the scene's, and still reports a value press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 held;
+		ColumnsState s1{.focused = 0};
+		ColumnsState s2{.focused = 0};
+		(void)menu_columns(quiet.frame, kPage, s1);
+		held.input.select_held = true;
+		held.input.shift = true;
+		held.input.select_pressed = true;
+		expect(menu_columns(held.frame, kPage, s2).value_press).to_be_true();
+		expect(held.pbm()).to_equal(quiet.pbm());
+	});
 });
 // clang-format on
 

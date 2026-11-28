@@ -716,11 +716,7 @@ deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::
 	if (node.kind == Kind::Submenu) {
 		// The select turn edits the focused column, staged here before the columns are presented; the column focus and
 		// the press are the view's.
-		const Node* kids[kMaxMenuColumns];
-		const size_t n = build_column_list(ctx_, node, std::span<const Node*>{kids, kMaxMenuColumns},
-		                                   std::span<deluge::ui::widgets::oled::Column>{text_.columns, kMaxMenuColumns},
-		                                   std::span<NodeText>{text_.column_labels, kMaxMenuColumns});
-		apply_column_turn(f, std::span<const Node* const>{kids, n});
+		apply_column_turn(f, list_columns(ctx_, node, text_));
 		const views::MenuColumnsResponse r =
 		    views::menu_columns(f, present_columns(ctx_, st_, node, column_slots_, text_), st_.columns[st_.depth]);
 		st_.tick.column_press = r.value_press;

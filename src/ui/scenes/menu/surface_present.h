@@ -36,9 +36,11 @@ struct MenuText {
 	deluge::ui::shell::TextScratch name_digits[kMaxDynamicNames];
 	/// A toggle's two words.
 	deluge::ui::shell::TextScratch toggle_words[2];
-	/// A horizontal page's columns and their labels (`build_column_list`).
+	/// A horizontal page's columns, their nodes and their labels (`list_columns`).
 	deluge::ui::widgets::oled::Column columns[kMaxMenuColumns]{};
+	const Node* column_nodes[kMaxMenuColumns]{};
 	NodeText column_labels[kMaxMenuColumns];
+	size_t column_count = 0;
 	/// A range's two ends.
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> lower{};
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> upper{};
@@ -77,7 +79,12 @@ deluge::ui::views::oled::MenuToggle present_toggle(const MenuContext& ctx, const
 deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const MenuState& st, const Node& node,
                                                  MenuText& text);
 
-/// @brief A horizontal page: its columns as `build_column_list` lists them, each presented over its staged value where
+/// @brief List @p page's columns into @p text as `build_column_list` does, once per frame: the scene stages the turn on
+///        the listed columns, then `present_columns` presents the same list.
+/// @return The columns' nodes.
+std::span<const Node* const> list_columns(const MenuContext& ctx, const Node& page, MenuText& text);
+
+/// @brief A horizontal page: the columns `list_columns` put in @p text, each presented over its staged value where
 ///        this tick staged one (`present_column`), the page's title, and a member page drawn whole.
 /// @param slots The columns' drawing storage, one per column; it outlives the view call.
 deluge::ui::views::oled::MenuColumns present_columns(const MenuContext& ctx, const MenuState& st, const Node& page,

@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/values.h"
 
 #include "gui/l10n/strings.h" // the only `gui/` the scenes layer may reach (see CMakeLists.txt)
 #include "project/device_settings.h"
@@ -51,6 +52,9 @@ constexpr bind::Target device_output_row(std::string_view pattern) {
 ///        main's `Toggle::getNameFor`, DISABLED and ENABLED.
 ///
 /// The menu dump spells every toggle with them, and a toggle drawn as a custom checkbox row names them as its values.
+inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR_DISABLED),
+                                            sid(deluge::l10n::String::STRING_FOR_ENABLED)};
+
 /// @brief A bespoke item's own option list on its page, as an `Enum` leaf's: the select turn moves @p index (five a
 ///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
 ///        press. Claims the turn and the select whether or not there are options.
@@ -76,9 +80,6 @@ inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled
 	resp.changed = changed;
 	return resp;
 }
-
-inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR_DISABLED),
-                                            sid(deluge::l10n::String::STRING_FOR_ENABLED)};
 
 /// @brief @p n with a title that differs from its name.
 ///

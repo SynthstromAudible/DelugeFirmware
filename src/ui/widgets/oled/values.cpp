@@ -48,11 +48,11 @@ void continuous_bar(OledFrame& f, int32_t value, Range range) {
 
 /// Render \p body over the whole of \p f, *unfocused*.
 ///
-/// The composite widgets below (`show_enum`, `toggle`) own the select encoder themselves and
-/// draw a `list` only for its window and highlight. An unfocused frame is the contract's way to
-/// say exactly that (ui/widgets/core/frame_context.h rule 3): the list paints pixel for pixel as it would
-/// have -- the clock is not masked, so its label still scrolls -- but reads no turn and no press,
-/// and claims nothing, because the outer widget has already claimed both.
+/// The composite widgets below (`show_enum`, `show_toggle`) read no turn (the scene applied it) and own the
+/// select press themselves, and draw a `list` only for its window and highlight. An unfocused frame is the contract's
+/// way to say exactly that (ui/widgets/core/frame_context.h rule 3): the list paints pixel for pixel as it would have
+/// -- the clock is not masked, so its label still scrolls -- but reads no turn and no press, and claims nothing,
+/// because the outer widget owns the press and the turn is the scene's.
 ///
 /// `f.bounds()` is the whole frame and `clip` is already inside it, so the child comes out with
 /// the same origin, size and clip as \p f -- this is `region()` used for its focus argument
@@ -371,8 +371,9 @@ core::Response show_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_v
 	return press_response(f, focused);
 }
 
-core::Response select_press(OledFrame& f) {
+core::Response select_press(OledFrame& f, bool focused) {
 	core::Response resp{};
+	resp.focused = focused;
 	resp.entered = f.select_pressed();
 	return resp;
 }

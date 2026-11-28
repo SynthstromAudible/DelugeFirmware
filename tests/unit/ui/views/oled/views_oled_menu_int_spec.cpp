@@ -71,6 +71,18 @@ describe views_oled_menu_int("ui::views::oled::menu_int", $ {
 		expect(turned.ctx.claims.turn).to_be_false();
 		expect(turned.pbm()).to_equal(quiet.pbm());
 	});
+	it("draws the same with SELECT held and SHIFT, which are the scene's, and still reports a press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 held;
+		ScrollText s{};
+		(void)menu_int(quiet.frame, kInt, s);
+		held.input.select_held = true;
+		held.input.shift = true;
+		held.input.select_pressed = true;
+		const widgets::core::Response resp = menu_int(held.frame, kInt, s);
+		expect(resp.entered).to_be_true();
+		expect(held.pbm()).to_equal(quiet.pbm());
+	});
 });
 // clang-format on
 
