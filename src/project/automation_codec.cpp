@@ -3,9 +3,6 @@
 #include "project/edit_guard.h"
 #include "serialization/tree.h"
 
-#include <array>
-#include <cstddef>
-
 namespace deluge::project {
 namespace {
 
@@ -34,20 +31,12 @@ int32_t decimal_value(std::string_view text) {
 	return number >= 0x80000000U ? INT32_MIN : -static_cast<int32_t>(number);
 }
 
-/// Append @p value as 8 upper-case hex digits.
-void append_hex(std::string& out, uint32_t value) {
-	std::array<char, kBaseWidth> digits{};
-	for (std::size_t i = kBaseWidth; i-- > 0;) {
-		const uint32_t nibble = value & 15U;
-		digits[i] = static_cast<char>(nibble < 10 ? '0' + nibble : 'A' + nibble - 10);
-		value >>= 4;
-	}
-	out.append(digits.data(), digits.size());
-}
-
 } // namespace
 
-DocAutoParam decode_automation(std::string_view text, int32_t up_to) {
+std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view text, int32_t up_to) {
+	if (text.empty()) {
+		return std::unexpected(AutomationError::NO_VALUE);
+	}
 	DocAutoParam lane;
 	if (!text.starts_with("0x")) {
 		set_base(lane, decimal_value(text));
@@ -55,7 +44,7 @@ DocAutoParam decode_automation(std::string_view text, int32_t up_to) {
 	}
 	text.remove_prefix(2);
 	if (text.size() < kBaseWidth) {
-		return lane;
+		return std::unexpected(AutomationError::NO_VALUE);
 	}
 	set_base(lane, static_cast<int32_t>(serialization::hex_value(text.substr(0, kBaseWidth))));
 	text.remove_prefix(kBaseWidth);
@@ -75,33 +64,36 @@ DocAutoParam decode_automation(std::string_view text, int32_t up_to) {
 		if (pos >= up_to) {
 			if (pos == up_to && (lane.nodes.empty() || lane.nodes[0].pos != 0)) {
 				const EditGuard guard{ModelEdit::NODE_KERNEL}; // a node insert at an index is a section's
-				if (lane.nodes.insertAt(0).has_value()) {
-					lane.nodes[0] = ParamNode{.pos = 0, .value = value, .interpolated = interpolated};
+				if (!lane.nodes.insertAt(0).has_value()) {
+					return std::unexpected(AutomationError::OUT_OF_MEMORY);
 				}
+				lane.nodes[0] = ParamNode{.pos = 0, .value = value, .interpolated = interpolated};
 			}
 			break;
 		}
 		previous = pos;
-		const int32_t at = lane.nodes.insertSorted(pos, true).value_or(-1);
-		if (at < 0) {
-			break;
+		const auto at = lane.nodes.insertSorted(pos, true);
+		if (!at) {
+			return std::unexpected(AutomationError::OUT_OF_MEMORY);
 		}
-		lane.nodes[at].value = value;
-		lane.nodes[at].interpolated = interpolated;
+		lane.nodes[*at].value = value;
+		lane.nodes[*at].interpolated = interpolated;
 	}
 	return lane;
 }
 
-std::string encode_automation(const DocAutoParam& lane, bool with_nodes, std::optional<int32_t> base) {
-	std::string out = "0x";
-	out.reserve(2 + kBaseWidth + (with_nodes ? lane.nodes.size() * kNodeWidth : 0));
-	append_hex(out, static_cast<uint32_t>(base.value_or(lane.current_value)));
-	if (with_nodes) {
-		for (const ParamNode& node : lane.nodes) {
-			append_hex(out, static_cast<uint32_t>(node.value));
-			append_hex(out, static_cast<uint32_t>(node.pos) | (node.interpolated ? kInterpolatedBit : 0U));
-		}
+std::expected<DocAutoParam, AutomationError> decode_automation(const serialization::Value& leaf, int32_t up_to) {
+	const std::string* text = serialization::text_of(&leaf);
+	if (text == nullptr) {
+		return std::unexpected(AutomationError::NO_VALUE);
 	}
+	return decode_automation(*text, up_to);
+}
+
+std::string encode_automation(const DocAutoParam& lane, bool with_nodes, std::optional<int32_t> base) {
+	std::string out;
+	out.reserve(2 + kBaseWidth + (with_nodes ? lane.nodes.size() * kNodeWidth : 0));
+	write_automation(lane, with_nodes, base, [&](const char* piece) { out += piece; });
 	return out;
 }
 

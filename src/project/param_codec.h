@@ -5,22 +5,27 @@
 /// clip's `midiParams`, `expressionData`) read into a store, with the names its owner's plugin publishes.
 
 #include "arp/params.h"
+#include "project/automation_codec.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
 #include <cstdint>
+#include <expected>
 #include <optional>
 
 namespace deluge::project {
 
-/// @brief What a param element is read as: its plugin's naming, the arp its arp attributes belong to, the automation
-/// bound in ticks, and the plugins (for a sound's cable depths).
+/// @brief What a param element is read as.
 struct ParamRead {
-	const plugin::ParamNaming* naming{nullptr}; ///< null: no engine params (a MIDI or CV clip's store)
-	std::optional<arp::Owner> arp;              ///< none: the element's arp attributes are dropped
+	/// The plugin whose names the element's engine params have; null: none (a MIDI or CV clip's store).
+	const plugin::ParamNaming* naming{nullptr};
+	/// The arp the element's arp attributes belong to; none: they are dropped.
+	std::optional<arp::Owner> arp;
+	/// The automation bound in ticks: no node at or past it is read (0: none at all).
 	int32_t up_to{0};
+	/// The plugins, whose instrument codec reads a sound's cable depths; null: its cables are passed over.
 	const CodecPlugins* plugins{nullptr};
 };
 
@@ -32,29 +37,39 @@ struct ParamRead {
 
 /// @brief Read @p element's params into @p store: each attribute, or attribute of a group element, the naming names;
 /// the arp's attributes when the read has an arp; a sound's `patchCables` as its cables' depths. Other keys are passed
-/// over.
+/// over, and an empty value leaves its lane at its start.
 /// @param element The param element.
 /// @param read    What it is read as.
 /// @param store   The store, as new_store made it; read into.
-void decode_params(const serialization::Value& element, const ParamRead& read, DocParamManager& store);
+/// @return Nothing, or OUT_OF_MEMORY (the store then holds what was read before).
+[[nodiscard]] std::expected<void, AutomationError> decode_params(const serialization::Value& element,
+                                                                 const ParamRead& read, DocParamManager& store);
 
-/// @brief Read the MPE dimensions of a clip's or note row's @p element into @p store: its `expressionData` child, and
-/// with @p flat_too the older flat attributes of the clip itself. The store's expression lanes are made at the first.
+/// @brief Read the MPE dimensions of a clip's or note row's @p element into @p store, in the element's order (a later
+/// value of a dimension replaces an earlier one): its `expressionData` child's `pitchBend`, `yExpression`, `pressure`
+/// (or the older `channelPressure`) and, with @p flat_too, the clip's older flat `pitchBend`, `yExpression` and
+/// `channelPressure`. The store's expression lanes are made at the first.
 /// @param element  The clip's or row's element.
 /// @param up_to    The automation bound in ticks.
 /// @param flat_too Whether the element's own flat names count (a clip's do; a row's do not).
 /// @param store    Read into.
-void decode_expression(const serialization::Value& element, int32_t up_to, bool flat_too, DocParamManager& store);
+/// @return Nothing, or OUT_OF_MEMORY.
+[[nodiscard]] std::expected<void, AutomationError> decode_expression(const serialization::Value& element, int32_t up_to,
+                                                                     bool flat_too, DocParamManager& store);
 
-/// @brief Read a MIDI clip's `midiParams` into @p store, as the firmware's reader does: each `<param>`'s CC lane
-/// (its `value` read once its `cc` names it); an older file's `bend` and `aftertouch` into expression X and Z, X's
-/// nodes made to interpolate again and Z's values moved to the channel-pressure range; a community < 1.1 file's CC 1
-/// into expression Y. A CC outside 0..119, or `none`, has no lane.
+/// @brief Read a MIDI clip's `midiParams` into @p store, as the firmware's reader does. In each `<param>`, a `<cc>`
+/// names where the next `<value>` goes: a CC lane, made at 0 when the CC is read; or, from an older file, `bend` and
+/// `aftertouch` as expression X and Z, and a community < 1.1 file's CC 1 as expression Y. A `<value>` before any
+/// `<cc>` names nothing and is dropped; `none` and a CC outside 0..119 leave the target as it was. X's nodes are made
+/// to interpolate again; Z's values move to the channel-pressure range.
 /// @param midiParams  The `midiParams` element.
 /// @param firmware    The firmware that wrote the file.
-/// @param loop_length The clip's loop length (also the automation bound).
+/// @param up_to       The automation bound in ticks.
+/// @param loop_length The clip's loop length, which X's nodes are re-placed within.
 /// @param store       Read into.
-void decode_midi_params(const serialization::Value& midiParams, const FirmwareVersion& firmware, int32_t loop_length,
-                        DocParamManager& store);
+/// @return Nothing, or OUT_OF_MEMORY.
+[[nodiscard]] std::expected<void, AutomationError> decode_midi_params(const serialization::Value& midiParams,
+                                                                      const FirmwareVersion& firmware, int32_t up_to,
+                                                                      int32_t loop_length, DocParamManager& store);
 
 } // namespace deluge::project

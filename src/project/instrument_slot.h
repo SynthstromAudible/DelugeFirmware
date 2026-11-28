@@ -71,8 +71,8 @@ struct InstrumentCodec {
 	/// Writes @p state's entries into @p element, in the order a sound element holds them, its sync levels relative to
 	/// @p tick_magnitude. The slot's routing is the model's, which it writes beside them.
 	void (*encode)(const plugin::StateHandle& state, serialization::Value& element, int32_t tick_magnitude) = nullptr;
-	/// The lanes of the cable depths a `patchCables` node holds, read up to @p up_to; a cable whose depth has no id
-	/// has none.
+	/// The lanes of the cable depths a `patchCables` node (its first argument) holds, their automation read up to the
+	/// bound in ticks (its second); a cable whose depth has no id has none.
 	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
 };
 

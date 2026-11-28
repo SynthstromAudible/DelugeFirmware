@@ -60,7 +60,7 @@ void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutom
 	// The model's encoding; an override replaces the base only of an automated param.
 	const std::optional<int32_t> base =
 	    valueForOverride != nullptr && !doc.nodes.empty() ? std::optional{*valueForOverride} : std::nullopt;
-	out.write(deluge::project::encode_automation(doc, writeAutomation, base).c_str());
+	deluge::project::write_automation(doc, writeAutomation, base, [&](const char* piece) { out.write(piece); });
 }
 void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId id, Serializer& out,
                               bool writeAutomation, bool onlyIfContainsSomething, const int32_t* valuesForOverride) {
@@ -467,9 +467,9 @@ bool readNamedParams(Deserializer& in, char const* tagName, std::span<const plug
 	return true;
 }
 
-/// The live set a sound's param @p id is in: the patched block's, else the unpatched.
-ParamSet& soundSetOf(ParamId id, ParamSet& patched, ParamSet& unpatched) {
-	return classic::kParamBlocks[0].contains(id) ? patched : unpatched;
+/// Whether a sound's param @p id is in its patched block (else its unpatched).
+bool isPatched(ParamId id) {
+	return classic::kParamBlocks[0].contains(id);
 }
 } // namespace
 
@@ -499,8 +499,8 @@ bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched,
                        LiveArp arp) {
 	return readNamedParams(in, tagName, classic::kElementNames,
 	                       [&](ParamId id) {
-		                       ParamSet& set = soundSetOf(id, patched, unpatched);
-		                       readLiveParam(in, set, &set == &patched ? patchedSummary : unpatchedSummary, id,
+		                       readLiveParam(in, isPatched(id) ? patched : unpatched,
+		                                     isPatched(id) ? patchedSummary : unpatchedSummary, id,
 		                                     readAutomationUpToPos);
 	                       })
 	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
@@ -543,8 +543,7 @@ bool readSoundParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& 
                             int32_t readAutomationUpToPos, DocParamSet* arp) {
 	return readNamedParams(in, tagName, classic::kElementNames,
 	                       [&](ParamId id) {
-		                       readDocParamLeaf(in, classic::kParamBlocks[0].contains(id) ? patched : unpatched, id,
-		                                        readAutomationUpToPos);
+		                       readDocParamLeaf(in, isPatched(id) ? patched : unpatched, id, readAutomationUpToPos);
 	                       })
 	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
 		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);

@@ -40,7 +40,8 @@ struct ParamRef {
 
 /// @brief The name a param element gives one param: a flat attribute (`group` empty), or an attribute of a group
 /// element (`envelope1`'s `attack`, `delay`'s `rate`). A param element's names are not its knobs' (ParamRef): a
-/// sound's `volume` is its post-FX volume, which a knob names `volumePostFX`.
+/// sound's `volume` is its post-FX volume, which a knob names `volumePostFX`. Both views are of string literals, so a
+/// reader may pass `name.data()` where a C string is wanted.
 struct ParamElementName {
 	std::string_view group;
 	std::string_view name;

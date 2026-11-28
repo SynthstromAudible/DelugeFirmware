@@ -311,8 +311,8 @@ bool readModControllableParamTagToDoc(Deserializer& in, char const* tagName, Doc
 bool readGlobalEffectableParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                        int32_t readAutomationUpToPos, DocParamSet* arp = nullptr);
 
-/// @brief Read one ExpressionParamSet (MPE) tag (pitchBend / yExpression / pressure) into @p doc, incl. the legacy
-/// `channelPressure` alias (pressure / dimension 2) that the engine reader keeps as a caller tail.
+/// @brief Read one ExpressionParamSet (MPE) tag (pitchBend / yExpression / pressure, or the older `channelPressure`)
+/// into @p doc.
 ///
 /// @param in                    The deserializer.
 /// @param tagName               The tag just opened.

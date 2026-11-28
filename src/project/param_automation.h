@@ -138,7 +138,8 @@ inline constexpr std::size_t kEngineParamBlocks = 2;
 /// its table declares, each present only when the live owner holds it, and the lanes of its cables' depths;
 /// `expression` (MPE) and `midi_params` (a MIDI_OUT clip's CC automation) are the host's own spaces.
 struct DocParamManager {
-	/// The plugin whose table names the engine params: a sound's instrument, or a host chain.
+	/// The plugin whose table names the engine params (a sound's instrument, or a host chain), as a decode sets it; a
+	/// store the engine projects leaves it empty.
 	deluge::plugin::PluginId plugin;
 	std::array<std::optional<DocParamSet>, kEngineParamBlocks> engine_params;
 	std::optional<DocParamSet> expression;

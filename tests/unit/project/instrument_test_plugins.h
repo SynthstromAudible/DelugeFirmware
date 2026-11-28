@@ -32,18 +32,16 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 /// The lanes of a sound's cables' depths, as the app's bridge reads them (cable_bridge's decodeCableDepths).
 inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value& patchCables, int32_t up_to) {
 	const auto lane = [up_to](const serialization::Value& leaf) {
-		const std::string* text = serialization::text_of(&leaf);
-		return text != nullptr ? decode_automation(*text, up_to) : DocAutoParam{};
+		return decode_automation(leaf, up_to).value_or(DocAutoParam{});
 	};
+	const std::vector<instruments::classic::CableState> cables =
+	    instruments::classic::decode_cables(patchCables, [&](const serialization::Value& leaf) {
+		    const DocAutoParam amount = lane(leaf);
+		    return !amount.nodes.empty() || amount.current_value != 0;
+	    });
 	std::vector<DocCableDepth> lanes;
-	for (const instruments::classic::CableState& state :
-	     instruments::classic::decode_cables(patchCables, [&](const serialization::Value& leaf) {
-		     const DocAutoParam amount = lane(leaf);
-		     return !amount.nodes.empty() || amount.current_value != 0;
-	     })) {
-		if (const plugin::ParamId depth = state.depth(); depth != plugin::ParamId{}) {
-			lanes.push_back({.depth = depth, .amount = lane(*state.amount)});
-		}
+	for (const instruments::classic::CableDepthLeaf& leaf : instruments::classic::depth_leaves(cables)) {
+		lanes.push_back({.depth = leaf.depth, .amount = lane(*leaf.amount)});
 	}
 	return lanes;
 }

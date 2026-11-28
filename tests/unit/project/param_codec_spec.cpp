@@ -5,6 +5,7 @@
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
 #include "project/param_codec.h"
+#include "project/param_edit.h"
 #include "project/timeline_limits.h"
 #include "serialization/parse_xml.h"
 
@@ -33,7 +34,7 @@ DocParamManager sound_store(const char* xml, const char* name, bool with_arp,
 	                     .up_to = up_to,
 	                     .plugins = &plugins};
 	DocParamManager store = new_store(read);
-	decode_params(element_of(xml, name), read, store);
+	(void)decode_params(element_of(xml, name), read, store).value();
 	return store;
 }
 
@@ -81,9 +82,9 @@ describe param_codec("a param element read into a store", ${
 		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = deluge::arp::Owner::KIT,
 		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = nullptr};
 		DocParamManager store = new_store(read);
-		decode_params(element_of(R"(<kitParams arpeggiatorRate="3"><delay rate="11"/><lpf frequency="12"/></kitParams>)",
+		(void)decode_params(element_of(R"(<kitParams arpeggiatorRate="3"><delay rate="11"/><lpf frequency="12"/></kitParams>)",
 		                         "kitParams"),
-		              read, store);
+		              read, store).value();
 		expect(store.plugin).to_equal(deluge::plugin::kGlobalEffectable);
 		expect(base_of(store, gp::kDelayRate)).to_equal(11);
 		expect(base_of(store, gp::kLpfFrequency)).to_equal(12);
@@ -99,36 +100,67 @@ describe param_codec("a param element read into a store", ${
 
 	it("reads a clip's expression data, and its older flat names", _ {
 		DocParamManager store;
-		decode_expression(element_of(R"(<instrumentClip channelPressure="4"><expressionData pitchBend="3"/></instrumentClip>)",
+		(void)decode_expression(element_of(R"(<instrumentClip channelPressure="4"><expressionData pitchBend="3"/></instrumentClip>)",
 		                             "instrumentClip"),
-		                  deluge::project::kMaxSequenceLength, true, store);
+		                  deluge::project::kMaxSequenceLength, true, store).value();
 		expect(store.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(3);
 		expect(store.expression->find(deluge::plugin::ParamId{2})->current_value).to_equal(4);
 		DocParamManager row;
-		decode_expression(element_of(R"(<noteRow pitchBend="3"/>)", "noteRow"), deluge::project::kMaxSequenceLength, false, row);
+		(void)decode_expression(element_of(R"(<noteRow pitchBend="3"/>)", "noteRow"), deluge::project::kMaxSequenceLength,
+		                        false, row).value();
 		expect(row.expression.has_value()).to_be_false();
 	});
 
-	it("reads a MIDI clip's CC lanes in CC order, and an older file's bend and mod wheel as expression", _ {
+	it("reads a MIDI clip's CC lanes in CC order, each made when its cc is read", _ {
 		const Value midi = element_of(R"(<midiParams>
 		    <param><cc>74</cc><value>0x10000000</value></param>
 		    <param><cc>7</cc><value>0x00000001</value></param>
-		    <param><cc>bend</cc><value>5</value></param>
-		    <param><cc>1</cc><value>6</value></param>
+		    <param><value>9</value><cc>20</cc></param>
 		    <param><cc>none</cc><value>7</value></param>
-		    <param><cc>-3</cc><value>8</value></param>
-		    <param><value>9</value><cc>20</cc></param></midiParams>)", "midiParams");
+		    <param><cc>-3</cc><value>8</value></param></midiParams>)", "midiParams");
+		DocParamManager store;
+		(void)decode_midi_params(midi, FirmwareVersion::parse("c1.3.0"), 384, 384, store).value();
+		expect(store.midi_params.size()).to_equal(std::size_t{3});
+		expect(int{store.midi_params[0].cc}).to_equal(7);
+		expect(int{store.midi_params[1].cc}).to_equal(20);
+		expect(store.midi_params[1].param.current_value).to_equal(0); // its value came before its cc
+		expect(int{store.midi_params[2].cc}).to_equal(74);
+		expect(store.midi_params[2].param.current_value).to_equal(0x10000000);
+	});
+
+	it("reads an older file's bend, aftertouch and mod wheel as expression", _ {
+		const Value midi = element_of(R"(<midiParams>
+		    <param><cc>bend</cc><value>5</value></param>
+		    <param><cc>aftertouch</cc><value>0x40000000</value></param>
+		    <param><cc>1</cc><value>6</value></param></midiParams>)", "midiParams");
 		DocParamManager old;
-		decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 0, .patch = 0}), 384, old);
-		expect(old.midi_params.size()).to_equal(std::size_t{2});
-		expect(int{old.midi_params[0].cc}).to_equal(7);
-		expect(int{old.midi_params[1].cc}).to_equal(74);
+		(void)decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 0, .patch = 0}), 384, 384, old)
+		    .value();
+		expect(old.midi_params.size()).to_equal(std::size_t{0});
 		expect(old.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(5);
 		expect(old.expression->find(deluge::plugin::ParamId{1})->current_value).to_equal(6); // not transposed
+		DocAutoParam pressure = decode_automation("0x40000000", 384).value();
+		transposeCCValuesToChannelPressure(pressure);
+		expect(old.expression->find(deluge::plugin::ParamId{2})->current_value).to_equal(pressure.current_value);
 		DocParamManager newer;
-		decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0}), 384, newer);
-		expect(newer.midi_params.size()).to_equal(std::size_t{3});
+		(void)decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0}), 384, 384, newer)
+		    .value();
+		expect(newer.midi_params.size()).to_equal(std::size_t{1});
 		expect(int{newer.midi_params[0].cc}).to_equal(1);
+	});
+
+	it("reads a clip's expression in its order, a later value replacing an earlier", _ {
+		DocParamManager store;
+		(void)decode_expression(element_of(R"(<instrumentClip><expressionData pitchBend="3"/></instrumentClip>)",
+		                                   "instrumentClip"),
+		                        deluge::project::kMaxSequenceLength, true, store)
+		    .value();
+		expect(store.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(3);
+		DocParamManager flat;
+		(void)decode_expression(element_of(R"(<instrumentClip pressure="4"/>)", "instrumentClip"),
+		                        deluge::project::kMaxSequenceLength, true, flat)
+		    .value();
+		expect(flat.expression.has_value()).to_be_false(); // no older clip wrote a flat pressure
 	});
 });
 // clang-format on

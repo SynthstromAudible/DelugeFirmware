@@ -1727,20 +1727,29 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, Deserializer& 
 	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
 	deleteAutomationBasicForSetup(doc);
 
-	std::string text;
-	if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
-		return Error::NONE;
-	}
-	// The value as the model reads it; its nodes then join this lane's store in order.
-	const deluge::project::DocAutoParam read = deluge::project::decode_automation(text, readAutomationUpToPos);
-	setBase(doc, read.current_value);
-	(void)doc.nodes.reserveExtra(static_cast<int32_t>(read.nodes.size())); // a failure shows at the insert
-	for (const ParamNode& node : read.nodes) {
-		const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
-		if (i == -1) {
-			return Error::INSUFFICIENT_RAM;
+	// The value as the model reads it; its nodes then join this lane's store in order. The text and the lane come
+	// from the heap, which throws when it is full.
+	try {
+		std::string text;
+		if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
+			return Error::NONE;
 		}
-		doc.nodes[i] = node;
+		const auto read = deluge::project::decode_automation(text, readAutomationUpToPos);
+		if (!read) {
+			return read.error() == deluge::project::AutomationError::OUT_OF_MEMORY ? Error::INSUFFICIENT_RAM
+			                                                                       : Error::NONE;
+		}
+		setBase(doc, read->current_value);
+		(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
+		for (const ParamNode& node : read->nodes) {
+			const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+			if (i == -1) {
+				return Error::INSUFFICIENT_RAM;
+			}
+			doc.nodes[i] = node;
+		}
+	} catch (deluge::exception&) {
+		return Error::INSUFFICIENT_RAM;
 	}
 	return Error::NONE;
 }

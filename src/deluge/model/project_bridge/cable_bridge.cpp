@@ -29,23 +29,19 @@
 namespace deluge::bridge {
 
 deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
-	const std::string* text = deluge::serialization::text_of(&leaf);
-	return text != nullptr ? deluge::project::decode_automation(*text, readAutomationUpToPos)
-	                       : deluge::project::DocAutoParam{};
+	return deluge::project::decode_automation(leaf, readAutomationUpToPos).value_or(deluge::project::DocAutoParam{});
 }
 
 std::vector<deluge::project::DocCableDepth> decodeCableDepths(const deluge::serialization::Value& patchCables,
                                                               int32_t readAutomationUpToPos) {
+	const std::vector<deluge::instruments::classic::CableState> cables = deluge::instruments::classic::decode_cables(
+	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
+		    return containsSomething(leaf, readAutomationUpToPos);
+	    });
 	std::vector<deluge::project::DocCableDepth> lanes;
-	for (const deluge::instruments::classic::CableState& state : deluge::instruments::classic::decode_cables(
-	         patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
-		         return containsSomething(leaf, readAutomationUpToPos);
-	         })) {
-		const deluge::plugin::ParamId depth = state.depth();
-		if (depth == deluge::plugin::ParamId{}) {
-			continue; // a cable whose depth has no id keeps its route and no lane
-		}
-		lanes.push_back({.depth = depth, .amount = amountOf(*state.amount, readAutomationUpToPos)});
+	for (const deluge::instruments::classic::CableDepthLeaf& leaf :
+	     deluge::instruments::classic::depth_leaves(cables)) {
+		lanes.push_back({.depth = leaf.depth, .amount = amountOf(*leaf.amount, readAutomationUpToPos)});
 	}
 	return lanes;
 }
