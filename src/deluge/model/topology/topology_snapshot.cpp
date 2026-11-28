@@ -1,0 +1,146 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/topology/topology_snapshot.h"
+
+#include "libdeluge/system.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/output.h"
+#include "model/song/song.h"
+
+#include <unordered_map>
+#include <utility>
+
+namespace deluge::model {
+namespace {
+
+/// The song's runtime objects by id: outputs, drums and clips.
+struct RuntimeIndex {
+	std::unordered_map<uint32_t, Output*> outputs;
+	std::unordered_map<uint32_t, Drum*> drums;
+	std::unordered_map<uint32_t, Clip*> clips;
+};
+
+void index_clips(const ClipArray& clips, RuntimeIndex& index) {
+	for (size_t i = 0; i < clips.size(); ++i) {
+		index.clips.emplace(clips[i]->id(), clips[i]);
+	}
+}
+
+[[nodiscard]] RuntimeIndex index_of(::Song& song) {
+	RuntimeIndex index;
+	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
+	AudioExcludedSection section;
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (const std::optional<uint32_t> id = output->id()) {
+			index.outputs.emplace(*id, output);
+		}
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+				if (const std::optional<uint32_t> id = drum->id()) {
+					index.drums.emplace(*id, drum);
+				}
+			}
+		}
+	}
+	index_clips(song.live.clips.session_clips, index);
+	index_clips(song.live.clips.arrangement_only_clips, index);
+	return index;
+}
+
+template <class T>
+[[nodiscard]] std::optional<T*> find(const std::unordered_map<uint32_t, T*>& map, uint32_t id) {
+	const auto found = map.find(id);
+	if (found == map.end()) {
+		return std::nullopt;
+	}
+	return found->second;
+}
+
+[[nodiscard]] std::optional<std::vector<Clip*>> resolve_clips(const project::model_vector<project::ClipId>& ids,
+                                                              const RuntimeIndex& index) {
+	std::vector<Clip*> clips;
+	clips.reserve(ids.size());
+	for (const project::ClipId id : ids) {
+		const std::optional<Clip*> clip = find(index.clips, std::to_underlying(id));
+		if (!clip) {
+			return std::nullopt;
+		}
+		clips.push_back(*clip);
+	}
+	return clips;
+}
+
+[[nodiscard]] std::optional<TrackView> resolve_track(const project::Track& track, const RuntimeIndex& index) {
+	const std::optional<Output*> output = find(index.outputs, std::to_underlying(track.id));
+	if (!output) {
+		return std::nullopt;
+	}
+	TrackView view{.id = track.id, .runtime = *output};
+	if (track.device.kit) {
+		view.rows.reserve(track.device.kit->rows.size());
+		for (const project::KitRow& row : track.device.kit->rows) {
+			const std::optional<Drum*> drum = find(index.drums, std::to_underlying(row.id));
+			if (!drum) {
+				return std::nullopt;
+			}
+			view.rows.push_back(*drum);
+		}
+	}
+	view.instances.reserve(track.instances.size());
+	for (const project::Instance& instance : track.instances) {
+		Clip* clip = nullptr;
+		if (std::to_underlying(instance.clip) != 0) {
+			const std::optional<Clip*> found = find(index.clips, std::to_underlying(instance.clip));
+			if (!found) {
+				return std::nullopt;
+			}
+			clip = *found;
+		}
+		view.instances.push_back(
+		    InstanceView{.id = instance.id, .clip = clip, .pos = instance.pos, .length = instance.length});
+	}
+	return view;
+}
+
+} // namespace
+
+std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
+	const RuntimeIndex index = index_of(song);
+	TopologySnapshot snapshot;
+	snapshot.tracks.reserve(topology.tracks.size());
+	for (const project::Track& track : topology.tracks) {
+		std::optional<TrackView> view = resolve_track(track, index);
+		if (!view) {
+			return std::nullopt;
+		}
+		snapshot.tracks.push_back(std::move(*view));
+	}
+	std::optional<std::vector<Clip*>> session = resolve_clips(topology.session_clips, index);
+	std::optional<std::vector<Clip*>> arrangement_only = resolve_clips(topology.arrangement_only_clips, index);
+	if (!session || !arrangement_only) {
+		return std::nullopt;
+	}
+	snapshot.session_clips = std::move(*session);
+	snapshot.arrangement_only_clips = std::move(*arrangement_only);
+	return snapshot;
+}
+
+} // namespace deluge::model

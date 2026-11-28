@@ -80,6 +80,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_snapshot.h"
 #include "processing/audio_output.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
@@ -1353,6 +1354,21 @@ void testTwoOutputsOneIdInFile() {
 	}
 	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,
 	      "topology: reading the runtime again gives the records the load made");
+	const std::optional<deluge::model::TopologySnapshot> snapshot =
+	    deluge::model::build_topology_snapshot(topology, *song);
+	check(snapshot.has_value(), "snapshot: every recorded id names a runtime object");
+	if (snapshot && snapshot->tracks.size() == 2) {
+		check(snapshot->tracks[0].runtime == synths[0] && snapshot->tracks[1].runtime == synths[1],
+		      "snapshot: the tracks are the output list's outputs, in order");
+		std::vector<Clip*> session;
+		for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {
+			session.push_back(song->live.clips.session_clips[i]);
+		}
+		check(snapshot->session_clips == session, "snapshot: the session clips are the song's, in order");
+	}
+	else {
+		check(false, "snapshot: two tracks");
+	}
 	// A clip moved to another output already in the song changes no list: only its own mark reaches the records
 	InstrumentClip* moved = nullptr;
 	for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {
