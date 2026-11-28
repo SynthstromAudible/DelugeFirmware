@@ -49,8 +49,8 @@ using deluge::l10n::String;
 deluge::ui::widgets::core::Response PendingCustom::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                         const MenuContext& /*ctx*/, MenuState& state) const {
 	// Deliberately the same "honest placeholder" `MenuScene`'s own unimplemented-kind arm draws
-	// (`MenuView::render`'s `default:` arm, `menu/view.cpp`): the user sees which item they are on rather than the
-	// previous screen.
+	// (`MenuScene::draw_screen`'s last arm, `views::oled::menu_title`): the user sees which item they are on rather
+	// than the previous screen.
 	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)

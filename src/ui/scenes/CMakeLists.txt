@@ -20,7 +20,6 @@ add_library(deluge_ui_scenes STATIC
     menu/surface_present.cpp
     menu/shortcut_overlay.cpp
     menu/value_session.cpp
-    menu/view.cpp
     menu/voice_usage.cpp
     menu/walk.cpp
     menu/node_id.cpp

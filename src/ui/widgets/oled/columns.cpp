@@ -162,7 +162,7 @@ void render_slot(OledFrame& f, Rect value_rect, const Column& col, bool focused)
 	//     the scene spent editing the focused one.
 	//   - the focused column is granted everything *but the turn*. The select encoder edits the
 	//     focused column's value, but that edit happens one level up, in the scene that calls
-	//     `columns` (`MenuView::render_horizontal`, `HorizontalMenu::selectEncoderAction`'s
+	//     `columns` (`MenuScene::apply_column_turn`, `HorizontalMenu::selectEncoderAction`'s
 	//     port): it reads and claims the turn *before* building the column list, so passing the
 	//     same detent on to the column's own render here would make one detent edit the value
 	//     twice. The gold knobs, the press and the back button do go through: nothing else here
@@ -451,7 +451,7 @@ core::Response columns(OledFrame& f, Rect rect, core::ColumnsState& state, std::
 
 	// This control does NOT own the select encoder: the scene reads and claims the turn itself,
 	// to edit the focused column's value (`HorizontalMenu::selectEncoderAction`'s port,
-	// `MenuView::render_horizontal`) -- focus moves by instrument button instead
+	// `MenuScene::apply_column_turn`) -- focus moves by instrument button instead
 	// (`HorizontalMenu::buttonAction`'s port, `column_under_button`/`page_switch` above). The
 	// *press* is only ours when it enters a submenu -- on a value column it passes through the
 	// slot's mask to the widget in the slot, which claims it there -- so that claim sits with the

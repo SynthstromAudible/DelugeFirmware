@@ -48,6 +48,66 @@ std::span<char> label_span(MenuText& text) {
 
 } // namespace
 
+deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& st) {
+	deluge::ui::widgets::core::InputClaims c{};
+	c.back = st.depth > 0; // `render_oled` reads Back only below the root
+	const Node* node = focused(st);
+	if (node == nullptr) {
+		return c;
+	}
+	switch (node->kind) {
+	case Kind::Submenu:
+		if (is_horizontal(ctx, *node)) {
+			// `render_horizontal` reads the turn on every page; the press goes to `columns` on a relevant submenu
+			// column and to the value column's own read otherwise, which leaves an irrelevant submenu column's.
+			c.turn = true;
+			const Node* kids[kMaxMenuColumns];
+			const size_t n = visible_children(ctx, *node, std::span<const Node*>{kids, kMaxMenuColumns});
+			if (n > 0) {
+				const Node& kid = *kids[detail::clamp_to(st.columns[st.depth].focused, 0, static_cast<int32_t>(n) - 1)];
+				c.select = kid.kind != Kind::Submenu || bindings::relevant(kid, ctx);
+			}
+		}
+		else {
+			c.turn = c.select = true; // `list`
+		}
+		break;
+	case Kind::Decimal:
+		// A `DecimalWithoutScrolling` draws as an integer screen; `show_decimal` moves its cursor with the scroll.
+		c.horizontal = node->bind.leaf_text == nullptr;
+		c.turn = c.select = true;
+		break;
+	case Kind::Range:
+		// `render_leaf_range` draws only the title for a range without a spec.
+		if (node->bind.range_spec != nullptr && node->bind.range_spec->format != nullptr) {
+			c.turn = c.select = c.horizontal = true;
+		}
+		break;
+	case Kind::Int:
+	case Kind::Enum:
+	case Kind::Toggle:
+	case Kind::SyncLevel:
+		c.turn = c.select = true;
+		break;
+	case Kind::Custom:
+		if (node->custom != nullptr) {
+			const deluge::ui::widgets::core::InputClaims item = node->custom->owned_input(ctx, st);
+			c.turn = item.turn;
+			c.edit0 = item.edit0;
+			c.edit1 = item.edit1;
+			c.horizontal = item.horizontal;
+			c.vertical = item.vertical;
+			c.select = item.select;
+			// An item may take BACK for itself (the range picker cancelling an edge), at the root as below it.
+			c.back = c.back || item.back;
+		}
+		break;
+	default:
+		break;
+	}
+	return c;
+}
+
 deluge::ui::views::oled::MenuList present_list(const MenuContext& ctx, const Node& node, MenuText& text) {
 	const Node* kids[kMaxMenuChildren];
 	const size_t n = visible_children(ctx, node, kids);

@@ -267,7 +267,7 @@ inline constexpr ValueText kValueTextFallback{.fallback = true};
 /// The port of `getNotificationValue`/`renderInHorizontalMenu`'s own text arm, for the handful of
 /// items whose column and notification are not a plain formatted number: `35%`/`35% ltch` for
 /// probability, `3:4`/`OFF`/`CUSTOM` for iterance, `OFF`/`FILL` (struck through for `NOT_FILL`) for
-/// fill. `MenuView::render_horizontal`'s column and `MenuScene::notify_column`'s banner both call
+/// fill. `present_columns`' column and `MenuScene::notify_column`'s banner both call
 /// this in place of `format_int`/`format_decimal` when it is set.
 ///
 /// @param ctx   What is being edited.

@@ -47,7 +47,7 @@ constexpr bind::Target device_output_row(std::string_view pattern) {
 	        .group = project::SettingGroupId::DEVICE};
 }
 
-/// @brief The words a toggle's own page lists for its two states, off then on (`MenuView::render_leaf_toggle`):
+/// @brief The words a toggle's own page lists for its two states, off then on (`present_toggle`):
 ///        main's `Toggle::getNameFor`, DISABLED and ENABLED.
 ///
 /// The menu dump spells every toggle with them, and a toggle drawn as a custom checkbox row names them as its values.

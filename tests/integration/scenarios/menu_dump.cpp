@@ -345,7 +345,7 @@ void build_names_contexts() {
 /// are the list itself; a `dynamic_names` hook is asked in each of `g_names_contexts`, so it gives the values it offers
 /// every owner, those one output adds (the clock output's CLOCK mode) and those the booted song's clip adds (a note
 /// row's NONE direction), each once, in list order. A toggle's two values are Disabled and Enabled, the words its own
-/// page lists (`MenuView::render_leaf_toggle`). A custom page or a number spelled as words names
+/// page lists (`present_toggle`). A custom page or a number spelled as words names
 /// its values the same two ways (`with_value_names`); one that names none offers nothing here.
 std::vector<std::string> option_names(const menu::Node& node) {
 	switch (node.kind) {

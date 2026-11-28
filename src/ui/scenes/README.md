@@ -90,6 +90,14 @@ the waveform's retry stay in the scene), and the slicer (`present_count`, `prese
 `views::grid::playhead`; the count is formatted into the scene's `SlicerCountText`, and the play position, the
 waveform's retry and its gate stay in the scene).
 
+The menu is on views too, through free present functions over its context and state (`menu/surface_present.cpp`):
+`present_list`, `present_int`, `present_decimal`, `present_enum`, `present_toggle`, `present_range`,
+`present_sync_level` and `present_columns` (whose whole-page members present through `Node::page_present`), over the
+`views::oled::menu_*` views; `present_overlay` over `views::grid::pads` and `present_blinks` over `views::grid::blink`.
+Its value turns follow the input rule: `MenuScene::draw_screen` reads and applies a leaf's turn (`apply_value_turn`, over
+`ui/widgets/oled/value_steps.h`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
+the views claim the cursor and the press. The 28 `CustomItem`s still draw themselves through `CustomItem::draw`.
+
 ## Layer rules
 
 `scripts/check_layer_rules.py` enforces these; the include list itself is the comment at the top of
@@ -182,12 +190,12 @@ rest to units it owns by value. A unit is given the context and state per call (
 | presentation | `menu/present.{h,cpp}` | node text, horizontal columns, notifications, row icons |
 | chains | `chains.{h,cpp}` | the horizontal-menu chains and where a named node lands |
 | `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
-| `MenuView` | `menu/view.{h,cpp}` | the OLED render, and `owned_input`, the claims it makes |
+| surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
 | `MenuLearn` | `learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
 | `VoiceUsageClock` | `voice_usage.{h,cpp}` | the voice usage page's counters and sampling |
 | page buttons | `page_buttons.{h,cpp}` | SYNTH/KIT/MIDI/CV/CROSS_SCREEN/SCALE on a horizontal page |
-| `MenuPads` | `pads.{h,cpp}` | the shortcut blinks, the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |
+| `MenuPads` | `pads.{h,cpp}` | the shortcut blinks' timing (drawn through `views::grid::blink`), the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |
 | shortcut blinks | `menu/shortcut_blink.{h,cpp}` | `SoundEditor::updatePadLightsFor`'s plan (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the param pad, the patched-param fallback, the sources |
 | SHIFT overlay | `shortcut_overlay.{h,cpp}` | the shortcut colour map and the patching-source column while SHIFT is held |
 

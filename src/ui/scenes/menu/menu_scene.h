@@ -46,7 +46,6 @@
 #include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
 #include "ui/scenes/menu/value_session.h"
-#include "ui/scenes/menu/view.h"
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/scene.h"
@@ -636,8 +635,6 @@ private:
 	}
 	/// The voice usage page's clock and counters; process-lifetime, like legacy's `cpu::VoiceUsage`.
 	VoiceUsageClock voice_usage_;
-	/// The renders, and the storage a horizontal page draws from.
-	MenuView view_;
 	/// The words the focused screen's present step writes and its view reads.
 	MenuText text_;
 	/// What a horizontal page's columns draw from, here rather than on the stack: a group page has up to

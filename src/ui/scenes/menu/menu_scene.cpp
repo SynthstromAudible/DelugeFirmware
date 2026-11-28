@@ -732,9 +732,15 @@ deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::
 	    node.kind == Kind::Range && node.bind.range_spec != nullptr && node.bind.range_spec->format != nullptr;
 	const bool value_leaf = int_screen || decimal_screen || node.kind == Kind::SyncLevel || node.kind == Kind::Enum
 	                        || node.kind == Kind::Toggle || node.kind == Kind::Range;
+	if (node.kind == Kind::Custom) {
+		// A bespoke item draws itself and hands back what it observed (`CustomItem::draw`).
+		return node.custom != nullptr ? node.custom->draw(f, ctx_, st_) : deluge::ui::widgets::core::Response{};
+	}
 	if (!value_leaf) {
-		view_.render(core(), f, node);
-		return st_.tick.render_resp;
+		// Every `Kind` `node.h` declares has an arm above. Nothing in the current tree reaches this one; it stays so a
+		// newly added `Kind` still draws its title rather than nothing until its own present step and view exist.
+		views::menu_title(f, display_text(node, ValueTextUse::Title, ctx_, text_.title));
+		return {};
 	}
 
 	// The value turn is the scene's (`owned_input` grants it): read and claimed here, applied to the staged value, and

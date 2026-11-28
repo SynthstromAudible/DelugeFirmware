@@ -1176,7 +1176,7 @@ describe browser_choice_reroot(
 	    //       `MenuItem::allowToBeginSessionFromHorizontalMenu` (
 	    //       overridden true by `FileSelector`, `origin/main:src/deluge/gui/menu_item/file_selector.h`), so a select
 	    //       press on the file selector's column of the horizontal `source0` page raises the
-	    //       notification instead of opening the browser (`MenuView::render_horizontal`'s
+	    //       notification instead of opening the browser (`MenuScene::apply_column_turn`'s
 	    //       `column_press`, and `ui/widgets/oled/columns.cpp` behind it). The shortcut pad is what is
 	    //       left, and it re-roots to depth 0 (`handle`'s `Replace` arm).
 

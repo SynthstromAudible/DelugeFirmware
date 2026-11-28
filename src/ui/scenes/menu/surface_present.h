@@ -14,6 +14,7 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/list.h"
 
 #include <array>
@@ -42,6 +43,12 @@ struct MenuText {
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> lower{};
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> upper{};
 };
+
+/// @brief The inputs the focused screen claims, answered before it draws: the value turn (and a decimal's or range's
+///        horizontal tick) `MenuScene::draw_screen` reads, the press and cursor its view's widgets read, Back below the
+///        root, and a custom item's own (`CustomItem::owned_input`). `MenuScene::owns` reads it; it must match the
+///        claims the draw makes, which the shell audits.
+deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& st);
 
 /// @brief A vertical page: @p node's title and its visible children as rows, each with its icon and the first note.
 deluge::ui::views::oled::MenuList present_list(const MenuContext& ctx, const Node& node, MenuText& text);

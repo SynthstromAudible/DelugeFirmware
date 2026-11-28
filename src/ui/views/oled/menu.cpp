@@ -6,6 +6,10 @@
 
 namespace deluge::ui::views::oled {
 
+void menu_title(widgets::oled::OledFrame& f, std::string_view title) {
+	widgets::oled::title(f, title);
+}
+
 widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m, widgets::core::ListState& state,
                                   widgets::core::ScrollText& scroll) {
 	widgets::oled::title(f, m.title);

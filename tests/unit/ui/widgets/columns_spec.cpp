@@ -508,7 +508,7 @@ describe columns_w("ui::widgets::oled::columns", $ {
 	it("does not move focus on a turn", _ {
 		// `HorizontalMenu::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) edits the
 		// focused column's value and never moves focus; `columns` does not walk focus on the turn at all -- the scene
-		// owns the encoder (`MenuView::render_horizontal`).
+		// owns the encoder (`MenuScene::apply_column_turn`).
 		uitest::Rig48 r;
 		Page p{four_columns()};
 		widgets::core::ColumnsState state{};

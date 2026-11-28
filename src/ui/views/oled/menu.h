@@ -22,6 +22,9 @@
 
 namespace deluge::ui::views::oled {
 
+/// @brief A page's title alone: the screen of a page kind with no view of its own yet. Reads no input.
+void menu_title(widgets::oled::OledFrame& f, std::string_view title);
+
 /// @brief A vertical menu page: its title and its rows.
 struct MenuList {
 	std::string_view title;
