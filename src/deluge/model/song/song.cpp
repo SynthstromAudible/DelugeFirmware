@@ -415,12 +415,12 @@ static void noteOutputListEdit(const Song* song) {
 	}
 }
 
-void ClipArray::noteStorageEdit() const {
+void ClipArray::note_storage_edit() const {
 	deluge::noteStructuralEdit(deluge::StructuralContainer::CLIP_ARRAY);
 }
 
 void ClipArray::noteEdit() const {
-	noteStorageEdit();
+	note_storage_edit();
 	if (currentSong != nullptr
 	    && (this == &currentSong->live.clips.session_clips
 	        || this == &currentSong->live.clips.arrangement_only_clips)) {

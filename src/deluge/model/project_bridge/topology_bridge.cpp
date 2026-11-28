@@ -27,7 +27,6 @@
 #include "model/topology/topology_publication.h"
 #include "project/topology/topology.h"
 
-#include <atomic>
 #include <optional>
 
 namespace deluge::bridge {
@@ -45,9 +44,9 @@ using project::TopologyClip;
 using project::Track;
 using project::TrackId;
 
-/// The generation of noted changes the records were last refreshed from, and the one the published snapshot reflects.
-uint32_t refreshed_generation = 0;
-std::atomic<uint32_t> published_generation{0};
+/// The generation of noted changes the current song's records were last refreshed from; empty before the first
+/// refresh and after a publish found the records stale, so the next publish point reads the runtime again.
+std::optional<uint32_t> refreshed_generation;
 
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
@@ -134,22 +133,20 @@ void refresh_topology(::Song& song) {
 }
 
 void refresh_topology_if_dirty(::Song& song) {
-	const uint32_t generation = detail::topology_generation.load(std::memory_order_acquire);
-	if (generation == refreshed_generation) {
+	if (&song != currentSong) {
+		refresh_topology(song);
 		return;
 	}
-	refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
-	refreshed_generation = generation;
-	if (&song == currentSong) {
-		if (model::publish_topology(song)) {
-			published_generation.store(generation, std::memory_order_release);
+	const uint32_t generation = model::topology_generation();
+	if (refreshed_generation != generation) {
+		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
+		refreshed_generation = generation;
+	}
+	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
+		if (!model::publish_topology(song, *refreshed_generation)) {
+			refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 		}
 	}
-}
-
-bool topology_publication_current() noexcept {
-	return published_generation.load(std::memory_order_acquire)
-	       == detail::topology_generation.load(std::memory_order_acquire);
 }
 
 void refresh_topology_if_dirty() {

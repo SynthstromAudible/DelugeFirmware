@@ -1305,11 +1305,8 @@ void report() {
 	if (!topology.empty()) {
 		g_report.fail("TOPOLOGY the records differ from the song's lists");
 	}
-	const uint32_t shadow_mismatches = deluge::model::topology_mismatches();
-	printf("RS-TOPOLOGY-SHADOW mismatches=%u stale=%u\n", static_cast<unsigned>(shadow_mismatches),
-	       static_cast<unsigned>(deluge::model::topology_stale_blocks()));
-	if (shadow_mismatches != 0) {
-		g_report.fail("TOPOLOGY-SHADOW the published snapshot differed from the render's lists");
+	if (const std::string shadow = deluge::harness::topology_shadow_failure("RS"); !shadow.empty()) {
+		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {

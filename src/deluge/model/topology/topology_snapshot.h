@@ -32,27 +32,27 @@ namespace deluge::model {
 
 /// @brief One arrangement instance as the render would walk it.
 struct InstanceView {
-	project::InstanceId id{};
-	Clip* clip{nullptr};
-	int32_t pos{0};
-	int32_t length{0};
+	project::InstanceId id{}; ///< The instance's durable id.
+	Clip* clip{nullptr};      ///< The clip it plays, or nullptr for an instance with none.
+	int32_t pos{0};           ///< Where it starts in the arrangement, in ticks.
+	int32_t length{0};        ///< How long it plays, in ticks.
 	bool operator==(const InstanceView&) const = default;
 };
 
 /// @brief One track as the render would walk it: its runtime output, its kit rows' drums, its instances.
 struct TrackView {
-	project::TrackId id{};
-	Output* runtime{nullptr};
-	std::vector<Drum*> rows;
-	std::vector<InstanceView> instances;
+	project::TrackId id{};               ///< The track's id: its output's.
+	Output* runtime{nullptr};            ///< The output that plays it.
+	std::vector<Drum*> rows;             ///< A kit's rows in order; empty for any other device.
+	std::vector<InstanceView> instances; ///< Its arrangement instances, by position.
 	bool operator==(const TrackView&) const = default;
 };
 
 /// @brief The song's topology as the render would walk it. Immutable once built.
 struct TopologySnapshot {
-	std::vector<TrackView> tracks;
-	std::vector<Clip*> session_clips;
-	std::vector<Clip*> arrangement_only_clips;
+	std::vector<TrackView> tracks;             ///< The tracks in order.
+	std::vector<Clip*> session_clips;          ///< The session's clips in order.
+	std::vector<Clip*> arrangement_only_clips; ///< The clips only the arrangement plays.
 	bool operator==(const TopologySnapshot&) const = default;
 };
 

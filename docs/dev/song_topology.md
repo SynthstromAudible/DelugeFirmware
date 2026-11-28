@@ -125,12 +125,15 @@ The render's view of the topology is `model::TopologySnapshot` (`src/deluge/mode
 each with its runtime output, its kit's drums and its instances, plus both clip lists, all as runtime pointers. It is
 built from the records on the interaction tier (`build_topology_snapshot`) and published with each refresh of the
 current song (`publish_topology`): an atomic swap, with the old snapshot handed to the engine's retire list so it
-outlives every block that read it. The render does not walk it yet.
+outlives every block that read it. A publish that fails is tried again at the next publish point. Every
+`AudioEngine::retire` of a song, output, clip or drum withdraws the published snapshot first, so no snapshot outlives
+an object it names. The next publish point then publishes again. The render does not walk the snapshot yet.
 
 In host builds, a shadow check holds it to the render's own lists at every block start
 (`model::check_topology_shadow`). The check compares pointers and never follows one from the snapshot. It counts a
-difference as a mismatch only when the latest generation has been published; otherwise the block is stale.
-`render_song` reports both counts, and the golden harness fails on any mismatch.
+difference as a mismatch only when the latest generation has been published. A block with no snapshot, or with one
+behind a noted change, is stale. `render_song` and `render_preset` report the counts, and fail on a mismatch, when no
+block was compared, or on a long run of stale blocks. The golden harness fails any scenario on a mismatch.
 
 `edit_undo_redo` checks, after every apply, undo and redo, that the published snapshot equals one rebuilt from the
 runtime.

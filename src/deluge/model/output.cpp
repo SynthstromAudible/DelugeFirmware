@@ -17,6 +17,7 @@
 
 #include "model/output.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -710,4 +711,12 @@ void Output::loadAllAudioFiles(bool mayActuallyReadFiles, deluge::storage::Audio
 	if (docOutput_ != nullptr && currentSong != nullptr) {
 		deluge::bridge::recordLoadedOutput(*this, *currentSong); // what the load made of its sounds
 	}
+}
+
+void Output::setId(uint32_t id) {
+	AudioExcludedSection section; // the render's lists count only the members with an id
+	if (!id_) {
+		deluge::bridge::mark_topology_dirty();
+	}
+	id_ = id;
 }

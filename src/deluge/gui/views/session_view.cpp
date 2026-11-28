@@ -49,6 +49,7 @@
 #include "io/debug/log.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_follow.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -343,9 +344,12 @@ moveAfterClipInstance:
 				}
 
 				ClipInstance* newInstance = &output->clipInstances[i];
-				newInstance->pos = proposedStartPos;
-				newInstance->clip = clip;
-				newInstance->length = clip->loopLength();
+				{
+					AudioExcludedSection section; // the render walks the arrangement's instances
+					newInstance->pos = proposedStartPos;
+					newInstance->clip = clip;
+					newInstance->length = clip->loopLength();
+				}
 				arrangement.rowEdited(output, proposedStartPos, proposedStartPos + clip->loopLength(), nullptr,
 				                      newInstance);
 

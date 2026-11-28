@@ -121,7 +121,10 @@ public:
 	/// via Song::outputForId.
 	/// @return The output's id, or nullopt if unassigned.
 	[[nodiscard]] std::optional<uint32_t> id() const { return id_; }
-	void setId(uint32_t id) { id_ = id; }
+	/// @brief Gives this member its durable id. A first id makes it one of the members the topology counts, so it is
+	///        given under exclusion from the render and noted as a topology change.
+	/// @param id The id.
+	void setId(uint32_t id);
 	/// @brief Whose controls this output's own are (a synth's sound's, a kit's, an audio track's).
 	/// @return The output's address, or nullopt before it has an id.
 	[[nodiscard]] std::optional<deluge::project::ControlsAddress> ownControlsAddress() const {

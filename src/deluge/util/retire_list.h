@@ -18,6 +18,7 @@
 
 #include "deluge/util/published.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -34,9 +35,15 @@ public:
 	///        `util::SnapshotDomain`). Must outlive this `RetireList`.
 	explicit RetireList(const util::SnapshotDomain& domain) : domain_(domain) {}
 
-	/// @brief [task] Make room for @p more retire() calls, so they cannot fail for want of memory.
+	/// @brief [task] Make room for @p more retire() calls, so they cannot fail for want of memory. The room grows by at
+	///        least half again, so a run of single reserves reallocates a logarithmic number of times, not every time.
 	/// @throws std::bad_alloc (or the allocator's exception) when there is no room.
-	void reserve(std::size_t more) { retired_.reserve(retired_.size() + more); }
+	void reserve(std::size_t more) {
+		const std::size_t needed = retired_.size() + more;
+		if (needed > retired_.capacity()) {
+			retired_.reserve(std::max(needed, retired_.capacity() + retired_.capacity() / 2));
+		}
+	}
 
 	/// @brief [task] Hand over ownership of `object`, stamped with the current audio epoch. Destroyed
 	///        immediately if the render has never run (epoch 0: no reader to protect against), otherwise held

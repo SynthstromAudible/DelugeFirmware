@@ -44,8 +44,17 @@ void index_clips(const ClipArray& clips, RuntimeIndex& index) {
 	}
 }
 
-[[nodiscard]] RuntimeIndex index_of(::Song& song) {
+[[nodiscard]] RuntimeIndex index_of(const project::Topology& topology, ::Song& song) {
 	RuntimeIndex index;
+	// Room for what the records name, made before the render is held off, so the walk below allocates nothing while
+	// the records are current
+	size_t rows = 0;
+	for (const project::Track& track : topology.tracks) {
+		rows += track.device.kit ? track.device.kit->rows.size() : 0;
+	}
+	index.outputs.reserve(topology.tracks.size());
+	index.drums.reserve(rows);
+	index.clips.reserve(topology.clips.size());
 	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
 	AudioExcludedSection section;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
@@ -65,13 +74,11 @@ void index_clips(const ClipArray& clips, RuntimeIndex& index) {
 	return index;
 }
 
+/// The object indexed under @p id, or nullptr.
 template <class T>
-[[nodiscard]] std::optional<T*> find(const std::unordered_map<uint32_t, T*>& map, uint32_t id) {
+[[nodiscard]] T* lookup(const std::unordered_map<uint32_t, T*>& map, uint32_t id) {
 	const auto found = map.find(id);
-	if (found == map.end()) {
-		return std::nullopt;
-	}
-	return found->second;
+	return found != map.end() ? found->second : nullptr;
 }
 
 [[nodiscard]] std::optional<std::vector<Clip*>> resolve_clips(const project::model_vector<project::ClipId>& ids,
@@ -79,40 +86,39 @@ template <class T>
 	std::vector<Clip*> clips;
 	clips.reserve(ids.size());
 	for (const project::ClipId id : ids) {
-		const std::optional<Clip*> clip = find(index.clips, std::to_underlying(id));
-		if (!clip) {
+		Clip* clip = lookup(index.clips, std::to_underlying(id));
+		if (clip == nullptr) {
 			return std::nullopt;
 		}
-		clips.push_back(*clip);
+		clips.push_back(clip);
 	}
 	return clips;
 }
 
 [[nodiscard]] std::optional<TrackView> resolve_track(const project::Track& track, const RuntimeIndex& index) {
-	const std::optional<Output*> output = find(index.outputs, std::to_underlying(track.id));
-	if (!output) {
+	Output* output = lookup(index.outputs, std::to_underlying(track.id));
+	if (output == nullptr) {
 		return std::nullopt;
 	}
-	TrackView view{.id = track.id, .runtime = *output};
+	TrackView view{.id = track.id, .runtime = output};
 	if (track.device.kit) {
 		view.rows.reserve(track.device.kit->rows.size());
 		for (const project::KitRow& row : track.device.kit->rows) {
-			const std::optional<Drum*> drum = find(index.drums, std::to_underlying(row.id));
-			if (!drum) {
+			Drum* drum = lookup(index.drums, std::to_underlying(row.id));
+			if (drum == nullptr) {
 				return std::nullopt;
 			}
-			view.rows.push_back(*drum);
+			view.rows.push_back(drum);
 		}
 	}
 	view.instances.reserve(track.instances.size());
 	for (const project::Instance& instance : track.instances) {
 		Clip* clip = nullptr;
 		if (std::to_underlying(instance.clip) != 0) {
-			const std::optional<Clip*> found = find(index.clips, std::to_underlying(instance.clip));
-			if (!found) {
+			clip = lookup(index.clips, std::to_underlying(instance.clip));
+			if (clip == nullptr) {
 				return std::nullopt;
 			}
-			clip = *found;
 		}
 		view.instances.push_back(
 		    InstanceView{.id = instance.id, .clip = clip, .pos = instance.pos, .length = instance.length});
@@ -123,7 +129,7 @@ template <class T>
 } // namespace
 
 std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
-	const RuntimeIndex index = index_of(song);
+	const RuntimeIndex index = index_of(topology, song);
 	TopologySnapshot snapshot;
 	snapshot.tracks.reserve(topology.tracks.size());
 	for (const project::Track& track : topology.tracks) {

@@ -17,13 +17,8 @@
 
 #include "model/topology/topology_publication.h"
 
-#include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
-#include "model/drum/drum.h"
-#include "model/instrument/kit.h"
-#include "model/output.h"
-#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_generation.h"
 #include "processing/engines/audio_engine.h"
 
 #include <atomic>
@@ -31,33 +26,45 @@
 #include <optional>
 #include <utility>
 
+#ifdef DELUGE_HOST
+#include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/output.h"
+
+#include <algorithm>
+#endif
+
 namespace deluge::model {
 namespace {
 
+/// The slot owns its snapshot: mutable here so it can be destroyed, handed out const.
 std::atomic<TopologySnapshot*> published{nullptr};
+std::atomic<uint32_t> published_gen{0};
 
 void destroy_snapshot(void* snapshot) {
 	delete static_cast<TopologySnapshot*>(snapshot);
 }
 
 /// Puts @p next in the slot and retires what it held.
-void swap_in(TopologySnapshot* next) {
+void swap_in(std::unique_ptr<TopologySnapshot> next) {
 	AudioEngine::reserveRetirements(1);
-	if (TopologySnapshot* old = published.exchange(next, std::memory_order_acq_rel); old != nullptr) {
+	if (TopologySnapshot* old = published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
 		AudioEngine::retireMemory(old, &destroy_snapshot);
 	}
 }
 
 } // namespace
 
-bool publish_topology(::Song& song) {
+bool publish_topology(::Song& song, uint32_t generation) {
 	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
 	if (!built) {
 		return false;
 	}
-	auto next = std::make_unique<TopologySnapshot>(std::move(*built));
-	swap_in(next.get());
-	(void)next.release(); // the slot owns it now
+	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
+	// After the swap: a reader that sees this generation sees this snapshot or a newer one
+	published_gen.store(generation, std::memory_order_release);
 	return true;
 }
 
@@ -69,30 +76,30 @@ const TopologySnapshot* published_topology() noexcept {
 	return published.load(std::memory_order_acquire);
 }
 
-namespace {
-
-std::atomic<uint32_t> mismatches{0};
-std::atomic<uint32_t> stale_blocks{0};
-
-[[nodiscard]] bool clips_agree(const ClipArray& clips, const std::vector<Clip*>& snapshot) {
-	if (clips.size() != snapshot.size()) {
-		return false;
-	}
-	for (size_t i = 0; i < clips.size(); ++i) {
-		if (clips[i] != snapshot[i]) {
-			return false;
-		}
-	}
-	return true;
+uint32_t published_generation() noexcept {
+	return published_gen.load(std::memory_order_acquire);
 }
 
-[[nodiscard]] bool track_agrees(Output& output, const TrackView& view) {
+#ifdef DELUGE_HOST
+namespace {
+
+std::atomic<uint32_t> agreed{0};
+std::atomic<uint32_t> mismatches{0};
+std::atomic<uint32_t> stale_blocks{0};
+std::atomic<uint32_t> stale_run{0};
+std::atomic<uint32_t> longest_stale_run{0};
+
+[[nodiscard]] bool clips_agree(const ClipArray& clips, const std::vector<Clip*>& snapshot) {
+	return std::ranges::equal(clips, snapshot);
+}
+
+[[nodiscard]] bool track_agrees(const Output& output, const TrackView& view) {
 	if (&output != view.runtime) {
 		return false;
 	}
 	size_t row = 0;
 	if (output.type == OutputType::KIT) {
-		for (Drum* drum = static_cast<::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+		for (const Drum* drum = static_cast<const ::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
 			if (!drum->id()) {
 				continue;
 			}
@@ -117,7 +124,7 @@ std::atomic<uint32_t> stale_blocks{0};
 
 [[nodiscard]] bool snapshot_agrees(const ::Song& song, const TopologySnapshot& snapshot) {
 	size_t track = 0;
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		if (!output->id()) {
 			continue;
 		}
@@ -133,30 +140,72 @@ std::atomic<uint32_t> stale_blocks{0};
 } // namespace
 
 void check_topology_shadow(const ::Song& song) noexcept {
+	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
+	const bool current = published_generation() == topology_generation();
 	const TopologySnapshot* snapshot = published_topology();
 	if (snapshot != nullptr && snapshot_agrees(song, *snapshot)) {
+		agreed.fetch_add(1, std::memory_order_relaxed);
+		stale_run.store(0, std::memory_order_relaxed);
 		return;
 	}
-	if (bridge::topology_publication_current()) {
+	if (snapshot != nullptr && current) {
 		mismatches.fetch_add(1, std::memory_order_relaxed);
+		stale_run.store(0, std::memory_order_relaxed);
+		return;
 	}
-	else {
-		stale_blocks.fetch_add(1, std::memory_order_relaxed);
+	stale_blocks.fetch_add(1, std::memory_order_relaxed);
+	const uint32_t run = stale_run.fetch_add(1, std::memory_order_relaxed) + 1;
+	longest_stale_run.store(std::max(run, longest_stale_run.load(std::memory_order_relaxed)),
+	                        std::memory_order_relaxed);
+}
+
+TopologyShadowCounts topology_shadow_counts() noexcept {
+	return {
+	    .agreed = agreed.load(std::memory_order_relaxed),
+	    .mismatches = mismatches.load(std::memory_order_relaxed),
+	    .stale = stale_blocks.load(std::memory_order_relaxed),
+	    .longest_stale_run = longest_stale_run.load(std::memory_order_relaxed),
+	};
+}
+
+namespace {
+std::atomic<uint32_t> retired_while_named{0};
+
+[[nodiscard]] bool names(const TopologySnapshot& snapshot, const void* object) {
+	const auto is = [object](const void* pointer) { return pointer == object; };
+	for (const TrackView& track : snapshot.tracks) {
+		if (is(track.runtime) || std::ranges::any_of(track.rows, is)
+		    || std::ranges::any_of(track.instances, [&](const InstanceView& view) { return is(view.clip); })) {
+			return true;
+		}
+	}
+	return std::ranges::any_of(snapshot.session_clips, is) || std::ranges::any_of(snapshot.arrangement_only_clips, is);
+}
+} // namespace
+
+void check_retired_unnamed(const void* object) noexcept {
+	if (const TopologySnapshot* snapshot = published_topology(); snapshot != nullptr && names(*snapshot, object)) {
+		retired_while_named.fetch_add(1, std::memory_order_relaxed);
 	}
 }
 
-uint32_t topology_mismatches() noexcept {
-	return mismatches.load(std::memory_order_relaxed);
-}
-
-uint32_t topology_stale_blocks() noexcept {
-	return stale_blocks.load(std::memory_order_relaxed);
+uint32_t topology_retired_while_named() noexcept {
+	return retired_while_named.load(std::memory_order_relaxed);
 }
 
 } // namespace deluge::model
 
+/// @brief [task] Retires seen while the published topology snapshot still named the object, for the golden harness's
+///        exit check.
+extern "C" uint32_t deluge_topology_retired_while_named(void) {
+	return deluge::model::topology_retired_while_named();
+}
+
 /// @brief [task] Blocks whose topology snapshot differed from the render's lists with nothing unpublished, for the
 ///        golden harness's exit check.
 extern "C" uint32_t deluge_topology_mismatches(void) {
-	return deluge::model::topology_mismatches();
+	return deluge::model::topology_shadow_counts().mismatches;
 }
+#else
+} // namespace deluge::model
+#endif

@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <atomic>
-#include <cstdint>
+#include "model/topology/topology_generation.h"
 
 class Song;
 
@@ -28,8 +27,9 @@ class Topology;
 
 namespace deluge::bridge {
 
-/// @brief The topology @p song's runtime lists hold now, read under exclusion from the render. An instance that carries
-///        no id yet is given one by @p ids, written back onto the runtime instance.
+/// @brief The topology @p song's runtime lists hold now, read under exclusion from the render. Nothing else is read or
+///        written, except that an instance carrying no id yet is given one by @p ids, written back onto the runtime
+///        instance.
 /// @param song The song to read.
 /// @param ids  The records whose counter mints new instance ids.
 /// @return The topology.
@@ -42,24 +42,16 @@ namespace deluge::bridge {
 /// @param song The song whose runtime is read and whose records are rewritten.
 void refresh_topology(::Song& song);
 
-namespace detail {
-/// How many changes to the lists the topology mirrors were noted. Inline, so the structural-edit hooks mark it without
-/// linking the bridge.
-inline std::atomic<uint32_t> topology_generation{0};
-} // namespace detail
-
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
 inline void mark_topology_dirty() noexcept {
-	detail::topology_generation.fetch_add(1, std::memory_order_acq_rel);
+	model::note_topology_change();
 }
 
-/// @brief [task] [audio] Whether the published snapshot reflects every change noted so far.
-/// @return True once the refresh that saw the latest noted change has published.
-[[nodiscard]] bool topology_publication_current() noexcept;
-
-/// @brief [task] Refreshes @p song's topology when a change was noted since the last refresh. On a failure the
-///        records stay as they were and the change stays noted.
-/// @param song The song to refresh: the current one, at a publish point.
+/// @brief [task] At a publish point: refreshes @p song's topology when a change was noted since the last refresh, then
+///        publishes it when the published snapshot is older than the records or was withdrawn. A step that fails is
+///        tried again at the next publish point. A song that is not the current one is refreshed every time, and
+///        never published.
+/// @param song The song to refresh.
 void refresh_topology_if_dirty(::Song& song);
 
 /// @brief [task] refresh_topology_if_dirty for the current song, if there is one.

@@ -48,7 +48,7 @@ public:
 
 	std::expected<void, Error> reserveExtra(int32_t numAdditionalElementsNeeded) {
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
-		noteStorageEdit();
+		note_storage_edit();
 		try {
 			clips_.reserve(clips_.size() + numAdditionalElementsNeeded);
 		} catch (deluge::exception&) {
@@ -80,6 +80,9 @@ public:
 	/// @param a Index of the first clip.
 	/// @param b Index of the second clip.
 	void swapClips(int32_t a, int32_t b) {
+		if (a == b) {
+			return; // no change
+		}
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
 		noteEdit();
 		std::swap(clips_[a], clips_[b]);
@@ -106,7 +109,7 @@ private:
 	void noteEdit() const;
 	/// A change of storage alone (a reserve): reported to the probe, since the clips may move, but the list's order
 	/// and contents stay, so neither the mapping index nor the topology is marked.
-	void noteStorageEdit() const;
+	void note_storage_edit() const;
 
 	deluge::fast_vector<Clip*> clips_{};
 };

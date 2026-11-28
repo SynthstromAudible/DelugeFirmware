@@ -16,6 +16,7 @@
  */
 
 #include "model/clip/clip_instance.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
@@ -46,6 +47,7 @@ void ClipInstance::change(Action* action, Output* output, int32_t newPos, int32_
 		}
 	}
 
+	AudioExcludedSection section; // the render walks the arrangement's instances
 	pos = newPos;
 	length = newLength;
 	clip = newClip;

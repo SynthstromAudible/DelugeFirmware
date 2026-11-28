@@ -44,6 +44,7 @@
 #include "io/debug/log.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -1507,42 +1508,45 @@ ClipInstance* ArrangerView::createClipInstance(Output* output, int32_t y, int32_
 		return nullptr;
 	}
 
-	clipInstance->clip = newClip;
+	{
+		AudioExcludedSection section; // the render walks the arrangement's instances
+		clipInstance->clip = newClip;
 
-	if (clipInstance->clip) {
-		clipInstance->length = clipInstance->clip->loopLength();
-	}
-	else {
-		clipInstance->length = kDefaultClipLength << currentSong->project.transport.inside_world_tick_magnitude;
-	}
-
-	if (clipInstance->length < 1) {
-		FREEZE_WITH_ERROR("E049");
-	}
-
-	ClipInstance* nextInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
-	if (nextInstance) {
-
-		if (nextInstance->pos == squareStart) {
-			FREEZE_WITH_ERROR("E209");
+		if (clipInstance->clip) {
+			clipInstance->length = clipInstance->clip->loopLength();
+		}
+		else {
+			clipInstance->length = kDefaultClipLength << currentSong->project.transport.inside_world_tick_magnitude;
 		}
 
-		int32_t maxLength = nextInstance->pos - squareStart;
-		if (clipInstance->length > maxLength) {
-			clipInstance->length = maxLength;
-			if (clipInstance->length < 1) {
-				FREEZE_WITH_ERROR("E048");
+		if (clipInstance->length < 1) {
+			FREEZE_WITH_ERROR("E049");
+		}
+
+		ClipInstance* nextInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
+		if (nextInstance) {
+
+			if (nextInstance->pos == squareStart) {
+				FREEZE_WITH_ERROR("E209");
+			}
+
+			int32_t maxLength = nextInstance->pos - squareStart;
+			if (clipInstance->length > maxLength) {
+				clipInstance->length = maxLength;
+				if (clipInstance->length < 1) {
+					FREEZE_WITH_ERROR("E048");
+				}
 			}
 		}
-	}
 
-	if (clipInstance->length > kMaxSequenceLength - clipInstance->pos) {
-		clipInstance->length = kMaxSequenceLength - clipInstance->pos;
-		if (clipInstance->length < 1) {
-			FREEZE_WITH_ERROR("E045");
+		if (clipInstance->length > kMaxSequenceLength - clipInstance->pos) {
+			clipInstance->length = kMaxSequenceLength - clipInstance->pos;
+			if (clipInstance->length < 1) {
+				FREEZE_WITH_ERROR("E045");
+			}
 		}
+		deluge::bridge::mark_topology_dirty();
 	}
-	deluge::bridge::mark_topology_dirty();
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	if (action) {

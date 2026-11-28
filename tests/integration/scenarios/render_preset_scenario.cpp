@@ -74,6 +74,7 @@
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
+#include "scenarios/slot_coherence.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -315,11 +316,8 @@ void stepCapturing() {
 }
 
 void report() {
-	const uint32_t shadow_mismatches = deluge::model::topology_mismatches();
-	printf("RP-TOPOLOGY-SHADOW mismatches=%u stale=%u\n", static_cast<unsigned>(shadow_mismatches),
-	       static_cast<unsigned>(deluge::model::topology_stale_blocks()));
-	if (shadow_mismatches != 0) {
-		g_report.fail("TOPOLOGY-SHADOW the published snapshot differed from the render's lists");
+	if (const std::string shadow = deluge::harness::topology_shadow_failure("RP"); !shadow.empty()) {
+		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
 	}
 	const uint32_t released = deluge_host_midi_script_released();
 	printf("RP-MIDI events=%d released=%u\n", std::max(g_midiEvents, 0), released);

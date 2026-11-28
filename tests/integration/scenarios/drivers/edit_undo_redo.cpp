@@ -142,8 +142,17 @@ void check_topology(const char* when) {
 		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
 		failures++;
 	}
-	// Equivalence: the incremental publication equals a rebuild from the runtime. The copy of the records only mints
-	// instance ids for the rebuild, so the song's own records are left alone.
+	// Equivalence: the incremental publication equals a rebuild from the runtime. Only when every instance carries an
+	// id: the rebuild then mints none, so neither the song's runtime nor its records are touched.
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			if (!instance.id) {
+				std::fprintf(io.err, "EQUIVALENCE FAIL after %s: an instance carries no id\n", when);
+				failures++;
+				return;
+			}
+		}
+	}
 	deluge::project::Topology scratch_ids = currentSong->project.topology;
 	const std::optional<deluge::model::TopologySnapshot> rebuilt =
 	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids), *currentSong);
