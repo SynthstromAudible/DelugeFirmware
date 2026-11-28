@@ -1947,7 +1947,7 @@ void runTick() {
 		g_stage = Stage::SaveWait;
 		break;
 	case Stage::SaveWait:
-		switch (g_wait.poll(!saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -2062,7 +2062,7 @@ void runTick() {
 		g_stage = Stage::CrucialSaveWait;
 		break;
 	case Stage::CrucialSaveWait:
-		switch (g_wait.poll(!saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:

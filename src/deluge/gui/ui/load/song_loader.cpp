@@ -58,7 +58,7 @@
 #include <cstdint>
 #include <strings.h>
 
-PLACE_SDRAM_BSS SongLoader songLoader{};
+PLACE_SDRAM_DATA SongLoader songLoader{};
 
 char loopsRemainingText[] = "Loops remaining: xxxxxxxxxxx";
 

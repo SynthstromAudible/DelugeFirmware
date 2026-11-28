@@ -456,7 +456,7 @@ bool writeFixtureSong() {
 	return true;
 }
 
-/// SAVEKIT's save: the song save's serialisation, into memory as SaveSongUI::serializeSongToBuffer() does it. Saving
+/// SAVEKIT's save: the song save's serialisation, into memory as SongSaver::serializeSongToBuffer() does it. Saving
 /// a song (not a kit) is what reaches Kit::writeDataToFile()'s destroy of a drum no note row has. Returns the bytes.
 int32_t serializeSong() {
 	FileWriter& writer = fileWriterFor(deluge::storage::kSongSaveFormat);

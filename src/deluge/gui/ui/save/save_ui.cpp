@@ -20,6 +20,7 @@
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/context_menu/save_song_or_instrument.h"
 #include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -107,7 +108,7 @@ std::string SaveUI::getSaveFilePath() {
 }
 
 bool SaveUI::anySaveInFlight() {
-	return saveInFlight_ || saveSongUI.collectInFlight() || saveSongUI.docInFlight();
+	return saveInFlight_ || songSaver.inFlight();
 }
 
 ActionResult SaveUI::buttonAction(deluge::hid::Button b, bool on) {
@@ -259,16 +260,16 @@ void SaveUI::saveRoutine() {
 	bool moreNow = false;
 	// The song save's sample collection runs on its own machine, for the reason its enum is separate:
 	// its flow is not a staged document write and sharing one would make both harder to follow.
-	if (saveSongUI.collectInFlight()) {
+	if (songSaver.collectInFlight()) {
 		waitedThisRun_ = false;
-		saveSongUI.collectRoutine();
-		moreNow |= saveSongUI.collectInFlight() && !waitedThisRun_;
+		songSaver.collectRoutine();
+		moreNow |= songSaver.collectInFlight() && !waitedThisRun_;
 	}
 	// The song's document write runs on a machine of its own, entered when the collection finishes.
-	if (saveSongUI.docInFlight()) {
+	if (songSaver.docInFlight()) {
 		waitedThisRun_ = false;
-		saveSongUI.docRoutine();
-		moreNow |= saveSongUI.docInFlight() && !waitedThisRun_;
+		songSaver.docRoutine();
+		moreNow |= songSaver.docInFlight() && !waitedThisRun_;
 	}
 	if (phaseOwner_ != nullptr && savePhase_ != SavePhase::NONE) {
 		waitedThisRun_ = false;

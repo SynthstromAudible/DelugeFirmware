@@ -264,7 +264,7 @@ void runTick() {
 		// first sight of the file started the load while that close() was still to come, and it then
 		// indexed off the end of a UI stack the load had already rearranged. The bound stays: a save
 		// that never lands must end the run with a report, not a timeout.
-		const bool saveIdle = !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
+		const bool saveIdle = !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 		switch (g_wait.poll(saveIdle && fileExists(kSavePath))) {
 		case WaitState::Pending:
 			break;

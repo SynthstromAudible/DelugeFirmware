@@ -26,7 +26,7 @@ struct SongBrowserCalls {
 	/// `SongLoader::beginLoad`: the path it would stage. An error fails the stage with it; nothing leaves the load
 	/// staging, where BACK cancels it.
 	std::optional<Error> (*begin_load)(std::string_view path) = nullptr;
-	/// `SaveSongUI::beginUnstagedSave`, after its overdubs check: the request it would run.
+	/// `SongSaver::beginSave`, after the browser's overdubs check: the request it would run.
 	SongSaveAnswer (*save_song)(std::string_view path, bool may_overwrite, bool collect) = nullptr;
 	/// `LoadSongUI::dispatchPreview`: the song whose preview it would read. An error is shown as a failed read's is.
 	std::optional<Error> (*preview)(std::string_view path) = nullptr;

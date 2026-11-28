@@ -237,14 +237,14 @@ void runTick() {
 		// hazard exists: the transfers park and resume, and anything else that bisects this vector
 		// does so in the gaps. Asking once at the end cannot see a window that the apply pass closes
 		// behind itself.
-		if (saveSongUI.collectInFlight()) {
+		if (songSaver.collectInFlight()) {
 			g_inflightTicks++;
 			if (!g_atomicBroken && !listOrdered("ATOMIC")) {
 				g_atomicBroken = true;
 			}
 		}
 		// Both machines: the collection parks between ticks, and the save around it does too.
-		switch (g_wait.poll(!saveSongUI.collectInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !SaveUI::saveInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -320,8 +320,8 @@ void runTick() {
 		// Both arms are reported, and the gate holds them to account for every transfer between
 		// them: either number alone reads as a success on a build where half the files quietly took
 		// the other arm.
-		printf("SC-SUMMARY served=%d inlineServed=%d channelTicks=%d\n", (int)SaveSongUI::transferChannelServedOps(),
-		       (int)SaveSongUI::transferInlineServedOps(), (int)SaveSongUI::channelTransferTicks());
+		printf("SC-SUMMARY served=%d inlineServed=%d channelTicks=%d\n", (int)SongSaver::transferChannelServedOps(),
+		       (int)SongSaver::transferInlineServedOps(), (int)SongSaver::channelTransferTicks());
 		g_report.printResult();
 		fflush(stdout);
 		g_summaryPrinted = true;

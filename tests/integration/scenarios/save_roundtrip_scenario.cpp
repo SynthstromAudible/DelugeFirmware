@@ -172,7 +172,7 @@ bool saveMachineryIdle() {
 	// Three machines: the sample collection, the staged document write the song save
 	// runs on a machine of its own, and the staged-save machine the base class runs. Miss any one of
 	// them and this reads the card while the save is still going.
-	return !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 }
 
 uint32_t crc32(const void* data, size_t len) {

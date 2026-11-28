@@ -145,7 +145,7 @@ constexpr const char* kSettingsPath = "SETTINGS/CommunityFeatures.XML";
 /// idle.
 constexpr int32_t kSettingsTicks = 200;
 /// How long the byte channel holds the document write in the held leg, in virtual milliseconds. The save's own stall
-/// bound is `SaveSongUI::documentStallLimitUs()`; the check measures how long the save actually spent on the held
+/// bound is `SongSaver::documentStallLimitUs()`; the check measures how long the save actually spent on the held
 /// write and requires more than that, rather than assuming it. Applied to document writes only
 /// (`deluge_file_bytes_set_write_from_latency_ms`), so the existence checks before it and the read-back, unlink and
 /// rename after it run at the card's own pace.
@@ -306,7 +306,7 @@ void inflateSong() {
 /// base class drives. Reading the card while any is still running asks a question the save has not
 /// answered yet.
 bool saveMachineryIdle() {
-	return !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 }
 
 /// The song beginSavedSongLoad() named, for the load savedSongLoadRunning() begins.
@@ -391,7 +391,7 @@ void runTick() {
 		// with the UI live; this guards against leaving closing the save screen mid-save, which would leave the
 		// save's own close() running against a UI stack it is no longer on and reading uiNavigationHierarchy[-1]
 		// out of bounds.
-		const bool inFlight = saveSongUI.collectInFlight() || saveSongUI.docInFlight() || SaveUI::saveInFlight();
+		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || SaveUI::saveInFlight();
 		SongSaveChannelProbe::pressBack();
 		const bool backBlocked = getCurrentUI() == &saveSongUI;
 		printf("SS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);
@@ -435,7 +435,7 @@ void runTick() {
 		// SS-GREW first. If the fixture did not outgrow the buffer, every other check here is running
 		// over a path that never grows the staged buffer, and saying so first is what stops a green run being
 		// mistaken for a meaningful one.
-		const int32_t doublings = SaveSongUI::stagedDocumentGrowths();
+		const int32_t doublings = SongSaver::stagedDocumentGrowths();
 		printf("SS-GREW doublings=%d\n", doublings);
 		if (doublings < 2) {
 			g_report.fail("GREW the song did not outgrow the staging buffer twice; the growth path was"
@@ -456,7 +456,7 @@ void runTick() {
 		// after having already written the file. So the file being here says nothing; only the save
 		// reaching its end does. Reporting the real count rather than a fixed string is the
 		// difference between a check and a decoration.
-		const int32_t completed = SaveSongUI::documentSavesCompleted();
+		const int32_t completed = SongSaver::documentSavesCompleted();
 		printf("SS-VERIFIED completedSaves=%d\n", completed);
 		if (completed != 1) {
 			g_report.fail("VERIFIED the save wrote a file but never completed; its read-back check"
@@ -641,15 +641,15 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldSave: {
-		g_heldCompletedBefore = SaveSongUI::documentSavesCompleted();
-		g_heldWriteServedBefore = SaveSongUI::documentWriteChannelServedOps();
+		g_heldCompletedBefore = SongSaver::documentSavesCompleted();
+		g_heldWriteServedBefore = SongSaver::documentWriteChannelServedOps();
 		g_heldWriteUs = 0;
 		g_heldStartUs = 0;
 		SongSaveChannelProbe::typeName(kHeldName);
 		// Only the document write is held: the steps before it may be given up on past the stall bound, and would
 		// be. The save runs its steps on its own job, as soon as the channel answers, so the hold is set before the
 		// save starts rather than when the write is observed about to issue -- no scenario tick falls in between.
-		g_heldTicksBefore = SaveSongUI::channelDocumentTicks();
+		g_heldTicksBefore = SongSaver::channelDocumentTicks();
 		deluge_file_bytes_set_write_from_latency_ms(kHeldLatencyMs);
 		SongSaveChannelProbe::pressEnter();
 		g_wait = Wait{g_report, "the held save finishing", kMaxWaitTicks};
@@ -659,13 +659,13 @@ void runTick() {
 	case Stage::HeldWait: {
 		// The held save names a free target, so the document machine's first channel step is the write: the hold is
 		// timed from the machine's start, not from Enter, which the existence check and collection come between.
-		if (g_heldStartUs == 0 && saveSongUI.docInFlight()) {
+		if (g_heldStartUs == 0 && songSaver.docInFlight()) {
 			g_heldStartUs = deluge_clock_now();
 		}
 		if (g_heldStartUs != 0 && g_heldWriteUs == 0
-		    && SaveSongUI::documentWriteChannelServedOps() > g_heldWriteServedBefore) {
+		    && SongSaver::documentWriteChannelServedOps() > g_heldWriteServedBefore) {
 			g_heldWriteUs = deluge_clock_now() - g_heldStartUs;
-			g_heldTicks = SaveSongUI::channelDocumentTicks() - g_heldTicksBefore;
+			g_heldTicks = SongSaver::channelDocumentTicks() - g_heldTicksBefore;
 			deluge_file_bytes_set_write_from_latency_ms(0);
 		}
 		switch (g_wait.poll(saveMachineryIdle())) {
@@ -684,12 +684,12 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldCheck: {
-		const int32_t completed = SaveSongUI::documentSavesCompleted() - g_heldCompletedBefore;
+		const int32_t completed = SongSaver::documentSavesCompleted() - g_heldCompletedBefore;
 		std::vector<uint8_t> bytes;
 		const bool present = readWholeFile(kHeldPath, bytes);
 		const uint32_t crc = present ? crc32(bytes.data(), bytes.size()) : 0;
 		const auto heldUs = static_cast<long long>(g_heldWriteUs);
-		const auto bound = static_cast<long long>(saveSongUI.documentStallLimitUs());
+		const auto bound = static_cast<long long>(songSaver.documentStallLimitUs());
 		printf("SS-HELD completed=%d present=%d bytes=%zu crc=%08X heldUs=%lld heldTicks=%d boundUs=%lld ticks=%d\n",
 		       (int)completed, (int)present, bytes.size(), crc, heldUs, (int)g_heldTicks, bound, g_wait.ticks());
 		if (heldUs <= bound) {
@@ -806,9 +806,9 @@ void runTick() {
 		// them: either number alone reads as a success on a build where half the steps quietly took
 		// the other arm.
 		printf("SS-SUMMARY served=%d inlineServed=%d channelTicks=%d steps=%d writeServed=%d\n",
-		       (int)SaveSongUI::documentChannelServedOps(), (int)SaveSongUI::documentInlineServedOps(),
-		       (int)SaveSongUI::channelDocumentTicks(), (int)SaveSongUI::documentSteps(),
-		       (int)SaveSongUI::documentWriteChannelServedOps());
+		       (int)SongSaver::documentChannelServedOps(), (int)SongSaver::documentInlineServedOps(),
+		       (int)SongSaver::channelDocumentTicks(), (int)SongSaver::documentSteps(),
+		       (int)SongSaver::documentWriteChannelServedOps());
 		g_report.printResult();
 		fflush(stdout);
 		g_summaryPrinted = true;

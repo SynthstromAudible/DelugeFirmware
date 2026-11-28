@@ -678,7 +678,7 @@ void runTick() {
 		break;
 	}
 	case Stage::SongGuardDispatch: {
-		const bool songRunning = saveSongUI.collectInFlight() || saveSongUI.docInFlight();
+		const bool songRunning = songSaver.collectInFlight() || songSaver.docInFlight();
 		const WaitState reached = g_wait.poll(!SaveUI::saveInFlight());
 		if (reached == WaitState::Pending) {
 			break;
@@ -696,7 +696,7 @@ void runTick() {
 		break;
 	}
 	case Stage::SongGuardWait: {
-		switch (g_wait.poll(!saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
