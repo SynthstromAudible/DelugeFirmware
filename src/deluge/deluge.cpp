@@ -102,6 +102,7 @@
 #include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
 #include "ui/scenes/registry.h"
 
 namespace encoders = deluge::hid::encoders;
@@ -795,6 +796,7 @@ void deleteOldSongBeforeLoadingNew() {
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
 	deluge::bridge::mark_topology_dirty();
+	deluge::model::clear_published_topology(); // it names the going song's objects
 	AudioEngine::retire(toDelete);
 	AudioEngine::awaitRetired();
 }

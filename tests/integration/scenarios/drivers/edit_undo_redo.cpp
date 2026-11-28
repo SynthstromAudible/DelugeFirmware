@@ -98,6 +98,8 @@
 #include <string_view>
 #include <vector>
 
+#include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 
@@ -131,6 +133,13 @@ void check_topology(const char* when) {
 	}
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
+		failures++;
+	}
+	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
+	const std::optional<deluge::model::TopologySnapshot> records =
+	    deluge::model::build_topology_snapshot(currentSong->project.topology, *currentSong);
+	if (published == nullptr || !records || !(*published == *records)) {
+		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
 		failures++;
 	}
 }
@@ -172,6 +181,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 		return nullptr;
 	}
 	currentSong = song;
+	deluge::bridge::mark_topology_dirty(); // as the app's song change does: the next publish point publishes it
 	song->setCurrentClip(nullptr);
 	return song;
 }

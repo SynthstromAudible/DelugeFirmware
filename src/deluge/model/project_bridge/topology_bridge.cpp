@@ -24,6 +24,7 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "project/topology/topology.h"
 
 #include <atomic>
@@ -134,6 +135,9 @@ void refresh_topology_if_dirty(::Song& song) {
 	}
 	try {
 		refresh_topology(song);
+		if (&song == currentSong) {
+			model::publish_topology(song);
+		}
 	} catch (...) {
 		mark_topology_dirty(); // the records are as they were: the next publish point tries again
 		throw;
