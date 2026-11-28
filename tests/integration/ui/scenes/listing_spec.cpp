@@ -43,10 +43,12 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -335,6 +337,42 @@ describe listing("the async listing seam", $ {
 		const deluge::ui::scenes::bind::SearchHit hit = deluge::gui::shell_host::catalogue().search(result->entered_text);
 		expect(hit.index).to_equal(std::size_t{1});
 		expect(hit.exact).to_be_true();
+	});
+
+	it("shows its observer every file the read passes, folders aside, however little the read keeps", _ {
+		CleanListing clean;
+		SdRoot root(kFixtureCard);
+		Listing listing(&Deferred::dispatch);
+
+		struct Seen final : deluge::ui::scenes::bind::NameObserver {
+			int restarts = 0;
+			std::vector<std::string> names;
+			void restart() override {
+				++restarts;
+				names.clear();
+			}
+			void observe(std::string_view file_name) override { names.emplace_back(file_name); }
+		} seen;
+
+		ListingRequest req = open_request("SETTINGS");
+		req.observer = &seen;
+		expect(outcome_of(listing.request(req))).to_equal(kAccepted);
+		Deferred::run();
+		expect(listing.take_result().has_value()).to_be_true();
+		expect(seen.restarts).to_equal(1);
+		expect(std::ranges::count(seen.names, std::string{"MIDIFollow.XML"})).to_equal(1);
+		expect(std::ranges::count(seen.names, std::string{"FAVOURITES"})).to_equal(0);
+
+		// A read of the entries after the last name keeps none of them; the observer still sees the whole folder.
+		req.start_at = "ZZZZ";
+		req.search = deluge::ui::scenes::bind::SearchFrom::RIGHT;
+		expect(outcome_of(listing.request(req))).to_equal(kAccepted);
+		Deferred::run();
+		auto result = listing.take_result();
+		expect(result.has_value()).to_be_true();
+		expect(static_cast<int>(result->count)).to_equal(0);
+		expect(seen.restarts).to_equal(2);
+		expect(std::ranges::count(seen.names, std::string{"MIDIFollow.XML"})).to_equal(1);
 	});
 
 	it("reports a path that is not on the card as FILE_NOT_FOUND", _ {

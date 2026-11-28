@@ -77,6 +77,8 @@ add_library(deluge_ui_scenes STATIC
     # the async listing seam. Not a scene -- a request/poll object a scene owns, sitting
     # between the tick-driven shell and `storage::Owner`/`storage::FileCatalogue`.
     browser/listing.cpp
+    # the save browsers' name variations, pure functions.
+    browser/naming.cpp
     # the one scene that replaces the two `gui/ui/browser/` subclasses the menu tree
     # reaches -- `SampleBrowser` and `LoadMidiDeviceDefinitionUI` -- over the seam above.
     browser/browser_scene.cpp

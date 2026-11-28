@@ -158,9 +158,17 @@ private:
 		                          : start_name != nullptr ? CATALOG_SEARCH_BOTH
 		                                                  : CATALOG_SEARCH_RIGHT;
 		char const** const extensions = extensions_of(spec.kinds);
+		/// The listing's observer, as the catalogue read takes it.
+		struct Names final : deluge::storage::NameSink {
+			ui::scenes::bind::NameObserver* observer;
+			explicit Names(ui::scenes::bind::NameObserver* o) : observer(o) {}
+			void restart() override { observer->restart(); }
+			void observe(std::string_view file_name) override { observer->observe(file_name); }
+		} names{spec.observer};
 		const auto read = [&](char const* from, int32_t dir) {
 			return FileCatalogue::readFileItemsForFolder(nullptr, spec.allow_folders, extensions, from,
-			                                             FILE_ITEMS_MAX_NUM_ELEMENTS, dir, spec.interpret_note_names);
+			                                             FILE_ITEMS_MAX_NUM_ELEMENTS, dir, spec.interpret_note_names,
+			                                             spec.observer != nullptr ? &names : nullptr);
 		};
 
 		Error error = read(start_name, direction);

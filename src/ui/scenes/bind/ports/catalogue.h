@@ -35,6 +35,16 @@ enum class ListingStep : uint8_t {
 	RELOAD,      ///< list the current folder again
 };
 
+/// @brief Sees every file name a listing reads, whatever the listing keeps: what a save browser's name survey needs.
+class NameObserver {
+public:
+	virtual ~NameObserver() = default;
+	/// @brief The read is starting over: forget what it passed before.
+	virtual void restart() = 0;
+	/// @brief One file the read passed (folders are not passed).
+	virtual void observe(std::string_view file_name) = 0;
+};
+
 /// @brief One listing request.
 struct ListingSpec {
 	ListingStep step = ListingStep::OPEN; ///< what happens to the folder before the read
@@ -46,6 +56,7 @@ struct ListingSpec {
 	bool allow_folders_sharing_name_with_file = false; ///< whether a folder named as a file is kept beside it
 	bool interpret_note_names = false;                 ///< whether names sort note names in pitch order
 	std::optional<SearchFrom> search;                  ///< empty: BOTH when there is a name to start at, else RIGHT
+	NameObserver* observer = nullptr;                  ///< shown every file the read passes, or null
 };
 
 /// @brief A listing's result: the name a caller cannot read back from the catalogue, and its error.

@@ -198,7 +198,7 @@ deleteFromRightSide:
 Error FileCatalogue::readFileItemsForFolder(char const* filePrefixHere, bool allowFolders,
                                             char const** allowedFileExtensionsHere, char const* filenameToStartAt,
                                             int32_t newMaxNumFileItems, int32_t newCatalogSearchDirection,
-                                            bool interpretNoteNames) {
+                                            bool interpretNoteNames, NameSink* names) {
 
 	AudioEngine::logAction("readFileItemsForFolder");
 
@@ -226,6 +226,9 @@ Error FileCatalogue::readFileItemsForFolder(char const* filePrefixHere, bool all
 	catalogSearchDirection = newCatalogSearchDirection;
 	maxNumFileItemsNow = newMaxNumFileItems;
 	filenameToStartSearchAt = filenameToStartAt;
+	if (names != nullptr) {
+		names->restart();
+	}
 
 	while (true) {
 		AudioEngine::logAction("while loop");
@@ -260,6 +263,10 @@ extensionNotSupported:
 					goto extensionNotSupported; // If reached end of list
 				}
 			}
+		}
+
+		if (names != nullptr && !isFolder) {
+			names->observe(entry->name);
 		}
 
 		FileItem* thisItem = getNewFileItem(interpretNoteNames);
