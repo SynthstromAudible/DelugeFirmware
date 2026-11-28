@@ -292,7 +292,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 					DocNoteRow& docRow = record.note_rows.emplace_back();
 					docRow.y = -32768; // a new row's place, before the file or the rows above it move it
 					docRow.sequence_direction = SequenceDirection::OBEY_PARENT;
-					(void)decode(*row, docRow, minY);
+					(void)decode(*row, docRow, minY, context);
 				}
 				entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
 			}

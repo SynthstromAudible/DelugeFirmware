@@ -23,6 +23,7 @@
 #include "serialization/value.h"
 
 #include <cstdint>
+#include <string>
 
 namespace deluge::project {
 
@@ -36,6 +37,9 @@ enum class LoadError : uint8_t {
 struct DecodeContext {
 	/// The file's input tick magnitude (`inputTickMagnitude`): sync values are stored relative to it.
 	int32_t input_tick_magnitude{1};
+	/// The firmware that wrote the file (`firmwareVersion`): an official 0.0.0 when it names none, as the firmware's
+	/// reader takes such a file. Some forms are read only from files older than a version.
+	FirmwareVersion firmware{FirmwareVersion::official({})};
 };
 
 using deluge::plugin::sync_level_from_file;
@@ -49,6 +53,9 @@ using deluge::plugin::sync_level_to_file;
 	if (song.isMap()) {
 		if (auto magnitude = serialization::int_of(song.find("inputTickMagnitude"))) {
 			context.input_tick_magnitude = *magnitude;
+		}
+		if (const std::string* version = serialization::text_of(song.find("firmwareVersion"))) {
+			context.firmware = FirmwareVersion::parse(*version);
 		}
 	}
 	return context;

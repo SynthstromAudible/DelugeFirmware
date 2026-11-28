@@ -37,13 +37,13 @@ describe structure_codec("the structure records", ${
 		             .sequence_direction = SequenceDirection::PINGPONG, .muted = true};
 		DocNoteRow back{.sequence_direction = SequenceDirection::OBEY_PARENT};
 		int32_t minY = -32768;
-		expect(decode(encode(r, false), back, minY)).to_have_value();
+		expect(decode(encode(r, false), back, minY, DecodeContext{})).to_have_value();
 		expect(back).to_equal(r);
 		expect(minY).to_equal(61);
 		both_shapes(R"(<song y="10"/>)", R"({"song": {"y": 10}})", [&](const Value& row) {
 			DocNoteRow read;
 			int32_t floor = 20;
-			(void)decode(row, read, floor);
+			(void)decode(row, read, floor, DecodeContext{});
 			expect(static_cast<int>(read.y)).to_equal(20);
 			expect(floor).to_equal(21);
 		});
