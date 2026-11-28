@@ -14,10 +14,11 @@ if [[ ! -f "$tree/build.ninja" ]]; then
     echo "clean-roundtrip-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-# The corpus gates run side by side and build the one host tree: one builds it at a time (no flock: macOS, unlocked).
+# The gates run side by side and build the one host tree: each build holds the tree's build lock, as dbt's ctest
+# gates' builds do (scripts/tasks/task-test.py's tree_build; no flock: macOS, unlocked).
 build=(cmake --build "$tree" --target clean_roundtrip --config Debug)
 if command -v flock >/dev/null; then
-    flock "$tree/.corpus-gate-build.lock" "${build[@]}" >/dev/null
+    flock "$tree/.build.lock" "${build[@]}" >/dev/null
 else
     "${build[@]}" >/dev/null
 fi
