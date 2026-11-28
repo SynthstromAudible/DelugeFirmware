@@ -65,7 +65,7 @@ void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& st
 }
 
 /// @brief Draw @p names as `Selection::drawPixelsForOled` would (`origin/main:src/deluge/gui/menu_item/selection.cpp`
-///        -> `enum_value`, the toolkit's port of it), and publish the cursor as the chosen output.
+///        -> `show_enum`, the toolkit's port of it), and publish the cursor as the chosen output.
 ///
 /// The cursor lives in `MenuState::list[depth]` rather than in `enum_index`, so it survives the descent into the page
 /// the select press opens and the walk back up -- which is what legacy's `Selection` value member does, and what its
@@ -104,8 +104,7 @@ void render_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState&
 
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = deluge::ui::widgets::oled::enum_value(f, deluge::ui::widgets::oled::menu_rect(f), index,
-	                                                               names, state.list[d], state.scroll[d]);
+	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
 	if (state.tick.render_resp.entered && !names.empty()) {
 		state.walk.source_choice =
 		    static_cast<int8_t>(std::clamp<int32_t>(index, 0, static_cast<int32_t>(names.size()) - 1));

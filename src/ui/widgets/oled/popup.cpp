@@ -307,7 +307,7 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 void working(OledFrame& f, Rect rect, std::string_view word, core::Blink& blink) {
 	const uint32_t now = f.now_ms();
 
-	// period_ms doubles as "armed", as in decimal_value: a Blink still holding state.h's 500 ms
+	// period_ms doubles as "armed", as in show_decimal: a Blink still holding state.h's 500 ms
 	// default (or any other period) is anchored here, restarting the animation from its first step.
 	if (blink.period_ms != static_cast<uint16_t>(core::kWorkingStepMs)) {
 		blink.period_ms = static_cast<uint16_t>(core::kWorkingStepMs);

@@ -39,7 +39,7 @@
 ///         * **Items with genuinely dynamic state.** `default_tempo`, `default_swing_amount` and
 ///           `default_key` are `Kind::Range` -- exactly the three consumers that
 ///           justify a `Range` kind -- and each end is a DEVICE row (`defaults/tempo/lower`, `.../upper`), not a
-///           menu-item member. See `kDefaultTempoSpec` below and `ui/widgets/oled/values.h`'s `range_value`.
+///           menu-item member. See `kDefaultTempoSpec` below and `ui/widgets/oled/values.h`'s `show_range`.
 ///           `default_active_scale` is `nodes::ActiveScalesItem` (`nodes/scales.h`); legacy's
 ///           `ActiveScaleMenu` (`origin/main:src/deluge/gui/menu_item/active_scales.h`) renders through
 ///           `Submenu::drawSubmenuItemsForOled` with a checkbox, which `ui::widgets::oled::list` already is.

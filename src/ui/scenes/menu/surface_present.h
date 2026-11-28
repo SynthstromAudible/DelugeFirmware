@@ -29,6 +29,14 @@ struct MenuText {
 	deluge::ui::widgets::oled::ListRow rows[kMaxMenuChildren];
 	/// A value's own label: a leaf's text, a decimal's word, a sync level's name, a follow channel's number.
 	std::array<char, 32> value{};
+	/// An enumeration's option names, and the digit storage behind any that fall back to digits.
+	std::string_view names[kMaxDynamicNames];
+	deluge::ui::shell::TextScratch name_digits[kMaxDynamicNames];
+	/// A toggle's two words.
+	deluge::ui::shell::TextScratch toggle_words[2];
+	/// A range's two ends.
+	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> lower{};
+	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> upper{};
 };
 
 /// @brief A vertical page: @p node's title and its visible children as rows, each with its icon and the first note.
@@ -43,6 +51,20 @@ deluge::ui::views::oled::MenuInt present_int(const MenuContext& ctx, const MenuS
 /// @param tick What this tick's input moved, for the cursor's blink.
 deluge::ui::views::oled::MenuDecimal present_decimal(const MenuContext& ctx, const MenuState& st, const Node& node,
                                                      deluge::ui::widgets::oled::DecimalTick tick, MenuText& text);
+
+/// @brief An `Enum` leaf's page for the staged `enum_index`, with every option's name.
+deluge::ui::views::oled::MenuEnum present_enum(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                               MenuText& text);
+
+/// @brief A `Toggle` leaf's page for the staged `edit_bool`, with main's DISABLED and ENABLED.
+deluge::ui::views::oled::MenuToggle present_toggle(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                                   MenuText& text);
+
+/// @brief A `Range` leaf's screen for the staged `edit_int`/`edit_upper` and `edit_edge`: both ends spelled by
+///        `RangeSpec::format` (`Range::getText`), the upper left empty when the ends are equal and no edge is
+///        selected. A range with no spelling presents its title alone.
+deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                                 MenuText& text);
 
 /// @brief A `SyncLevel` leaf's screen for the staged `edit_int`: OFF at zero, else its note length.
 deluge::ui::views::oled::MenuSyncLevel present_sync_level(const MenuContext& ctx, const MenuState& st, const Node& node,

@@ -119,8 +119,7 @@ void render_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state,
                       std::span<const std::string_view> names) {
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = deluge::ui::widgets::oled::enum_value(f, deluge::ui::widgets::oled::menu_rect(f), index,
-	                                                               names, state.list[d], state.scroll[d]);
+	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
 }
 
 /// @brief The cursor, clamped into @p count options.
@@ -363,23 +362,27 @@ deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widget
 
 	// `IntegerWithOff::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the huge centred
 	// number, or "OFF" at 0. `f.bounds()`, not `menu_rect(f)`, for the reason
-	// `views::oled::menu_int` spells out -- `int_value` places its digits at a rect-relative
+	// `views::oled::menu_int` spells out -- `show_int` places its digits at a rect-relative
 	// `kValueY` calibrated for the full panel.
-	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::int_value(
-	    f, f.bounds(), state.edit_int, mpe_zone_channels_range(ctx, state),
-	    deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}, /*focused=*/true);
-	state.tick.render_resp = r;
-	if (r.changed) {
+	// `Integer::selectEncoderAction` on the select encoder, applied before the value is drawn, as
+	// `MenuScene::draw_screen` applies a leaf's.
+	f.claim_turn();
+	const deluge::ui::widgets::oled::Range range = mpe_zone_channels_range(ctx, state);
+	const int32_t offset = deluge::ui::widgets::oled::select_offset(f.turn(), f.shift());
+	const int32_t next =
+	    offset != 0 ? deluge::ui::widgets::oled::step_int(state.edit_int, offset, range) : state.edit_int;
+	const bool changed = next != state.edit_int;
+	if (changed) {
+		state.edit_int = next;
+		f.gate().request_repaint();
 		state.tick.value_changed = true;
 		state.tick.value_node = focused_of(state);
 	}
-	// `int_value` owns the gold knobs only, so the select press that leaves the item
-	// (`MenuItem::selectButtonPress` returning nullptr -> `goUpOneLevel`) is this scene's to claim,
-	// and the select *encoder* is claimed for the same reason `MenuScene::draw_screen` claims it.
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true;
-	}
-	f.claim_turn();
+	// The select press that leaves the item (`MenuItem::selectButtonPress` returning nullptr -> `goUpOneLevel`) is
+	// `show_int`'s to report.
+	state.tick.render_resp = deluge::ui::widgets::oled::show_int(
+	    f, f.bounds(), state.edit_int, range, deluge::ui::widgets::oled::IntLook{.off_at_zero = true});
+	state.tick.render_resp.changed = changed;
 	return state.tick.render_resp;
 }
 

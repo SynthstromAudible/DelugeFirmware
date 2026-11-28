@@ -2426,7 +2426,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		expect(menu_scene().focused()).to_equal(&int_leaf);
 		expect(menu::bindings::read(int_leaf, ctx)).to_equal(3);
 
-		// `int_value` edits on the select encoder, not the gold knobs
+		// `show_int` edits on the select encoder, not the gold knobs
 		// (`ui/widgets/oled/values.cpp`'s `select_delta`) -- legacy's `Integer::selectEncoderAction`.
 		r.turn(2, 50);
 		r.shell.tick(60);
@@ -2551,7 +2551,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		r.shell.tick(110);
 		expect(menu_scene().focused()).to_equal(&decimal_leaf);
 
-		// `decimal_value`'s select-detent amount is 10^edit_pos, and `edit_pos` starts on `Binding::default_edit_pos`
+		// `show_decimal`'s select-detent amount is 10^edit_pos, and `edit_pos` starts on `Binding::default_edit_pos`
 		// (2, `Decimal::getDefaultEditPos` (`origin/main:src/deluge/gui/menu_item/decimal.h`)): one detent is 1.00.
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
 		r.turn(1, 120);
@@ -3137,7 +3137,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 		//
 		// Two other, unrelated reasons an OLED blit can legitimately happen here, both excluded by
 		// construction rather than by luck:
-		//   * `decimal_value` (`lpf_freq` is a Decimal leaf) owns its own edit-cursor blink
+		//   * `show_decimal` (`lpf_freq` is a Decimal leaf) owns its own edit-cursor blink
 		//     (`kFlashTime` = 110 ms half-period, `ui/widgets/oled/values.cpp`), armed once from the tick
 		//     that first draws it and not again until that half-period elapses -- settled below,
 		//     before the measured window opens.

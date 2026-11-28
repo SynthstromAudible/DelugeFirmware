@@ -36,8 +36,8 @@ struct MenuInt {
 	std::string_view title;
 	int32_t value = 0;
 	widgets::oled::Range range{0, 0, 1};
-	/// `IntLook`, but for `lines`: the item's own screen goes in `lines` when `has_lines`.
 	widgets::oled::IntLook look{};
+	/// The item's own screen in place of the digits (`MidiFollowChannel`'s), drawn when `has_lines`.
 	bool has_lines = false;
 	widgets::oled::IntLines lines{};
 };
@@ -63,6 +63,45 @@ struct MenuDecimal {
 /// @param blink The cursor's blink phase: the scene's.
 /// @return `entered` on a select press.
 widgets::core::Response menu_decimal(widgets::oled::OledFrame& f, const MenuDecimal& m, widgets::core::Blink& blink);
+
+/// @brief An enumeration's page: its title, the staged option and every option's name.
+struct MenuEnum {
+	std::string_view title;
+	int32_t index = 0;
+	std::span<const std::string_view> names;
+};
+
+/// @brief `Enumeration::drawPixelsForOled`: the title, then `show_enum` in `menu_rect`, which publishes the window into
+///        @p state and reports a press.
+widgets::core::Response menu_enum(widgets::oled::OledFrame& f, const MenuEnum& m, widgets::core::ListState& state,
+                                  widgets::core::ScrollText& scroll);
+
+/// @brief A toggle's page: its title, the staged value and the two rows' words.
+struct MenuToggle {
+	std::string_view title;
+	bool value = false;
+	std::string_view off;
+	std::string_view on;
+};
+
+/// @brief `Toggle::drawPixelsForOled`: the title, then `show_toggle` in `menu_rect`.
+widgets::core::Response menu_toggle(widgets::oled::OledFrame& f, const MenuToggle& m,
+                                    widgets::core::ScrollText& scroll);
+
+/// @brief A range's screen: its title and, when the node has a spelling, its two ends spelled and the edge being
+///        edited.
+struct MenuRange {
+	std::string_view title;
+	/// False for a range with no spelling: the title alone is drawn and no press read.
+	bool has_ends = false;
+	widgets::oled::RangeEdge edge = widgets::oled::RangeEdge::Off;
+	std::string_view lower;
+	/// Empty when the ends are equal and no edge is selected (`mayShowJustOne`).
+	std::string_view upper;
+};
+
+/// @brief `Range::drawPixelsForOled`: the title, then `show_range` over the whole panel.
+widgets::core::Response menu_range(widgets::oled::OledFrame& f, const MenuRange& m);
 
 /// @brief A sync level's screen: its title and the value's name.
 struct MenuSyncLevel {

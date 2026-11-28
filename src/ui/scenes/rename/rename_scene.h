@@ -173,7 +173,7 @@ private:
 	/// The end-of-string cursor's blink, `OLED::setupBlink`'s square wave as the toolkit spells it
 	/// (`ui/widgets/core/state.h`'s `Blink`, and `values.cpp`'s decimal cursor for the same idiom).
 	deluge::ui::widgets::core::Blink cursor_blink_{};
-	/// `cursor_blink_.period_ms` doubles as "armed", exactly as `decimal_value`'s does; this is the
+	/// `cursor_blink_.period_ms` doubles as "armed", exactly as `show_decimal`'s does; this is the
 	/// clock the render pass last saw, so `next_timer()` can answer without one of its own.
 	uint32_t last_render_ms_ = 0;
 

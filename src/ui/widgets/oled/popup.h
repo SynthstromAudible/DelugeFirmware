@@ -106,7 +106,7 @@ void popup_text(OledFrame& f, std::string_view text, PopupStyle style = PopupSty
 ///       conversion (unlike the other popups here).
 ///
 /// @note \p blink is the animation's clock. `period_ms` doubles as "armed" (the same idiom
-///       `decimal_value` uses): a `Blink` not already holding `kWorkingStepMs` is (re)anchored at
+///       `show_decimal` uses): a `Blink` not already holding `kWorkingStepMs` is (re)anchored at
 ///       `f.now_ms()`, so zeroing it restarts the animation. The step is then derived from the
 ///       elapsed time -- `kWorkingPauseMs` before the sequence starts, `kWorkingStepMs` per step,
 ///       `kWorkingPauseMs` again on the final frame of each cycle -- and `request_repaint_after`
@@ -243,7 +243,7 @@ void count_window(OledFrame& f, std::string_view heading, std::string_view value
 /// @brief A progress bar filling \p rect left to right at \p num / \p den.
 ///
 /// @note Legacy has no progress bar as such. The closest legacy pixels are
-///       `Number::drawHorizontalBar`, the full-screen menu bar (`int_value`'s `ValueStyle::continuous`), and this is
+///       `Number::drawHorizontalBar`, the full-screen menu bar (`show_int`'s `ValueStyle::continuous`), and this is
 ///       that routine with `min_value = 0`,
 ///       `value = num`, `max_value = den`:
 ///

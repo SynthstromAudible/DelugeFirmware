@@ -16,17 +16,41 @@ widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m
 
 widgets::core::Response menu_int(widgets::oled::OledFrame& f, const MenuInt& m, widgets::core::ScrollText& scroll) {
 	widgets::oled::title(f, m.title);
-	widgets::oled::IntLook look = m.look;
-	look.lines = m.has_lines ? &m.lines : nullptr;
+	if (m.has_lines) {
+		widgets::oled::int_lines(f, m.lines, scroll);
+		return widgets::oled::select_press(f);
+	}
 	// `f.bounds()`, not `menu_rect(f)`: `show_int` places its digits at a rect-relative `kValueY` calibrated for the
 	// whole panel; `menu_rect` would add `Style::menu_base_y` on top and clip the huge digits off the bottom edge.
-	return widgets::oled::show_int(f, f.bounds(), m.value, m.range, look, scroll);
+	return widgets::oled::show_int(f, f.bounds(), m.value, m.range, m.look);
 }
 
 widgets::core::Response menu_decimal(widgets::oled::OledFrame& f, const MenuDecimal& m, widgets::core::Blink& blink) {
 	widgets::oled::title(f, m.title);
 	// `f.bounds()`: `show_decimal` draws at a canvas-absolute y and honours the rect horizontally only.
 	return widgets::oled::show_decimal(f, f.bounds(), m.value, m.places, m.edit_pos, blink, m.tick, m.word);
+}
+
+widgets::core::Response menu_enum(widgets::oled::OledFrame& f, const MenuEnum& m, widgets::core::ListState& state,
+                                  widgets::core::ScrollText& scroll) {
+	widgets::oled::title(f, m.title);
+	return widgets::oled::show_enum(f, widgets::oled::menu_rect(f), m.index, m.names, state, scroll);
+}
+
+widgets::core::Response menu_toggle(widgets::oled::OledFrame& f, const MenuToggle& m,
+                                    widgets::core::ScrollText& scroll) {
+	widgets::oled::title(f, m.title);
+	return widgets::oled::show_toggle(f, widgets::oled::menu_rect(f), m.value, m.off, m.on, scroll);
+}
+
+widgets::core::Response menu_range(widgets::oled::OledFrame& f, const MenuRange& m) {
+	widgets::oled::title(f, m.title);
+	if (!m.has_ends) {
+		return {};
+	}
+	// `f.bounds()`, for `menu_int`'s reason: `show_range` places its digits at a rect-relative `kValueY` calibrated for
+	// the whole panel.
+	return widgets::oled::show_range(f, f.bounds(), m.edge, m.lower, m.upper);
 }
 
 widgets::core::Response menu_sync_level(widgets::oled::OledFrame& f, const MenuSyncLevel& m) {

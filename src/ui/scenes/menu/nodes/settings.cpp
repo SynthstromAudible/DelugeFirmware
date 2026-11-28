@@ -374,7 +374,7 @@ std::string_view format_range_integer(int32_t value, const void* /*hook_ctx*/, s
 	// `IntegerRange::getText` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`) spells each end with
 	// `intToString(value, buffer)`, i.e. `intToString(value, buffer, 1)` -- at least one digit, and a
 	// leading '-' for a negative one. `int_to_string` is the toolkit's port of exactly that call
-	// (`ui/widgets/oled/detail/int_to_string.h`), which `int_value` uses for the same job.
+	// (`ui/widgets/oled/detail/int_to_string.h`), which `show_int` uses for the same job.
 	return deluge::ui::widgets::oled::detail::int_to_string(value, 1, scratch);
 }
 

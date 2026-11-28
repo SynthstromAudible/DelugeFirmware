@@ -10,9 +10,9 @@ namespace deluge::ui::widgets::oled {
 
 /// @brief Bounds an edited value is held inside, and the amount one select detent moves it.
 ///
-/// @note `step` is the amount one select detent moves an integer (`int_value`) or a range
-///       (`range_value`) -- legacy's `Integer`/`IntegerRange` step, added raw (`* coarse_step`).
-///       `decimal_value` does not read this field at all: its detent moves by `10^edit_pos`
+/// @note `step` is the amount one select detent moves an integer (`show_int`) or a range
+///       (`show_range`) -- legacy's `Integer`/`IntegerRange` step, added raw (`* coarse_step`).
+///       `show_decimal` does not read this field at all: its detent moves by `10^edit_pos`
 ///       instead (see its own doc). There is no fine knob -- the toolkit had one, briefly, and it
 ///       had no legacy counterpart.
 struct Range {

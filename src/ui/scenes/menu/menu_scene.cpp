@@ -72,7 +72,7 @@ namespace {
 /// `kShortPressTime`, the half second a patch cable page's cursor stands at an edge before a horizontal turn passes on.
 constexpr uint32_t kCableEdgeDelayMs = 500;
 
-/// 10 to the power @p exponent, as `decimal_value` steps its cursor by.
+/// 10 to the power @p exponent, as `show_decimal` steps its cursor by.
 int64_t pow10_of(int32_t exponent) {
 	int64_t v = 1;
 	for (int32_t i = 0; i < exponent; i++) {
@@ -623,7 +623,7 @@ MenuScene::HorizontalTurn MenuScene::route_horizontal_turn(int32_t offset, bool 
 		return HorizontalTurn::Menu;
 	}
 	if (node->custom != nullptr && node->custom->is_patch_cable()) {
-		// `Decimal::horizontalEncoderAction`'s move, which `decimal_value` makes for the page: right while there is a
+		// `Decimal::horizontalEncoderAction`'s move, which `show_decimal` makes for the page: right while there is a
 		// place below, left while the next place up is in range.
 		const int8_t pos = st_.decimal_pos;
 		const bool moves = !xenc_held
@@ -708,25 +708,32 @@ void MenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFra
 deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
 	namespace views = deluge::ui::views::oled;
 	using deluge::ui::widgets::oled::select_offset;
-	const bool vertical_list = node.kind == Kind::Submenu && !is_horizontal(node);
-	const bool int_screen = node.kind == Kind::Int || (node.kind == Kind::Decimal && node.bind.leaf_text != nullptr);
-	const bool decimal_screen = node.kind == Kind::Decimal && node.bind.leaf_text == nullptr;
-	if (vertical_list) {
+	if (node.kind == Kind::Submenu && !is_horizontal(node)) {
 		// `list` walks the cursor with the select turn and reports `entered` on a press: UI state, the view's.
 		return views::menu_list(f, present_list(ctx_, node, text_), st_.list[st_.depth], st_.scroll[st_.depth]);
 	}
-	if (!int_screen && !decimal_screen && node.kind != Kind::SyncLevel) {
+	const bool int_screen = node.kind == Kind::Int || (node.kind == Kind::Decimal && node.bind.leaf_text != nullptr);
+	const bool decimal_screen = node.kind == Kind::Decimal && node.bind.leaf_text == nullptr;
+	const bool range_has_ends =
+	    node.kind == Kind::Range && node.bind.range_spec != nullptr && node.bind.range_spec->format != nullptr;
+	const bool value_leaf = int_screen || decimal_screen || node.kind == Kind::SyncLevel || node.kind == Kind::Enum
+	                        || node.kind == Kind::Toggle || node.kind == Kind::Range;
+	if (!value_leaf) {
 		view_.render(core(), f, node);
 		return st_.tick.render_resp;
 	}
 
 	// The value turn is the scene's (`owned_input` grants it): read and claimed here, applied to the staged value, and
-	// only then presented, so the screen draws the turned value on the turn's own frame. A decimal's cursor moves on
-	// the horizontal encoder before its turn, as `Decimal::horizontalEncoderAction` runs first.
-	const int8_t turned = f.turn();
-	f.claim_turn();
+	// only then presented, so the screen draws the turned value on the turn's own frame. A decimal's cursor and a
+	// range's edge move on the horizontal encoder before the turn, as legacy's `horizontalEncoderAction` runs first.
+	// A range with no spelling draws its title alone and claims nothing.
+	int8_t turned = 0;
 	int8_t horizontal = 0;
-	if (decimal_screen) {
+	if (node.kind != Kind::Range || range_has_ends) {
+		turned = f.turn();
+		f.claim_turn();
+	}
+	if (decimal_screen || range_has_ends) {
 		f.claim_horizontal();
 		horizontal = f.horizontal();
 	}
@@ -745,6 +752,15 @@ deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::
 	else if (decimal_screen) {
 		resp = views::menu_decimal(f, present_decimal(ctx_, st_, node, tick, text_), st_.cursor_blink);
 	}
+	else if (node.kind == Kind::Enum) {
+		resp = views::menu_enum(f, present_enum(ctx_, st_, node, text_), st_.enum_list, st_.enum_scroll);
+	}
+	else if (node.kind == Kind::Toggle) {
+		resp = views::menu_toggle(f, present_toggle(ctx_, st_, node, text_), st_.scroll[st_.depth]);
+	}
+	else if (node.kind == Kind::Range) {
+		resp = views::menu_range(f, present_range(ctx_, st_, node, text_));
+	}
 	else {
 		resp = views::menu_sync_level(f, present_sync_level(ctx_, st_, node, text_));
 	}
@@ -755,6 +771,47 @@ deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::
 bool MenuScene::apply_value_turn(const Node& node, int32_t offset, int32_t horizontal,
                                  deluge::ui::widgets::oled::DecimalTick& tick) {
 	using namespace deluge::ui::widgets::oled;
+	if (node.kind == Kind::Enum) {
+		// `Enumeration::selectEncoderAction`: clamped, never wrapped, on a vertical page. A staged index outside the
+		// options is pulled back in even with no turn, as the editor always did.
+		const size_t n = bindings::names(node, ctx_, text_.names, text_.name_digits);
+		if (n == 0) {
+			return false;
+		}
+		const int32_t next = step_enum(st_.enum_index, offset, static_cast<int32_t>(n), /*wrap=*/false);
+		if (next == st_.enum_index) {
+			return false;
+		}
+		st_.enum_index = next;
+	}
+	else if (node.kind == Kind::Toggle) {
+		const bool next = step_toggle(st_.edit_bool, offset);
+		if (next == st_.edit_bool) {
+			return false;
+		}
+		st_.edit_bool = next;
+	}
+	else if (node.kind == Kind::Range) {
+		const RangeSpec* spec = node.bind.range_spec;
+		if (spec == nullptr || spec->format == nullptr) {
+			return false;
+		}
+		// `Range::horizontalEncoderAction` picks the edge, then the subclass's `selectEncoderAction` moves it.
+		const RangeEdge edge = step_range_edge(st_.edit_edge, horizontal);
+		const RangeStepped ends =
+		    step_range(st_.edit_int, st_.edit_upper, edge, offset, bindings::range(node, ctx_), spec->clamp);
+		if (edge == st_.edit_edge && ends.lower == st_.edit_int && ends.upper == st_.edit_upper) {
+			return false;
+		}
+		st_.edit_edge = edge;
+		st_.edit_int = ends.lower;
+		st_.edit_upper = ends.upper;
+	}
+	if (node.kind == Kind::Enum || node.kind == Kind::Toggle || node.kind == Kind::Range) {
+		st_.tick.value_changed = true;
+		st_.tick.value_node = &node;
+		return true;
+	}
 	const IntRange range = bindings::range(node, ctx_);
 	int32_t next = st_.edit_int;
 	if (node.kind == Kind::SyncLevel) {

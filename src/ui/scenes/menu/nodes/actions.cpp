@@ -133,8 +133,7 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = deluge::ui::widgets::oled::enum_value(f, deluge::ui::widgets::oled::menu_rect(f), index,
-	                                                               names, state.list[d], state.scroll[d]);
+	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
 
 	if (!state.tick.render_resp.entered) {
 		return state.tick.render_resp;
@@ -168,7 +167,7 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 deluge::ui::shell::Result PerformEditorItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
                                                     const deluge::ui::shell::UiContext& /*ui_ctx*/,
                                                     const MenuContext& /*ctx*/, MenuState& /*state*/) const {
-	// `enum_value` claims the turn and the select during the render, as every other list page here
+	// `show_enum` claims the turn and the select during the render, as every other list page here
 	// does. Nothing left to consume.
 	return {};
 }

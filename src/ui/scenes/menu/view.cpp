@@ -50,15 +50,6 @@ void MenuView::render(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, co
 	case Kind::Submenu:
 		render_horizontal(core, f, *node);
 		break;
-	case Kind::Enum:
-		render_leaf_enum(core, f, *node);
-		break;
-	case Kind::Toggle:
-		render_leaf_toggle(core, f, *node);
-		break;
-	case Kind::Range:
-		render_leaf_range(core, f, *node);
-		break;
 	case Kind::Custom:
 		if (node->custom != nullptr) {
 			st.tick.render_resp = node->custom->draw(f, ctx, st);
@@ -254,83 +245,6 @@ void MenuView::render_horizontal(MenuCore core, deluge::ui::widgets::oled::OledF
 	}
 }
 
-void MenuView::render_leaf_range(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	const RangeSpec* spec = node.bind.range_spec;
-	if (spec == nullptr || spec->format == nullptr) {
-		// `validate_tree` reports this (`Issue::Kind::RangeWithoutSpec`); drawing the title and
-		// nothing else is the same fail-visible choice `render_oled`'s null-custom arm makes.
-		return;
-	}
-
-	// `f.bounds()`, NOT `menu_rect(f)`, for `views::oled::menu_int`'s reason: `range_value` places its
-	// digits at a rect-relative `kValueY` calibrated for the whole panel.
-	const deluge::ui::widgets::core::Response r =
-	    deluge::ui::widgets::oled::range_value(f, f.bounds(), st.edit_int, st.edit_upper, bindings::range(node, ctx),
-	                                           st.edit_edge, spec->format, spec->clamp, /*focused=*/true, &ctx);
-	st.tick.render_resp = r;
-	if (r.changed) {
-		st.tick.value_changed = true;
-		st.tick.value_node = &node;
-	}
-	// `range_value` owns the select and horizontal encoders, not the gold knobs (`ui/widgets/oled/values.h`'s
-	// note on the two `selectEncoderAction`s it ports); the select press that leaves the item is
-	// this scene's, exactly as on a number screen.
-	if (f.select_pressed()) {
-		st.tick.render_resp.entered = true;
-	}
-	f.claim_turn(); // idempotent (`ui/widgets/core/frame_context.h` rule 2): `range_value` already claimed it above.
-}
-
-void MenuView::render_leaf_enum(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	std::string_view names_buf[kMaxDynamicNames];
-	TextScratch names_scratch[kMaxDynamicNames];
-	const size_t n = bindings::names(node, ctx, names_buf, names_scratch);
-
-	// `enum_value` takes a `ListState` AND a `ScrollText` of its own and has no `focused`
-	// parameter -- it owns the turn and the select itself (`enum_value` in `ui/widgets/oled/values.h`).
-	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::enum_value(
-	    f, deluge::ui::widgets::oled::menu_rect(f), st.enum_index, std::span<const std::string_view>{names_buf, n},
-	    st.enum_list, st.enum_scroll,
-	    /*wrap=*/false);
-	st.tick.render_resp = r;
-	if (r.changed) {
-		st.tick.value_changed = true;
-		st.tick.value_node = &node;
-	}
-}
-
-void MenuView::render_leaf_toggle(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	TextScratch off_scratch;
-	TextScratch on_scratch;
-	const std::string_view off = text_of(nodes::kToggleWords[0], off_scratch);
-	const std::string_view on = text_of(nodes::kToggleWords[1], on_scratch);
-
-	// A `bool&`, no `focused`; a select press reports `entered` and leaves `changed` false
-	// (`toggle` in `ui/widgets/oled/values.h`).
-	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::toggle(
-	    f, deluge::ui::widgets::oled::menu_rect(f), st.edit_bool, off, on, st.scroll[st.depth]);
-	st.tick.render_resp = r;
-	if (r.changed) {
-		st.tick.value_changed = true;
-		st.tick.value_node = &node;
-	}
-}
-
 deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& st) {
 	deluge::ui::widgets::core::InputClaims c{};
 	c.back = st.depth > 0; // `render_oled` reads Back only below the root
@@ -356,7 +270,7 @@ deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const
 		}
 		break;
 	case Kind::Decimal:
-		// A `DecimalWithoutScrolling` draws as an integer screen; `decimal_value` moves its cursor with the scroll.
+		// A `DecimalWithoutScrolling` draws as an integer screen; `show_decimal` moves its cursor with the scroll.
 		c.horizontal = node->bind.leaf_text == nullptr;
 		c.turn = c.select = true;
 		break;

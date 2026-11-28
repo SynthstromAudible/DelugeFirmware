@@ -157,7 +157,7 @@ void render_slot(OledFrame& f, Rect value_rect, const Column& col, bool focused)
 	//
 	//   - a column that is not the focused one is granted nothing. `Column::render` is a
 	//     caller-supplied function pointer and the widgets a scene reaches for there (`list`,
-	//     `enum_value`, `toggle`) have no `focused` parameter at all, so the mask is their only
+	//     `show_enum`, `toggle`) have no `focused` parameter at all, so the mask is their only
 	//     "be inert" switch; without it, an unfocused column's enum would move on the very detent
 	//     the scene spent editing the focused one.
 	//   - the focused column is granted everything *but the turn*. The select encoder edits the

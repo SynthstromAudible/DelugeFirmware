@@ -98,7 +98,7 @@ enum class Kind : uint8_t {
 	///
 	/// `Binding::target` is the **lower** edge's row; `Binding::range_spec` names the upper edge's row and carries
 	/// the two per-item rules (how the ends spell themselves, and what happens when they would cross). Rendered by
-	/// `ui::widgets::oled::range_value`.
+	/// `ui::widgets::oled::show_range`.
 	Range,
 	Custom,
 };

@@ -41,9 +41,8 @@ namespace uitest = deluge::ui::test;
 //
 // Points where the legacy behaviour is easy to get wrong, so worth stating explicitly:
 //
-//  - `toggle` does not flip on a turn: `Toggle::selectEncoderAction` is `setValue(offset > 0)`, a
-//    turn *selects* the row in its own direction, so turning the same way twice is idempotent.
-//  - Nor does a select press flip it. The two-row screen only exists while the Toggle is the
+//  - `show_toggle` reads no turn (`step_toggle` is the turn's arithmetic, in `value_steps_spec`). A select press
+//    does not flip it. The two-row screen only exists while the Toggle is the
 //    current menu item (`Toggle::shouldEnterSubmenu()` is false, so no submenu navigation can
 //    enter it), and on that branch `Toggle::selectButtonPress` returns nullptr without touching
 //    the value, and the scene goes up one level. `toggleValue()` is the *submenu row* branch,
@@ -52,19 +51,19 @@ namespace uitest = deluge::ui::test;
 //  - The decimal cursor is dark on the first frame: `setupBlink(..., shouldBlinkImmediately)` is
 //    called with false from a plain redraw and only inverts the band one `kFlashTime` later (via
 //    `performBlink`). Only a horizontal-encoder cursor move passes true and lights it at once.
-//  - `int_value`'s huge digits ink canvas rows 23..42 on the 48-row panel (kValueY 18 +
+//  - `show_int`'s huge digits ink canvas rows 23..42 on the 48-row panel (kValueY 18 +
 //    visible_top 5, kTextHugeSizeY tall) -- with row 22 and row 43 dark on both sides.
-//    `decimal_value`'s do NOT: legacy Decimal draws at a canvas-absolute y of 20 with no
+//    `show_decimal`'s do NOT: legacy Decimal draws at a canvas-absolute y of 20 with no
 //    `OLED_MAIN_TOPMOST_PIXEL` term, so its digits ink rows 20..39 on *both* panels and the cursor
 //    sits at rows 41..42 on both. Asserted at both geometries.
 //  - Every widget takes a `Rect`. The rect that reproduces legacy is `f.bounds()` for
-//    `int_value`/`decimal_value` and `menu_rect(f)` for `enum_value`/`toggle`; every golden below
+//    `show_int`/`show_decimal` and `menu_rect(f)` for `show_enum`/`show_toggle`; every golden below
 //    uses it, and "lays out relative to the rect" pins what a different rect does -- including
-//    `decimal_value`'s y staying canvas-absolute.
+//    `show_decimal`'s y staying canvas-absolute.
 
 namespace {
 
-/// @brief `range_value`'s formatter for a plain integer -- the spec's own `intToString`, written out
+/// @brief `show_range`'s formatter for a plain integer -- the spec's own `intToString`, written out
 ///        rather than borrowed from the port, so a broken `int_to_string` cannot make both sides
 ///        agree.
 std::string_view fmt_int(int32_t value, const void* /*hook_ctx*/, std::span<char> scratch) {
@@ -106,17 +105,29 @@ std::string_view fmt_note(int32_t value, const void* hook_ctx, std::span<char> s
 	return std::string_view{scratch.data(), len};
 }
 
+/// @brief What a scene does before `show_range`: spell both ends through @p fmt, leaving the upper text empty when no
+///        edge is selected and the ends are equal (`mayShowJustOne`).
+widgets::core::Response draw_range_ends(OledFrame& f, Rect rect, int32_t lower, int32_t upper, RangeEdge edge,
+                                        RangeFormatFn fmt, const void* hook_ctx = nullptr, bool focused = true) {
+	char lower_buf[kRangeTextMax];
+	char upper_buf[kRangeTextMax];
+	const std::string_view lower_text = fmt(lower, hook_ctx, std::span{lower_buf});
+	const std::string_view upper_text =
+	    (edge == RangeEdge::Off && lower == upper) ? std::string_view{} : fmt(upper, hook_ctx, std::span{upper_buf});
+	return show_range(f, rect, edge, lower_text, upper_text, focused);
+}
+
 } // namespace
 
 // clang-format off
 describe values_w("ui::widgets::oled::values", $ {
 
-	// ---------------------------------------------------------------- int_value
+	// ---------------------------------------------------------------- show_int
 
 	it("draws the legacy huge centred integer at both geometries", _ {
 		uitest::Rig48 r;
 		int32_t value = 42;
-		const widgets::core::Response resp = int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128});
+		const widgets::core::Response resp = show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, IntLook{});
 		expect(resp.focused).to_be_true();
 		expect(resp.changed).to_be_false();
 
@@ -150,7 +161,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		// The 64-row panel has no hidden rows, so the same kValueY lands at canvas row 18.
 		uitest::Rig64 r64;
 		int32_t v64 = 42;
-		int_value(r64.frame, r64.frame.bounds(), v64, Range{.min = 0, .max = 128});
+		show_int(r64.frame, r64.frame.bounds(), v64, Range{.min = 0, .max = 128}, IntLook{});
 		expect(r64.lit(56, 18)).to_be_true();
 		expect(r64.lit(48, 33)).to_be_true();
 		for (int x = 0; x < 128; x++) {
@@ -191,7 +202,7 @@ describe values_w("ui::widgets::oled::values", $ {
 
 		uitest::Rig48 r;
 		int32_t value = 28;
-		int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 50}, ValueStyle{.continuous = true});
+		show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
 		r.reference.draw_string_centred("28", 15 + 5, 11, 13);
 		legacy_bar(r.reference, 28, 0, 50);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -201,14 +212,14 @@ describe values_w("ui::widgets::oled::values", $ {
 		// Zero on a 0-based range is the outline alone; a bipolar range fills from its middle.
 		uitest::Rig48 zero;
 		int32_t z = 0;
-		int_value(zero.frame, zero.frame.bounds(), z, Range{.min = 0, .max = 50}, ValueStyle{.continuous = true});
+		show_int(zero.frame, zero.frame.bounds(), z, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
 		zero.reference.draw_string_centred("0", 15 + 5, 11, 13);
 		legacy_bar(zero.reference, 0, 0, 50);
 		expect(zero.pbm()).to_equal(zero.reference_pbm());
 
 		uitest::Rig48 pan;
 		int32_t left = -12;
-		int_value(pan.frame, pan.frame.bounds(), left, Range{.min = -32, .max = 32}, ValueStyle{.continuous = true});
+		show_int(pan.frame, pan.frame.bounds(), left, Range{.min = -32, .max = 32}, IntLook{.continuous = true});
 		pan.reference.draw_string_centred("-12", 15 + 5, 11, 13);
 		legacy_bar(pan.reference, -12, -32, 32);
 		expect(pan.pbm()).to_equal(pan.reference_pbm());
@@ -219,7 +230,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		// the bar inverted over the digits it overlaps.
 		uitest::Rig64 tall;
 		int32_t t = 28;
-		int_value(tall.frame, tall.frame.bounds(), t, Range{.min = 0, .max = 50}, ValueStyle{.continuous = true});
+		show_int(tall.frame, tall.frame.bounds(), t, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
 		tall.reference.draw_string_centred("28", 20, 18, 20);
 		legacy_bar(tall.reference, 28, 0, 50);
 		expect(tall.pbm()).to_equal(tall.reference_pbm());
@@ -230,7 +241,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		square_style.rounded = false;
 		OledFrame square_frame = root_frame(square.canvas, square_style, square.ctx);
 		int32_t sq = 0;
-		int_value(square_frame, square_frame.bounds(), sq, Range{.min = 0, .max = 50}, ValueStyle{.continuous = true});
+		show_int(square_frame, square_frame.bounds(), sq, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
 		expect(square.lit(12, 35)).to_be_true();
 		expect(square.lit(114, 43)).to_be_true();
 		expect(r.lit(12, 35)).to_be_false();
@@ -239,7 +250,7 @@ describe values_w("ui::widgets::oled::values", $ {
 	it("draws OFF at zero only with off_at_zero", _ {
 		uitest::Rig48 r;
 		int32_t value = 0;
-		int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, ValueStyle{.off_at_zero = true});
+		show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, IntLook{.off_at_zero = true});
 		// IntegerWithOff::drawPixelsForOled: drawStringCentred("OFF", 18 + OLED_MAIN_TOPMOST_PIXEL,
 		// kTextHugeSpacingX, kTextHugeSizeY) -- same band, and the unit is not appended. "OFF" is 51px wide, so it starts at 64 - 25 = 39 and inks 40..87.
 		expect(r.lit(40, 32)).to_be_true();
@@ -251,7 +262,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		// Without the flag the same zero is a digit.
 		uitest::Rig48 plain;
 		int32_t zero = 0;
-		int_value(plain.frame, plain.frame.bounds(), zero, Range{.min = 0, .max = 128});
+		show_int(plain.frame, plain.frame.bounds(), zero, Range{.min = 0, .max = 128}, IntLook{});
 		plain.reference.draw_string_centred("0", 18 + 5, 18, 20);
 		expect(plain.pbm()).to_equal(plain.reference_pbm());
 	});
@@ -259,69 +270,18 @@ describe values_w("ui::widgets::oled::values", $ {
 	it("appends up to four characters of the unit", _ {
 		uitest::Rig48 r;
 		int32_t value = 7;
-		int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, ValueStyle{.unit = "ms"});
+		show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, IntLook{.unit = "ms"});
 		r.reference.draw_string_centred("7ms", 18 + 5, 18, 20);   // the unit is appended to the digits
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 long_unit;
 		int32_t v = 7;
-		int_value(long_unit.frame, long_unit.frame.bounds(), v, Range{.min = 0, .max = 128}, ValueStyle{.unit = "ABCDEFG"});
+		show_int(long_unit.frame, long_unit.frame.bounds(), v, Range{.min = 0, .max = 128}, IntLook{.unit = "ABCDEFG"});
 		long_unit.reference.draw_string_centred("7ABCD", 18 + 5, 18, 20); // strncat(..., 4)
 		expect(long_unit.pbm()).to_equal(long_unit.reference_pbm());
 	});
 
-	it("applies the select turn only when focused and clamps to the range", _ {
-		// Main's `Integer::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): add, then clamp.
-		uitest::Rig48 r;
-		int32_t value = 125;
-		r.input.turn = 3;
-		const widgets::core::Response up = int_value(r.frame, r.frame.bounds(), value, Range{.min = 1, .max = 127});
-		expect(value).to_equal(127);
-		expect(up.changed).to_be_true();       // getValue() + offset, clamped to maxValue
-
-		const widgets::core::Response at_max = int_value(r.frame, r.frame.bounds(), value, Range{.min = 1, .max = 127});
-		expect(value).to_equal(127);            // still clamped
-		expect(at_max.changed).to_be_false();
-
-		int32_t low = 1;
-		r.input.turn = -3;
-		const widgets::core::Response down = int_value(r.frame, r.frame.bounds(), low, Range{.min = 1, .max = 127});
-		expect(low).to_equal(1);                // clamps to minValue
-		expect(down.changed).to_be_false();
-
-		int32_t unfocused = 125;
-		r.input.turn = 3;
-		const widgets::core::Response blurred = int_value(r.frame, r.frame.bounds(), unfocused, Range{.min = 1, .max = 127}, {}, false);
-		expect(unfocused).to_equal(125);       // the select turn moves only the *focused* value
-		expect(blurred.changed).to_be_false();
-		expect(blurred.focused).to_be_false();
-	});
-
-	it("scales the select turn by 5 while shift is held", _ {
-		// `SoundEditor::selectEncoderAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) multiplies a
-		// non-submenu item's offset by 5 while SHIFT is held.
-		uitest::Rig48 r;
-		int32_t value = 10;
-		r.input.turn = 1;
-		r.input.shift = true;
-		const widgets::core::Response resp = int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 1000});
-		expect(value).to_equal(15);
-		expect(resp.changed).to_be_true();
-	});
-
-	it("ignores the gold knobs", _ {
-		// Main's gold knobs never reach a menu item: `SoundEditor::modEncoderAction` falls through
-		// to `View::modEncoderAction` (`origin/main:src/deluge/gui/views/view.cpp`), which edits a param.
-		uitest::Rig48 r;
-		int32_t value = 10;
-		r.input.edit[0] = 4;
-		r.input.edit[1] = 4;
-		const widgets::core::Response resp = int_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 1000});
-		expect(value).to_equal(10);
-		expect(resp.changed).to_be_false();
-	});
-
-	// ------------------------------------------------------------ decimal_value
+	// ------------------------------------------------------------ show_decimal
 
 	it("draws the legacy decimal at its canvas-absolute rows on both panels", _ {
 		uitest::Rig48 r;
@@ -329,7 +289,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int8_t edit_pos = 0;
 		widgets::core::Blink blink;
 		r.input.now_ms = 0;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{});
 
 		// Legacy Decimal draws at a literal y of 20 -- canvas rows, with no OLED_MAIN_TOPMOST_PIXEL
 		// term anywhere in the routine. 18*4 + 9 = 81 wide, so (128 - 81) >> 1 = 23: "12" at
@@ -358,7 +318,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		// clears it, so without this the deadline below would still read 110.
 		expect(r.gate.needs_frame(widgets::core::kFlashTime, false, false)).to_be_true();
 		r.input.now_ms = widgets::core::kFlashTime;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{});
 		expect(r.lit(86, 41)).to_be_false();
 		expect(r.lit(87, 41)).to_be_true();
 		expect(r.lit(102, 42)).to_be_true();
@@ -378,9 +338,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		int8_t pos64 = 0;
 		widgets::core::Blink blink64;
 		r64.input.now_ms = 0;
-		decimal_value(r64.frame, r64.frame.bounds(), v64, Range{.min = 0, .max = 9999}, 2, pos64, blink64);
+		show_decimal(r64.frame, r64.frame.bounds(), v64, 2, pos64, blink64, DecimalTick{});
 		r64.input.now_ms = widgets::core::kFlashTime;
-		decimal_value(r64.frame, r64.frame.bounds(), v64, Range{.min = 0, .max = 9999}, 2, pos64, blink64);
+		show_decimal(r64.frame, r64.frame.bounds(), v64, 2, pos64, blink64, DecimalTick{});
 		expect(r64.lit(33, 20)).to_be_true();
 		expect(r64.lit(87, 41)).to_be_true();
 		expect(r64.lit(102, 42)).to_be_true();
@@ -396,7 +356,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t value = 5;                     // intToString(5, buffer, 3) == "005"
 		int8_t edit_pos = 0;
 		widgets::core::Blink blink;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 999}, 2, edit_pos, blink);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{});
 		// 18*3 + 9 = 63 wide -> starts at (128 - 63) >> 1 = 32: "0" at 32..49, "." at 50..58.
 		r.reference.draw_string("0", 32, 20, 18, 20, 0, 128, true);
 		r.reference.draw_string(".", 32 + 18, 20, 9, 20, 0, 128, true);
@@ -407,20 +367,22 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t v = 42;
 		int8_t pos = 0;
 		widgets::core::Blink b;
-		decimal_value(whole.frame, whole.frame.bounds(), v, Range{.min = 0, .max = 99}, 0, pos, b);
+		show_decimal(whole.frame, whole.frame.bounds(), v, 0, pos, b, DecimalTick{});
 		// places 0 skips the whole period branch: 18*2 = 36 wide, at 46.
 		whole.reference.draw_string("42", 46, 20, 18, 20, 0, 128, true);
 		expect(whole.pbm()).to_equal(whole.reference_pbm());
 	});
 
 	it("moves the cursor with the horizontal encoder and lights it at once", _ {
+		const Range range{.min = 0, .max = 9999};
 		uitest::Rig48 r;
 		int32_t value = 1234;
 		int8_t edit_pos = 0;
 		widgets::core::Blink blink;
 		r.input.now_ms = 5000;
-		r.input.horizontal = -1;               // one place left
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		const int8_t left = -1;                // one place left
+		edit_pos = step_decimal_place(edit_pos, left, range);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{.cursor_moved = left != 0});
 		expect(int(edit_pos)).to_equal(1);
 		// movingCursor -> setupBlink(..., true) inverts immediately: the cursor is one digit
 		// (18px) left of where edit_pos 0 put it, i.e. 69..84.
@@ -430,13 +392,15 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(87, 41)).to_be_false();
 		expect(*r.gate.next_deadline()).to_equal(uint32_t(5000 + widgets::core::kFlashTime));
 
-		r.input.horizontal = 1;                // back to the right
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		const int8_t right = 1;                // back to the right
+		edit_pos = step_decimal_place(edit_pos, right, range);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{.cursor_moved = right != 0});
 		expect(int(edit_pos)).to_equal(0);
 		expect(r.lit(87, 41)).to_be_true();
 
 		// At the right-hand end a further positive tick does nothing.
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		edit_pos = step_decimal_place(edit_pos, right, range);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{.cursor_moved = right != 0});
 		expect(int(edit_pos)).to_equal(0);
 	});
 
@@ -450,11 +414,12 @@ describe values_w("ui::widgets::oled::values", $ {
 		int8_t edit_pos = 0;
 		widgets::core::Blink blink;
 		r.input.now_ms = 5000;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{});
 		expect(r.lit(87, 41)).to_be_false();   // plain redraw: dark for the first kFlashTime
 
-		r.input.horizontal = 1;                // blocked: edit_pos is already 0
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
+		const int8_t right = 1;                // blocked: edit_pos is already 0
+		edit_pos = step_decimal_place(edit_pos, right, Range{.min = 0, .max = 9999});
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{.cursor_moved = right != 0});
 		expect(int(edit_pos)).to_equal(0);
 		expect(r.lit(87, 41)).to_be_true();    // ... but the cursor lights anyway
 		expect(r.lit(102, 42)).to_be_true();
@@ -467,8 +432,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		int8_t pos = 2;
 		widgets::core::Blink b;
 		small.input.now_ms = 5000;
-		small.input.horizontal = -1;
-		decimal_value(small.frame, small.frame.bounds(), v, Range{.min = 0, .max = 99}, 2, pos, b);
+		const int8_t left = -1;
+		pos = step_decimal_place(pos, left, Range{.min = 0, .max = 99});
+		show_decimal(small.frame, small.frame.bounds(), v, 2, pos, b, DecimalTick{.cursor_moved = left != 0});
 		expect(int(pos)).to_equal(2);
 		// "042" is 3 digits + period = 63px wide, centred at x 32; edit_pos 2 puts the cursor
 		// under the leading digit at 32..49, so the band is 33..48.
@@ -477,147 +443,71 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(small.lit(32, 41)).to_be_false();
 	});
 
-	it("moves a decimal by 10^edit_pos per select detent", _ {
-		// Main's `Decimal::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/decimal.cpp`).
-		uitest::Rig48 r;
-		int32_t value = 100;
-		int8_t edit_pos = 1;
-		widgets::core::Blink blink;
-		r.input.turn = 2;
-		const widgets::core::Response resp = decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
-		expect(value).to_equal(120);           // offset * 10^edit_pos
-		expect(resp.changed).to_be_true();
-
-		edit_pos = 3;                           // 10^3 per detent now, so a max int8_t turn clamps
-		r.input.turn = 127;                    // way past the top: clamps
-		const widgets::core::Response clamped = decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
-		expect(value).to_equal(9999);
-		expect(clamped.changed).to_be_true();
-
-		const widgets::core::Response stuck = decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, edit_pos, blink);
-		expect(value).to_equal(9999);           // already at the top: nothing left to move
-		expect(stuck.changed).to_be_false();
-
-		// The gold knobs never reach a decimal either.
-		r.input.turn = 0;
-		int32_t ignored = 1234;
-		int8_t ignored_pos = 2;
-		widgets::core::Blink ignored_blink;
-		r.input.edit[0] = 3;
-		r.input.edit[1] = 3;
-		decimal_value(r.frame, r.frame.bounds(), ignored, Range{.min = 0, .max = 9999}, 2, ignored_pos, ignored_blink);
-		expect(ignored).to_equal(1234);
-
-		r.input.edit[0] = 0;
-		r.input.edit[1] = 0;
-		r.input.turn = 3;
-		int32_t unfocused = 1234;
-		int8_t pos = 2;
-		widgets::core::Blink b;
-		decimal_value(r.frame, r.frame.bounds(), unfocused, Range{.min = 0, .max = 9999}, 2, pos, b, false);
-		expect(unfocused).to_equal(1234);
-	});
-
 	it("draws a drawInteger label where the digits go, in their face, keeping the continuous bar", _ {
 		// `arpeggiator::Rhythm::drawInteger` inside `IntegerContinuous::drawPixelsForOled`: the label takes the digits'
 		// place and the bar is drawn as for any continuous value. So "7ms" as a label draws exactly as 7 with unit "ms".
-		const auto seven_ms = [](int32_t, const void*, std::span<char> out) -> std::string_view {
-			constexpr std::string_view kText = "7ms";
-			std::copy(kText.begin(), kText.end(), out.begin());
-			return {out.data(), kText.size()};
-		};
 		uitest::Rig48 labelled;
-		int32_t a = 7;
-		int_value(labelled.frame, labelled.frame.bounds(), a, Range{.min = 0, .max = 50},
-		          ValueStyle{.continuous = true, .label = seven_ms, .label_in_digits = true});
+		show_int(labelled.frame, labelled.frame.bounds(), 7, Range{.min = 0, .max = 50},
+		         IntLook{.continuous = true, .label_in_digits = true, .label = "7ms"});
 		uitest::Rig48 digits;
-		int32_t b = 7;
-		int_value(digits.frame, digits.frame.bounds(), b, Range{.min = 0, .max = 50},
-		          ValueStyle{.unit = "ms", .continuous = true});
+		show_int(digits.frame, digits.frame.bounds(), 7, Range{.min = 0, .max = 50},
+		         IntLook{.unit = "ms", .continuous = true});
 		expect(labelled.pbm()).to_equal(digits.pbm());
 	});
 
-	it("draws a named decimal as its word with no cursor, and refuses the horizontal encoder there", _ {
+	it("draws a named decimal as its word with no cursor, and keeps the cursor on a value it does not name", _ {
 		// `cv::Volts::drawPixelsForOled`: drawStringCentred("Hz/V", 20, kTextHugeSpacingX, kTextHugeSizeY), no
-		// setupBlink; `horizontalEncoderAction` returns at 0.
-		const auto hz_per_volt = [](int32_t v, const void*, std::span<char> out) -> std::string_view {
-			if (v != 0) {
-				return {};
-			}
-			constexpr std::string_view kWord = "Hz/V";
-			std::copy(kWord.begin(), kWord.end(), out.begin());
-			return {out.data(), kWord.size()};
-		};
+		// setupBlink; `horizontalEncoderAction` returns at 0. The caller names the value (here 0) and so does not
+		// move the cursor for a tick on it.
+		const Range range{.min = 0, .max = 200};
 		uitest::Rig48 r;
 		int32_t value = 0;
 		int8_t edit_pos = 1;
 		widgets::core::Blink blink;
-		r.input.horizontal = -1;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 200}, 2, edit_pos, blink, true,
-		              ValueStyle{.label = hz_per_volt});
+		const int8_t left = -1;
+		const bool named = value == 0;
+		if (!named) {
+			edit_pos = step_decimal_place(edit_pos, left, range);
+		}
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink,
+		             DecimalTick{.cursor_moved = left != 0 && !named}, "Hz/V");
 		expect(int(edit_pos)).to_equal(1);
 		r.reference.draw_string_centred("Hz/V", 20, 18, 20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 moved;
 		int32_t five = 5;
-		moved.input.horizontal = -1;
-		decimal_value(moved.frame, moved.frame.bounds(), five, Range{.min = 0, .max = 200}, 2, edit_pos, blink, true,
-		              ValueStyle{.label = hz_per_volt});
-		expect(int(edit_pos)).to_equal(2);     // a value the label does not name has its cursor
+		const bool five_named = five == 0;
+		if (!five_named) {
+			edit_pos = step_decimal_place(edit_pos, left, range);
+		}
+		show_decimal(moved.frame, moved.frame.bounds(), five, 2, edit_pos, blink,
+		             DecimalTick{.cursor_moved = left != 0 && !five_named});
+		expect(int(edit_pos)).to_equal(2);     // a value the word does not name has its cursor
 	});
 
 	it("does not light the blink for a tick on a named value, even when the same frame's turn unnames it", _ {
 		// Main: `Volts::horizontalEncoderAction` does nothing at 0 (no movingCursor); the select turn that follows
 		// restarts the blink dark. A tick on a named value is not a cursor move.
-		const auto hz_per_volt = [](int32_t v, const void*, std::span<char> out) -> std::string_view {
-			if (v != 0) {
-				return {};
-			}
-			constexpr std::string_view kWord = "Hz/V";
-			std::copy(kWord.begin(), kWord.end(), out.begin());
-			return {out.data(), kWord.size()};
-		};
+		const Range range{.min = 0, .max = 200};
 		uitest::Rig48 r;
 		int32_t value = 0;
 		int8_t edit_pos = 1;
 		widgets::core::Blink blink;
 		r.input.now_ms = 5000;
-		r.input.horizontal = -1;
-		r.input.turn = 1;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 200}, 2, edit_pos, blink, true,
-		              ValueStyle{.label = hz_per_volt});
+		const bool named = value == 0;         // named before the turn
+		const int8_t left = -1;
+		value = step_decimal(value, 1, range, edit_pos, false);
+		const bool still_named = value == 0;
+		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink,
+		             DecimalTick{.cursor_moved = left != 0 && !named, .value_changed = true},
+		             still_named ? std::string_view{"Hz/V"} : std::string_view{});
 		expect(value).to_equal(10);
 		expect(int(edit_pos)).to_equal(1);
 		expect(widgets::core::blink_lit(blink, 5000)).to_be_false();
 	});
 
-	it("restarts a turn up from below zero at minus one step, so the first detent lands on 0", _ {
-		// `osc::RetriggerPhase::selectEncoderAction`: setValue(-getNumberEditSize()) before Decimal's own add.
-		uitest::Rig48 r;
-		int32_t value = -1;
-		int8_t edit_pos = 1;
-		widgets::core::Blink blink;
-		r.input.turn = 1;
-		decimal_value(r.frame, r.frame.bounds(), value, Range{.min = -1, .max = 360}, 0, edit_pos, blink, true,
-		              ValueStyle{.restart_from_negative = true});
-		expect(value).to_equal(0);
-
-		uitest::Rig48 plain;
-		int32_t without = -1;
-		plain.input.turn = 1;
-		decimal_value(plain.frame, plain.frame.bounds(), without, Range{.min = -1, .max = 360}, 0, edit_pos, blink);
-		expect(without).to_equal(9);           // without it the detent is a plain 10^1
-
-		uitest::Rig48 down;
-		int32_t floor = -1;
-		down.input.turn = -1;
-		decimal_value(down.frame, down.frame.bounds(), floor, Range{.min = -1, .max = 360}, 0, edit_pos, blink, true,
-		              ValueStyle{.restart_from_negative = true});
-		expect(floor).to_equal(-1);            // a turn down clamps as Decimal's does
-	});
-
-	// --------------------------------------------------------------- enum_value
+	// --------------------------------------------------------------- show_enum
 
 	it("windows six names around the current one", _ {
 		const std::string_view names[] = {"AAA", "BBB", "CCC", "DDD", "EEE", "FFF"};
@@ -625,7 +515,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t index = 4;
 		widgets::core::ListState st;
 		widgets::core::ScrollText sc;
-		const widgets::core::Response resp = enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
+		const widgets::core::Response resp = show_enum(r.frame, menu_rect(r.frame), index, names, st, sc);
 		expect(resp.changed).to_be_false();
 		// Selection's window rule over kOLEDMenuNumOptionsVisible = 3: nBefore 3, nAfter 2, pos 1
 		// -> first visible name is index 3.
@@ -652,83 +542,13 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t i64 = 4;
 		widgets::core::ListState st64;
 		widgets::core::ScrollText sc64;
-		enum_value(r64.frame, menu_rect(r64.frame), i64, names, st64, sc64);
+		show_enum(r64.frame, menu_rect(r64.frame), i64, names, st64, sc64);
 		expect(st64.scroll).to_equal(int16_t(1));
 		for (int o = 0; o < 5; o++) {
 			r64.reference.draw_string(names[1 + o], kTextSpacingX, 15 + 9 * o, 6, 9);
 		}
 		r64.reference.invert_area_rounded(0, 128, 15 + 27, 15 + 27 + 8, BorderRadius::Small, true);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
-	});
-
-	it("scales an enumeration's select turn by 5 while shift is held, then clamps", _ {
-		// `SoundEditor::selectEncoderAction`'s scaledOffset reaches `Enumeration::selectEncoderAction` too.
-		const std::string_view names[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
-		uitest::Rig48 r;
-		widgets::core::ListState st;
-		widgets::core::ScrollText sc;
-		int32_t index = 1;
-		r.input.turn = 1;
-		r.input.shift = true;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
-		expect(index).to_equal(6);
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
-		expect(index).to_equal(7); // clamped at the last option
-	});
-
-	it("clamps by default and wraps when asked", _ {
-		const std::string_view names[] = {"AAA", "BBB", "CCC", "DDD", "EEE", "FFF"};
-		uitest::Rig48 r;
-		widgets::core::ListState st;
-		widgets::core::ScrollText sc;
-
-		// Enumeration::wrapAround() (`origin/main:src/deluge/gui/menu_item/enumeration.cpp`) is false by default, so
-		// the out-of-range turn clamps.
-		int32_t index = 5;
-		r.input.turn = 1;
-		const widgets::core::Response clamped = enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
-		expect(index).to_equal(5);
-		expect(clamped.changed).to_be_false();
-
-		// mod(nextValue, numOptions), which is positive-valued.
-		const widgets::core::Response wrapped = enum_value(r.frame, menu_rect(r.frame), index, names, st, sc, true);
-		expect(index).to_equal(0);
-		expect(wrapped.changed).to_be_true();
-
-		r.input.turn = -1;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc, true);
-		expect(index).to_equal(5);
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);   // -1 from 5, no wrapping needed
-		expect(index).to_equal(4);
-
-		r.input.turn = 0;
-		r.input.select_pressed = true;
-		const widgets::core::Response entered = enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
-		expect(entered.entered).to_be_true();
-	});
-
-	it("turns five options a click while SHIFT is held, and wraps by the scaled offset", _ {
-		const std::string_view names[] = {"AAA", "BBB", "CCC", "DDD", "EEE", "FFF"};
-		uitest::Rig48 r;
-		widgets::core::ListState st;
-		widgets::core::ScrollText sc;
-		r.input.shift = true;
-
-		// Five options up from 4 is 9, which wraps to 3; five down from 1 is -4, which wraps to 2.
-		int32_t index = 4;
-		r.input.turn = 1;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc, true);
-		expect(index).to_equal(3);
-		r.input.turn = -1;
-		index = 1;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc, true);
-		expect(index).to_equal(2);
-
-		// Without wrapping the scaled offset clamps instead.
-		index = 4;
-		r.input.turn = 1;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
-		expect(index).to_equal(5);
 	});
 
 	it("keeps a long list off the stack", _ {
@@ -743,7 +563,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t index = 100;
 		widgets::core::ListState st;
 		widgets::core::ScrollText sc;
-		enum_value(r.frame, menu_rect(r.frame), index, names, st, sc);
+		show_enum(r.frame, menu_rect(r.frame), index, names, st, sc);
 		expect(st.scroll).to_equal(int16_t(99));
 		expect(st.rows_last).to_equal(int16_t(200));
 		r.reference.draw_string("XX", kTextSpacingX, 19, 6, 9);
@@ -758,14 +578,14 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t first = 0;
 		widgets::core::ListState head_st;
 		widgets::core::ScrollText head_sc;
-		enum_value(head.frame, menu_rect(head.frame), first, names, head_st, head_sc);
+		show_enum(head.frame, menu_rect(head.frame), first, names, head_st, head_sc);
 		expect(head_st.scroll).to_equal(int16_t(0));
 
 		uitest::Rig48 tail;
 		int32_t last = 199;
 		widgets::core::ListState tail_st;
 		widgets::core::ScrollText tail_sc;
-		enum_value(tail.frame, menu_rect(tail.frame), last, names, tail_st, tail_sc);
+		show_enum(tail.frame, menu_rect(tail.frame), last, names, tail_st, tail_sc);
 		expect(tail_st.scroll).to_equal(int16_t(197));
 		tail.reference.draw_string("XX", kTextSpacingX, 19, 6, 9);
 		tail.reference.draw_string("XX", kTextSpacingX, 28, 6, 9);
@@ -778,11 +598,11 @@ describe values_w("ui::widgets::oled::values", $ {
 		// Every golden above uses the rect that reproduces legacy -- f.bounds() for the two
 		// number widgets (legacy centred over the panel and measured its 18 from the panel top)
 		// and menu_rect(f) for the two list widgets (legacy's base-y). A different rect moves the
-		// widget by exactly that rect's offset, except decimal_value's two y constants, which are
+		// widget by exactly that rect's offset, except show_decimal's two y constants, which are
 		// canvas-absolute in legacy and stay put.
 		uitest::Rig48 r;
 		int32_t value = 42;
-		int_value(r.frame, Rect{0, 5, 64, 38}, value, Range{.min = 0, .max = 128});
+		show_int(r.frame, Rect{0, 5, 64, 38}, value, Range{.min = 0, .max = 128}, IntLook{});
 		// Centred over 64px at local y 5 + kValueY = 23, i.e. canvas row 28.
 		r.reference.draw_string_centred("42", 5 + 18 + 5, 18, 20, 32);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -791,7 +611,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t dv = 42;
 		int8_t pos = 0;
 		widgets::core::Blink blink;
-		decimal_value(d.frame, Rect{0, 0, 64, 43}, dv, Range{.min = 0, .max = 99}, 0, pos, blink);
+		show_decimal(d.frame, Rect{0, 0, 64, 43}, dv, 0, pos, blink, DecimalTick{});
 		// x follows the rect -- (64 - 36) >> 1 = 14 -- but y is still the canvas-absolute 20,
 		// not rect.y + anything.
 		d.reference.draw_string("42", 14, 20, 18, 20, 0, 64, true);
@@ -800,7 +620,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 t;
 		bool on = true;
 		widgets::core::ScrollText sc;
-		toggle(t.frame, Rect{0, 20, 128, 18}, on, "OFF", "ON", sc);
+		show_toggle(t.frame, Rect{0, 20, 128, 18}, on, "OFF", "ON", sc);
 		// Rows at local 20 and 29, i.e. canvas 25 and 34.
 		t.reference.draw_string("OFF", kTextSpacingX, 25, kTextSpacingX, kTextSpacingY);
 		t.reference.draw_string("ON", kTextSpacingX, 34, kTextSpacingX, kTextSpacingY);
@@ -812,7 +632,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t index = 1;
 		widgets::core::ListState st;
 		widgets::core::ScrollText esc;
-		enum_value(e.frame, Rect{0, 20, 128, 18}, index, names, st, esc);
+		show_enum(e.frame, Rect{0, 20, 128, 18}, index, names, st, esc);
 		e.reference.draw_string("AAA", kTextSpacingX, 25, kTextSpacingX, kTextSpacingY);
 		e.reference.draw_string("BBB", kTextSpacingX, 34, kTextSpacingX, kTextSpacingY);
 		e.reference.invert_area_rounded(0, 128, 34, 42, BorderRadius::Small, true);
@@ -825,7 +645,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		bool value = true;
 		widgets::core::ScrollText sc;
-		const widgets::core::Response resp = toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc);
+		const widgets::core::Response resp = show_toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc);
 		expect(resp.changed).to_be_false();
 
 		// yPixel = 14 + OLED_MAIN_TOPMOST_PIXEL = 19, rows kTextSpacingY apart, drawString at
@@ -845,7 +665,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 off;
 		bool off_value = false;
 		widgets::core::ScrollText off_sc;
-		toggle(off.frame, menu_rect(off.frame), off_value, "OFF", "ON", off_sc);
+		show_toggle(off.frame, menu_rect(off.frame), off_value, "OFF", "ON", off_sc);
 		off.reference.draw_string("OFF", kTextSpacingX, 19, kTextSpacingX, kTextSpacingY);
 		off.reference.draw_string("ON", kTextSpacingX, 28, kTextSpacingX, kTextSpacingY);
 		off.reference.invert_area_rounded(0, 128, 19, 27, BorderRadius::Small, true);
@@ -855,46 +675,14 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig64 r64;
 		bool v64 = true;
 		widgets::core::ScrollText sc64;
-		toggle(r64.frame, menu_rect(r64.frame), v64, "OFF", "ON", sc64);
+		show_toggle(r64.frame, menu_rect(r64.frame), v64, "OFF", "ON", sc64);
 		r64.reference.draw_string("OFF", kTextSpacingX, 15, kTextSpacingX, kTextSpacingY);
 		r64.reference.draw_string("ON", kTextSpacingX, 24, kTextSpacingX, kTextSpacingY);
 		r64.reference.invert_area_rounded(0, 128, 24, 32, BorderRadius::Small, true);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 	});
 
-	it("selects by turn direction and leaves the value alone on a select press", _ {
-		uitest::Rig48 r;
-		bool value = false;
-		widgets::core::ScrollText sc;
-
-		// Toggle::selectEncoderAction is setValue(offset > 0), NOT a flip: turning up twice
-		// leaves it on.
-		r.input.turn = 1;
-		expect(toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc).changed).to_be_true();
-		expect(value).to_be_true();
-		expect(toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc).changed).to_be_false();
-		expect(value).to_be_true();
-
-		r.input.turn = -1;
-		expect(toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc).changed).to_be_true();
-		expect(value).to_be_false();
-
-		// A select press on THIS screen does not touch the value. The two-row screen only exists
-		// while the Toggle is the current menu item -- Toggle::shouldEnterSubmenu() is false, so
-		// no submenu navigation can enter it -- and on that branch Toggle::selectButtonPress
-		// returns nullptr without calling toggleValue(), after which the scene runs
-		// goUpOneLevel(). The toggleValue() branch fires only for a Toggle drawn as a row inside a
-		// Submenu, where the parent's list row carries the checkbox icon.
-		r.input.turn = 0;
-		r.input.select_pressed = true;
-		const bool before = value;
-		const widgets::core::Response pressed = toggle(r.frame, menu_rect(r.frame), value, "OFF", "ON", sc);
-		expect(value).to_equal(before);
-		expect(pressed.changed).to_be_false();
-		expect(pressed.entered).to_be_true();   // the scene navigates, as it does for enum_value
-	});
-
-	// ---------------------------------------------------------------- range_value
+	// ---------------------------------------------------------------- show_range
 
 	// `Range::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/range.cpp`) is a *different* routine
 	// from `Integer::drawPixelsForOled`, and the difference is load-bearing: it centres on
@@ -907,8 +695,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t lower = 120, upper = 120;
 		RangeEdge edge = RangeEdge::Off;
-		const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge,
-		                                  fmt_int, RangeClamp::Push);
+		const widgets::core::Response resp = draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		expect(resp.focused).to_be_true();
 		expect(resp.changed).to_be_false();
 
@@ -921,8 +708,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig64 r64;
 		int32_t l64 = 120, u64 = 120;
 		RangeEdge e64 = RangeEdge::Off;
-		range_value(r64.frame, r64.frame.bounds(), l64, u64, Range{.min = 60, .max = 240}, e64, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
 		r64.reference.draw_string("120", 37, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_point_64.pbm", r64.pbm());
@@ -932,8 +718,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t lower = 90, upper = 150;
 		RangeEdge edge = RangeEdge::Off;
-		range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		// leftLength 2 + rightLength 3 + 1 for the '-' == 6; stringWidth 108; startX (128-108)>>1 == 10.
 		r.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -942,8 +727,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig64 r64;
 		int32_t l64 = 90, u64 = 150;
 		RangeEdge e64 = RangeEdge::Off;
-		range_value(r64.frame, r64.frame.bounds(), l64, u64, Range{.min = 60, .max = 240}, e64, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
 		r64.reference.draw_string("90-150", 10, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_split_64.pbm", r64.pbm());
@@ -956,8 +740,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t lower = 7, upper = 7;
 		RangeEdge edge = RangeEdge::Left;
-		range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 99}, edge, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		// "7-7": textLength 3, stringWidth 54, startX 37. Left highlight is 1 digit wide from 37.
 		r.reference.draw_string("7-7", 37, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		r.reference.invert_area(37, kTextHugeSpacingX, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
@@ -971,8 +754,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 left;
 		int32_t l = 90, u = 150;
 		RangeEdge edge = RangeEdge::Left;
-		range_value(left.frame, left.frame.bounds(), l, u, Range{.min = 60, .max = 240}, edge, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(left.frame, left.frame.bounds(), l, u, edge, fmt_int);
 		left.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		left.reference.invert_area(10, kTextHugeSpacingX * 2, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
 		expect(left.pbm()).to_equal(left.reference_pbm());
@@ -981,8 +763,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 right;
 		int32_t l2 = 90, u2 = 150;
 		RangeEdge redge = RangeEdge::Right;
-		range_value(right.frame, right.frame.bounds(), l2, u2, Range{.min = 60, .max = 240}, redge, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(right.frame, right.frame.bounds(), l2, u2, redge, fmt_int);
 		right.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		// stringEndX = (128 + 108) >> 1 == 118; the 3-digit right end starts at 118 - 54 == 64.
 		right.reference.invert_area(64, kTextHugeSpacingX * 3, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
@@ -992,193 +773,11 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig64 r64;
 		int32_t l64 = 90, u64 = 150;
 		RangeEdge e64 = RangeEdge::Right;
-		range_value(r64.frame, r64.frame.bounds(), l64, u64, Range{.min = 60, .max = 240}, e64, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
 		r64.reference.draw_string("90-150", 10, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
 		r64.reference.invert_area(64, kTextHugeSpacingX * 3, 18 + 0 - 1, 18 + 0 - 1 + kTextHugeSizeY + 1);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_right_64.pbm", r64.pbm());
-	});
-
-	it("walks the edge with the horizontal encoder exactly as Range::horizontalEncoderAction does", _ {
-		// `Range::horizontalEncoderAction` (`origin/main:src/deluge/gui/menu_item/range.cpp`) as a table: a turn
-		// towards the end already selected switches editing off; any other turn selects the end the turn points at.
-		struct Step {
-			RangeEdge from;
-			int8_t horizontal;
-			RangeEdge to;
-		};
-		const Step steps[] = {
-		    {RangeEdge::Off, -1, RangeEdge::Left},
-		    {RangeEdge::Off, 1, RangeEdge::Right},
-		    {RangeEdge::Left, -1, RangeEdge::Off},
-		    {RangeEdge::Left, 1, RangeEdge::Right},
-		    {RangeEdge::Right, 1, RangeEdge::Off},
-		    {RangeEdge::Right, -1, RangeEdge::Left},
-		    {RangeEdge::Left, 0, RangeEdge::Left},    // no turn, no move
-		};
-		for (const Step& step : steps) {
-			uitest::Rig48 r;
-			int32_t lower = 90, upper = 150;
-			RangeEdge edge = step.from;
-			r.input.horizontal = step.horizontal;
-			const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240},
-			                                  edge, fmt_int, RangeClamp::Push);
-			expect(static_cast<int>(edge)).to_equal(static_cast<int>(step.to));
-			expect(resp.changed).to_equal(step.from != step.to);
-			expect(lower).to_equal(90);   // the horizontal encoder never moves a value
-			expect(upper).to_equal(150);
-		}
-	});
-
-	it("moves the selected range edge on the select turn", _ {
-		// Main's `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).
-		uitest::Rig48 r;
-		int32_t lower = 3, upper = 9;
-		RangeEdge edge = RangeEdge::Left;
-		r.input.turn = 2;
-		const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 99}, edge,
-		                                  fmt_int, RangeClamp::Push);
-		expect(lower).to_equal(5);
-		expect(resp.changed).to_be_true();
-	});
-
-	it("ignores the gold knobs on a range too", _ {
-		uitest::Rig48 r;
-		int32_t lower = 90, upper = 150;
-		RangeEdge edge = RangeEdge::Left;
-		r.input.edit[0] = 5;
-		r.input.edit[1] = 5;
-		const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge,
-		                                  fmt_int, RangeClamp::Push);
-		expect(lower).to_equal(90);
-		expect(upper).to_equal(150);
-		expect(resp.changed).to_be_false();
-	});
-
-	it("reads nothing at all when unfocused", _ {
-		uitest::Rig48 r;
-		int32_t lower = 90, upper = 150;
-		RangeEdge edge = RangeEdge::Left;
-		r.input.horizontal = 1;
-		r.input.turn = 3;
-		const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge,
-		                                  fmt_int, RangeClamp::Push, /*focused=*/false);
-		expect(resp.focused).to_be_false();
-		expect(static_cast<int>(edge)).to_equal(static_cast<int>(RangeEdge::Left));
-		expect(lower).to_equal(90);
-		expect(upper).to_equal(150);
-		// ... and it still draws, which is what an unfocused render is for.
-		r.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
-		r.reference.invert_area(10, kTextHugeSpacingX * 2, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
-		expect(r.pbm()).to_equal(r.reference_pbm());
-	});
-
-	it("pushes the far end with RangeClamp::Push, the IntegerRange rule", _ {
-		// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`): each end
-		// moves inside [min, max] and drags the other along rather than crossing it.
-		{
-			uitest::Rig48 r;
-			int32_t lower = 100, upper = 100;
-			RangeEdge edge = RangeEdge::Left;
-			r.input.turn = 5;
-			expect(range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-			                   RangeClamp::Push)
-			           .changed)
-			    .to_be_true();
-			expect(lower).to_equal(105);
-			expect(upper).to_equal(105);   // dragged
-		}
-		{
-			uitest::Rig48 r;
-			int32_t lower = 100, upper = 100;
-			RangeEdge edge = RangeEdge::Right;
-			r.input.turn = -5;
-			range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-			            RangeClamp::Push);
-			expect(upper).to_equal(95);
-			expect(lower).to_equal(95);    // dragged the other way
-		}
-		{
-			uitest::Rig48 r;   // and it still clamps at the outer bounds
-			int32_t lower = 60, upper = 240;
-			RangeEdge edge = RangeEdge::Left;
-			r.input.turn = -1;
-			expect(range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-			                   RangeClamp::Push)
-			           .changed)
-			    .to_be_false();
-			expect(lower).to_equal(60);
-		}
-	});
-
-	it("bounds each end against the other with RangeClamp::Bound, the KeyRange rule", _ {
-		// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`): the other end IS the
-		// bound, so an end stops dead at its neighbour and the neighbour never moves. This is the example that
-		// separates the two policies: with Push the same detent would give 6-6.
-		{
-			uitest::Rig48 r;
-			int32_t lower = 5, upper = 5;
-			RangeEdge edge = RangeEdge::Left;
-			r.input.turn = 1;
-			expect(range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 11}, edge, fmt_int,
-			                   RangeClamp::Bound)
-			           .changed)
-			    .to_be_false();
-			expect(lower).to_equal(5);
-			expect(upper).to_equal(5);
-		}
-		{
-			uitest::Rig48 r;
-			int32_t lower = 2, upper = 9;
-			RangeEdge edge = RangeEdge::Left;
-			r.input.turn = 100;   // way past the upper end
-			range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 11}, edge, fmt_int,
-			            RangeClamp::Bound);
-			expect(lower).to_equal(9);
-			expect(upper).to_equal(9);   // untouched: it was already there
-		}
-		{
-			uitest::Rig48 r;
-			int32_t lower = 2, upper = 9;
-			RangeEdge edge = RangeEdge::Right;
-			r.input.turn = -100;
-			range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 11}, edge, fmt_int,
-			            RangeClamp::Bound);
-			expect(upper).to_equal(2);
-			expect(lower).to_equal(2);
-		}
-	});
-
-	it("with no edge selected, moves a coincident pair as one and refuses to move a split one", _ {
-		// The one statement both subclasses share (`IntegerRange::selectEncoderAction` in
-		// `origin/main:src/deluge/gui/menu_item/integer_range.cpp`, `KeyRange::selectEncoderAction` in
-		// `origin/main:src/deluge/gui/menu_item/key_range.cpp`), and the reason it matters: a range the user has not
-		// opened an edge on behaves exactly like a plain number until it is split.
-		{
-			uitest::Rig48 r;
-			int32_t lower = 100, upper = 100;
-			RangeEdge edge = RangeEdge::Off;
-			r.input.turn = 3;   // one select detent, one unit per detent at the default step
-			expect(range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-			                   RangeClamp::Push)
-			           .changed)
-			    .to_be_true();
-			expect(lower).to_equal(103);
-			expect(upper).to_equal(103);
-		}
-		{
-			uitest::Rig48 r;
-			int32_t lower = 90, upper = 150;
-			RangeEdge edge = RangeEdge::Off;
-			r.input.turn = 5;
-			expect(range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-			                   RangeClamp::Push)
-			           .changed)
-			    .to_be_false();
-			expect(lower).to_equal(90);
-			expect(upper).to_equal(150);
-		}
 	});
 
 	it("moves nothing across twenty quiet ticks", _ {
@@ -1187,13 +786,11 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t lower = 90, upper = 150;
 		RangeEdge edge = RangeEdge::Right;
-		range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-		            RangeClamp::Push);
+		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		const std::string first = r.pbm();
 		for (uint32_t t = 1; t <= 20; t++) {
 			r.begin_tick(t * 15);
-			const widgets::core::Response resp = range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 60, .max = 240},
-			                                  edge, fmt_int, RangeClamp::Push);
+			const widgets::core::Response resp = draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 			expect(resp.changed).to_be_false();
 			expect(r.pbm()).to_equal(first);
 		}
@@ -1209,8 +806,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t lower = 1, upper = 4;   // C# and E, in the sharps table
 		RangeEdge edge = RangeEdge::Off;
-		range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 11}, edge, fmt_note,
-		            RangeClamp::Bound);
+		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_note);
 		// "C#-E": textLength 4, stringWidth 72, startX (128 - 72) >> 1 == 28.
 		r.reference.draw_string("C#-E", 28, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -1224,42 +820,88 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t lower = 1, upper = 4;
 		RangeEdge edge = RangeEdge::Off;
 		const bool sharps = false;
-		range_value(r.frame, r.frame.bounds(), lower, upper, Range{.min = 0, .max = 11}, edge, fmt_note,
-		            RangeClamp::Bound, /*focused=*/true, &sharps);
+		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_note, &sharps);
 		// "Db-E": textLength 4, as the sharps' "C#-E" is.
 		r.reference.draw_string("Db-E", 28, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 	// ------------------------------------------------------------ the draw-only widgets
 
+	it("reads no press when unfocused, and still draws", _ {
+		uitest::Rig48 r;
+		r.input.select_pressed = true;
+		const widgets::core::Response a = show_int(r.frame, r.frame.bounds(), 42, Range{.min = 0, .max = 99}, {}, false);
+		expect(a.entered).to_be_false();
+		expect(a.focused).to_be_false();
+		r.reference.draw_string_centred("42", 18 + 5, 18, 20);
+		expect(r.pbm()).to_equal(r.reference_pbm());
+
+		uitest::Rig48 d;
+		d.input.select_pressed = true;
+		widgets::core::Blink blink;
+		const widgets::core::Response b = show_decimal(d.frame, d.frame.bounds(), 1234, 2, 0, blink, DecimalTick{}, {}, false);
+		expect(b.entered).to_be_false();
+		expect(b.focused).to_be_false();
+
+		uitest::Rig48 g;
+		g.input.select_pressed = true;
+		g.input.turn = 3;
+		g.input.horizontal = 1;
+		const widgets::core::Response c = show_range(g.frame, g.frame.bounds(), RangeEdge::Left, "90", "150", false);
+		expect(c.entered).to_be_false();
+		expect(c.focused).to_be_false();
+		expect(g.ctx.claims.turn).to_be_false();
+		expect(g.ctx.claims.horizontal).to_be_false();
+		g.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		g.reference.invert_area(10, kTextHugeSpacingX * 2, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
+		expect(g.pbm()).to_equal(g.reference_pbm());
+	});
+
+	it("reads no gold knob", _ {
+		// Main's gold knobs never reach a menu item: `SoundEditor::modEncoderAction` falls through to
+		// `View::modEncoderAction`, which edits a param.
+		uitest::Rig48 quiet;
+		uitest::Rig48 knobbed;
+		knobbed.input.edit[0] = 4;
+		knobbed.input.edit[1] = 4;
+		widgets::core::Blink b1;
+		widgets::core::Blink b2;
+		show_int(quiet.frame, quiet.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{});
+		show_int(knobbed.frame, knobbed.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{});
+		expect(knobbed.pbm()).to_equal(quiet.pbm());
+		show_decimal(quiet.frame, quiet.frame.bounds(), 1234, 2, 0, b1, DecimalTick{});
+		show_decimal(knobbed.frame, knobbed.frame.bounds(), 1234, 2, 0, b2, DecimalTick{});
+		show_range(quiet.frame, quiet.frame.bounds(), RangeEdge::Left, "90", "150");
+		show_range(knobbed.frame, knobbed.frame.bounds(), RangeEdge::Left, "90", "150");
+		expect(knobbed.pbm()).to_equal(quiet.pbm());
+		expect(knobbed.ctx.claims.edit0).to_be_false();
+		expect(knobbed.ctx.claims.edit1).to_be_false();
+	});
+
+	it("reports a select press on the toggle screen and leaves the navigation to the scene", _ {
+		// `Toggle::selectButtonPress` on the two-row screen returns nullptr without `toggleValue()`, after which the
+		// scene runs goUpOneLevel(); the value is not the widget's to touch.
+		uitest::Rig48 r;
+		widgets::core::ScrollText sc;
+		r.input.select_pressed = true;
+		const widgets::core::Response pressed = show_toggle(r.frame, menu_rect(r.frame), false, "OFF", "ON", sc);
+		expect(pressed.changed).to_be_false();
+		expect(pressed.entered).to_be_true();
+	});
+
+
 	it("draws a value without its turn: show_int leaves the turn unclaimed and reports the press", _ {
 		uitest::Rig48 quiet;
 		uitest::Rig48 turned;
-		widgets::core::ScrollText sc;
 		turned.input.turn = 3;
 		turned.input.select_pressed = true;
-		show_int(quiet.frame, quiet.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"}, sc);
+		show_int(quiet.frame, quiet.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"});
 		const widgets::core::Response r =
-		    show_int(turned.frame, turned.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"}, sc);
+		    show_int(turned.frame, turned.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"});
 		expect(r.entered).to_be_true();
 		expect(turned.ctx.claims.turn).to_be_false();
 		expect(turned.pbm()).to_equal(quiet.pbm());
 
-		uitest::Rig48 editor;
-		int32_t value = 42;
-		int_value(editor.frame, editor.frame.bounds(), value, Range{.min = 0, .max = 99}, ValueStyle{.unit = "ms"});
-		expect(quiet.pbm()).to_equal(editor.pbm());
-	});
-
-	it("draws an item's own lines in place of the digits", _ {
-		uitest::Rig48 r;
-		widgets::core::ScrollText sc;
-		const IntLines lines{.rows = {"ROW ONE", "ROW TWO", "CHANNEL"}, .number = "3"};
-		show_int(r.frame, r.frame.bounds(), 2, Range{.min = 0, .max = 255}, IntLook{.lines = &lines}, sc);
-		uitest::Rig48 alone;
-		widgets::core::ScrollText sc2;
-		int_lines(alone.frame, lines, sc2);
-		expect(r.pbm()).to_equal(alone.pbm());
 	});
 
 	it("draws a decimal without its turn or its horizontal tick", _ {
@@ -1277,12 +919,6 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(turned.ctx.claims.horizontal).to_be_false();
 		expect(turned.pbm()).to_equal(quiet.pbm());
 
-		uitest::Rig64 editor;
-		int32_t value = 1234;
-		int8_t pos = 1;
-		widgets::core::Blink b3;
-		decimal_value(editor.frame, editor.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, pos, b3);
-		expect(quiet.pbm()).to_equal(editor.pbm());
 	});
 
 	it("draws an enumeration's window without its turn, and reports the press", _ {
@@ -1302,12 +938,6 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(turned.pbm()).to_equal(quiet.pbm());
 		expect(int32_t{st2.cursor}).to_equal(4);
 
-		uitest::Rig48 editor;
-		int32_t index = 4;
-		widgets::core::ListState st3;
-		widgets::core::ScrollText sc3;
-		enum_value(editor.frame, menu_rect(editor.frame), index, names, st3, sc3);
-		expect(quiet.pbm()).to_equal(editor.pbm());
 	});
 
 	it("draws a toggle without its turn, and reports the press", _ {
@@ -1323,11 +953,6 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(turned.ctx.claims.turn).to_be_false();
 		expect(turned.pbm()).to_equal(quiet.pbm());
 
-		uitest::Rig64 editor;
-		bool value = true;
-		widgets::core::ScrollText sc3;
-		toggle(editor.frame, menu_rect(editor.frame), value, "OFF", "ON", sc3);
-		expect(quiet.pbm()).to_equal(editor.pbm());
 	});
 
 	it("draws a range from its finished ends without its turn, and reports the press", _ {
@@ -1343,12 +968,6 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(turned.ctx.claims.horizontal).to_be_false();
 		expect(turned.pbm()).to_equal(quiet.pbm());
 
-		uitest::Rig48 editor;
-		int32_t lower = 90, upper = 150;
-		RangeEdge edge = RangeEdge::Right;
-		range_value(editor.frame, editor.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
-		            RangeClamp::Push);
-		expect(quiet.pbm()).to_equal(editor.pbm());
 	});
 });
 DELUGE_SPEC(values_spec, values_w)

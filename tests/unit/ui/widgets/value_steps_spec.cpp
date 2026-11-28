@@ -60,6 +60,8 @@ describe value_steps("ui::widgets::oled::value_steps", ${
 		expect(step_enum(1, select_offset(1, true), 8, false)).to_equal(6);
 		expect(step_enum(9, 0, 6, false)).to_equal(5);   // an index outside the list is clamped in
 		expect(step_enum(3, 1, 0, false)).to_equal(0);
+		expect(step_enum(4, select_offset(1, true), 6, false)).to_equal(5);   // the scaled offset clamps
+		expect(step_enum(6, select_offset(1, true), 8, false)).to_equal(7);
 	});
 
 	it("sets a toggle by the turn's direction rather than flipping it", _ {

@@ -312,9 +312,8 @@ describe leaf_words("scenes::menu full-screen Decimal words", $ {
 		draw(rig, 0);
 		// The same list drawn with main's two words, below the title.
 		deluge::ui::test::Rig48 main_words;
-		bool off = false;
 		deluge::ui::widgets::core::ScrollText scroll;
-		(void)deluge::ui::widgets::oled::toggle(main_words.frame, deluge::ui::widgets::oled::menu_rect(main_words.frame), off,
+		(void)deluge::ui::widgets::oled::show_toggle(main_words.frame, deluge::ui::widgets::oled::menu_rect(main_words.frame), false,
 		                               deluge::l10n::get(String::STRING_FOR_DISABLED),
 		                               deluge::l10n::get(String::STRING_FOR_ENABLED), scroll);
 		bool same = true;
@@ -806,6 +805,52 @@ describe leaf_present("scenes::menu -- the present step's structs for a list and
 		const deluge::ui::views::oled::MenuDecimal volts =
 		    menu::present_decimal(r.ctx, st, nodes::cv_volts, deluge::ui::widgets::oled::DecimalTick{}, text);
 		expect(volts.word.empty()).to_be_false();
+	});
+
+	it("presents an enumeration's staged option and every option's name", _ {
+		Rig r;
+		menu::MenuText text;
+		menu::MenuState st{};
+		st.enum_index = 1;
+		const deluge::ui::views::oled::MenuEnum m =
+		    menu::present_enum(r.ctx, st, nodes::midi_follow_feedback_automation, text);
+		expect(m.index).to_equal(1);
+		std::string_view names[menu::kMaxDynamicNames];
+		deluge::ui::shell::TextScratch digits[menu::kMaxDynamicNames];
+		const size_t n = menu::bindings::names(nodes::midi_follow_feedback_automation, r.ctx, names, digits);
+		expect(m.names.size()).to_equal(n);
+		expect(std::string{m.names[1]}).to_equal(std::string{names[1]});
+	});
+
+	it("presents a toggle's staged value with main's two words", _ {
+		Rig r;
+		menu::MenuText text;
+		menu::MenuState st{};
+		st.edit_bool = true;
+		const deluge::ui::views::oled::MenuToggle m = menu::present_toggle(r.ctx, st, nodes::osc_sync, text);
+		expect(m.value).to_be_true();
+		expect(std::string{m.off}).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_DISABLED)});
+		expect(std::string{m.on}).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_ENABLED)});
+	});
+
+	it("presents a range's two ends spelled, and one end alone when they meet with no edge selected", _ {
+		Rig r;
+		menu::MenuText text;
+		menu::MenuState st{};
+		st.edit_int = 120;
+		st.edit_upper = 140;
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Left;
+		const deluge::ui::views::oled::MenuRange m = menu::present_range(r.ctx, st, nodes::default_tempo, text);
+		expect(m.has_ends).to_be_true();
+		expect(static_cast<int>(m.edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Left));
+		char lower[deluge::ui::widgets::oled::kRangeTextMax];
+		char upper[deluge::ui::widgets::oled::kRangeTextMax];
+		expect(std::string{m.lower}).to_equal(std::string{nodes::default_tempo.bind.range_spec->format(120, &r.ctx, lower)});
+		expect(std::string{m.upper}).to_equal(std::string{nodes::default_tempo.bind.range_spec->format(140, &r.ctx, upper)});
+
+		st.edit_upper = 120;
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Off;
+		expect(menu::present_range(r.ctx, st, nodes::default_tempo, text).upper.empty()).to_be_true();
 	});
 
 	it("presents a sync level's staged value by its name", _ {

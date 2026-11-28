@@ -361,17 +361,18 @@ struct MenuState {
 	deluge::ui::widgets::core::ScrollText scroll[kMenuDepth]{};
 
 	// --- typed per-kind edit storage: the widgets do not share one int32 ---
-	/// `Kind::Int` and `Kind::Decimal`: `int_value` / `decimal_value` take an `int32_t&`.
+	/// `Kind::Int` and `Kind::Decimal`: the staged value `MenuScene::apply_value_turn` moves and `show_int` /
+	/// `show_decimal` draw.
 	int32_t edit_int = 0;
-	/// `Kind::Toggle`: `oled::toggle()` takes a `bool&`.
+	/// `Kind::Toggle`: the staged value `show_toggle` draws.
 	bool edit_bool = false;
-	/// `Kind::Enum`: `enum_value()` takes an `int32_t& index` ...
+	/// `Kind::Enum`: the staged option `show_enum` draws ...
 	int32_t enum_index = 0;
 	/// ... plus its own `ListState` ...
 	deluge::ui::widgets::core::ListState enum_list{};
-	/// ... plus its own `ScrollText` (`oled::enum_value`).
+	/// ... plus its own `ScrollText` (`oled::show_enum`).
 	deluge::ui::widgets::core::ScrollText enum_scroll{};
-	/// `Kind::Range`: `range_value` takes two `int32_t&`s -- `edit_int` is the **lower** edge and
+	/// `Kind::Range`: `show_range` draws two ends -- `edit_int` is the **lower** edge and
 	/// this is the upper (`node.h`'s `RangeSpec`).
 	int32_t edit_upper = 0;
 	/// `Kind::Range`: which end the horizontal encoder has selected.
@@ -381,9 +382,9 @@ struct MenuState {
 	/// only one leaf is on screen at a time, and `enter_leaf` re-seeds it per visit exactly where
 	/// `Range::beginSession`/`IntegerRange::beginSession` do.
 	deluge::ui::widgets::oled::RangeEdge edit_edge = deluge::ui::widgets::oled::RangeEdge::Off;
-	/// `decimal_value`'s in/out cursor position.
+	/// The decimal's edit place: moved by the scene on the horizontal encoder, drawn by `show_decimal`.
 	int8_t decimal_pos = 0;
-	/// `decimal_value`'s OLED cursor blink ONLY (`ui::Blink` in `ui/widgets/core/state.h`; `until_ms` is a phase
+	/// `show_decimal`'s OLED cursor blink ONLY (`ui::Blink` in `ui/widgets/core/state.h`; `until_ms` is a phase
 	/// anchor, not a deadline).
 	deluge::ui::widgets::core::Blink cursor_blink{};
 	/// `render_grid`: when the current shortcut-blink cycle started, legacy's

@@ -9,10 +9,13 @@
 #include "ui/widgets/oled/values.h"
 
 #include "cppspec.hpp"
+
 #include "support/printers/frame_context_printer.h"
 #include "support/printers/geometry_printer.h"
 #include "support/printers/rgb_printer.h"
 #include "support/spec_main.h"
+#include <algorithm>
+#include <array>
 
 #include <span>
 #include <string_view>
@@ -27,7 +30,6 @@ using deluge::ui::widgets::grid::HoldPolicy;
 using deluge::ui::widgets::grid::root_grid_frame;
 using deluge::ui::widgets::oled::Column;
 using deluge::ui::widgets::oled::columns;
-using deluge::ui::widgets::oled::enum_value;
 using deluge::ui::widgets::oled::list;
 using deluge::ui::widgets::oled::ListRow;
 using deluge::ui::widgets::oled::menu_rect;
@@ -40,9 +42,9 @@ using GridRect = deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
 
 namespace {
-/// One column of a horizontal menu whose value is an `enum_value`: a caller-supplied slot
-/// renderer built out of a widget that has no `focused` parameter of its own, so an unfocused
-/// frame is the only thing that can keep it inert.
+/// One column of a horizontal menu whose value is an option list: a caller-supplied slot renderer built out of
+/// `list`, which walks its cursor with the turn and claims the press, so the frame it is given is the only thing that
+/// can keep it inert.
 struct EnumSlot {
 	std::span<const std::string_view> names;
 	int32_t index = 0;
@@ -51,7 +53,14 @@ struct EnumSlot {
 
 	static void render(OledFrame& slot, bool /*focused*/, void* ctx) {
 		auto& self = *static_cast<EnumSlot*>(ctx);
-		enum_value(slot, slot.bounds(), self.index, self.names, self.state, self.scroll);
+		std::array<ListRow, 8> rows{};
+		const size_t n = std::min(self.names.size(), rows.size());
+		for (size_t i = 0; i < n; i++) {
+			rows[i] = ListRow{.label = self.names[i]};
+		}
+		self.state.cursor = static_cast<int16_t>(self.index);
+		list(slot, slot.bounds(), self.state, std::span<const ListRow>{rows.data(), n}, self.scroll);
+		self.index = self.state.cursor;
 	}
 };
 } // namespace
@@ -467,7 +476,7 @@ describe frame_context("ui::FrameContext", $ {
 		expect(r.ctx.claims.double_claim).to_be_false();
 
 		// The press does reach the focused column's widget: `columns` claims the select only for a
-		// submenu column, and these are value columns, so `enum_value` claims it in the slot.
+		// submenu column, and these are value columns, so the slot's `list` claims it.
 		r.begin_tick(10);
 		r.input.turn = 0;
 		r.input.select_pressed = true;
@@ -487,7 +496,7 @@ describe frame_context("ui::FrameContext", $ {
 		const widgets::core::Response entered = columns(sub.frame, sub.frame.bounds(), sub_state, submenu, "MENU");
 		expect(entered.entered).to_be_true();
 		expect(sub.ctx.claims.select).to_be_true();
-		// The slot's `enum_value` claims it too -- a submenu column whose renderer also consumes
+		// The slot's `list` claims it too -- a submenu column whose renderer also consumes
 		// the press is exactly the shape `double_claim` is meant to surface.
 		expect(sub.ctx.claims.double_claim).to_be_true();
 	});

@@ -22,6 +22,7 @@
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/nodes/detail.h"
 
 #include <algorithm>
 #include <span>
@@ -92,6 +93,41 @@ deluge::ui::views::oled::MenuDecimal present_decimal(const MenuContext& ctx, con
 	        .edit_pos = st.decimal_pos,
 	        .tick = tick,
 	        .word = column_text(node.bind.decimal_word, ctx, st.edit_int, label_span(text))};
+}
+
+deluge::ui::views::oled::MenuEnum present_enum(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                               MenuText& text) {
+	const size_t n = bindings::names(node, ctx, text.names, text.name_digits);
+	return {.title = display_text(node, ValueTextUse::Title, ctx, text.title),
+	        .index = st.enum_index,
+	        .names = std::span<const std::string_view>{text.names, n}};
+}
+
+deluge::ui::views::oled::MenuToggle present_toggle(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                                   MenuText& text) {
+	return {.title = display_text(node, ValueTextUse::Title, ctx, text.title),
+	        .value = st.edit_bool,
+	        .off = detail::text_of(nodes::kToggleWords[0], text.toggle_words[0]),
+	        .on = detail::text_of(nodes::kToggleWords[1], text.toggle_words[1])};
+}
+
+deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const MenuState& st, const Node& node,
+                                                 MenuText& text) {
+	deluge::ui::views::oled::MenuRange m{.title = display_text(node, ValueTextUse::Title, ctx, text.title)};
+	const RangeSpec* spec = node.bind.range_spec;
+	if (spec == nullptr || spec->format == nullptr) {
+		// `validate_tree` reports this (`Issue::Kind::RangeWithoutSpec`); the title alone is the fail-visible choice.
+		return m;
+	}
+	m.has_ends = true;
+	m.edge = st.edit_edge;
+	// `getText(buffer, &leftLength, &rightLength, editingRangeEdge == RangeEdit::OFF)`; the spelling reads its setting
+	// through the context.
+	m.lower = spec->format(st.edit_int, &ctx, text.lower);
+	const bool show_just_one =
+	    st.edit_edge == deluge::ui::widgets::oled::RangeEdge::Off && st.edit_int == st.edit_upper;
+	m.upper = show_just_one ? std::string_view{} : spec->format(st.edit_upper, &ctx, text.upper);
+	return m;
 }
 
 deluge::ui::views::oled::MenuSyncLevel present_sync_level(const MenuContext& ctx, const MenuState& st, const Node& node,
