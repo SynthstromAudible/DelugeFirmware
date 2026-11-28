@@ -3153,14 +3153,13 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
 	killAllVoices();
 
+	// Fresh configs, so the curves go back to the classic shape too
 	auto setModes = [&](EnvelopeMode mode, EnvelopeFollow env2Follow = EnvelopeFollow::Z) {
-		envelopeConfig[0].mode = mode;
-		envelopeConfig[0].follow = EnvelopeFollow::Z;
-		envelopeConfig[1].mode = mode;
-		envelopeConfig[1].follow = env2Follow;
+		envelopeConfig[0] = {.mode = mode};
+		envelopeConfig[1] = {.mode = mode, .follow = env2Follow};
 	};
 
-	// Through the model stack, so it's undoable and records into automation like turning the knob would
+	// Through the model stack, so it records into automation like turning the knob would
 	auto setRawParam = [&](int32_t p, int32_t value) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
@@ -3246,16 +3245,18 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		setParam(params::LOCAL_ENV_1_RELEASE, kMpeTemplateSlewDown);
 
 		// The envelopes now carry the expression, so drop cables that would apply it a second time: pressure to
-		// volume (envelope 1 is the volume envelope), and Y to anything envelope 2 is already patched to
+		// volume (envelope 1 is the volume envelope), and Y to anything envelope 2 is already patched to. Cables
+		// adjusting those cables' depth go with them
 		deleteCablesIf([&](const PatchCable& cable) {
-			if (!cable.destinationParamDescriptor.isJustAParam()) {
-				return false;
+			auto doublesUp = [&](PatchSource s, int32_t p) {
+				return (s == PatchSource::AFTERTOUCH && p == params::LOCAL_VOLUME)
+				       || (s == PatchSource::Y && cableIndex(PatchSource::ENVELOPE_1, p) != 255);
+			};
+			const ParamDescriptor& to = cable.destinationParamDescriptor;
+			if (to.isJustAParam()) {
+				return doublesUp(cable.from, to.getJustTheParam());
 			}
-			int32_t p = cable.destinationParamDescriptor.getJustTheParam();
-			if (cable.from == PatchSource::AFTERTOUCH) {
-				return p == params::LOCAL_VOLUME;
-			}
-			return cable.from == PatchSource::Y && cableIndex(PatchSource::ENVELOPE_1, p) != 255;
+			return to.hasJustOneSource() && doublesUp(to.getTopLevelSource(), to.getJustTheParam());
 		});
 		break;
 

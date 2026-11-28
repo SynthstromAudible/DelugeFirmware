@@ -104,6 +104,13 @@ private:
 			char modelStackMemory[MODEL_STACK_MAX_SIZE];
 			soundEditor.currentSound->applyTemplate(chosen, soundEditor.getCurrentModelStack(modelStackMemory));
 		}
+
+		if (chosen == SoundTemplate::SAMPLE) {
+			// Changing oscillator types can leave the editor on another oscillator's (or kit row's) range, so point it
+			// at the one the browser will fill
+			soundEditor.currentMultiRangeIndex = 0;
+			soundEditor.currentMultiRange = soundEditor.currentSound->sources[0].ranges.getElement(0);
+		}
 		view.setKnobIndicatorLevels();
 	}
 };

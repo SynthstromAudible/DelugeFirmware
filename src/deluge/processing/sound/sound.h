@@ -251,10 +251,10 @@ public:
 	int16_t getMinOscTranspose();
 	void setSynthMode(SynthMode value, Song* song);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
-	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes and params, the default
-	/// expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators, filter,
-	/// tuning and cables a new kit row has. Uses the param manager in `modelStack`. You must update mod knob levels
-	/// after calling this
+	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
+	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
+	/// filter, tuning and cables a new kit row has. Uses the param manager in `modelStack`. You must update mod knob
+	/// levels after calling this
 	void applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
