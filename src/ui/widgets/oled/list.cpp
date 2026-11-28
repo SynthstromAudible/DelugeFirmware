@@ -110,7 +110,7 @@ core::Response list(OledFrame& f, Rect rect, core::ListState& state, std::span<c
 	resp.changed = cursor != state.cursor;
 	state.cursor = static_cast<int16_t>(cursor);
 	// A pure cache from here on: republished for a caller that wants last frame's count (e.g.
-	// `enum_value`'s windowed inner `list` call sizes itself from its own copy of this field),
+	// `show_enum`'s windowed inner `list` call sizes itself from its own copy of this field),
 	// never read back by `list` itself.
 	state.rows_last = static_cast<int16_t>(n);
 	if (resp.changed) {

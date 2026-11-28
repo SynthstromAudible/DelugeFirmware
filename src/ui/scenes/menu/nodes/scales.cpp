@@ -128,7 +128,8 @@ void ActiveScalesItem::set_disabled(const MenuContext& ctx, size_t index, bool v
 	}
 }
 
-void ActiveScalesItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response ActiveScalesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                           const MenuContext& ctx, MenuState& state) const {
 	// `MenuItem::renderOLED` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`) draws the screen title and then
 	// calls `drawPixelsForOled`; `ActiveScaleMenu` overrides only the second, so the title is legacy's too.
 	// (`drawName()` is overridden to nothing, `origin/main:src/deluge/gui/menu_item/active_scales.cpp`, which is the
@@ -158,7 +159,7 @@ void ActiveScalesItem::render(deluge::ui::widgets::oled::OledFrame& f, const Men
 	    /*allow_motion=*/true, /*accelerate=*/true);
 
 	if (!state.tick.render_resp.entered) {
-		return;
+		return state.tick.render_resp;
 	}
 
 	// `selectButtonPress` (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`): flip the bit and return
@@ -168,6 +169,7 @@ void ActiveScalesItem::render(deluge::ui::widgets::oled::OledFrame& f, const Men
 	state.tick.value_changed = true;
 	state.tick.value_node = node;
 	state.tick.render_resp.entered = false;
+	return state.tick.render_resp;
 }
 
 void ActiveScalesItem::commit(const MenuContext& ctx, MenuState& state) const {

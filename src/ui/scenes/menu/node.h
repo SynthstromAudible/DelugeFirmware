@@ -11,7 +11,7 @@
 ///       own state) and are never needed to lay out a `Node` tree as data.
 ///
 /// @note `OledFrame`, `UiEvent`, `UiContext` and `Result` are likewise forward declared rather than
-///       pulled in via `ui/widgets/oled/frame.h` / `ui/shell/scene.h`: `CustomItem::render`/`handle` only ever
+///       pulled in via `ui/widgets/oled/frame.h` / `ui/shell/scene.h`: `CustomItem::draw`/`handle` only ever
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
@@ -24,6 +24,7 @@
 #include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
 #include "ui/gfx/oled/icons.h"             // CustomItem::row_icon's default answer -- one `extern const Icon`
 #include "ui/scenes/bind/target.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h"   // CustomItem::owned_input
 #include "ui/widgets/grid/frame.h"           // CustomItem::source_blink
 #include "ui/widgets/oled/column_drawings.h" // DrawColumn
@@ -98,7 +99,7 @@ enum class Kind : uint8_t {
 	///
 	/// `Binding::target` is the **lower** edge's row; `Binding::range_spec` names the upper edge's row and carries
 	/// the two per-item rules (how the ends spell themselves, and what happens when they would cross). Rendered by
-	/// `ui::widgets::oled::range_value`.
+	/// `ui::widgets::oled::show_range`.
 	Range,
 	Custom,
 };
@@ -268,7 +269,7 @@ inline constexpr ValueText kValueTextFallback{.fallback = true};
 /// The port of `getNotificationValue`/`renderInHorizontalMenu`'s own text arm, for the handful of
 /// items whose column and notification are not a plain formatted number: `35%`/`35% ltch` for
 /// probability, `3:4`/`OFF`/`CUSTOM` for iterance, `OFF`/`FILL` (struck through for `NOT_FILL`) for
-/// fill. `MenuView::render_horizontal`'s column and `MenuScene::notify_column`'s banner both call
+/// fill. `present_columns`' column and `MenuScene::notify_column`'s banner both call
 /// this in place of `format_int`/`format_decimal` when it is set.
 ///
 /// @param ctx   What is being edited.
@@ -289,10 +290,10 @@ using ColumnArtFn = std::optional<deluge::ui::widgets::oled::ArtColumn> (*)(cons
 ///        overrides that read `paging.visiblePageNumber`. A fallback answer keeps the static title.
 using PageTitleFn = ValueText (*)(const MenuContext& ctx, uint8_t page, std::span<char> out);
 
-/// @brief A horizontal page drawn whole, in place of its columns -- legacy's `renderMenuItems` overrides. @p frame is
-///        the menu's frame (the visible panel, frame-local coordinates); @p focused is the focused column's index among
+/// @brief A horizontal page drawn whole, in place of its columns -- legacy's `renderMenuItems` overrides -- as the
+///        values its graph shows, for `views::oled::menu_page` to draw. @p focused is the focused column's index among
 ///        the page's own.
-using PageDrawFn = void (*)(deluge::ui::widgets::oled::OledFrame& frame, const MenuContext& ctx, int32_t focused);
+using PagePresentFn = deluge::ui::views::oled::MenuPage (*)(const MenuContext& ctx, int32_t focused);
 
 /// @brief Legacy's drawing for one value that is neither a meter, a word nor an icon -- `Binding::column_draw`.
 /// @param ctx   What is being edited.
@@ -322,10 +323,11 @@ using TurnFn = std::optional<int32_t> (*)(const MenuContext& ctx, int32_t value,
 ///        against.
 using TickMagnitudeFn = int32_t (*)(const MenuContext& ctx);
 
-/// @brief `Binding::leaf_draw`'s hook: legacy's `drawInteger` override that draws an `Int` item's whole screen below
-///        its title, given the value after this tick's edit and the screen's side-scroll state.
-using LeafDrawFn = void (*)(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, int32_t value,
-                            deluge::ui::widgets::core::ScrollText& scroll);
+/// @brief `Binding::leaf_lines`' hook: legacy's `drawInteger` override that draws an `Int` item's whole screen below
+///        its title, as the lines `widgets::oled::int_lines` draws for the value after this tick's edit.
+/// @param scratch Storage the returned lines may point into; it outlives the draw.
+using LeafLinesFn = deluge::ui::widgets::oled::IntLines (*)(const MenuContext& ctx, int32_t value,
+                                                            std::span<char> scratch);
 
 /// @brief A horizontal column's select-turn step -- legacy's `getNumberEditSize` overrides on a horizontal page.
 struct HorizontalStep {
@@ -509,9 +511,9 @@ struct Binding {
 	///        `ValueStyle::label_in_digits` it is legacy's `drawInteger` override instead: the text takes the digits'
 	///        place, in their face and band, and a continuous value keeps its bar. Null for every ordinary node.
 	ValueTextFn leaf_text = nullptr;
-	/// @brief Legacy's `drawInteger` override that draws the item's own screen (`LeafDrawFn`). Null for every ordinary
-	///        node.
-	LeafDrawFn leaf_draw = nullptr;
+	/// @brief Legacy's `drawInteger` override that draws the item's own screen (`LeafLinesFn`). Null for every
+	///        ordinary node.
+	LeafLinesFn leaf_lines = nullptr;
 	/// @brief Legacy's `drawPixelsForOled` override on a `Decimal` that names some of its values (`cv::Volts`' Hz/V at
 	///        0, `osc::RetriggerPhase`'s OFF below 0): while this answers (`ValueTextUse::Column`), the full screen
 	///        draws the word with no cursor and the horizontal encoder moves nothing. Null for every ordinary node.
@@ -594,11 +596,15 @@ struct ItemBlink {
 ///        handful of others.
 struct CustomItem {
 	virtual ~CustomItem() = default;
-	virtual void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, MenuState&) const = 0;
+	/// @brief Draw the item and claim the UI-state input it owns, returning what it observed for
+	///        `MenuScene::after_render`. An item whose body still writes `state.tick.render_resp` itself returns
+	///        that field, so the scene's store of the returned value changes nothing for it.
+	virtual deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&,
+	                                                 MenuState&) const = 0;
 	virtual deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&,
 	                                         const MenuContext&, MenuState&) const = 0;
-	/// @brief The widget-owned inputs `render` claims while this item is focused, which `MenuScene::owns` answers
-	///        with before the render runs. Must match the claims `render` makes; the shell audits the two.
+	/// @brief The widget-owned inputs `draw` claims while this item is focused, which `MenuScene::owns` answers
+	///        with before the render runs. Must match the claims `draw` makes; the shell audits the two.
 	/// @return None by default: `handle` sees every input.
 	virtual deluge::ui::widgets::core::InputClaims owned_input(const MenuContext&, const MenuState&) const {
 		return {};
@@ -651,8 +657,8 @@ struct CustomItem {
 	///        (`origin/main:src/deluge/gui/menu_item/menu_item.h`), which every stateful bespoke item overrides to
 	///        (re-)initialise itself before its first render of a visit.
 	///
-	/// Do-nothing default: most items have no state to initialise (`render`'s own arguments are enough). Fires once per
-	/// focus transition, not once per render -- `render_oled`'s `Kind::Custom` arm calls only `render`, every tick;
+	/// Do-nothing default: most items have no state to initialise (`draw`'s own arguments are enough). Fires once per
+	/// focus transition, not once per render -- `render_oled`'s `Kind::Custom` arm calls only `draw`, every tick;
 	/// this is the one hook a `CustomItem` gets for "I just became the screen", the same distinction `beginSession`
 	/// draws from `drawPixelsForOled` in legacy. Examples: `battery::Level::beginSession` resets its charging-heuristic
 	/// baseline (`Level::beginSession` in `origin/main:src/deluge/gui/menu_item/battery/level.h`, and see
@@ -702,7 +708,7 @@ struct CustomItem {
 	///
 	/// The mirror of `on_focus`: `ValueSession::commit`'s `Kind::Custom` arm calls it, which is
 	/// reached from `after_render` when the item set `MenuTick::value_changed` during its render.
-	/// That indirection is the point -- a `CustomItem::render` may not write the model
+	/// That indirection is the point -- a `CustomItem::draw` may not write the model
 	/// (`menu_scene.h`: "never mutates the model from `render_oled`"), so an item that edits a value
 	/// records the change and this hook performs it, exactly where every other kind's write happens.
 	///
@@ -1151,9 +1157,10 @@ struct Node {
 	uint8_t title_arg = 0;
 	/// @brief The page's title by visible page (`PageTitleFn`'s own doc). Null: the static title on every page.
 	PageTitleFn page_title = nullptr;
-	/// @brief The page drawn whole in place of its columns (`PageDrawFn`'s own doc). Null: the columns draw.
-	PageDrawFn page_draw = nullptr;
-	/// @brief How many of the page's first columns `page_draw` draws in place of: with the focus past them the columns
+	/// @brief The page drawn whole in place of its columns (`PagePresentFn`'s own doc). Null: the columns draw.
+	PagePresentFn page_present = nullptr;
+	/// @brief How many of the page's first columns `page_present`'s drawing stands in place of: with the focus past
+	/// them the columns
 	///        draw, as `EnvelopeMenu`'s settings page does after its graph.
 	uint8_t page_draw_columns = 255;
 };
@@ -1313,9 +1320,9 @@ constexpr Node with_learn(Node n, LearnFn learn, UnlearnFn unlearn = nullptr) {
 	return n;
 }
 
-/// @brief `n` drawn whole by @p fn in place of its columns (`Node::page_draw`).
-constexpr Node with_page_draw(Node n, PageDrawFn fn, uint8_t columns = 255) {
-	n.page_draw = fn;
+/// @brief `n` drawn whole, as @p fn presents it, in place of its columns (`Node::page_present`).
+constexpr Node with_page_present(Node n, PagePresentFn fn, uint8_t columns = 255) {
+	n.page_present = fn;
 	n.page_draw_columns = columns;
 	return n;
 }
@@ -1410,9 +1417,9 @@ constexpr Node with_after_write(Node n, SetFn apply) {
 	return n;
 }
 
-/// @brief `n` drawing its full-screen value with @p draw (`Binding::leaf_draw`).
-constexpr Node with_leaf_draw(Node n, LeafDrawFn draw) {
-	n.bind.leaf_draw = draw;
+/// @brief `n` drawing its full-screen value as @p lines (`Binding::leaf_lines`).
+constexpr Node with_leaf_lines(Node n, LeafLinesFn lines) {
+	n.bind.leaf_lines = lines;
 	return n;
 }
 

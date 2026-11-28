@@ -85,11 +85,9 @@ void MenuPads::render_grid(MenuCore core, deluge::ui::widgets::grid::GridFrame& 
 	}
 	// Legacy steps its counter on a timer and flashes once per step; a frame lands anywhere inside
 	// a step, so the step is derived from the clock and flashed the first time a frame sees it.
-	const uint32_t step = blink_step(st.blink_anchor_ms, now);
-	if (step != st.blink_fired_step) {
-		fire_blink_step(f, plan, step);
-		st.blink_fired_step = step;
-	}
+	const deluge::ui::views::grid::BlinkPads pads = present_blinks(st, now);
+	deluge::ui::views::grid::blink(f, pads);
+	st.blink_fired_step = pads.step;
 	// `next_timer()` answers one fixed interval for the whole scene, but the steps are unequal
 	// (20 ms, then 180 ms), so this arms the grid's gate for the next step's edge itself -- the
 	// grid's alone, since a blink changes no OLED pixel.

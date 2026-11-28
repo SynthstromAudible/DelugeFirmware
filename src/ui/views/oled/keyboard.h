@@ -37,7 +37,7 @@ struct VelocityDrums {
 	int32_t velocity;      ///< 0..127, clamped.
 };
 
-/// @brief The title, the velocity's digits big (through `int_value`), and the velocity as a `progress` bar along the
+/// @brief The title, the velocity's digits big (through `show_int`), and the velocity as a `progress` bar along the
 ///        last 8 rows, inset 12 px each side. Reads no input.
 void velocity_drums(widgets::oled::OledFrame& f, const VelocityDrums& d);
 

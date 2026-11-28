@@ -1,6 +1,6 @@
 # Level-2 acceptance: a `Kind::SyncLevel` leaf (nodes::delay_sync), opened directly.
 #
-# `Kind::SyncLevel` draws through `MenuView::render_leaf_sync_level`. This is the only script that
+# `Kind::SyncLevel` draws through `views::oled::menu_sync_level`. This is the only script that
 # renders one.
 #
 # The kind's whole point is that it is an `Enumeration`, not an `Integer` (`SyncLevel` in
@@ -21,7 +21,7 @@
 300   encoder GoldUpper -4
 # The gold step comes LAST and turns DOWNWARDS, and it deliberately has no snapshot.
 #
-# No snapshot because `render_leaf_sync_level` never calls `f.edit()`, so the frame would be
+# No snapshot because `views::oled::menu_sync_level` never calls `f.edit()`, so the frame would be
 # byte-identical to `after_clamp` -- a golden that records nothing. Last and downwards because that
 # is what makes the missing snapshot honest: the spec's closing assertion is `read(...) ==
 # range.max`, and a gold knob that was live here would have dragged the value 8 steps DOWN off the

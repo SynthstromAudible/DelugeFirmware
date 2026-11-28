@@ -34,7 +34,10 @@ namespace {
 /// @brief A `CustomItem` that renders nothing -- the spec only ever counts these, never draws one.
 class NullItem final : public CustomItem {
 public:
-	void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, MenuState&) const override {}
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&,
+	                                         MenuState&) const override {
+		return {};
+	}
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&,
 	                                 const MenuContext&, MenuState&) const override {
 		return {};

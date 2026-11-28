@@ -26,6 +26,7 @@ add_library(deluge_ui_widgets_oled STATIC
   oled/list.cpp
   oled/text_edit.cpp
   oled/values.cpp
+  oled/value_steps.cpp
   oled/meters.cpp
   oled/threshold_meter.cpp
   oled/column_drawings.cpp

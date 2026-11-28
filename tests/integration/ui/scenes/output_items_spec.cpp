@@ -528,7 +528,7 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 
 	it("names its two states with the words a toggle's own page lists, its row being a checkbox", _ {
 		// The page draws no words (its row is a checkbox, `row_icon` above), so the menu dump and the website's
-		// reference spell it as every toggle: the table `MenuView::render_leaf_toggle` draws, Disabled then Enabled.
+		// reference spell it as every toggle: the table `present_toggle` draws, Disabled then Enabled.
 		expect(nodes::midi_device_linked.bind.names.data()).to_equal(std::data(nodes::kToggleWords));
 		expect(nodes::midi_device_linked.bind.names.size()).to_equal(std::size(nodes::kToggleWords));
 		expect(std::string{deluge::ui::scenes::text_lookup(nodes::midi_device_linked.bind.names[0])})

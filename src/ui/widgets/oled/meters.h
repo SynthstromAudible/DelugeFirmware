@@ -23,7 +23,7 @@ namespace deluge::ui::widgets::oled {
 /// `sidechain_ducking`'s value and maximum -- take that integer.
 ///
 /// @note `Number::drawHorizontalBar` is not here: it is the full-screen number's bar, laid out against the panel
-///       rather than a slot, and `int_value` draws it (`ValueStyle::continuous`).
+///       rather than a slot, and `show_int` draws it (`ValueStyle::continuous`).
 
 /// @brief Which side `filter_curve` draws: `Number::drawHpf` or `Number::drawLpf`.
 enum class FilterKind : uint8_t { Lpf, Hpf };
@@ -35,7 +35,7 @@ enum class StageKind : uint8_t { Attack, Release };
 /// (`origin/main:src/deluge/gui/menu_item/number.h`).
 ///
 /// @note `None`, `Enum` and `Toggle` all land on `meter`'s `default:` arm (the raw number).
-///       `Enum`/`Toggle` slots are actually drawn by `columns` via `enum_value` / `toggle`, not by
+///       `Enum`/`Toggle` slots are actually drawn by `columns` via `show_enum` / `toggle`, not by
 ///       `meter` -- they are listed here so a slot's style can be named in one enum, but their
 ///       real slot renderings take a string, which this signature does not carry.
 enum class Hint : uint8_t {

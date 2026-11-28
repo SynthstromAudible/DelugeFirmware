@@ -70,7 +70,7 @@ against drift, not a proof.
 | `scroll_text` | `scroll_text.h` |
 | `TextEditState`, `text_edit` | `text_edit.h` |
 | `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.h` |
-| `Range`, `ValueStyle`, `int_value`, `decimal_value`, `enum_value`, `toggle` | `oled/values.h` |
+| `Range`, `ValueStyle`, `show_int`, `show_decimal`, `show_enum`, `toggle` | `oled/values.h` |
 | `FilterKind`, `StageKind`, `Hint`, `percent`, `knob_arc`, `unipolar_bar`, `pan`, `slider`, `length_slider`, `filter_curve`, `envelope_stage`, `sidechain_ducking`, `meter` | `meters.h` |
 | `Column`, `Paging`, `paging_of`, `column_under_button`, `page_switch`, `columns`, `title_paged`, `MeterColumn`/`meter_column`, `TextColumn`/`text_column`, `submenu_column`, `ToggleColumn`/`toggle_column` | `oled/columns.h` |
 | `DrawColumn`, `FilterGraph`, `draw_column`, `filter_graph`, `envelope_graph`, `eq_graph` | `column_drawings.h` |
@@ -177,7 +177,7 @@ The authoritative text is on `FrameContext` in `core/frame_context.h`; these are
    A claim means *"this control owns that input this tick"*, so a focused `list` claims the turn on
    every frame, whether or not a detent arrived and whether or not it has rows. `claim_turn()`,
    `claim_edit(i)`, `claim_horizontal()`, `claim_vertical()`, `claim_select()` and `claim_back()`
-   are for owning an input without reading it (`list` and `enum_value` claim before their
+   are for owning an input without reading it (`list` and `show_enum` claim before their
    empty-model early-outs). Claiming is idempotent per frame: reading `turn()` three times,
    or reading it and then calling `claim_turn()`, claims once.
 
@@ -191,7 +191,7 @@ The authoritative text is on `FrameContext` in `core/frame_context.h`; these are
    are one control, though each has its own claim flag. `region(rect, m, body)` gives the child
    `mask & m`, so focus only narrows. A masked-off input reads 0/false and its `claim_*()` is a
    no-op, so a widget drawn without it paints identically but cannot act. `region(rect, false)` is
-   how a composite draws a sub-widget for its looks (`enum_value` and `toggle` draw a `list` for
+   how a composite draws a sub-widget for its looks (`show_enum` and `toggle` draw a `list` for
    its window and highlight). A partial mask is how a container keeps one input and hands on the
    rest: `columns` grants the focused column `InputMask{.turn = false}` and the others `none()`,
    because the scene calling `columns` reads and claims the turn itself to edit the focused value,
@@ -248,7 +248,7 @@ CI.
 | # | quirk | where | pinned by | fix |
 |---|---|---|---|---|
 | 1 | Popups centre on the full 48-row panel, bezel-hidden rows included, so they sit visibly above the true visible centre (and would centre correctly, so inconsistently, on a 64-row panel) | `popup_rect_for` (`panel_of`) in `oled/popup.cpp` | `popup_spec.cpp` "centres the popup box on the panel, at both geometries"; `popup_*_48.pbm` | a `Style` flag (default on for parity) choosing `f.bounds()` instead |
-| 2 | `decimal_value`'s default layout draws at canvas-absolute rows, ignoring `rect.y`/`rect.h`, so it cannot be placed in its frame and sits differently from `int_value` on a 64-row panel | `decimal_value` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `int_value` does |
+| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect.y`/`rect.h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
 | 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.h`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
 | 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour`'s numbering | `GreyoutMask` in `grid/effects.h` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
 | 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.h` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |

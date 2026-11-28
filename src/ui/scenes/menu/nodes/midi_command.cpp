@@ -98,7 +98,8 @@ int32_t command_row0_y(const deluge::ui::widgets::oled::OledFrame& f) {
 
 } // namespace
 
-void MidiCommandItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response MidiCommandItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	// A context with no MIDI devices port has no binding to show: the command reads as unassigned.
@@ -191,6 +192,7 @@ void MidiCommandItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result MidiCommandItem::handle(const deluge::ui::shell::UiEvent& event,

@@ -148,9 +148,9 @@ inline constexpr Node eq_treble_freq =
 /// `EqMenu::ensureCorrectItemsOrderAndGetValues` (`origin/main:src/deluge/gui/menu_item/eq/eq_menu.h`) orders the four
 /// as the graph's handles run, left to right: bass, bass frequency, treble frequency, treble.
 inline constexpr const Node* kEqChildren[] = {&eq_bass, &eq_bass_freq, &eq_treble_freq, &eq_treble};
-void eq_page_draw(deluge::ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, int32_t focused);
+deluge::ui::views::oled::MenuPage eq_page(const MenuContext& ctx, int32_t focused);
 inline constexpr Node eq =
-    with_page_draw(submenu(sid(deluge::l10n::String::STRING_FOR_EQ), kEqChildren, Layout::Horizontal), eq_page_draw);
+    with_page_present(submenu(sid(deluge::l10n::String::STRING_FOR_EQ), kEqChildren, Layout::Horizontal), eq_page);
 
 // --- Delay -------------------------------------------------------------------------------------
 

@@ -143,7 +143,7 @@ describe envelope_menu("an envelope's page", ${
 	});
 
 	it("draws the graph over the segments' page alone", _ {
-		expect(nodes::env1.page_draw).not_().to_be_null();
+		expect(nodes::env1.page_present).not_().to_be_null();
 		expect(static_cast<int>(nodes::env1.page_draw_columns)).to_equal(4);
 	});
 });

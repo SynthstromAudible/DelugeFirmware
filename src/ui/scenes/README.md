@@ -64,6 +64,9 @@ scene          state, input, ports, clocks, repaint gates
   panel or from drawn pixels is `render_*`'s.
 * **Views** are `views/oled/<scene>.{h,cpp}` and `views/grid/<screen>.{h,cpp}` (the libraries' READMEs hold their
   rules). A view's struct holds values and `std::string_view`s only.
+* **Input** is split by what it changes (the views' READMEs hold the rule): a view claims UI-state input (a cursor,
+  a focused column, a select press, held select, pads) and returns it as a `Response` the scene interprets; `render_*`
+  reads and applies a turn that edits a model value before the present call, in the same frame.
 * **Text storage:** the words a struct points to are literals, live in a buffer the scene owns (a member or a local
   of `render_*`) that outlives the view call, or point into a port's storage that nothing changes before the view
   returns. No heap.
@@ -86,6 +89,14 @@ the waveform's retry stay in the scene), and the slicer (`present_count`, `prese
 `present_playhead`, over `views::oled::slicer_count`, `views::grid::waveform`, `views::grid::slice_marks` and
 `views::grid::playhead`; the count is formatted into the scene's `SlicerCountText`, and the play position, the
 waveform's retry and its gate stay in the scene).
+
+The menu is on views too, through free present functions over its context and state (`menu/surface_present.cpp`):
+`present_list`, `present_int`, `present_decimal`, `present_enum`, `present_toggle`, `present_range`,
+`present_sync_level` and `present_columns` (whose whole-page members present through `Node::page_present`), over the
+`views::oled::menu_*` views; `present_overlay` over `views::grid::pads` and `present_blinks` over `views::grid::blink`.
+Its value turns follow the input rule: `MenuScene::draw_screen` reads and applies a leaf's turn (`apply_value_turn`, over
+`ui/widgets/oled/value_steps.h`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
+the views claim the cursor and the press. The 28 `CustomItem`s still draw themselves through `CustomItem::draw`.
 
 ## Layer rules
 
@@ -179,12 +190,12 @@ rest to units it owns by value. A unit is given the context and state per call (
 | presentation | `menu/present.{h,cpp}` | node text, horizontal columns, notifications, row icons |
 | chains | `chains.{h,cpp}` | the horizontal-menu chains and where a named node lands |
 | `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
-| `MenuView` | `menu/view.{h,cpp}` | the OLED render, and `owned_input`, the claims it makes |
+| surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
 | `MenuLearn` | `learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
 | `VoiceUsageClock` | `voice_usage.{h,cpp}` | the voice usage page's counters and sampling |
 | page buttons | `page_buttons.{h,cpp}` | SYNTH/KIT/MIDI/CV/CROSS_SCREEN/SCALE on a horizontal page |
-| `MenuPads` | `pads.{h,cpp}` | the shortcut blinks, the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |
+| `MenuPads` | `pads.{h,cpp}` | the shortcut blinks' timing (drawn through `views::grid::blink`), the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |
 | shortcut blinks | `menu/shortcut_blink.{h,cpp}` | `SoundEditor::updatePadLightsFor`'s plan (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the param pad, the patched-param fallback, the sources |
 | SHIFT overlay | `shortcut_overlay.{h,cpp}` | the shortcut colour map and the patching-source column while SHIFT is held |
 
@@ -955,7 +966,7 @@ What a user can see differ from `main` today, beyond the features below that the
 
 | divergence | where it is recorded |
 |---|---|
-| Encoder acceleration is legacy's `EncoderAcceleration`, on a whole-millisecond clock where legacy's is finer, which caps the acceleration term. | `InputLowering::calc_next_knob_speed`, `MenuView`'s horizontal turn |
+| Encoder acceleration is legacy's `EncoderAcceleration`, on a whole-millisecond clock where legacy's is finer, which caps the acceleration term. | `InputLowering::calc_next_knob_speed`, `MenuScene::apply_column_turn` |
 | For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `ShellHostUI::timerCallback`; `tests/ui-scripts/parity/DIFFERENCES.md` D99 |
 | `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `gui/ui/menu_entry.cpp`; `tests/ui-scripts/parity/DIFFERENCES.md` D99 |
 | The shell sends an LED only when its own record says it changed, and legacy writes LEDs behind that record, so an Off the shell never saw can go unsent; no case against `main` is known. | `src/ui/shell/leds.cpp`'s `led_send_needed` |

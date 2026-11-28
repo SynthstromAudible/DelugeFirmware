@@ -5,6 +5,7 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>
@@ -45,31 +46,13 @@ void continuous_bar(OledFrame& f, int32_t value, Range range) {
 	panel.rect_rounded(Rect{left_most, kBarTop, right_most - left_most, kBarHeight + 1});
 }
 
-/// `style.label`'s answer for @p value, or empty when it has none.
-std::string_view label_of(const ValueStyle& style, int32_t value, std::span<char> out) {
-	return style.label != nullptr ? style.label(value, style.hook_ctx, out) : std::string_view{};
-}
-
-/// `value + delta`, clamped into \p range. Widened to 64 bits first because the sum can overflow
-/// int32 near the type's ends, and the clamp that follows would then read a wrapped value.
-int32_t add_clamped(int32_t value, int64_t delta, Range range) {
-	const int64_t next = static_cast<int64_t>(value) + delta;
-	return static_cast<int32_t>(std::clamp<int64_t>(next, range.min, range.max));
-}
-
-/// A `step` of 0 would freeze the coarse knob, so it is read as the default (1) rather than
-/// honoured.
-int32_t coarse_step(Range range) {
-	return range.step != 0 ? range.step : 1;
-}
-
 /// Render \p body over the whole of \p f, *unfocused*.
 ///
-/// The composite widgets below (`enum_value`, `toggle`) own the select encoder themselves and
-/// draw a `list` only for its window and highlight. An unfocused frame is the contract's way to
-/// say exactly that (ui/widgets/core/frame_context.h rule 3): the list paints pixel for pixel as it would
-/// have -- the clock is not masked, so its label still scrolls -- but reads no turn and no press,
-/// and claims nothing, because the outer widget has already claimed both.
+/// The composite widgets below (`show_enum`, `show_toggle`) read no turn (the scene applied it) and own the
+/// select press themselves, and draw a `list` only for its window and highlight. An unfocused frame is the contract's
+/// way to say exactly that (ui/widgets/core/frame_context.h rule 3): the list paints pixel for pixel as it would have
+/// -- the clock is not masked, so its label still scrolls -- but reads no turn and no press, and claims nothing,
+/// because the outer widget owns the press and the turn is the scene's.
 ///
 /// `f.bounds()` is the whole frame and `clip` is already inside it, so the child comes out with
 /// the same origin, size and clip as \p f -- this is `region()` used for its focus argument
@@ -79,42 +62,24 @@ void render_unfocused(OledFrame& f, F&& body) {
 	f.region(f.bounds(), /*focused*/ false, std::forward<F>(body));
 }
 
-/// `10^exponent`, saturated at INT32_MAX.
-int32_t pow10(int32_t exponent) {
-	int64_t v = 1;
-	for (int32_t i = 0; i < exponent && v <= INT32_MAX; i++) {
-		v *= 10;
+/// `MidiFollowChannel`'s three Apple rows, laid out as `MidiCommandItem` lays the same rows: legacy's canvas rows 20 /
+/// 29 / 38 at the Apple face's height 7 (`ui/widgets/core/metrics.h`).
+void int_lines_impl(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
+	const bool tall = f.style.menu_base_y == core::kMenuBaseY64;
+	const int32_t row0_y = (tall ? core::kMidiCommandRowY64 : core::kMidiCommandRowY48) + core::kApple7Height7YAdjust;
+	const int32_t row_h = f.style.row_height;
+	const auto row = [&](int32_t i, int32_t x) { return Rect{x, row0_y + i * row_h, f.bounds().w - x, row_h}; };
+	const TextStyle ts{.font = f.style.row_font};
+	text(f, row(0, 0), lines.rows[0], ts);
+	scroll_text(f, row(1, 0), lines.rows[1], f.style.row_font, scroll);
+	if (!lines.number.empty()) {
+		text(f, row(2, spacing_x_for(f.style.row_font) * 8), lines.number, ts);
 	}
-	return static_cast<int32_t>(std::min<int64_t>(v, INT32_MAX));
+	text(f, row(2, 0), lines.rows[2], ts);
 }
 
-} // namespace
-
-core::Response int_value(OledFrame& f, Rect rect, int32_t& value, Range range, ValueStyle style, bool focused) {
-	core::Response resp{};
-	resp.focused = focused;
-
-	if (focused) {
-		// Ports legacy `Integer::selectEncoderAction`: add, then clamp to [min, max].
-		f.claim_turn();
-		const int64_t delta = select_delta(f) * coarse_step(range);
-		if (delta != 0) {
-			const std::optional<int32_t> turned =
-			    style.turn != nullptr ? style.turn(value, static_cast<int32_t>(select_delta(f)), style.hook_ctx)
-			                          : std::nullopt;
-			const int32_t next = turned ? std::clamp(*turned, range.min, range.max) : add_clamped(value, delta, range);
-			if (next != value) {
-				value = next;
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
-		}
-	}
-
-	if (style.draw != nullptr) {
-		style.draw(f, rect, value, style.hook_ctx);
-		return resp;
-	}
+/// `show_int`'s drawing, for a value and its finished look: the digits, a label, OFF, or the item's own lines.
+void draw_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook& look) {
 
 	// Ports legacy `Integer::drawPixelsForOled`'s centred digit layout. The frame's origin absorbs the topmost-pixel
 	// term, so kValueY is measured from the rect's top; with rect == f.bounds() that matches the legacy panel-relative
@@ -122,41 +87,39 @@ core::Response int_value(OledFrame& f, Rect rect, int32_t& value, Range range, V
 	// draws its digits in the Big face on the 48-row panel and the huge one on the 64-row (cleanly: main's height there
 	// has no font, DIFFERENCES.md D46), then inverts the bar over what is drawn.
 	const bool tall = f.canvas.geometry().height == 64;
-	const gfx::oled::FontId font = !style.continuous ? f.style.value_font
-	                               : tall            ? gfx::oled::FontId::MetricBold20
-	                                                 : gfx::oled::FontId::MetricBold13;
+	const gfx::oled::FontId font = !look.continuous ? f.style.value_font
+	                               : tall           ? gfx::oled::FontId::MetricBold20
+	                                                : gfx::oled::FontId::MetricBold13;
 	const int32_t value_y =
-	    !style.continuous ? core::kValueY : (tall ? core::kContinuousValueY64 : core::kContinuousValueY);
+	    !look.continuous ? core::kValueY : (tall ? core::kContinuousValueY64 : core::kContinuousValueY);
 	const Rect band{rect.x, rect.y + value_y, rect.w, text_height_for(font)};
 	f.clear(band);
-	if (style.continuous) {
+	if (look.continuous) {
 		OledFrame panel = panel_frame(f);
 		panel.clear(Rect{0, kBarTop, panel.canvas.geometry().width, kBarHeight + 1});
 	}
-	std::array<char, 24> label_buf{};
-	const std::string_view label =
-	    style.label != nullptr ? style.label(value, style.hook_ctx, label_buf) : std::string_view{};
-	if (!label.empty() && !style.label_in_digits) {
+	const std::string_view label = look.label;
+	if (!label.empty() && !look.label_in_digits) {
 		// `drawPixelsForOled` overridden: the text alone, in the huge face.
 		const Rect huge{rect.x, rect.y + core::kValueY, rect.w, text_height_for(f.style.value_font)};
 		f.clear(huge);
 		text(f, huge, label, TextStyle{.font = f.style.value_font, .align = Align::Centre});
-		return resp;
+		return;
 	}
 	if (!label.empty()) {
 		// `drawInteger` overridden: the text in the digits' place, and a continuous value's bar as ever.
 		text(f, band, label, TextStyle{.font = font, .align = Align::Centre});
-		if (style.continuous) {
+		if (look.continuous) {
 			continuous_bar(f, value, range);
 		}
-		return resp;
+		return;
 	}
 
-	if (style.off_at_zero && value == 0) {
+	if (look.off_at_zero && value == 0) {
 		// Ports legacy `IntegerWithOff::drawPixelsForOled`: "OFF" in place of the digits, without
 		// the unit.
 		text(f, band, "OFF", TextStyle{.font = font, .align = Align::Centre});
-		return resp;
+		return;
 	}
 
 	// Buffer is wide enough for the digits and the unit together; legacy's fixed-size buffer held
@@ -164,71 +127,30 @@ core::Response int_value(OledFrame& f, Rect rect, int32_t& value, Range range, V
 	std::array<char, 12 + 4> buf{};
 	const std::string_view digits = int_to_string(value, 1, std::span{buf}); // intToString(..., 1)
 	size_t length = digits.size();
-	for (size_t i = 0; i < style.unit.size() && i < 4 && length < buf.size(); i++) {
-		buf[length++] = style.unit[i];
+	for (size_t i = 0; i < look.unit.size() && i < 4 && length < buf.size(); i++) {
+		buf[length++] = look.unit[i];
 	}
 	text(f, band, std::string_view{buf.data(), length}, TextStyle{.font = font, .align = Align::Centre});
-	if (style.continuous) {
+	if (look.continuous) {
 		continuous_bar(f, value, range);
 	}
-	return resp;
 }
 
-core::Response decimal_value(OledFrame& f, Rect rect, int32_t& value, Range range, uint8_t places, int8_t& edit_pos,
-                             core::Blink& blink, bool focused, ValueStyle style) {
-	core::Response resp{};
-	resp.focused = focused;
+/// `show_decimal`'s drawing, for a value after this tick's edit: the digits and the blinking cursor under
+/// @p edit_pos, or @p word in their place with no cursor. @p cursor_moved restarts the blink lit, @p changed dark.
+void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t edit_pos, core::Blink& blink,
+                  bool cursor_moved, bool changed, std::string_view word) {
 	const uint32_t now = f.now_ms();
 	const int32_t num_decimal_places = places;
-	edit_pos = static_cast<int8_t>(std::max<int32_t>(0, edit_pos));
-
-	bool horizontal_ticked = false;
-	if (focused) {
-		// Ports legacy `Decimal::horizontalEncoderAction`: one place per tick, right when
-		// positive, left when the next place up is still inside the range.
-		f.claim_horizontal();
-		f.claim_turn();
-		const int8_t horizontal = f.horizontal();
-		// `cv::Volts` and `RetriggerPhase::horizontalEncoderAction`: a value the item names has no cursor to move,
-		// judged on the value before this tick's select edit.
-		std::array<char, 24> named_buf{};
-		const bool named = !label_of(style, value, named_buf).empty();
-		// A tick still restarts the blink lit even when blocked by either bound below (matches
-		// the legacy ordering, where the moving-cursor flag is set unconditionally after the
-		// position update).
-		horizontal_ticked = horizontal != 0 && !named;
-		if (!named && horizontal > 0 && edit_pos > 0) {
-			edit_pos--;
-		}
-		else if (!named && horizontal < 0 && static_cast<int64_t>(pow10(edit_pos)) * 10 <= range.max) {
-			edit_pos++;
-		}
-
-		// Ports legacy `Decimal::selectEncoderAction`: the value moves by 10^edit_pos per detent, then clamps.
-		// `RetriggerPhase`'s override first puts a value below zero at minus one step.
-		const int64_t step = pow10(edit_pos);
-		const int64_t delta = select_delta(f) * step;
-		if (delta != 0) {
-			const int32_t from =
-			    style.restart_from_negative && delta > 0 && value < 0 ? static_cast<int32_t>(-step) : value;
-			const int32_t next = add_clamped(from, delta, range);
-			if (next != value) {
-				value = next;
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
-		}
-	}
-
+	const bool horizontal_ticked = cursor_moved;
 	// `cv::Volts` and `RetriggerPhase::drawPixelsForOled`: the word, centred in the huge face on the digits' row
 	// (canvas-absolute 20), and no cursor -- neither calls `setupBlink`.
-	std::array<char, 24> word_buf{};
-	if (const std::string_view word = label_of(style, value, word_buf); !word.empty()) {
+	if (!word.empty()) {
 		const Rect band{rect.x, 20 - f.origin.y, rect.w, text_height_for(f.style.big_font)};
 		f.clear(band);
 		f.clear(Rect{rect.x, 41 - f.origin.y, rect.w, 2});
 		text(f, band, word, TextStyle{.font = f.style.big_font, .align = Align::Centre});
-		return resp;
+		return;
 	}
 
 	// A value change restarts the blink phase dark; a horizontal tick restarts it lit immediately.
@@ -239,7 +161,7 @@ core::Response decimal_value(OledFrame& f, Rect rect, int32_t& value, Range rang
 	if (horizontal_ticked) {
 		blink.restart_lit(now);
 	}
-	else if (resp.changed) {
+	else if (changed) {
 		blink.restart_dark(now);
 	}
 	f.gate().request_repaint_after(blink_next_flip_in(blink, now), now);
@@ -261,7 +183,7 @@ core::Response decimal_value(OledFrame& f, Rect rect, int32_t& value, Range rang
 	}
 
 	// `Style::big_font` is the huge digit face this widget draws in -- the profile's answer to
-	// "which face are the big numbers", distinct from `value_font` which `int_value` uses. The
+	// "which face are the big numbers", distinct from `value_font` which `show_int` uses. The
 	// static_asserts below enforce that both shipped profiles set the same metrics this layout
 	// assumes.
 	const gfx::oled::FontId big = f.style.big_font;
@@ -302,38 +224,20 @@ core::Response decimal_value(OledFrame& f, Rect rect, int32_t& value, Range rang
 	if (blink_lit(blink, now)) {
 		f.invert(Rect{our_digit_start_x + 1, cursor_y, digit_width - 2, 2});
 	}
-	return resp;
 }
 
-core::Response enum_value(OledFrame& f, Rect rect, int32_t& index, std::span<const std::string_view> names,
-                          core::ListState& state, core::ScrollText& scroll_label, bool wrap) {
-	core::Response resp{};
+/// `show_enum`'s drawing: the window of @p names around @p index, highlighted, through an unfocused `list`; publishes
+/// the window into @p state. An empty list draws nothing and zeroes @p state.
+void draw_enum(OledFrame& f, Rect rect, int32_t index, std::span<const std::string_view> names, core::ListState& state,
+               core::ScrollText& scroll_label) {
 	const int32_t n = static_cast<int32_t>(names.size());
-	// Claimed before the empty case returns: ownership is a property of the control being on
-	// screen, not of the model behind it (ui/widgets/core/frame_context.h rule 2), which is also where
-	// `list` and `columns` claim.
-	f.claim_turn();
-	f.claim_select();
 	if (n <= 0) {
 		state.cursor = 0;
 		state.scroll = 0;
 		state.rows_last = 0;
-		return resp;
+		return;
 	}
-
-	// Ports legacy `Enumeration::selectEncoderAction`.
-	int32_t next = std::clamp<int32_t>(index, 0, n - 1);
-	if (f.turn() != 0) {
-		// `SoundEditor::selectEncoderAction` hands a non-submenu item five detents a click while SHIFT is held.
-		next += static_cast<int32_t>(select_delta(f));
-		next = wrap ? ((next % n) + n) % n : std::clamp<int32_t>(next, 0, n - 1);
-	}
-	resp.changed = next != index;
-	index = next;
-	if (resp.changed) {
-		f.gate().request_repaint();
-	}
-
+	index = std::clamp<int32_t>(index, 0, n - 1);
 	const int32_t visible = std::min<int32_t>(list_visible_rows(f, rect), kMaxWindowRows);
 	const int32_t start = list_window_start(index, n, visible);
 	const int32_t count = std::min<int32_t>(visible, n - start);
@@ -350,121 +254,25 @@ core::Response enum_value(OledFrame& f, Rect rect, int32_t& index, std::span<con
 	render_unfocused(f, [&](OledFrame& inner) {
 		list(inner, rect, windowed, std::span{window.data(), static_cast<size_t>(count)}, scroll_label);
 	});
-	// The press is this widget's, not the inner list's: every row it built is selectable (the
-	// `selectable` default), so `list`'s own `entered` was always exactly this -- and the inner
-	// frame is unfocused, so it no longer reports one at all.
-	resp.entered = f.select_pressed();
 
 	state.cursor = static_cast<int16_t>(index);
 	state.scroll = static_cast<int16_t>(start);
 	state.rows_last = static_cast<int16_t>(n);
-	return resp;
 }
 
-core::Response toggle(OledFrame& f, Rect rect, bool& value, std::string_view off_label, std::string_view on_label,
-                      core::ScrollText& scroll_label) {
-	core::Response resp{};
-
-	f.claim_turn();
-	f.claim_select();
-	bool next = value;
-	if (f.turn() != 0) {
-		next = f.turn() > 0; // Ports legacy `Toggle::selectEncoderAction`
-	}
-	resp.changed = next != value;
-	value = next;
-	if (resp.changed) {
-		f.gate().request_repaint();
-	}
-
-	// off/on order, the current one highlighted.
+/// `toggle`'s drawing: the off/on rows in that order, the current one highlighted.
+void draw_toggle(OledFrame& f, Rect rect, bool value, std::string_view off_label, std::string_view on_label,
+                 core::ScrollText& scroll_label) {
 	const std::array<ListRow, 2> rows{ListRow{.label = off_label}, ListRow{.label = on_label}};
 	core::ListState windowed{.cursor = static_cast<int16_t>(value ? 1 : 0), .scroll = 0, .rows_last = 2};
 	render_unfocused(f, [&](OledFrame& inner) { list(inner, rect, windowed, std::span{rows}, scroll_label); });
-
-	// This widget only renders while the toggle is the current menu item; a press there exits the
-	// item without touching the value in legacy too. The value-flipping behaviour belongs to a
-	// toggle rendered as a row inside a parent menu, which is a different code path. So the press
-	// is reported and the scene navigates -- as with enum_value.
-	resp.entered = f.select_pressed();
-	return resp;
 }
 
-core::Response range_value(OledFrame& f, Rect rect, int32_t& lower, int32_t& upper, Range range, RangeEdge& edge,
-                           RangeFormatFn format, RangeClamp clamp, bool focused, const void* hook_ctx) {
-	core::Response resp{};
-	resp.focused = focused;
-
-	if (focused) {
-		// `Range::horizontalEncoderAction` (`origin/main:src/deluge/gui/menu_item/range.cpp`), with the goto lattice
-		// flattened: a turn *towards* the end already selected switches editing off, any other turn
-		// selects the end it points at. (Legacy's `mayEditRangeEdge` arms have no override that
-		// reaches this widget -- see values.h.)
-		f.claim_horizontal();
-		const int8_t horizontal = f.horizontal();
-		if (horizontal != 0) {
-			const RangeEdge wanted = horizontal < 0 ? RangeEdge::Left : RangeEdge::Right;
-			const RangeEdge next = edge == wanted ? RangeEdge::Off : wanted;
-			if (next != edge) {
-				edge = next;
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
-		}
-
-		f.claim_turn();
-		const int64_t delta = select_delta(f) * coarse_step(range);
-		if (delta != 0) {
-			const int32_t was_lower = lower;
-			const int32_t was_upper = upper;
-			switch (edge) {
-			case RangeEdge::Left:
-				if (clamp == RangeClamp::Push) {
-					// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).
-					lower = add_clamped(lower, delta, range);
-					if (upper < lower) {
-						upper = lower;
-					}
-				}
-				else {
-					// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`): the
-					// *other end* is the ceiling, so `Range::max` never enters this arm.
-					lower = add_clamped(lower, delta, Range{range.min, upper, range.step});
-				}
-				break;
-			case RangeEdge::Right:
-				if (clamp == RangeClamp::Push) {
-					// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).
-					upper = add_clamped(upper, delta, range);
-					if (upper < lower) {
-						lower = upper;
-					}
-				}
-				else {
-					// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`).
-					upper = add_clamped(upper, delta, Range{lower, range.max, range.step});
-				}
-				break;
-			case RangeEdge::Off:
-				// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`) /
-				// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`), which are the
-				// same statement in both subclasses: with no edge selected a split range refuses to move at all, and a
-				// coincident one moves as one value.
-				if (lower == upper) {
-					lower = add_clamped(lower, delta, range);
-					upper = lower;
-				}
-				break;
-			}
-			if (lower != was_lower || upper != was_upper) {
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
-		}
-	}
-
+/// `show_range`'s drawing: @p left, then `-` and @p right unless @p right is empty, centred on the monospaced width,
+/// with the edge @p edge names inverted.
+void draw_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_view left, std::string_view right) {
 	// `Range::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/range.cpp`). The frame's origin absorbs the
-	// `OLED_MAIN_TOPMOST_PIXEL` term, exactly as `int_value`'s band does.
+	// `OLED_MAIN_TOPMOST_PIXEL` term, exactly as `show_int`'s band does.
 	const gfx::oled::FontId font = f.style.value_font;
 	const int32_t digit_w = spacing_x_for(font);
 	const int32_t digit_h = text_height_for(font);
@@ -478,14 +286,6 @@ core::Response range_value(OledFrame& f, Rect rect, int32_t& lower, int32_t& upp
 	// the glyph band. Row `kValueY - 1` is 17, five rows below the title rule at `kTitleSeparatorY` (12), so nothing
 	// above is touched. Pinned by the "moves nothing across twenty quiet ticks" example.
 	f.clear(Rect{rect.x, band.y - 1, rect.w, digit_h + 2});
-
-	// `getText(buffer, &leftLength, &rightLength, editingRangeEdge == RangeEdit::OFF)`.
-	std::array<char, kRangeTextMax> left_scratch{};
-	std::array<char, kRangeTextMax> right_scratch{};
-	const std::string_view left = format(lower, hook_ctx, std::span{left_scratch});
-	const bool show_just_one = edge == RangeEdge::Off && lower == upper;
-	const std::string_view right =
-	    show_just_one ? std::string_view{} : format(upper, hook_ctx, std::span{right_scratch});
 
 	const auto left_len = static_cast<int32_t>(left.size());
 	const auto right_len = static_cast<int32_t>(right.size());
@@ -521,7 +321,65 @@ core::Response range_value(OledFrame& f, Rect rect, int32_t& lower, int32_t& upp
 		}
 		f.invert(Rect{highlight_x, band.y - 1, highlight_w, digit_h + 2});
 	}
+}
+
+/// The select press a draw-only value widget reports: read only while @p focused, and never the turn.
+core::Response press_response(OledFrame& f, bool focused) {
+	core::Response resp{};
+	resp.focused = focused;
+	if (focused) {
+		resp.entered = f.select_pressed();
+	}
 	return resp;
+}
+
+} // namespace
+
+core::Response show_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook& look, bool focused) {
+	draw_int(f, rect, value, range, look);
+	return press_response(f, focused);
+}
+
+core::Response show_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t edit_pos, core::Blink& blink,
+                            DecimalTick tick, std::string_view word, bool focused) {
+	draw_decimal(f, rect, value, places, static_cast<int8_t>(std::max<int32_t>(0, edit_pos)), blink,
+	             tick.cursor_moved && word.empty(), tick.value_changed, word);
+	return press_response(f, focused);
+}
+
+core::Response show_enum(OledFrame& f, Rect rect, int32_t index, std::span<const std::string_view> names,
+                         core::ListState& state, core::ScrollText& scroll_label) {
+	f.claim_select();
+	draw_enum(f, rect, index, names, state, scroll_label);
+	core::Response resp{};
+	resp.entered = !names.empty() && f.select_pressed();
+	return resp;
+}
+
+core::Response show_toggle(OledFrame& f, Rect rect, bool value, std::string_view off_label, std::string_view on_label,
+                           core::ScrollText& scroll_label) {
+	f.claim_select();
+	draw_toggle(f, rect, value, off_label, on_label, scroll_label);
+	core::Response resp{};
+	resp.entered = f.select_pressed();
+	return resp;
+}
+
+core::Response show_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_view lower_text,
+                          std::string_view upper_text, bool focused) {
+	draw_range(f, rect, edge, lower_text, upper_text);
+	return press_response(f, focused);
+}
+
+core::Response select_press(OledFrame& f, bool focused) {
+	core::Response resp{};
+	resp.focused = focused;
+	resp.entered = f.select_pressed();
+	return resp;
+}
+
+void int_lines(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
+	int_lines_impl(f, lines, scroll);
 }
 
 } // namespace deluge::ui::widgets::oled

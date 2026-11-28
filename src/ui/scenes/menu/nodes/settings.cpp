@@ -126,55 +126,37 @@ std::optional<int32_t> turn_follow_channel(const MenuContext&, int32_t value, in
 	return next >= project::kMidiChannelCount || next < 0 ? kFollowChannelUnassigned : next;
 }
 
-void follow_channel_draw(project::FollowInput input, const MenuContext& ctx, deluge::ui::widgets::oled::OledFrame& f,
-                         int32_t value, deluge::ui::widgets::core::ScrollText& scroll) {
+deluge::ui::widgets::oled::IntLines follow_channel_lines(project::FollowInput input, const MenuContext& ctx,
+                                                         int32_t value, std::span<char> scratch) {
 	using deluge::l10n::String;
-	// Legacy's canvas rows 20 / 29 / 38 at the Apple face's height 7, laid out as `MidiCommandItem` lays the same rows
-	// (`ui/widgets/core/metrics.h`).
-	const bool tall = f.style.menu_base_y == deluge::ui::widgets::core::kMenuBaseY64;
-	const int32_t row0_y =
-	    (tall ? deluge::ui::widgets::core::kMidiCommandRowY64 : deluge::ui::widgets::core::kMidiCommandRowY48)
-	    + deluge::ui::widgets::core::kApple7Height7YAdjust;
-	const int32_t row_h = f.style.row_height;
-	const auto row = [&](int32_t i, int32_t x) {
-		return deluge::ui::gfx::oled::Rect{x, row0_y + i * row_h, f.bounds().w - x, row_h};
-	};
-	const deluge::ui::widgets::oled::TextStyle ts{.font = f.style.row_font};
-
-	deluge::ui::widgets::oled::text(
-	    f, row(0, 0),
-	    deluge::ui::scenes::text_lookup(
-	        sid(bind::read_device_flag(ctx.ports.device, project::device_path::kDifferentiateInputs)
-	                ? String::STRING_FOR_INPUT_DIFFERENTIATION_ON
-	                : String::STRING_FOR_INPUT_DIFFERENTIATION_OFF)),
-	    ts);
+	deluge::ui::widgets::oled::IntLines lines{};
+	lines.rows[0] = deluge::ui::scenes::text_lookup(
+	    sid(bind::read_device_flag(ctx.ports.device, project::device_path::kDifferentiateInputs)
+	            ? String::STRING_FOR_INPUT_DIFFERENTIATION_ON
+	            : String::STRING_FOR_INPUT_DIFFERENTIATION_OFF));
 
 	const std::optional<bind::LearnedBinding> binding = follow_binding(ctx, input);
-	std::string_view device = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_DEVICE_UNASSIGNED));
+	lines.rows[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_DEVICE_UNASSIGNED));
 	if (binding && binding->device) {
-		device = ctx.ports.midi->name(*binding->device);
+		lines.rows[1] = ctx.ports.midi->name(*binding->device);
 	}
-	deluge::ui::widgets::oled::scroll_text(f, row(1, 0), device, f.style.row_font, scroll);
 
-	std::string_view channel_text;
 	if (value == project::kMidiChannelLowerZone) {
-		channel_text = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_LOWER_ZONE));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_LOWER_ZONE));
 	}
 	else if (value == project::kMidiChannelUpperZone) {
-		channel_text = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_UPPER_ZONE));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_UPPER_ZONE));
 	}
 	else if (value == kFollowChannelUnassigned) {
-		channel_text = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_CHANNEL_UNASSIGNED));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_CHANNEL_UNASSIGNED));
 	}
 	else {
-		channel_text = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_CHANNEL));
-		char buf[12];
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_CHANNEL));
 		const int32_t shown = value + 1 - (value >= project::kFirstCcChannel ? project::kFirstCcChannel : 0);
-		const std::to_chars_result r = std::to_chars(buf, buf + sizeof(buf), shown);
-		deluge::ui::widgets::oled::text(f, row(2, deluge::ui::widgets::oled::spacing_x_for(f.style.row_font) * 8),
-		                                std::string_view{buf, static_cast<size_t>(r.ptr - buf)}, ts);
+		const std::to_chars_result r = std::to_chars(scratch.data(), scratch.data() + scratch.size(), shown);
+		lines.number = std::string_view{scratch.data(), static_cast<size_t>(r.ptr - scratch.data())};
 	}
-	deluge::ui::widgets::oled::text(f, row(2, 0), channel_text, ts);
+	return lines;
 }
 
 bool learn_follow_kit_root_note(const MenuContext& ctx, const deluge::ui::shell::UiEvent& event) {
@@ -258,19 +240,20 @@ void draw_readout(deluge::ui::widgets::oled::OledFrame& f, std::string_view text
 }
 } // namespace
 
-void FirmwareVersionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                 MenuState& state) const {
+deluge::ui::widgets::core::Response FirmwareVersionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 	// `firmware::Version::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/firmware/version.h`): the build's
 	// own version string, a build-time constant with nothing to format.
 	// A context with no UI facts has no version to show: the readout is empty.
 	draw_readout(f, ctx.ports.ui != nullptr ? ctx.ports.ui->firmware_version() : std::string_view{});
 	// The select press leaves the item, same as every other leaf's arm (`menu_scene.cpp`'s
-	// `render_leaf_sync_level`, for one) -- `Kind::Custom`'s own dispatch draws nothing else, so
+	// `views::oled::menu_sync_level`, for one) -- `Kind::Custom`'s own dispatch draws nothing else, so
 	// this item claims it itself.
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result FirmwareVersionItem::handle(const deluge::ui::shell::UiEvent&,
@@ -279,7 +262,8 @@ deluge::ui::shell::Result FirmwareVersionItem::handle(const deluge::ui::shell::U
 	return {}; // `firmware::Version` has no `buttonAction` override; nothing to consume here either
 }
 
-void BatteryLevelItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response BatteryLevelItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                           const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	// A context with no UI facts has no reading: 0 mV, which draws as an empty battery.
@@ -352,6 +336,7 @@ void BatteryLevelItem::render(deluge::ui::widgets::oled::OledFrame& f, const Men
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result BatteryLevelItem::handle(const deluge::ui::shell::UiEvent&,
@@ -389,7 +374,7 @@ std::string_view format_range_integer(int32_t value, const void* /*hook_ctx*/, s
 	// `IntegerRange::getText` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`) spells each end with
 	// `intToString(value, buffer)`, i.e. `intToString(value, buffer, 1)` -- at least one digit, and a
 	// leading '-' for a negative one. `int_to_string` is the toolkit's port of exactly that call
-	// (`ui/widgets/oled/detail/int_to_string.h`), which `int_value` uses for the same job.
+	// (`ui/widgets/oled/detail/int_to_string.h`), which `show_int` uses for the same job.
 	return deluge::ui::widgets::oled::detail::int_to_string(value, 1, scratch);
 }
 

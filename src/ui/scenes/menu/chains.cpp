@@ -32,7 +32,7 @@ namespace deluge::ui::scenes::menu {
 
 namespace {
 
-/// @brief The most columns any group lists between its members, the run `render_horizontal` materialises for it.
+/// @brief The most columns any group lists between its members, the run `list_columns` materialises for it.
 consteval size_t largest_group_columns() {
 	size_t most = 0;
 	for (const Node* group : nodes::kAllGroups) {

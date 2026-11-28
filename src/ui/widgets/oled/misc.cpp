@@ -79,7 +79,7 @@ void output_name(OledFrame& f, Rect rect, const OutputNameData& data) {
 
 void segment_digits(OledFrame& f, Rect rect, std::span<const uint8_t, 4> segs) {
 	// Legacy's rows are canvas-absolute (it drew straight onto `main` with no topmost-pixel
-	// term), so they are converted the way decimal_value converts its 20 and 41.
+	// term), so they are converted the way show_decimal converts its 20 and 41.
 	const auto row = [&](int32_t absolute) { return rect.y + absolute - f.origin.y; };
 
 	for (int32_t i = 0; i < 4; i++) {

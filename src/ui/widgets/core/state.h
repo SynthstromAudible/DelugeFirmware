@@ -47,7 +47,7 @@ struct ScrollText {
 /// State for a single free-running blink cycle.
 struct Blink {
 	uint16_t period_ms = 500;
-	/// Read by the free-running blinkers (`ui/widgets/oled/values.h`'s `decimal_value`, and the `working`
+	/// Read by the free-running blinkers (`ui/widgets/oled/values.h`'s `show_decimal`, and the `working`
 	/// / status animations to come) as the phase *anchor*: the ms timestamp the current blink
 	/// cycle was last restarted at, with the visible phase alternating every `period_ms` from
 	/// there. Reproduces legacy's square wave (`OLED::setupBlink` / `performBlink`) as two words

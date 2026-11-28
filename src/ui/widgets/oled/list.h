@@ -56,7 +56,7 @@ int32_t list_visible_rows(const OledFrame& f, gfx::oled::Rect rect);
 /// Keeps @p cursor as near the middle of a @p visible-row window over @p n rows as the ends of
 /// the list allow.
 ///
-/// @note Exposed so a caller that renders only a *slice* of a long list (e.g. `enum_value`, which
+/// @note Exposed so a caller that renders only a *slice* of a long list (e.g. `show_enum`, which
 ///       never materialises more than the visible window) can know which slice `list` would have
 ///       chosen before building it.
 /// @param cursor  Currently selected row index.
@@ -96,7 +96,7 @@ int64_t select_delta(const OledFrame& f);
 ///       clamps into range on the same frame it shrinks, and a list that grows lets `turn` walk
 ///       into the newly-available rows on the same frame too; neither case waits a frame for
 ///       `state.rows_last` to catch up. `state.rows_last` is set to `rows.size()` afterwards, but
-///       purely as a cache for a caller that wants last frame's count (e.g. `enum_value` sizes its
+///       purely as a cache for a caller that wants last frame's count (e.g. `show_enum` sizes its
 ///       own windowed inner `list` call from its own copy of the field) -- `list` itself never
 ///       reads it back.
 ///
@@ -109,7 +109,7 @@ int64_t select_delta(const OledFrame& f);
 ///
 /// @note `list` claims the turn and the select for the tick whenever its frame is focused; on an
 ///       unfocused frame it reads no input, moves nothing, and claims nothing -- which is how
-///       `enum_value` and `toggle` borrow it for its looks alone.
+///       `show_enum` and `toggle` borrow it for its looks alone.
 ///
 /// The selected row's label goes through `scroll_text` with @p scroll_label, so a label too wide
 /// for its box ping-pongs. The highlight follows `style.highlighting`: `!= NoInversion` inverts

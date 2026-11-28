@@ -9,7 +9,7 @@
 # ascend is a no-op, so the two arms would draw the same frame and neither golden would mean anything.
 #
 # The discriminator in the port is `MenuState::render_resp.entered`: the item CLEARS it on
-# VALUE/PARAM (that is how a `CustomItem` says "I consumed this press", since `enum_value` sets the
+# VALUE/PARAM (that is how a `CustomItem` says "I consumed this press", since `show_enum` sets the
 # flag before the item sees it) and leaves it set on DISABLED.
 0     snapshot idle                  # PERFORM FX root list, cursor on row 0 (drawn "EDITING MODE")
 100   button SelectEnc down

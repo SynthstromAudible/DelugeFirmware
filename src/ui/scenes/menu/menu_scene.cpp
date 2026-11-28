@@ -48,6 +48,7 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/walk.h"
 
 #include <span>
 #include <utility>
@@ -72,7 +73,7 @@ namespace {
 /// `kShortPressTime`, the half second a patch cable page's cursor stands at an edge before a horizontal turn passes on.
 constexpr uint32_t kCableEdgeDelayMs = 500;
 
-/// 10 to the power @p exponent, as `decimal_value` steps its cursor by.
+/// 10 to the power @p exponent, as `show_decimal` steps its cursor by.
 int64_t pow10_of(int32_t exponent) {
 	int64_t v = 1;
 	for (int32_t i = 0; i < exponent; i++) {
@@ -136,7 +137,7 @@ void MenuScene::reset_process_state() {
 	st_.dx = DxState{};
 	pending_retarget_ = 0;
 	land_dx_cartridge_ = false;
-	view_.forget_acceleration();
+	horizontal_acceleration_ = deluge::ui::widgets::core::EncoderAcceleration{};
 	voice_usage_ = VoiceUsageClock{};
 }
 
@@ -623,7 +624,7 @@ MenuScene::HorizontalTurn MenuScene::route_horizontal_turn(int32_t offset, bool 
 		return HorizontalTurn::Menu;
 	}
 	if (node->custom != nullptr && node->custom->is_patch_cable()) {
-		// `Decimal::horizontalEncoderAction`'s move, which `decimal_value` makes for the page: right while there is a
+		// `Decimal::horizontalEncoderAction`'s move, which `show_decimal` makes for the page: right while there is a
 		// place below, left while the next place up is in range.
 		const int8_t pos = st_.decimal_pos;
 		const bool moves = !xenc_held
@@ -692,7 +693,291 @@ void MenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFra
 	if (owned_input().turn && f.turn() != 0) {
 		st_.tick.select_turned = true;
 	}
-	view_.render(core(), f, *node);
+	st_.tick.render_resp = {};
+	st_.tick.column_press = false;
+	st_.tick.select_shift = f.shift();
+	// **The depth test precedes the read.** At depth 0 `owns` leaves Back to `handle()`, which pops the scene --
+	// legacy's back at the root closing the editor (`SoundEditor::buttonAction`'s BACK arm -> `goUpOneLevel()`, whose
+	// depth-0 arm is `exitCompletely()`) -- so the render must not read it there: the read IS the claim. Nor where the
+	// UI mode refuses BACK.
+	if (st_.depth > 0 && st_.tick.back_acts) {
+		st_.tick.back_claimed = f.back_pressed();
+	}
+	st_.tick.render_resp = draw_screen(f, *node);
+}
+
+deluge::ui::widgets::core::Response MenuScene::draw_screen(deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
+	namespace views = deluge::ui::views::oled;
+	using deluge::ui::widgets::oled::select_offset;
+	if (node.kind == Kind::Submenu && !is_horizontal(node)) {
+		// `list` walks the cursor with the select turn and reports `entered` on a press: UI state, the view's.
+		return views::menu_list(f, present_list(ctx_, node, text_), st_.list[st_.depth], st_.scroll[st_.depth]);
+	}
+	if (node.kind == Kind::Submenu) {
+		// The select turn edits the focused column, staged here before the columns are presented; the column focus and
+		// the press are the view's.
+		apply_column_turn(f, list_columns(ctx_, node, text_));
+		const views::MenuColumnsResponse r =
+		    views::menu_columns(f, present_columns(ctx_, st_, node, column_slots_, text_), st_.columns[st_.depth]);
+		st_.tick.column_press = r.value_press;
+		return r.page;
+	}
+	const bool int_screen = node.kind == Kind::Int || (node.kind == Kind::Decimal && node.bind.leaf_text != nullptr);
+	const bool decimal_screen = node.kind == Kind::Decimal && node.bind.leaf_text == nullptr;
+	const bool range_has_ends =
+	    node.kind == Kind::Range && node.bind.range_spec != nullptr && node.bind.range_spec->format != nullptr;
+	const bool value_leaf = int_screen || decimal_screen || node.kind == Kind::SyncLevel || node.kind == Kind::Enum
+	                        || node.kind == Kind::Toggle || node.kind == Kind::Range;
+	if (node.kind == Kind::Custom) {
+		// A bespoke item draws itself and hands back what it observed (`CustomItem::draw`).
+		return node.custom != nullptr ? node.custom->draw(f, ctx_, st_) : deluge::ui::widgets::core::Response{};
+	}
+	if (!value_leaf) {
+		// Every `Kind` `node.h` declares has an arm above. Nothing in the current tree reaches this one; it stays so a
+		// newly added `Kind` still draws its title rather than nothing until its own present step and view exist.
+		views::menu_title(f, display_text(node, ValueTextUse::Title, ctx_, text_.title));
+		return {};
+	}
+
+	// The value turn is the scene's (`owned_input` grants it): read and claimed here, applied to the staged value, and
+	// only then presented, so the screen draws the turned value on the turn's own frame. A decimal's cursor and a
+	// range's edge move on the horizontal encoder before the turn, as legacy's `horizontalEncoderAction` runs first.
+	// A range with no spelling draws its title alone and claims nothing.
+	int8_t turned = 0;
+	int8_t horizontal = 0;
+	if (node.kind != Kind::Range || range_has_ends) {
+		turned = f.turn();
+		f.claim_turn();
+	}
+	if (decimal_screen || range_has_ends) {
+		f.claim_horizontal();
+		horizontal = f.horizontal();
+	}
+	deluge::ui::widgets::oled::DecimalTick tick{};
+	const bool changed = apply_value_turn(node, select_offset(turned, f.shift()), horizontal, tick);
+	if (changed && node.kind != Kind::SyncLevel) {
+		f.gate().request_repaint();
+	}
+
+	deluge::ui::widgets::core::Response resp{};
+	if (int_screen) {
+		// A `DecimalWithoutScrolling` names its value and edits a step at a time, as an integer screen does.
+		resp =
+		    views::menu_int(f, present_int(ctx_, st_, node, text_), st_.scroll[st_.depth < kMenuDepth ? st_.depth : 0]);
+	}
+	else if (decimal_screen) {
+		resp = views::menu_decimal(f, present_decimal(ctx_, st_, node, tick, text_), st_.cursor_blink);
+	}
+	else if (node.kind == Kind::Enum) {
+		resp = views::menu_enum(f, present_enum(ctx_, st_, node, text_), st_.enum_list, st_.enum_scroll);
+	}
+	else if (node.kind == Kind::Toggle) {
+		resp = views::menu_toggle(f, present_toggle(ctx_, st_, node, text_), st_.scroll[st_.depth]);
+	}
+	else if (node.kind == Kind::Range) {
+		resp = views::menu_range(f, present_range(ctx_, st_, node, text_));
+	}
+	else {
+		resp = views::menu_sync_level(f, present_sync_level(ctx_, st_, node, text_));
+	}
+	resp.changed = changed;
+	return resp;
+}
+
+int32_t MenuScene::accelerated_detents(deluge::ui::widgets::oled::OledFrame& f, int8_t turned) {
+	// `main`'s encoder task hands each turn over as the board decodes it, and `HorizontalMenu::selectEncoderAction`
+	// accelerates each on the clock as it is handed over, truncating each product to an int. The tick holds the turns
+	// that came since the last one: each is accelerated on the time the board decoded it, or on the tick's clock when
+	// the host gave it none.
+	const double tick_time = static_cast<double>(f.acceleration_clock_ms()) / 1000.0;
+	const std::span<const deluge::ui::widgets::core::TimedTurn> turns = f.turns();
+	if (turns.empty()) {
+		return static_cast<int32_t>(turned
+		                            * horizontal_acceleration_.advance(
+		                                turned, tick_time, deluge::ui::widgets::core::kHorizontalMenuAcceleration));
+	}
+	int32_t detents = 0;
+	for (const deluge::ui::widgets::core::TimedTurn& turn : turns) {
+		const double time = turn.time_us != 0 ? static_cast<double>(turn.time_us) / 1'000'000.0 : tick_time;
+		detents +=
+		    static_cast<int32_t>(turn.detents
+		                         * horizontal_acceleration_.advance(
+		                             turn.detents, time, deluge::ui::widgets::core::kHorizontalMenuAcceleration));
+	}
+	return detents;
+}
+
+void MenuScene::apply_column_turn(deluge::ui::widgets::oled::OledFrame& f, std::span<const Node* const> kids) {
+	const size_t n = kids.size();
+	// `HorizontalMenu::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): the select
+	// turn edits the focused column and never moves focus. A horizontal menu is itself a submenu, so
+	// `SoundEditor::selectEncoderAction` hands it the raw offset --
+	// no SHIFT multiplier here -- and a submenu column is left alone (the `isSubmenu` early return). The edit is the
+	// offset times `calcNextKnobSpeed` (`kHorizontalMenuAcceleration`), truncated
+	// to an int as legacy's `int32_t` parameter does. The turn is read (and claimed) BEFORE `columns`
+	// draws the page, so a detent edits the column the user was looking at; `columns` itself no
+	// longer touches the turn at all (`ui/widgets/oled/columns.cpp`'s own note).
+	const int32_t focus = n == 0 ? 0 : clamp_to(st_.columns[st_.depth].focused, 0, static_cast<int32_t>(n) - 1);
+	const int8_t turned = f.turn();
+	f.claim_turn();
+	if (n != 0 && turned != 0 && kids[focus]->kind != Kind::Submenu) {
+		const Node& target = *kids[focus];
+		// `Binding::permitted`: legacy's `selectEncoderActionIsPermitted()` check, consulted *before* the edit and
+		// *before* the notification (the refusal arm of `HorizontalMenu::selectEncoderAction` in
+		// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`, ahead of its edit and `displayNotification`
+		// calls). A refusal stages nothing and raises no notification here -- the hook raises its own popup, exactly as
+		// legacy's side effect does.
+		if (target.bind.permitted == nullptr || target.bind.permitted(ctx_)) {
+			int32_t detents = accelerated_detents(f, turned);
+			if (target.bind.reverse_in_horizontal != nullptr && target.bind.reverse_in_horizontal(ctx_)) {
+				detents = -detents;
+			}
+			if (target.bind.adjust != nullptr) {
+				// `Binding::adjust`: accumulate the turn's detents rather than
+				// computing `moved` -- an offset write (`instrumentClipView.adjustVelocity` and
+				// its siblings) has no absolute value to stage, so there is nothing to put in
+				// `edit_int`/`enum_index` here. The column below reads `bindings::read` for this
+				// node instead of any edit storage, for the same reason.
+				st_.tick.edit_offset += detents;
+			}
+			else {
+				const IntRange range = bindings::range(target, ctx_);
+				// The toolkit's own guard: a zero `step` would give a dead select knob
+				// (`coarse_step` in `ui/widgets/oled/value_steps.cpp`).
+				int32_t step = range.step != 0 ? range.step : 1;
+				// `getNumberEditSize` on a horizontal page (`origin/main:src/deluge/gui/menu_item/decimal.cpp`): a
+				// Decimal moves 1.00 a detent, 0.01 with SELECT or SHIFT held; a node's own `HorizontalStep` overrides
+				// either.
+				const HorizontalStep& hs = target.bind.horizontal_step;
+				if (target.kind == Kind::Decimal || hs.coarse != 0) {
+					const int32_t coarse = hs.coarse != 0 ? hs.coarse : (target.kind == Kind::Decimal ? 100 : step);
+					const int32_t fine = hs.fine != 0 ? hs.fine : 1;
+					step = (f.select_held() || f.shift()) ? fine : coarse;
+				}
+				int32_t current = bindings::read(target, ctx_);
+				const std::optional<int32_t> turned_to =
+				    target.bind.turn != nullptr ? target.bind.turn(ctx_, current, detents) : std::nullopt;
+				if (hs.restart_from_negative && detents > 0 && current < 0) {
+					current = -step;
+				}
+				int32_t moved = current + detents * step;
+				if (target.bind.wrap_in_horizontal && range.max >= range.min) {
+					const int32_t span = range.max - range.min + 1;
+					moved = range.min + (((moved - range.min) % span) + span) % span;
+				}
+				moved = clamp_to(turned_to.value_or(moved), range.min, range.max);
+				// Set on every permitted turn, clamp or not: legacy calls `child->selectEncoderAction(...)` and
+				// `displayNotification(child)` unconditionally once it has decided the turn is permitted
+				// (`selectEncoderActionIsPermitted()` in `HorizontalMenu::selectEncoderAction`) -- it never re-reads
+				// the value first to see whether the clamp actually moved it. Gating this on `moved != current` dropped
+				// the notification on a turn already at an endpoint; `commit_value` writing the same value back at a
+				// clamp is harmless, exactly as legacy's own re-write is.
+				switch (target.kind) {
+				case Kind::Enum:
+					st_.enum_index = moved;
+					break;
+				case Kind::Toggle:
+					st_.edit_bool = moved != 0;
+					break;
+				default:
+					st_.edit_int = moved;
+					break;
+				}
+			}
+			st_.tick.value_changed = true;
+			st_.tick.value_node = &target;
+		}
+	}
+}
+
+bool MenuScene::apply_value_turn(const Node& node, int32_t offset, int32_t horizontal,
+                                 deluge::ui::widgets::oled::DecimalTick& tick) {
+	using namespace deluge::ui::widgets::oled;
+	if (node.kind == Kind::Enum) {
+		// `Enumeration::selectEncoderAction`: clamped, never wrapped, on a vertical page. A staged index outside the
+		// options is pulled back in even with no turn, as the editor always did.
+		const size_t n = bindings::names(node, ctx_, text_.names, text_.name_digits);
+		if (n == 0) {
+			return false;
+		}
+		const int32_t next = step_enum(st_.enum_index, offset, static_cast<int32_t>(n), /*wrap=*/false);
+		if (next == st_.enum_index) {
+			return false;
+		}
+		st_.enum_index = next;
+	}
+	else if (node.kind == Kind::Toggle) {
+		const bool next = step_toggle(st_.edit_bool, offset);
+		if (next == st_.edit_bool) {
+			return false;
+		}
+		st_.edit_bool = next;
+	}
+	else if (node.kind == Kind::Range) {
+		const RangeSpec* spec = node.bind.range_spec;
+		if (spec == nullptr || spec->format == nullptr) {
+			return false;
+		}
+		// `Range::horizontalEncoderAction` picks the edge, then the subclass's `selectEncoderAction` moves it.
+		const RangeEdge edge = step_range_edge(st_.edit_edge, horizontal);
+		const RangeStepped ends =
+		    step_range(st_.edit_int, st_.edit_upper, edge, offset, bindings::range(node, ctx_), spec->clamp);
+		if (edge == st_.edit_edge && ends.lower == st_.edit_int && ends.upper == st_.edit_upper) {
+			return false;
+		}
+		st_.edit_edge = edge;
+		st_.edit_int = ends.lower;
+		st_.edit_upper = ends.upper;
+	}
+	if (node.kind == Kind::Enum || node.kind == Kind::Toggle || node.kind == Kind::Range) {
+		st_.tick.value_changed = true;
+		st_.tick.value_node = &node;
+		return true;
+	}
+	const IntRange range = bindings::range(node, ctx_);
+	int32_t next = st_.edit_int;
+	if (node.kind == Kind::SyncLevel) {
+		// `SyncLevel` is an `Enumeration` (`origin/main:src/deluge/gui/menu_item/sync_level.h`): the offset is added
+		// and clamped, unless the node's `turn` says otherwise (`swing::Interval` wraps). No step: an enumeration has
+		// none.
+		if (offset != 0) {
+			const std::optional<int32_t> turned =
+			    node.bind.turn != nullptr ? node.bind.turn(ctx_, st_.edit_int, offset) : std::nullopt;
+			next = std::clamp<int32_t>(turned.value_or(st_.edit_int + offset), range.min, range.max);
+		}
+	}
+	else if (node.kind == Kind::Decimal && node.bind.leaf_text == nullptr) {
+		st_.decimal_pos = static_cast<int8_t>(std::max<int32_t>(0, st_.decimal_pos));
+		// `cv::Volts` and `RetriggerPhase::horizontalEncoderAction`: a value the item names has no cursor to move,
+		// judged on the value before this tick's turn.
+		std::array<char, 24> word{};
+		bool named = false;
+		if (node.bind.decimal_word != nullptr) {
+			const ValueText vt = node.bind.decimal_word(ctx_, st_.edit_int, ValueTextUse::Column, word);
+			named = !vt.fallback && vt.length != 0;
+		}
+		// A tick still restarts the blink lit even when a bound blocks it, as legacy's moving-cursor flag is set
+		// unconditionally after the position update.
+		tick.cursor_moved = horizontal != 0 && !named;
+		if (!named) {
+			st_.decimal_pos = step_decimal_place(st_.decimal_pos, horizontal, range);
+		}
+		next = step_decimal(st_.edit_int, offset, range, st_.decimal_pos, node.bind.decimal_restart_from_negative);
+	}
+	else if (offset != 0) {
+		// `Integer::selectEncoderAction`, or the item's own (`Binding::turn`), clamped to the range after.
+		const std::optional<int32_t> turned =
+		    node.bind.turn != nullptr ? node.bind.turn(ctx_, st_.edit_int, offset) : std::nullopt;
+		next = turned ? std::clamp(*turned, range.min, range.max) : step_int(st_.edit_int, offset, range);
+	}
+	if (next == st_.edit_int) {
+		return false;
+	}
+	st_.edit_int = next;
+	tick.value_changed = true;
+	st_.tick.value_changed = true;
+	st_.tick.value_node = &node;
+	return true;
 }
 
 void MenuScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
@@ -703,7 +988,8 @@ void MenuScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		visit_.shift_held = f.shift();
 		if (overlay_up()) {
 			const std::optional<MenuContext> kit_global = kit_global_shortcut_context();
-			render_overlay(f, kit_global.has_value() ? *kit_global : ctx_, st_, focused_value());
+			deluge::ui::views::grid::pads(
+			    f, present_overlay(kit_global.has_value() ? *kit_global : ctx_, st_, focused_value(), f.held_pads()));
 		}
 	}
 	// The blinks flash over the overlay: the control surface plays them over whatever the pads hold.

@@ -34,7 +34,7 @@ namespace deluge::ui::widgets::oled {
 ///   top-left corner (see `columns` for the region's exact geometry and its one row of headroom)
 ///   and whether the column has focus. That `focused` argument is "am I the current column", for
 ///   drawing; the slot frame is inert for every other column, so a renderer built out of
-///   `list`/`enum_value`/`toggle` -- none of which take a `focused` parameter -- does nothing when
+///   `list`/`show_enum`/`toggle` -- none of which take a `focused` parameter -- does nothing when
 ///   it is not the focused column's own slot. @see ui/widgets/core/frame_context.h, rules 2 and 3, for how
 ///   the two compose.
 struct Column {
@@ -58,8 +58,8 @@ struct Column {
 ///        (`EnvelopeMenu`, `EqMenu`). The title and the page counter still draw.
 struct PageRender {
 	/// Draws the page; @p focused is the focused column's index. Null: the columns draw.
-	void (*draw)(OledFrame& f, int32_t focused, void* ctx) = nullptr;
-	void* ctx = nullptr;
+	void (*draw)(OledFrame& f, int32_t focused, const void* ctx) = nullptr;
+	const void* ctx = nullptr;
 };
 
 /// @brief Where the focused column sits in the page sequence.
