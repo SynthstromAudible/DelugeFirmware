@@ -1,0 +1,244 @@
+#include "project/param_codec.h"
+
+#include "arp/element_names.h"
+#include "project/expression_names.h"
+#include "project/midi_command.h"
+#include "project/param_edit.h"
+#include "serialization/tree.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <variant>
+
+namespace deluge::project {
+namespace {
+
+using serialization::Value;
+
+/// The expression dimensions a MIDI clip's older `midiParams` names.
+constexpr plugin::ParamId kPitchBend{0};
+constexpr plugin::ParamId kSlideTimbre{1};
+constexpr plugin::ParamId kPressure{2};
+constexpr std::size_t kExpressionDimensions = 3;
+/// The CC that a community < 1.1 file's mono Y output sent, read as expression Y.
+constexpr int32_t kModWheelCc = 1;
+/// How far a pre-3.2 pitch bend's nodes are quantised when made to interpolate again.
+constexpr int32_t kBendQuantization = 22;
+constexpr FirmwareVersion kModWheelAsCcSince = FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0});
+/// The flat names an older clip gives its expression dimensions (no flat `pressure` was written).
+constexpr std::array<std::string_view, 3> kFlatExpressionNames{"pitchBend", "yExpression", "channelPressure"};
+
+/// Read @p value into @p lane: an empty value leaves it.
+std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to, DocAutoParam& lane) {
+	auto read = decode_automation(value, up_to);
+	if (read) {
+		lane = *std::move(read);
+		return {};
+	}
+	if (read.error() == AutomationError::OUT_OF_MEMORY) {
+		return std::unexpected(AutomationError::OUT_OF_MEMORY);
+	}
+	return {};
+}
+
+/// The lane of engine param @p id in @p store, or nullptr when no block holds it.
+DocAutoParam* engine_lane(DocParamManager& store, plugin::ParamId id) {
+	for (std::optional<DocParamSet>& block : store.engine_params) {
+		if (block) {
+			if (DocAutoParam* lane = block->find(id)) {
+				return lane;
+			}
+		}
+	}
+	return nullptr;
+}
+
+/// @p store's expression lanes, made at their start (0) when it has none.
+DocParamSet& expression_of(DocParamManager& store) {
+	if (!store.expression) {
+		store.expression =
+		    DocParamSet{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(kExpressionDimensions)};
+	}
+	return *store.expression;
+}
+
+/// The CC lane of @p cc in @p store, made at 0 in rising CC order (as the firmware holds them) when it has none.
+DocAutoParam& cc_lane(DocParamManager& store, uint8_t cc) {
+	auto at = std::ranges::lower_bound(store.midi_params, cc, {}, &DocMidiParam::cc);
+	if (at == store.midi_params.end() || at->cc != cc) {
+		at = store.midi_params.insert(at, DocMidiParam{.cc = cc});
+	}
+	return at->param;
+}
+
+/// Whether @p a and @p b are the same word, ignoring case (the firmware's `strcasecmp`).
+bool same_word(std::string_view a, std::string_view b) {
+	return std::ranges::equal(a, b, [](char x, char y) {
+		return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+	});
+}
+
+} // namespace
+
+DocParamManager new_store(const ParamRead& read) {
+	DocParamManager store;
+	if (read.naming != nullptr) {
+		store.plugin = read.naming->plugin;
+		for (std::size_t b = 0; b < read.naming->blocks.size() && b < store.engine_params.size(); ++b) {
+			const plugin::ParamBlock& block = read.naming->blocks[b];
+			DocParamSet set{.first = block.first, .params = std::vector<DocAutoParam>(block.count)};
+			for (std::size_t i = 0; i < block.count; ++i) {
+				const plugin::ParamId id{block.first.value + static_cast<uint32_t>(i)};
+				if (const plugin::ParamInfo* row = plugin::find_param(read.naming->params, id)) {
+					set_base(set.params[i], row->default_value);
+				}
+			}
+			store.engine_params[b] = std::move(set);
+		}
+	}
+	if (read.arp) {
+		DocParamSet arp{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
+		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
+			set_base(arp.params[i], arp::default_value(*read.arp, arp::id_at(i)));
+		}
+		store.arp = std::move(arp);
+	}
+	return store;
+}
+
+std::expected<void, AutomationError> decode_params(const Value& element, const ParamRead& read,
+                                                   DocParamManager& store) {
+	if (!element.isMap()) {
+		return {};
+	}
+	const auto names = read.naming != nullptr ? read.naming->elements : std::span<const plugin::ParamElementName>{};
+	for (const auto& [key, value] : element.entries()) {
+		if (key == "patchCables") {
+			if (read.plugins != nullptr && read.plugins->instruments.decode_cable_depths != nullptr) {
+				store.cable_depths = read.plugins->instruments.decode_cable_depths(value, read.up_to);
+			}
+			continue;
+		}
+		if (plugin::is_element_group(names, key)) {
+			if (!value.isMap()) {
+				continue;
+			}
+			for (const auto& [member, leaf] : value.entries()) {
+				const plugin::ParamElementName* row = plugin::find_element_name(names, key, member);
+				if (DocAutoParam* lane = row != nullptr ? engine_lane(store, row->id) : nullptr) {
+					if (auto done = read_lane(leaf, read.up_to, *lane); !done) {
+						return done;
+					}
+				}
+			}
+			continue;
+		}
+		DocAutoParam* lane = nullptr;
+		if (const plugin::ParamElementName* row = plugin::find_element_name(names, {}, key)) {
+			lane = engine_lane(store, row->id);
+		}
+		else if (store.arp) {
+			if (const plugin::ParamElementName* arp_row = plugin::find_element_name(arp::kElementNames, {}, key)) {
+				lane = store.arp->find(arp_row->id);
+			}
+		}
+		if (lane != nullptr) {
+			if (auto done = read_lane(value, read.up_to, *lane); !done) {
+				return done;
+			}
+		}
+	}
+	return {};
+}
+
+std::expected<void, AutomationError> decode_expression(const Value& element, int32_t up_to, bool flat_too,
+                                                       DocParamManager& store) {
+	if (!element.isMap()) {
+		return {};
+	}
+	const auto read_named = [&](std::string_view key, const Value& value) -> std::expected<void, AutomationError> {
+		const plugin::ParamElementName* row = plugin::find_element_name(kExpressionElementNames, {}, key);
+		return row != nullptr ? read_lane(value, up_to, *expression_of(store).find(row->id))
+		                      : std::expected<void, AutomationError>{};
+	};
+	for (const auto& [key, value] : element.entries()) {
+		if (key == "expressionData") {
+			if (value.isMap()) {
+				for (const auto& [name, leaf] : value.entries()) {
+					if (auto done = read_named(name, leaf); !done) {
+						return done;
+					}
+				}
+			}
+		}
+		else if (flat_too && std::ranges::contains(kFlatExpressionNames, key)) {
+			if (auto done = read_named(key, value); !done) {
+				return done;
+			}
+		}
+	}
+	return {};
+}
+
+std::expected<void, AutomationError> decode_midi_params(const Value& midiParams, const FirmwareVersion& firmware,
+                                                        int32_t up_to, int32_t loop_length, DocParamManager& store) {
+	for (const Value* param : serialization::elements_named(midiParams, "param")) {
+		if (!param->isMap()) {
+			continue;
+		}
+		// Where the next `value` goes, as the `cc`s read so far name it.
+		std::variant<std::monostate, plugin::ParamId, uint8_t> target;
+		for (const auto& [key, value] : param->entries()) {
+			if (key == "cc") {
+				const std::string* word = serialization::text_of(&value);
+				if (word == nullptr || same_word(*word, "none")) {
+					continue;
+				}
+				if (same_word(*word, "bend")) {
+					target = kPitchBend;
+				}
+				else if (same_word(*word, "aftertouch")) {
+					target = kPressure;
+				}
+				else if (const auto number = serialization::int_of(&value);
+				         number && *number >= 0 && *number < kNumRealCcNumbers) {
+					if (*number == kModWheelCc && firmware < kModWheelAsCcSince) {
+						target = kSlideTimbre;
+					}
+					else {
+						const auto cc = static_cast<uint8_t>(*number);
+						(void)cc_lane(store, cc);
+						target = cc;
+					}
+				}
+				continue;
+			}
+			if (key != "value") {
+				continue;
+			}
+			if (const auto* dimension = std::get_if<plugin::ParamId>(&target)) {
+				DocAutoParam& lane = *expression_of(store).find(*dimension);
+				if (auto done = read_lane(value, up_to, lane); !done) {
+					return done;
+				}
+				if (*dimension == kPressure) {
+					transposeCCValuesToChannelPressure(lane);
+				}
+				else if (*dimension == kPitchBend) {
+					(void)makeInterpolationGoodAgain(lane, loop_length, kBendQuantization);
+				}
+			}
+			else if (const auto* cc = std::get_if<uint8_t>(&target)) {
+				if (auto done = read_lane(value, up_to, cc_lane(store, *cc)); !done) {
+					return done;
+				}
+			}
+		}
+	}
+	return {};
+}
+
+} // namespace deluge::project

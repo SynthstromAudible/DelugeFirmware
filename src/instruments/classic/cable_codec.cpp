@@ -156,4 +156,15 @@ std::vector<EncodedCable> encode_cables(std::span<const CableState> records) {
 	return out;
 }
 
+std::vector<CableDepthLeaf> depth_leaves(std::span<const CableState> cables) {
+	std::vector<CableDepthLeaf> leaves;
+	leaves.reserve(cables.size());
+	for (const CableState& cable : cables) {
+		if (const plugin::ParamId depth = cable.depth(); depth != plugin::ParamId{} && cable.amount != nullptr) {
+			leaves.push_back({.depth = depth, .amount = cable.amount});
+		}
+	}
+	return leaves;
+}
+
 } // namespace deluge::instruments::classic

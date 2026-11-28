@@ -61,6 +61,19 @@ using AmountTest = std::function<bool(const serialization::Value& amount)>;
 [[nodiscard]] std::vector<CableState> decode_cables(const serialization::Value& patchCables,
                                                     const AmountTest& contains_something);
 
+/// @brief A cable's depth lane as a file holds it: the depth's id, and its `amount` leaf.
+struct CableDepthLeaf {
+	plugin::ParamId depth;
+	const serialization::Value* amount{nullptr};
+};
+
+/// @brief The depth lanes of @p cables: each cable's whose depth has an id. A cable whose depth has none (its
+/// destination already carries three sources, or is no destination) keeps its route but has no lane, so no lane is
+/// stored under another param's id.
+/// @param cables The cables, as decode_cables keeps them.
+/// @return Their lanes' ids and leaves, in the cables' order.
+[[nodiscard]] std::vector<CableDepthLeaf> depth_leaves(std::span<const CableState> cables);
+
 /// @brief One cable as a file writes it: a cable to a param, and the cables controlling its depth, each with the index
 /// of its record, whose depth lane the host renders as the cable's `amount`.
 struct EncodedCable {

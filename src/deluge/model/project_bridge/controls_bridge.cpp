@@ -28,6 +28,7 @@
 #include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
+#include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -396,7 +397,8 @@ deluge::project::CodecPlugins codecPlugins() {
 	                                                                deluge::host::chains::kNaming};
 	return {.namings = namings,
 	        .chains = chainCodec(),
-	        .instruments = {.decode = &decodeInstrument, .encode = &encodeInstrument}};
+	        .instruments = {
+	            .decode = &decodeInstrument, .encode = &encodeInstrument, .decode_cable_depths = &decodeCableDepths}};
 }
 
 } // namespace deluge::bridge

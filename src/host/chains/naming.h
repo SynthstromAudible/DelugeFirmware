@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "host/chains/element_names.h"
 #include "host/chains/params.h"
 #include "plugin/types/param_naming.h"
 
@@ -42,6 +43,13 @@ inline plugin::ParamRef ref_of(plugin::ParamId id) {
 
 /// @brief How files name the host chain's params: by file name only (they have no cables) and
 /// with no mod-knob rule. A cable's pre-3.2 `range` names no param.
-inline constexpr plugin::ParamNaming kNaming{plugin::kGlobalEffectable, &detail::id_of, &detail::ref_of, nullptr};
+inline constexpr plugin::ParamNaming kNaming{.plugin = plugin::kGlobalEffectable,
+                                             .id_of = &detail::id_of,
+                                             .ref_of = &detail::ref_of,
+                                             .mod_knob_target = nullptr,
+                                             .knob_pages = {},
+                                             .elements = kElementNames,
+                                             .blocks = std::span{&kParamBlock, 1},
+                                             .params = kParams};
 
 } // namespace deluge::host::chains
