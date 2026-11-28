@@ -96,7 +96,7 @@ The menu is on views too, through free present functions over its context and st
 `views::oled::menu_*` views; `present_overlay` over `views::grid::pads` and `present_blinks` over `views::grid::blink`.
 Its value turns follow the input rule: `MenuScene::draw_screen` reads and applies a leaf's turn (`apply_value_turn`, over
 `ui/widgets/oled/value_steps.h`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
-the views claim the cursor and the press. The 28 `CustomItem`s still draw themselves through `CustomItem::draw`.
+the views claim the cursor and the press. The patch-cable items (`nodes/patch_cables.cpp`) are on present members and views: the cable list and the source picker through `views::oled::menu_list`, the strength page through `views::oled::menu_cable_strength`, its SELECT-held turn staging the polarity that `CustomItem::commit_pending` writes from `after_render`. The other 25 `CustomItem`s still draw themselves through `CustomItem::draw`.
 
 ## Layer rules
 
