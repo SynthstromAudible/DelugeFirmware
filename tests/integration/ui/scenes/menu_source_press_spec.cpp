@@ -21,6 +21,7 @@
 #include "gui/l10n/l10n.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 
 #include "support/menu_rig.h"
 #include "support/popup_capture.h"
@@ -135,6 +136,15 @@ struct Rig {
 	}
 	const menu::MenuState& st() const { return menu_scene().state(); }
 };
+
+/// @brief The engine's cable from @p source to the param the open strength page patches, on @p r's synth clip, or
+///        null.
+PatchCable* volume_cable(Rig& r, PatchSource source) {
+	PatchCableSet& set = *r.song.clip->paramManager.getPatchCableSet();
+	const uint8_t index = set.getPatchCableIndex(
+	    source, deluge::synth::CableTarget::param(static_cast<uint8_t>(r.st().walk.patching_param)));
+	return index == 255 ? nullptr : &set.patchCables[index];
+}
 
 } // namespace
 
@@ -322,6 +332,75 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(r.st().walk.patch_polarity).to_equal(Polarity::BIPOLAR);
 		expect(r.st().edit_int).to_equal(strength);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
+	});
+
+	it("a press on a non-empty cable list enters the cable under the cursor", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::patch_cables);
+		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
+	});
+
+	it("a Select-held turn leaves the cable's polarity written by the end of the tick", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const int32_t strength = r.st().edit_int;
+		expect(volume_cable(r, PatchSource::VELOCITY)).not_().to_be_null();
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.turn(2);
+		r.tick();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+		expect(r.st().edit_int).to_equal(strength);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+	});
+
+	it("the MIDI and CV buttons write the polarity at once", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		r.press(kCvX, kCvY);
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+	it("a Select-held turn with no cable yet writes nothing until the strength makes the cable", _ {
+		select_language();
+		Rig r;
+		// The first source pad the fixture leaves unpatched to master volume.
+		bool found = false;
+		for (uint8_t y = 0; y < 8 && !found; y++) {
+			r.open(nodes::master_volume);
+			r.shift_press(15, y);
+			found = menu_scene().focused() == &nodes::patch_cable_strength_regular
+			        && volume_cable(r, r.st().walk.patch_source) == nullptr;
+		}
+		expect(found).to_be_true();
+		const PatchSource source = r.st().walk.patch_source;
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.turn(2);
+		r.tick();
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(volume_cable(r, source)).to_be_null();
+		r.turn(1);
+		r.tick();
+		const PatchCable* made = volume_cable(r, source);
+		expect(made).not_().to_be_null();
+		if (made != nullptr) {
+			expect(made->polarity).to_equal(Polarity::UNIPOLAR);
+		}
 	});
 
 	it("SHIFT and a turn edits the strength five places a detent and leaves the polarity", _ {
