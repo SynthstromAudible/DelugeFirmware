@@ -108,6 +108,21 @@ describe iterance_spec_body("project::Iterance", ${
 		expect(label(-1, " of ", Iterance::Label::LONG)).to_equal(std::string("OFF"));
 	});
 
+	it("reads a pre-community-1.3 probability byte's iterance preset", _ {
+		// kProbabilityValueCount + n named the old preset n (1-based); the table opens with FIRST and LAST.
+		using deluge::project::iterance_of_legacy_probability;
+		using deluge::project::kIterancePresets;
+		using deluge::project::kProbabilityValueCount;
+		expect(int32_t{iterance_of_legacy_probability(kProbabilityValueCount + 1).packed()})
+		    .to_equal(int32_t{kIterancePresets[2].packed()});
+		expect(int32_t{iterance_of_legacy_probability(kProbabilityValueCount + 35).packed()})
+		    .to_equal(int32_t{kIterancePresets[36].packed()});
+		expect(int32_t{iterance_of_legacy_probability(kProbabilityValueCount).packed()})
+		    .to_equal(int32_t{deluge::project::kIteranceOff.packed()});
+		expect(int32_t{iterance_of_legacy_probability(kProbabilityValueCount + 36).packed()})
+		    .to_equal(int32_t{deluge::project::kIteranceOff.packed()});
+	});
+
 	it("truncates a label to its buffer and always terminates it", _ {
 		std::array<char, 4> small{'x', 'x', 'x', 'x'};
 		const std::size_t length = format_preset(deluge::project::kCustomIterancePreset, small, "", ":", Iterance::Label::SHORT);
