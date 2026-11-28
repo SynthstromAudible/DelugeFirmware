@@ -18,6 +18,7 @@
 #pragma once
 
 #include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
 #include "project/param_node.h"
 #include <array>
 #include <cstddef>
@@ -137,6 +138,8 @@ inline constexpr std::size_t kEngineParamBlocks = 2;
 /// its table declares, each present only when the live owner holds it, and the lanes of its cables' depths;
 /// `expression` (MPE) and `midi_params` (a MIDI_OUT clip's CC automation) are the host's own spaces.
 struct DocParamManager {
+	/// The plugin whose table names the engine params: a sound's instrument, or a host chain.
+	deluge::plugin::PluginId plugin;
 	std::array<std::optional<DocParamSet>, kEngineParamBlocks> engine_params;
 	std::optional<DocParamSet> expression;
 	/// The arp's params (arp/params.h), where the owner holds an arp.

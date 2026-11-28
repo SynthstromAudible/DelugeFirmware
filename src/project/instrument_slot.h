@@ -18,6 +18,7 @@
 #pragma once
 
 #include "plugin/state_handle.h"
+#include "project/param_automation.h"
 #include "serialization/firmware_version.h"
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace deluge::project {
 
@@ -69,6 +71,9 @@ struct InstrumentCodec {
 	/// Writes @p state's entries into @p element, in the order a sound element holds them, its sync levels relative to
 	/// @p tick_magnitude. The slot's routing is the model's, which it writes beside them.
 	void (*encode)(const plugin::StateHandle& state, serialization::Value& element, int32_t tick_magnitude) = nullptr;
+	/// The lanes of the cable depths a `patchCables` node holds, read up to @p up_to; a cable whose depth has no id
+	/// has none.
+	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
 };
 
 /// @brief Which slot a setting names: a synth track's, by its output's id, or a sound kit row's, by its drum's id.

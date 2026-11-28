@@ -2,8 +2,10 @@
 
 // The instrument codec the model tests give the model: the Deluge instrument's, as the app's is.
 
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
+#include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "serialization/tree.h"
 
@@ -27,12 +29,33 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 	}
 }
 
+/// The lanes of a sound's cables' depths, as the app's bridge reads them (cable_bridge's decodeCableDepths).
+inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value& patchCables, int32_t up_to) {
+	const auto lane = [up_to](const serialization::Value& leaf) {
+		const std::string* text = serialization::text_of(&leaf);
+		return text != nullptr ? decode_automation(*text, up_to) : DocAutoParam{};
+	};
+	std::vector<DocCableDepth> lanes;
+	for (const instruments::classic::CableState& state :
+	     instruments::classic::decode_cables(patchCables, [&](const serialization::Value& leaf) {
+		     const DocAutoParam amount = lane(leaf);
+		     return !amount.nodes.empty() || amount.current_value != 0;
+	     })) {
+		if (const plugin::ParamId depth = state.depth(); depth != plugin::ParamId{}) {
+			lanes.push_back({.depth = depth, .amount = lane(*state.amount)});
+		}
+	}
+	return lanes;
+}
+
 } // namespace detail
 
 /// @brief The instrument codec built on the Deluge instrument.
 /// @return An InstrumentCodec whose decode and encode go through the instrument's codec.
 inline InstrumentCodec test_instrument_codec() {
-	return InstrumentCodec{.decode = &detail::decode_instrument, .encode = &detail::encode_instrument};
+	return InstrumentCodec{.decode = &detail::decode_instrument,
+	                       .encode = &detail::encode_instrument,
+	                       .decode_cable_depths = &detail::decode_cable_depths};
 }
 
 } // namespace deluge::project::test
