@@ -17,6 +17,7 @@
 
 #include "gui/context_menu/stem_export/cancel_stem_export.h"
 #include "definitions_cxx.hpp"
+#include "gui/context_menu/song_menu_seams.h"
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "processing/stem_export/stem_export.h"
@@ -38,7 +39,12 @@ std::span<char const*> CancelStemExport::getOptions() {
 }
 
 bool CancelStemExport::acceptCurrentOption() {
-	stemExport.stopStemExportProcess();
+	if (const auto seam = seams::song_menu_calls().stop_stem_export) {
+		seam();
+	}
+	else {
+		stemExport.stopStemExportProcess();
+	}
 
 	return false; // return false so you exit out of the context menu
 }

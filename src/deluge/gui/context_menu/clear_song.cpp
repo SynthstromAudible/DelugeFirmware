@@ -16,6 +16,7 @@
  */
 
 #include "gui/context_menu/clear_song.h"
+#include "gui/context_menu/song_menu_seams.h"
 #include "gui/l10n/l10n.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -138,7 +139,12 @@ bool ClearSong::acceptCurrentOption() {
 	// The gate closes around the call: nothing that checks the UI mode may start a gesture on either song while
 	// runAccept() replaces one with the other.
 	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-	runAccept();
+	if (const auto seam = seams::song_menu_calls().clear_song) {
+		seam();
+	}
+	else {
+		runAccept();
+	}
 	currentUIMode = UI_MODE_NONE;
 	return true;
 }

@@ -18,6 +18,7 @@
 #include "gui/context_menu/midi_learn_mode.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "gui/context_menu/song_menu_seams.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
@@ -28,6 +29,17 @@
 namespace deluge::gui::context_menu {
 
 PLACE_SDRAM_BSS MidiLearnMode midiLearnMode{};
+
+namespace {
+void exitMode() {
+	if (const auto seam = seams::song_menu_calls().exit_midi_learn) {
+		seam();
+	}
+	else {
+		sessionView.exitMidiLearnMode();
+	}
+}
+} // namespace
 
 bool MidiLearnMode::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 	*cols = 0x01; // Only mode (audition) column
@@ -48,12 +60,15 @@ std::span<char const*> MidiLearnMode::getOptions() {
 }
 
 bool MidiLearnMode::setupAndCheckAvailability() {
+	if (const auto seam = seams::song_menu_calls().enter_midi_learn) {
+		return seam();
+	}
 	sessionView.enterMidiLearnMode();
 	return (currentUIMode == UI_MODE_MIDI_LEARN);
 }
 
 bool MidiLearnMode::acceptCurrentOption() {
-	sessionView.exitMidiLearnMode();
+	exitMode();
 	return false; // return false so you exit out of the context menu
 }
 
@@ -61,7 +76,7 @@ ActionResult MidiLearnMode::buttonAction(deluge::hid::Button b, bool on) {
 	using namespace deluge::hid::button;
 
 	if (b == BACK) {
-		sessionView.exitMidiLearnMode();
+		exitMode();
 	}
 
 	return ContextMenu::buttonAction(b, on);
@@ -70,11 +85,15 @@ ActionResult MidiLearnMode::buttonAction(deluge::hid::Button b, bool on) {
 ActionResult MidiLearnMode::padAction(int32_t x, int32_t y, int32_t on) {
 	// don't allow user to switch modes
 	if (x <= kDisplayWidth) {
+		if (const auto seam = seams::song_menu_calls().session_pad) {
+			seam(x, y, on);
+			return ActionResult::DEALT_WITH;
+		}
 		return sessionView.padAction(x, y, on);
 	}
 	// exit menu with audition pad column
 	else {
-		sessionView.exitMidiLearnMode();
+		exitMode();
 		return ContextMenu::padAction(x, y, on);
 	}
 }
@@ -85,10 +104,18 @@ void MidiLearnMode::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas
 }
 
 ActionResult MidiLearnMode::horizontalEncoderAction(int32_t offset) {
+	if (const auto seam = seams::song_menu_calls().session_encoder) {
+		seam(true, offset);
+		return ActionResult::DEALT_WITH;
+	}
 	return sessionView.horizontalEncoderAction(offset);
 }
 
 ActionResult MidiLearnMode::verticalEncoderAction(int32_t offset) {
+	if (const auto seam = seams::song_menu_calls().session_encoder) {
+		seam(false, offset);
+		return ActionResult::DEALT_WITH;
+	}
 	return sessionView.verticalEncoderAction(offset);
 }
 
