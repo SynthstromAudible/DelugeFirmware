@@ -43,6 +43,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/arp_param_set.h"
@@ -75,6 +76,7 @@ namespace {
 // song (one a load is building) is indexed once it is made current, which marks the index itself.
 void noteDrumListEdit(const Song* song) {
 	deluge::noteStructuralEdit(deluge::StructuralContainer::DRUM_LIST);
+	deluge::bridge::mark_topology_dirty();
 	if (song == nullptr || song == currentSong) {
 		deluge::markMappingIndexStale();
 	}

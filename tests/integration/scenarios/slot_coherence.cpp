@@ -26,6 +26,7 @@
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/state_access.h"
+#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
@@ -36,6 +37,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -47,6 +49,7 @@
 
 #include <cstdio>
 #include <functional>
+#include <utility>
 
 namespace deluge::harness {
 
@@ -354,6 +357,106 @@ std::string parkedIncoherence(::Song& song) {
 	return {};
 }
 
+namespace {
+
+std::string mismatch(const char* what, size_t at) {
+	return std::string(what) + " differ at " + std::to_string(at);
+}
+
+std::string clip_list_incoherence(const ClipArray& clips, std::span<const deluge::project::ClipId> order,
+                                  const deluge::project::Topology& topology, const char* name) {
+	if (clips.size() != order.size()) {
+		return std::string(name) + ": " + std::to_string(order.size()) + " clips recorded, "
+		       + std::to_string(clips.size()) + " in the song";
+	}
+	for (size_t i = 0; i < clips.size(); ++i) {
+		const Clip* clip = clips[i];
+		if (order[i] != deluge::project::ClipId{clip->id()}) {
+			return mismatch(name, i);
+		}
+		const std::optional<uint32_t> output = clip->output != nullptr ? clip->output->id() : std::nullopt;
+		if (topology.track_of(order[i]) != std::optional{deluge::project::TrackId{output.value_or(0)}}) {
+			return std::string(name) + ": clip " + std::to_string(clip->id()) + "'s track differs";
+		}
+	}
+	return {};
+}
+
+std::string instance_incoherence(Output& output, const deluge::project::Track& track) {
+	if (output.clipInstances.size() != track.instances.size()) {
+		return "track " + std::to_string(std::to_underlying(track.id)) + ": instance count differs";
+	}
+	size_t i = 0;
+	for (const ClipInstance& instance : output.clipInstances) {
+		const deluge::project::Instance& recorded = track.instances[i];
+		const uint32_t clip = instance.clip != nullptr ? instance.clip->id() : 0;
+		if (!instance.id || *instance.id != recorded.id || instance.pos != recorded.pos
+		    || instance.length != recorded.length || deluge::project::ClipId{clip} != recorded.clip) {
+			return "track " + std::to_string(std::to_underlying(track.id)) + ": " + mismatch("instances", i)
+			       + (instance.id ? "" : " (no id)") + " pos " + std::to_string(instance.pos) + "/"
+			       + std::to_string(recorded.pos) + " length " + std::to_string(instance.length) + "/"
+			       + std::to_string(recorded.length) + " clip " + std::to_string(clip) + "/"
+			       + std::to_string(std::to_underlying(recorded.clip));
+		}
+		++i;
+	}
+	return {};
+}
+
+std::string kit_incoherence(const Kit& kit, const deluge::project::Track& track) {
+	if (!track.device.kit) {
+		return "track " + std::to_string(std::to_underlying(track.id)) + ": a kit with no rows recorded";
+	}
+	const auto& rows = track.device.kit->rows;
+	size_t i = 0;
+	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next, ++i) {
+		if (i >= rows.size() || !drum->id() || rows[i].id != deluge::project::KitRowId{*drum->id()}) {
+			return "track " + std::to_string(std::to_underlying(track.id)) + ": kit " + mismatch("rows", i);
+		}
+	}
+	if (i != rows.size()) {
+		return "track " + std::to_string(std::to_underlying(track.id)) + ": kit rows differ in count";
+	}
+	return {};
+}
+
+} // namespace
+
+std::string topology_incoherence(::Song& song) {
+	const deluge::project::Topology& topology = song.project.topology;
+	size_t i = 0;
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next, ++i) {
+		if (i >= topology.tracks.size()) {
+			return "tracks: the song has more outputs than recorded tracks";
+		}
+		const deluge::project::Track& track = topology.tracks[i];
+		if (!output->id() || track.id != deluge::project::TrackId{*output->id()}) {
+			return mismatch("tracks", i);
+		}
+		if ((output->type == OutputType::KIT) != (track.device.kind == deluge::project::DeviceKind::KIT)) {
+			return "track " + std::to_string(std::to_underlying(track.id)) + ": device kind differs";
+		}
+		if (output->type == OutputType::KIT) {
+			if (std::string what = kit_incoherence(static_cast<const Kit&>(*output), track); !what.empty()) {
+				return what;
+			}
+		}
+		if (std::string what = instance_incoherence(*output, track); !what.empty()) {
+			return what;
+		}
+	}
+	if (i != topology.tracks.size()) {
+		return "tracks: more recorded tracks than the song has outputs";
+	}
+	if (std::string what =
+	        clip_list_incoherence(song.live.clips.session_clips, topology.session_clips, topology, "session clips");
+	    !what.empty()) {
+		return what;
+	}
+	return clip_list_incoherence(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips, topology,
+	                             "arrangement-only clips");
+}
+
 int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks) {
 	const char* label = checks.expect_incoherent ? "EXPECTED-INCOHERENT" : "FAIL";
 	int32_t failures = 0;
@@ -382,6 +485,17 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 	if (checks.parked) {
 		if (const std::string what = parkedIncoherence(song); !what.empty()) {
 			std::printf("SLOT-COHERENT %s leg=%s %s\n", label, leg, what.c_str());
+			failures++;
+		}
+	}
+	if (checks.topology) {
+		// The records are current at each publish point; the check stands at one. A change no mark noted stays
+		// unrefreshed and is found below.
+		if (&song == currentSong) {
+			deluge::bridge::refresh_topology_if_dirty();
+		}
+		if (const std::string what = topology_incoherence(song); !what.empty()) {
+			std::printf("SLOT-COHERENT %s leg=%s topology: %s\n", label, leg, what.c_str());
 			failures++;
 		}
 	}

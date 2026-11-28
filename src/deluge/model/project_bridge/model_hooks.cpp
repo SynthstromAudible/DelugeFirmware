@@ -22,6 +22,7 @@
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
 #include "util/exceptions.h"
@@ -67,4 +68,6 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+	// A clip instance is one of these vectors' elements: the topology mirrors them
+	deluge::bridge::mark_topology_dirty();
 }

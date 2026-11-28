@@ -344,6 +344,7 @@ Song::~Song() {
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -410,6 +411,7 @@ static void noteOutputListEdit(const Song* song) {
 	if (song == currentSong) {
 		deluge::noteStructuralEdit(deluge::StructuralContainer::OUTPUT_LIST);
 		deluge::markMappingIndexStale();
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -419,6 +421,7 @@ void ClipArray::noteEdit() const {
 	    && (this == &currentSong->live.clips.session_clips
 	        || this == &currentSong->live.clips.arrangement_only_clips)) {
 		deluge::markMappingIndexStale();
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -4725,6 +4728,7 @@ void Song::endInstancesOfActiveClips(int32_t pos, bool detachClipsToo) {
 					}
 					else {
 						clipInstance->length = newLength;
+						deluge::bridge::mark_topology_dirty();
 					}
 				}
 			}
@@ -5508,6 +5512,7 @@ lookAtNextOne:
 				if (deletedAnyElements) {
 					int32_t oldLength = clipInstance->length;
 					clipInstance->length = lengthGotUpTo;
+					deluge::bridge::mark_topology_dirty();
 					arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
 					                      clipInstance);
 				}
