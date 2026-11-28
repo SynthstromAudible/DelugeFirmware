@@ -1,0 +1,45 @@
+#include "project/topology/topology.h"
+
+#include <cppspec.hpp>
+
+using namespace deluge::project;
+
+// clang-format off
+describe topology("the song's topology records", ${
+	it("finds a track by id and a clip's track", _ {
+		Topology t;
+		t.tracks.push_back(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}});
+		t.clips.emplace(ClipId{3}, TopologyClip{.id = ClipId{3}, .track = TrackId{7}});
+		expect(t.track(TrackId{7}) != nullptr).to_equal(true);
+		expect(t.track(TrackId{8}) == nullptr).to_equal(true);
+		expect(t.track_of(ClipId{3}) == std::optional{TrackId{7}}).to_equal(true);
+		expect(t.track_of(ClipId{4}).has_value()).to_equal(false);
+	});
+
+	it("mints instance ids that never repeat", _ {
+		Topology t;
+		const InstanceId a = t.mint_instance();
+		const InstanceId b = t.mint_instance();
+		expect(a != b).to_equal(true);
+	});
+
+	it("compares equal whatever its instance counter, and differs by any list", _ {
+		Topology a;
+		Topology b;
+		(void)b.mint_instance();
+		expect(a == b).to_equal(true);
+		a.session_clips.push_back(ClipId{1});
+		expect(a == b).to_equal(false);
+	});
+
+	it("holds a kit's rows in order", _ {
+		Device kit{.kind = DeviceKind::KIT, .kit = Kit{}};
+		kit.kit->rows.push_back(KitRow{.id = KitRowId{5}});
+		kit.kit->rows.push_back(KitRow{.id = KitRowId{2}});
+		expect(kit.kit->rows[0].id == KitRowId{5}).to_equal(true);
+		expect(kit.kit->rows[1].id == KitRowId{2}).to_equal(true);
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(topology)
