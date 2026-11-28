@@ -44,8 +44,6 @@ using project::TopologyClip;
 using project::Track;
 using project::TrackId;
 
-std::atomic<bool> dirty{false};
-
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
 	case OutputType::KIT:
@@ -128,12 +126,8 @@ void refresh_topology(::Song& song) {
 	records.assign_lists(std::move(fresh));
 }
 
-void mark_topology_dirty() noexcept {
-	dirty.store(true, std::memory_order_release);
-}
-
 void refresh_topology_if_dirty(::Song& song) {
-	if (!dirty.exchange(false, std::memory_order_acq_rel)) {
+	if (!detail::topology_dirty.exchange(false, std::memory_order_acq_rel)) {
 		return;
 	}
 	try {

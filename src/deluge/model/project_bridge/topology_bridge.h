@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <atomic>
+
 class Song;
 
 namespace deluge::bridge {
@@ -28,8 +30,16 @@ namespace deluge::bridge {
 /// @param song The song whose runtime is read and whose records are rewritten.
 void refresh_topology(::Song& song);
 
+namespace detail {
+/// Whether a list the topology mirrors changed since the last refresh. Inline, so the structural-edit hooks mark it
+/// without linking the bridge.
+inline std::atomic<bool> topology_dirty{false};
+} // namespace detail
+
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
-void mark_topology_dirty() noexcept;
+inline void mark_topology_dirty() noexcept {
+	detail::topology_dirty.store(true, std::memory_order_release);
+}
 
 /// @brief [task] Refreshes @p song's topology when a change was noted since the last refresh. On a failure the
 ///        records stay as they were and the change stays noted.
