@@ -887,9 +887,13 @@ LoopType AudioClip::getLoopingType(ModelStackWithTimelineCounter const* modelSta
 
 void AudioClip::unassignVoiceSample(bool wontBeUsedAgain) {
 	if (voiceSample) {
-		voiceSample->beenUnassigned(wontBeUsedAgain);
-		AudioEngine::voiceSampleUnassigned(voiceSample);
+		// Forget it first. This also runs on the interaction tier, where a render block can come in between any two of
+		// these steps: it must find no voice sample, not one that is half torn down or already back in the pool (which
+		// it would render through, and then hand back a second time).
+		VoiceSample* departing = voiceSample;
 		voiceSample = nullptr;
+		departing->beenUnassigned(wontBeUsedAgain);
+		AudioEngine::voiceSampleUnassigned(departing);
 	}
 }
 
