@@ -1230,5 +1230,125 @@ describe values_w("ui::widgets::oled::values", $ {
 		r.reference.draw_string("Db-E", 28, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
+	// ------------------------------------------------------------ the draw-only widgets
+
+	it("draws a value without its turn: show_int leaves the turn unclaimed and reports the press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 turned;
+		widgets::core::ScrollText sc;
+		turned.input.turn = 3;
+		turned.input.select_pressed = true;
+		show_int(quiet.frame, quiet.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"}, sc);
+		const widgets::core::Response r =
+		    show_int(turned.frame, turned.frame.bounds(), 42, Range{.min = 0, .max = 99}, IntLook{.unit = "ms"}, sc);
+		expect(r.entered).to_be_true();
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
+
+		uitest::Rig48 editor;
+		int32_t value = 42;
+		int_value(editor.frame, editor.frame.bounds(), value, Range{.min = 0, .max = 99}, ValueStyle{.unit = "ms"});
+		expect(quiet.pbm()).to_equal(editor.pbm());
+	});
+
+	it("draws an item's own lines in place of the digits", _ {
+		uitest::Rig48 r;
+		widgets::core::ScrollText sc;
+		const IntLines lines{.rows = {"ROW ONE", "ROW TWO", "CHANNEL"}, .number = "3"};
+		show_int(r.frame, r.frame.bounds(), 2, Range{.min = 0, .max = 255}, IntLook{.lines = &lines}, sc);
+		uitest::Rig48 alone;
+		widgets::core::ScrollText sc2;
+		int_lines(alone.frame, lines, sc2);
+		expect(r.pbm()).to_equal(alone.pbm());
+	});
+
+	it("draws a decimal without its turn or its horizontal tick", _ {
+		uitest::Rig64 quiet;
+		uitest::Rig64 turned;
+		widgets::core::Blink b1;
+		widgets::core::Blink b2;
+		turned.input.turn = 2;
+		turned.input.horizontal = 1;
+		turned.input.select_pressed = true;
+		show_decimal(quiet.frame, quiet.frame.bounds(), 1234, 2, 1, b1, DecimalTick{});
+		const widgets::core::Response r = show_decimal(turned.frame, turned.frame.bounds(), 1234, 2, 1, b2, DecimalTick{});
+		expect(r.entered).to_be_true();
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.ctx.claims.horizontal).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
+
+		uitest::Rig64 editor;
+		int32_t value = 1234;
+		int8_t pos = 1;
+		widgets::core::Blink b3;
+		decimal_value(editor.frame, editor.frame.bounds(), value, Range{.min = 0, .max = 9999}, 2, pos, b3);
+		expect(quiet.pbm()).to_equal(editor.pbm());
+	});
+
+	it("draws an enumeration's window without its turn, and reports the press", _ {
+		const std::string_view names[] = {"AAA", "BBB", "CCC", "DDD", "EEE", "FFF"};
+		uitest::Rig48 quiet;
+		uitest::Rig48 turned;
+		widgets::core::ListState st1;
+		widgets::core::ListState st2;
+		widgets::core::ScrollText sc1;
+		widgets::core::ScrollText sc2;
+		turned.input.turn = 1;
+		turned.input.select_pressed = true;
+		show_enum(quiet.frame, menu_rect(quiet.frame), 4, names, st1, sc1);
+		const widgets::core::Response r = show_enum(turned.frame, menu_rect(turned.frame), 4, names, st2, sc2);
+		expect(r.entered).to_be_true();
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
+		expect(int32_t{st2.cursor}).to_equal(4);
+
+		uitest::Rig48 editor;
+		int32_t index = 4;
+		widgets::core::ListState st3;
+		widgets::core::ScrollText sc3;
+		enum_value(editor.frame, menu_rect(editor.frame), index, names, st3, sc3);
+		expect(quiet.pbm()).to_equal(editor.pbm());
+	});
+
+	it("draws a toggle without its turn, and reports the press", _ {
+		uitest::Rig64 quiet;
+		uitest::Rig64 turned;
+		widgets::core::ScrollText sc1;
+		widgets::core::ScrollText sc2;
+		turned.input.turn = -1;
+		turned.input.select_pressed = true;
+		show_toggle(quiet.frame, menu_rect(quiet.frame), true, "OFF", "ON", sc1);
+		const widgets::core::Response r = show_toggle(turned.frame, menu_rect(turned.frame), true, "OFF", "ON", sc2);
+		expect(r.entered).to_be_true();
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
+
+		uitest::Rig64 editor;
+		bool value = true;
+		widgets::core::ScrollText sc3;
+		toggle(editor.frame, menu_rect(editor.frame), value, "OFF", "ON", sc3);
+		expect(quiet.pbm()).to_equal(editor.pbm());
+	});
+
+	it("draws a range from its finished ends without its turn, and reports the press", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 turned;
+		turned.input.turn = 2;
+		turned.input.horizontal = 1;
+		turned.input.select_pressed = true;
+		show_range(quiet.frame, quiet.frame.bounds(), RangeEdge::Right, "90", "150");
+		const widgets::core::Response r = show_range(turned.frame, turned.frame.bounds(), RangeEdge::Right, "90", "150");
+		expect(r.entered).to_be_true();
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.ctx.claims.horizontal).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
+
+		uitest::Rig48 editor;
+		int32_t lower = 90, upper = 150;
+		RangeEdge edge = RangeEdge::Right;
+		range_value(editor.frame, editor.frame.bounds(), lower, upper, Range{.min = 60, .max = 240}, edge, fmt_int,
+		            RangeClamp::Push);
+		expect(quiet.pbm()).to_equal(editor.pbm());
+	});
 });
 DELUGE_SPEC(values_spec, values_w)

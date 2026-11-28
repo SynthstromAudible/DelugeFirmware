@@ -269,4 +269,69 @@ core::Response range_value(OledFrame& f, gfx::oled::Rect rect, int32_t& lower, i
                            RangeEdge& edge, RangeFormatFn format, RangeClamp clamp, bool focused = true,
                            const void* hook_ctx = nullptr);
 
+/// @name Draw-only value widgets
+///
+/// Each draws exactly what its editing widget above draws for a given value, from words already finished, and reads
+/// no turn: a scene applies the turn to the value first (`ui/widgets/oled/value_steps.h`) and hands the result here.
+/// The select press (and, through it, held select) is still the widget's: it reports `Response::entered`.
+/// @{
+
+/// @brief `MidiFollowChannel`'s screen: three Apple rows, the second side-scrolling, and @p number (when set) on the
+///        third at eight cells in.
+struct IntLines {
+	std::string_view rows[3] = {};
+	std::string_view number = {};
+};
+
+/// @brief What `show_int` draws for a value: `ValueStyle`'s drawing fields, with the label as finished text.
+struct IntLook {
+	std::string_view unit = {};
+	bool off_at_zero = false;
+	bool continuous = false;
+	/// `ValueStyle::label_in_digits`.
+	bool label_in_digits = false;
+	/// `ValueStyle::label`'s answer for the value; empty for the digits.
+	std::string_view label = {};
+	/// The item's own screen in place of the digits (`ValueStyle::draw`'s case), or null.
+	const IntLines* lines = nullptr;
+};
+
+/// @brief `int_value`'s screen for @p value.
+/// @param scroll  Side-scroll state for `IntLook::lines`' scrolling row.
+/// @param focused Whether the press is this widget's to read.
+/// @return `entered` on a select press while @p focused; `focused` echoes it.
+core::Response show_int(OledFrame& f, gfx::oled::Rect rect, int32_t value, Range range, const IntLook& look,
+                        core::ScrollText& scroll, bool focused = true);
+
+/// @brief What moved on a decimal this tick, for the cursor's blink: a horizontal tick restarts it lit, a value change
+///        dark (`decimal_value`'s blink phase convention).
+struct DecimalTick {
+	bool cursor_moved = false;
+	bool value_changed = false;
+};
+
+/// @brief `decimal_value`'s screen for @p value with the cursor under @p edit_pos, or @p word in the digits' place
+///        with no cursor.
+core::Response show_decimal(OledFrame& f, gfx::oled::Rect rect, int32_t value, uint8_t places, int8_t edit_pos,
+                            core::Blink& blink, DecimalTick tick, std::string_view word = {}, bool focused = true);
+
+/// @brief `enum_value`'s screen: the window of @p names around @p index. Claims the select; reports `entered` on a
+///        press over a non-empty list.
+core::Response show_enum(OledFrame& f, gfx::oled::Rect rect, int32_t index, std::span<const std::string_view> names,
+                         core::ListState& state, core::ScrollText& scroll_label);
+
+/// @brief `toggle`'s screen for @p value. Claims the select; reports `entered` on a press.
+core::Response show_toggle(OledFrame& f, gfx::oled::Rect rect, bool value, std::string_view off_label,
+                           std::string_view on_label, core::ScrollText& scroll_label);
+
+/// @brief `range_value`'s screen: @p lower_text, then `-` and @p upper_text unless that is empty (the caller leaves
+///        it empty for `mayShowJustOne`), with @p edge's end inverted.
+core::Response show_range(OledFrame& f, gfx::oled::Rect rect, RangeEdge edge, std::string_view lower_text,
+                          std::string_view upper_text, bool focused = true);
+
+/// @brief `IntLines` alone, as `show_int` draws them.
+void int_lines(OledFrame& f, const IntLines& lines, core::ScrollText& scroll);
+
+/// @}
+
 } // namespace deluge::ui::widgets::oled
