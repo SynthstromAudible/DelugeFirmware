@@ -50,19 +50,6 @@ std::string_view label_of(const ValueStyle& style, int32_t value, std::span<char
 	return style.label != nullptr ? style.label(value, style.hook_ctx, out) : std::string_view{};
 }
 
-/// `value + delta`, clamped into \p range. Widened to 64 bits first because the sum can overflow
-/// int32 near the type's ends, and the clamp that follows would then read a wrapped value.
-int32_t add_clamped(int32_t value, int64_t delta, Range range) {
-	const int64_t next = static_cast<int64_t>(value) + delta;
-	return static_cast<int32_t>(std::clamp<int64_t>(next, range.min, range.max));
-}
-
-/// A `step` of 0 would freeze the coarse knob, so it is read as the default (1) rather than
-/// honoured.
-int32_t coarse_step(Range range) {
-	return range.step != 0 ? range.step : 1;
-}
-
 /// Render \p body over the whole of \p f, *unfocused*.
 ///
 /// The composite widgets below (`enum_value`, `toggle`) own the select encoder themselves and
@@ -79,15 +66,6 @@ void render_unfocused(OledFrame& f, F&& body) {
 	f.region(f.bounds(), /*focused*/ false, std::forward<F>(body));
 }
 
-/// `10^exponent`, saturated at INT32_MAX.
-int32_t pow10(int32_t exponent) {
-	int64_t v = 1;
-	for (int32_t i = 0; i < exponent && v <= INT32_MAX; i++) {
-		v *= 10;
-	}
-	return static_cast<int32_t>(std::min<int64_t>(v, INT32_MAX));
-}
-
 } // namespace
 
 core::Response int_value(OledFrame& f, Rect rect, int32_t& value, Range range, ValueStyle style, bool focused) {
@@ -97,12 +75,11 @@ core::Response int_value(OledFrame& f, Rect rect, int32_t& value, Range range, V
 	if (focused) {
 		// Ports legacy `Integer::selectEncoderAction`: add, then clamp to [min, max].
 		f.claim_turn();
-		const int64_t delta = select_delta(f) * coarse_step(range);
-		if (delta != 0) {
+		const auto offset = static_cast<int32_t>(select_delta(f));
+		if (offset != 0) {
 			const std::optional<int32_t> turned =
-			    style.turn != nullptr ? style.turn(value, static_cast<int32_t>(select_delta(f)), style.hook_ctx)
-			                          : std::nullopt;
-			const int32_t next = turned ? std::clamp(*turned, range.min, range.max) : add_clamped(value, delta, range);
+			    style.turn != nullptr ? style.turn(value, offset, style.hook_ctx) : std::nullopt;
+			const int32_t next = turned ? std::clamp(*turned, range.min, range.max) : step_int(value, offset, range);
 			if (next != value) {
 				value = next;
 				resp.changed = true;
@@ -197,21 +174,15 @@ core::Response decimal_value(OledFrame& f, Rect rect, int32_t& value, Range rang
 		// the legacy ordering, where the moving-cursor flag is set unconditionally after the
 		// position update).
 		horizontal_ticked = horizontal != 0 && !named;
-		if (!named && horizontal > 0 && edit_pos > 0) {
-			edit_pos--;
-		}
-		else if (!named && horizontal < 0 && static_cast<int64_t>(pow10(edit_pos)) * 10 <= range.max) {
-			edit_pos++;
+		if (!named) {
+			edit_pos = step_decimal_place(edit_pos, horizontal, range);
 		}
 
 		// Ports legacy `Decimal::selectEncoderAction`: the value moves by 10^edit_pos per detent, then clamps.
 		// `RetriggerPhase`'s override first puts a value below zero at minus one step.
-		const int64_t step = pow10(edit_pos);
-		const int64_t delta = select_delta(f) * step;
-		if (delta != 0) {
-			const int32_t from =
-			    style.restart_from_negative && delta > 0 && value < 0 ? static_cast<int32_t>(-step) : value;
-			const int32_t next = add_clamped(from, delta, range);
+		const auto offset = static_cast<int32_t>(select_delta(f));
+		if (offset != 0) {
+			const int32_t next = step_decimal(value, offset, range, edit_pos, style.restart_from_negative);
 			if (next != value) {
 				value = next;
 				resp.changed = true;
@@ -322,12 +293,8 @@ core::Response enum_value(OledFrame& f, Rect rect, int32_t& index, std::span<con
 	}
 
 	// Ports legacy `Enumeration::selectEncoderAction`.
-	int32_t next = std::clamp<int32_t>(index, 0, n - 1);
-	if (f.turn() != 0) {
-		// `SoundEditor::selectEncoderAction` hands a non-submenu item five detents a click while SHIFT is held.
-		next += static_cast<int32_t>(select_delta(f));
-		next = wrap ? ((next % n) + n) % n : std::clamp<int32_t>(next, 0, n - 1);
-	}
+	// `SoundEditor::selectEncoderAction` hands a non-submenu item five detents a click while SHIFT is held.
+	const int32_t next = step_enum(index, f.turn() != 0 ? static_cast<int32_t>(select_delta(f)) : 0, n, wrap);
 	resp.changed = next != index;
 	index = next;
 	if (resp.changed) {
@@ -367,10 +334,7 @@ core::Response toggle(OledFrame& f, Rect rect, bool& value, std::string_view off
 
 	f.claim_turn();
 	f.claim_select();
-	bool next = value;
-	if (f.turn() != 0) {
-		next = f.turn() > 0; // Ports legacy `Toggle::selectEncoderAction`
-	}
+	const bool next = step_toggle(value, f.turn()); // Ports legacy `Toggle::selectEncoderAction`
 	resp.changed = next != value;
 	value = next;
 	if (resp.changed) {
@@ -401,65 +365,21 @@ core::Response range_value(OledFrame& f, Rect rect, int32_t& lower, int32_t& upp
 		// selects the end it points at. (Legacy's `mayEditRangeEdge` arms have no override that
 		// reaches this widget -- see values.h.)
 		f.claim_horizontal();
-		const int8_t horizontal = f.horizontal();
-		if (horizontal != 0) {
-			const RangeEdge wanted = horizontal < 0 ? RangeEdge::Left : RangeEdge::Right;
-			const RangeEdge next = edge == wanted ? RangeEdge::Off : wanted;
-			if (next != edge) {
-				edge = next;
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
+		const RangeEdge next_edge = step_range_edge(edge, f.horizontal());
+		if (next_edge != edge) {
+			edge = next_edge;
+			resp.changed = true;
+			f.gate().request_repaint();
 		}
 
 		f.claim_turn();
-		const int64_t delta = select_delta(f) * coarse_step(range);
-		if (delta != 0) {
-			const int32_t was_lower = lower;
-			const int32_t was_upper = upper;
-			switch (edge) {
-			case RangeEdge::Left:
-				if (clamp == RangeClamp::Push) {
-					// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).
-					lower = add_clamped(lower, delta, range);
-					if (upper < lower) {
-						upper = lower;
-					}
-				}
-				else {
-					// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`): the
-					// *other end* is the ceiling, so `Range::max` never enters this arm.
-					lower = add_clamped(lower, delta, Range{range.min, upper, range.step});
-				}
-				break;
-			case RangeEdge::Right:
-				if (clamp == RangeClamp::Push) {
-					// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).
-					upper = add_clamped(upper, delta, range);
-					if (upper < lower) {
-						lower = upper;
-					}
-				}
-				else {
-					// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`).
-					upper = add_clamped(upper, delta, Range{lower, range.max, range.step});
-				}
-				break;
-			case RangeEdge::Off:
-				// `IntegerRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`) /
-				// `KeyRange::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`), which are the
-				// same statement in both subclasses: with no edge selected a split range refuses to move at all, and a
-				// coincident one moves as one value.
-				if (lower == upper) {
-					lower = add_clamped(lower, delta, range);
-					upper = lower;
-				}
-				break;
-			}
-			if (lower != was_lower || upper != was_upper) {
-				resp.changed = true;
-				f.gate().request_repaint();
-			}
+		const RangeStepped stepped =
+		    step_range(lower, upper, edge, static_cast<int32_t>(select_delta(f)), range, clamp);
+		if (stepped.lower != lower || stepped.upper != upper) {
+			lower = stepped.lower;
+			upper = stepped.upper;
+			resp.changed = true;
+			f.gate().request_repaint();
 		}
 	}
 

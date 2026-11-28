@@ -206,7 +206,7 @@ void MenuView::render_horizontal(MenuCore core, deluge::ui::widgets::oled::OledF
 			else {
 				const IntRange range = bindings::range(target, ctx);
 				// The toolkit's own guard: a zero `step` would give a dead select knob
-				// (`coarse_step` in `ui/widgets/oled/values.cpp`).
+				// (`coarse_step` in `ui/widgets/oled/value_steps.cpp`).
 				int32_t step = range.step != 0 ? range.step : 1;
 				// `getNumberEditSize` on a horizontal page (`origin/main:src/deluge/gui/menu_item/decimal.cpp`): a
 				// Decimal moves 1.00 a detent, 0.01 with SELECT or SHIFT held; a node's own `HorizontalStep` overrides
