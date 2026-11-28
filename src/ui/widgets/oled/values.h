@@ -329,6 +329,10 @@ core::Response show_toggle(OledFrame& f, gfx::oled::Rect rect, bool value, std::
 core::Response show_range(OledFrame& f, gfx::oled::Rect rect, RangeEdge edge, std::string_view lower_text,
                           std::string_view upper_text, bool focused = true);
 
+/// @brief The select press a value screen drawn without a value widget reports (the sync level's centred name).
+/// @return `entered` on a select press; nothing else set.
+core::Response select_press(OledFrame& f);
+
 /// @brief `IntLines` alone, as `show_int` draws them.
 void int_lines(OledFrame& f, const IntLines& lines, core::ScrollText& scroll);
 

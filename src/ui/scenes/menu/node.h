@@ -320,10 +320,11 @@ using TurnFn = std::optional<int32_t> (*)(const MenuContext& ctx, int32_t value,
 ///        against.
 using TickMagnitudeFn = int32_t (*)(const MenuContext& ctx);
 
-/// @brief `Binding::leaf_draw`'s hook: legacy's `drawInteger` override that draws an `Int` item's whole screen below
-///        its title, given the value after this tick's edit and the screen's side-scroll state.
-using LeafDrawFn = void (*)(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, int32_t value,
-                            deluge::ui::widgets::core::ScrollText& scroll);
+/// @brief `Binding::leaf_lines`' hook: legacy's `drawInteger` override that draws an `Int` item's whole screen below
+///        its title, as the lines `widgets::oled::int_lines` draws for the value after this tick's edit.
+/// @param scratch Storage the returned lines may point into; it outlives the draw.
+using LeafLinesFn = deluge::ui::widgets::oled::IntLines (*)(const MenuContext& ctx, int32_t value,
+                                                            std::span<char> scratch);
 
 /// @brief A horizontal column's select-turn step -- legacy's `getNumberEditSize` overrides on a horizontal page.
 struct HorizontalStep {
@@ -507,9 +508,9 @@ struct Binding {
 	///        `ValueStyle::label_in_digits` it is legacy's `drawInteger` override instead: the text takes the digits'
 	///        place, in their face and band, and a continuous value keeps its bar. Null for every ordinary node.
 	ValueTextFn leaf_text = nullptr;
-	/// @brief Legacy's `drawInteger` override that draws the item's own screen (`LeafDrawFn`). Null for every ordinary
-	///        node.
-	LeafDrawFn leaf_draw = nullptr;
+	/// @brief Legacy's `drawInteger` override that draws the item's own screen (`LeafLinesFn`). Null for every
+	///        ordinary node.
+	LeafLinesFn leaf_lines = nullptr;
 	/// @brief Legacy's `drawPixelsForOled` override on a `Decimal` that names some of its values (`cv::Volts`' Hz/V at
 	///        0, `osc::RetriggerPhase`'s OFF below 0): while this answers (`ValueTextUse::Column`), the full screen
 	///        draws the word with no cursor and the horizontal encoder moves nothing. Null for every ordinary node.
@@ -1411,9 +1412,9 @@ constexpr Node with_after_write(Node n, SetFn apply) {
 	return n;
 }
 
-/// @brief `n` drawing its full-screen value with @p draw (`Binding::leaf_draw`).
-constexpr Node with_leaf_draw(Node n, LeafDrawFn draw) {
-	n.bind.leaf_draw = draw;
+/// @brief `n` drawing its full-screen value as @p lines (`Binding::leaf_lines`).
+constexpr Node with_leaf_lines(Node n, LeafLinesFn lines) {
+	n.bind.leaf_lines = lines;
 	return n;
 }
 

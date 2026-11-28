@@ -153,15 +153,15 @@ std::optional<int32_t> turn_follow_channel(const MenuContext& ctx, int32_t value
 ///        the MIDI command screen's three rows.
 /// @param input  The follow input the node edits.
 /// @param ctx    The menu's context, whose MIDI devices port reads the binding and names the device.
-/// @param f      The frame the item draws in.
-/// @param value  The channel or zone after this tick's edit.
-/// @param scroll The side-scroll state of the device's name.
-void follow_channel_draw(project::FollowInput input, const MenuContext& ctx, deluge::ui::widgets::oled::OledFrame& f,
-                         int32_t value, deluge::ui::widgets::core::ScrollText& scroll);
+/// @param value   The channel or zone after this tick's edit.
+/// @param scratch Storage for the channel's number.
+/// @return The three rows; the device's name (the second) side-scrolls.
+deluge::ui::widgets::oled::IntLines follow_channel_lines(project::FollowInput input, const MenuContext& ctx,
+                                                         int32_t value, std::span<char> scratch);
 template <project::FollowInput Input>
-void draw_follow_channel(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, int32_t value,
-                         deluge::ui::widgets::core::ScrollText& scroll) {
-	follow_channel_draw(Input, ctx, f, value, scroll);
+deluge::ui::widgets::oled::IntLines lines_follow_channel(const MenuContext& ctx, int32_t value,
+                                                         std::span<char> scratch) {
+	return follow_channel_lines(Input, ctx, value, scratch);
 }
 
 /// @brief `midi::FollowKitRootNote::learnNoteOn`
@@ -363,7 +363,7 @@ inline constexpr IntRange kFollowChannelRange{0, kFollowChannelUnassigned, 1};
 /// One follow-channel node. `n` is its `project::FollowInput`'s value (A = 0, B = 1, C = 2, TRACK_1 = 3 .. TRACK_16 =
 /// 18), which also numbers a track's title.
 #define DELUGE_FOLLOW_CHANNEL(node_name, n, name_id)                                                                   \
-	inline constexpr Node node_name = with_leaf_draw(                                                                  \
+	inline constexpr Node node_name = with_leaf_lines(                                                                 \
 	    with_turn(                                                                                                     \
 	        with_learn(with_title_arg(                                                                                 \
 	                       int_item(sid(String::name_id), get_follow_channel<static_cast<project::FollowInput>(n)>,    \
@@ -372,7 +372,7 @@ inline constexpr IntRange kFollowChannelRange{0, kFollowChannelUnassigned, 1};
 	                   learn_follow_channel<static_cast<project::FollowInput>(n)>,                                     \
 	                   unlearn_follow_channel<static_cast<project::FollowInput>(n)>),                                  \
 	        turn_follow_channel),                                                                                      \
-	    draw_follow_channel<static_cast<project::FollowInput>(n)>)
+	    lines_follow_channel<static_cast<project::FollowInput>(n)>)
 
 DELUGE_FOLLOW_CHANNEL(midi_follow_channel_a, 0, STRING_FOR_FOLLOW_CHANNEL_A);
 DELUGE_FOLLOW_CHANNEL(midi_follow_channel_b, 1, STRING_FOR_FOLLOW_CHANNEL_B);

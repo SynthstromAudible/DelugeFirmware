@@ -2096,7 +2096,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 
 	it("every follow channel draws its own screen and turns its own way", _ {
 		for (const Node* node : nodes::kMidiFollowChannelChildren) {
-			expect(node->bind.leaf_draw).not_().to_be_null();
+			expect(node->bind.leaf_lines).not_().to_be_null();
 			expect(node->bind.turn).not_().to_be_null();
 		}
 	});

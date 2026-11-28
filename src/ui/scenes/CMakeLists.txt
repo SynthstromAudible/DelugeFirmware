@@ -17,6 +17,7 @@ add_library(deluge_ui_scenes STATIC
     menu/menu_core.cpp
     menu/menu_scene.cpp
     menu/present.cpp
+    menu/surface_present.cpp
     menu/shortcut_overlay.cpp
     menu/value_session.cpp
     menu/view.cpp

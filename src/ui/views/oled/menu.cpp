@@ -1,0 +1,44 @@
+#include "ui/views/oled/menu.h"
+
+#include "ui/gfx/oled/font.h"
+#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/text.h"
+
+namespace deluge::ui::views::oled {
+
+widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m, widgets::core::ListState& state,
+                                  widgets::core::ScrollText& scroll) {
+	widgets::oled::title(f, m.title);
+	// `menu_rect(f)` is the legacy-reproducing rect (`menu_rect` in `ui/widgets/oled/list.h`), never a hand-computed
+	// one.
+	return widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll);
+}
+
+widgets::core::Response menu_int(widgets::oled::OledFrame& f, const MenuInt& m, widgets::core::ScrollText& scroll) {
+	widgets::oled::title(f, m.title);
+	widgets::oled::IntLook look = m.look;
+	look.lines = m.has_lines ? &m.lines : nullptr;
+	// `f.bounds()`, not `menu_rect(f)`: `show_int` places its digits at a rect-relative `kValueY` calibrated for the
+	// whole panel; `menu_rect` would add `Style::menu_base_y` on top and clip the huge digits off the bottom edge.
+	return widgets::oled::show_int(f, f.bounds(), m.value, m.range, look, scroll);
+}
+
+widgets::core::Response menu_decimal(widgets::oled::OledFrame& f, const MenuDecimal& m, widgets::core::Blink& blink) {
+	widgets::oled::title(f, m.title);
+	// `f.bounds()`: `show_decimal` draws at a canvas-absolute y and honours the rect horizontally only.
+	return widgets::oled::show_decimal(f, f.bounds(), m.value, m.places, m.edit_pos, blink, m.tick, m.word);
+}
+
+widgets::core::Response menu_sync_level(widgets::oled::OledFrame& f, const MenuSyncLevel& m) {
+	widgets::oled::title(f, m.title);
+	// The Big face (`MetricBold13`), not `value_font`: legacy draws this one smaller at its own baseline
+	// (`kSyncValueY`), and `Style` carries no field for it. No band clear: the shell clears the canvas before any scene
+	// draws, as legacy's `SyncLevel::drawPixelsForOled` relies on too.
+	constexpr gfx::oled::FontId kFont = gfx::oled::FontId::MetricBold13;
+	const gfx::oled::Rect band{f.bounds().x, f.bounds().y + widgets::core::kSyncValueY, f.bounds().w,
+	                           widgets::oled::text_height_for(kFont)};
+	widgets::oled::text(f, band, m.name, {.font = kFont, .align = widgets::oled::Align::Centre});
+	return widgets::oled::select_press(f);
+}
+
+} // namespace deluge::ui::views::oled

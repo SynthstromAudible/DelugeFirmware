@@ -46,47 +46,15 @@ void MenuView::render(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, co
 	MenuContext& ctx = core.ctx;
 	MenuState& st = core.st;
 	const Node* node = &node_ref;
-	st.tick.render_resp = {};
-	st.tick.column_press = false;
-	st.tick.select_shift = f.shift();
-
-	// **The depth test precedes the read.** At depth 0 `owns` leaves Back to `handle()`, which pops the scene --
-	// legacy's back at the root closing the editor (`SoundEditor::buttonAction`'s BACK arm -> `goUpOneLevel()`, whose
-	// depth-0 arm is `exitCompletely()`) -- so the render must not read it there: the read IS the claim. Nor where the
-	// UI mode refuses BACK.
-	if (st.depth > 0 && st.tick.back_acts) {
-		st.tick.back_claimed = f.back_pressed();
-	}
-
 	switch (node->kind) {
 	case Kind::Submenu:
-		if (is_horizontal(ctx, *node)) {
-			render_horizontal(core, f, *node);
-		}
-		else {
-			render_vertical(core, f, *node);
-		}
-		break;
-	case Kind::Int:
-		render_leaf_int(core, f, *node);
-		break;
-	case Kind::Decimal:
-		// A `DecimalWithoutScrolling` names its value and edits a step at a time, as an integer screen does.
-		if (node->bind.leaf_text != nullptr) {
-			render_leaf_int(core, f, *node);
-		}
-		else {
-			render_leaf_decimal(core, f, *node);
-		}
+		render_horizontal(core, f, *node);
 		break;
 	case Kind::Enum:
 		render_leaf_enum(core, f, *node);
 		break;
 	case Kind::Toggle:
 		render_leaf_toggle(core, f, *node);
-		break;
-	case Kind::SyncLevel:
-		render_leaf_sync_level(core, f, *node);
 		break;
 	case Kind::Range:
 		render_leaf_range(core, f, *node);
@@ -97,46 +65,14 @@ void MenuView::render(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, co
 		}
 		break;
 	default: {
-		// Every `Kind` `node.h` declares has an arm above. Nothing in the current tree reaches this
-		// arm; it stays only so a newly added `Kind` still draws its title rather than nothing at
-		// all until its own interpreter exists.
+		// Every `Kind` `node.h` declares has an arm here or in `MenuScene::draw_screen`. Nothing in the current tree
+		// reaches this arm; it stays only so a newly added `Kind` still draws its title rather than nothing at all
+		// until its own interpreter exists.
 		NodeText scratch;
 		deluge::ui::widgets::oled::title(f, display_text(*node, ValueTextUse::Title, ctx, scratch));
 		break;
 	}
 	}
-}
-
-void MenuView::render_vertical(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText title_scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, title_scratch));
-
-	const Node* kids[kMaxMenuChildren];
-	const size_t n = visible_children(ctx, node, kids);
-
-	deluge::ui::widgets::oled::ListRow rows[kMaxMenuChildren];
-	NodeText label_scratch[kMaxMenuChildren];
-	// One row's note per list: only `Linked` writes one, and its list holds it once.
-	char note_scratch[sizeof(NodeText::chars)];
-	bool noted = false;
-	for (size_t i = 0; i < n; i++) {
-		rows[i].label = display_text(*kids[i], ValueTextUse::Name, ctx, label_scratch[i]);
-		rows[i].icon = row_icon(*kids[i], ctx);
-		rows[i].selectable = true;
-		if (!noted) {
-			rows[i].below = row_note(*kids[i], ctx, note_scratch);
-			noted = !rows[i].below.empty();
-		}
-	}
-
-	// `menu_rect(f)` is the legacy-reproducing rect (`menu_rect` in `ui/widgets/oled/list.h`) -- never a hand-computed
-	// one. `list` clamps the cursor, walks it with `f.turn()`, and reports `entered` on a select
-	// press, claiming both for the tick.
-	st.tick.render_resp = deluge::ui::widgets::oled::list(f, deluge::ui::widgets::oled::menu_rect(f), st.list[st.depth],
-	                                                      std::span<const deluge::ui::widgets::oled::ListRow>{rows, n},
-	                                                      st.scroll[st.depth]);
 }
 
 int32_t MenuView::accelerated_detents(deluge::ui::widgets::oled::OledFrame& f, int8_t turned) {
@@ -318,69 +254,6 @@ void MenuView::render_horizontal(MenuCore core, deluge::ui::widgets::oled::OledF
 	}
 }
 
-void MenuView::render_leaf_int(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	// `f.bounds()`, NOT `menu_rect(f)`: `int_value` places its digits at a rect-relative
-	// `kValueY`, calibrated (per its own doc comment) for `rect == f.bounds()` -- exactly the
-	// same reason `render_leaf_decimal` below takes `f.bounds()` rather than `menu_rect(f)`.
-	// Passing `menu_rect(f)` here would add `Style::menu_base_y` (14px on the 48-row panel) on top of
-	// `kValueY`'s own offset and push the huge digit glyph low enough to clip off the panel's
-	// bottom edge.
-	// A param is legacy's `IntegerContinuous` (`patched_param::Integer`, `UnpatchedParam`): the digits over a value
-	// bar.
-	deluge::ui::widgets::oled::ValueStyle style = node.bind.style;
-	style.continuous = node.bind.param.valid();
-	struct LabelCall {
-		const Node* node;
-		const MenuContext* ctx;
-		deluge::ui::widgets::core::ScrollText* scroll;
-	};
-	const LabelCall call{&node, &ctx, &st.scroll[st.depth < kMenuDepth ? st.depth : 0]};
-	style.hook_ctx = &call;
-	if (node.bind.turn != nullptr) {
-		style.turn = [](int32_t value, int32_t offset, const void* c) -> std::optional<int32_t> {
-			const auto& lc = *static_cast<const LabelCall*>(c);
-			return lc.node->bind.turn(*lc.ctx, value, offset);
-		};
-	}
-	if (node.bind.leaf_text != nullptr) {
-		style.label = [](int32_t value, const void* c, std::span<char> out) -> std::string_view {
-			const auto& lc = *static_cast<const LabelCall*>(c);
-			const ValueText vt = lc.node->bind.leaf_text(*lc.ctx, value, ValueTextUse::Column, out);
-			return vt.fallback ? std::string_view{} : std::string_view{out.data(), std::min(vt.length, out.size())};
-		};
-	}
-	if (node.bind.leaf_draw != nullptr) {
-		style.draw = [](deluge::ui::widgets::oled::OledFrame& frame, deluge::ui::gfx::oled::Rect, int32_t value,
-		                const void* c) {
-			const auto& lc = *static_cast<const LabelCall*>(c);
-			lc.node->bind.leaf_draw(frame, *lc.ctx, value, *lc.scroll);
-		};
-	}
-	const deluge::ui::widgets::core::Response r = deluge::ui::widgets::oled::int_value(
-	    f, f.bounds(), st.edit_int, bindings::range(node, ctx), style, /*focused=*/true);
-	st.tick.render_resp = r;
-	if (r.changed) {
-		st.tick.value_changed = true;
-		st.tick.value_node = &node;
-	}
-	// `int_value` owns the select encoder -- legacy edits the value with it on a number screen
-	// (`SoundEditor::selectEncoderAction` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`), and so does this port
-	// (`ui/widgets/oled/values.cpp`'s `select_delta`). The select *press* that leaves the item
-	// (`MenuItem::selectButtonPress` returning nullptr -> `goUpOneLevel`) is still this scene's to
-	// claim -- `int_value` never reads `select_pressed()`.
-	if (f.select_pressed()) {
-		st.tick.render_resp.entered = true;
-	}
-	// This claim is idempotent (`ui/widgets/core/frame_context.h` rule 2): `int_value` already claimed the
-	// turn above while editing. Kept so the ownership reads here too.
-	f.claim_turn();
-}
-
 void MenuView::render_leaf_range(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
 	MenuContext& ctx = core.ctx;
 	MenuState& st = core.st;
@@ -394,7 +267,7 @@ void MenuView::render_leaf_range(MenuCore core, deluge::ui::widgets::oled::OledF
 		return;
 	}
 
-	// `f.bounds()`, NOT `menu_rect(f)`, for `render_leaf_int`'s reason: `range_value` places its
+	// `f.bounds()`, NOT `menu_rect(f)`, for `views::oled::menu_int`'s reason: `range_value` places its
 	// digits at a rect-relative `kValueY` calibrated for the whole panel.
 	const deluge::ui::widgets::core::Response r =
 	    deluge::ui::widgets::oled::range_value(f, f.bounds(), st.edit_int, st.edit_upper, bindings::range(node, ctx),
@@ -411,45 +284,6 @@ void MenuView::render_leaf_range(MenuCore core, deluge::ui::widgets::oled::OledF
 		st.tick.render_resp.entered = true;
 	}
 	f.claim_turn(); // idempotent (`ui/widgets/core/frame_context.h` rule 2): `range_value` already claimed it above.
-}
-
-void MenuView::render_leaf_decimal(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	// `f.bounds()`, NOT `menu_rect(f)`: `decimal_value` draws at a canvas-absolute y and honours
-	// the rect horizontally only (`decimal_value` in `ui/widgets/oled/values.h`), and its goldens were recorded that
-	// way.
-	deluge::ui::widgets::oled::ValueStyle style{.restart_from_negative = node.bind.decimal_restart_from_negative};
-	struct WordCall {
-		const Node* node;
-		const MenuContext* ctx;
-	};
-	const WordCall call{&node, &ctx};
-	if (node.bind.decimal_word != nullptr) {
-		style.hook_ctx = &call;
-		style.label = [](int32_t value, const void* c, std::span<char> out) -> std::string_view {
-			const auto& wc = *static_cast<const WordCall*>(c);
-			const ValueText vt = wc.node->bind.decimal_word(*wc.ctx, value, ValueTextUse::Column, out);
-			return vt.fallback ? std::string_view{} : std::string_view{out.data(), std::min(vt.length, out.size())};
-		};
-	}
-	const deluge::ui::widgets::core::Response r =
-	    deluge::ui::widgets::oled::decimal_value(f, f.bounds(), st.edit_int, bindings::range(node, ctx),
-	                                             node.bind.decimal_places, st.decimal_pos, st.cursor_blink,
-	                                             /*focused=*/true, style);
-	st.tick.render_resp = r;
-	if (r.changed) {
-		st.tick.value_changed = true;
-		st.tick.value_node = &node;
-	}
-	if (f.select_pressed()) {
-		st.tick.render_resp.entered = true;
-	}
-	// Idempotent, as `render_leaf_int`: `decimal_value` already claimed the turn above while editing.
-	f.claim_turn();
 }
 
 void MenuView::render_leaf_enum(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
@@ -494,64 +328,6 @@ void MenuView::render_leaf_toggle(MenuCore core, deluge::ui::widgets::oled::Oled
 	if (r.changed) {
 		st.tick.value_changed = true;
 		st.tick.value_node = &node;
-	}
-}
-
-void MenuView::render_leaf_sync_level(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, const Node& node) {
-	MenuContext& ctx = core.ctx;
-	MenuState& st = core.st;
-	NodeText scratch;
-	deluge::ui::widgets::oled::title(f, display_text(node, ValueTextUse::Title, ctx, scratch));
-
-	// Legacy is `SyncLevel::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/sync_level.cpp`). `SyncLevel`
-	// derives from `Enumeration` (`origin/main:src/deluge/gui/menu_item/sync_level.h`), not `Integer`, so -- unlike
-	// `render_leaf_int` just above -- the SELECT ENCODER moves the value here: clamped, as
-	// `Enumeration::selectEncoderAction` does, unless the node's `turn` says otherwise. The gold knobs are left
-	// unclaimed, same as legacy leaves them alone for any `Enumeration`.
-	const IntRange r = bindings::range(node, ctx);
-	if (const int8_t d = f.turn(); d != 0) {
-		// `SoundEditor::selectEncoderAction`'s SHIFT: five detents a click for a non-submenu item.
-		const auto offset = static_cast<int32_t>(deluge::ui::widgets::oled::select_delta(f));
-		// A `Binding::turn` is the item's own `selectEncoderAction` (`swing::Interval` wraps).
-		const std::optional<int32_t> turned =
-		    node.bind.turn != nullptr ? node.bind.turn(ctx, st.edit_int, offset) : std::nullopt;
-		const int32_t next = std::clamp<int32_t>(turned.value_or(st.edit_int + offset), r.min, r.max);
-		if (next != st.edit_int) {
-			st.edit_int = next;
-			st.tick.render_resp.changed = true;
-			st.tick.value_changed = true;
-			st.tick.value_node = &node;
-		}
-	}
-
-	// `f.bounds()`, NOT `menu_rect(f)` -- same reasoning as `render_leaf_int` above (`menu_rect(f)` would add
-	// `Style::menu_base_y` on top of the baseline's own offset and clip the string off the panel's bottom edge). But
-	// the font is `MetricBold13`, NOT `f.style.value_font`/`big_font` (both `MetricBold20`): legacy draws this one in
-	// the smaller "Big" face at its own baseline (`SyncLevel::drawPixelsForOled` in
-	// `origin/main:src/deluge/gui/menu_item/sync_level.cpp`, `kSyncValueY`'s doc comment in
-	// `ui/widgets/core/metrics.h`), and `Style` carries no field for it -- `MetricBold9` is hard-coded the same way in
-	// `columns` (`ui/widgets/oled/columns.cpp`) for the same reason, a legacy font choice with no `Style` counterpart.
-	// Getting this wrong doesn't just mismatch the pixels: a note-length string in the huge font (`kTextHugeSpacingX` =
-	// 18px per character) runs off both edges of a 128px panel, which is the clipping this choice avoids.
-	//
-	// No `f.clear(band)` here, unlike `int_value`/`decimal_value`: this scene may not call an
-	// `OledFrame` drawing primitive directly (this file's own top-of-file note), and legacy's
-	// `SyncLevel::drawPixelsForOled` does not clear its band either -- `Shell::render_oled` already
-	// clears the whole canvas before any scene draws, which is what makes
-	// that safe for a full-panel screen like this one.
-	constexpr deluge::ui::gfx::oled::FontId kFont = deluge::ui::gfx::oled::FontId::MetricBold13;
-	const deluge::ui::gfx::oled::Rect band{f.bounds().x, f.bounds().y + deluge::ui::widgets::core::kSyncValueY,
-	                                       f.bounds().w, deluge::ui::widgets::oled::text_height_for(kFont)};
-
-	// Centred text, not digits: OFF at zero, else the note length (`sync_level_name`), never the raw menu option.
-	char name_buf[32];
-	const std::string_view text_val = sync_level_name(node, ctx, st.edit_int, name_buf);
-	deluge::ui::widgets::oled::text(f, band, text_val,
-	                                {.font = kFont, .align = deluge::ui::widgets::oled::Align::Centre});
-
-	// The select press leaves the item, same as every other leaf's arm.
-	if (f.select_pressed()) {
-		st.tick.render_resp.entered = true;
 	}
 }
 

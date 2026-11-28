@@ -43,6 +43,7 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
+#include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/view.h"
@@ -594,6 +595,21 @@ private:
 	///        storing the input, and redraw.
 	void read_learned_value_again();
 
+	/// @brief Draw @p node, the focused screen, through its present step and view, claiming its value turn first.
+	/// @return What the screen's view observed, for `MenuTick::render_resp`.
+	deluge::ui::widgets::core::Response draw_screen(deluge::ui::widgets::oled::OledFrame& f, const Node& node);
+
+	/// @brief Apply a vertical value leaf's select turn to the staged value, before its present step: the node's own
+	///        turn rule where it has one, the kind's step function otherwise, setting `MenuTick::value_changed` and
+	///        `value_node` on a change. A decimal's horizontal tick moves its edit place first, as legacy's encoders
+	///        do.
+	/// @param offset     The select turn, scaled by SHIFT (`select_offset`).
+	/// @param horizontal The horizontal encoder's tick (a decimal's cursor).
+	/// @param tick       Set to what moved, for a decimal's cursor blink.
+	/// @return Whether the value moved.
+	bool apply_value_turn(const Node& node, int32_t offset, int32_t horizontal,
+	                      deluge::ui::widgets::oled::DecimalTick& tick);
+
 	MenuState st_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
@@ -611,6 +627,8 @@ private:
 	VoiceUsageClock voice_usage_;
 	/// The renders, and the storage a horizontal page draws from.
 	MenuView view_;
+	/// The words the focused screen's present step writes and its view reads.
+	MenuText text_;
 	MenuContext ctx_{};
 	/// @brief The host's live kit-global answer (`set_kit_global_shortcut_source`).
 	KitGlobalShortcutFn kit_global_shortcut_source_ = nullptr;

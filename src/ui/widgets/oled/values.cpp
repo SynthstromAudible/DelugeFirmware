@@ -557,6 +557,12 @@ core::Response show_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_v
 	return press_response(f, focused);
 }
 
+core::Response select_press(OledFrame& f) {
+	core::Response resp{};
+	resp.entered = f.select_pressed();
+	return resp;
+}
+
 void int_lines(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
 	int_lines_impl(f, lines, scroll);
 }
