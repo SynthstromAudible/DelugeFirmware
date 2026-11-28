@@ -1081,7 +1081,8 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST;
 		st.walk.patch_source = kSource;
-		nodes::kPatchCableStrengthRegularItem.set_polarity(f.ctx, st, flipped);
+		nodes::kPatchCableStrengthRegularItem.stage_polarity(st, flipped);
+		nodes::kPatchCableStrengthRegularItem.write_polarity(f.ctx, st, flipped);
 		expect(static_cast<int>(st.walk.patch_polarity)).to_equal(static_cast<int>(flipped));
 		const uint8_t after = set->getPatchCableIndex(kSource, destination);
 		expect(static_cast<int>(set->patchCables[after].polarity)).to_equal(static_cast<int>(flipped));

@@ -715,6 +715,12 @@ struct CustomItem {
 	/// Do-nothing default: only the three patch-cable-strength pages have a value with no `Binding`
 	/// behind it (`nodes/patch_cables.h`).
 	virtual void commit(const MenuContext&, MenuState&) const {}
+	/// @brief Write what the item staged during this tick's draw that is not its value (the cable strength page's
+	///        polarity, `MenuWalkState::pending_polarity`), and clear it. `after_render` calls it once a tick on the
+	///        item that was on screen, before any other arm (an exit or a retarget returns early): a draw never writes
+	///        the model.
+	/// @return Whether a write request was issued (traced as `MenuScene::DrainBand::ItemPending`).
+	virtual bool commit_pending(const MenuContext& /*ctx*/, MenuState& /*state*/) const { return false; }
 
 	/// @brief The icon this item's row draws in its **parent's** list -- legacy's
 	///        `MenuItem::renderSubmenuItemTypeForOled` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`), which

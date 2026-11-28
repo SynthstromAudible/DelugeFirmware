@@ -61,7 +61,7 @@
 /// ## What is ported
 ///
 /// The whole of `renderOLED`: the routing diagram and the BI/UNI box are `ui::widgets::oled::routing_chain` and
-/// `ui::widgets::oled::segmented_switch`, the number is `ui::widgets::oled::cable_strength_value`
+/// `ui::widgets::oled::segmented_switch`, the number is `ui::widgets::oled::show_cable_strength`
 /// (`ui/widgets/oled/routing.h`), transcribed coordinate for coordinate and pinned byte-for-byte against legacy in
 /// `tests/unit/ui/widgets/routing_spec.cpp`. The scenes layer may not call an `OledFrame` primitive
 /// (`scripts/check_layer_rules.py`'s `scenes-no-frame-primitives`), so the drawing lives in the toolkit and this page
@@ -80,9 +80,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_cables.h"
 
 #include <cstdint>
 #include <optional>
@@ -101,6 +105,15 @@ namespace deluge::ui::scenes::menu::nodes {
 /// (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp` `PatchCables::selectButtonPress`).
 class PatchCablesItem final : public CustomItem {
 public:
+	/// @brief The words the cable list's rows point at: one "src [src2] value dest" per cable, and the title.
+	struct Rows {
+		char text[instruments::classic::kMaxCables][32];
+		deluge::ui::widgets::oled::ListRow rows[instruments::classic::kMaxCables];
+		deluge::ui::shell::TextScratch title;
+	};
+	/// @brief `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`): one row per cable
+	///        the sound holds, in its order, and the page's title. Reads the model; writes only @p text.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, Rows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -143,6 +156,19 @@ public:
 		Range,
 	};
 	explicit constexpr SourceSelectionItem(Which which) : which_{which} {}
+
+	/// @brief The most sources a picker lists: every `PatchSource` before `NONE`.
+	static constexpr size_t kMaxSources = static_cast<size_t>(PatchSource::NONE);
+	/// @brief The words the source picker's rows point at.
+	struct Rows {
+		deluge::ui::widgets::oled::ListRow rows[kMaxSources];
+		deluge::ui::shell::TextScratch names[kMaxSources];
+		deluge::ui::shell::TextScratch title;
+	};
+	/// @brief `SourceSelection::drawPixelsForOled`'s rows: the names of @p sources (the allowed ones, in the picker's
+	///        order) and the page's title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, std::span<const PatchSource> sources,
+	                                          Rows& text) const;
 
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
@@ -199,6 +225,12 @@ public:
 	constexpr PatchCableStrengthItem(Which which, uint8_t param = 0, PatchSource source = PatchSource::NOT_AVAILABLE)
 	    : which_{which}, param_{param}, source_{source} {}
 
+	/// @brief `PatchCableStrength::renderOLED`'s data: the diagram's stages, the polarity (staged in
+	///        `walk.patch_polarity`, or the source's default for one with none), and the strength and cursor after this
+	///        tick's turn. Reads the model; writes nothing.
+	/// @param tick What this tick's input moved, for the cursor's blink.
+	deluge::ui::views::oled::MenuCableStrength present(const MenuContext& ctx, const MenuState& state,
+	                                                   deluge::ui::widgets::oled::DecimalTick tick) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -252,10 +284,18 @@ public:
 	uint8_t source_blink(const MenuContext& ctx, const MenuState& state, PatchSource source,
 	                     deluge::ui::widgets::grid::FlashColour& colour) const override;
 
-	/// @brief Set the polarity the page shows to @p polarity, and the cable's own where it exists (MIDI, CV, or a turn
-	///        under a held Select); a cable the page makes later takes it. Restarts the cursor's blink dark, as
-	///        `updatePolarityUI`'s re-render does.
-	void set_polarity(const MenuContext& ctx, MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief Set the polarity the page shows to @p polarity (`polarity_in_the_ui_`), which a cable the page makes
+	///        later takes. Restarts the cursor's blink dark, as `updatePolarityUI`'s re-render does. Writes no model
+	///        and stages no write: a SELECT-held turn also sets `pending_polarity`, the buttons write at once instead.
+	void stage_polarity(MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief `setPatchCablePolarity` (main's `PatchCableStrength::buttonAction`): write @p polarity to the page's
+	/// cable
+	///        where it exists, as a `polarity_only` request; a no-op while no cable exists.
+	/// @return Whether a request was issued.
+	bool write_polarity(const MenuContext& ctx, const MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief The polarity a SELECT-held turn staged in this tick's draw (`MenuWalkState::pending_polarity`), written
+	///        and cleared.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 
 	/// `PatchCableStrength : Automation` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`): shift +
 	/// select deletes the cable's automation.

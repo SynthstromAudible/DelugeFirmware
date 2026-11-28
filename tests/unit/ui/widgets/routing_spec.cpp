@@ -25,7 +25,7 @@ using deluge::ui::gfx::oled::Canvas;
 using deluge::ui::gfx::oled::Rect;
 namespace uitest = deluge::ui::test;
 
-// `routing_chain` / `segmented_switch` / `cable_strength_value` -- the three blocks of legacy
+// `routing_chain` / `segmented_switch` / `show_cable_strength` -- the three blocks of legacy
 // `PatchCableStrength::renderOLED` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`): the first two
 // draw a *routing*, the third its strength. Pinned the three ways this directory pins a widget:
 //
@@ -205,7 +205,7 @@ void draw_number(R& r, int32_t value, int8_t edit_pos) {
 	widgets::core::Blink blink{};
 	blink.period_ms = widgets::core::kFlashTime;
 	blink.restart_lit(0);
-	cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, edit_pos, blink);
+	show_cable_strength(r.frame, number_rect(), value, edit_pos, blink, DecimalTick{});
 }
 
 } // namespace
@@ -390,7 +390,7 @@ describe segmented_switch_w("ui::widgets::oled::segmented_switch", $ {
 	});
 });
 
-describe cable_strength_value_w("ui::widgets::oled::cable_strength_value", $ {
+describe show_cable_strength_w("ui::widgets::oled::show_cable_strength", $ {
 
 	it("hides a zero fraction while the cursor is left of it, byte for byte", _ {
 		uitest::Rig48 r;
@@ -448,45 +448,31 @@ describe cable_strength_value_w("ui::widgets::oled::cable_strength_value", $ {
 		}
 	});
 
-	it("moves by 10^place a detent, five times that with SHIFT, and not at all when the turn is withheld", _ {
-		uitest::Rig48 r;
-		int32_t value = 2200;
-		int8_t pos = 2;
-		widgets::core::Blink blink{};
-		r.input.turn = 1;
-		r.begin_tick(10);
-		widgets::core::Response got = cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, pos, blink);
-		expect(got.changed).to_be_true();
-		expect(value).to_equal(2300);
-		r.input.shift = true;
-		r.begin_tick(20);
-		(void)cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, pos, blink);
-		expect(value).to_equal(2800);
-		r.input.shift = false;
-		r.begin_tick(30);
-		got = cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, pos, blink,
-		                           /*take_turn=*/false);
-		expect(got.changed).to_be_false();
-		expect(value).to_equal(2800);
+	it("reads neither the turn nor the horizontal tick: its value and cursor are the caller's", _ {
+		uitest::Rig48 quiet;
+		uitest::Rig48 turned;
+		widgets::core::Blink b1{};
+		widgets::core::Blink b2{};
+		turned.input.turn = 1;
+		turned.input.horizontal = -1;
+		(void)show_cable_strength(quiet.frame, number_rect(), 2200, 2, b1, DecimalTick{});
+		(void)show_cable_strength(turned.frame, number_rect(), 2200, 2, b2, DecimalTick{});
+		expect(turned.ctx.claims.turn).to_be_false();
+		expect(turned.ctx.claims.horizontal).to_be_false();
+		expect(turned.pbm()).to_equal(quiet.pbm());
 	});
 
-	it("moves its cursor a place a horizontal tick, up to the highest place under the maximum", _ {
-		uitest::Rig48 r;
-		int32_t value = 0;
-		int8_t pos = 2;
-		widgets::core::Blink blink{};
-		r.input.horizontal = -1;
-		for (uint32_t t = 10; t <= 40; t += 10) {
-			r.begin_tick(t);
-			(void)cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, pos, blink);
-		}
-		expect(static_cast<int>(pos)).to_equal(3); // 1000 * 10 > 5000
-		r.input.horizontal = 1;
-		for (uint32_t t = 50; t <= 100; t += 10) {
-			r.begin_tick(t);
-			(void)cable_strength_value(r.frame, number_rect(), value, Range{.min = -5000, .max = 5000}, pos, blink);
-		}
-		expect(static_cast<int>(pos)).to_equal(0);
+	it("starts its cursor dark, and lights it at once on a cursor move", _ {
+		uitest::Rig48 dark;
+		widgets::core::Blink b1{};
+		dark.begin_tick(10);
+		(void)show_cable_strength(dark.frame, number_rect(), 0, 2, b1, DecimalTick{});
+		expect(dark.lit(114, 24)).to_be_false();
+		uitest::Rig48 lit;
+		widgets::core::Blink b2{};
+		lit.begin_tick(10);
+		(void)show_cable_strength(lit.frame, number_rect(), 0, 2, b2, DecimalTick{.cursor_moved = true});
+		expect(lit.lit(114, 24)).to_be_true();
 	});
 });
 // clang-format on
@@ -495,7 +481,7 @@ describe cable_strength_value_w("ui::widgets::oled::cable_strength_value", $ {
 /// reason.
 int routing_spec(int argc, char** const argv) {
 	return CppSpec::parse(argc, argv)
-	               .add_specs(routing_chain_w, segmented_switch_w, cable_strength_value_w)
+	               .add_specs(routing_chain_w, segmented_switch_w, show_cable_strength_w)
 	               .exec()
 	               .is_success()
 	           ? EXIT_SUCCESS

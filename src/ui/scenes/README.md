@@ -96,7 +96,7 @@ The menu is on views too, through free present functions over its context and st
 `views::oled::menu_*` views; `present_overlay` over `views::grid::pads` and `present_blinks` over `views::grid::blink`.
 Its value turns follow the input rule: `MenuScene::draw_screen` reads and applies a leaf's turn (`apply_value_turn`, over
 `ui/widgets/oled/value_steps.h`) and a horizontal page's (`apply_column_turn`, with its acceleration) before present;
-the views claim the cursor and the press. The 28 `CustomItem`s still draw themselves through `CustomItem::draw`.
+the views claim the cursor and the press. The patch-cable items (`nodes/patch_cables.cpp`) are on present members and views: the cable list and the source picker through `views::oled::menu_list`, the strength page through `views::oled::menu_cable_strength`, its SELECT-held turn staging the polarity that `CustomItem::commit_pending` writes from `after_render`. The other 25 `CustomItem`s still draw themselves through `CustomItem::draw`.
 
 ## Layer rules
 
@@ -216,10 +216,11 @@ it reads no pads, no shift and no held Select (`FrameInput::covered`).
 
 ### `MenuState`'s one-shot mailboxes, and the order `after_render` drains them
 
-A hook with no `Result` of its own — a `CustomItem`'s `on_focus`, `handle` or `render`, a widget's
+A hook with no `Result` of its own — a `CustomItem`'s `on_focus`, `handle` or `draw`, a widget's
 response — asks for something by writing a field on `MenuState`, and `MenuScene::after_render`
-performs it and clears the slot. The six mailboxes are `range_choice`, `source_choice`,
-`midi_device_choice`, the `value_changed`/`value_node` pair, `pending_action` and `pending_scene`;
+performs it and clears the slot. The seven mailboxes are `range_choice`, `source_choice`,
+`midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity` (drained first, by the on-screen item's
+`CustomItem::commit_pending`, ahead of the arms that exit or retarget early), `pending_action` and `pending_scene`;
 `range_picker_pending` is a two-tick handshake, not a mailbox; `pending_after_range` is the picker's memory of
 its item, kept until the next substitution or re-root, as `main`'s `menuItemHeadingTo` is.
 

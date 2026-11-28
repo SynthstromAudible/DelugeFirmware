@@ -29,6 +29,11 @@ void menu_title(widgets::oled::OledFrame& f, std::string_view title);
 struct MenuList {
 	std::string_view title;
 	std::span<const widgets::oled::ListRow> rows;
+	/// SHIFT moves the cursor five rows a detent (`list`'s `accelerate`): a bespoke list whose legacy item takes the
+	/// select turn as a value item does (`PatchCables`, `SourceSelection`).
+	bool accelerate = false;
+	/// A select press on an empty list reports `entered`: legacy's "there were no items" arm, which goes up a level.
+	bool empty_press_enters = false;
 };
 
 /// @brief `Submenu::drawPixelsForOled`: the title, then `list` in `menu_rect`, which walks @p state's cursor with the

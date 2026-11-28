@@ -21,6 +21,7 @@
 #include "gui/l10n/l10n.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 
 #include "support/menu_rig.h"
 #include "support/popup_capture.h"
@@ -28,12 +29,14 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -135,6 +138,26 @@ struct Rig {
 	}
 	const menu::MenuState& st() const { return menu_scene().state(); }
 };
+
+/// @brief The engine's cable from @p source to the param the open strength page patches, on @p r's synth clip, or
+///        null.
+PatchCable* volume_cable(Rig& r, PatchSource source) {
+	PatchCableSet& set = *r.song.clip->paramManager.getPatchCableSet();
+	const uint8_t index = set.getPatchCableIndex(
+	    source, deluge::synth::CableTarget::param(static_cast<uint8_t>(r.st().walk.patching_param)));
+	return index == 255 ? nullptr : &set.patchCables[index];
+}
+
+/// @brief One render of the open strength page with SELECT held and a turn of @p detents, as the shell would hand it;
+///        `after_render` is the caller's.
+void render_held_turn(int8_t detents, bool back = false) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	rig.input.select_held = true;
+	rig.input.back_pressed = back;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
+}
 
 } // namespace
 
@@ -322,6 +345,206 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(r.st().walk.patch_polarity).to_equal(Polarity::BIPOLAR);
 		expect(r.st().edit_int).to_equal(strength);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
+	});
+
+	it("presents one row per cable the sound holds, accelerated, its empty press going up", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::patch_cables);
+		static nodes::PatchCablesItem::Rows text;
+		const deluge::ui::views::oled::MenuList m =
+		    nodes::kPatchCablesItem.present(menu_scene().menu_context(), r.st(), text);
+		expect(m.rows.empty()).to_be_false();
+		for (const deluge::ui::widgets::oled::ListRow& row : m.rows) {
+			expect(row.label.empty()).to_be_false();
+			expect(row.selectable).to_be_true();
+		}
+		expect(m.accelerate).to_be_true();
+		expect(m.empty_press_enters).to_be_true();
+		expect(m.title.empty()).to_be_false();
+	});
+
+	it("presents the source picker's given sources as named rows", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::master_volume);
+		r.shift_press(15, 1);
+		const std::array<PatchSource, 2> sources{PatchSource::VELOCITY, PatchSource::AFTERTOUCH};
+		static nodes::SourceSelectionItem::Rows text;
+		const deluge::ui::views::oled::MenuList m = nodes::kSourceSelectionRegularItem.present(r.st(), sources, text);
+		expect(m.rows.size()).to_equal(size_t{2});
+		expect(m.rows[0].label.empty()).to_be_false();
+		expect(std::string{m.rows[0].label}).not_().to_equal(std::string{m.rows[1].label});
+	});
+
+	it("presents the VELOCITY cable's page: two stages, its polarity, its staged strength and cursor", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const deluge::ui::views::oled::MenuCableStrength m = nodes::kPatchCableStrengthRegularItem.present(
+		    menu_scene().menu_context(), r.st(), deluge::ui::widgets::oled::DecimalTick{.cursor_moved = true});
+		expect(int32_t{m.stage_count}).to_equal(2);
+		expect(m.stages[0].empty()).to_be_false();
+		expect(m.polarised).to_be_true();
+		expect(m.unipolar).to_equal(r.st().walk.patch_polarity == Polarity::UNIPOLAR);
+		expect(m.value).to_equal(r.st().edit_int);
+		expect(int32_t{m.edit_pos}).to_equal(int32_t{r.st().decimal_pos});
+		expect(m.tick.cursor_moved).to_be_true();
+	});
+
+	it("a press on a non-empty cable list enters the cable under the cursor", _ {
+		select_language();
+		Rig r;
+		r.open(nodes::patch_cables);
+		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
+	});
+
+	it("a Select-held turn leaves the cable's polarity written by the end of the tick", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const int32_t strength = r.st().edit_int;
+		expect(volume_cable(r, PatchSource::VELOCITY)).not_().to_be_null();
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.turn(2);
+		r.tick();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+		expect(r.st().edit_int).to_equal(strength);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+	});
+
+	it("the MIDI and CV buttons write the polarity at once", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		r.press(kCvX, kCvY);
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+	it("a Select-held turn stages the polarity in its render and writes it only in after_render", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable == nullptr) {
+			return;
+		}
+		expect(cable->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		render_held_turn(1);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		(void)menu_scene().after_render();
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+	});
+
+	it("a Select-held turn then BACK on the same tick writes the polarity to the page's cable", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1, /*back=*/true);
+		(void)menu_scene().after_render();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+	it("a Select-held turn asks for no whole-surface repaint: the polarity's OLED dirty flag covers it", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		const deluge::ui::shell::Result result = menu_scene().after_render();
+		for (const deluge::ui::shell::Action& a : result.actions) {
+			expect(static_cast<int>(a.kind)).not_().to_equal(static_cast<int>(deluge::ui::shell::Action::Kind::RepaintAll));
+		}
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+	});
+
+	it("writes a staged polarity even on a tick that leaves the menu at once", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		render_held_turn(1);
+		menu_scene().state_for_spec().walk.exit_completely = true;
+		(void)menu_scene().after_render();
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+	it("a staged polarity survives a value re-read before the drain", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		nodes::kPatchCableStrengthRegularItem.on_reread(menu_scene().menu_context(), menu_scene().state_for_spec());
+		(void)menu_scene().after_render();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+#ifdef DELUGE_HOST
+	it("drains a staged polarity after the value commit and before navigation", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		menu_scene().state_for_spec().tick.render_resp.entered = true;
+		(void)menu_scene().after_render();
+		using Band = MenuScene::DrainBand;
+		const std::span<const Band> got = menu_scene().drain_trace();
+		const auto at = [&](Band b) { return std::find(got.begin(), got.end(), b) - got.begin(); };
+		expect(at(Band::ItemPending)).to_be_less_than(static_cast<std::ptrdiff_t>(got.size()));
+		expect(at(Band::ItemPending)).to_be_less_than(at(Band::Navigation));
+	});
+#endif
+
+	it("a Select-held turn with no cable yet writes nothing until the strength makes the cable", _ {
+		select_language();
+		Rig r;
+		// The first source pad the fixture leaves unpatched to master volume.
+		bool found = false;
+		for (uint8_t y = 0; y < 8 && !found; y++) {
+			r.open(nodes::master_volume);
+			r.shift_press(15, y);
+			found = menu_scene().focused() == &nodes::patch_cable_strength_regular
+			        && volume_cable(r, r.st().walk.patch_source) == nullptr;
+		}
+		expect(found).to_be_true();
+		const PatchSource source = r.st().walk.patch_source;
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.turn(2);
+		r.tick();
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(volume_cable(r, source)).to_be_null();
+		r.turn(1);
+		r.tick();
+		const PatchCable* made = volume_cable(r, source);
+		expect(made).not_().to_be_null();
+		if (made != nullptr) {
+			expect(made->polarity).to_equal(Polarity::UNIPOLAR);
+		}
 	});
 
 	it("SHIFT and a turn edits the strength five places a detent and leaves the polarity", _ {

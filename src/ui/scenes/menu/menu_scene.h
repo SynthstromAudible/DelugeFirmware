@@ -346,6 +346,7 @@ public:
 
 	/// @brief One arm of `after_render`, in the order "The one-shot mailboxes" (`MenuState`) documents.
 	enum class DrainBand : uint8_t {
+		ItemPending,
 		RangeChoice,
 		SourceChoice,
 		MidiDeviceChoice,
@@ -623,7 +624,7 @@ private:
 	MenuState st_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
-	std::array<DrainBand, 8> drain_trace_{};
+	std::array<DrainBand, 9> drain_trace_{};
 	size_t drain_trace_len_ = 0;
 #endif
 	void trace_drain([[maybe_unused]] DrainBand band) {
