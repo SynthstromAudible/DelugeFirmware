@@ -23,6 +23,7 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/nodes/detail.h"
+#include "ui/scenes/menu/walk.h"
 
 #include <algorithm>
 #include <span>
@@ -127,6 +128,55 @@ deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const M
 	const bool show_just_one =
 	    st.edit_edge == deluge::ui::widgets::oled::RangeEdge::Off && st.edit_int == st.edit_upper;
 	m.upper = show_just_one ? std::string_view{} : spec->format(st.edit_upper, &ctx, text.upper);
+	return m;
+}
+
+deluge::ui::views::oled::MenuColumns present_columns(const MenuContext& ctx, const MenuState& st, const Node& page,
+                                                     std::span<ColumnSlot> slots, MenuText& text) {
+	const Node* kids[kMaxMenuColumns];
+	const size_t n = build_column_list(ctx, page, std::span<const Node*>{kids, kMaxMenuColumns},
+	                                   std::span<deluge::ui::widgets::oled::Column>{text.columns, kMaxMenuColumns},
+	                                   std::span<NodeText>{text.column_labels, kMaxMenuColumns});
+	for (size_t i = 0; i < n; i++) {
+		const Node& kid = *kids[i];
+		// A `Binding::adjust` node stages no absolute value -- only `bindings::read` is ever meaningful for it, so its
+		// column always re-reads rather than consulting `st.tick.value_node`/`edit_int`. That leaves one frame of lag
+		// before the commit's write is visible here, because renders never write the model; `node.h`'s `AdjustFn` doc
+		// names this rather than working around it.
+		const bool has_staged_edit = kid.bind.adjust == nullptr && st.tick.value_node == &kid;
+		int32_t value = bindings::read(kid, ctx);
+		if (has_staged_edit) {
+			value = kid.kind == Kind::Enum     ? st.enum_index
+			        : kid.kind == Kind::Toggle ? int32_t{st.edit_bool}
+			                                   : st.edit_int;
+		}
+		present_column(kid, ctx, value, slots[i], text.columns[i]);
+	}
+
+	deluge::ui::views::oled::MenuColumns m{.title = page_title(ctx, st, text.title),
+	                                       .cols = std::span<const deluge::ui::widgets::oled::Column>{text.columns, n}};
+	// A member page drawn whole (`Node::page_draw`): legacy's `renderMenuItems` overrides, which number the focused
+	// item among the member's own.
+	text.page_call = {};
+	if (n > 0) {
+		const int32_t focus = detail::clamp_to(st.columns[st.depth].focused, 0, static_cast<int32_t>(n) - 1);
+		const Node* member = bindings::group_member_of(page, ctx, static_cast<size_t>(focus));
+		if (member != nullptr && member->page_draw != nullptr) {
+			int32_t first = focus;
+			while (first > 0 && bindings::group_member_of(page, ctx, static_cast<size_t>(first - 1)) == member) {
+				first--;
+			}
+			text.page_call = {.member = member, .ctx = &ctx, .focus = focus - first};
+		}
+		if (text.page_call.member != nullptr && text.page_call.focus < text.page_call.member->page_draw_columns) {
+			m.page = {.draw =
+			              [](deluge::ui::widgets::oled::OledFrame& frame, int32_t, void* call) {
+				              const auto& c = *static_cast<const MenuText::PageDrawCall*>(call);
+				              c.member->page_draw(frame, *c.ctx, c.focus);
+			              },
+			          .ctx = &text.page_call};
+		}
+	}
 	return m;
 }
 

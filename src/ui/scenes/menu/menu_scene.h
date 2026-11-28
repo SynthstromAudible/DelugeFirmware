@@ -610,6 +610,17 @@ private:
 	bool apply_value_turn(const Node& node, int32_t offset, int32_t horizontal,
 	                      deluge::ui::widgets::oled::DecimalTick& tick);
 
+	/// @brief The edit a horizontal page's select turn makes: each of the tick's turns times
+	///        `HorizontalMenu::calcNextKnobSpeed`'s multiplier on its own time, truncated, added up.
+	/// @param turned The tick's detents, timed on the tick's clock when the host gave no turns.
+	int32_t accelerated_detents(deluge::ui::widgets::oled::OledFrame& f, int8_t turned);
+
+	/// @brief `HorizontalMenu::selectEncoderAction`: read and claim the select turn and stage it on the page's focused
+	///        value column, before the columns are presented -- `Binding::permitted` first, then the acceleration,
+	///        `reverse_in_horizontal`, the step, wrap and clamp; a `Binding::adjust` column accumulates the detents.
+	/// @param kids The page's columns, as `build_column_list` lists them.
+	void apply_column_turn(deluge::ui::widgets::oled::OledFrame& f, std::span<const Node* const> kids);
+
 	MenuState st_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
@@ -629,6 +640,11 @@ private:
 	MenuView view_;
 	/// The words the focused screen's present step writes and its view reads.
 	MenuText text_;
+	/// What a horizontal page's columns draw from, here rather than on the stack: a group page has up to
+	/// `kMaxMenuColumns` of them, and the scene lives in SDRAM.
+	ColumnSlot column_slots_[kMaxMenuColumns];
+	/// `HorizontalMenu::acceleration()`: one select-turn acceleration for every horizontal page, as legacy's static is.
+	deluge::ui::widgets::core::EncoderAcceleration horizontal_acceleration_{};
 	MenuContext ctx_{};
 	/// @brief The host's live kit-global answer (`set_kit_global_shortcut_source`).
 	KitGlobalShortcutFn kit_global_shortcut_source_ = nullptr;

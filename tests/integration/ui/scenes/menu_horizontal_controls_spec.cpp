@@ -854,9 +854,9 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		menu::ColumnSlot slot;
 		deluge::ui::widgets::oled::Column col;
 		menu::present_column(menu::nodes::filter_routing, menu_scene().menu_context(), 0, slot, col);
-		expect(address_of(col.render)).to_equal(address_of(menu::option_list_column));
+		expect(address_of(col.render)).to_equal(address_of(deluge::ui::widgets::oled::option_list_column));
 		menu::present_column(menu::nodes::mod_fx_type, menu_scene().menu_context(), 0, slot, col);
-		expect(address_of(col.render)).to_equal(address_of(menu::option_list_column));
+		expect(address_of(col.render)).to_equal(address_of(deluge::ui::widgets::oled::option_list_column));
 
 		deluge::ui::test::Rig48 rig48;
 		rig48.begin_tick(100);
@@ -1489,6 +1489,47 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(3120);
 		r.button(kShiftX, kShiftY, false, 3200);
 		expect(menu::bindings::read(menu::nodes::vibrato, ctx)).to_equal(before + 101);
+	});
+
+	it("a select turn with SELECT held moves a horizontal Decimal column 0.01, on the turn's own frame", _ {
+		// `Decimal::getNumberEditSize` on a horizontal page: the fine step with SELECT (or SHIFT) held. The edit is
+		// staged in the frame that reads the turn, so the column draws it there.
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
+		r.shell.tick(0);
+		r.press(kCvX, kCvY, 300); // TRAN, column 3
+		r.shell.tick(400);
+		const int32_t before = menu::bindings::read(menu::nodes::master_transpose, ctx);
+		deluge::ui::test::Rig48 rig;
+		rig.begin_tick(500);
+		rig.input.turn = 1;
+		rig.input.select_held = true;
+		menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
+		expect(menu_scene().state().edit_int).to_equal(before + 1);
+		expect(static_cast<const void*>(menu_scene().state().tick.value_node))
+		    .to_equal(static_cast<const void*>(&menu::nodes::master_transpose));
+		expect(menu_scene().state().tick.value_changed).to_be_true();
+	});
+
+	it("a refused select turn on a horizontal column stages nothing on its frame", _ {
+		// `HorizontalMenu::selectEncoderAction`'s refusal arm: `selectEncoderActionIsPermitted()` false (the voice
+		// usage counters) stages no edit and raises no value notification.
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		(void)r.open_real(menu::nodes::voice_usage);
+		r.shell.tick(0);
+		const int32_t staged = menu_scene().state().edit_int;
+		deluge::ui::test::Rig48 rig;
+		rig.begin_tick(100);
+		rig.input.turn = 1;
+		menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
+		expect(menu_scene().state().tick.value_changed).to_be_false();
+		expect(menu_scene().state().tick.value_node).to_be_null();
+		expect(menu_scene().state().edit_int).to_equal(staged);
+		expect(rig.ctx.claims.turn).to_be_true();
 	});
 
 	it("a select detent on a horizontal Decimal column moves 1.00, and 0.01 with Shift held", _ {

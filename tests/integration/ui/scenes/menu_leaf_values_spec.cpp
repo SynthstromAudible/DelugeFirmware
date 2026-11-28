@@ -30,6 +30,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/surface_present.h"
+#include "ui/scenes/menu/walk.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/widgets/oled/list.h"
@@ -851,6 +852,23 @@ describe leaf_present("scenes::menu -- the present step's structs for a list and
 		st.edit_upper = 120;
 		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Off;
 		expect(menu::present_range(r.ctx, st, nodes::default_tempo, text).upper.empty()).to_be_true();
+	});
+
+	it("presents a horizontal page's columns and its title, with no page drawing on a plain page", _ {
+		Rig r;
+		static menu::MenuText text;
+		static menu::ColumnSlot slots[menu::kMaxMenuColumns];
+		menu::MenuState st{};
+		const deluge::ui::views::oled::MenuColumns m = menu::present_columns(r.ctx, st, nodes::sound_master, slots, text);
+		const menu::Node* kids[menu::kMaxMenuColumns];
+		static deluge::ui::widgets::oled::Column cols[menu::kMaxMenuColumns];
+		static menu::NodeText labels[menu::kMaxMenuColumns];
+		const size_t n = menu::build_column_list(r.ctx, nodes::sound_master, kids, cols, labels);
+		expect(m.cols.size()).to_equal(n);
+		menu::NodeText title;
+		expect(std::string{m.title}).to_equal(std::string{menu::page_title(r.ctx, st, title)});
+		expect(std::string{m.cols[0].label}).to_equal(std::string{cols[0].label});
+		expect(reinterpret_cast<const void*>(m.page.draw)).to_be_null();
 	});
 
 	it("presents a sync level's staged value by its name", _ {

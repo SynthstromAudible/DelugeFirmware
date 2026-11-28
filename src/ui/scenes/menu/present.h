@@ -34,22 +34,11 @@ struct ColumnSlot {
 	char value[16]{};
 	char label[16]{};
 	NodeText label_scratch;
-	/// `option_list_column`'s call: the node, its context and the value.
-	struct OptionList {
-		const Node* node = nullptr;
-		const MenuContext* ctx = nullptr;
-		int32_t value = 0;
-	} list;
+	/// A `Node::option_list_column`'s drawing (`widgets::oled::option_list_column`), and the names it lists.
+	deluge::ui::widgets::oled::OptionListColumn list;
+	std::string_view option_names[deluge::ui::widgets::oled::kMaxOptionListNames];
+	deluge::ui::shell::TextScratch option_digits[deluge::ui::widgets::oled::kMaxOptionListNames];
 };
-
-/// @brief `Column::render` for a `Node::option_list_column`: `drawHorizontalLine(kScreenTitleSeparatorY, ...)` and
-///        `Selection::drawPixelsForOled` across the panel (`FilterRouting::renderInHorizontalMenu` in
-///        `origin/main:src/deluge/gui/menu_item/filter_route.h`, `Type::renderInHorizontalMenu`
-///        (`origin/main:src/deluge/gui/menu_item/mod_fx/type.h`)).
-/// @param slot_frame The column's value region; the drawing covers the panel below the title.
-/// @param focused    Unused.
-/// @param ctx        Must point at a `ColumnSlot::OptionList`.
-void option_list_column(deluge::ui::widgets::oled::OledFrame& slot_frame, bool focused, void* ctx);
 
 /// @brief The icon legacy's `renderSubmenuItemTypeForOled` draws at the right of @p node's row: the arrow, or a
 ///        checkbox for a toggle.

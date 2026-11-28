@@ -2,6 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h"
@@ -30,6 +31,26 @@ struct MenuList {
 ///        select turn and reports `entered` on a press, claiming both.
 widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m, widgets::core::ListState& state,
                                   widgets::core::ScrollText& scroll);
+
+/// @brief A horizontal page: its title, its columns (each drawn by a widget over data the present step filled) and, for
+///        a member drawn whole, its page drawing.
+struct MenuColumns {
+	std::string_view title;
+	std::span<const widgets::oled::Column> cols;
+	widgets::oled::PageRender page{};
+};
+
+/// @brief What a horizontal page's input did: the columns' own `Response` (focus moved, a submenu column entered),
+///        and whether a select press landed on a value column, which `columns` leaves to its caller.
+struct MenuColumnsResponse {
+	widgets::core::Response page;
+	bool value_press = false;
+};
+
+/// @brief `HorizontalMenu::renderMenuItems`: `columns` over the whole panel, which owns its title band and moves focus
+///        with the horizontal encoder; then a press on a value column (`Submenu::selectButtonPress` forwarding to the
+///        focused item), read on the same frame so the claim is idempotent.
+MenuColumnsResponse menu_columns(widgets::oled::OledFrame& f, const MenuColumns& m, widgets::core::ColumnsState& state);
 
 /// @brief An integer's number screen: the value after this tick's turn and how it is drawn.
 struct MenuInt {

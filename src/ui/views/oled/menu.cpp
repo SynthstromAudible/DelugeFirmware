@@ -14,6 +14,23 @@ widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m
 	return widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll);
 }
 
+MenuColumnsResponse menu_columns(widgets::oled::OledFrame& f, const MenuColumns& m,
+                                 widgets::core::ColumnsState& state) {
+	MenuColumnsResponse r{};
+	// `f.bounds()`, not `menu_rect(f)`: `columns` owns the whole panel including its own title band.
+	r.page = widgets::oled::columns(f, f.bounds(), state, m.cols, m.title, m.page);
+	// `columns` claims the press only for a submenu column (`columns` in `ui/widgets/oled/columns.cpp`), so a press on
+	// a value column is read here for the scene to answer.
+	if (!m.cols.empty()) {
+		const int32_t last = static_cast<int32_t>(m.cols.size()) - 1;
+		const int32_t settled = state.focused < 0 ? 0 : (state.focused > last ? last : state.focused);
+		if (!m.cols[static_cast<size_t>(settled)].is_submenu) {
+			r.value_press = widgets::oled::select_press(f).entered;
+		}
+	}
+	return r;
+}
+
 widgets::core::Response menu_int(widgets::oled::OledFrame& f, const MenuInt& m, widgets::core::ScrollText& scroll) {
 	widgets::oled::title(f, m.title);
 	if (m.has_lines) {
