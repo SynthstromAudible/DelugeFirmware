@@ -1122,6 +1122,12 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 
 	// Or, MPE
 	else {
+		// A note the arpeggiator never passed on (say, skipped by note probability) was never given a member channel,
+		// so its note-off arrives with MIDI_CHANNEL_NONE: no note-on was sent, and there's no channel to update
+		if (oldOutputMemberChannel < 0
+		    || oldOutputMemberChannel >= static_cast<int32_t>(std::size(mpeOutputMemberChannels))) {
+			return;
+		}
 
 		mpeOutputMemberChannels[oldOutputMemberChannel].lastNoteCode = noteCodePostArp;
 		mpeOutputMemberChannels[oldOutputMemberChannel].noteOffOrder = lastNoteOffOrder++;
