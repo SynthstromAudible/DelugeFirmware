@@ -156,7 +156,8 @@ void see_output(const Value& output, IdMinter& outputIds, IdMinter& drumIds) {
 ///         id once every output is read; nullopt otherwise.
 template <typename Document>
 std::optional<int64_t> decode_output(const NamedChild& output, Document& document, IdMinter& outputIds,
-                                     IdMinter& drumIds, int32_t magnitude, const CodecPlugins& plugins) {
+                                     IdMinter& drumIds, int32_t magnitude, const FirmwareVersion& firmware,
+                                     const CodecPlugins& plugins) {
 	SongDocument::OutputEntry entry{.id = outputIds.id_of(*output.node), .element = std::string(output.name)};
 	DocOutput& record = document.outputs[entry.id] = new_output(output.name);
 	(void)decode_identity(*output.node, output.name, record);
@@ -169,13 +170,13 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 	if (output.name == "sound") {
 		if (plugins.instruments.decode != nullptr) {
 			record.instrument = InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-			                                   .state = plugins.instruments.decode(*output.node, magnitude),
+			                                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
 			                                   .routing = decode_routing(*output.node),
 			                                   .tick_magnitude = magnitude};
 		}
 		if (const Value* arp = output.node->find("arpeggiator")) {
 			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-			decode(*arp, record.arp.emplace(), std::optional<int32_t>{magnitude});
+			decode(*arp, record.arp.emplace(new_arp_record(magnitude)), std::optional<int32_t>{magnitude});
 		}
 	}
 	if (const deluge::plugin::ParamNaming* naming = naming_of(output.name, plugins)) {
@@ -197,16 +198,18 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			const uint32_t id = drumIds.id_of(*drum.node);
 			DocDrum& drumRecord = document.drums[id];
 			(void)decode_identity(*drum.node, drum.name, drumRecord);
+			// Every kit row has an arp, a new row's when its element holds none.
+			drumRecord.arp = new_arp_record(magnitude);
 			if (const Value* arp = drum.node->find("arpeggiator")) {
 				// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-				decode(*arp, drumRecord.arp.emplace(),
+				decode(*arp, *drumRecord.arp,
 				       drumRecord.drum_type == DrumType::SOUND ? std::optional<int32_t>{magnitude} : std::nullopt);
 			}
 			if (drumRecord.drum_type == DrumType::SOUND) {
 				if (plugins.instruments.decode != nullptr) {
 					drumRecord.instrument =
 					    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-					                   .state = plugins.instruments.decode(*drum.node, magnitude),
+					                   .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
 					                   .routing = decode_routing(*drum.node),
 					                   .tick_magnitude = magnitude};
 				}
@@ -285,7 +288,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 		if (!is_output_element(output.name) || !output.node->isMap()) {
 			continue;
 		}
-		if (auto index = decode_output(output, document, outputIds, drumIds, magnitude, plugins)) {
+		if (auto index = decode_output(output, document, outputIds, drumIds, magnitude, context.firmware, plugins)) {
 			recordingFrom.emplace_back(document.output_order.back().id, *index);
 		}
 	}
@@ -499,9 +502,10 @@ std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const 
 		IdMinter outputIds;
 		IdMinter drumIds;
 		see_output(*node, outputIds, drumIds);
-		// A preset has no other output to record from, so a recording index has nothing to name.
+		// A preset's root names the firmware that wrote it; one that names none is read as the oldest. A preset has no
+		// other output to record from, so a recording index has nothing to name.
 		(void)decode_output(NamedChild{.name = element, .node = node}, document, outputIds, drumIds, tick_magnitude,
-		                    plugins);
+		                    firmware_of(*node, FirmwareVersion::official({})), plugins);
 		return document;
 	}
 	return std::unexpected(LoadError::MISSING_PRESET);

@@ -287,8 +287,12 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocAudioClip& cl
 
 DocOutput new_output(std::string_view element) {
 	DocOutput output;
+	// The mod knobs a new output's gold knobs start on: the second set (1), but a MIDI output's first (0). A file
+	// without `activeModFunction` (every preset) leaves it here.
+	output.mod_knob_mode = 1;
 	if (is_midi_element(element)) {
 		output.output_mpe_y = kMidiOutputMpeYDefault;
+		output.mod_knob_mode = 0;
 	}
 	return output;
 }

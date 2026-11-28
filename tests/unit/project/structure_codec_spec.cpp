@@ -108,6 +108,15 @@ describe structure_codec("the structure records", ${
 		});
 	});
 
+	it("starts a new output's gold knobs where the engine's output starts them: the second set, a MIDI output's first", _ {
+		for (const char* element : {"sound", "kit", "audioTrack", "cvChannel"}) {
+			expect(int{new_output(element).mod_knob_mode}).to_equal(1);
+		}
+		for (const char* element : {"midi", "midiChannel", "mpeZone"}) {
+			expect(int{new_output(element).mod_knob_mode}).to_equal(0);
+		}
+	});
+
 	it("round-trips the identity of every drum type", _ {
 		for (auto [element, record] :
 		     {std::pair{"sound", DocDrum{.drum_type = DrumType::SOUND, .name = "KICK"}},
@@ -122,7 +131,7 @@ describe structure_codec("the structure records", ${
 	it("hands a synth track's element to its instrument, which writes back its settings and not the model's keys", _ {
 		auto doc = deluge::serialization::parseXml(R"(<sound id="3" presetName="Bass" colour="5" polyphonic="poly")"
 		                                           R"( mode="fm"><osc1 type="sine"/><unison num="1"/></sound>)");
-		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 2);
+		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 2, FirmwareVersion::official({}));
 		expect(deluge::instruments::classic::synth_mode(*state.as<deluge::instruments::classic::DelugeSynth>()))
 		    .to_equal(deluge::instruments::classic::SynthMode::FM);
 		deluge::serialization::Value written = deluge::serialization::Value::makeMap();
@@ -137,7 +146,7 @@ describe structure_codec("the structure records", ${
 		auto doc = deluge::serialization::parseXml(
 		    R"(<sound id="9" name="KICK" mode="subtractive"><osc1 type="sample"/><arpeggiator arpMode="arp"/>)"
 		    R"(<midiMuteCommand channel="2" note="40"/><midiInput channel="3" note="36"/></sound>)");
-		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 3);
+		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 3, FirmwareVersion::official({}));
 		deluge::serialization::Value written = deluge::serialization::Value::makeMap();
 		test::test_instrument_codec().encode(state, written, 3);
 		expect(written.find("osc1")).not_().to_be_null();

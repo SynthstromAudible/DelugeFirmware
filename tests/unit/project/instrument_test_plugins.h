@@ -12,7 +12,8 @@ namespace deluge::project::test {
 
 namespace detail {
 
-inline plugin::StateHandle decode_instrument(const serialization::Value& element, int32_t tick_magnitude) {
+inline plugin::StateHandle decode_instrument(const serialization::Value& element, int32_t tick_magnitude,
+                                             const FirmwareVersion& /*firmware*/) {
 	instruments::classic::SoundState state;
 	(void)instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
 	return plugin::StateHandle::of<instruments::classic::DelugeSynth>(std::move(state));

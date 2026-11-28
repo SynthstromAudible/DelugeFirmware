@@ -47,6 +47,23 @@
 
 namespace deluge::bridge {
 
+std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::serialization::Value& element,
+                                                                 deluge::instruments::classic::SoundState& state,
+                                                                 int32_t tick_magnitude,
+                                                                 const FirmwareVersion& firmware) {
+	if (auto read = deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
+	    !read) {
+		return read;
+	}
+	// Old FM patches can have a filter mode saved in them even though it wouldn't have rendered at the time
+	if (deluge::instruments::classic::synth_mode(state) == SynthMode::FM
+	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
+		deluge::instruments::classic::sound_effects(state).filter.hpf_mode = deluge::effects::FilterMode::OFF;
+		deluge::instruments::classic::sound_effects(state).filter.lpf_mode = deluge::effects::FilterMode::OFF;
+	}
+	return {};
+}
+
 void adoptSoundState(::Sound& sound, std::optional<deluge::project::InstrumentSlot>& slot, const ::Song& song) {
 	if (slot && slot->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr
 	    && slot->state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state()) {
