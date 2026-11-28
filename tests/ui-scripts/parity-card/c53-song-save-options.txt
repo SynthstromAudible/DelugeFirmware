@@ -1,0 +1,28 @@
+# The save browser's options: SELECT held opens them, a turn steps through them, BACK closes them; SHIFT + SAVE on a
+# file asks to delete it and OK deletes it; BACK closes the browser.
+# card: content/sweep-bare.img
+100   snapshot boot
+5000  button Save down
+5020  button Save up
+6500  snapshot save-browser
+7000  encoder Select +1
+8000  snapshot on-file
+8500  button SelectEnc down
+10000 snapshot options
+10500 button SelectEnc up
+11000 encoder Select +1
+12000 snapshot options-next
+12500 button Back down
+12520 button Back up
+13500 snapshot options-closed
+14000 button Shift down
+14100 button Save down
+14120 button Save up
+14200 button Shift up
+15500 snapshot delete-menu
+16000 button SelectEnc down
+16020 button SelectEnc up
+18000 snapshot deleted
+18500 button Back down
+18520 button Back up
+20000 snapshot closed

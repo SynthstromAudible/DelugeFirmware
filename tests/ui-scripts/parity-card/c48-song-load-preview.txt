@@ -1,0 +1,32 @@
+# The song browser's browsing: each move scrolls the next song's preview in, KEYBOARD shows and hides the keys and a
+# pad shows them too, the horizontal encoder moves the text cursor, a vertical turn and BACK close it.
+# card: content/sweep-bare.img
+100   snapshot boot
+5000  button Load down
+5020  button Load up
+6500  snapshot browser
+7000  encoder Select +1
+8500  snapshot next
+9000  encoder Select +1
+10500 snapshot next2
+11000 encoder Select -2
+12500 snapshot back-to-start
+13000 button Keyboard down
+13020 button Keyboard up
+14000 snapshot keys
+14500 button Keyboard down
+14520 button Keyboard up
+15500 snapshot no-keys
+16000 pad 4 3 down
+16040 pad 4 3 up
+17000 snapshot pad-reveals
+17500 encoder Horizontal -1
+18500 snapshot cursor-left
+19000 button Back down
+19020 button Back up
+20500 snapshot closed
+21000 button Load down
+21020 button Load up
+22500 snapshot browser-again
+23000 encoder Vertical -1
+24500 snapshot vertical-exit
