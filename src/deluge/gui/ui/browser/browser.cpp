@@ -1502,8 +1502,8 @@ void Browser::currentFileDeleted() {
 	if (currentFileItem->instrument && !currentFileItem->instrumentAlreadyInSong) {
 		currentFileItem->instrument->shouldHibernate = false;
 	}
-	currentFileItem->~FileItem();
 
+	// Erasing the item from the listing destroys it: the listing owns its FileItems.
 	listing.eraseAt(fileIndexSelected);
 
 	if (fileIndexSelected == listing.size()) {
