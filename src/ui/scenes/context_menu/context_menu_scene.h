@@ -70,7 +70,7 @@ enum class DescriptorId : uint16_t {
 };
 
 /// @brief The cursor and the scroll window, as one value: legacy's `currentOption` / `scrollPos`
-///        pair (`context_menu.h`).
+///        pair (`gui/context_menu/context_menu.h`).
 struct Selection {
 	uint8_t option = 0;
 	uint8_t scroll = 0;
@@ -89,7 +89,7 @@ struct Descriptor {
 	std::span<const uint16_t> options;
 
 	/// @brief `ContextMenu::acceptCurrentOption()`. **False closes the menu**, which is legacy's
-	///        own convention ("If returns false, will cause UI to exit", `context_menu.h`) and
+	///        own convention ("If returns false, will cause UI to exit", `gui/context_menu/context_menu.h`) and
 	///        is what every `ResetSettings` action returns after doing its work.
 	///
 	/// @note The factory resets ignore both parameters (global calls, one option each); the sample
@@ -187,7 +187,7 @@ const Descriptor& descriptor(DescriptorId id);
 /// later task adds. Nothing here allocates, so the ceiling has to be a number.
 inline constexpr size_t kMaxOptions = 9;
 
-/// @brief `ContextMenu::selectEncoderAction` (`context_menu.cpp`), as a pure function.
+/// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.
 ///
 /// Split out of the scene so the window rule can be exercised at any option count -- every shipped
 /// descriptor has exactly one option and therefore never scrolls.
@@ -237,9 +237,10 @@ public:
 	/// @brief False: `ContextMenu` paints no pads at all, so the view underneath is what shows.
 	bool occludes_grid() const override { return false; }
 	/// @brief True: `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true`
-	///        (`context_menu.h`), and `renderOLED` then clears only its own window.
+	///        (`gui/context_menu/context_menu.h`), and `renderOLED` then clears only its own window.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
-	/// @brief `ContextMenu::getGreyoutColsAndRows` (`context_menu.cpp`): `*cols = 0xFFFFFFFF`, `*rows` left at the
+	/// @brief `ContextMenu::getGreyoutColsAndRows` (`gui/context_menu/context_menu.cpp`): `*cols = 0xFFFFFFFF`, `*rows`
+	/// left at the
 	///        caller's zero (`getUIGreyoutColsAndRows` in `gui/ui/ui.cpp`) -- every column, no rows.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0xFFFFFFFFu, 0}; }
 	/// @brief True for a descriptor with a `pad` hook: the sample browser's menus hand a pad press to the browser's

@@ -539,7 +539,7 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in `hid/led/indicator_leds.cpp`,
 	// `kFlashTime` in `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default
 	// blink on the phase every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in
-	// `context_menu.cpp`).
+	// `gui/context_menu/context_menu.cpp`).
 	if (blink_restart_) {
 		blink_restart_ = false;
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);
