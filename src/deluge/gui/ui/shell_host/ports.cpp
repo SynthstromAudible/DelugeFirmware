@@ -29,6 +29,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .controls_sink = &gui::shell_host::edit_sink(),
 	    .device = &gui::shell_host::device_settings(),
 	    .device_actions = &gui::shell_host::device_actions(),
+	    .song_actions = &gui::shell_host::song_actions(),
 	    .midi_feedback = &gui::shell_host::midi_feedback(),
 	    .transport = &gui::shell_host::transport(),
 	    .transport_actions = &gui::shell_host::transport_actions(),

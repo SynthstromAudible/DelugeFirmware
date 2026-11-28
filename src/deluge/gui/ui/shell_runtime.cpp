@@ -168,7 +168,8 @@ void ShellRuntime::copyGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 	}
 }
 
-void ShellRuntime::copyOled(deluge::hid::display::oled_canvas::Canvas& canvas) {
+void ShellRuntime::copyOled(deluge::hid::display::oled_canvas::Canvas& canvas,
+                            std::optional<deluge::ui::gfx::oled::Rect> only) {
 	if (!surfaces_.canReachMainPanel()) {
 		return;
 	}
@@ -181,7 +182,7 @@ void ShellRuntime::copyOled(deluge::hid::display::oled_canvas::Canvas& canvas) {
 	if (src.size() != dest.size()) {
 		return;
 	}
-	std::copy(src.begin(), src.end(), dest.begin());
+	copyOledPage(src, dest, canvas.geometry().width, canvas.geometry().height, only);
 }
 
 } // namespace deluge::gui::ui

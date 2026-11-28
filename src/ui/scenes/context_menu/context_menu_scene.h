@@ -43,12 +43,12 @@ namespace deluge::ui::scenes::context_menu {
 /// (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`, `nodes::reset_flash` .. `nodes::reset_all`),
 /// `audio_clip::AudioSourceSelector` (`nodes::audio_source_selector`), and the sample browser's two long-press menus
 /// (`origin/main:src/deluge/gui/context_menu/sample_browser/kit.cpp`,
-/// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens. The others are
-/// opened from the legacy views and browsers in `src/deluge` -- `clearSong` from `gui/views/view.cpp`, `clipSettings` /
-/// `newClipType` from `session_view.cpp`, `overwriteFile` / `saveSongOrInstrument` / `deleteFile` /
-/// `loadInstrumentPreset` from `gui/ui/save/` and `gui/ui/browser/`, `cancelStemExport` from the views -- and
-/// `midiLearnMode` and `configureSongMacros` go through the action seam (`ui/scenes/menu/action.h`) to the legacy
-/// objects.
+/// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
+/// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the
+/// views and the root scenes, the stem export's two. The others are still opened from the legacy views and browsers in
+/// `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`, `overwriteFile` / `saveSongOrInstrument` /
+/// `deleteFile` / `loadInstrumentPreset` from `gui/ui/save/` and `gui/ui/browser/` -- and `midiLearnMode` and
+/// `configureSongMacros` go through the action seam (`ui/scenes/menu/action.h`) to the legacy objects.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -71,6 +71,15 @@ enum class DescriptorId : uint16_t {
 	/// `context_menu::deleteFile` (`gui/context_menu/delete_file.{h,cpp}`), opened by the sample browser's
 	/// Shift+SAVE: "DELETE?", {OK}.
 	DeleteFile,
+	/// `context_menu::clearSong` (`origin/main:src/deluge/gui/context_menu/clear_song.cpp`), opened by SHIFT+LOAD in a
+	/// view and by the root scenes' clear-song open: "CLEAR SONG?", {OK}; OK replaces the song.
+	ClearSong,
+	/// `context_menu::cancelStemExport` (`origin/main:src/deluge/gui/context_menu/stem_export/cancel_stem_export.cpp`),
+	/// opened by BACK while stems export: "STOP EXPORT STEMS?", {OK}.
+	CancelStemExport,
+	/// `context_menu::doneStemExport` (`origin/main:src/deluge/gui/context_menu/stem_export/done_stem_export.cpp`),
+	/// opened when the export ends: "DONE EXPORT STEMS", {OK}.
+	DoneStemExport,
 	Count,
 };
 
@@ -296,6 +305,9 @@ public:
 	/// @brief True: `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true`
 	///        (`gui/context_menu/context_menu.h`), and `renderOLED` then clears only its own window.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
+	/// @brief The window's box: legacy's `renderOLED` leaves everything outside it to the UI underneath.
+	std::optional<deluge::ui::gfx::oled::Rect> oled_footprint(deluge::ui::shell::SurfaceRole role,
+	                                                          deluge::ui::gfx::oled::Size panel) const override;
 	/// @brief `getGreyoutColsAndRows`, the descriptor's.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return descriptor(id_).greyout; }
 	/// @brief True for a descriptor with a `pad` hook: the sample browser's menus hand a pad press to the browser's

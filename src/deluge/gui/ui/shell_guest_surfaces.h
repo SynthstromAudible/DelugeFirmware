@@ -25,9 +25,15 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::gui::ui {
+
+/// @brief Copy @p src over @p dest, two 1-bpp page-major panels of @p width by @p height: all of it, or only the
+///        rectangle @p only (panel coordinates), leaving the rest of @p dest as it is.
+void copyOledPage(std::span<const uint8_t> src, std::span<uint8_t> dest, int32_t width, int32_t height,
+                  std::optional<deluge::ui::gfx::oled::Rect> only);
 
 /// @brief The `SurfaceSet` the shell renders through while it runs as a *guest* inside the legacy
 ///        app: every sink forwards to legacy's own display and pad drivers instead of to libdeluge.
@@ -152,6 +158,10 @@ public:
 	/// @return True if `blit()` will actually reach the panel.
 	bool canReachMainPanel() const { return mainIndex_ >= 0; }
 
+	/// @brief Blit only @p only of the guest's page over what legacy's `OLED::main` holds, or the whole page when none:
+	///        the guest's transparent scenes over a view that is not a scene (`ShellHostUI::oledFootprint`).
+	void setOledFootprint(std::optional<deluge::ui::gfx::oled::Rect> only) { oledFootprint_ = only; }
+
 	/// @brief Start a guest session: legacy owns every LED again, so none is held and the shell's
 	///        LED shadow is marked unsent; the main columns are the guest's again.
 	///
@@ -202,6 +212,8 @@ private:
 	/// libdeluge display index of the `SurfaceRole::Main` surface, or -1 if this board has none
 	/// that legacy's single `OLED::main` can hold. Resolved once in the constructor.
 	int8_t mainIndex_ = -1;
+	/// What `blit` copies of the guest's page; all of it when none.
+	std::optional<deluge::ui::gfx::oled::Rect> oledFootprint_;
 	/// Legacy's scroll has the main columns (`hold_main_columns`).
 	bool mainHeld_ = false;
 };

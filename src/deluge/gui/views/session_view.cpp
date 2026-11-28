@@ -25,11 +25,11 @@
 #include "gui/context_menu/clip_settings/new_clip_type.h"
 #include "gui/context_menu/context_menu.h"
 #include "gui/context_menu/midi_learn_mode.h"
-#include "gui/context_menu/stem_export/cancel_stem_export.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -436,11 +436,7 @@ moveAfterClipInstance:
 	// cancel stem export process
 	else if (b == BACK && isUIModeActive(UI_MODE_STEM_EXPORT)) {
 		if (on) {
-			bool available = context_menu::cancelStemExport.setupAndCheckAvailability();
-
-			if (available) {
-				openUI(&context_menu::cancelStemExport);
-			}
+			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
 		}
 	}
 

@@ -300,8 +300,6 @@ public:
 	std::string wavFileNameForStemExport{};
 	bool wavFileNameForStemExportSet;
 
-	// check if we're in context menu
-	bool inContextMenu();
 	bool renderingOffline() { return processStarted && renderOffline; }
 };
 

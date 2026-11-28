@@ -42,10 +42,10 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/context_menu/clear_song.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -864,12 +864,12 @@ void deleteLeg() {
 	case Leg::SongClear:
 	case Leg::BurstSong:
 	case Leg::ClearPlaying:
-		// The context menu's accept: `ClearSong::acceptCurrentOption`'s `runAccept()`
-		// (`gui/context_menu/clear_song.cpp`), which with the clock stopped goes through
+		// The clear-song menu's accept: `shell_host::clearSong`
+		// (`gui/ui/shell_host/song_actions.cpp`), which with the clock stopped goes through
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
 		g_step = "clearSong";
-		(void)deluge::gui::context_menu::clearSong.acceptCurrentOption();
+		deluge::gui::shell_host::clearSong();
 		break;
 	case Leg::SongLoad:
 	case Leg::SongSwap:
@@ -1398,7 +1398,7 @@ void runEpoch0() {
 	g_violationsBefore = AudioEngine::retireViolations();
 	installHandlers();
 	g_step = "clearSong";
-	(void)deluge::gui::context_menu::clearSong.acceptCurrentOption();
+	deluge::gui::shell_host::clearSong();
 	g_step = nullptr;
 	printf("CL-EPOCH0 clipsReferenced=%d songsReachable=%d soundsLive=%d epoch=%llu returned=1 pendingAtBuild=%d "
 	       "pending=%u violations=%d\n",

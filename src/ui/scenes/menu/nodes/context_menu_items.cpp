@@ -47,7 +47,11 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::SampleBrowserKit) == 6);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::SampleBrowserSynth) == 7);
 // The delete-file menu is opened by `BrowserScene`'s Shift+SAVE.
 static_assert(static_cast<uint16_t>(cm::DescriptorId::DeleteFile) == 8);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 9,
+// The song menus are opened by `gui::ui::openSongMenu`, from the views, the root scenes and the stem export.
+static_assert(static_cast<uint16_t>(cm::DescriptorId::ClearSong) == 9);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::CancelStemExport) == 10);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::DoneStemExport) == 11);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 12,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace

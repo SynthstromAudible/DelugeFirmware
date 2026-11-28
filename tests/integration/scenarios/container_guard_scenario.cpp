@@ -40,7 +40,7 @@
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
 #include "effects/words.h"
-#include "gui/context_menu/clear_song.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_view.h"
@@ -1848,7 +1848,7 @@ void editLeg() {
 		const bool began =
 		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
 		renderBlocks(20);
-		std::ignore = deluge::gui::context_menu::clearSong.acceptCurrentOption();
+		deluge::gui::shell_host::clearSong();
 		// The begin noted one hand-over and the end, before the old song was let go, another.
 		const bool freed = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE) >= notedBefore + 2;
 		// The scenario goes on in the new song.

@@ -16,11 +16,12 @@
  */
 
 #include "processing/stem_export/stem_export.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
 #include "extern.h"
-#include "gui/context_menu/stem_export/done_stem_export.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/song_menus.h"
 #include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -852,16 +853,8 @@ void StemExport::finishCurrentStemExport(StemExportType stemExportType, bool* mu
 // if we know how many stems to export, we can check if we've already exported all the
 // stems and are therefore done and should exit out of the stem export UI mode
 void StemExport::finishStemExportProcess(StemExportType stemExportType, int32_t elementsProcessed) {
-	// the only other UI we could be in is the context menu, so let's get out of that
-	if (inContextMenu()) {
-		getCurrentUI()->close();
-	}
-
-	// display stem export completed context menu
-	bool available = context_menu::doneStemExport.setupAndCheckAvailability();
-	if (available) {
-		openUI(&context_menu::doneStemExport);
-	}
+	// The DONE window opens from the UI's drain, replacing the cancel window if it is up.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
 
 	// exit out of the stem export UI mode
 	exitUIMode(UI_MODE_STEM_EXPORT);
@@ -904,8 +897,8 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 /// display how many stems we've exported so far
 
 void StemExport::displayStemExportProgress(StemExportType stemExportType) {
-	// if we're in the context menu for cancelling stem export, we don't want to show pop-ups
-	if (inContextMenu()) {
+	// The cancel window is up: the progress popup would draw over it.
+	if (deluge::gui::ui::contextMenuIsUp()) {
 		return;
 	}
 	hid::display::OLED::clearMainImage();
@@ -1314,13 +1307,4 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	wavFileNameForStemExportSet = true;
 
 	return true;
-}
-
-/// used to check if we should exit out of context menu when recording ends
-/// or if we should display progress pop-up
-bool StemExport::inContextMenu() {
-	if (getCurrentUI()->getUIType() == UIType::CONTEXT_MENU) {
-		return true;
-	}
-	return false;
 }

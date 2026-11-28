@@ -375,6 +375,10 @@ void performMenuAction(const MenuActionRequest& req) {
 }
 } // namespace
 
+bool stemExportRendersOffline() {
+	return stemExport.renderingOffline();
+}
+
 bool hostInhibitsScreensaver() {
 	return deluge::hid::display::OLED::isPermanentPopupPresent() || stemExport.processStarted;
 }

@@ -194,7 +194,10 @@ public:
 	void copyGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1);
 	/// @brief Copy the shell's main OLED page into @p canvas, when the two are the same shape.
 	/// @param canvas Legacy's main canvas.
-	void copyOled(deluge::hid::display::oled_canvas::Canvas& canvas);
+	/// @param only The rectangle to copy, in panel coordinates, leaving the rest of @p canvas as it is; the whole page
+	///             when none.
+	void copyOled(deluge::hid::display::oled_canvas::Canvas& canvas,
+	              std::optional<deluge::ui::gfx::oled::Rect> only = std::nullopt);
 	/// @}
 
 private:

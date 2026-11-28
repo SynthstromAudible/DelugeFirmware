@@ -69,6 +69,16 @@ namespace deluge::gui::shell_host {
 /// @brief The host's DeviceActions: the device's own actions, each the legacy call it names.
 [[nodiscard]] deluge::ui::scenes::bind::DeviceActions& device_actions();
 
+/// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
+[[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
+
+/// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
+///        queue for `runPendingSongActions`. Must not run inside a shell's tick.
+void clearSong();
+
+/// @brief Run what the song actions queued for outside any tick: the clear-song menu's OK. The app's drain calls it.
+void runPendingSongActions();
+
 /// @brief The host's MidiFeedback: MIDI follow's feedback, read and sent through the `midiFollow` engine.
 [[nodiscard]] deluge::ui::scenes::bind::MidiFeedback& midi_feedback();
 

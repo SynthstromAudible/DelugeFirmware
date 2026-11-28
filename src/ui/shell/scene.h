@@ -515,6 +515,15 @@ public:
 	/// @brief Should the scene beneath still draw \p role, with this scene drawn over it?
 	/// @param role The surface in question.
 	virtual bool oled_transparent(SurfaceRole role) const { return false; }
+	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
+	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
+	///        (`gui/ui/shell_host_ui.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
+	///        over it.
+	/// @return Nothing by default: the scene cannot say, so a host copies the whole panel.
+	[[nodiscard]] virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,
+	                                                                    gfx::oled::Size /*panel*/) const {
+		return std::nullopt;
+	}
 	/// @brief Is this scene passive: drawn over whatever is beneath, but never taking its input?
 	///
 	/// A popup, a console line and the working animation are the shipped cases: legacy draws all

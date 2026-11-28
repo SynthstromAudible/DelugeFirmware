@@ -301,12 +301,11 @@ std::string frozen_panel(std::string_view action) {
 
 // clang-format off
 describe cm_descriptors("scenes::context_menu descriptor table", $ {
-	it("covers exactly the context menus the menu tree opens, and no others", _ {
-		// The five `reset_settings::Reset` menu items (`origin/main:src/deluge/gui/ui/menus.cpp`) and
-		// `audio_clip::AudioSourceSelector` -- and nothing else: every other legacy
-		// `ContextMenu` subclass is opened from a view or a browser the menu does not open. See the
-		// note on `DescriptorId`.
-		expect(static_cast<int>(DescriptorId::Count)).to_equal(9);
+	it("covers exactly the context menus something opens, and no others", _ {
+		// The five `reset_settings::Reset` menu items (`origin/main:src/deluge/gui/ui/menus.cpp`),
+		// `audio_clip::AudioSourceSelector`, the sample browser's three, and the song menus the app opens through
+		// `gui::ui::openSongMenu` -- and nothing else. See the note on `DescriptorId`.
+		expect(static_cast<int>(DescriptorId::Count)).to_equal(12);
 	});
 
 	it("gives the delete-file menu main's heading and option, as a saving menu", _ {

@@ -22,6 +22,7 @@
 #include "ui/scenes/context_menu/present_window.h"
 
 #include "ui/scenes/bind/ports/device_actions.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -33,6 +34,7 @@
 #include "ui/views/oled/context_menu.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
@@ -379,12 +381,47 @@ AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*optio
 	return AfterAccept::Close;
 }
 
+/// `ClearSong::acceptCurrentOption`: the song is replaced, and the menu is not closed by the accept: the replacement
+/// tears the UI down itself, this menu with it.
+AfterAccept accept_clear_song(const menu::MenuContext& ctx, uint8_t /*option*/) {
+	if (ctx.ports.song_actions != nullptr) {
+		ctx.ports.song_actions->clear_song();
+	}
+	return AfterAccept::StayOpen;
+}
+
+/// `CancelStemExport::acceptCurrentOption`: the export stops, and the menu closes.
+AfterAccept accept_cancel_stem_export(const menu::MenuContext& ctx, uint8_t /*option*/) {
+	if (ctx.ports.song_actions != nullptr) {
+		ctx.ports.song_actions->cancel_stem_export();
+	}
+	return AfterAccept::Close;
+}
+
+/// A menu whose OK only closes it (`DoneStemExport::acceptCurrentOption`).
+AfterAccept accept_close(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
+	return AfterAccept::Close;
+}
+
 /// @brief An LED as the LED frame names it: its button.
 constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 	return static_cast<deluge::ui::widgets::core::LedId>(b);
 }
 
 constexpr deluge::ui::widgets::core::LedState kLedOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
+
+/// `ClearSong::focusRegained`: LOAD blinks; SAVE, SYNTH, KIT, CROSS-SCREEN, CLIP, SESSION and SCALE are off.
+constexpr std::array kClearSongLeds{
+    LedSetting{.led = led(ButtonId::Load),
+               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+    LedSetting{.led = led(ButtonId::Save), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::Synth), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::Kit), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::CrossScreen), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::Clip), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::Session), .state = kLedOff},
+    LedSetting{.led = led(ButtonId::Scale), .state = kLedOff},
+};
 
 /// `ContextMenuForSaving::focusRegained`: SAVE blinks, LOAD is off.
 constexpr std::array kForSavingLeds{
@@ -425,6 +462,14 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kConfirmOptions,
      .accept = accept_delete_file,
      .leds = kForSavingLeds},
+    {.title = String::STRING_FOR_CLEAR_SONG_QMARK,
+     .options = kConfirmOptions,
+     .accept = accept_clear_song,
+     .leds = kClearSongLeds},
+    {.title = String::STRING_FOR_STOP_EXPORT_STEMS_QMARK,
+     .options = kConfirmOptions,
+     .accept = accept_cancel_stem_export},
+    {.title = String::STRING_FOR_DONE_EXPORT_STEMS, .options = kConfirmOptions, .accept = accept_close},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});
@@ -695,6 +740,11 @@ Result ContextMenuScene::close() {
 	r.handled = true;
 	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
 	return r;
+}
+
+std::optional<deluge::ui::gfx::oled::Rect> ContextMenuScene::oled_footprint(SurfaceRole /*role*/,
+                                                                            deluge::ui::gfx::oled::Size panel) const {
+	return deluge::ui::widgets::oled::option_window_rect(panel);
 }
 
 std::optional<uint32_t> ContextMenuScene::next_timer() const {

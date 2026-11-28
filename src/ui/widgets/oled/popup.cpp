@@ -214,6 +214,12 @@ constexpr int32_t kCountValueDy = 18;        // `drawStringCentred(buffer, windo
 
 } // namespace
 
+Rect option_window_rect(Size panel) {
+	// `popup_frame` takes the size as inclusive maxima, so the outline covers one more column and row than it names.
+	return Rect{(panel.w - kOptionWindowW) >> 1, (panel.h - kOptionWindowH) >> 1, kOptionWindowW + 1,
+	            kOptionWindowH + 1};
+}
+
 void option_window(OledFrame& f, std::string_view heading, std::span<const std::string_view> options, int32_t selected,
                    int32_t first, core::ScrollText& label, bool allow_motion, std::string_view footer,
                    core::ScrollText* footer_label) {
@@ -228,8 +234,9 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 	// `Permanent` because legacy's `drawRectangle` is the square primitive; its clear covers the
 	// border ring as well as the interior legacy's `clearAreaExact` clears, which is the same
 	// result once the ring is inked back in on the next line.
-	const int32_t min_x = (p.w - kOptionWindowW) >> 1;
-	const int32_t min_y = (p.h - kOptionWindowH) >> 1;
+	const Rect window = option_window_rect(Size{p.w, p.h});
+	const int32_t min_x = window.x;
+	const int32_t min_y = window.y;
 	popup_frame(f, Rect{p.x + min_x, p.y + min_y, kOptionWindowW, kOptionWindowH}, PopupStyle::Permanent);
 
 	f.hline(p.y + min_y + kOptionRuleDy, p.x + kOptionHeadingX, p.x + p.w - kOptionRuleRightInset);

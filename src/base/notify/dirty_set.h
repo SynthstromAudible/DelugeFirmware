@@ -21,6 +21,7 @@ enum class Dirty : uint8_t {
 	ModTarget,
 	SelectedDrum,
 	MidiLearn,
+	StemExportFinished, ///< a stem export ended: the UI shows its DONE window
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

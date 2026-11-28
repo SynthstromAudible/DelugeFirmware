@@ -1,0 +1,27 @@
+#pragma once
+
+/// @file
+/// @brief The song's context menus, as the views, the root scenes and the stem export open them: clear song, and the
+///        stem export's cancel and done windows. Each is the context menu scene, opened through the guest.
+
+#include <cstdint>
+
+namespace deluge::gui::ui {
+
+/// @brief A song context menu.
+enum class SongMenu : uint8_t {
+	ClearSong,        ///< "CLEAR SONG?": OK replaces the song with a new one.
+	CancelStemExport, ///< "STOP EXPORT STEMS?": OK stops the export.
+	DoneStemExport,   ///< "DONE EXPORT STEMS": the export has ended.
+};
+
+/// @brief Open @p menu with the app's ports: over the open guest, in place of a context menu already up there, or in a
+///        new guest over the view.
+/// @return Whether it is open.
+bool openSongMenu(SongMenu menu);
+
+/// @return Whether a context menu is what the user is looking at: a legacy one, or the context menu scene on top of the
+///         open guest.
+[[nodiscard]] bool contextMenuIsUp();
+
+} // namespace deluge::gui::ui

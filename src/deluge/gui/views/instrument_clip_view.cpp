@@ -20,7 +20,6 @@
 #include "extern.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
-#include "gui/context_menu/stem_export/cancel_stem_export.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
@@ -29,6 +28,7 @@
 #include "gui/ui/save/save_kit_row_ui.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/automation_view.h"
@@ -430,11 +430,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 	// cancel stem export process
 	else if (b == BACK && stemExport.processStarted) {
 		if (on) {
-			bool available = context_menu::cancelStemExport.setupAndCheckAvailability();
-
-			if (available) {
-				openUI(&context_menu::cancelStemExport);
-			}
+			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
 		}
 	}
 

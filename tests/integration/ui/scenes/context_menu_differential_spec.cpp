@@ -2,25 +2,25 @@
 /// @brief The song context menus against legacy's own: clear song, the stem export's two, MIDI learn mode and song
 ///        macros.
 ///
-/// Legacy's side is frozen (`tests/golden/ui/context_menu_oracle/`): each case opens the legacy menu over the session
-/// view, plays its steps, and records the OLED page, the popups, and the menu's digest (what it called, whether it is
-/// still up, its LEDs and its greyout; `support/context_menu_answers.h`) after each. The menus' outside calls run
-/// through recording seams (`gui/context_menu/song_menu_seams.h`), so a case swaps no song, stops no export and drives
-/// no session view. The freezer writes the files only when `CONTEXT_MENU_ORACLE_OUT` names a directory.
+/// Legacy's side is frozen (`tests/golden/ui/context_menu_oracle/`): each case opened the legacy menu over the session
+/// view, played its steps, and recorded the OLED page, the popups, and the menu's digest (what it called, whether it is
+/// still up, its LEDs and its greyout; `support/context_menu_answers.h`) after each. The scene's side plays the same
+/// steps and is compared with the frozen frames. While a legacy menu still exists, the freezer records it again and
+/// checks it still matches its files, its outside calls running through recording seams
+/// (`gui/context_menu/song_menu_seams.h`) so that no case drives the session view; it writes the files only when
+/// `CONTEXT_MENU_ORACLE_OUT` names a directory.
 
 #include "support/context_menu_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/context_menu/clear_song.h"
 #include "gui/context_menu/configure_song_macros.h"
 #include "gui/context_menu/context_menu.h"
 #include "gui/context_menu/midi_learn_mode.h"
 #include "gui/context_menu/song_menu_seams.h"
-#include "gui/context_menu/stem_export/cancel_stem_export.h"
-#include "gui/context_menu/stem_export/done_stem_export.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
@@ -28,6 +28,13 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "cppspec.hpp"
@@ -81,8 +88,6 @@ void log_call(std::string_view call) {
 }
 
 constexpr seams::SongMenuCalls kRecording{
-    .clear_song = [] { log_call("clear_song()"); },
-    .stop_stem_export = [] { log_call("stop_stem_export()"); },
     .enter_midi_learn =
         [] {
 	        log_call("enter_midi_learn()");
@@ -136,19 +141,15 @@ std::string legacy_leds() {
 
 /// @return The legacy menu object @p m.
 deluge::gui::ContextMenu& legacy_menu(Menu m) {
-	switch (m) {
-	case Menu::ClearSong:
-		return deluge::gui::context_menu::clearSong;
-	case Menu::CancelStemExport:
-		return deluge::gui::context_menu::cancelStemExport;
-	case Menu::DoneStemExport:
-		return deluge::gui::context_menu::doneStemExport;
-	case Menu::MidiLearnMode:
-		return deluge::gui::context_menu::midiLearnMode;
-	case Menu::SongMacros:
+	if (m == Menu::SongMacros) {
 		return deluge::gui::context_menu::configureSongMacros;
 	}
-	return deluge::gui::context_menu::clearSong;
+	return deluge::gui::context_menu::midiLearnMode;
+}
+
+/// @return Whether legacy's menu @p m still exists to be recorded live; the others are frozen only.
+constexpr bool legacy_exists(Menu m) {
+	return m == Menu::MidiLearnMode || m == Menu::SongMacros;
 }
 
 /// @brief Legacy's `Button` for a step's button.
@@ -270,6 +271,187 @@ private:
 	deluge::gui::ContextMenu& menu_;
 	PopupCapture popups_;
 	size_t steps_ = 0;
+};
+
+// --- the scene's side -----------------------------------------------------------------------------
+
+namespace cm = deluge::ui::scenes::context_menu;
+
+/// @brief The song actions the scene's descriptors call, logged under the names legacy's seams use.
+class RecordingSongActions final : public deluge::ui::scenes::bind::SongActions {
+public:
+	void clear_song() override { log_call("clear_song()"); }
+	void cancel_stem_export() override { log_call("stop_stem_export()"); }
+	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
+		log_call("enter_midi_learn()");
+		if (!g_learn_takes) {
+			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
+		}
+		return {};
+	}
+	void exit_midi_learn() override { log_call("exit_midi_learn()"); }
+	void enter_macros_config() override { log_call("enter_macros()"); }
+	void exit_macros_config() override { log_call("exit_macros()"); }
+	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override {
+		return g_macro_kind != nullptr ? std::optional<std::string_view>{g_macro_kind} : std::nullopt;
+	}
+};
+
+/// @return The descriptor the scene opens for legacy's @p m.
+cm::DescriptorId descriptor_for(Menu m) {
+	switch (m) {
+	case Menu::ClearSong:
+		return cm::DescriptorId::ClearSong;
+	case Menu::CancelStemExport:
+		return cm::DescriptorId::CancelStemExport;
+	case Menu::DoneStemExport:
+		return cm::DescriptorId::DoneStemExport;
+	case Menu::MidiLearnMode:
+	case Menu::SongMacros:
+		break;
+	}
+	return cm::DescriptorId::Count;
+}
+
+/// @brief Each digest LED as the scene's LED frame names it.
+constexpr std::array kSceneLeds{
+    ButtonId::Back,        ButtonId::Load, ButtonId::Save,    ButtonId::Synth, ButtonId::Kit,
+    ButtonId::CrossScreen, ButtonId::Clip, ButtonId::Session, ButtonId::Scale,
+};
+static_assert(kSceneLeds.size() == kLeds.size(), "the two LED lists name the same LEDs, in the same order");
+
+/// @return The scene's LEDs as the digest writes them: a blink of either kind is `blink`, an LED it does not set is
+///         off (legacy's side starts every listed LED off).
+std::string scene_leds() {
+	deluge::ui::widgets::core::LedFrame frame;
+	cm::context_menu_scene().leds(frame);
+	std::string out;
+	for (size_t i = 0; i < kLeds.size(); i++) {
+		std::string_view state = "off";
+		for (const auto& [id, led] : frame.entries()) {
+			if (id != static_cast<deluge::ui::widgets::core::LedId>(kSceneLeds[i])) {
+				continue;
+			}
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			state = led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+		}
+		if (!out.empty()) {
+			out += ' ';
+		}
+		out += std::format("{}={}", kLeds[i].name, state);
+	}
+	return out;
+}
+
+/// @brief The scene, on a shell over the fake surfaces, opened on the case's descriptor.
+class SceneSide final : public diff::Side {
+public:
+	explicit SceneSide(const CaseSpec& spec) : spec_(spec) {}
+	~SceneSide() override {
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		g_calls.clear();
+		g_learn_takes = spec_.learn_takes;
+		g_macro_kind = spec_.macro_kind;
+		steps_ = 0;
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.song_actions = &actions_;
+		cm::context_menu_scene().open(ctx);
+		shell_.init(
+		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(descriptor_for(spec_.menu))});
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		++steps_;
+		if (steps_ >= spec_.kind_steps) {
+			g_macro_kind = nullptr;
+		}
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] =
+			    s.button == ButtonId::Back ? std::pair<uint8_t, uint8_t>{7, 1} : std::pair<uint8_t, uint8_t>{4, 3};
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)},
+			                      at_ms);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
+			                      at_ms);
+			break;
+		case diff::Step::Kind::Encoder: {
+			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
+			                      at_ms);
+			break;
+		}
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		shell_.tick(at_ms);
+		diff::Frame f;
+		const bool open = shell_.stack().depth() > 0 && shell_.stack().input_top().kind() == cm::kContextMenuSceneKind;
+		std::string greyout;
+		if (open) {
+			f.oled = fake_.pbm(0);
+			const auto mask = cm::context_menu_scene().greyout_mask();
+			greyout = std::format("cols=0x{:08x} rows=0x{:02x}", mask.cols, mask.rows);
+		}
+		f.model = deluge::ui::scenes::spec::menu_digest(g_calls, open, open ? scene_leds() : std::string{}, greyout);
+		g_calls.clear();
+		f.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+private:
+	const CaseSpec& spec_;
+	RecordingSongActions actions_;
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	uitest::FakeSurfaceSet fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell shell_{fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	                                deluge::ui::shell::ShellConfig{}};
+	PopupCapture popups_;
+	size_t steps_ = 0;
+};
+
+/// @brief Another side's frames with the five rows above the 48-row panel's visible top dropped: the scene's root
+///        frame cannot ink them.
+class BelowBezel final : public diff::Side {
+public:
+	explicit BelowBezel(diff::Side& inner) : inner_(inner) {}
+	void enter() override { inner_.enter(); }
+	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame f = inner_.frame(at_ms);
+		if (!f.oled.empty()) {
+			f.oled = below_bezel(diff::frozen_oled_parse(f.oled));
+		}
+		return f;
+	}
+
+private:
+	/// @return @p pbm without its five top rows.
+	static std::string below_bezel(const std::string& pbm) {
+		size_t pos = 0;
+		for (int newlines = 0; pos < pbm.size() && newlines < 2; pos++) {
+			newlines += pbm[pos] == '\n' ? 1 : 0;
+		}
+		std::string out = pbm.substr(0, pos);
+		for (int i = 0; i < 5 && pos < pbm.size(); i++) {
+			const size_t next = pbm.find('\n', pos);
+			pos = next == std::string::npos ? pbm.size() : next + 1;
+		}
+		return out + pbm.substr(pos);
+	}
+
+	diff::Side& inner_;
 };
 
 // --- the cases ------------------------------------------------------------------------------------
@@ -400,6 +582,9 @@ describe context_menu_differential_body("song context menus against legacy's", $
 		select_language();
 		const char* const out_dir = std::getenv("CONTEXT_MENU_ORACLE_OUT");
 		for (const CaseSpec& spec : cases()) {
+			if (!legacy_exists(spec.menu)) {
+				continue;
+			}
 			SongScope song;
 			std::vector<diff::Frame> frames;
 			{
@@ -423,6 +608,29 @@ describe context_menu_differential_body("song context menus against legacy's", $
 				    deluge::ui::scenes::spec::context_menu_oracle_dir() / diff::frozen_file_name(spec.c.name));
 				expect(frozen.value_or(std::string{"<no file>"})).to_equal(text, spec.c.name + " matches its frozen file");
 			}
+		}
+	});
+
+	it("draws and does what legacy's menus did, for every menu the scene has", _ {
+		select_language();
+		for (const CaseSpec& spec : cases()) {
+			if (descriptor_for(spec.menu) == cm::DescriptorId::Count) {
+				continue;
+			}
+			const std::optional<std::string> text = diff::read_file(
+			    deluge::ui::scenes::spec::context_menu_oracle_dir() / diff::frozen_file_name(spec.c.name));
+			const std::optional<std::vector<diff::Frame>> frames =
+			    text.has_value() ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(spec.c.name + " is frozen");
+			if (!frames.has_value()) {
+				continue;
+			}
+			diff::FrozenSide frozen{*frames};
+			SceneSide scene{spec};
+			BelowBezel legacy_panel{frozen};
+			BelowBezel scene_panel{scene};
+			const std::optional<diff::Divergence> d = diff::run(spec.c, legacy_panel, scene_panel);
+			expect(diff::report(spec.c, d)).to_equal(std::string{});
 		}
 	});
 

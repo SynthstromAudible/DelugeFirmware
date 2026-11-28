@@ -1,9 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief The outside calls of the five song context menus, each replaceable by a spec: the freezer that records these
-///        menus' answers for the context-menu scene's differential spec runs them without swapping a song, stopping an
-///        export or driving the session view.
+/// @brief The outside calls of the two session-mode context menus, each replaceable by a spec: the freezer that
+///        records these menus' answers for the context-menu scene's differential spec runs them without driving the
+///        session view.
 
 #include <cstdint>
 
@@ -11,8 +11,6 @@ namespace deluge::gui::context_menu::seams {
 
 /// @brief One function per outside call; a null field runs the real call.
 struct SongMenuCalls {
-	void (*clear_song)() = nullptr;                                        ///< `ClearSong`'s song replacement
-	void (*stop_stem_export)() = nullptr;                                  ///< `stemExport.stopStemExportProcess`
 	bool (*enter_midi_learn)() = nullptr;                                  ///< enters the mode; answers whether it took
 	void (*exit_midi_learn)() = nullptr;                                   ///< `sessionView.exitMidiLearnMode`
 	void (*enter_macros)() = nullptr;                                      ///< `sessionView.enterMacrosConfigMode`

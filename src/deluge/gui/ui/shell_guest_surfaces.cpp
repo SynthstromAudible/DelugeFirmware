@@ -113,8 +113,29 @@ void GuestSurfaceSet::blit(uint8_t index, std::span<const uint8_t> bytes, uint16
 		return;
 	}
 	// kOledCopyBytesPerBlit (768 B). See the class doc for why this is a copy and not an alias.
-	std::copy(bytes.begin(), bytes.end(), dest.begin());
+	copyOledPage(bytes, dest, w, h, oledFootprint_);
 	OLED::markChanged();
+}
+
+void copyOledPage(std::span<const uint8_t> src, std::span<uint8_t> dest, int32_t width, int32_t height,
+                  std::optional<deluge::ui::gfx::oled::Rect> only) {
+	if (!only.has_value()) {
+		std::copy(src.begin(), src.end(), dest.begin());
+		return;
+	}
+	// A byte holds eight rows of one column: row `y` is bit `y & 7` of page `y >> 3`.
+	const int32_t x0 = std::max(only->x, 0);
+	const int32_t x1 = std::min(only->right(), width);
+	const int32_t y0 = std::max(only->y, 0);
+	const int32_t y1 = std::min(only->bottom(), height);
+	for (int32_t y = y0; y < y1; y++) {
+		const auto bit = static_cast<uint8_t>(1u << (y & 7));
+		const int32_t row = (y >> 3) * width;
+		for (int32_t x = x0; x < x1; x++) {
+			const auto i = static_cast<size_t>(row + x);
+			dest[i] = static_cast<uint8_t>((dest[i] & ~bit) | (src[i] & bit));
+		}
+	}
 }
 
 uint32_t GuestSurfaceSet::pad_output_space() {

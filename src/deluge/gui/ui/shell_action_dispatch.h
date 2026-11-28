@@ -149,6 +149,10 @@ void closePortedMenu();
 ///        MIDI-follow defaults, behind main's "Saving settings" animation. The guest's close path calls it.
 void saveSettingsBeforeClose();
 
+/// @return Whether a stem export is rendering offline: the sample clock the UI timers run on then moves only as fast as
+///         the export renders, and hardly at all while it waits on the card.
+[[nodiscard]] bool stemExportRendersOffline();
+
 /// @brief What the host inhibits the screensaver for, beyond the shell's own working animation: a permanent-looking
 ///        popup is up, or a stem export is running (`Screensaver::timerEvent`'s inhibitors). The guest hands it to the
 ///        shell before every tick.

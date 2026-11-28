@@ -1,0 +1,124 @@
+/// @file
+/// @brief `gui::ui::openSongMenu` and the stem export's finished fact: the song menus open in a new guest, over the
+///        open guest in place of a context menu already up, and DONE opens from the UI's drain however the export
+///        ends.
+
+#include "support/song_fixture.h"
+
+#include "base/notify/dirty_set.h"
+#include "gui/l10n/l10n.h"
+#include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/ui/song_menus.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_view.h"
+#include "hid/button.h"
+#include "model/song/song.h"
+#include "support/popup_capture.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/widgets/oled/popup.h"
+
+#include "cppspec.hpp"
+
+#include <cstddef>
+#include <optional>
+#include <string>
+
+#include "support/spec_main.h"
+
+namespace {
+
+namespace cm = deluge::ui::scenes::context_menu;
+using deluge::gui::ui::openSongMenu;
+using deluge::gui::ui::SongMenu;
+
+/// @brief A song current over the session view, and no UI left open afterwards.
+struct Over {
+	deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
+	Song* const saved = currentSong;
+	Over() {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		deluge::ui::scenes::spec::make_current(song.song);
+		nullifyUIs();
+		setRootUILowLevel(&sessionView);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	}
+	~Over() {
+		nullifyUIs();
+		deluge::ui::scenes::spec::make_current(saved);
+	}
+	Over(const Over&) = delete;
+	Over& operator=(const Over&) = delete;
+};
+
+/// @return How many context menus the guest's stack holds.
+std::size_t context_menus() {
+	std::size_t n = 0;
+	for (const deluge::ui::shell::Scene* s : shellHostUI.shell().stack().scenes()) {
+		n += s->kind() == cm::kContextMenuSceneKind ? 1 : 0;
+	}
+	return n;
+}
+
+/// @return Whether the guest is up with the context menu on top showing @p id.
+bool showing(cm::DescriptorId id) {
+	return isUIOpen(&shellHostUI) && shellHostUI.shell().stack().depth() > 0
+	       && shellHostUI.shell().stack().input_top().kind() == cm::kContextMenuSceneKind
+	       && cm::context_menu_scene().descriptor_id() == id;
+}
+
+} // namespace
+
+// clang-format off
+describe song_menus_body("gui::ui::openSongMenu", $ {
+	it("stops the export on the cancel window's OK, and closes as legacy's menu did, saving no settings", _ {
+		Over over;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		expect(openSongMenu(SongMenu::CancelStemExport)).to_be_true();
+		(void)shellHostUI.timerCallback();
+		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		(void)shellHostUI.timerCallback();
+		expect(isUIOpen(&shellHostUI)).to_be_false();
+		drain_notifications();
+		expect(popups.last_popup()).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS)});
+		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::WORKING)).to_equal(std::size_t{0});
+	});
+
+	it("opens a song menu in a new guest over the view", _ {
+		Over over;
+		expect(openSongMenu(SongMenu::ClearSong)).to_be_true();
+		expect(showing(cm::DescriptorId::ClearSong)).to_be_true();
+		expect(context_menus()).to_equal(std::size_t{1});
+	});
+
+	it("lets the view beneath show around the window, as legacy's transparent context menu does", _ {
+		Over over;
+		expect(openSongMenu(SongMenu::ClearSong)).to_be_true();
+		expect(shellHostUI.oledShowsUIUnderneath).to_be_true();
+		const deluge::ui::gfx::oled::Size panel{128, 48};
+		expect(cm::context_menu_scene().oled_footprint(deluge::ui::shell::SurfaceRole::Main, panel) ==
+		       std::optional{deluge::ui::widgets::oled::option_window_rect(panel)})
+		    .to_equal(true);
+	});
+
+	it("opens DONE from the drain when the export finishes with no window up", _ {
+		Over over;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
+		drain_notifications();
+		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
+	});
+
+	it("puts DONE in the cancel window's place when the export finishes under it", _ {
+		Over over;
+		expect(openSongMenu(SongMenu::CancelStemExport)).to_be_true();
+		expect(showing(cm::DescriptorId::CancelStemExport)).to_be_true();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
+		drain_notifications();
+		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
+		expect(context_menus()).to_equal(std::size_t{1});
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(song_menus_spec, song_menus_body)
