@@ -64,6 +64,9 @@ scene          state, input, ports, clocks, repaint gates
   panel or from drawn pixels is `render_*`'s.
 * **Views** are `views/oled/<scene>.{h,cpp}` and `views/grid/<screen>.{h,cpp}` (the libraries' READMEs hold their
   rules). A view's struct holds values and `std::string_view`s only.
+* **Input** is split by what it changes (the views' READMEs hold the rule): a view claims UI-state input (a cursor,
+  a focused column, a select press, held select, pads) and returns it as a `Response` the scene interprets; `render_*`
+  reads and applies a turn that edits a model value before the present call, in the same frame.
 * **Text storage:** the words a struct points to are literals, live in a buffer the scene owns (a member or a local
   of `render_*`) that outlives the view call, or point into a port's storage that nothing changes before the view
   returns. No heap.

@@ -90,7 +90,8 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;
@@ -108,7 +109,8 @@ public:
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	/// @brief The one selector here whose backward arm does real work -- see the `.cpp`.
 	void on_focus_backward(const MenuContext& ctx, MenuState& state) const override;
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;
@@ -124,7 +126,8 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;

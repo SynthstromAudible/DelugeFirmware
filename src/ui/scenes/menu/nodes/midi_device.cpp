@@ -281,8 +281,8 @@ void MpeDirectionItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) co
 	state.walk.mpe_direction = std::to_underlying(MidiDirection::IN);
 }
 
-void MpeDirectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/,
-                              MenuState& state) const {
+deluge::ui::widgets::core::Response MpeDirectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                           const MenuContext& /*ctx*/, MenuState& state) const {
 	// `DirectionSelector::getTitle()` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`) -- computed
 	// from the value, which is why this item cannot be a data node with a static `Node::title`.
 	const uint8_t direction = chosen(state, 2);
@@ -301,6 +301,7 @@ void MpeDirectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const Men
 	// `ZoneNumMemberChannels` reads the member -- so this republishes every frame, exactly as `SourceSelectionItem`
 	// does for `MenuWalkState::patch_source` (`ui/scenes/menu/nodes/patch_cables.cpp`).
 	state.walk.mpe_direction = chosen(state, 2);
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result MpeDirectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -318,7 +319,8 @@ void MpeZoneItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) const {
 	state.walk.mpe_zone = std::to_underlying(MpeZone::LOWER);
 }
 
-void MpeZoneItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::widgets::core::Response MpeZoneItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                      const MenuContext& /*ctx*/, MenuState& state) const {
 	// `ZoneSelector` has no name and no `getTitle()`, so legacy's title is empty: the separator alone.
 	draw_title(f, {});
 
@@ -331,6 +333,7 @@ void MpeZoneItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuCont
 
 	state.walk.mpe_zone =
 	    chosen(state, 2); // `writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`)
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result MpeZoneItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -354,8 +357,8 @@ void MpeZoneChannelsItem::on_reread(const MenuContext& ctx, MenuState& state) co
 	state.edit_int = mpe_zone_channels_value(ctx, state);
 }
 
-void MpeZoneChannelsItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                 MenuState& state) const {
+deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
 	draw_node_title(f, state);
 
 	// `IntegerWithOff::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the huge centred
@@ -377,6 +380,7 @@ void MpeZoneChannelsItem::render(deluge::ui::widgets::oled::OledFrame& f, const 
 		state.tick.render_resp.entered = true;
 	}
 	f.claim_turn();
+	return state.tick.render_resp;
 }
 
 void MpeZoneChannelsItem::commit(const MenuContext& ctx, MenuState& state) const {

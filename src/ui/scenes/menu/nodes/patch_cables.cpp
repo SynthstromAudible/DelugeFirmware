@@ -386,7 +386,8 @@ void PatchCablesItem::on_reread(const MenuContext& ctx, MenuState& state) const 
 	}
 }
 
-void PatchCablesItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response PatchCablesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	// `PatchCables::renderOptions` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`). Legacy keeps its row
@@ -435,6 +436,7 @@ void PatchCablesItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 		// reports `entered` on an empty span, so this is the only way that press is seen.
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result PatchCablesItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -506,8 +508,8 @@ void SourceSelectionItem::on_focus(const MenuContext& ctx, MenuState& state) con
 	}
 }
 
-void SourceSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                 MenuState& state) const {
+deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
@@ -542,6 +544,7 @@ void SourceSelectionItem::render(deluge::ui::widgets::oled::OledFrame& f, const 
 	if (n == 0 && f.select_pressed()) {
 		state.tick.render_resp.entered = true; // nothing to pick: the press goes up, as an empty list must
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result SourceSelectionItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
@@ -706,8 +709,8 @@ constexpr std::array<int32_t, 2> kPolarityWidths{{25, 28}};
 constexpr std::array<int32_t, 1> kNoPolarityWidth{{53}};
 /// @}
 
-void PatchCableStrengthItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                    MenuState& state) const {
+deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                                 const MenuContext& ctx, MenuState& state) const {
 	const PatchSource source = strength_source(state, which_);
 	const deluge::synth::CableTarget destination = strength_destination(state, which_);
 	const deluge::ui::gfx::oled::Rect bounds = f.bounds();
@@ -776,6 +779,7 @@ void PatchCableStrengthItem::render(deluge::ui::widgets::oled::OledFrame& f, con
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true; // -> `patch_cable_strength_chain`
 	}
+	return state.tick.render_resp;
 }
 
 void PatchCableStrengthItem::set_polarity(const MenuContext& ctx, MenuState& state,

@@ -11,7 +11,7 @@
 ///       own state) and are never needed to lay out a `Node` tree as data.
 ///
 /// @note `OledFrame`, `UiEvent`, `UiContext` and `Result` are likewise forward declared rather than
-///       pulled in via `ui/widgets/oled/frame.h` / `ui/shell/scene.h`: `CustomItem::render`/`handle` only ever
+///       pulled in via `ui/widgets/oled/frame.h` / `ui/shell/scene.h`: `CustomItem::draw`/`handle` only ever
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
@@ -591,11 +591,15 @@ struct ItemBlink {
 ///        handful of others.
 struct CustomItem {
 	virtual ~CustomItem() = default;
-	virtual void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, MenuState&) const = 0;
+	/// @brief Draw the item and claim the UI-state input it owns, returning what it observed for
+	///        `MenuScene::after_render`. An item whose body still writes `state.tick.render_resp` itself returns
+	///        that field, so the scene's store of the returned value changes nothing for it.
+	virtual deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&,
+	                                                 MenuState&) const = 0;
 	virtual deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&,
 	                                         const MenuContext&, MenuState&) const = 0;
-	/// @brief The widget-owned inputs `render` claims while this item is focused, which `MenuScene::owns` answers
-	///        with before the render runs. Must match the claims `render` makes; the shell audits the two.
+	/// @brief The widget-owned inputs `draw` claims while this item is focused, which `MenuScene::owns` answers
+	///        with before the render runs. Must match the claims `draw` makes; the shell audits the two.
 	/// @return None by default: `handle` sees every input.
 	virtual deluge::ui::widgets::core::InputClaims owned_input(const MenuContext&, const MenuState&) const {
 		return {};
@@ -648,8 +652,8 @@ struct CustomItem {
 	///        (`origin/main:src/deluge/gui/menu_item/menu_item.h`), which every stateful bespoke item overrides to
 	///        (re-)initialise itself before its first render of a visit.
 	///
-	/// Do-nothing default: most items have no state to initialise (`render`'s own arguments are enough). Fires once per
-	/// focus transition, not once per render -- `render_oled`'s `Kind::Custom` arm calls only `render`, every tick;
+	/// Do-nothing default: most items have no state to initialise (`draw`'s own arguments are enough). Fires once per
+	/// focus transition, not once per render -- `render_oled`'s `Kind::Custom` arm calls only `draw`, every tick;
 	/// this is the one hook a `CustomItem` gets for "I just became the screen", the same distinction `beginSession`
 	/// draws from `drawPixelsForOled` in legacy. Examples: `battery::Level::beginSession` resets its charging-heuristic
 	/// baseline (`Level::beginSession` in `origin/main:src/deluge/gui/menu_item/battery/level.h`, and see
@@ -699,7 +703,7 @@ struct CustomItem {
 	///
 	/// The mirror of `on_focus`: `ValueSession::commit`'s `Kind::Custom` arm calls it, which is
 	/// reached from `after_render` when the item set `MenuTick::value_changed` during its render.
-	/// That indirection is the point -- a `CustomItem::render` may not write the model
+	/// That indirection is the point -- a `CustomItem::draw` may not write the model
 	/// (`menu_scene.h`: "never mutates the model from `render_oled`"), so an item that edits a value
 	/// records the change and this hook performs it, exactly where every other kind's write happens.
 	///

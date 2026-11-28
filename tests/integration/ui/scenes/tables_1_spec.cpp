@@ -744,7 +744,7 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 					deluge::ui::test::Rig48 rig;
 					rig.input.turn = static_cast<int8_t>(offset);
 					rig.input.shift = true;
-					nodes::kMultiRangeItem.render(rig.frame, f.ctx, picker);
+					nodes::kMultiRangeItem.draw(rig.frame, f.ctx, picker);
 				}
 				display->cancelPopup();
 				const std::vector<SourceRange> driven = menu::ranges_of(f.ctx);
@@ -827,7 +827,7 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 			deluge::ui::test::Rig48 rig;
 			rig.input.turn = turn;
 			rig.input.shift = shift;
-			nodes::kMultiRangeItem.render(rig.frame, f.ctx, picker);
+			nodes::kMultiRangeItem.draw(rig.frame, f.ctx, picker);
 			got.push_back(picker.list[0].scroll);
 		};
 		frame(0, false);
@@ -872,13 +872,13 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 		{
 			deluge::ui::test::Rig48 rig;
 			rig.input.turn = 1;
-			nodes::kMultiRangeItem.render(rig.frame, gated, picker);
+			nodes::kMultiRangeItem.draw(rig.frame, gated, picker);
 			expect(static_cast<int32_t>(picker.list[0].cursor)).to_equal(0);
 		}
 		{
 			deluge::ui::test::Rig48 rig;
 			rig.input.turn = 1;
-			nodes::kMultiRangeItem.render(rig.frame, f.ctx, picker);
+			nodes::kMultiRangeItem.draw(rig.frame, f.ctx, picker);
 			expect(static_cast<int32_t>(picker.list[0].cursor)).to_equal(1);
 		}
 	});

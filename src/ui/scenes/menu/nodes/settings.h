@@ -966,7 +966,8 @@ inline constexpr Node runtime_features =
 ///        build-time constant string, no state at all.
 class FirmwareVersionItem final : public CustomItem {
 public:
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return deluge::ui::widgets::core::InputClaims{.select = true};
@@ -982,7 +983,8 @@ inline const FirmwareVersionItem kFirmwareVersionItem{};
 ///        instance -- `mutable` fields on this one shared instance stand in for it.
 class BatteryLevelItem final : public CustomItem {
 public:
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return deluge::ui::widgets::core::InputClaims{.select = true};

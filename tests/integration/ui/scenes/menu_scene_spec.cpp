@@ -245,7 +245,10 @@ struct CountingCustom final : menu::CustomItem {
 	mutable int focused = 0;
 	bool consumes;
 	explicit CountingCustom(bool consumes_back) : consumes(consumes_back) {}
-	void render(deluge::ui::widgets::oled::OledFrame&, const MenuContext&, menu::MenuState&) const override {}
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame&, const MenuContext&,
+	                                         menu::MenuState&) const override {
+		return {};
+	}
 	Result handle(const UiEvent& e, const UiContext&, const MenuContext&, menu::MenuState&) const override {
 		if (e.kind == UiEvent::Kind::Button && e.button == ButtonId::Back && e.on) {
 			handled++;

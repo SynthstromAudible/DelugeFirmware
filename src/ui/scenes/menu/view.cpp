@@ -93,7 +93,7 @@ void MenuView::render(MenuCore core, deluge::ui::widgets::oled::OledFrame& f, co
 		break;
 	case Kind::Custom:
 		if (node->custom != nullptr) {
-			node->custom->render(f, ctx, st);
+			st.tick.render_resp = node->custom->draw(f, ctx, st);
 		}
 		break;
 	default: {

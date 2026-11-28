@@ -144,7 +144,8 @@ public:
 	///        after its last `/`.
 	std::string_view row_note(const MenuContext& ctx, std::span<char> out) const override;
 
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -157,7 +158,8 @@ private:
 /// @brief `audio_clip::SpecificSourceOutputSelector` -- which track this audio track records from.
 class SpecificOutputItem final : public CustomItem {
 public:
-	void render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const override;
+	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
+	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;

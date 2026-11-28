@@ -258,8 +258,8 @@ void draw_readout(deluge::ui::widgets::oled::OledFrame& f, std::string_view text
 }
 } // namespace
 
-void FirmwareVersionItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
-                                 MenuState& state) const {
+deluge::ui::widgets::core::Response FirmwareVersionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                              const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 	// `firmware::Version::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/firmware/version.h`): the build's
 	// own version string, a build-time constant with nothing to format.
@@ -271,6 +271,7 @@ void FirmwareVersionItem::render(deluge::ui::widgets::oled::OledFrame& f, const 
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result FirmwareVersionItem::handle(const deluge::ui::shell::UiEvent&,
@@ -279,7 +280,8 @@ deluge::ui::shell::Result FirmwareVersionItem::handle(const deluge::ui::shell::U
 	return {}; // `firmware::Version` has no `buttonAction` override; nothing to consume here either
 }
 
-void BatteryLevelItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx, MenuState& state) const {
+deluge::ui::widgets::core::Response BatteryLevelItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                           const MenuContext& ctx, MenuState& state) const {
 	draw_title_for(f, state);
 
 	// A context with no UI facts has no reading: 0 mV, which draws as an empty battery.
@@ -352,6 +354,7 @@ void BatteryLevelItem::render(deluge::ui::widgets::oled::OledFrame& f, const Men
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true;
 	}
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result BatteryLevelItem::handle(const deluge::ui::shell::UiEvent&,

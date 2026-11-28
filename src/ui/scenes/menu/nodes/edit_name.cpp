@@ -29,12 +29,13 @@
 
 namespace deluge::ui::scenes::menu::nodes {
 
-void EditNameItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::widgets::core::Response EditNameItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                       const MenuContext& /*ctx*/, MenuState& state) const {
 	// A shortcut pad opens the menu on this item, which is then the menu's root: the rename window is all
 	// that is on screen, as `SoundEditor::renderOLED`'s early return at depth 0 leaves it. From a page's
 	// list (depth > 0) the title shows beneath the transparent rename scene.
 	if (state.depth == 0) {
-		return;
+		return state.tick.render_resp;
 	}
 	// Below the root, drawn for at most the one tick between `on_focus` asking for the push and the router applying
 	// it, so what matters is only that it is never a blank frame: the item's own title, exactly what
@@ -44,6 +45,7 @@ void EditNameItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuCon
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
 	                                                    : std::string_view{});
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result EditNameItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

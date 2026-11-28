@@ -52,7 +52,8 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 9,
               "nothing opens");
 } // namespace
 
-void ContextMenuItem::render(deluge::ui::widgets::oled::OledFrame& f, const MenuContext&, MenuState& state) const {
+deluge::ui::widgets::core::Response ContextMenuItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext&,
+                                                          MenuState& state) const {
 	// Drawn for at most the one tick between `on_focus` asking for the push and the router applying
 	// it -- `EditNameItem::render`'s own reasoning (`nodes/edit_name.cpp`). Legacy never draws these
 	// items at all: `selectButtonPress` opens the context menu directly and returns `NO_NAVIGATION`
@@ -61,6 +62,7 @@ void ContextMenuItem::render(deluge::ui::widgets::oled::OledFrame& f, const Menu
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
 	                                                    : std::string_view{});
+	return state.tick.render_resp;
 }
 
 deluge::ui::shell::Result ContextMenuItem::handle(const deluge::ui::shell::UiEvent&,
