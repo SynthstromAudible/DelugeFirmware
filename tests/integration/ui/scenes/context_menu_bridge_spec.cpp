@@ -28,20 +28,20 @@ namespace cm = deluge::ui::scenes::context_menu;
 using deluge::gui::ui::openSongMenu;
 using deluge::gui::ui::SongMenu;
 
-/// @brief A view beneath that records what it is handed.
+/// @brief A view beneath that records what it is handed, and through which hook.
 class RecordingRoot final : public RootUI {
 public:
 	std::vector<std::string> calls;
-	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
+	ActionResult padPassedBeneath(int32_t x, int32_t y, int32_t velocity) override {
 		calls.push_back(std::format("pad({},{},{})", x, y, velocity));
 		return ActionResult::DEALT_WITH;
 	}
-	ActionResult horizontalEncoderAction(int32_t offset) override {
-		calls.push_back(std::format("h({})", offset));
+	ActionResult scrollPassedBeneath(bool horizontal, int32_t offset) override {
+		calls.push_back(std::format("{}({})", horizontal ? "h" : "v", offset));
 		return ActionResult::DEALT_WITH;
 	}
-	ActionResult verticalEncoderAction(int32_t offset) override {
-		calls.push_back(std::format("v({})", offset));
+	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
+		calls.push_back(std::format("direct pad({},{},{})", x, y, velocity));
 		return ActionResult::DEALT_WITH;
 	}
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}

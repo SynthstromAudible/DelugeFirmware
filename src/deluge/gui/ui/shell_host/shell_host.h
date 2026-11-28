@@ -79,6 +79,12 @@ void clearSong();
 /// @brief Run what the song actions queued for outside any tick: the clear-song menu's OK. The app's drain calls it.
 void runPendingSongActions();
 
+/// @return Whether a song action is queued for `runPendingSongActions`.
+[[nodiscard]] bool songActionsPending();
+
+/// @brief Drop what the song actions queued, unrun: a spec that queued a clear over a song it owns.
+void forgetPendingSongActions();
+
 /// @brief The host's MidiFeedback: MIDI follow's feedback, read and sent through the `midiFollow` engine.
 [[nodiscard]] deluge::ui::scenes::bind::MidiFeedback& midi_feedback();
 

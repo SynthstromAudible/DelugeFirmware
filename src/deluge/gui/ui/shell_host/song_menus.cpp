@@ -42,16 +42,19 @@ bool openSongMenu(SongMenu menu) {
 	const cm::DescriptorId id = descriptor_of(menu);
 	deluge::ui::scenes::menu::MenuContext ctx{};
 	ctx.ports = deluge::gui::shell_host::host_ports();
-	cm::context_menu_scene().open(ctx);
 	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
 	if (isUIOpen(&shellHostUI)) {
 		deluge::ui::shell::SceneStack& stack = shellHostUI.shell().stack();
-		// One context menu at a time: DONE takes the cancel window's place when the export ends under it.
+		// One context menu at a time: DONE takes the cancel window's place when the export ends under it. Only the
+		// export's windows can be up then: MIDI learn and the song macros do not open while an export runs. The scene
+		// is one object, and the remove's exit clears its context, so it is pointed at this one after.
 		(void)stack.remove(cm::kContextMenuSceneKind);
+		cm::context_menu_scene().open(ctx);
 		const bool pushed = stack.push(scene);
 		ShellRuntime::armTickSoon();
 		return pushed;
 	}
+	cm::context_menu_scene().open(ctx);
 	shellHostUI.setInitialScene(scene);
 	// As every guest opens: whatever popup legacy's display holds does not stay over the menu.
 	display->cancelPopup();

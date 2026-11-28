@@ -746,7 +746,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			}
 			else if (claim == deluge::ui::shell::GridPadClaim::AuditionOnly) {
 				// The view beneath takes the pad as it is: the song view, under its MIDI-learn or song-macro window.
-				(void)getRootUI()->padAction(x, y, velocity);
+				(void)getRootUI()->padPassedBeneath(x, y, velocity);
 			}
 			else {
 				(void)forwardGridPad(x, y, velocity);
@@ -967,7 +967,7 @@ std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int3
 	if (root == nullptr) {
 		return std::nullopt;
 	}
-	return horizontal ? root->horizontalEncoderAction(offset) : root->verticalEncoderAction(offset);
+	return root->scrollPassedBeneath(horizontal, offset);
 }
 
 ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {

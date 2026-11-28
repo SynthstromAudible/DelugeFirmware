@@ -3195,12 +3195,33 @@ void SessionView::exitMacrosConfigMode() {
 	selectSpecificLayout(previousLayout);
 }
 
-void SessionView::enterMidiLearnMode() {
+ActionResult SessionView::padPassedBeneath(int32_t x, int32_t y, int32_t velocity) {
+	// The song macros window hands its pads straight to the grid's macro handling; the MIDI learn window to the view's
+	// own pad action.
+	if (gridModeActive == SessionGridModeMacros) {
+		return gridHandlePads(x, y, velocity);
+	}
+	return padAction(x, y, velocity);
+}
+
+ActionResult SessionView::scrollPassedBeneath(bool horizontal, int32_t offset) {
+	if (gridModeActive == SessionGridModeMacros) {
+		return horizontal ? gridHandleScroll(offset, 0) : gridHandleScroll(0, offset);
+	}
+	return horizontal ? horizontalEncoderAction(offset) : verticalEncoderAction(offset);
+}
+
+bool SessionView::enterMidiLearnMode() {
+	// `View::startMIDILearn` arms only from these two; anything else leaves the grid mode as it was.
+	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_MIDI_LEARN) {
+		return false;
+	}
 	learningFromMenu_ = true;
 	previousGridModeActive = gridModeActive;
 	gridModeActive = SessionGridModeLaunch;
 	requestRendering(&sessionView, 0xFFFFFFFF, 0xFFFFFFFF);
 	view.startMIDILearn();
+	return true;
 }
 
 void SessionView::exitMidiLearnMode() {

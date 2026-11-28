@@ -550,10 +550,9 @@ static_assert(step({.option = 2, .scroll = 2}, -1, 3) == Selection{.option = 1, 
               "above the window, the window moves up to it");
 static_assert(step({}, 1, 0) == Selection{}, "no options, no move");
 
-// `render_oled` materialises `min(options.size(), kMaxOptions)` views while
-// `step()` walks the descriptor's FULL count, so a descriptor with more options than the render
-// arrays hold would let the cursor reach a row that is never drawn -- an invisible selection, and
-// then an accept on it. The ceiling exists because this layer allocates nothing; this is the check
+// `present_window` fills at most kMaxOptions words (`WindowText`) while `step()` walks the descriptor's FULL count, so
+// a descriptor with more options than that would let the cursor reach a row that is never drawn -- an invisible
+// selection, and then an accept on it. The ceiling exists because this layer allocates nothing; this is the check
 // that the ceiling is big enough for the table it guards.
 static_assert(
     [] {
@@ -564,7 +563,7 @@ static_assert(
 	    }
 	    return true;
     }(),
-    "a descriptor carries more options than kMaxOptions: raise kMaxOptions, or render_oled will "
+    "a descriptor carries more options than kMaxOptions: raise kMaxOptions, or present_window will "
     "silently truncate a list step() can still walk");
 
 } // namespace
@@ -634,7 +633,11 @@ void ContextMenuScene::on_exit() {
 	ctx_ = menu::MenuContext{};
 }
 
-void ContextMenuScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+void ContextMenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& f) {
+	// Legacy's one panel: the window is the main panel's alone.
+	if (role != SurfaceRole::Main) {
+		return;
+	}
 	last_render_ms_ = f.now_ms();
 	const Descriptor& d = descriptor(id_);
 	refresh_available();

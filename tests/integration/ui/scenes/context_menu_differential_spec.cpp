@@ -237,15 +237,19 @@ private:
 	/// @return Whether the step was the song view's.
 	bool handed_to_song_view(const diff::Step& s) {
 		const bool open = shell_.stack().depth() > 0 && shell_.stack().input_top().kind() == cm::kContextMenuSceneKind;
-		if (!open || !cm::descriptor(cm::context_menu_scene().descriptor_id()).session_beneath) {
+		if (!open) {
 			return false;
 		}
+		const cm::ContextMenuScene& scene = cm::context_menu_scene();
 		const bool macros = spec_.menu == Menu::SongMacros;
-		if (s.kind == diff::Step::Kind::Pad && s.x != deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1) {
+		// The scene's own answers decide what the guest hands on: the pads it does not claim, the scroll it passes.
+		const bool audition_only = scene.grid_pad_claim() == deluge::ui::shell::GridPadClaim::AuditionOnly;
+		if (s.kind == diff::Step::Kind::Pad && audition_only
+		    && s.x != deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1) {
 			log_call(std::format("{}({},{},{})", macros ? "macros_pad" : "session_pad", s.x, s.y, s.down ? 64 : 0));
 			return true;
 		}
-		if (s.kind == diff::Step::Kind::Encoder && s.encoder != EncoderRole::Select) {
+		if (s.kind == diff::Step::Kind::Encoder && s.encoder != EncoderRole::Select && scene.passes_scroll_to_root()) {
 			const bool horizontal = s.encoder == EncoderRole::Horizontal;
 			if (macros) {
 				log_call(std::format("macros_scroll({},{})", horizontal ? s.detents : 0, horizontal ? 0 : s.detents));

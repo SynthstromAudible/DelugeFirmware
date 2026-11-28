@@ -2004,11 +2004,16 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		Rig r;
 		setRootUILowLevel(&sessionView);
 		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself.
+		const SessionGridMode grid_mode_before = sessionView.gridMode();
+		const bool learning_before = sessionView.learningFromMenu();
 		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
 		expect(press_child_leaving_request(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
 		deluge::gui::ui::dispatchShellActions();
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_SAVE_BUTTON));
 		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
+		// Nothing of the mode is left behind: the song view's grid mode and its learning flag stay as they were.
+		expect(static_cast<int>(sessionView.gridMode())).to_equal(static_cast<int>(grid_mode_before));
+		expect(sessionView.learningFromMenu()).to_equal(learning_before);
 		currentUIMode = UI_MODE_NONE;
 	});
 

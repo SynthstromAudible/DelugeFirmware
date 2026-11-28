@@ -55,6 +55,12 @@ public:
 	UiModeScope& operator=(const UiModeScope&) = delete;
 };
 
+/// @brief No memory for the new song: the old one may be gone already and every UI is down, so nothing can go on.
+[[noreturn]] void freezeOutOfMemory() {
+	FREEZE_WITH_ERROR("E458");
+	for (;;) {}
+}
+
 /// Whether the clear-song menu's OK is waiting for the drain to run it.
 bool clearSongPending = false;
 
@@ -67,8 +73,7 @@ public:
 	void cancel_stem_export() override { stemExport.stopStemExportProcess(); }
 
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
-		sessionView.enterMidiLearnMode();
-		if (currentUIMode != UI_MODE_MIDI_LEARN) {
+		if (!sessionView.enterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
 		}
 		return {};
@@ -108,8 +113,7 @@ void clearSong() {
 
 	void* const memory = deluge::memory::alloc_fast(sizeof(Song));
 	if (memory == nullptr) {
-		FREEZE_WITH_ERROR("E458");
-		return; // a display that does not freeze (a spec's): nothing is swapped
+		freezeOutOfMemory();
 	}
 	preLoadedSong = std::construct_at(static_cast<Song*>(memory));
 	preLoadedSong->paramManager.setupUnpatched();
@@ -128,6 +132,14 @@ void clearSong() {
 	audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 	setUIForLoadedSong(currentSong);
 	display->removeWorkingAnimation();
+}
+
+bool songActionsPending() {
+	return clearSongPending;
+}
+
+void forgetPendingSongActions() {
+	clearSongPending = false;
 }
 
 void runPendingSongActions() {

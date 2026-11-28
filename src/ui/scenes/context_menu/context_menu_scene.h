@@ -239,8 +239,8 @@ const Descriptor& descriptor(DescriptorId id);
 /// @brief The most options one descriptor may carry.
 ///
 /// Nine, which is `AudioInputSelector`'s option count -- the widest legacy context menu there is
-/// -- so the fixed arrays `render_oled` resolves the l10n ids into never truncate a descriptor a
-/// later task adds. Nothing here allocates, so the ceiling has to be a number.
+/// -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates, so the
+/// ceiling has to be a number.
 inline constexpr size_t kMaxOptions = 9;
 
 /// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.

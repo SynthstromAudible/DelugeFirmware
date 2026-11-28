@@ -21,7 +21,6 @@
 #include "deluge_storage_resource.h"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/song_menus.h"
 #include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -897,8 +896,8 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 /// display how many stems we've exported so far
 
 void StemExport::displayStemExportProgress(StemExportType stemExportType) {
-	// The cancel window is up: the progress popup would draw over it.
-	if (deluge::gui::ui::contextMenuIsUp()) {
+	// A window is up over the export (its cancel window): the progress popup would draw over it.
+	if (progressPopupHeld_ != nullptr && progressPopupHeld_()) {
 		return;
 	}
 	hid::display::OLED::clearMainImage();

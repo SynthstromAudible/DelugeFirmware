@@ -78,15 +78,6 @@ ROOT_UI_GLOBALS = (
     "saveKitRowUI",
     "loadMidiDeviceDefinitionUI",
     "saveMidiDeviceDefinitionUI",
-    # The two `gui/context_menu/` singletons `dispatchShellActions` opens for
-    # `MenuAction::OpenSongMidiLearn` and `OpenSongMacros`: those verbs exist BECAUSE the scenes
-    # layer may not name these two. They are `UI` subclasses like every other name here
-    # (`ContextMenu : public UI`, `gui/context_menu/context_menu.h`), from a third directory.
-    # `--audit-symbols`' root for this row is `src/deluge/gui`, so both are inside what it reads.
-    # Mentions in `src/ui/scenes` (`menu/action.h`, `context_menu/context_menu_scene.h`) are whole-line
-    # `///` comments, which `is_comment_line` skips -- the row keeps them descriptions.
-    "midiLearnMode",
-    "configureSongMacros",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `CATALOGUE_DISPATCH_CALLS` is: `--audit-symbols` checks each is a
@@ -94,7 +85,7 @@ ROOT_UI_GLOBALS = (
 #
 # Why this needs a row of its own, and why it is the only arm of `dispatchShellActions` that does.
 # Every other verb's legacy target is already unreachable from `src/ui/scenes`: `performanceView`,
-# `audioClipView`, `midiLearnMode` and `configureSongMacros` are `ROOT_UI_GLOBALS`
+# and `audioClipView` are `ROOT_UI_GLOBALS`
 # above, and `Screensaver::settingsChanged` lives in `hid/display/screensaver.h`, which
 # `scenes-includes-gui` and `scenes-includes-outside` BOTH refuse (probed: adding that include to
 # `menu/nodes/settings.cpp` raises two regressions). `stemExport` is the exception --

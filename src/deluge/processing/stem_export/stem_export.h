@@ -301,6 +301,13 @@ public:
 	bool wavFileNameForStemExportSet;
 
 	bool renderingOffline() { return processStarted && renderOffline; }
+	/// @brief Ask @p held before each progress popup: while it answers true the popup is not drawn. The UI installs it,
+	///        answering whether its context menu is up over the export.
+	void setProgressPopupHeld(bool (*held)()) { progressPopupHeld_ = held; }
+
+private:
+	/// What `setProgressPopupHeld` installed; null holds no popup.
+	bool (*progressPopupHeld_)() = nullptr;
 };
 
 extern StemExport stemExport;
