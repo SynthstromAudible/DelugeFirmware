@@ -24,8 +24,11 @@
 // Exit: 0 = equal; 1 = load error; 2 = usage/IO; 3 = a record differs (printed).
 
 #include "memory/general_memory_allocator.h"
+#include "model/clip/instrument_clip.h"
 #include "model/fx/chain_params.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "project/arp_codec.h"
 #include "project/document.h"
@@ -274,7 +277,43 @@ int compare_loaded_controls(const deluge::project::Song& loaded, const SongDocum
 	return 0;
 }
 
-template <class Store, class Map>
+/// Every note row's notes, the engine's against the decoded document's, clip by clip and row by row. The engine's are
+/// projected into its records first, as a save projects them.
+int compare_notes(Song& engineSong, const SongDocument& decoded) {
+	for (Clip* clip : AllClips::everywhere(&engineSong)) {
+		if (clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
+		for (int32_t i = 0; i < std::ssize(instrumentClip->noteRows); ++i) {
+			instrumentClip->noteRows[i].rebuildDocNotes();
+		}
+	}
+	const deluge::project::Song& engine = engineSong.project;
+	for (const auto& [id, clip] : decoded.clips) {
+		const auto engineClip = engine.clip_structure.by_id.find(id);
+		if (engineClip == engine.clip_structure.by_id.end()) {
+			continue;
+		}
+		auto engineRow = engineClip->second.note_rows.begin();
+		std::size_t index = 0;
+		for (const auto& row : clip.note_rows) {
+			if (engineRow == engineClip->second.note_rows.end()) {
+				break;
+			}
+			if (!(engineRow->notes == row.notes)) {
+				std::fprintf(io.err, "DECODE DIFF: clip %u row %zu: engine %zu notes, decoded %zu\n", id, index,
+				             engineRow->notes.size(), row.notes.size());
+				return 3;
+			}
+			++engineRow;
+			++index;
+		}
+	}
+	return 0;
+}
+
+template <typename Store, typename Map>
 int compare_store(const char* what, const Store& engine, const Map& decoded) {
 	for (const auto& [id, record] : engine) {
 		auto it = decoded.find(id);
@@ -408,6 +447,10 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		return 1;
 	}
 	if (original) {
+		// The original file's notes, in whatever form it holds them, as the engine read them.
+		if (int r = compare_notes(*song, *original)) {
+			return r;
+		}
 		if (int r = compare_loaded_controls(song->project, *original)) {
 			return r;
 		}
@@ -476,6 +519,9 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		}
 	}
 	if (int r = compare_store("clip", m.clip_structure.by_id, clips)) {
+		return r;
+	}
+	if (int r = compare_notes(*engine, d)) {
 		return r;
 	}
 	if (int r = compare_store("audio clip", m.audio_clip_structure.by_id, d.audio_clips)) {
