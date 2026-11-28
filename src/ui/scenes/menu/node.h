@@ -24,6 +24,7 @@
 #include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
 #include "ui/gfx/oled/icons.h"             // CustomItem::row_icon's default answer -- one `extern const Icon`
 #include "ui/scenes/bind/target.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h"   // CustomItem::owned_input
 #include "ui/widgets/grid/frame.h"           // CustomItem::source_blink
 #include "ui/widgets/oled/column_drawings.h" // DrawColumn
@@ -287,10 +288,10 @@ using ColumnArtFn = std::optional<deluge::ui::widgets::oled::ArtColumn> (*)(cons
 ///        overrides that read `paging.visiblePageNumber`. A fallback answer keeps the static title.
 using PageTitleFn = ValueText (*)(const MenuContext& ctx, uint8_t page, std::span<char> out);
 
-/// @brief A horizontal page drawn whole, in place of its columns -- legacy's `renderMenuItems` overrides. @p frame is
-///        the menu's frame (the visible panel, frame-local coordinates); @p focused is the focused column's index among
+/// @brief A horizontal page drawn whole, in place of its columns -- legacy's `renderMenuItems` overrides -- as the
+///        values its graph shows, for `views::oled::menu_page` to draw. @p focused is the focused column's index among
 ///        the page's own.
-using PageDrawFn = void (*)(deluge::ui::widgets::oled::OledFrame& frame, const MenuContext& ctx, int32_t focused);
+using PagePresentFn = deluge::ui::views::oled::MenuPage (*)(const MenuContext& ctx, int32_t focused);
 
 /// @brief Legacy's drawing for one value that is neither a meter, a word nor an icon -- `Binding::column_draw`.
 /// @param ctx   What is being edited.
@@ -1153,9 +1154,10 @@ struct Node {
 	uint8_t title_arg = 0;
 	/// @brief The page's title by visible page (`PageTitleFn`'s own doc). Null: the static title on every page.
 	PageTitleFn page_title = nullptr;
-	/// @brief The page drawn whole in place of its columns (`PageDrawFn`'s own doc). Null: the columns draw.
-	PageDrawFn page_draw = nullptr;
-	/// @brief How many of the page's first columns `page_draw` draws in place of: with the focus past them the columns
+	/// @brief The page drawn whole in place of its columns (`PagePresentFn`'s own doc). Null: the columns draw.
+	PagePresentFn page_present = nullptr;
+	/// @brief How many of the page's first columns `page_present`'s drawing stands in place of: with the focus past
+	/// them the columns
 	///        draw, as `EnvelopeMenu`'s settings page does after its graph.
 	uint8_t page_draw_columns = 255;
 };
@@ -1315,9 +1317,9 @@ constexpr Node with_learn(Node n, LearnFn learn, UnlearnFn unlearn = nullptr) {
 	return n;
 }
 
-/// @brief `n` drawn whole by @p fn in place of its columns (`Node::page_draw`).
-constexpr Node with_page_draw(Node n, PageDrawFn fn, uint8_t columns = 255) {
-	n.page_draw = fn;
+/// @brief `n` drawn whole, as @p fn presents it, in place of its columns (`Node::page_present`).
+constexpr Node with_page_present(Node n, PagePresentFn fn, uint8_t columns = 255) {
+	n.page_present = fn;
 	n.page_draw_columns = columns;
 	return n;
 }

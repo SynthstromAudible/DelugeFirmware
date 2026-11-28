@@ -155,29 +155,27 @@ deluge::ui::views::oled::MenuColumns present_columns(const MenuContext& ctx, con
 
 	deluge::ui::views::oled::MenuColumns m{.title = page_title(ctx, st, text.title),
 	                                       .cols = std::span<const deluge::ui::widgets::oled::Column>{text.columns, n}};
-	// A member page drawn whole (`Node::page_draw`): legacy's `renderMenuItems` overrides, which number the focused
+	// A member page drawn whole (`Node::page_present`): legacy's `renderMenuItems` overrides, which number the focused
 	// item among the member's own.
-	text.page_call = {};
 	if (n > 0) {
 		const int32_t focus = detail::clamp_to(st.columns[st.depth].focused, 0, static_cast<int32_t>(n) - 1);
 		const Node* member = bindings::group_member_of(page, ctx, static_cast<size_t>(focus));
-		if (member != nullptr && member->page_draw != nullptr) {
+		if (member != nullptr && member->page_present != nullptr) {
 			int32_t first = focus;
 			while (first > 0 && bindings::group_member_of(page, ctx, static_cast<size_t>(first - 1)) == member) {
 				first--;
 			}
-			text.page_call = {.member = member, .ctx = &ctx, .focus = focus - first};
-		}
-		if (text.page_call.member != nullptr && text.page_call.focus < text.page_call.member->page_draw_columns) {
-			m.page = {.draw =
-			              [](deluge::ui::widgets::oled::OledFrame& frame, int32_t, void* call) {
-				              const auto& c = *static_cast<const MenuText::PageDrawCall*>(call);
-				              c.member->page_draw(frame, *c.ctx, c.focus);
-			              },
-			          .ctx = &text.page_call};
+			if (focus - first < member->page_draw_columns) {
+				m.page = member->page_present(ctx, focus - first);
+			}
 		}
 	}
 	return m;
+}
+
+deluge::ui::views::grid::BlinkPads present_blinks(const MenuState& st, uint32_t now_ms) {
+	const uint32_t step = deluge::ui::widgets::grid::blink_step(st.blink_anchor_ms, now_ms);
+	return {.plan = st.blink_plan, .step = step, .fire = step != st.blink_fired_step};
 }
 
 deluge::ui::views::oled::MenuSyncLevel present_sync_level(const MenuContext& ctx, const MenuState& st, const Node& node,

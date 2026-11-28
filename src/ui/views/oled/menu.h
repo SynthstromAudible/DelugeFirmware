@@ -2,6 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
@@ -32,12 +33,31 @@ struct MenuList {
 widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m, widgets::core::ListState& state,
                                   widgets::core::ScrollText& scroll);
 
+/// @brief A horizontal page drawn whole in place of its columns -- legacy's `renderMenuItems` overrides -- as the
+/// values
+///        its graph shows.
+struct MenuPage {
+	enum class Kind : uint8_t { None, Envelope, Eq };
+	Kind kind = Kind::None;
+	/// `EnvelopeMenu`'s graph.
+	widgets::oled::EnvelopeGraph envelope{};
+	/// `EqMenu`'s graph: each handle's position, 0..1.
+	struct Eq {
+		float bass = 0.f, treble = 0.f, bass_freq = 0.f, treble_freq = 0.f;
+	} eq{};
+	/// The focused column, numbered among the page's own.
+	int32_t focused = 0;
+};
+
+/// @brief A whole-page drawing: `envelope_graph` or `eq_graph` with @p m's focused handle; nothing for `Kind::None`.
+void menu_page(widgets::oled::OledFrame& f, const MenuPage& m);
+
 /// @brief A horizontal page: its title, its columns (each drawn by a widget over data the present step filled) and, for
 ///        a member drawn whole, its page drawing.
 struct MenuColumns {
 	std::string_view title;
 	std::span<const widgets::oled::Column> cols;
-	widgets::oled::PageRender page{};
+	MenuPage page{};
 };
 
 /// @brief What a horizontal page's input did: the columns' own `Response` (focus moved, a submenu column entered),

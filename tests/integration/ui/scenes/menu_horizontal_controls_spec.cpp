@@ -1793,7 +1793,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(menu::nodes::eq.children[1]).to_equal(&menu::nodes::eq_bass_freq);
 		expect(menu::nodes::eq.children[2]).to_equal(&menu::nodes::eq_treble_freq);
 		expect(menu::nodes::eq.children[3]).to_equal(&menu::nodes::eq_treble);
-		expect(menu::nodes::eq.page_draw).not_().to_be_null();
+		expect(menu::nodes::eq.page_present).not_().to_be_null();
 	});
 
 	it("the envelope group pages ENV1..ENV4 as 1/8..8/8, each main's envelope graph, then its settings", _ {
@@ -1803,7 +1803,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		(void)r.open_real(menu::nodes::env_group);
 		r.shell.tick(0);
 		expect(static_cast<int>(menu_scene().horizontal_paging().total_pages)).to_equal(8);
-		expect(menu::nodes::env1.page_draw).not_().to_be_null();
+		expect(menu::nodes::env1.page_present).not_().to_be_null();
 		r.press(kCrossScreenX, kCrossScreenY, 300);
 		r.shell.tick(400);
 		expect(static_cast<int>(menu_scene().horizontal_paging().page)).to_equal(1);

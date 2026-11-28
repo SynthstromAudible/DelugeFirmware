@@ -14,11 +14,32 @@ widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m
 	return widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll);
 }
 
+void menu_page(widgets::oled::OledFrame& f, const MenuPage& m) {
+	switch (m.kind) {
+	case MenuPage::Kind::Envelope:
+		widgets::oled::envelope_graph(f, m.envelope, m.focused);
+		break;
+	case MenuPage::Kind::Eq:
+		widgets::oled::eq_graph(f, m.eq.bass, m.eq.treble, m.eq.bass_freq, m.eq.treble_freq, m.focused);
+		break;
+	case MenuPage::Kind::None:
+		break;
+	}
+}
+
 MenuColumnsResponse menu_columns(widgets::oled::OledFrame& f, const MenuColumns& m,
                                  widgets::core::ColumnsState& state) {
 	MenuColumnsResponse r{};
+	// A member drawn whole draws through `menu_page`, called back from inside `columns` (which still draws the title
+	// and the page counter).
+	widgets::oled::PageRender page{};
+	if (m.page.kind != MenuPage::Kind::None) {
+		page = {.draw = [](widgets::oled::OledFrame& frame, int32_t,
+		                   void* ctx) { menu_page(frame, *static_cast<const MenuPage*>(ctx)); },
+		        .ctx = const_cast<MenuPage*>(&m.page)};
+	}
 	// `f.bounds()`, not `menu_rect(f)`: `columns` owns the whole panel including its own title band.
-	r.page = widgets::oled::columns(f, f.bounds(), state, m.cols, m.title, m.page);
+	r.page = widgets::oled::columns(f, f.bounds(), state, m.cols, m.title, page);
 	// `columns` claims the press only for a submenu column (`columns` in `ui/widgets/oled/columns.cpp`), so a press on
 	// a value column is read here for the scene to answer.
 	if (!m.cols.empty()) {

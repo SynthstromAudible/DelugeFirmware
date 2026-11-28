@@ -868,7 +868,29 @@ describe leaf_present("scenes::menu -- the present step's structs for a list and
 		menu::NodeText title;
 		expect(std::string{m.title}).to_equal(std::string{menu::page_title(r.ctx, st, title)});
 		expect(std::string{m.cols[0].label}).to_equal(std::string{cols[0].label});
-		expect(reinterpret_cast<const void*>(m.page.draw)).to_be_null();
+		expect(static_cast<int>(m.page.kind)).to_equal(static_cast<int>(deluge::ui::views::oled::MenuPage::Kind::None));
+	});
+
+	it("presents the shortcut blink's step from its anchor, and fires it only once", _ {
+		menu::MenuState st{};
+		st.blink_anchor_ms = 1000;
+		st.blink_fired_step = UINT32_MAX;
+		const deluge::ui::views::grid::BlinkPads first = menu::present_blinks(st, 1000);
+		expect(first.step).to_equal(deluge::ui::widgets::grid::blink_step(1000, 1000));
+		expect(first.fire).to_be_true();
+		st.blink_fired_step = first.step;
+		expect(menu::present_blinks(st, 1000).fire).to_be_false();
+	});
+
+	it("presents an envelope page's values and focus, and the EQ page's handles", _ {
+		Rig r;
+		const deluge::ui::views::oled::MenuPage env = nodes::env1.page_present(r.ctx, 2);
+		expect(static_cast<int>(env.kind)).to_equal(static_cast<int>(deluge::ui::views::oled::MenuPage::Kind::Envelope));
+		expect(env.focused).to_equal(2);
+		expect(env.envelope.attack).to_equal(menu::bindings::read(nodes::env1_attack, r.ctx));
+		const deluge::ui::views::oled::MenuPage eq = nodes::eq.page_present(r.ctx, 0);
+		expect(static_cast<int>(eq.kind)).to_equal(static_cast<int>(deluge::ui::views::oled::MenuPage::Kind::Eq));
+		expect(eq.eq.bass).to_equal(static_cast<float>(menu::bindings::read(nodes::eq_bass, r.ctx)) / 50.f);
 	});
 
 	it("presents a sync level's staged value by its name", _ {

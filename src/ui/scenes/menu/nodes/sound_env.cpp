@@ -82,22 +82,22 @@ ValueText release_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::
 
 /// @brief `EnvelopeMenu::renderMenuItems` (`origin/main:src/deluge/gui/menu_item/envelope/envelope_menu.h`) over
 /// envelope @p e's four segments.
-void draw_envelope(ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, int32_t focused, size_t e,
-                   const Node& attack, const Node& decay, const Node& sustain, const Node& release) {
+deluge::ui::views::oled::MenuPage envelope_page(const MenuContext& ctx, int32_t focused, size_t e, const Node& attack,
+                                                const Node& decay, const Node& sustain, const Node& release) {
 	const deluge::synth::EnvelopeState state = envelope_state(ctx, e);
 	const deluge::synth::EnvelopeEighths shape = deluge::synth::eighths_of(state.curve);
 	using Mode = ui::widgets::oled::EnvelopeGraph::Mode;
 	static constexpr std::array<Mode, 4> kModes{Mode::ADSR, Mode::AHD, Mode::AR, Mode::MPE}; // in EnvelopeMode's order
-	ui::widgets::oled::envelope_graph(panel,
-	                                  {.attack = bindings::read(attack, ctx),
-	                                   .decay = bindings::read(decay, ctx),
-	                                   .sustain = bindings::read(sustain, ctx),
-	                                   .release = bindings::read(release, ctx),
-	                                   .mode = kModes[std::to_underlying(state.mode)],
-	                                   .attack_k = static_cast<float>(shape.attack) / 8.f,
-	                                   .decay_k = static_cast<float>(shape.decay) / 8.f,
-	                                   .release_k = static_cast<float>(shape.release) / 8.f},
-	                                  focused);
+	return {.kind = deluge::ui::views::oled::MenuPage::Kind::Envelope,
+	        .envelope = {.attack = bindings::read(attack, ctx),
+	                     .decay = bindings::read(decay, ctx),
+	                     .sustain = bindings::read(sustain, ctx),
+	                     .release = bindings::read(release, ctx),
+	                     .mode = kModes[std::to_underlying(state.mode)],
+	                     .attack_k = static_cast<float>(shape.attack) / 8.f,
+	                     .decay_k = static_cast<float>(shape.decay) / 8.f,
+	                     .release_k = static_cast<float>(shape.release) / 8.f},
+	        .focused = focused};
 }
 
 } // namespace
@@ -112,9 +112,9 @@ void draw_envelope(ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, 
 	ValueText env##n##_release_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {          \
 		return release_text(ctx, (n) - 1, use, out);                                                                   \
 	}                                                                                                                  \
-	void env##n##_page_draw(ui::widgets::oled::OledFrame& panel, const MenuContext& ctx, int32_t focused) {            \
-		draw_envelope(panel, ctx, focused, (n) - 1, env##n##_attack, env##n##_decay, env##n##_sustain,                 \
-		              env##n##_release);                                                                               \
+	deluge::ui::views::oled::MenuPage env##n##_page(const MenuContext& ctx, int32_t focused) {                         \
+		return envelope_page(ctx, focused, (n) - 1, env##n##_attack, env##n##_decay, env##n##_sustain,                 \
+		                     env##n##_release);                                                                        \
 	}
 
 DELUGE_ENVELOPE_HOOKS(1)

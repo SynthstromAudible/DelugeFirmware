@@ -1152,7 +1152,9 @@ describe shortcut_overlay_colours("scenes::menu SHIFT overlay colours against ma
 		setRootUILowLevel(&instrumentClipView); // the sound tables are a clip view's
 		spec::OracleTable& t = table();
 		deluge::ui::test::GridRig rig;
-		menu::paint_shortcut_colours(rig.frame, ctx);
+		deluge::ui::views::grid::PadImage image{};
+		menu::fill_shortcut_colours(image, ctx);
+		deluge::ui::views::grid::pads(rig.frame, image);
 		std::string bad;
 		size_t lit = 0;
 		for (int32_t x = 0; x < kDisplayWidth; x++) {

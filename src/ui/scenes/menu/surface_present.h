@@ -12,6 +12,7 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/views/grid/blink.h"
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/list.h"
 
@@ -37,12 +38,6 @@ struct MenuText {
 	/// A horizontal page's columns and their labels (`build_column_list`).
 	deluge::ui::widgets::oled::Column columns[kMaxMenuColumns]{};
 	NodeText column_labels[kMaxMenuColumns];
-	/// A member page drawn whole (`Node::page_draw`): which member, in which context, at which of its own columns.
-	struct PageDrawCall {
-		const Node* member = nullptr;
-		const MenuContext* ctx = nullptr;
-		int32_t focus = 0;
-	} page_call;
 	/// A range's two ends.
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> lower{};
 	std::array<char, deluge::ui::widgets::oled::kRangeTextMax> upper{};
@@ -80,6 +75,11 @@ deluge::ui::views::oled::MenuRange present_range(const MenuContext& ctx, const M
 /// @param slots The columns' drawing storage, one per column; it outlives the view call.
 deluge::ui::views::oled::MenuColumns present_columns(const MenuContext& ctx, const MenuState& st, const Node& page,
                                                      std::span<ColumnSlot> slots, MenuText& text);
+
+/// @brief The shortcut blink's pads on this pass: the plan the scene settled (`MenuState::blink_plan`), the counter
+/// step
+///        @p now_ms falls in from the blink's anchor, and whether that step has not flashed yet.
+deluge::ui::views::grid::BlinkPads present_blinks(const MenuState& st, uint32_t now_ms);
 
 /// @brief A `SyncLevel` leaf's screen for the staged `edit_int`: OFF at zero, else its note length.
 deluge::ui::views::oled::MenuSyncLevel present_sync_level(const MenuContext& ctx, const MenuState& st, const Node& node,

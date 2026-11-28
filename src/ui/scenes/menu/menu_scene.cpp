@@ -986,7 +986,8 @@ void MenuScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		visit_.shift_held = f.shift();
 		if (overlay_up()) {
 			const std::optional<MenuContext> kit_global = kit_global_shortcut_context();
-			render_overlay(f, kit_global.has_value() ? *kit_global : ctx_, st_, focused_value());
+			deluge::ui::views::grid::pads(
+			    f, present_overlay(kit_global.has_value() ? *kit_global : ctx_, st_, focused_value(), f.held_pads()));
 		}
 	}
 	// The blinks flash over the overlay: the control surface plays them over whatever the pads hold.
