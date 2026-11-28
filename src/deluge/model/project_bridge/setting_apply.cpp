@@ -34,6 +34,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "plugin/types/sync.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -42,6 +43,7 @@
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "util/comparison.h"
 #include "util/notify.h"
+#include <optional>
 
 namespace deluge::bridge {
 
@@ -205,8 +207,14 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 
 	// Voices stop first, as each setting's menu stops them before it changes anything.
 	bool stopVoices = changed(Part::MODE);
+	bool reshapesRanges = false;
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
+		// A source that becomes a sample or a wavetable gets a ranges array of that kind: the old one is freed.
+		reshapesRanges = reshapesRanges
+		                 || (changed(slotPart(Part::SOURCE_A_TYPE, s))
+		                     && util::one_of(deluge::instruments::classic::source_type(after, id),
+		                                     {OscType::SAMPLE, OscType::WAVETABLE}));
 		const deluge::instruments::classic::SamplePlayback was =
 		    deluge::instruments::classic::sample_playback(before, id);
 		const deluge::instruments::classic::SamplePlayback now =
@@ -219,6 +227,13 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		    || was.reversed != now.reversed
 		    || (was.repeat_mode != now.repeat_mode
 		        && (was.repeat_mode == SampleRepeatMode::STRETCH || now.repeat_mode == SampleRepeatMode::STRETCH));
+	}
+	// A voice points into its source's ranges. One started between the voices stopping and the ranges being freed would
+	// go on reading the freed array, so no render block may run in between. A tick hold, not an exclusion: retyping can
+	// release clusters, which must not happen with the render excluded. The held ticks are silent.
+	std::optional<AudioEngine::AudioTickHold> retypeHold;
+	if (reshapesRanges) {
+		retypeHold.emplace();
 	}
 	if (stopVoices) {
 		sound.killAllVoices();
@@ -247,6 +262,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 			sound.recordHeldRanges(s);
 		}
 	}
+	retypeHold.reset();
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithSoundFlags* modelStack = modelStackFor(memory, sound, song);
 	{
