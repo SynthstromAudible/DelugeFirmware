@@ -417,7 +417,7 @@ Clip* frontClip(const char* stage) {
 
 /// A load is over once its completion has run and the song it brought in is in front of a root UI.
 bool loadOver() {
-	return !loadSongUI.loadInFlight() && currentSong != g_songBefore && !stackEmpty();
+	return !songLoader.loadInFlight() && currentSong != g_songBefore && !stackEmpty();
 }
 
 /// Every kind of input and UI timer the app delivers, through the app's own dispatchers.
@@ -501,8 +501,8 @@ void stepListing() {
 
 /// While the load has the stack empty, deliver every kind of input and timer; none may reach the probe.
 void stepInertRun() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
-	if (loadSongUI.loadInFlight() && stackEmpty()) {
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
+	if (songLoader.loadInFlight() && stackEmpty()) {
 		g_emptySteps++;
 		if (getCurrentUI() == &g_probe) {
 			g_staleCurrent++;
@@ -619,8 +619,8 @@ void stepEditorSetup() {
 /// Once the outgoing song has been swapped out it is on its way to being freed; nothing the empty stack reaches may
 /// still point into it.
 void stepEditorRun() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
-	if (loadSongUI.loadInFlight() && stackEmpty()) {
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
+	if (songLoader.loadInFlight() && stackEmpty()) {
 		const bool swapped = currentSong != g_songBefore;
 		(swapped ? g_postSwapSteps : g_preSwapSteps)++;
 		// swap_work: while the load waits on the armed swap, an external keyboard plays the outgoing song's synth.
@@ -733,13 +733,13 @@ void stepAuditionSetup() {
 }
 
 void stepAuditionRun() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
-	if (!g_auditionChecked && loadSongUI.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
+	if (!g_auditionChecked && songLoader.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
 		g_auditionChecked = true;
 		g_padStillPressed = instrumentClipView.auditionPadIsPressed[0] != 0 || matrixDriver.isPadPressed(kAuditionX, 0);
 		g_stillAuditioning = g_auditioned->isAnyAuditioningHappening();
 	}
-	if (loadSongUI.loadInFlight() && stackEmpty()) {
+	if (songLoader.loadInFlight() && stackEmpty()) {
 		if (currentSong == g_songBefore) {
 			if (g_auditionChecked && !g_dropAuditioned
 			    && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
@@ -803,7 +803,7 @@ void stepNoteSetup() {
 }
 
 void stepNoteRun() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!settled(loadOver())) {
 		return;
 	}
@@ -843,7 +843,7 @@ void stepHoldStart() {
 }
 
 void stepHoldRelease() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_unarmedSeen && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
 		g_unarmedSeen = true;
 		(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
@@ -871,7 +871,7 @@ void stepHoldRelease() {
 	g_songBefore = currentSong;
 	g_loadSeen = false;
 	currentSong->loadNextSong();
-	g_loadSeen = loadSongUI.loadInFlight();
+	g_loadSeen = songLoader.loadInFlight();
 	printf("SU-FAILED-START inFlight=%d stackEmpty=%d playing=%d\n", g_loadSeen ? 1 : 0, stackEmpty() ? 1 : 0,
 	       playbackHandler.isEitherClockActive() ? 1 : 0);
 	startWait("FAILED the load of an unreadable song");
@@ -880,8 +880,8 @@ void stepHoldRelease() {
 
 /// The load fails once it has taken every UI down; the song that survives it must be put back in front of the user.
 void stepFailedRun() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
-	if (!settled(!loadSongUI.loadInFlight())) {
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
+	if (!settled(!songLoader.loadInFlight())) {
 		return;
 	}
 	const bool survived = currentSong == g_songBefore;

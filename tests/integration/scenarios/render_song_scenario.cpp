@@ -1111,13 +1111,13 @@ void stepListing() {
 	case WaitState::Met:
 		break;
 	}
-	loadSongUI.beginLoad();
+	songLoader.beginLoad(g_songPath);
 	g_wait = Wait{g_report, "LOADED the load", kMaxWaitTicks};
 	g_stage = Stage::Loading;
 }
 
 void stepLoading() {
-	switch (g_wait.poll(!loadSongUI.loadInFlight())) {
+	switch (g_wait.poll(!songLoader.loadInFlight())) {
 	case WaitState::Pending:
 		return;
 	case WaitState::Expired:

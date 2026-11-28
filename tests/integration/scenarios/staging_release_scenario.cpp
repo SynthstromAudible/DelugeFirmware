@@ -165,7 +165,7 @@ void runTick() {
 	case Stage::Release: {
 		const uint8_t* const held = g_staging.buffer;
 		g_reusedSize = g_staging.size;
-		// What an abandoning consumer does: InstrumentLoad::abandon(), LoadSongUI::endLoad().
+		// What an abandoning consumer does: InstrumentLoad::abandon(), SongLoader::endLoad().
 		StorageManager::releaseStaging(&g_staging);
 		g_reused = static_cast<uint8_t*>(deluge::memory::alloc_sdram(g_reusedSize));
 		if (g_reused == nullptr) {

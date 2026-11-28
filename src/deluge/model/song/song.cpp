@@ -21,7 +21,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_view.h"
@@ -959,7 +959,7 @@ void Song::changeFillMode(bool on) {
 }
 
 void Song::loadNextSong() {
-	loadSongUI.queueLoadNextSongIfAvailable(1);
+	songLoader.queueLoadNextSongIfAvailable(1);
 }
 
 // If action is NULL, that means this is being called as part of an undo, so don't do any extra stuff.

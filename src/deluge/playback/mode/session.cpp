@@ -44,7 +44,7 @@
 #include <optional>
 #include <string.h>
 // #include <algorithm>
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
@@ -812,8 +812,8 @@ void Session::cancelAllLaunchScheduling() {
 
 void Session::showLaunchRepeatsRemaining() {
 	RootUI* rootUI = getRootUI();
-	if (loadSongUI.isLoadingSong()) {
-		loadSongUI.displayLoopsRemainingPopup();
+	if (songLoader.isLoadingSong()) {
+		songLoader.displayLoopsRemainingPopup();
 	}
 	else if ((rootUI == &sessionView || rootUI == &performanceView || rootUI == &arrangerView)
 	         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)
@@ -826,8 +826,8 @@ void Session::launchSchedulingMightNeedCancelling() {
 	if (!preLoadedSong && !areAnyClipsArmed()) {
 		cancelAllLaunchScheduling();
 		RootUI* rootUI = getRootUI();
-		if (loadSongUI.isLoadingSong()) {
-			loadSongUI.displayLoopsRemainingPopup(); // Wait, could this happen?
+		if (songLoader.isLoadingSong()) {
+			songLoader.displayLoopsRemainingPopup(); // Wait, could this happen?
 		}
 		else if ((rootUI == &sessionView || rootUI == &performanceView || rootUI == &arrangerView)
 		         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)

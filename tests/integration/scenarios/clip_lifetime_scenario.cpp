@@ -1062,7 +1062,7 @@ bool songLegOver() {
 		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
 		       && !deluge::gui::instrumentLoad.inFlight();
 	}
-	return !loadSongUI.loadInFlight();
+	return !songLoader.loadInFlight();
 }
 
 /// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. A UI
@@ -1161,7 +1161,7 @@ void runTick() {
 		}
 		else {
 			// view=1: the view's active timeline counter is the old song's synth clip, which the armed swap leaves in
-			// place until the old song is gone (LoadSongUI::runBeginSegment() says so).
+			// place until the old song is gone (SongLoader::runBeginSegment() says so).
 			printf("CL-PROBE leg=%s playing=%d ticks=%d voices=%d view=%d\n", legName(g_leg), playing ? 1 : 0, ticks,
 			       voices, viewNames(g_victim) ? 1 : 0);
 		}
@@ -1241,7 +1241,7 @@ void runTick() {
 			break;
 		case WaitState::Met:
 			g_step = "beginLoad";
-			loadSongUI.beginLoad();
+			songLoader.beginLoad(kSongPath);
 			g_wait = Wait{g_report, "the clear or load", kMaxAwaitSteps};
 			g_stage = Stage::Await;
 			break;

@@ -21,7 +21,7 @@
 
 namespace deluge::gui {
 
-/// @brief How a load's cancel answered: InstrumentLoad::cancel() and LoadSongUI::cancelLoad().
+/// @brief How a load's cancel answered: InstrumentLoad::cancel() and SongLoader::cancelLoad().
 enum class CancelResult : uint8_t {
 	Cancelled, ///< the load was dropped: nothing it staged or parsed is kept
 	Refused,   ///< the load always completes from where it is: this kind of load, or a load past where it can be undone

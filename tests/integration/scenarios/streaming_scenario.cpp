@@ -94,12 +94,12 @@ bool deluge_scenario_commit_song_load() {
 		return false;
 	}
 	// beginLoad() starts the load and returns straight away; the caller polls deluge_scenario_song_load_in_progress().
-	loadSongUI.beginLoad();
+	songLoader.beginLoad(g_song_load_path);
 	return true;
 }
 
 bool deluge_scenario_song_load_in_progress() {
-	return loadSongUI.isLoadingSong();
+	return songLoader.isLoadingSong();
 }
 
 void deluge_scenario_start_playback() {
@@ -123,7 +123,7 @@ uint32_t deluge_scenario_debug_load_state() {
 	// bit 0: isLoadingSong() itself (the OR of the two conditions below).
 	// bit 1: getCurrentUI() == &loadSongUI (the UI object hasn't transitioned away yet).
 	uint32_t bits = 0;
-	if (loadSongUI.isLoadingSong()) {
+	if (songLoader.isLoadingSong()) {
 		bits |= 1u;
 	}
 	if (getCurrentUI() == &loadSongUI) {

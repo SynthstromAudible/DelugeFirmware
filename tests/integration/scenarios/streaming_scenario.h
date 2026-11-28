@@ -83,7 +83,7 @@ bool deluge_scenario_song_load_begin_done();
 /// @return The result deluge_scenario_begin_song_load() would have returned.
 bool deluge_scenario_song_load_begin_ok();
 
-/// @brief Commit the load: start `LoadSongUI::beginLoad()`, which returns straight away.
+/// @brief Commit the load: start `SongLoader::beginLoad()`, which returns straight away.
 ///
 /// Mirrors `LoadSongUI::enterKeyPress()`'s non-folder branch, minus its `LASTOPENED`
 /// settings-file write (irrelevant to the harness). Poll
@@ -93,7 +93,7 @@ bool deluge_scenario_song_load_begin_ok();
 bool deluge_scenario_commit_song_load();
 
 /// @brief Whether a load committed by deluge_scenario_commit_song_load() is still running.
-/// @return `LoadSongUI::isLoadingSong()`.
+/// @return `SongLoader::isLoadingSong()`.
 bool deluge_scenario_song_load_in_progress();
 
 /// @brief Switch to the arrangement view and press PLAY (`PlaybackHandler::playButtonPressed`,
@@ -129,7 +129,7 @@ uint32_t deluge_scenario_debug_ui_mode();
 ///
 /// Distinguishes "still genuinely loading" from "the UI object just hasn't been
 /// reassigned yet" while a harness is stuck waiting for load completion.
-/// @return Bit 0 = `LoadSongUI::isLoadingSong()` itself; bit 1 =
+/// @return Bit 0 = `SongLoader::isLoadingSong()` itself; bit 1 =
 ///         `getCurrentUI() == &loadSongUI` (whether the UI has transitioned away from the
 ///         load screen yet).
 uint32_t deluge_scenario_debug_load_state();

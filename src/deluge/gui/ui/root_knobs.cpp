@@ -22,7 +22,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -67,7 +67,7 @@ public:
 		const bool performance_shows_it =
 		    getRootUI() == &performanceView
 		    && performanceView.possiblyRefreshPerformanceViewDisplay(runtime.kind, runtime.index, turn.new_knob_pos);
-		return performance_shows_it || loadSongUI.isLoadingSong();
+		return performance_shows_it || songLoader.isLoadingSong();
 	}
 	void show_value_popup(const ModTurn& turn, PatchSource source1, PatchSource source2,
 	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {

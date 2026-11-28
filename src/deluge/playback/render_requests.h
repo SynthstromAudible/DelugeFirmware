@@ -59,7 +59,7 @@ enum class InteractionOwned : uint8_t {
 	LoadingAnimation,       ///< the display's working / loading animation
 	InstrumentLoadNotified, ///< InstrumentLoad::songMadeCurrent()
 	UiMode,                 ///< currentUIMode
-	LoadSongFlag,           ///< LoadSongUI::deletedPartsOfOldSong
+	LoadSongFlag,           ///< SongLoader::deletedPartsOfOldSong
 	Auditioning,            ///< Song::stopAllAuditioning()
 	kCount,
 };
@@ -84,7 +84,7 @@ int32_t renderRequestOverflows();
 int32_t outgoingAuditioningAfterLastSwap();
 /// @brief Host only: put around a render block; counts it as a render write to each plain global it changed.
 ///
-/// Reads currentUIMode and LoadSongUI::deletedPartsOfOldSong, plain globals the interaction tier writes, on the render:
+/// Reads currentUIMode and SongLoader::deletedPartsOfOldSong, plain globals the interaction tier writes, on the render:
 /// a harness probe for the single-executor golden_vt_render, not for use under the TSan lens, where it would itself be
 /// a race.
 class RenderBlockInteractionWatch {

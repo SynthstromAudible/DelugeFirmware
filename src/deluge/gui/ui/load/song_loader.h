@@ -1,0 +1,270 @@
+/*
+ * Copyright © 2014-2023 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief `SongLoader` -- loading a song: staging it, parsing it, loading its samples, arming the swap and finishing.
+///
+/// One loader for every way a song is loaded: the song browser's SELECT or LOAD, the startup song, the MIDI next-song
+/// command, and the host drivers. Each hands it a path; nothing here reads a browser. After BEGIN the loader has taken
+/// every UI down (`nullifyUIs`), and the rest of the load -- the essential samples, the arming with LOAD released or
+/// held, the loops remaining, the swap -- has no browser: the loader's UI modes are the device's, and the button and
+/// encoder dispatchers send presses here while the UI stack is empty.
+
+#include "definitions_cxx.hpp"
+#include "gui/ui/load/cancel_result.h"
+#include "gui/ui/load/next_song.h"
+#include "hid/button.h"
+#include "io/stall_bound.h"
+#include "runtime/app_loop.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/storage_manager.h"
+#include "storage/tree_document.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+class Song;
+
+/// @brief How a song load ended, as its completion is told.
+enum class SongLoadOutcome : uint8_t {
+	Loaded,    ///< The new song is the current song.
+	NotLoaded, ///< Cancelled, failed, or never started: no new song came in.
+};
+
+class SongLoader {
+public:
+	/// @brief Where a load is, as a browser asks.
+	enum class State : uint8_t {
+		Idle,    ///< No load in flight.
+		Staging, ///< Reading the song into memory: nothing is torn down yet, and BACK can drop it.
+		Begun,   ///< Past BEGIN: the UIs are down and the load runs to its end.
+	};
+
+	/// @brief Starts loading the song at @p path and returns without waiting for it to finish.
+	///
+	/// The load is a phase machine on the interaction tier: the song is staged and its samples loaded a tick at a
+	/// time, with two points it has to wait at: the sample loader settling, and the user arming the song swap. Each
+	/// step parks the load in a phase; @ref loadRoutine observes the phase from the run loop and advances it once it
+	/// can move. Refused while a load is in flight: a second SELECT while the first song stages would otherwise stage
+	/// the first song under the second's name.
+	///
+	/// @param path The song file, from the card's root, extension included.
+	/// @param onComplete Run once the load has finished, whether it succeeded, failed, or never started, and told
+	///                   which. Runs on the interaction tier. Null for callers with no follow-up work. Must outlive
+	///                   the load, so pass a free function or a captureless lambda.
+	void beginLoad(std::string_view path, void (*onComplete)(SongLoadOutcome) = nullptr);
+
+	/// @brief Drop the load in flight, if it can still be dropped without touching the current song.
+	///
+	/// Only STAGE can be dropped: until then the load holds nothing but the staged bytes, which endLoad() frees, or
+	/// parks while the byte channel still writes into them. From BEGIN on the outgoing song may already be deleted,
+	/// so a cancel there could not put it back.
+	///
+	/// @return Cancelled when the load was dropped: the loading animation is taken down and the completion runs.
+	///         Refused from BEGIN on, and the load carries on. Stale when no load is in flight.
+	deluge::gui::CancelResult cancelLoad();
+
+	/// @return Where the load is.
+	[[nodiscard]] State state() const;
+
+	/// @brief The error the last load's stage ended with, once: the song could not be read or parsed, and nothing was
+	///        torn down. Nothing when the last load did not fail there, or the error was already taken.
+	[[nodiscard]] std::optional<Error> takeStageFailure();
+
+	/// @brief Advances an in-flight load past a wait it has finished, then asks for the job's next run. A cheap no-op
+	///        when none is in flight. Run by its own job (@ref jobId).
+	void loadRoutine();
+
+	/// @brief The job loadRoutine() runs on, woken by DELUGE_WAKE_STORAGE. It runs when a load begins, when a storage
+	///        channel answers, and at the time the phase it is parked in asks for (see armNextRun()).
+	deluge::runtime::JobId jobId{deluge::runtime::kNoJob};
+
+	/// @brief How soon a load waiting on something that raises no wake looks again, in µs.
+	///
+	/// Two waits have no wake of their own: the streaming loader's lowest-priority entries (SETTLE), which it wakes
+	/// the app for only once its whole queue drains -- playback streaming can keep that from happening, and a failed
+	/// read re-enqueued at the lowest priority stops the drain without a wake; and the arming (AWAIT_ARM), which the
+	/// load button, the arm itself and the swap the playback routine launches each change. 6 ms is short enough that
+	/// each is noticed within a couple of render blocks.
+	static constexpr uint64_t kRecheckUs = 6'000;
+
+	/// @brief The LOAD and Select buttons as the load in flight answers them: released while the swap waits on them,
+	///        they arm it.
+	///
+	/// A load takes every UI down for its whole length, so while uiStackEmpty() the button dispatcher sends presses
+	/// here. A load started by holding LOAD in the browser waits on that release; so does a MIDI NEXT_SONG that
+	/// arrives with LOAD held.
+	///
+	/// @return DEALT_WITH for LOAD and Select, whatever the load's state; NOT_DEALT_WITH for every other button.
+	ActionResult loadButtonAction(deluge::hid::Button b, bool on);
+
+	/// @brief The select encoder as the load in flight answers it: while the swap is armed, it sets how many more
+	///        times the playing song loops before the swap. Does nothing otherwise. Sent here by the encoder dispatcher
+	///        while uiStackEmpty(), for the reason loadButtonAction() is.
+	void armedSelectEncoderAction(int8_t offset);
+
+	/// @brief Load the song @p offset away from the current one in its folder, while a clock runs: the MIDI
+	///        NEXT_SONG command.
+	///
+	/// Reads the current song's folder itself (song files only, wrapping at either end), so it works whether or not a
+	/// browser has been opened and never walks another browser's files; the browsers' catalogue is left alone. One song
+	/// either way: @p offset's sign is what counts; a song alone in its folder is its own neighbour. Does nothing when
+	/// no clock runs, a load is in flight, or the folder holds no song.
+	void queueLoadNextSongIfAvailable(int8_t offset);
+
+	void displayLoopsRemainingPopup();
+
+	/// @return Whether a song is being loaded or chosen: a load is in flight, or the song browser is up.
+	[[nodiscard]] bool isLoadingSong() const;
+
+	/// @return Whether a load is in flight, from @ref beginLoad until its completion has run. Not isLoadingSong(),
+	///         which is true merely because the browser is up.
+	[[nodiscard]] bool loadInFlight() const { return performingLoad; }
+
+	/// @brief Tell the loader how to ask whether the song browser is up, for @ref isLoadingSong.
+	void setBrowserUp(bool (*browserUp)()) { browserUp_ = browserUp; }
+
+	/// @brief Set from BEGIN, once the outgoing song's parts may be deleted, until the render has been told.
+	bool deletedPartsOfOldSong{};
+
+private:
+	/// @brief Where an in-flight load is parked between run-loop passes.
+	///
+	/// @ref loadRoutine advances whichever phase is current, once per run-loop pass. STAGE, ESSENTIAL and FINISH
+	/// advance a tick at a time. SETTLE and AWAIT_ARM are the two waits; AWAIT_ARM also loads the rest of the
+	/// samples, a tick at a time, while the user decides.
+	enum class LoadPhase : uint8_t {
+		NONE,      ///< No load in flight.
+		STAGE,     ///< Reading the song into memory, on the interaction tier, before any of it is parsed.
+		BEGIN,     ///< Parsing the staged song and claiming samples from RAM, on the interaction tier.
+		ESSENTIAL, ///< Loading the samples the swap needs to sound, a tick at a time.
+		ARM,       ///< Arming the swap, or taking it outright when nothing is playing.
+		FINISH,    ///< The swap is done: freeing the old song and finishing the last sample pass.
+		SETTLE,    ///< Waiting for the sample loader to settle, or for its deadline to pass.
+		AWAIT_ARM, ///< Waiting for the user to arm the swap, or for the arming to launch it.
+	};
+	LoadPhase loadPhase_{LoadPhase::NONE};
+
+	/// @brief The song-load channel gate, which cancels a load at a known phase and with the staging read
+	///        outstanding. See tests/integration/scenarios/song_load_channel_scenario.cpp.
+	friend class SongLoadChannelProbe;
+
+	/// @brief The outgoing song, captured before the swap and freed in FINISH.
+	Song* loadToDelete_{nullptr};
+
+	/// @brief getSystemTime() value past which SETTLE stops waiting and swaps anyway.
+	double settleDeadline_{0.};
+
+	/// @brief The samples the swap needs to sound, loading on the interaction tier. Engaged for the length of the
+	///        ESSENTIAL phase and empty otherwise. Its root is `preLoadedSong`, which outlives the phase.
+	std::optional<deluge::storage::AsyncSampleLoad> essentialLoad_;
+
+	/// @brief Whether @ref essentialLoad_ is the crucial-only walk, which the load trace brackets.
+	bool essentialIsCrucial_{false};
+
+	/// @brief The samples the swap did NOT need, loading on the interaction tier.
+	///
+	/// A member rather than a phase because it outlives the one that starts it: engaged as the arm wait begins, still
+	/// walking while the user decides, and finished by FINISH rather than restarted there. Its root is
+	/// `preLoadedSong`, which the swap promotes to `currentSong` without moving it -- so the swap landing mid-walk is
+	/// safe, and is the point. Never the outgoing song, which FINISH frees.
+	std::optional<deluge::storage::AsyncSampleLoad> restLoad_;
+
+	/// @brief The load's sample context: the song's own folder, where its collected samples may be, and what the load
+	///        has learnt about that folder. Made once the song is read; every sample pass of the load uses it.
+	deluge::storage::AudioLoadContext sampleLoadContext_{};
+
+	/// @brief The song's bytes, held from STAGE until BEGIN has parsed them.
+	///
+	/// A member and not a local because the fill spans ticks: STAGE runs on the interaction tier and returns to the
+	/// run loop between attempts, which is the only reason the Rust driver can make progress at all. The walk also
+	/// NUL-terminates inside these bytes, so they must outlive the PARSE and not merely the open -- see
+	/// StorageManager::openDelugeBuffer().
+	StorageManager::StagingState songStaging_{};
+	/// The staged song, parsed: opened at the end of STAGE, so a corrupt file fails before anything is torn down,
+	/// and replayed and released by BEGIN.
+	deluge::storage::TreeDocument songDocument_{};
+
+	/// @brief The path STAGE fills from. Outlives releaseSongStaging(), because BEGIN and ARM derive the song's folder
+	///        and name from it; endLoad() clears it.
+	std::string stagingPath_;
+
+	/// @brief `activeDeserializer` as it was before STAGE pointed it at the staged song.
+	///
+	/// Restored wherever the load ends, because the memory reader's `fileClusterBuffer` IS a buffer this class
+	/// frees, and code downstream writes 32 KiB through that global without opening a document of its own.
+	FileDeserializer* stagingPrevious_{nullptr};
+
+	/// @brief Completion handed to @ref beginLoad, cleared as it runs.
+	void (*loadOnComplete_)(SongLoadOutcome){nullptr};
+
+	/// @brief The error the last stage ended with, until @ref takeStageFailure takes it.
+	std::optional<Error> stageFailure_;
+
+	bool (*browserUp_)() = nullptr;
+
+	bool performingLoad{false};
+
+	/// @name The load's steps, split at the two waits. Each runs on the interaction tier.
+	/// @{
+	/// @brief Fill @ref songStaging_ from the card, a tick at a time, then move the load on to BEGIN.
+	void runStageSegment();
+	/// @brief End the load in its stage, with @p error shown and kept for @ref takeStageFailure. Nothing has been torn
+	///        down, so there is nothing to recover.
+	void failStage(Error error);
+	/// @brief Free @ref songStaging_'s bytes. Safe to call twice.
+	void releaseSongStaging();
+	/// @brief Parse the staged song and claim its samples from RAM, then park in ESSENTIAL.
+	void runBeginSegment();
+	/// @brief Advance @ref essentialLoad_ one walk. Ends the phase, and the load's first stretch, when it ends.
+	void tickEssential();
+	/// @brief Name the song, capture the outgoing one, and arm the swap -- or take it now, if nothing is playing.
+	void runArmSegment();
+	/// @brief Free the outgoing song and drop temp samples, then park in FINISH to finish the last pass.
+	void runFinishSegment();
+	/// @brief Advance @ref restLoad_ one walk, if one is engaged.
+	void tickRest();
+	/// @brief Finish the last sample pass, then restore the UI and end the load.
+	void tickFinish();
+	/// @brief Ask for the job's next run for the phase the load is parked in.
+	void armNextRun();
+	/// @brief Advance the phase the load is parked in, once.
+	void runPhase();
+	/// @}
+
+	/// @brief Ends the load: clears the phase and runs the caller's completion exactly once, with @p outcome.
+	void endLoad(SongLoadOutcome outcome);
+
+	void displayArmedPopup();
+
+	/// @return The staged song's folder: @ref stagingPath_ up to its last slash.
+	[[nodiscard]] std::string_view stagedDir() const;
+	/// @return The staged song's name: @ref stagingPath_'s leaf without its extension.
+	[[nodiscard]] std::string_view stagedName() const;
+};
+
+extern SongLoader songLoader;
+
+/// @brief The post-load settings write for a song the user chose: `LASTOPENED` startup mode remembers it.
+void recordLastOpened(SongLoadOutcome outcome);
+
+extern char loopsRemainingText[];

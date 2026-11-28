@@ -692,7 +692,7 @@ void stepNextListing() {
 /// The take must run on past its NEXT_SONG: a song load closes every UI, the recorder's included.
 void stepNextRun() {
 	notePath();
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!guestTop(kRecorderSceneKind) || !inputTake()) {
 		printf("RT-NEXT-RUN read=%d loadSeen=%d recorderOnTop=%d steps=%d\n", g_nextRead ? 1 : 0, g_loadSeen ? 1 : 0,
 		       guestTop(kRecorderSceneKind) ? 1 : 0, g_nextRead ? g_steps : g_wait.ticks());
@@ -731,7 +731,7 @@ void stepNextRun() {
 
 /// The take ends as BACK asks, in the song it was recorded in, and attaches there.
 void stepNextEnding() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!waitOver()) {
 		return;
 	}
@@ -750,13 +750,13 @@ void stepNextEnding() {
 
 /// Once the take is over, the NEXT_SONG it held back loads the next song.
 void stepNextLoad() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	const bool songChanged = currentSong != g_songBefore;
-	if (!settled(songChanged && !loadSongUI.loadInFlight())) {
+	if (!settled(songChanged && !songLoader.loadInFlight())) {
 		return;
 	}
 	printf("RT-NEXT songChanged=%d loadSeen=%d loadInFlight=%d steps=%d\n", songChanged ? 1 : 0, g_loadSeen ? 1 : 0,
-	       loadSongUI.loadInFlight() ? 1 : 0, g_wait.ticks());
+	       songLoader.loadInFlight() ? 1 : 0, g_wait.ticks());
 	g_stage = Stage::Report;
 }
 

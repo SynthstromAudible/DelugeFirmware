@@ -389,12 +389,12 @@ void runTick() {
 			g_stage = Stage::Report;
 			break;
 		}
-		loadSongUI.beginLoad();
+		songLoader.beginLoad(kSavePath);
 		g_stage = Stage::LoadBackWait;
 		break;
 	}
 	case Stage::LoadBackWait: {
-		if (!loadSongUI.isLoadingSong()) {
+		if (!songLoader.isLoadingSong()) {
 			g_stage = Stage::Reopen;
 		}
 		break;

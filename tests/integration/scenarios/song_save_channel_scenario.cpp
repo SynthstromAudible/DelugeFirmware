@@ -309,6 +309,9 @@ bool saveMachineryIdle() {
 	return !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
 }
 
+/// The song beginSavedSongLoad() named, for the load savedSongLoadRunning() begins.
+std::string g_loadPath;
+
 /// Start loading the saved document back through the real loader.
 ///
 /// Bytes that look plausible are not the claim; a song is. A staged write that produced a broken
@@ -320,6 +323,7 @@ bool saveMachineryIdle() {
 /// spun here could never see one finish, however long it waited.
 bool beginSavedSongLoad(const char* path) {
 	currentSong->setSongFullPath(path);
+	g_loadPath = path;
 	g_loadBegun = false;
 	return openUI(&loadSongUI);
 }
@@ -335,11 +339,11 @@ bool savedSongLoadRunning() {
 			loadSongUI.graphicsRoutine();
 			return true;
 		}
-		loadSongUI.beginLoad();
+		songLoader.beginLoad(g_loadPath);
 		g_loadBegun = true;
 		return true;
 	}
-	return loadSongUI.isLoadingSong();
+	return songLoader.isLoadingSong();
 }
 
 void runTick() {

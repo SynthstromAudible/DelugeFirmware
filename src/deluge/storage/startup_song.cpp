@@ -20,7 +20,7 @@
 #include <cstdio>
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/ui.h"
 #include "io/debug/log.h"
@@ -696,22 +696,16 @@ void advanceStartup() {
 	case StartupPhase::BeginLoad: {
 		// Load song, if we got this far!
 		currentSong->setSongFullPath(g_songPath.c_str());
-		if (openUI(&loadSongUI)) {
-			// beginLoad() returns as soon as the load has to wait, so the cleanup cannot stay here --
-			// it goes in the completion instead.
-			g_startupSongWasTemplate = g_usingTemplate;
-			g_startupFailSafePath = g_canaryPath;
-			// Done BEFORE beginLoad(), not after: beginLoad() runs the load's first stage at once, and a load
-			// that ends there calls finishStartupSong() before returning, which moves this machine on to
-			// removing the canary. Entering Done afterwards would undo that and leave the canary on the card.
-			enter(StartupPhase::Done);
-			// The canary comes off however the load ended: a failure has already fallen back to a blank song.
-			loadSongUI.beginLoad([](SongLoadOutcome) { finishStartupSong(); });
-			return;
-		}
-		// what just failed??
-		deluge::base::notify::notice("Startup fault F4", deluge::base::notify::Notice::Kind::Console);
-		enter(StartupPhase::UnlinkCanary);
+		// beginLoad() returns as soon as the load has to wait, so the cleanup cannot stay here -- it goes in the
+		// completion instead.
+		g_startupSongWasTemplate = g_usingTemplate;
+		g_startupFailSafePath = g_canaryPath;
+		// Done BEFORE beginLoad(), not after: beginLoad() runs the load's first stage at once, and a load that ends
+		// there calls finishStartupSong() before returning, which moves this machine on to removing the canary.
+		// Entering Done afterwards would undo that and leave the canary on the card.
+		enter(StartupPhase::Done);
+		// The canary comes off however the load ended: a failure has already fallen back to a blank song.
+		songLoader.beginLoad(g_songPath, [](SongLoadOutcome) { finishStartupSong(); });
 		return;
 	}
 

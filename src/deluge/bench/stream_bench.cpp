@@ -20,8 +20,7 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "harness/streaming_underrun.h"
 #include "io/debug/log.h"
@@ -85,6 +84,7 @@ struct Bench {
 	bool load_done = false;
 	render_profile::Totals render{}; ///< The phase's cycles in voice renders, voice patching and sound patching.
 	bool load_ok = false;
+	const char* load_path = ""; ///< the song openLoad() named
 	int32_t failures = 0;
 	// The phase being reported, captured when it ended, and the next line of it to print.
 	DelugeFillTrace trace{};
@@ -325,7 +325,7 @@ bool printReportLine() {
 	}
 }
 
-/// Mirrors LoadSongUI::LoadPhase.
+/// Mirrors SongLoader::LoadPhase.
 constexpr std::array<const char*, 8> kLoadPhaseNames{"none", "stage",  "begin",  "essential",
                                                      "arm",  "finish", "settle", "await_arm"};
 
@@ -362,8 +362,7 @@ std::string_view expectedName(std::string_view path) {
 	return path;
 }
 
-/// Reports the load that just finished, and fails the run unless it loaded the song at @p path. A browser that cannot
-/// find the file loads the nearest one instead, which would measure the wrong song.
+/// Reports the load that just finished, and fails the run unless it loaded the song at @p path.
 void reportLoaded(const char* path) {
 	const char* got = currentSong->project.metadata.name.c_str();
 	D_PRINTLN("STREAM-BENCH-LOADED song=%s ok=%d", got, g.load_ok ? 1 : 0);
@@ -383,29 +382,12 @@ void openLoad(const char* path) {
 	// Gives the current song a name with the extension, as a completed load never does, so a load that gives up
 	// cannot leave a song behind whose name matches.
 	currentSong->setSongFullPath(path);
-	if (!openUI(&loadSongUI)) {
-		D_PRINTLN("STREAM-BENCH-FAIL the load browser would not open for %s", path);
-		g.failures++;
-	}
+	g.load_path = path;
 }
 
-/// Begins the load once the browser's listing is done; returns whether it has begun. Says what it is waiting on
-/// every few seconds.
+/// Begins the load of the song @ref openLoad named; returns whether it has begun.
 bool beginLoadWhenListed() {
-	if (Browser::isListingInProgress()) {
-		static Micros last_said = 0;
-		if (nowUs() - last_said >= 5'000'000) {
-			last_said = nowUs();
-			D_PRINTLN("STREAM-BENCH-WAIT listing load_ui_current=%d listing_failures=%d last_listing_error=%d "
-			          "pad_output_space=%lu audio_sample_timer=%lu",
-			          getCurrentUI() == &loadSongUI ? 1 : 0, static_cast<int>(Browser::listingFailures()),
-			          static_cast<int>(Browser::lastListingFailure()),
-			          static_cast<unsigned long>(deluge_control_pad_output_space()),
-			          static_cast<unsigned long>(AudioEngine::audioSampleTimer));
-		}
-		return false;
-	}
-	loadSongUI.beginLoad([](SongLoadOutcome outcome) {
+	songLoader.beginLoad(g.load_path, [](SongLoadOutcome outcome) {
 		g.load_ok = outcome == SongLoadOutcome::Loaded;
 		g.load_done = true;
 	});
@@ -415,7 +397,7 @@ bool beginLoadWhenListed() {
 void step() {
 	switch (g.stage) {
 	case Stage::Settle:
-		if (isCardReady() && !loadSongUI.loadInFlight() && nowUs() >= kSettle) {
+		if (isCardReady() && !songLoader.loadInFlight() && nowUs() >= kSettle) {
 			D_PRINTLN("STREAM-BENCH-BEGIN first=\"%s\" second=\"%s\"", DELUGE_STREAM_BENCH_SONG_A,
 			          DELUGE_STREAM_BENCH_SONG_B);
 			openLoad(DELUGE_STREAM_BENCH_SONG_A);

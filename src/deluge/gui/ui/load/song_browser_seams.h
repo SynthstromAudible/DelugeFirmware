@@ -23,7 +23,7 @@ enum class SongSaveAnswer : uint8_t {
 
 /// @brief The legacy song browsers' hand-offs, one function each; null runs the real one.
 struct SongBrowserCalls {
-	/// `LoadSongUI::beginLoad`: the path it would stage. An error fails the stage with it; nothing leaves the load
+	/// `SongLoader::beginLoad`: the path it would stage. An error fails the stage with it; nothing leaves the load
 	/// staging, where BACK cancels it.
 	std::optional<Error> (*begin_load)(std::string_view path) = nullptr;
 	/// `SaveSongUI::beginUnstagedSave`, after its overdubs check: the request it would run.

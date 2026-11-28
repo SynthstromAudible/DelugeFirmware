@@ -452,10 +452,12 @@ void registerJobs() {
 
 	// Advances a song load past a wait it has finished. Cheap when no load is in flight. It runs one phase of the
 	// load and returns; the load's card I/O goes through the channels. It runs when a load begins, when a storage
-	// channel answers, and at the time the phase it is parked in asks for -- see LoadSongUI::armNextRun.
-	loadSongUI.jobId = appLoop.add("song load", [] { loadSongUI.loadRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// channel answers, and at the time the phase it is parked in asks for -- see SongLoader::armNextRun.
+	songLoader.jobId = appLoop.add("song load", [] { songLoader.loadRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// A song is "being loaded" while its browser is up, too.
+	songLoader.setBrowserUp([] { return getCurrentUI() == &loadSongUI; });
 	// The startup song's load can begin before the job exists.
-	appLoop.request(loadSongUI.jobId);
+	appLoop.request(songLoader.jobId);
 
 	// A staged document save builds itself on this tier and then stores it in one operation. Like the
 	// song load above, it parks between steps and needs something to bring it back -- and returning to

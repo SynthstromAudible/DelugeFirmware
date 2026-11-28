@@ -115,14 +115,14 @@ public:
 
 	/// Whether the song load is staging with its whole-file read outstanding: the byte channel holds the buffer.
 	static bool stagingReadOutstanding() {
-		return loadSongUI.loadPhase_ == LoadSongUI::LoadPhase::STAGE && loadSongUI.songStaging_.issued;
+		return songLoader.loadPhase_ == SongLoader::LoadPhase::STAGE && songLoader.songStaging_.issued;
 	}
 	/// Whether the song load is past STAGE: BEGIN or later.
 	static bool pastStaging() {
-		return loadSongUI.loadPhase_ != LoadSongUI::LoadPhase::NONE
-		       && loadSongUI.loadPhase_ != LoadSongUI::LoadPhase::STAGE;
+		return songLoader.loadPhase_ != SongLoader::LoadPhase::NONE
+		       && songLoader.loadPhase_ != SongLoader::LoadPhase::STAGE;
 	}
-	static int32_t phase() { return static_cast<int32_t>(loadSongUI.loadPhase_); }
+	static int32_t phase() { return static_cast<int32_t>(songLoader.loadPhase_); }
 };
 
 namespace {
@@ -349,7 +349,7 @@ void runTick() {
 	}
 	case Stage::CancelWait: {
 		const bool outstanding = SongLoadChannelProbe::stagingReadOutstanding();
-		if (!outstanding && !loadSongUI.loadInFlight()) {
+		if (!outstanding && !songLoader.loadInFlight()) {
 			g_report.fail("CANCEL the load ended without reaching its staging read (phase=%d)",
 			              SongLoadChannelProbe::phase());
 			deluge_file_bytes_set_latency_ms(0);
@@ -367,7 +367,7 @@ void runTick() {
 		}
 		(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
 		(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
-		const bool dropped = !loadSongUI.loadInFlight();
+		const bool dropped = !songLoader.loadInFlight();
 		const bool browserStayed = getCurrentUI() == &loadSongUI && currentUIMode == UI_MODE_NONE;
 		const bool songKept = currentSong == g_songBefore
 		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
@@ -399,11 +399,11 @@ void runTick() {
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool browserStayed = getCurrentUI() == &loadSongUI;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
-		const deluge::gui::CancelResult idle = loadSongUI.cancelLoad();
+		const deluge::gui::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",
-		       songKept ? 1 : 0, playing ? 1 : 0, browserStayed ? 1 : 0, loadSongUI.loadInFlight() ? 1 : 0, parked,
+		       songKept ? 1 : 0, playing ? 1 : 0, browserStayed ? 1 : 0, songLoader.loadInFlight() ? 1 : 0, parked,
 		       static_cast<int>(idle));
-		if (!songKept || !playing || !browserStayed || loadSongUI.loadInFlight()) {
+		if (!songKept || !playing || !browserStayed || songLoader.loadInFlight()) {
 			g_report.fail("CANCEL the cancelled load came back, or the current song stopped playing");
 		}
 		if (parked != 0) {
@@ -436,8 +436,8 @@ void runTick() {
 		if (!g_refuseTried && SongLoadChannelProbe::pastStaging()) {
 			g_refuseTried = true;
 			const int32_t phase = SongLoadChannelProbe::phase();
-			const deluge::gui::CancelResult result = loadSongUI.cancelLoad();
-			const bool carriesOn = loadSongUI.loadInFlight() && SongLoadChannelProbe::pastStaging();
+			const deluge::gui::CancelResult result = songLoader.cancelLoad();
+			const bool carriesOn = songLoader.loadInFlight() && SongLoadChannelProbe::pastStaging();
 			printf("SL-REFUSED phase=%d result=%d carriesOn=%d\n", phase, static_cast<int>(result), carriesOn ? 1 : 0);
 			if (result != deluge::gui::CancelResult::Refused || !carriesOn) {
 				g_report.fail("REFUSED a cancel past STAGE was not refused, or stopped the load");
@@ -446,7 +446,7 @@ void runTick() {
 		// loadInFlight(), NOT isLoadingSong(): the latter is true merely because the load UI is
 		// showing, so with the browser open it would never go false and this gate would hang rather
 		// than report.
-		const WaitState finished = g_loadWait.poll(!loadSongUI.loadInFlight());
+		const WaitState finished = g_loadWait.poll(!songLoader.loadInFlight());
 		if (finished == WaitState::Pending) {
 			break;
 		}

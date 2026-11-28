@@ -1983,13 +1983,13 @@ void runTick() {
 			return;
 		}
 		openTrace("song");
-		loadSongUI.beginLoad();
+		songLoader.beginLoad(kSongPath);
 		g_wait = Wait{g_report, "the song load finishing", kMaxWaitTicks};
 		g_stage = Stage::LoadWait;
 		break;
 	}
 	case Stage::LoadWait:
-		switch (g_wait.poll(!loadSongUI.loadInFlight())) {
+		switch (g_wait.poll(!songLoader.loadInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -2108,7 +2108,7 @@ void runTick() {
 		// Each load is held, so the rest pass is still walking on the first tick the swap can be armed on: the load
 		// runs as the loader answers, and an unheld rest pass can finish between two scenario ticks.
 		deluge_audio_load_set_latency_ms(kAsyncLatencyMs);
-		loadSongUI.beginLoad();
+		songLoader.beginLoad(kCrucialSongPath);
 		g_wait = Wait{g_report, "the crucial song's load finishing", kMaxCrucialWaitTicks};
 		g_stage = Stage::CrucialWait;
 		break;
@@ -2137,7 +2137,7 @@ void runTick() {
 		else if (g_crucialRendered > 0 && g_crucialSwapTick < 0) {
 			g_crucialSwapTick = g_wait.ticks();
 		}
-		switch (g_wait.poll(!loadSongUI.loadInFlight())) {
+		switch (g_wait.poll(!songLoader.loadInFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
