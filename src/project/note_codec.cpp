@@ -24,31 +24,19 @@ constexpr std::size_t kLiftWidth = 22;
 /// The first firmware that wrote the current form.
 constexpr FirmwareVersion kSplitProbabilitySince = FirmwareVersion::community({.major = 1, .minor = 3, .patch = 0});
 
-/// The value @p digits spell, as the firmware's fixed-length hex reader makes it: each char shifts the value 4 left and
-/// ORs in `c - 55` from `A` up, `c - 48` below, with no check on the char.
-uint32_t hex_value(std::string_view digits) {
-	uint32_t value = 0;
-	for (const char c : digits) {
-		const auto code = static_cast<unsigned char>(c);
-		const auto nibble = static_cast<char>(code >= 'A' ? code - 55 : code - 48);
-		value = (value << 4) | static_cast<uint32_t>(static_cast<int32_t>(nibble));
-	}
-	return value;
-}
-
 /// The note one record holds, before normalise_notes. A lift-form record's probability byte also names its fill and
 /// iterance preset, as files before community 1.3 stored them.
 DocNote read_record(std::string_view record, bool lift_form) {
-	DocNote note{.pos = static_cast<int32_t>(hex_value(record.substr(0, 8))),
-	             .length = static_cast<int32_t>(hex_value(record.substr(8, 8))),
-	             .velocity = static_cast<uint8_t>(hex_value(record.substr(16, 2))),
-	             .probability = static_cast<uint8_t>(hex_value(record.substr(20, 2))),
+	DocNote note{.pos = static_cast<int32_t>(serialization::hex_value(record.substr(0, 8))),
+	             .length = static_cast<int32_t>(serialization::hex_value(record.substr(8, 8))),
+	             .velocity = static_cast<uint8_t>(serialization::hex_value(record.substr(16, 2))),
+	             .probability = static_cast<uint8_t>(serialization::hex_value(record.substr(20, 2))),
 	             .iterance = kIteranceOff.packed(),
 	             .fill = std::to_underlying(FillMode::OFF),
-	             .lift = static_cast<uint8_t>(hex_value(record.substr(18, 2)))};
+	             .lift = static_cast<uint8_t>(serialization::hex_value(record.substr(18, 2)))};
 	if (!lift_form) {
-		note.iterance = static_cast<uint16_t>(hex_value(record.substr(22, 4)));
-		note.fill = static_cast<uint8_t>(hex_value(record.substr(26, 2)));
+		note.iterance = static_cast<uint16_t>(serialization::hex_value(record.substr(22, 4)));
+		note.fill = static_cast<uint8_t>(serialization::hex_value(record.substr(26, 2)));
 		return note;
 	}
 	if (note.probability == kLegacyFillProbability || note.probability == kLegacyNotFillProbability) {

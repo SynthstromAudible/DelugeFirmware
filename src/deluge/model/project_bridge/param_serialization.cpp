@@ -32,12 +32,14 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
+#include "project/automation_codec.h"
 #include "project/expression_names.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace deluge::bridge {
@@ -55,27 +57,11 @@ namespace params = deluge::modulation::params;
 
 void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutomation,
                        const int32_t* valueForOverride) {
-	// Mirrors AutoParam::writeToFile: "0x" + value(8 hex) + per-node value(8 hex) + pos|interpolated<<31
-	// (8 hex). When overriding an automated param, the leading value is the override, not current_value.
-	char buffer[9];
-	out.write("0x");
-	int32_t valueNow = (valueForOverride && !doc.nodes.empty()) ? *valueForOverride : doc.current_value;
-	intToHex(valueNow, buffer);
-	out.write(buffer);
-	if (writeAutomation) {
-		for (const ParamNode& node : doc.nodes) {
-			intToHex(node.value, buffer);
-			out.write(buffer);
-			uint32_t pos = node.pos;
-			if (node.interpolated) {
-				pos |= static_cast<uint32_t>(1) << 31;
-			}
-			intToHex(pos, buffer);
-			out.write(buffer);
-		}
-	}
+	// The model's encoding; an override replaces the base only of an automated param.
+	const std::optional<int32_t> base =
+	    valueForOverride != nullptr && !doc.nodes.empty() ? std::optional{*valueForOverride} : std::nullopt;
+	out.write(deluge::project::encode_automation(doc, writeAutomation, base).c_str());
 }
-
 void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId id, Serializer& out,
                               bool writeAutomation, bool onlyIfContainsSomething, const int32_t* valuesForOverride) {
 	// Byte-for-byte reproduction of ParamSet::writeParamAsAttribute.

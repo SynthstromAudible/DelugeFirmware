@@ -159,4 +159,19 @@ struct NamedChild {
 	return otherwise;
 }
 
+/// @brief The value @p digits spell, as the firmware's fixed-length hex reader makes it: each char shifts the value 4
+/// left and ORs in `c - 55` from `A` up, `c - 48` below, with no check on the char (so lower-case digits read as the
+/// firmware reads them).
+/// @param digits The digits, most significant first.
+/// @return The value.
+[[nodiscard]] constexpr uint32_t hex_value(std::string_view digits) {
+	uint32_t value = 0;
+	for (const char c : digits) {
+		const auto code = static_cast<unsigned char>(c);
+		const auto nibble = static_cast<char>(code >= 'A' ? code - 55 : code - 48);
+		value = (value << 4) | static_cast<uint32_t>(static_cast<int32_t>(nibble));
+	}
+	return value;
+}
+
 } // namespace deluge::serialization

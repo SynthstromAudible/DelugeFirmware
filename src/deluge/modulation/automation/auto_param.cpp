@@ -16,6 +16,8 @@
  */
 
 #include "modulation/automation/auto_param.h"
+#include "project/automation_codec.h"
+
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
@@ -62,6 +64,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <math.h>
+#include <string>
 #include <utility>
 
 #define SAMPLES_TO_CLEAR_AFTER_RECORD 8820          // 200ms
@@ -1724,116 +1727,21 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, Deserializer& 
 	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
 	deleteAutomationBasicForSetup(doc);
 
-	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
+	std::string text;
+	if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
 		return Error::NONE;
 	}
-
-	// char buffer[12];
-	char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-	if (!firstChars) {
-		return Error::NONE;
-	}
-
-	// If a decimal, then read the rest of the digits
-	if (*(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
-		char buffer[12];
-		buffer[0] = firstChars[0];
-		buffer[1] = firstChars[1];
-
-		for (int32_t i = 2; i < 12 && (buffer[i] = reader.readNextCharOfTagOrAttributeValue()); i++) {}
-		buffer[11] = 0;
-		setBase(doc, stringToInt(buffer));
-		return Error::NONE;
-	}
-
-	// Or, normal case - hex and automation...
-
-	// First, read the base value
-	char const* hexChars = reader.readNextCharsOfTagOrAttributeValue(8);
-	if (!hexChars) {
-		return Error::NONE;
-	}
-	setBase(doc, hexToIntFixedLength(hexChars, 8));
-
-	// And now read in the automation
-	int32_t numElementsToAllocateFor = 0;
-
-	if (readAutomationUpToPos) {
-
-		int32_t prevPos = -1;
-
-		while (true) {
-
-			// Every time we've reached the end of a cluster...
-			if (numElementsToAllocateFor <= 0) {
-
-				// See how many more chars before the end of the cluster. If there are any...
-				uint32_t charsRemaining = reader.getNumCharsRemainingInValueBeforeEndOfCluster();
-				if (charsRemaining) {
-
-					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
-					// this check again
-					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 16 + 1;
-					(void)doc.nodes.reserveExtra(
-					    numElementsToAllocateFor); // If this fails... oh well. We'll fail later
-				}
-			}
-
-			hexChars = reader.readNextCharsOfTagOrAttributeValue(16);
-			if (!hexChars) {
-				return Error::NONE;
-			}
-			int32_t value = hexToIntFixedLength(hexChars, 8);
-			int32_t pos = hexToIntFixedLength(&hexChars[8], 8);
-
-			bool interpolated = (pos & ((uint32_t)1 << 31));
-			if (interpolated) {
-				pos &= ~((uint32_t)1 << 31);
-			}
-
-			// Ensure there isn't some problem where nodes are out of order...
-			if (pos <= prevPos) {
-				D_PRINTLN("Automation nodes out of order");
-				continue;
-			}
-
-			// If we've reached the end of our allowed timeline length for automation...
-			if (pos >= readAutomationUpToPos) {
-
-				// If there's a node actually right on the end-point - well, firmware <= 3.1.5 sometimes put one there
-				// when it should have been at pos 0. So, reinterpret that data to make it right.
-				if (pos == readAutomationUpToPos) {
-					ParamNode* firstNode = doc.nodes.tryGet(0);
-					if (!firstNode || firstNode->pos) {
-						// Placed inside the insert's section, as every node insert at an index is.
-						deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-						Error error = deluge::error_of(doc.nodes.insertAt(0));
-						if (error != Error::NONE) {
-							return error;
-						}
-						firstNode = &doc.nodes[0];
-						firstNode->pos = 0;
-						firstNode->value = value;
-						firstNode->interpolated = interpolated;
-					}
-				}
-				break;
-			}
-
-			prevPos = pos;
-
-			int32_t nodeI = doc.nodes.insertSorted(pos, true).value_or(-1);
-			if (nodeI == -1) {
-				return Error::INSUFFICIENT_RAM;
-			}
-			ParamNode* node = &doc.nodes[nodeI];
-			node->value = value;
-			node->interpolated = interpolated;
-
-			numElementsToAllocateFor--;
+	// The value as the model reads it; its nodes then join this lane's store in order.
+	const deluge::project::DocAutoParam read = deluge::project::decode_automation(text, readAutomationUpToPos);
+	setBase(doc, read.current_value);
+	(void)doc.nodes.reserveExtra(static_cast<int32_t>(read.nodes.size())); // a failure shows at the insert
+	for (const ParamNode& node : read.nodes) {
+		const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+		if (i == -1) {
+			return Error::INSUFFICIENT_RAM;
 		}
+		doc.nodes[i] = node;
 	}
-
 	return Error::NONE;
 }
 
