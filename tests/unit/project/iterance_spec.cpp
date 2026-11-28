@@ -123,6 +123,19 @@ describe iterance_spec_body("project::Iterance", ${
 		    .to_equal(int32_t{deluge::project::kIteranceOff.packed()});
 	});
 
+	it("reads the old presets in their order: 1 of 2, 2 of 2, 1 of 3 … 8 of 8, never FIRST or LAST", _ {
+		using deluge::project::iterance_of_legacy_probability;
+		expect(int32_t{iterance_of_legacy_probability(21).packed()}).to_equal(int32_t{Iterance{.divisor = 2, .steps = 0b1}.packed()});
+		expect(int32_t{iterance_of_legacy_probability(22).packed()}).to_equal(int32_t{Iterance{.divisor = 2, .steps = 0b10}.packed()});
+		expect(int32_t{iterance_of_legacy_probability(23).packed()}).to_equal(int32_t{Iterance{.divisor = 3, .steps = 0b1}.packed()});
+		expect(int32_t{iterance_of_legacy_probability(55).packed()}).to_equal(int32_t{Iterance{.divisor = 8, .steps = 0b10000000}.packed()});
+		for (int32_t probability = 21; probability <= 55; ++probability) {
+			const int32_t packed = iterance_of_legacy_probability(probability).packed();
+			expect(packed).not_().to_equal(int32_t{deluge::project::kIteranceFirst.packed()});
+			expect(packed).not_().to_equal(int32_t{deluge::project::kIteranceLast.packed()});
+		}
+	});
+
 	it("truncates a label to its buffer and always terminates it", _ {
 		std::array<char, 4> small{'x', 'x', 'x', 'x'};
 		const std::size_t length = format_preset(deluge::project::kCustomIterancePreset, small, "", ":", Iterance::Label::SHORT);

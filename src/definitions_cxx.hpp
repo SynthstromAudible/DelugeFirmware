@@ -593,10 +593,7 @@ enum class ArmState {
 	ON_TO_RECORD,
 };
 
-// these are  only used for reading old songs
-constexpr int32_t kOldFillProbabilityValue = 0;
-constexpr int32_t kOldNotFillProbabilityValue = 128; // This is like the "latched" state of Fill (zero ORed with 128)
-
+/// The lift (note-off velocity) a new note takes.
 constexpr int32_t kDefaultLiftValue = 64;
 
 enum Navigation {

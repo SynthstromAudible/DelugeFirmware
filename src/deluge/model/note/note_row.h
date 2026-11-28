@@ -380,11 +380,6 @@ private:
 	int32_t loopLengthIfIndependent_{0};
 	SequenceDirection sequenceDirectionMode_{SequenceDirection::OBEY_PARENT};
 
-	// Decode a hex noteData value (V1.4+) into notes[]. noteHexLength selects the format variant (20/22/26/28).
-	// Reads the value char-at-a-time from the reader's current scalar. Returns INSUFFICIENT_RAM on alloc failure.
-	Error readNoteDataHex(Deserializer& reader, uint16_t noteHexLength);
-	// Read the pre-1.4 <notes> element (an array of <note> with velocity/pos/length) into notes[].
-	Error readLegacyNotes(Deserializer& reader);
 	// Set up this NoteRow's paramManager for a <soundParams> block (incl. the pre-2016 backup-clone hack) and read
 	// the sound params. Returns any error from the clone/read.
 	Error readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);

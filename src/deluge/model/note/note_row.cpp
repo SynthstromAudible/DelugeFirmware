@@ -51,8 +51,8 @@
 #include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
+#include "project/note_codec.h"
 #include "project/note_probability.h"
-#include "sequence/iterance_migration.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -3273,189 +3273,8 @@ Error NoteRow::readSoundParams(Deserializer& reader, InstrumentClip* parentClip,
 	return Error::NONE;
 }
 
-Error NoteRow::readLegacyNotes(Deserializer& reader) {
-	char const* tagName;
-	// Read each Note
-	uint32_t minPos = 0;
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-
-		if (!strcmp(tagName, "note")) {
-			// Set defaults for this Note
-			uint8_t velocity = 64;
-			uint32_t pos = 0;
-			uint32_t length = 1;
-
-			// Read in this note's data
-			while (*(tagName = reader.readNextTagOrAttributeName())) {
-				if (!strcmp(tagName, "velocity")) {
-					velocity = reader.readTagOrAttributeValueInt();
-					velocity = std::min((uint8_t)127, (uint8_t)std::max((uint8_t)1, (uint8_t)velocity));
-					reader.exitTag("velocity");
-				}
-
-				else if (!strcmp(tagName, "pos")) {
-					pos = reader.readTagOrAttributeValueInt();
-					pos = std::max(minPos, pos);
-					reader.exitTag("pos");
-				}
-
-				else if (!strcmp(tagName, "length")) {
-					length = reader.readTagOrAttributeValueInt();
-					length = std::max((uint32_t)1, (uint32_t)length);
-					reader.exitTag("length");
-				}
-
-				else {
-					reader.exitTag(tagName);
-				}
-			}
-
-			if (!(pos < minPos || length < 0 || pos > kMaxSequenceLength - length)) {
-
-				minPos = pos + length;
-
-				// Make this Note
-				int32_t i = notes.insertSorted(pos, true).value_or(-1);
-				if (i == -1) {
-					return Error::INSUFFICIENT_RAM;
-				}
-				Note* newNote = &notes[i];
-				newNote->setLength(length);
-				newNote->setVelocity(velocity);
-				newNote->setLift(kDefaultLiftValue);
-				newNote->setProbability(deluge::project::kProbabilityValueCount);
-				newNote->setIterance(deluge::project::kIteranceOff);
-				newNote->setFill(std::to_underlying(deluge::project::FillMode::OFF));
-			}
-
-			reader.exitTag("note");
-		}
-		else {
-			reader.exitTag(tagName);
-		}
-	}
-	return Error::NONE;
-}
-
-Error NoteRow::readNoteDataHex(Deserializer& reader, uint16_t noteHexLength) {
-	int32_t minPos = 0;
-
-	int32_t numElementsToAllocateFor = 0;
-
-	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
-		goto getOut;
-	}
-
-	{
-		char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-		if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
-			goto getOut;
-		}
-	}
-
-	while (true) {
-
-		// Every time we've reached the end of a cluster...
-		if (numElementsToAllocateFor <= 0) {
-
-			// See how many more chars before the end of the cluster. If there are any...
-			uint32_t charsRemaining = reader.getNumCharsRemainingInValueBeforeEndOfCluster();
-			if (charsRemaining) {
-
-				// Allocate space for the right number of notes, and remember how long it'll be before
-				// we need to do this check again
-				numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / noteHexLength + 1;
-				notes.reserveExtra(numElementsToAllocateFor)
-				    .has_value(); // If it returns false... oh well. We'll fail later
-			}
-		}
-
-		char const* hexChars = reader.readNextCharsOfTagOrAttributeValue(noteHexLength);
-		if (!hexChars) {
-			goto getOut;
-		}
-
-		int32_t pos = hexToIntFixedLength(hexChars, 8);
-		int32_t length = hexToIntFixedLength(&hexChars[8], 8);
-		uint8_t velocity = hexToIntFixedLength(&hexChars[16], 2);
-		uint8_t lift, probability, fill;
-		Iterance iterance;
-
-		if (noteHexLength == 28) { // if reading custom iterance and fill
-			fill = hexToIntFixedLength(&hexChars[26], 2);
-			iterance = deluge::project::Iterance::from_packed(hexToIntFixedLength(&hexChars[22], 4));
-			probability = hexToIntFixedLength(&hexChars[20], 2);
-			lift = hexToIntFixedLength(&hexChars[18], 2);
-		}
-		else { // the lift form, before community 1.3: its probability byte also held fill and iterance presets
-			probability = hexToIntFixedLength(&hexChars[20], 2);
-
-			if (probability == kOldFillProbabilityValue || probability == kOldNotFillProbabilityValue) {
-				if (probability == kOldFillProbabilityValue) {
-					fill = std::to_underlying(deluge::project::FillMode::FILL);
-				}
-				else {
-					fill = std::to_underlying(deluge::project::FillMode::NOT_FILL);
-				}
-				iterance = deluge::project::kIteranceOff;              // iterance off
-				probability = deluge::project::kProbabilityValueCount; // 100% probability
-			}
-			else if (probability > deluge::project::kProbabilityValueCount
-			         && probability
-			                <= deluge::project::kProbabilityValueCount + deluge::project::kIterancePresetCount) {
-				fill = std::to_underlying(deluge::project::FillMode::OFF);
-				iterance = iteranceFromLegacyProbabilityByte(probability);
-				probability = deluge::project::kProbabilityValueCount; // 100% probability
-			}
-			else {
-				fill = std::to_underlying(deluge::project::FillMode::OFF);
-				iterance = deluge::project::kIteranceOff; // iterance off
-			}
-			lift = hexToIntFixedLength(&hexChars[18], 2);
-		}
-		if (lift == 0 || lift > 127) {
-			lift = kDefaultLiftValue;
-		}
-
-		// See if that's all allowed
-		if (length <= 0) {
-			length = 1; // This happened somehow in Simon Wollwage's song, May 2020
-		}
-		if (pos < minPos || pos > kMaxSequenceLength - length) {
-			continue;
-		}
-		if (velocity == 0 || velocity > 127) {
-			velocity = 64;
-		}
-		if ((probability & 127) > deluge::project::kProbabilityValueCount
-		    || probability >= (deluge::project::kProbabilityValueCount | 128)) {
-			probability = deluge::project::kProbabilityValueCount;
-		}
-		if (fill < std::to_underlying(deluge::project::FillMode::OFF)
-		    || fill > std::to_underlying(deluge::project::FillMode::FILL)) {
-			fill = std::to_underlying(deluge::project::FillMode::OFF);
-		}
-
-		minPos = pos + length;
-
-		// Ok, make the note
-		int32_t i = notes.insertSorted(pos, true).value_or(-1);
-		if (i == -1) {
-			return Error::INSUFFICIENT_RAM;
-		}
-		Note* newNote = &notes[i];
-		newNote->setLength(length);
-		newNote->setVelocity(velocity);
-		newNote->setLift(lift);
-		newNote->setProbability(probability);
-		newNote->setIterance(iterance);
-		newNote->setFill(fill);
-
-		numElementsToAllocateFor--;
-	}
-getOut: {}
-	return Error::NONE;
-}
+// The model reads a note's missing lift as the engine defaults it.
+static_assert(kDefaultLiftValue == deluge::project::kDefaultLift);
 
 Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
                             InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos) {
@@ -3516,28 +3335,21 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 			}
 		});
 	}
-	// Hex note data, one variant per row: before community 1.3 the lift form the releases wrote, then split
-	// probability.
-	const Value* nd = nullptr;
-	uint16_t noteHexLength = 28;
-	if (song_firmware_version < FirmwareVersion::community({1, 3, 0})
-	    && (nd = node.find("noteDataWithLift")) != nullptr) {
-		noteHexLength = 22;
-	}
-	else {
-		nd = node.find("noteDataWithSplitProb");
-	}
-	if (nd != nullptr) {
-		treeReader.readScalarValue(*nd, [&] { error = readNoteDataHex(reader, noteHexLength); });
-		if (error != Error::NONE) {
-			return error;
+	// The notes, as the model reads them from the row's element (every form the firmware reads).
+	const std::vector<deluge::project::DocNote> read = deluge::project::decode_notes(node, song_firmware_version);
+	(void)notes.reserveExtra(static_cast<int32_t>(read.size())); // if it fails, the insert below reports it
+	for (const deluge::project::DocNote& from : read) {
+		const int32_t i = notes.insertSorted(from.pos, true).value_or(-1);
+		if (i == -1) {
+			return Error::INSUFFICIENT_RAM;
 		}
-	}
-	if (const Value* n = node.find("notes")) {
-		treeReader.readChildObject(*n, [&] { error = readLegacyNotes(reader); });
-		if (error != Error::NONE) {
-			return error;
-		}
+		Note& note = notes[i];
+		note.setLength(from.length);
+		note.setVelocity(from.velocity);
+		note.setLift(from.lift);
+		note.setProbability(from.probability);
+		note.setIterance(deluge::project::Iterance::from_packed(from.iterance));
+		note.setFill(from.fill);
 	}
 
 	y_ = std::max(y_, (int16_t)*minY);
