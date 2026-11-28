@@ -1177,6 +1177,14 @@ Result MenuScene::after_render_navigation() {
 		repaint = true;
 	}
 
+	// A bespoke item's own staged writes (`CustomItem::commit_pending`, the cable strength page's polarity): after the
+	// value commit and before navigation, so the item they belong to is still the focused one even when this tick also
+	// leaves it.
+	if (node->kind == Kind::Custom && node->custom != nullptr && node->custom->commit_pending(ctx_, st_)) {
+		trace_drain(DrainBand::ItemPending);
+		repaint = true;
+	}
+
 	// After the write, as legacy marks after `writeCurrentValue`: `beenEdited` copies the clip's arp as it now is.
 	if (st_.tick.select_turned) {
 		mark_edited_after_turn();

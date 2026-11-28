@@ -29,6 +29,7 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
@@ -145,6 +146,17 @@ PatchCable* volume_cable(Rig& r, PatchSource source) {
 	const uint8_t index = set.getPatchCableIndex(
 	    source, deluge::synth::CableTarget::param(static_cast<uint8_t>(r.st().walk.patching_param)));
 	return index == 255 ? nullptr : &set.patchCables[index];
+}
+
+/// @brief One render of the open strength page with SELECT held and a turn of @p detents, as the shell would hand it;
+///        `after_render` is the caller's.
+void render_held_turn(int8_t detents, bool back = false) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	rig.input.select_held = true;
+	rig.input.back_pressed = back;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
 }
 
 } // namespace
@@ -420,6 +432,66 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
 		}
 	});
+
+	it("a Select-held turn stages the polarity in its render and writes it only in after_render", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable == nullptr) {
+			return;
+		}
+		expect(cable->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		render_held_turn(1);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		(void)menu_scene().after_render();
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+	});
+
+	it("a Select-held turn then BACK on the same tick writes the polarity to the page's cable", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1, /*back=*/true);
+		(void)menu_scene().after_render();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+	it("a staged polarity survives a value re-read before the drain", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		nodes::kPatchCableStrengthRegularItem.on_reread(menu_scene().menu_context(), menu_scene().state_for_spec());
+		(void)menu_scene().after_render();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
+#ifdef DELUGE_HOST
+	it("drains a staged polarity after the value commit and before navigation", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		menu_scene().state_for_spec().tick.render_resp.entered = true;
+		(void)menu_scene().after_render();
+		using Band = MenuScene::DrainBand;
+		const std::span<const Band> got = menu_scene().drain_trace();
+		const auto at = [&](Band b) { return std::find(got.begin(), got.end(), b) - got.begin(); };
+		expect(at(Band::ItemPending)).to_be_less_than(static_cast<std::ptrdiff_t>(got.size()));
+		expect(at(Band::ItemPending)).to_be_less_than(at(Band::Navigation));
+	});
+#endif
 
 	it("a Select-held turn with no cable yet writes nothing until the strength makes the cable", _ {
 		select_language();

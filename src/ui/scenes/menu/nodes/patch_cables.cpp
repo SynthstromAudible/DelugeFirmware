@@ -721,8 +721,11 @@ deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::wid
 	// through `present_column`), which is legacy's `!isInHorizontalMenu()`.
 	bool changed = false;
 	if (turn != 0 && f.select_held() && instruments::classic::has_polarity(source)) {
-		set_polarity(ctx, state,
-		             turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR);
+		// Staged, not written: `after_render` writes it (`commit_pending`), as no draw writes the model.
+		const instruments::classic::Polarity polarity =
+		    turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR;
+		stage_polarity(state, polarity);
+		state.walk.pending_polarity = polarity;
 		state.tick.use_up_select = true;
 	}
 	else if (turn != 0) {
@@ -746,13 +749,16 @@ deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::wid
 	return r;
 }
 
-void PatchCableStrengthItem::set_polarity(const MenuContext& ctx, MenuState& state,
-                                          instruments::classic::Polarity polarity) const {
-	// `polarity_in_the_ui_` first, then `setPatchCablePolarity` (main's `PatchCableStrength::buttonAction`), which is a
-	// no-op while no cable exists -- `commit` makes a new cable with it.
+void PatchCableStrengthItem::stage_polarity(MenuState& state, instruments::classic::Polarity polarity) const {
+	// `polarity_in_the_ui_` first; `commit` makes a new cable with it.
 	state.walk.patch_polarity = polarity;
 	// `updatePolarityUI`'s `renderUIsForOled` restarts the cursor's blink dark (`OLED::setupBlink`).
 	state.cursor_blink = deluge::ui::widgets::core::Blink{};
+	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
+}
+
+void PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuState& state,
+                                            instruments::classic::Polarity polarity) const {
 	const PatchSource source = strength_source(state, which_);
 	const deluge::synth::CableTarget destination = strength_destination(state, which_);
 	if (ctx.ports.writes != nullptr && find_cable(ctx, source, destination).has_value()) {
@@ -766,6 +772,15 @@ void PatchCableStrengthItem::set_polarity(const MenuContext& ctx, MenuState& sta
 		}
 	}
 	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
+}
+
+bool PatchCableStrengthItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
+	if (!state.walk.pending_polarity.has_value()) {
+		return false;
+	}
+	write_polarity(ctx, state, *state.walk.pending_polarity);
+	state.walk.pending_polarity.reset();
+	return true;
 }
 
 std::optional<deluge::project::ParamAddress> PatchCableStrengthItem::automation_address(const MenuContext& ctx,
@@ -802,9 +817,12 @@ deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell
 	    || !instruments::classic::has_polarity(strength_source(state, which_))) {
 		return {};
 	}
-	set_polarity(ctx, state,
-	             event.button == ButtonId::Midi ? instruments::classic::Polarity::BIPOLAR
-	                                            : instruments::classic::Polarity::UNIPOLAR);
+	// An event handler is a commit point (legacy's `buttonAction`): the buttons write at once.
+	const instruments::classic::Polarity polarity = event.button == ButtonId::Midi
+	                                                    ? instruments::classic::Polarity::BIPOLAR
+	                                                    : instruments::classic::Polarity::UNIPOLAR;
+	stage_polarity(state, polarity);
+	write_polarity(ctx, state, polarity);
 	return deluge::ui::shell::Result{.handled = true};
 }
 

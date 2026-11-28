@@ -162,11 +162,15 @@ struct MenuWalkState {
 	///
 	/// Legacy keeps it on the item because a `PatchCableStrength` is a singleton with one visit's worth of state; here
 	/// the item is `const`, so it lives beside the rest of the page's navigation state. `on_focus` seeds it (from the
-	/// cable, or `instruments::classic::fixed_polarity`, then the device default), the render writes it, and `commit`
-	/// applies it to a cable it has just created -- which is legacy's `getModelStack(..., allowCreation = true)` doing
-	/// `setPatchCablePolarity` on the `!patch_cable_exists_` path (`PatchCableStrength::getModelStack` in
-	/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
+	/// cable, or `instruments::classic::fixed_polarity`, then the device default), a SELECT-held turn or the MIDI/CV
+	/// buttons set it, and `commit` applies it to a cable it has just created -- which is legacy's `getModelStack(...,
+	/// allowCreation = true)` doing `setPatchCablePolarity` on the `!patch_cable_exists_` path
+	/// (`PatchCableStrength::getModelStack` in `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
 	instruments::classic::Polarity patch_polarity = instruments::classic::Polarity::BIPOLAR;
+	/// @brief A polarity a SELECT-held turn staged on the strength page this tick, for `after_render` to write
+	///        (`CustomItem::commit_pending`). It carries its own value: a value re-read before the drain reloads
+	///        `patch_polarity` from the cable, which still holds the old one until then.
+	std::optional<instruments::classic::Polarity> pending_polarity{};
 	/// @name The MPE pages' shared selection -- legacy's two menu-item members, as scene state.
 	///
 	/// `mpe::DirectionSelector::whichDirection` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`) and
@@ -299,16 +303,16 @@ struct DxState {
 ///
 /// @par The one-shot mailboxes, and the order `after_render` must drain them in
 ///
-/// Six fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
-/// `CustomItem`'s `on_focus`, `handle` or `render`; a widget's response) writes a request, and
+/// Seven fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
+/// `CustomItem`'s `on_focus`, `handle` or `draw`; a widget's response) writes a request, and
 /// `MenuScene::after_render` -- the first hook each tick that owns both a mutable `MenuContext`
 /// and a `Result` -- performs it and clears the slot. They are `range_choice`, `source_choice`,
-/// `midi_device_choice`, the `value_changed`/`value_node` pair, `pending_action` and
-/// `pending_scene`, and between them they use five "empty" conventions (`-1` for the two signed
+/// `midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_action` and
+/// `pending_scene`, and between them they use six "empty" conventions (`-1` for the two signed
 /// indices, `nullptr` for the pointer, the default `midi::DeviceId` for the device, `MenuAction::None` for the
-/// request, `SceneKind::Null` for the scene id) because each field's own type supplies the sentinel.
-/// `range_picker_pending` / `pending_after_range` are *not* mailboxes -- they are a two-tick handshake the picker's
-/// `select_chain` reads, and they outlive a single `after_render`.
+/// request, `SceneKind::Null` for the scene id, an empty optional for the polarity) because each field's own type
+/// supplies the sentinel. `range_picker_pending` / `pending_after_range` are *not* mailboxes -- they are a two-tick
+/// handshake the picker's `select_chain` reads, and they outlive a single `after_render`.
 ///
 /// **The contract, in one sentence: everything that changes what the *next* navigation step will
 /// see must drain before the navigation arm, and everything that is merely a consequence of this
@@ -326,6 +330,9 @@ struct DxState {
 ///      device subtree a descent would enter (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp` `beginSession`).
 ///   4. **`value_changed` / `value_node`** -- above navigation: the commit must happen before an
 ///      ascend leaves the node that owns the value. It also sets `repaint`.
+///   4a. **`pending_polarity`** -- above navigation, after the value commit: the focused item's
+///      `CustomItem::commit_pending` writes it, so it must run while the strength page it was staged on is still
+///      focused, even when this tick's BACK leaves it. It also sets `repaint`.
 ///   5. **`pending_action`** -- *below* navigation but *above* the repaint check. Four of the five
 ///      actions `ascend()` on the tick they are filed, so they are themselves navigation; sitting
 ///      above the repaint check is what makes that ascend repaint.

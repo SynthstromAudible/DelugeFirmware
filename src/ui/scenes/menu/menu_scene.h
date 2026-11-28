@@ -350,6 +350,7 @@ public:
 		SourceChoice,
 		MidiDeviceChoice,
 		ValueCommit,
+		ItemPending,
 		Navigation,
 		PendingAction,
 		Repaint,
@@ -623,7 +624,7 @@ private:
 	MenuState st_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
-	std::array<DrainBand, 8> drain_trace_{};
+	std::array<DrainBand, 9> drain_trace_{};
 	size_t drain_trace_len_ = 0;
 #endif
 	void trace_drain([[maybe_unused]] DrainBand band) {

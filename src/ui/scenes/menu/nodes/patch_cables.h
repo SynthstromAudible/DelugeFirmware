@@ -284,10 +284,17 @@ public:
 	uint8_t source_blink(const MenuContext& ctx, const MenuState& state, PatchSource source,
 	                     deluge::ui::widgets::grid::FlashColour& colour) const override;
 
-	/// @brief Set the polarity the page shows to @p polarity, and the cable's own where it exists (MIDI, CV, or a turn
-	///        under a held Select); a cable the page makes later takes it. Restarts the cursor's blink dark, as
-	///        `updatePolarityUI`'s re-render does.
-	void set_polarity(const MenuContext& ctx, MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief Set the polarity the page shows to @p polarity (`polarity_in_the_ui_`); a cable the page makes later
+	/// takes
+	///        it. Restarts the cursor's blink dark, as `updatePolarityUI`'s re-render does. Writes no model.
+	void stage_polarity(MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief `setPatchCablePolarity` (main's `PatchCableStrength::buttonAction`): write @p polarity to the page's
+	/// cable
+	///        where it exists, as a `polarity_only` request; a no-op while no cable exists.
+	void write_polarity(const MenuContext& ctx, const MenuState& state, instruments::classic::Polarity polarity) const;
+	/// @brief The polarity a SELECT-held turn staged in this tick's draw (`MenuWalkState::pending_polarity`), written
+	///        and cleared.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 
 	/// `PatchCableStrength : Automation` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`): shift +
 	/// select deletes the cable's automation.
