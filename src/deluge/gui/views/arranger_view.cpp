@@ -472,6 +472,10 @@ void ArrangerView::deleteOutput() {
 		return;
 	}
 
+	// Undo records can still point at this Output (the deletion of a clip instance, or of an arrangement-only clip,
+	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
+	actionLogger.deleteAllLogs();
+
 	output->clipInstances.clear(); // Because none of these have Clips, this is ok
 	output->cutAllSound();
 	currentSong->deleteOrHibernateOutput(output);
