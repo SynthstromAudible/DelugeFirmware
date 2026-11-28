@@ -1366,7 +1366,10 @@ void PerformanceView::resetPadPressInfo() {
 
 /// check if stutter is active and release it if it is
 void PerformanceView::releaseStutter(ModelStackWithThreeMainThings* modelStack) {
-	if (isUIModeActive(UI_MODE_STUTTERING)) {
+	// The stutter may not have come from a pad in this view (a stutter knob press), or the pad press may have been
+	// forgotten since (BACK): then there's no column to release, and xDisplay is kNoSelection, not an index into
+	// fxPress
+	if (isUIModeActive(UI_MODE_STUTTERING) && lastPadPress.xDisplay < kDisplayWidth) {
 		padReleaseAction(modelStack, params::Kind::UNPATCHED_GLOBAL, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
 		                 lastPadPress.xDisplay, false);
 	}
