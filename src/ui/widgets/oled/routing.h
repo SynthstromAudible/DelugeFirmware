@@ -121,21 +121,21 @@ void segmented_switch(OledFrame& f, gfx::oled::Rect area, std::span<const std::s
 /// The digits are the exact value. Legacy's GCC build divides by `std::pow(10, hidden)` under fast-math and truncates,
 /// drawing one less for a non-zero value with hidden places (DIFFERENCES.md D71, accepted).
 ///
-/// Input, as `show_decimal`'s: a horizontal tick moves the cursor a place (`Decimal::horizontalEncoderAction`), up to
-/// the highest place whose step fits under `range.max`; a select turn moves the value by 10^place a detent, five times
-/// that with SHIFT held (`SoundEditor::selectEncoderAction`), clamped to @p range -- unless @p take_turn is false, for
-/// a turn the caller has spent on something else. A value change restarts the blink dark, a cursor move lit.
+/// Draw-only, as `show_decimal`: it reads no turn and no horizontal tick. The caller moves the value and the cursor
+/// with the decimal's arithmetic (`step_decimal_place`, then `step_decimal`, `ui/widgets/oled/value_steps.h`) and says
+/// what moved in @p tick: the blink is armed dark on first use, restarted lit on a cursor move and dark on a value
+/// change
+/// (`OLED::setupBlink`), and the frame's gate is armed for its next flip.
 ///
-/// @param f         Frame to draw into.
-/// @param rect      The number's band: `rect.y` is the digits' top row, the cursor and tick take the band's last three
-///                  rows under a clear one (17 rows in all); the band is cleared first and nothing is drawn outside it.
-/// @param value     The value in hundredths; moved by a turn.
-/// @param range     The value's bounds.
-/// @param edit_pos  The cursor's place, 0 for the hundredths; moved by a horizontal tick.
-/// @param blink     The cursor's blink, armed by the first call.
-/// @param take_turn Whether this tick's select turn edits the value.
-/// @return `changed` when the value moved.
-core::Response cable_strength_value(OledFrame& f, gfx::oled::Rect rect, int32_t& value, Range range, int8_t& edit_pos,
-                                    core::Blink& blink, bool take_turn = true);
+/// @param f        Frame to draw into.
+/// @param rect     The number's band: `rect.y` is the digits' top row, the cursor and tick take the band's last three
+///                 rows under a clear one (17 rows in all); the band is cleared first and nothing is drawn outside it.
+/// @param value    The value in hundredths.
+/// @param edit_pos The cursor's place, 0 for the hundredths (a negative place is drawn as 0).
+/// @param blink    The cursor's blink.
+/// @param tick     What moved this tick.
+/// @return `focused` set; nothing else (the press is the page's to read).
+core::Response show_cable_strength(OledFrame& f, gfx::oled::Rect rect, int32_t value, int8_t edit_pos,
+                                   core::Blink& blink, DecimalTick tick);
 
 } // namespace deluge::ui::widgets::oled

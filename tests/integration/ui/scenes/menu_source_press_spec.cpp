@@ -365,6 +365,21 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(std::string{m.rows[0].label}).not_().to_equal(std::string{m.rows[1].label});
 	});
 
+	it("presents the VELOCITY cable's page: two stages, its polarity, its staged strength and cursor", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const deluge::ui::views::oled::MenuCableStrength m = nodes::kPatchCableStrengthRegularItem.present(
+		    menu_scene().menu_context(), r.st(), deluge::ui::widgets::oled::DecimalTick{.cursor_moved = true});
+		expect(int32_t{m.stage_count}).to_equal(2);
+		expect(m.stages[0].empty()).to_be_false();
+		expect(m.polarised).to_be_true();
+		expect(m.unipolar).to_equal(r.st().walk.patch_polarity == Polarity::UNIPOLAR);
+		expect(m.value).to_equal(r.st().edit_int);
+		expect(int32_t{m.edit_pos}).to_equal(int32_t{r.st().decimal_pos});
+		expect(m.tick.cursor_moved).to_be_true();
+	});
+
 	it("a press on a non-empty cable list enters the cable under the cursor", _ {
 		select_language();
 		Rig r;

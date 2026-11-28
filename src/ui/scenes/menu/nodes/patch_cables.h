@@ -61,7 +61,7 @@
 /// ## What is ported
 ///
 /// The whole of `renderOLED`: the routing diagram and the BI/UNI box are `ui::widgets::oled::routing_chain` and
-/// `ui::widgets::oled::segmented_switch`, the number is `ui::widgets::oled::cable_strength_value`
+/// `ui::widgets::oled::segmented_switch`, the number is `ui::widgets::oled::show_cable_strength`
 /// (`ui/widgets/oled/routing.h`), transcribed coordinate for coordinate and pinned byte-for-byte against legacy in
 /// `tests/unit/ui/widgets/routing_spec.cpp`. The scenes layer may not call an `OledFrame` primitive
 /// (`scripts/check_layer_rules.py`'s `scenes-no-frame-primitives`), so the drawing lives in the toolkit and this page
@@ -86,6 +86,7 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_cables.h"
 
 #include <cstdint>
 #include <optional>
@@ -224,6 +225,12 @@ public:
 	constexpr PatchCableStrengthItem(Which which, uint8_t param = 0, PatchSource source = PatchSource::NOT_AVAILABLE)
 	    : which_{which}, param_{param}, source_{source} {}
 
+	/// @brief `PatchCableStrength::renderOLED`'s data: the diagram's stages, the polarity (staged in
+	///        `walk.patch_polarity`, or the source's default for one with none), and the strength and cursor after this
+	///        tick's turn. Reads the model; writes nothing.
+	/// @param tick What this tick's input moved, for the cursor's blink.
+	deluge::ui::views::oled::MenuCableStrength present(const MenuContext& ctx, const MenuState& state,
+	                                                   deluge::ui::widgets::oled::DecimalTick tick) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
