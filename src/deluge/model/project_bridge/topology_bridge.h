@@ -21,7 +21,18 @@
 
 class Song;
 
+namespace deluge::project {
+class Topology;
+} // namespace deluge::project
+
 namespace deluge::bridge {
+
+/// @brief The topology @p song's runtime lists hold now, read under exclusion from the render. An instance that carries
+///        no id yet is given one by @p ids, written back onto the runtime instance.
+/// @param song The song to read.
+/// @param ids  The records whose counter mints new instance ids.
+/// @return The topology.
+[[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
 
 /// @brief Rewrites @p song's topology records from its runtime lists: the output list's order (hibernating instruments
 ///        are not tracks), each kit's drum list, the session and arrangement-only clip arrays, each clip's output, and

@@ -1351,6 +1351,8 @@ void testTwoOutputsOneIdInFile() {
 		          && topology.tracks[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
 		      "topology: the tracks are in the output list's order");
 	}
+	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,
+	      "topology: reading the runtime again gives the records the load made");
 	// A clip moved to another output already in the song changes no list: only its own mark reaches the records
 	InstrumentClip* moved = nullptr;
 	for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {

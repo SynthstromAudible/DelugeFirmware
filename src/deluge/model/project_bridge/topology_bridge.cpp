@@ -106,24 +106,26 @@ void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, To
 
 } // namespace
 
+Topology read_topology(::Song& song, Topology& ids) {
+	Topology read;
+	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
+	AudioExcludedSection section;
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		const std::optional<uint32_t> id = output->id();
+		if (!id) {
+			continue;
+		}
+		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
+		read_instances(*output, track, ids);
+	}
+	read_clips(song.live.clips.session_clips, read.session_clips, read);
+	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
+	return read;
+}
+
 void refresh_topology(::Song& song) {
 	Topology& records = song.project.topology;
-	Topology fresh;
-	{
-		// The render edits these lists itself (launches, arrangement recording): it waits until they are read
-		AudioExcludedSection section;
-		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-			const std::optional<uint32_t> id = output->id();
-			if (!id) {
-				continue;
-			}
-			Track& track = fresh.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-			read_instances(*output, track, records);
-		}
-		read_clips(song.live.clips.session_clips, fresh.session_clips, fresh);
-		read_clips(song.live.clips.arrangement_only_clips, fresh.arrangement_only_clips, fresh);
-	}
-	records.assign_lists(std::move(fresh));
+	records.assign_lists(read_topology(song, records));
 }
 
 void refresh_topology_if_dirty(::Song& song) {
