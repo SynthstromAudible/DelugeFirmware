@@ -142,6 +142,16 @@ void check_topology(const char* when) {
 		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
 		failures++;
 	}
+	// Equivalence: the incremental publication equals a rebuild from the runtime. The copy of the records only mints
+	// instance ids for the rebuild, so the song's own records are left alone.
+	deluge::project::Topology scratch_ids = currentSong->project.topology;
+	const std::optional<deluge::model::TopologySnapshot> rebuilt =
+	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids), *currentSong);
+	if (published == nullptr || !rebuilt || !(*published == *rebuilt)) {
+		std::fprintf(io.err, "EQUIVALENCE FAIL after %s: the published snapshot is not one rebuilt from scratch\n",
+		             when);
+		failures++;
+	}
 }
 
 /// An Edit applied as the gesture applies it, then the topology checked.
