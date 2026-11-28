@@ -357,9 +357,6 @@ public:
 /// @return The one shared instance.
 BrowserHost& null_browser_host();
 
-/// @brief The most rows the list draws: the tallest shipped style's `menu_rows` (`kDelugeStyle64`).
-inline constexpr size_t kMaxBrowserRows = 5;
-
 /// @brief How often the scene asks to be woken while a listing is outstanding.
 ///
 /// **This is what keeps the seam from jamming, and it is not decoration.** `Listing` must be polled

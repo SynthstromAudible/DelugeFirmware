@@ -20,11 +20,14 @@
 
 #include "ui/scenes/bind/ports/catalogue.h"
 #include "ui/scenes/browser/listing.h"
+#include "ui/views/oled/browser.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text_edit.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -33,6 +36,9 @@ namespace deluge::ui::scenes::browser {
 /// @brief The longest name the browser's text field holds. Legacy's `std::string` has no ceiling; no name on a FAT card
 ///        is longer than this.
 inline constexpr size_t kMaxEnteredChars = 128;
+
+/// @brief The most rows the list draws: the tallest shipped style's `menu_rows` (`kDelugeStyle64`).
+inline constexpr size_t kMaxBrowserRows = 5;
 
 /// @brief The label a listed entry shows: a file's name without its extension, a folder's whole name.
 std::string_view row_label(std::string_view name, bool is_folder);
@@ -139,6 +145,18 @@ public:
 	[[nodiscard]] bool culled_after() const;
 	/// @return The selected entry's path from the card's root (`getCurrentFilePath`), or empty with none selected.
 	[[nodiscard]] std::string selected_path() const;
+
+	/// @brief What the list shows (`Browser::renderOLED`): the title, then the rows from the scroll position, or the
+	///        one row of a name typed that matches no entry. A name too wide for its row side-scrolls while the cursor
+	///        is at its start.
+	/// @param style The panel's style: its `menu_rows` is how many rows are shown.
+	/// @param width The panel's width.
+	/// @param rows Storage for the rows; the result's rows point into it and into the catalogue.
+	/// @param title The screen's title. @param icon A file row's icon. @param icon_pt2 A second icon, or null.
+	[[nodiscard]] views::oled::BrowserList present_rows(const widgets::core::Style& style, int32_t width,
+	                                                    std::span<views::oled::BrowserRow> rows, std::string_view title,
+	                                                    const gfx::oled::Icon* icon,
+	                                                    const gfx::oled::Icon* icon_pt2) const;
 
 private:
 	enum class SearchOutcome : uint8_t { Found, NotFound, NeedsRead };

@@ -22,54 +22,10 @@
 
 namespace deluge::ui::scenes::browser {
 
-static_assert(deluge::ui::widgets::core::kDelugeStyle48.menu_rows <= static_cast<int32_t>(kMaxBrowserRows)
-                  && deluge::ui::widgets::core::kDelugeStyle64.menu_rows <= static_cast<int32_t>(kMaxBrowserRows),
-              "the list's storage holds every shipped style's rows");
-
 views::oled::BrowserList BrowserScene::present_list(const widgets::core::Style& style, int32_t width,
                                                     std::span<views::oled::BrowserRow> rows) const {
 	const Descriptor& d = descriptor(id_);
-	// Legacy reads `display->getNumBrowserAndMenuLines()`, which is a hard-coded 3 on every panel
-	// (`hid/display/oled.h`); the port reads `Style::menu_rows`, which is 3 on the shipped
-	// 48-row panel and 5 on a 64-row one. Same number where legacy runs today, and a taller panel
-	// fills its rows instead of leaving two blank -- the same choice `list`/`menu_rect` already
-	// made for the menu.
-	const int32_t room = std::min(style.menu_rows < 1 ? 1 : style.menu_rows, static_cast<int32_t>(rows.size()));
-	// "If we're currently typing a filename which doesn't (yet?) have a file..." (`Browser::renderOLED`): one
-	// row, showing the edited text against the file icon.
-	const int32_t drawn = (file_index() == -1) ? std::min<int32_t>(1, room) : room;
-
-	// With the cursor at the start a name too wide for the row side-scrolls (`OLED::setupSideScroller`, which legacy
-	// arms only for a name that does not fit).
-	const int32_t text_x = views::oled::browser_text_x(style);
-	const int32_t height = widgets::oled::text_height_for(style.row_font);
-	const bool scrolls =
-	    browse_.edit().cursor == 0 && ui::gfx::oled::string_width_px(entered_text(), height) > width - text_x;
-
-	const int32_t count = entry_count();
-	size_t n = 0;
-	for (int32_t o = 0; o < drawn; o++) {
-		if (file_index() == -1) {
-			rows[n++] = {.label = entered_text(), .folder = false, .selected = true, .scrolls = scrolls};
-			continue;
-		}
-		const int32_t i = o + scroll();
-		if (i >= count) {
-			break;
-		}
-		const bind::CatalogueEntry item = *entry_at(i);
-		// The name points into the catalogue, which nothing changes between this and the list's draw.
-		const bool selected = i == file_index();
-		rows[n++] = {.label = row_label(item.name, item.folder),
-		             .folder = item.folder,
-		             .selected = selected,
-		             .scrolls = selected && scrolls};
-	}
-	return {.title = d.title,
-	        .file_icon = d.file_icon,
-	        .file_icon_pt2 = d.file_icon_pt2,
-	        .entered = entered_text(),
-	        .rows = rows.first(n)};
+	return browse_.present_rows(style, width, rows, d.title, d.file_icon, d.file_icon_pt2);
 }
 
 views::grid::KeyboardPads BrowserScene::present_keys() const {
