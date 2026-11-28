@@ -346,11 +346,11 @@ public:
 
 	/// @brief One arm of `after_render`, in the order "The one-shot mailboxes" (`MenuState`) documents.
 	enum class DrainBand : uint8_t {
+		ItemPending,
 		RangeChoice,
 		SourceChoice,
 		MidiDeviceChoice,
 		ValueCommit,
-		ItemPending,
 		Navigation,
 		PendingAction,
 		Repaint,

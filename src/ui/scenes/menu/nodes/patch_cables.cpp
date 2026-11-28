@@ -310,17 +310,9 @@ deluge::synth::CableTarget destination_for(const MenuState& state, bool range) {
 	return desc;
 }
 
-/// @brief The frame-local rect the two list pages draw their rows into, and the node whose title
-///        they draw -- the same three lines `nodes/midi_command.cpp`'s `draw_title_for` owns.
+/// @brief The node these pages are drawn for: the top of @p state's path, whose title the lists present.
 const Node* focused_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
-}
-
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
 }
 
 /// @brief The per-depth widget state a list page borrows (`MenuState::list` / `::scroll`).
@@ -757,8 +749,9 @@ void PatchCableStrengthItem::stage_polarity(MenuState& state, instruments::class
 	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
 }
 
-void PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuState& state,
+bool PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuState& state,
                                             instruments::classic::Polarity polarity) const {
+	bool written = false;
 	const PatchSource source = strength_source(state, which_);
 	const deluge::synth::CableTarget destination = strength_destination(state, which_);
 	if (ctx.ports.writes != nullptr && find_cable(ctx, source, destination).has_value()) {
@@ -769,18 +762,20 @@ void PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuSt
 			     .where = ctx.addresses,
 			     .polarity = polarity,
 			     .polarity_only = true});
+			written = true;
 		}
 	}
 	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
+	return written;
 }
 
 bool PatchCableStrengthItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
 	if (!state.walk.pending_polarity.has_value()) {
 		return false;
 	}
-	write_polarity(ctx, state, *state.walk.pending_polarity);
+	const bool written = write_polarity(ctx, state, *state.walk.pending_polarity);
 	state.walk.pending_polarity.reset();
-	return true;
+	return written;
 }
 
 std::optional<deluge::project::ParamAddress> PatchCableStrengthItem::automation_address(const MenuContext& ctx,
@@ -822,7 +817,7 @@ deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell
 	                                                    ? instruments::classic::Polarity::BIPOLAR
 	                                                    : instruments::classic::Polarity::UNIPOLAR;
 	stage_polarity(state, polarity);
-	write_polarity(ctx, state, polarity);
+	(void)write_polarity(ctx, state, polarity);
 	return deluge::ui::shell::Result{.handled = true};
 }
 

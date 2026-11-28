@@ -36,9 +36,8 @@ struct MenuCableStrength {
 };
 
 /// @brief `PatchCableStrength::renderOLED` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`): the
-/// routing
-///        diagram, the polarity switch below the number, and the number right of the diagram. No title: legacy draws
-///        none on this page.
+///        routing diagram, the polarity switch below the number, and the number right of the diagram. No title:
+///        legacy draws none on this page.
 /// @param blink The number's cursor blink: the scene's.
 /// @return `entered` on a select press; `focused` set.
 widgets::core::Response menu_cable_strength(widgets::oled::OledFrame& f, const MenuCableStrength& m,

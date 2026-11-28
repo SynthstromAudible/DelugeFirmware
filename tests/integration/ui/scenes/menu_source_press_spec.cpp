@@ -463,6 +463,32 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		}
 	});
 
+	it("a Select-held turn asks for no whole-surface repaint: the polarity's OLED dirty flag covers it", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		render_held_turn(1);
+		const deluge::ui::shell::Result result = menu_scene().after_render();
+		for (const deluge::ui::shell::Action& a : result.actions) {
+			expect(static_cast<int>(a.kind)).not_().to_equal(static_cast<int>(deluge::ui::shell::Action::Kind::RepaintAll));
+		}
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+	});
+
+	it("writes a staged polarity even on a tick that leaves the menu at once", _ {
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		render_held_turn(1);
+		menu_scene().state_for_spec().walk.exit_completely = true;
+		(void)menu_scene().after_render();
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+		}
+	});
+
 	it("a staged polarity survives a value re-read before the drain", _ {
 		select_language();
 		Rig r;

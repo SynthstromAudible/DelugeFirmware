@@ -124,8 +124,7 @@ void segmented_switch(OledFrame& f, gfx::oled::Rect area, std::span<const std::s
 /// Draw-only, as `show_decimal`: it reads no turn and no horizontal tick. The caller moves the value and the cursor
 /// with the decimal's arithmetic (`step_decimal_place`, then `step_decimal`, `ui/widgets/oled/value_steps.h`) and says
 /// what moved in @p tick: the blink is armed dark on first use, restarted lit on a cursor move and dark on a value
-/// change
-/// (`OLED::setupBlink`), and the frame's gate is armed for its next flip.
+/// change (`OLED::setupBlink`), and the frame's gate is armed for its next flip.
 ///
 /// @param f        Frame to draw into.
 /// @param rect     The number's band: `rect.y` is the digits' top row, the cursor and tick take the band's last three

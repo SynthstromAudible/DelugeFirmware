@@ -1109,6 +1109,13 @@ Result MenuScene::after_render_navigation() {
 	    || ((st_.tick.value_changed || value_turned) && visit_.select_held)) {
 		(void)r.actions.push_back(Action{.kind = Action::Kind::UseUpSelect});
 	}
+	// A bespoke item's own staged writes (`CustomItem::commit_pending`, the cable strength page's polarity): first, on
+	// the item that was on screen, so no arm below -- an exit, a retarget, a navigation -- can leave it unwritten. No
+	// repaint: the write raises its own dirty fact, as the old write from the render did.
+	if (shown != nullptr && shown->kind == Kind::Custom && shown->custom != nullptr
+	    && shown->custom->commit_pending(ctx_, st_)) {
+		trace_drain(DrainBand::ItemPending);
+	}
 	if (walk_.take_close_request()) {
 		// `ascend()` went up from depth 0 since the last render (`on_resume`'s go-up): `exitCompletely()`.
 		r.handled = true;
@@ -1174,14 +1181,6 @@ Result MenuScene::after_render_navigation() {
 		// surfaces those name; `RepaintAll` covers what a commit changed *off* this surface (a
 		// mod-knob indicator, the automation grid). Never `Action{Repaint, SurfaceRole::None}`,
 		// which is a documented no-op (`Action::Kind::Repaint`'s doc in `ui/shell/scene.h`).
-		repaint = true;
-	}
-
-	// A bespoke item's own staged writes (`CustomItem::commit_pending`, the cable strength page's polarity): after the
-	// value commit and before navigation, so the item they belong to is still the focused one even when this tick also
-	// leaves it.
-	if (node->kind == Kind::Custom && node->custom != nullptr && node->custom->commit_pending(ctx_, st_)) {
-		trace_drain(DrainBand::ItemPending);
 		repaint = true;
 	}
 

@@ -168,8 +168,8 @@ struct MenuWalkState {
 	/// (`PatchCableStrength::getModelStack` in `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
 	instruments::classic::Polarity patch_polarity = instruments::classic::Polarity::BIPOLAR;
 	/// @brief A polarity a SELECT-held turn staged on the strength page this tick, for `after_render` to write
-	///        (`CustomItem::commit_pending`). It carries its own value: a value re-read before the drain reloads
-	///        `patch_polarity` from the cable, which still holds the old one until then.
+	///        (`CustomItem::commit_pending`). It carries its own value so the drain does not depend on `patch_polarity`
+	///        staying put until then (the buttons and `on_focus` also set that field).
 	std::optional<instruments::classic::Polarity> pending_polarity{};
 	/// @name The MPE pages' shared selection -- legacy's two menu-item members, as scene state.
 	///
@@ -318,6 +318,9 @@ struct DxState {
 /// see must drain before the navigation arm, and everything that is merely a consequence of this
 /// tick may drain after it.** Concretely, in `after_render`'s own order, with each mailbox's band:
 ///
+///   0. **`pending_polarity`** -- first of all, before even the exit and retarget arms that return early: the
+///      on-screen item's `CustomItem::commit_pending` writes it while the strength page it was staged on is still
+///      focused, whatever else this tick does. It raises its own OLED dirty fact and no `repaint`.
 ///   1. **`range_choice`** -- above navigation. `select_range` writes `ctx_`'s multi-range and a
 ///      descent decided below reads it; legacy commits it inside `selectButtonPress`
 ///      (`SoundEditor::setCurrentMultiRange`).
@@ -330,9 +333,6 @@ struct DxState {
 ///      device subtree a descent would enter (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp` `beginSession`).
 ///   4. **`value_changed` / `value_node`** -- above navigation: the commit must happen before an
 ///      ascend leaves the node that owns the value. It also sets `repaint`.
-///   4a. **`pending_polarity`** -- above navigation, after the value commit: the focused item's
-///      `CustomItem::commit_pending` writes it, so it must run while the strength page it was staged on is still
-///      focused, even when this tick's BACK leaves it. It also sets `repaint`.
 ///   5. **`pending_action`** -- *below* navigation but *above* the repaint check. Four of the five
 ///      actions `ascend()` on the tick they are filed, so they are themselves navigation; sitting
 ///      above the repaint check is what makes that ascend repaint.
