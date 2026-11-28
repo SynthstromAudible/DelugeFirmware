@@ -1516,7 +1516,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		ShellRig r;
 		r.open_browser();
 		expect(context_menu::descriptor(context_menu::DescriptorId::DeleteFile).accept(menu_scene().menu_context(), 0))
-		    .to_be_false(); // the menu closes
+		    .to_equal(context_menu::AfterAccept::Close);
 		deluge::gui::ui::pollShellBrowserHost();
 		expect(DeleteSpy::paths.size()).to_equal(size_t(1));
 		expect(DeleteSpy::paths.empty() ? std::string{} : DeleteSpy::paths[0]).to_equal(std::string{kChosenPath});

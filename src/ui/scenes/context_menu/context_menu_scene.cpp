@@ -19,6 +19,7 @@
 /// @brief The `Descriptor` table and the scene. See `context_menu_scene.h`.
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/context_menu/present_window.h"
 
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/track_facts.h"
@@ -28,9 +29,10 @@
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/profile.h"
 
+#include "ui/shell/input_lowering.h"
+#include "ui/views/oled/context_menu.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
@@ -43,6 +45,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -52,16 +55,11 @@ using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
 using deluge::ui::shell::SceneId;
 using deluge::ui::shell::SurfaceRole;
-using deluge::ui::shell::TextScratch;
 using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
 using deluge::ui::widgets::core::kFlashTime;
 
 namespace {
-
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
-}
 
 // ---------------------------------------------------------------------------------------------
 // The five descriptors. Each is one `ResetSettingsAction` arm of
@@ -70,36 +68,36 @@ constexpr uint16_t sid(String s) {
 
 /// `ResetSettings::getOptions()`: a single `STRING_FOR_OK`. **Not a NO/YES pair** -- legacy's
 /// "are you sure" confirmation is one option you either press select on or back out of.
-constexpr uint16_t kConfirmOptions[] = {sid(String::STRING_FOR_OK)};
+constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
 
 /// @brief Run one of the device's resets through the context's device actions; the menu closes either way.
 /// @param ctx The menu's context, whose device actions run the reset; none runs with no port.
 /// @param reset The reset, a `DeviceActions` member.
-/// @return False: `acceptCurrentOption` returns false, so the menu closes.
-bool accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions::*reset)()) {
+/// @return `Close`: the menu closes once the reset has run.
+AfterAccept accept_reset(const menu::MenuContext& ctx, void (bind::DeviceActions::*reset)()) {
 	if (ctx.ports.device_actions != nullptr) {
 		(ctx.ports.device_actions->*reset)();
 	}
-	return false;
+	return AfterAccept::Close;
 }
 
-bool accept_reset_flash(const menu::MenuContext& ctx, uint8_t) {
+AfterAccept accept_reset_flash(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	return accept_reset(ctx, &bind::DeviceActions::reset_settings);
 }
 
-bool accept_reset_community_features(const menu::MenuContext& ctx, uint8_t) {
+AfterAccept accept_reset_community_features(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	return accept_reset(ctx, &bind::DeviceActions::reset_community_features);
 }
 
-bool accept_reset_midi_follow(const menu::MenuContext& ctx, uint8_t) {
+AfterAccept accept_reset_midi_follow(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	return accept_reset(ctx, &bind::DeviceActions::reset_midi_follow);
 }
 
-bool accept_reset_midi_devices(const menu::MenuContext& ctx, uint8_t) {
+AfterAccept accept_reset_midi_devices(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	return accept_reset(ctx, &bind::DeviceActions::reset_midi_devices);
 }
 
-bool accept_reset_all(const menu::MenuContext& ctx, uint8_t) {
+AfterAccept accept_reset_all(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	return accept_reset(ctx, &bind::DeviceActions::factory_reset);
 }
 
@@ -126,13 +124,31 @@ enum class AudioSourceOption : uint8_t {
 	Count,
 };
 
-/// `AudioInputSelector::getOptions()`, in its own order (`nodes::kAudioSourceOptions`, which the menu's node shares).
-/// Nine fixed strings: there is no `isCurrentOptionAvailable()` override on this class, so nothing here is dynamic.
-using deluge::ui::scenes::menu::nodes::kAudioSourceOptions;
+/// `AudioInputSelector::getOptions()`, in its own order. Nine fixed strings: there is no `isCurrentOptionAvailable()`
+/// override on this class, so nothing here is dynamic. The menu's audio-source node names its values from the same list
+/// (`nodes::kAudioSourceOptions`), checked entry for entry below.
+constexpr std::array kAudioSourceOptions{
+    String::STRING_FOR_DISABLED,     String::STRING_FOR_LEFT_INPUT,     String::STRING_FOR_RIGHT_INPUT,
+    String::STRING_FOR_STEREO_INPUT, String::STRING_FOR_BALANCED_INPUT, String::STRING_FOR_USB_INPUT,
+    String::STRING_FOR_MIX_PRE_FX,   String::STRING_FOR_MIX_POST_FX,    String::STRING_FOR_TRACK,
+};
+static_assert(
+    [] {
+	    if (std::size(menu::nodes::kAudioSourceOptions) != kAudioSourceOptions.size()) {
+		    return false;
+	    }
+	    for (std::size_t i = 0; i < kAudioSourceOptions.size(); i++) {
+		    if (menu::nodes::kAudioSourceOptions[i] != std::to_underlying(kAudioSourceOptions[i])) {
+			    return false;
+		    }
+	    }
+	    return true;
+    }(),
+    "the menu's audio-source node and this menu name the same nine values, in the same order");
 static_assert(static_cast<size_t>(AudioSourceOption::Track) == project::kInputChannelSpecificTrack
                   && project::kInputChannelWords[static_cast<size_t>(AudioSourceOption::Usb)] == "usb",
               "each option is the channel word at its own index");
-static_assert(std::size(kAudioSourceOptions) == static_cast<size_t>(AudioSourceOption::Count),
+static_assert(kAudioSourceOptions.size() == static_cast<size_t>(AudioSourceOption::Count),
               "the option list and the Value enum are the same list twice; a row added to one "
               "without the other silently shifts every channel mapping below");
 
@@ -256,11 +272,11 @@ void on_move_audio_source(const menu::MenuContext& ctx, Selection& selection) {
 	ctx.ports.writes->set_default_audio_input_channel(input_channel_of(ctx));
 }
 
-std::string_view footer_audio_source(const menu::MenuContext& ctx, std::span<char> scratch) {
+std::optional<std::string_view> footer_audio_source(const menu::MenuContext& ctx, std::span<char> scratch) {
 	// `AudioInputSelector::renderOLED`'s tail: nothing at all unless the channel is
 	// SPECIFIC_OUTPUT, then the source's name, or the literal "No track" when there is none.
 	if (!audio_track_of(ctx) || input_channel_of(ctx) != project::kInputChannelSpecificTrack) {
-		return {};
+		return std::nullopt;
 	}
 	const std::optional<uint32_t> record_from = recordable_track_in_song(ctx, recording_from_of(ctx));
 	const std::optional<serialization::Value> name =
@@ -276,32 +292,31 @@ std::string_view footer_audio_source(const menu::MenuContext& ctx, std::span<cha
 	}
 	const size_t n = std::min(name->str().size(), scratch.size());
 	std::copy_n(name->str().data(), n, scratch.data());
-	return {scratch.data(), n};
+	return std::string_view{scratch.data(), n};
 }
 
-/// `AudioInputSelector` has no `acceptCurrentOption()` override, so it takes the base's
-/// `return false` (`gui/context_menu/context_menu.h`) -- a select press closes the menu, and the
-/// value has already been committed by `on_move`.
-bool accept_audio_source(const menu::MenuContext&, uint8_t) {
-	return false;
+/// `AudioInputSelector` has no `acceptCurrentOption()` override, so it takes the base's: a select press closes the
+/// menu, and the value has already been committed by `on_move`.
+AfterAccept accept_audio_source(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
+	return AfterAccept::Close;
 }
 
-constexpr uint16_t kSampleBrowserKitOptions[] = {sid(String::STRING_FOR_LOAD_ALL), sid(String::STRING_FOR_SLICE)};
+constexpr std::array kSampleBrowserKitOptions{String::STRING_FOR_LOAD_ALL, String::STRING_FOR_SLICE};
 
-constexpr uint16_t kSampleBrowserSynthOptions[] = {
-    sid(String::STRING_FOR_MULTISAMPLES),
-    sid(String::STRING_FOR_BASIC),
-    sid(String::STRING_FOR_SINGLE_CYCLE),
-    sid(String::STRING_FOR_WAVETABLE),
+constexpr std::array kSampleBrowserSynthOptions{
+    String::STRING_FOR_MULTISAMPLES,
+    String::STRING_FOR_BASIC,
+    String::STRING_FOR_SINGLE_CYCLE,
+    String::STRING_FOR_WAVETABLE,
 };
 
 /// `Kit::acceptCurrentOption`: LOAD ALL imports the folder; SLICE opens the slicer on the file, over this menu. Like
 /// `Synth`'s, it never closes the menu itself: the load it asks the host for closes it once it ends
 /// (`BrowserScene::long_press_done`).
-bool accept_sample_browser_kit(const menu::MenuContext&, uint8_t option) {
+AfterAccept accept_sample_browser_kit(const menu::MenuContext& /*ctx*/, uint8_t option) {
 	browser::browser_scene().request_operation(option == 0 ? browser::BrowserChoice::Op::ImportKit
 	                                                       : browser::BrowserChoice::Op::Slice);
-	return true;
+	return AfterAccept::StayOpen;
 }
 
 /// `Kit::isCurrentOptionAvailable`: LOAD ALL always, SLICE only on a file.
@@ -316,7 +331,7 @@ size_t sample_browser_kit_options_now(const menu::MenuContext&, std::span<uint8_
 
 /// `Synth::acceptCurrentOption` (`origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`): MULTISAMPLES
 /// imports the folder; the other three claim the file with their own detection choices.
-bool accept_sample_browser_synth(const menu::MenuContext&, uint8_t option) {
+AfterAccept accept_sample_browser_synth(const menu::MenuContext& /*ctx*/, uint8_t option) {
 	using Op = browser::BrowserChoice::Op;
 	using Args = browser::BrowserChoice::ClaimArgs;
 	switch (option) {
@@ -333,7 +348,7 @@ bool accept_sample_browser_synth(const menu::MenuContext&, uint8_t option) {
 		browser::browser_scene().request_operation(Op::Claim, Args{.pitch = 1, .single_cycle = 1, .wavetable = 2});
 		break;
 	}
-	return true;
+	return AfterAccept::StayOpen;
 }
 
 size_t sample_browser_synth_options_now(const menu::MenuContext& ctx, std::span<uint8_t> out) {
@@ -359,31 +374,67 @@ bool sample_load_busy(const menu::MenuContext& ctx) {
 
 /// `DeleteFile::acceptCurrentOption`: the browser's file is deleted by the host, which removes it from the browser's
 /// list once the card has. The menu closes at once.
-bool accept_delete_file(const menu::MenuContext&, uint8_t) {
+AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
 	browser::browser_scene().request_operation(browser::BrowserChoice::Op::DeleteFile);
-	return false;
+	return AfterAccept::Close;
 }
 
-constexpr std::array<Descriptor, static_cast<size_t>(DescriptorId::Count)> kDescriptors{{
-    // All five resets share `ResetSettings`'s own heading and option list; only the action differs,
-    // which is exactly what `ResetSettingsAction` selects in legacy. None of them uses the three
-    // hooks the sixth needed, so all five still carry three fields.
-    {sid(String::STRING_FOR_ARE_YOU_SURE_QMARK), kConfirmOptions, accept_reset_flash},
-    {sid(String::STRING_FOR_ARE_YOU_SURE_QMARK), kConfirmOptions, accept_reset_community_features},
-    {sid(String::STRING_FOR_ARE_YOU_SURE_QMARK), kConfirmOptions, accept_reset_midi_follow},
-    {sid(String::STRING_FOR_ARE_YOU_SURE_QMARK), kConfirmOptions, accept_reset_midi_devices},
-    {sid(String::STRING_FOR_ARE_YOU_SURE_QMARK), kConfirmOptions, accept_reset_all},
-    {sid(String::STRING_FOR_AUDIO_SOURCE), kAudioSourceOptions, accept_audio_source, initial_audio_source,
-     on_move_audio_source, footer_audio_source},
-    {sid(String::STRING_FOR_SAMPLES), kSampleBrowserKitOptions, accept_sample_browser_kit, nullptr, nullptr, nullptr,
-     sample_browser_kit_options_now, sample_browser_pad, sample_load_busy},
-    {sid(String::STRING_FOR_LOAD_FILES), kSampleBrowserSynthOptions, accept_sample_browser_synth, nullptr, nullptr,
-     nullptr, sample_browser_synth_options_now, sample_browser_pad, sample_load_busy},
-    {.title = sid(String::STRING_FOR_DELETE_QMARK),
+/// @brief An LED as the LED frame names it: its button.
+constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
+	return static_cast<deluge::ui::widgets::core::LedId>(b);
+}
+
+constexpr deluge::ui::widgets::core::LedState kLedOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
+
+/// `ContextMenuForSaving::focusRegained`: SAVE blinks, LOAD is off.
+constexpr std::array kForSavingLeds{
+    LedSetting{.led = led(ButtonId::Save),
+               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+    LedSetting{.led = led(ButtonId::Load), .state = kLedOff},
+};
+
+constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescriptors{{
+    // All five resets share `ResetSettings`'s own heading and option list; only the action differs, which is exactly
+    // what `ResetSettingsAction` selects in legacy.
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_flash},
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK,
+     .options = kConfirmOptions,
+     .accept = accept_reset_community_features},
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_follow},
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_devices},
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_all},
+    {.title = String::STRING_FOR_AUDIO_SOURCE,
+     .options = kAudioSourceOptions,
+     .accept = accept_audio_source,
+     .initial_option = initial_audio_source,
+     .on_move = on_move_audio_source,
+     .footer = footer_audio_source},
+    {.title = String::STRING_FOR_SAMPLES,
+     .options = kSampleBrowserKitOptions,
+     .accept = accept_sample_browser_kit,
+     .options_now = sample_browser_kit_options_now,
+     .pad = sample_browser_pad,
+     .busy = sample_load_busy},
+    {.title = String::STRING_FOR_LOAD_FILES,
+     .options = kSampleBrowserSynthOptions,
+     .accept = accept_sample_browser_synth,
+     .options_now = sample_browser_synth_options_now,
+     .pad = sample_browser_pad,
+     .busy = sample_load_busy},
+    {.title = String::STRING_FOR_DELETE_QMARK,
      .options = kConfirmOptions,
      .accept = accept_delete_file,
-     .for_saving = true},
+     .leds = kForSavingLeds},
 }};
+
+static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});
+static_assert(step({.option = 2, .scroll = 1}, 1, 3) == Selection{.option = 2, .scroll = 1}, "the end does not wrap");
+static_assert(step({}, -1, 3) == Selection{}, "nor does the start");
+static_assert(step({.option = 1, .scroll = 0}, 1, 3) == Selection{.option = 2, .scroll = 1},
+              "off the top row, the window follows the cursor down");
+static_assert(step({.option = 2, .scroll = 2}, -1, 3) == Selection{.option = 1, .scroll = 1},
+              "above the window, the window moves up to it");
+static_assert(step({}, 1, 0) == Selection{}, "no options, no move");
 
 // `render_oled` materialises `min(options.size(), kMaxOptions)` views while
 // `step()` walks the descriptor's FULL count, so a descriptor with more options than the render
@@ -419,37 +470,8 @@ size_t sample_browser_synth_options(const menu::MenuContext& ctx, bool is_folder
 }
 
 const Descriptor& descriptor(DescriptorId id) {
-	const size_t i = static_cast<size_t>(id);
+	const std::size_t i = std::to_underlying(id);
 	return kDescriptors[i < kDescriptors.size() ? i : 0];
-}
-
-Selection step(Selection s, int32_t offset, uint8_t count) {
-	// `ContextMenu::selectEncoderAction`, statement for statement. The `do/while
-	// (!isCurrentOptionAvailable())` loop collapses to one pass, because unavailable options are
-	// not in the list at all (see `Descriptor::options`).
-	if (count == 0) {
-		return s;
-	}
-	const bool was_on_scroll_pos = s.option == s.scroll;
-	const int32_t old_option = s.option;
-	const int32_t next = old_option + offset;
-	if (next >= count || next < 0) {
-		// "currentOption = oldCurrentOption; return;" -- a turn off either end changes nothing at
-		// all, not even the scroll, and does NOT clamp to the last option.
-		return s;
-	}
-
-	Selection out{static_cast<uint8_t>(next), s.scroll};
-	if (next < out.scroll) {
-		out.scroll = static_cast<uint8_t>(next);
-	}
-	else if (offset >= 0 && !was_on_scroll_pos) {
-		// The cursor had already left the top row, so the window follows it downwards and the
-		// cursor stays on the *bottom* of the two rows. This is what `ui::widgets::oled::list`'s
-		// centre-the-cursor rule would not do, and why this scene does not use that widget.
-		out.scroll = static_cast<uint8_t>(old_option);
-	}
-	return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -498,42 +520,40 @@ void ContextMenuScene::on_exit() {
 	ctx_ = menu::MenuContext{};
 }
 
-void ContextMenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& f) {
-	(void)role;
+void ContextMenuScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
 	last_render_ms_ = f.now_ms();
-
 	const Descriptor& d = descriptor(id_);
-
-	// The l10n ids resolved into views that stay alive for the call. `text_or_digits` only writes
-	// its scratch when the profile carries no text hook, but the views must outlive the call
-	// either way, so the scratches are locals here rather than temporaries.
-	TextScratch heading_scratch;
-	std::array<TextScratch, kMaxOptions> option_scratch{};
-	std::array<std::string_view, kMaxOptions> options{};
 	refresh_available();
-	const size_t n = available_count_;
-	for (size_t i = 0; i < n; i++) {
-		options[i] = deluge_profile().text_or_digits(d.options[available_[i]], option_scratch[i]);
+
+	// `ContextMenu::selectEncoderAction`, applied before the window is filled so this frame shows it.
+	if (const int8_t turn = f.turn(); turn != 0) {
+		sel_ = step(sel_, turn, available_count_);
+		if (d.on_move != nullptr) {
+			// Unconditionally, even when `step` refused to move: `AudioInputSelector::selectEncoderAction` runs its
+			// whole commit block whatever the base did, so a turn off the end re-commits the option already
+			// selected.
+			d.on_move(ctx_, sel_);
+		}
 	}
 
-	// `AudioInputSelector::renderOLED` calls the base and then draws one more line
-	// (`audio_input_selector.cpp`); `option_window` takes it as a parameter so the drawing
-	// stays in the toolkit and this scene keeps its no-frame-primitives rule.
-	std::array<char, kFooterScratch> footer_scratch{};
-	const std::string_view footer =
-	    d.footer != nullptr ? d.footer(ctx_, std::span{footer_scratch}) : std::string_view{};
-
-	// Drawn on the whole panel: legacy's window starts at row 4 of the 48-row panel, above the root frame's
-	// `visible_top`.
-	deluge::ui::widgets::oled::OledFrame pf = deluge::ui::widgets::oled::panel_frame(f);
-	deluge::ui::widgets::oled::option_window(pf, deluge_profile().text_or_digits(d.title, heading_scratch),
-	                                         std::span<const std::string_view>{options.data(), n}, sel_.option,
-	                                         sel_.scroll, scroll_, /*allow_motion=*/true, footer, &footer_scroll_);
+	WindowText text{};
+	const deluge::ui::views::oled::ContextMenuWindow window =
+	    present_window(d, ctx_, std::span<const uint8_t>{available_.data(), available_count_}, sel_, text);
+	// The window takes the select press and BACK only while the descriptor accepts them, as `owns` says.
+	deluge::ui::widgets::core::InputMask granted = deluge::ui::widgets::core::InputMask::all();
+	if (presses_refused()) {
+		granted.select = false;
+		granted.back = false;
+	}
+	input_ = {};
+	f.region(f.bounds(), granted, [&](deluge::ui::widgets::oled::OledFrame& window_frame) {
+		input_ = deluge::ui::views::oled::context_menu(window_frame, window, scroll_, footer_scroll_);
+	});
 }
 
 void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
-	// `ContextMenu::focusRegained`: `indicator_leds::blinkLed(IndicatorLED::BACK)`; a saving menu
-	// (`ContextMenuForSaving::focusRegained`) also blinks SAVE and turns LOAD off.
+	// `ContextMenu::focusRegained`: `indicator_leds::blinkLed(IndicatorLED::BACK)`, then the descriptor's own LEDs
+	// (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
 	//
 	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.h`), imported rather than re-spelled as a literal 110:
 	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in `hid/led/indicator_leds.cpp`,
@@ -544,83 +564,63 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 		blink_restart_ = false;
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);
 	}
-	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back),
+	(void)f.set(led(ButtonId::Back),
 	            deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
-	if (descriptor(id_).for_saving) {
-		(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Save),
-		            deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
-		(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Load),
-		            deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0});
+	for (const LedSetting& setting : descriptor(id_).leds) {
+		(void)f.set(setting.led, setting.state);
 	}
+}
+
+bool ContextMenuScene::presses_refused() const {
+	// `ContextMenu::buttonAction` refuses BACK and SELECT, and `padAction` every pad, outside
+	// `buttonAndPadActionUIModes`; an audition held under a sample-browser menu (its audition column is the clip
+	// view's) is not one of them. A load the menu started refuses them too, until it ends.
+	const Descriptor& desc = descriptor(id_);
+	return (desc.pad != nullptr && ctx_.ports.ui != nullptr && ctx_.ports.ui->auditioning())
+	       || (desc.busy != nullptr && desc.busy(ctx_));
+}
+
+bool ContextMenuScene::owns(const UiEvent& event) const {
+	const bool presses = !presses_refused();
+	return deluge::ui::shell::claim_covers(
+	    deluge::ui::widgets::core::InputClaims{.turn = true, .select = presses, .back = presses}, event);
+}
+
+Result ContextMenuScene::after_render() {
+	const deluge::ui::views::oled::ContextMenuInput in = std::exchange(input_, {});
+	if (in.back) {
+		return close();
+	}
+	if (in.accept) {
+		refresh_available();
+		return accept_current_option();
+	}
+	return {};
 }
 
 Result ContextMenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 	const Descriptor& desc = descriptor(id_);
-	// `ContextMenu::buttonAction` refuses BACK and SELECT, and `padAction` every pad, outside
-	// `buttonAndPadActionUIModes`; an audition held under a sample-browser menu (its audition column is the clip
-	// view's) is not one of them. Every other button falls through, as in main.
-	const bool back_or_select = (event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton)
-	                            && (event.button == ButtonId::Back || event.button == ButtonId::SelectEnc);
-	if (desc.pad != nullptr && ctx_.ports.ui != nullptr && ctx_.ports.ui->auditioning()
-	    && (back_or_select || event.kind == UiEvent::Kind::Pad)) {
-		Result r;
-		r.handled = true;
-		return r;
-	}
-	const bool button_or_pad = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton
-	                           || event.kind == UiEvent::Kind::Pad;
-	if (button_or_pad && desc.busy != nullptr && desc.busy(ctx_)) {
-		Result r;
-		r.handled = true;
-		return r;
+	const bool press = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton
+	                   || event.kind == UiEvent::Kind::Pad;
+	if (press && presses_refused()) {
+		// BACK and SELECT among them: `owns` leaves a refused press here, to be swallowed. Every other button is
+		// swallowed too while the menu has work running, as in main.
+		const bool back_or_select = (event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton)
+		                            && (event.button == ButtonId::Back || event.button == ButtonId::SelectEnc);
+		const bool auditioning = desc.pad != nullptr && ctx_.ports.ui != nullptr && ctx_.ports.ui->auditioning();
+		if (!auditioning || back_or_select || event.kind == UiEvent::Kind::Pad) {
+			Result r;
+			r.handled = true;
+			return r;
+		}
 	}
 	refresh_available();
 	switch (event.kind) {
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
-		// `ContextMenu::buttonAction`. Both arms are `on`-only; the `isUIModeWithinRange` gate and
-		// the `inCardRoutine` retry are shell business (`Action::Kind::LockInput`), not the
-		// scene's.
-		if (!event.on) {
-			break;
-		}
-		if (event.button == ButtonId::Back) {
-			return close();
-		}
-		if (event.button == ButtonId::SelectEnc) {
-			// `getAcceptButton()` is `SELECT_ENC` for the base class, and the `b == SELECT_ENC` arm
-			// runs before it, so on every shipped descriptor the two are the same button and the
-			// third arm of that if/else is dead. `ContextMenuForSaving`/`ContextMenuForLoading`
-			// answer `SAVE`/`LOAD` instead; both are file-browser menus the port does not have,
-			// so `Descriptor` carries no `accept_button` field yet. Adding one means one extra
-			// comparison here, nothing more.
-			return accept_current_option();
-		}
-		break;
-
 	case UiEvent::Kind::Encoder:
-		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select) {
-			// `ContextMenu::selectEncoderAction` -> `renderUIsForOled()`. `option_window` is
-			// render-only (it claims nothing), so the turn arrives here, before the tick's render.
-			const Selection before = sel_;
-			const Descriptor& d = descriptor(id_);
-			sel_ = step(sel_, event.delta, available_count_);
-			if (d.on_move != nullptr) {
-				// **Unconditionally, even when `step` refused to move.**
-				// `AudioInputSelector::selectEncoderAction` (`audio_input_selector.cpp`) calls
-				// the base and then runs its whole commit block whatever the base did, so a turn off
-				// the end of the list re-commits the option already selected. Harmless (it writes the
-				// same channel back) but it is legacy's shape, and guarding it here would be a
-				// behaviour change dressed up as an optimisation.
-				d.on_move(ctx_, sel_);
-			}
-			Result r;
-			r.handled = true;
-			if (sel_ != before) {
-				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
-			}
-			return r;
-		}
+		// BACK, the select press and the select turn are the render's (`owns`); every other button and encoder falls
+		// through, as in main.
 		break;
 
 	case UiEvent::Kind::Pad:
@@ -658,11 +658,12 @@ Result ContextMenuScene::accept_current_option() {
 	if (available_count_ == 0) {
 		return r;
 	}
-	if (descriptor(id_).accept(ctx_, available_[sel_.option])) {
-		// "If returns false, will cause UI to exit" -- so a true keeps the menu open: the sample browser's menus,
-		// whose load closes them once it ends.
+	switch (descriptor(id_).accept(ctx_, available_[sel_.option])) {
+	case AfterAccept::StayOpen:
 		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;
+	case AfterAccept::Close:
+		break;
 	}
 	return close();
 }

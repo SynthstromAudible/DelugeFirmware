@@ -44,6 +44,7 @@
 #include "support/oracle_table.h"
 #include "support/reset_witness.h"
 #include "support/song_fixture.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "fakes.h"
 
@@ -313,9 +314,9 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		const Descriptor& del = context_menu::descriptor(DescriptorId::DeleteFile);
 		expect(static_cast<int>(del.title)).to_equal(static_cast<int>(String::STRING_FOR_DELETE_QMARK));
 		expect(del.options.size()).to_equal(size_t(1));
-		expect(static_cast<int>(del.options.empty() ? 0 : del.options[0])).to_equal(static_cast<int>(String::STRING_FOR_OK));
-		expect(del.for_saving).to_be_true();
-		expect(context_menu::descriptor(DescriptorId::SampleBrowserKit).for_saving).to_be_false();
+		expect(static_cast<int>(del.options.empty() ? String{} : del.options[0])).to_equal(static_cast<int>(String::STRING_FOR_OK));
+		expect(del.leds.size()).to_equal(size_t{2});
+		expect(context_menu::descriptor(DescriptorId::SampleBrowserKit).leds.empty()).to_be_true();
 	});
 
 	it("gives the sample browser's two folder menus main's headings and options", _ {
@@ -324,7 +325,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		expect(static_cast<int>(kit.title)).to_equal(static_cast<int>(String::STRING_FOR_SAMPLES));
 		expect(kit.options.size()).to_equal(size_t(2));
 		expect(static_cast<int>(kit.options[0])).to_equal(static_cast<int>(String::STRING_FOR_LOAD_ALL));
-		expect(static_cast<int>(kit.options.size() > 1 ? kit.options[1] : 0))
+		expect(static_cast<int>(kit.options.size() > 1 ? kit.options[1] : String{}))
 		    .to_equal(static_cast<int>(String::STRING_FOR_SLICE));
 		const Descriptor& synth = context_menu::descriptor(DescriptorId::SampleBrowserSynth);
 		expect(static_cast<int>(synth.title)).to_equal(static_cast<int>(String::STRING_FOR_LOAD_FILES));
@@ -378,7 +379,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 			MenuContext ctx{};
 			ctx.ports.device_actions = &actions;
 			const Descriptor& d = context_menu::descriptor(static_cast<DescriptorId>(i));
-			expect(d.accept(ctx, 0)).to_be_false();
+			expect(d.accept(ctx, 0)).to_equal(context_menu::AfterAccept::Close);
 			expect(actions.calls.size()).to_equal(std::size_t{1});
 			if (!actions.calls.empty()) {
 				expect(static_cast<int>(actions.calls.front())).to_equal(static_cast<int>(kinds.at(i)));
@@ -388,7 +389,8 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 
 	it("runs no reset with no device actions port, and still closes", _ {
 		for (int i = 0; i <= static_cast<int>(DescriptorId::ResetAll); i++) {
-			expect(context_menu::descriptor(static_cast<DescriptorId>(i)).accept(MenuContext{}, 0)).to_be_false();
+			expect(context_menu::descriptor(static_cast<DescriptorId>(i)).accept(MenuContext{}, 0))
+			    .to_equal(context_menu::AfterAccept::Close);
 		}
 	});
 
@@ -664,9 +666,11 @@ describe cm_input("scenes::context_menu::ContextMenuScene input", $ {
 		           SceneId{context_menu::kContextMenuSceneKind, static_cast<uint16_t>(DescriptorId::ResetMidiFollow)}))
 		    .to_be_true();
 
-		DirectCtx d;
-		const Result back = context_menu_scene().handle(
-		    UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Back}, d.ctx);
+		// BACK is claimed by the window as it draws, and acted on after the render.
+		deluge::ui::test::Rig48 frame;
+		frame.input.back_pressed = true;
+		context_menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, frame.frame);
+		const Result back = context_menu_scene().after_render();
 		expect(back.handled).to_be_true();
 		const ShellAction* removal = find_action(back, ShellAction::Kind::Remove);
 		expect(removal).not_().to_be_null();
@@ -703,27 +707,24 @@ describe cm_input("scenes::context_menu::ContextMenuScene input", $ {
 		}
 	});
 
-	it("takes the select encoder's turn even though the widget claims nothing", _ {
+	it("takes the select encoder's turn whether or not the cursor can move", _ {
 		reset_globals();
 		spec::SongFixture f = spec::make_synth_song();
 		Rig r;
 		r.open(context_of(f), DescriptorId::ResetMidiFollow);
 		r.tick(0);
-		// `option_window` is render-only, so the turn goes to `handle()` rather than being consumed during the render pass the way `list` consumes it for
-		// `MenuScene`. With one option the cursor cannot move -- but the turn must still be
-		// swallowed, or it would reach the view underneath and scroll it.
+		// The scene claims the turn as it renders, before the window is filled. With one option the cursor cannot
+		// move, but the turn must still be taken, or it would reach the view underneath and scroll it.
 		r.turn(+1, 100);
 		r.tick(100);
 		expect(context_menu_scene().selection()).to_equal(Selection{0, 0});
 		expect(r.shell.stack().depth()).to_equal(size_t(1));
 
-		// And the swallow itself, where the `Result` can be read: `handle` reports handled for a
-		// select turn whether or not the cursor could move.
-		DirectCtx d;
-		const Result turned = context_menu_scene().handle(
-		    UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = deluge::ui::widgets::core::EncoderRole::Select, .delta = 1}, d.ctx);
-		expect(turned.handled).to_be_true();
-		expect(turned.actions.empty()).to_be_true(); // nothing moved, so no repaint is asked for
+		// And the claim itself: the scene owns a select turn whether or not the cursor could move.
+		expect(context_menu_scene().owns(UiEvent{.kind = UiEvent::Kind::Encoder,
+		                                         .encoder = deluge::ui::widgets::core::EncoderRole::Select,
+		                                         .delta = 1}))
+		    .to_be_true();
 	});
 
 	it("forgets its context on exit", _ {

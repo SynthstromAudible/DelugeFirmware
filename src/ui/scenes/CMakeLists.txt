@@ -73,6 +73,7 @@ add_library(deluge_ui_scenes STATIC
     rename/rename_scene.cpp
     # the one scene that replaces legacy's `gui::ContextMenu` hierarchy.
     context_menu/context_menu_scene.cpp
+    context_menu/present_window.cpp
     # the async listing seam. Not a scene -- a request/poll object a scene owns, sitting
     # between the tick-driven shell and `storage::Owner`/`storage::FileCatalogue`.
     browser/listing.cpp
