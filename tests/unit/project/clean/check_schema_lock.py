@@ -9,6 +9,7 @@ Gate schema-lock:
     schema revision bump and a re-recorded lock, and two records never share a name
 """
 
+import fcntl
 import json
 import pathlib
 import subprocess
@@ -27,11 +28,23 @@ RERECORD = "./dbt test --update schema-lock"
 
 
 def dump() -> dict:
-    subprocess.run(
-        ["cmake", "--build", str(TREE), "--target", "schema_lock", "--config", "Debug"],
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    # The gates run side by side and build this one tree: the build holds the tree's build lock, as dbt's ctest
+    # gates' builds do (scripts/tasks/task-test.py's tree_build).
+    with open(TREE / ".build.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run(
+            [
+                "cmake",
+                "--build",
+                str(TREE),
+                "--target",
+                "schema_lock",
+                "--config",
+                "Debug",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
     return json.loads(
         subprocess.run([str(TOOL)], check=True, capture_output=True, text=True).stdout
     )
