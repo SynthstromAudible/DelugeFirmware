@@ -85,6 +85,8 @@ add_library(deluge_ui_scenes STATIC
     # reaches -- `SampleBrowser` and `LoadMidiDeviceDefinitionUI` -- over the seam above.
     browser/browser_scene.cpp
     browser/present.cpp
+    # the save browser: the song's, and the table the preset saves become rows of.
+    save/save_scene.cpp
     # the sample marker editor.
     marker/marker_scene.cpp
     marker/present.cpp

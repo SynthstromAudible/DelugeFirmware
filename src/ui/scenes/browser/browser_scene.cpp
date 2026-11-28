@@ -1680,6 +1680,10 @@ void BrowserScene::slice_ready(bool opened) {
 }
 
 void BrowserScene::file_deleted(std::string_view path) {
+	// The catalogue is shared with the other browsers: a closed browser's selection names nothing of its own.
+	if (ctx_.ports.catalogue == nullptr) {
+		return;
+	}
 	// `Browser::currentFileDeleted`, only while the deleted file is still the one selected.
 	if (!browse_.selected_file_deleted(path)) {
 		return;

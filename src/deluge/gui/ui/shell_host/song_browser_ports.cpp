@@ -104,6 +104,9 @@ public:
 	}
 	[[nodiscard]] std::string_view song_dir() const override { return currentSong->project.metadata.dir_path; }
 	[[nodiscard]] std::string_view song_name() const override { return currentSong->project.metadata.name; }
+	[[nodiscard]] std::string_view song_extension() const override {
+		return currentSong->project.metadata.file_extension;
+	}
 	[[nodiscard]] std::string_view save_extension() const override {
 		return deluge::storage::extensionOf(deluge::storage::kSongSaveFormat);
 	}

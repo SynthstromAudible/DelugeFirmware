@@ -76,6 +76,7 @@ struct FakeSongSave final : bind::SongSave {
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] std::string_view song_dir() const override { return dir; }
 	[[nodiscard]] std::string_view song_name() const override { return name; }
+	[[nodiscard]] std::string_view song_extension() const override { return ".XML"; }
 	[[nodiscard]] std::string_view save_extension() const override { return ".json"; }
 	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
 		folders_made.emplace_back(path);

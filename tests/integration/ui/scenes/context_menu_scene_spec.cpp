@@ -303,9 +303,10 @@ std::string frozen_panel(std::string_view action) {
 describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("covers exactly the context menus something opens, and no others", _ {
 		// The five `reset_settings::Reset` menu items (`origin/main:src/deluge/gui/ui/menus.cpp`),
-		// `audio_clip::AudioSourceSelector`, the sample browser's three, and the song menus the app opens through
-		// `gui::ui::openSongMenu` -- and nothing else. See the note on `DescriptorId`.
-		expect(static_cast<int>(DescriptorId::Count)).to_equal(14);
+		// `audio_clip::AudioSourceSelector`, the sample browser's three, the song menus the app opens through
+		// `gui::ui::openSongMenu`, and the save browser's OVERWRITE and OPTIONS -- and nothing else. See the note on
+		// `DescriptorId`.
+		expect(static_cast<int>(DescriptorId::Count)).to_equal(16);
 	});
 
 	it("gives the delete-file menu main's heading and option, as a saving menu", _ {

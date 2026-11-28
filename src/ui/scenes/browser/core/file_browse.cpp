@@ -99,6 +99,7 @@ bind::ListingSpec FileBrowse::make_request(bind::ListingStep step) const {
 	req.allow_folders = true; // `Browser::arrivedInNewFolder` passes `allowFolders = true`
 	req.allow_folders_sharing_name_with_file = config_.allow_folders_sharing_name_with_file;
 	req.interpret_note_names = config_.interpret_note_names;
+	req.observer = config_.observer;
 	return req;
 }
 
@@ -191,12 +192,7 @@ Browsed FileBrowse::apply(const ListingResult& out) {
 		searching_ = false;
 		const auto [found, moved] = search_for_entered_text();
 		if (found != SearchOutcome::Found) {
-			// `notFound` with `mayDefaultToBrandNewNameOnEntry` false: put the selected file's name back, and undo the
-			// cursor advance the keystroke made, carried across the re-read in `search_revert_cursor_`.
-			if (file_index_ >= 0) {
-				set_entered_text_from_current_filename();
-			}
-			edit_.cursor = static_cast<int16_t>(search_revert_cursor_);
+			undo_unmatched(search_revert_cursor_);
 		}
 		clamp();
 		return moved ? Browsed{.event = BrowseEvent::Predicted} : kRepaint;
@@ -349,12 +345,7 @@ Browsed FileBrowse::run_search_after_typing(int32_t revert_cursor_to) {
 		// "If we're now on a different file than before, preview it".
 		return moved ? Browsed{.event = BrowseEvent::Predicted} : kRepaint;
 	case SearchOutcome::NotFound:
-		// `notFound` with `mayDefaultToBrandNewNameOnEntry` false: put the selected file's name back and undo the
-		// cursor advance (`QwertyUI::padAction`).
-		if (file_index_ >= 0) {
-			set_entered_text_from_current_filename();
-		}
-		edit_.cursor = static_cast<int16_t>(revert_cursor_to);
+		undo_unmatched(revert_cursor_to);
 		return kRepaint;
 	case SearchOutcome::NeedsRead: {
 		// Legacy loops synchronously (`doNewRead`); the seam cannot, so the read is dispatched and the search runs
@@ -370,6 +361,21 @@ Browsed FileBrowse::run_search_after_typing(int32_t revert_cursor_to) {
 	}
 	}
 	return kRepaint;
+}
+
+void FileBrowse::undo_unmatched(int32_t revert_cursor_to) {
+	// `Browser::continuePrediction`'s `notFound` arm.
+	if (config_.keep_unmatched_text) {
+		// `mayDefaultToBrandNewNameOnEntry`: the name stays as typed, a new one, and no entry is selected.
+		file_index_ = -1;
+		return;
+	}
+	// Otherwise put the selected file's name back, and undo the cursor advance the keystroke made
+	// (`QwertyUI::padAction`'s `enteredTextEditPos--`).
+	if (file_index_ >= 0) {
+		set_entered_text_from_current_filename();
+	}
+	edit_.cursor = static_cast<int16_t>(revert_cursor_to);
 }
 
 Browsed FileBrowse::type_char(char c) {

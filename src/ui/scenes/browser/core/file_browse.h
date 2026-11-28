@@ -67,6 +67,10 @@ public:
 		bind::FileKinds kinds = bind::FileKinds::XML;
 		bool allow_folders_sharing_name_with_file = false;
 		bool interpret_note_names = false;
+		/// A typed name no entry starts with stays as typed, with no entry selected: a save browser's new name
+		/// (legacy's `mayDefaultToBrandNewNameOnEntry`). Otherwise the selected entry's name is put back.
+		bool keep_unmatched_text = false;
+		bind::NameObserver* observer = nullptr; ///< shown every file each listing reads, or null
 	};
 
 	/// @brief The catalogue to list through. Null leaves the browser listing nothing.
@@ -128,6 +132,11 @@ public:
 	[[nodiscard]] std::string_view entered_text() const { return entered_; }
 	/// @brief Replace the text with @p s, truncated at `kMaxEnteredChars`.
 	void set_entered_text(std::string_view s);
+	/// @brief Select no entry, keeping the text: a name of a file that is not there yet.
+	void select_none() {
+		file_index_ = -1;
+		scroll_ = 0;
+	}
 	/// @brief The text and its cursor as the text field draws them; a scene may move the cursor (a revealed keyboard
 	///        starts it at 0).
 	[[nodiscard]] deluge::ui::widgets::oled::TextEditState& edit() { return edit_; }
@@ -169,6 +178,8 @@ private:
 	void set_entered_text_from_current_filename();
 	[[nodiscard]] std::pair<SearchOutcome, bool> search_for_entered_text();
 	[[nodiscard]] Browsed run_search_after_typing(int32_t revert_cursor_to);
+	/// @brief A typed name no entry starts with: kept with no selection, or undone (`Config::keep_unmatched_text`).
+	void undo_unmatched(int32_t revert_cursor_to);
 	[[nodiscard]] Browsed finish_select(int32_t new_index, int32_t offset);
 	void request_reload(bool from_end, bind::SearchFrom direction, int32_t offset);
 

@@ -57,6 +57,8 @@ public:
 	[[nodiscard]] virtual std::string_view song_dir() const = 0;
 	/// @return The current song's name, without extension.
 	[[nodiscard]] virtual std::string_view song_name() const = 0;
+	/// @return The extension the current song was loaded from, dot included: the file the save browser opens on.
+	[[nodiscard]] virtual std::string_view song_extension() const = 0;
 	/// @return The extension a song saves with, dot included.
 	[[nodiscard]] virtual std::string_view save_extension() const = 0;
 	/// @brief Make the folder @p path, and any above it that are missing.

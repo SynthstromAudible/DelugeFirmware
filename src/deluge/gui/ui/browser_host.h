@@ -149,6 +149,10 @@ enum class FileDeleteOutcome : uint8_t {
 /// @param outcome How it ended.
 void shellFileDeleteDone(std::string_view path, FileDeleteOutcome outcome);
 
+/// @brief Delete @p path from the card for a browser scene's delete menu, through the installed deleter; the card's
+///        answer arrives through `shellFileDeleteDone`.
+void deleteFileForBrowser(std::string_view path);
+
 /// @brief What removes a file from the card for the browser scene's delete menu.
 using FileDeleteDispatch = void (*)(std::string_view path);
 

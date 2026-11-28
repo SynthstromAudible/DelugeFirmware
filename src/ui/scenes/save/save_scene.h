@@ -1,0 +1,190 @@
+#pragma once
+
+/// @file
+/// @brief `SaveScene` -- the save browser: choose a folder and a name, and save the song under it.
+///
+/// Legacy is `SaveSongUI` over `SaveUI`, `SlotBrowser`, `Browser` and `QwertyUI`. The browsing (listing, selection,
+/// folders, typing) is the browse core's (`browser::FileBrowse`), with typed names kept when they match nothing: a save
+/// names a new file. What is the save browser's own is here: the name it offers on opening (the next free variation of
+/// the song's name, `browser/naming.h`), SAVE and Select's short press saving and long press opening the options
+/// (COLLECT MEDIA, CREATE FOLDER, DELETE), Shift+SAVE's delete, and the save's own course -- the input is refused while
+/// it runs, a taken name asks to overwrite (`OverwriteFile`), a saved song closes the browser.
+///
+/// The work is `bind::SongSave`'s: the scene hands it a folder, a name and two flags, and reads back how the save
+/// ended. `SaveTarget` is the table's index, so the preset, kit-row and pattern saves become rows rather than scenes.
+
+#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include "ui/scenes/browser/core/file_browse.h"
+#include "ui/scenes/browser/naming.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/text_edit.h"
+
+#include "ui/gfx/oled/icon.h"
+#include "ui/views/grid/keyboard.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace deluge::ui::scenes::save {
+
+/// @brief The save browser's scene kind: `FirstApp + 10` (`registry.h`).
+inline constexpr deluge::ui::shell::SceneKind kSaveSceneKind =
+    static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 10);
+
+/// @brief What a save browser saves; `SceneId::arg` selects one.
+enum class SaveTarget : uint16_t {
+	Song = 0, ///< the song (`SaveSongUI`)
+	Count,
+};
+
+/// @brief What one save browser is: its title, its row icon, and how it names a new file.
+struct SaveDescriptor {
+	std::string_view title;           ///< the screen's title, as legacy's constructor spells it
+	const gfx::oled::Icon* file_icon; ///< a file row's icon
+	std::string_view slot_prefix;     ///< the prefix that takes letter variations ("SONG"); empty for numbers only
+	std::string_view default_dir;     ///< where the browser opens with no folder of its own, and is made if missing
+};
+
+/// @return The descriptor of @p target; `Count` or past it answers the song's.
+[[nodiscard]] const SaveDescriptor& descriptor(SaveTarget target) noexcept;
+
+/// @brief The save options' arms, in the menu's order.
+enum class SaveOption : uint8_t {
+	CollectMedia, ///< save, collecting the song's media into its own folder
+	CreateFolder, ///< make a folder of the typed name and go into it
+	Delete,       ///< delete the selected file
+};
+
+class SaveScene final : public deluge::ui::shell::Scene {
+public:
+	/// @brief What the browser is doing.
+	enum class State : uint8_t {
+		Browsing, ///< choosing a folder and a name
+		Saving,   ///< a save runs: every input is refused until it ends
+	};
+
+	/// @brief How long Select or SAVE is held before it is a long press (`LONG_PRESS_DURATION`).
+	static constexpr uint32_t kLongPressMs = 400;
+
+	/// @brief Bind the browser to what it was opened over. Called before the push.
+	void open(const menu::MenuContext& ctx) { ctx_ = ctx; }
+
+	deluge::ui::shell::SceneKind kind() const override { return kSaveSceneKind; }
+	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
+	void render_grid(deluge::ui::widgets::grid::GridFrame& frame) override;
+	deluge::ui::shell::Result after_render() override;
+	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
+	                                 const deluge::ui::shell::UiContext& ctx) override;
+	bool on_enter(const deluge::ui::shell::SceneId& id) override;
+	void on_exit() override;
+	std::optional<uint32_t> next_timer() const override;
+	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
+	bool is_grid_overlay() const override { return true; }
+	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
+	bool occludes_grid() const override { return false; }
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b11, 0}; }
+
+	// --- the menus over it ---------------------------------------------------------------------
+
+	/// @brief OVERWRITE's OK: save again over the taken name, as the save that found it asked.
+	void overwrite_confirmed();
+	/// @brief One of the options' arms. COLLECT MEDIA saves; CREATE FOLDER makes the folder and goes into it; DELETE
+	///        offers the selected file for deletion once the options menu has closed.
+	/// @return Whether the options menu closes now (a save closes it when it ends instead).
+	bool option_chosen(SaveOption option);
+	/// @brief The options available now (`SaveSongOrInstrument::isCurrentOptionAvailable`), in the menu's order.
+	[[nodiscard]] std::size_t options_now(std::span<uint8_t> out) const;
+	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
+	void delete_selected();
+	/// @brief The card removed @p path: it leaves the list, and the neighbour is selected. Ignored while closed.
+	void file_deleted(std::string_view path);
+	/// @return Whether the browser is up.
+	[[nodiscard]] bool is_open() const { return ctx_.ports.song_save != nullptr; }
+
+	// --- for specs ----------------------------------------------------------------------------
+
+	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
+	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	[[nodiscard]] int32_t cursor() const { return browse_.edit().cursor; }
+	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
+	[[nodiscard]] State state() const { return state_; }
+	/// @brief Install a dispatcher other than the inline one on the browser's listing.
+	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
+
+private:
+	/// @brief The name survey a listing feeds: the family of the name the browser opened on.
+	class Survey final : public bind::NameObserver {
+	public:
+		void reset(std::string_view current, std::string_view slot_prefix);
+		void restart() override;
+		void observe(std::string_view file_name) override;
+		[[nodiscard]] const browser::NameFamily& family() const { return *family_; }
+		/// @return Whether the read passed the name itself, with any extension.
+		[[nodiscard]] bool saw_current() const { return saw_current_; }
+
+	private:
+		std::optional<browser::NameFamily> family_;
+		std::string current_;
+		bool saw_current_ = false;
+	};
+
+	[[nodiscard]] const SaveDescriptor& d() const { return descriptor(target_); }
+	/// @brief Answer the browse core: close on a failed listing; on the opening listing, offer the next free name.
+	deluge::ui::shell::Result answer(const browser::Browsed& b);
+	/// @brief The name the browser offers on opening (`Browser::applyListingSelection` with
+	///        `mayDefaultToBrandNewNameOnEntry`): the song's own name is taken, so its next free variation, with no
+	///        entry selected; the found file stays selected when no variation is free.
+	void offer_new_name();
+	/// @brief Select's or SAVE's short press (`SaveUI::enterKeyPress`): into a folder, or save under the name.
+	deluge::ui::shell::Result enter_key_press();
+	/// @brief Start a save under the name, unless one is refused.
+	void start_save(bool may_overwrite, bool collect_media);
+	/// @brief The long press (`SaveUI::timerCallback`): the options, when any is available.
+	deluge::ui::shell::Result long_press();
+	/// @brief Push the context menu @p id over the browser.
+	deluge::ui::shell::Result push_menu(uint16_t id);
+	/// @brief Close the browser, and a menu over it.
+	static deluge::ui::shell::Result close();
+	[[nodiscard]] deluge::ui::views::grid::KeyboardPads present_keys() const;
+
+	menu::MenuContext ctx_{};
+	SaveTarget target_ = SaveTarget::Song;
+	/// The listing, the selection, the folders and the typed name: a member, as `core/file_browse.h` requires.
+	browser::FileBrowse browse_;
+	Survey survey_;
+	State state_ = State::Browsing;
+	bool opening_ = false;         ///< the opening listing has not landed yet
+	bool collect_media_ = false;   ///< the running save collects media: OVERWRITE's OK asks the same
+	bool delete_menu_due_ = false; ///< DELETE was chosen in the options: open its menu next tick
+	bool shift_ = false;
+
+	/// The press of Select or SAVE that a release enters, and when it becomes a long press.
+	std::optional<deluge::ui::shell::ButtonId> holding_;
+	std::optional<uint32_t> hold_deadline_ms_;
+
+	deluge::ui::widgets::grid::KeyboardLayoutKind layout_ = deluge::ui::widgets::grid::KeyboardLayoutKind{};
+	deluge::ui::widgets::grid::TextKeyboardState kb_{};
+	deluge::ui::widgets::core::Response resp_{};
+	bool grid_pass_ = false;
+	std::optional<uint32_t> backspace_due_ms_;
+	deluge::ui::widgets::core::Blink cursor_blink_{};
+	deluge::ui::widgets::core::ScrollText row_scroll_{};
+	uint32_t last_render_ms_ = 0;
+	bool back_blink_restart_ = true;
+};
+
+/// @return The one save browser.
+[[nodiscard]] SaveScene& save_scene();
+
+} // namespace deluge::ui::scenes::save
