@@ -30,4 +30,14 @@ corpora=("$corpus")
 if [[ -n "${DELUGE_LEGACY_CORPUS:-}" && -d "$DELUGE_LEGACY_CORPUS" && "$DELUGE_LEGACY_CORPUS" != "$corpus" ]]; then
     corpora+=("$DELUGE_LEGACY_CORPUS")
 fi
-exec "$tree/unit/project/clean/Debug/clean_roundtrip" "${corpora[@]}"
+# The presets beside each song corpus: its SYNTHS and KITS folders.
+roots=()
+for songs in "${corpora[@]}"; do
+    roots+=("$songs")
+    for folder in SYNTHS KITS; do
+        if [[ -d "$(dirname "$songs")/$folder" ]]; then
+            roots+=("$(dirname "$songs")/$folder")
+        fi
+    done
+done
+exec "$tree/unit/project/clean/Debug/clean_roundtrip" "${roots[@]}"
