@@ -162,14 +162,15 @@ struct ChunkSlot {
     // `queue_priority` (lower = more urgent). Clearing the slot on eviction also de-queues it.
     queued: bool,
     queue_priority: u32,
-    /// One of `leases` belongs to the load queue, taken by `loader_enqueue_owned` and released by
-    /// `loader_release_owned`.
+    /// One of `leases` belongs to the load queue, taken by `loader_enqueue_owned`, or by
+    /// `loader_next` as it pops the chunk, and released by `loader_release_owned`.
     ///
     /// `loader_next` serves only leased chunks, since filling an evictable one could write into a
     /// recycled slot; an enqueuer that drops its own lease would otherwise lose the entry. The flag
     /// keeps the release idempotent and lets `external_lease_count_by_slot` exclude the queue's
-    /// lease. Callers that hold their own lease across the load use plain `loader_enqueue` and
-    /// leave it false.
+    /// lease. Callers that hold their own lease until the pop use plain `loader_enqueue`, which
+    /// leaves it false while the chunk waits: an entry nobody wants any more is then skipped
+    /// instead of loaded. From the pop to the end of the load the queue's lease is always held.
     queue_leased: bool,
     /// Reconstruction cost for the eviction rank: an adopted chunk's own, otherwise a copy of its
     /// asset's `source.cost`, refreshed by [`Manager::heap_sync`] so the heap compares slots
@@ -1069,7 +1070,9 @@ impl Manager {
     ///
     /// Unleased queued chunks are skipped and stay resident for normal eviction. The lease is a
     /// correctness guard: an unleased chunk is evictable, so filling it could write into a recycled
-    /// slot. A popped chunk may hold a queue-owned lease, which the caller must release with
+    /// slot. The requester's lease only covers the pop, though: it can be dropped while the caller
+    /// is still reading into the chunk. So a popped chunk always holds the queue-owned lease, taken
+    /// here if `loader_enqueue_owned` did not take it, and the caller must release it with
     /// `loader_release_owned` on every terminal path. Visits only queued slots.
     pub(crate) fn loader_next(&self) -> *mut u8 {
         // The pick is re-validated under the mask below.
@@ -1111,6 +1114,11 @@ impl Manager {
             s.queued_at = now;
         }
         s.queued = false;
+        if !s.queue_leased {
+            s.leases += 1;
+            s.queue_leased = true;
+        }
+        // No `heap_sync`: the chunk was leased before the pop, so it is not in the eviction heap.
         self.chunks[i].set(s);
         drop(_m); // keep the window short; `stat` masks on its own
         if let Some(waited) = waited_for_stats {
