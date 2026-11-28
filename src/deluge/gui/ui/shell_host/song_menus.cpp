@@ -27,6 +27,10 @@ deluge::ui::scenes::context_menu::DescriptorId descriptor_of(SongMenu menu) {
 		return DescriptorId::CancelStemExport;
 	case SongMenu::DoneStemExport:
 		return DescriptorId::DoneStemExport;
+	case SongMenu::MidiLearnMode:
+		return DescriptorId::MidiLearnMode;
+	case SongMenu::SongMacros:
+		return DescriptorId::SongMacros;
 	}
 	return DescriptorId::ClearSong;
 }

@@ -51,7 +51,9 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::DeleteFile) == 8);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::ClearSong) == 9);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::CancelStemExport) == 10);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::DoneStemExport) == 11);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 12,
+static_assert(static_cast<uint16_t>(cm::DescriptorId::MidiLearnMode) == 12);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::SongMacros) == 13);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 14,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace

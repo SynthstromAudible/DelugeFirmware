@@ -44,11 +44,11 @@ namespace deluge::ui::scenes::context_menu {
 /// `audio_clip::AudioSourceSelector` (`nodes::audio_source_selector`), and the sample browser's two long-press menus
 /// (`origin/main:src/deluge/gui/context_menu/sample_browser/kit.cpp`,
 /// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
-/// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the
-/// views and the root scenes, the stem export's two. The others are still opened from the legacy views and browsers in
-/// `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`, `overwriteFile` / `saveSongOrInstrument` /
-/// `deleteFile` / `loadInstrumentPreset` from `gui/ui/save/` and `gui/ui/browser/` -- and `midiLearnMode` and
-/// `configureSongMacros` go through the action seam (`ui/scenes/menu/action.h`) to the legacy objects.
+/// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
+/// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
+/// from the legacy views and browsers in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`,
+/// `overwriteFile` / `saveSongOrInstrument` / `deleteFile` / `loadInstrumentPreset` from `gui/ui/save/` and
+/// `gui/ui/browser/`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -80,6 +80,13 @@ enum class DescriptorId : uint16_t {
 	/// `context_menu::doneStemExport` (`origin/main:src/deluge/gui/context_menu/stem_export/done_stem_export.cpp`),
 	/// opened when the export ends: "DONE EXPORT STEMS", {OK}.
 	DoneStemExport,
+	/// `context_menu::midiLearnMode` (`origin/main:src/deluge/gui/context_menu/midi_learn_mode.cpp`), opened by the
+	/// song menu's MIDI LEARN over the song view, whose MIDI learn mode it holds: "MIDI LEARN", {EXIT}.
+	MidiLearnMode,
+	/// `context_menu::configureSongMacros` (`origin/main:src/deluge/gui/context_menu/configure_song_macros.cpp`),
+	/// opened by the song menu's SONG MACROS over the song view, whose macro configuration it holds: "SONG MACROS",
+	/// {EXIT}.
+	SongMacros,
 	Count,
 };
 
@@ -110,7 +117,9 @@ using InitialFn = uint8_t (*)(const menu::MenuContext&);
 using OnMoveFn = void (*)(const menu::MenuContext&, Selection&);
 using FooterFn = std::optional<std::string_view> (*)(const menu::MenuContext&, std::span<char> scratch);
 using OptionsNowFn = std::size_t (*)(const menu::MenuContext&, std::span<uint8_t> out);
-using PadFn = deluge::ui::shell::Result (*)(const deluge::ui::shell::UiEvent&, const deluge::ui::shell::UiContext&);
+using PadFn = deluge::ui::shell::Result (*)(const menu::MenuContext&, const deluge::ui::shell::UiEvent&,
+                                            const deluge::ui::shell::UiContext&);
+using BackFn = void (*)(const menu::MenuContext&);
 using BusyFn = bool (*)(const menu::MenuContext&);
 /// @}
 
@@ -190,6 +199,14 @@ struct Descriptor {
 	/// @brief The LEDs the menu sets while it is up, beyond the BACK blink (`focusRegained`): `ContextMenuForSaving`'s
 	///        SAVE blink and LOAD off, for one.
 	std::span<const LedSetting> leds{};
+
+	/// @brief What BACK does before the menu closes, or null for nothing.
+	BackFn on_back = nullptr;
+
+	/// @brief The menu holds a mode of the song view: the song view takes the main grid, the first sidebar column and
+	///        both scroll encoders (`Scene::passes_scroll_to_root`, `GridPadClaim::AuditionOnly`), and the audition
+	///        column is the menu's.
+	bool session_beneath = false;
 
 	/// @brief `getGreyoutColsAndRows`: the base class's every column and no rows unless a descriptor says otherwise.
 	deluge::ui::widgets::grid::GreyoutMask greyout{.cols = 0xFFFFFFFFu, .rows = 0};
@@ -312,13 +329,20 @@ public:
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return descriptor(id_).greyout; }
 	/// @brief True for a descriptor with a `pad` hook: the sample browser's menus hand a pad press to the browser's
 	///        keyboard beneath (`Kit::padAction`/`Synth::padAction` -> `SampleBrowser`), which reads it as it draws.
-	bool passes_pads_beneath() const override { return descriptor(id_).pad != nullptr; }
+	bool passes_pads_beneath() const override {
+		return descriptor(id_).pad != nullptr && !descriptor(id_).session_beneath;
+	}
 	/// @brief `Kit::padAction` / `Synth::padAction` hand pads to the browser beneath, whose audition column is the clip
 	///        view's; every other menu takes every pad.
 	deluge::ui::shell::GridPadClaim grid_pad_claim() const override {
+		if (descriptor(id_).session_beneath) {
+			return deluge::ui::shell::GridPadClaim::AuditionOnly;
+		}
 		return descriptor(id_).pad != nullptr ? deluge::ui::shell::GridPadClaim::AllButAudition
 		                                      : deluge::ui::shell::GridPadClaim::All;
 	}
+	/// @brief True for a menu that holds a song view mode: the song view scrolls under it.
+	bool passes_scroll_to_root() const noexcept override { return descriptor(id_).session_beneath; }
 	/// @brief `ContextMenu::focusRegained`: the BACK blink restarts when the menu is the input top again.
 	void on_resume() override { blink_restart_ = true; }
 

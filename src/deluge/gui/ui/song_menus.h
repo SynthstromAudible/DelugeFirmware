@@ -13,6 +13,8 @@ enum class SongMenu : uint8_t {
 	ClearSong,        ///< "CLEAR SONG?": OK replaces the song with a new one.
 	CancelStemExport, ///< "STOP EXPORT STEMS?": OK stops the export.
 	DoneStemExport,   ///< "DONE EXPORT STEMS": the export has ended.
+	MidiLearnMode,    ///< "MIDI LEARN": holds the song view's MIDI learn mode; EXIT ends it.
+	SongMacros,       ///< "SONG MACROS": holds the song view's macro configuration; EXIT ends it.
 };
 
 /// @brief Open @p menu with the app's ports: over the open guest, in place of a context menu already up there, or in a

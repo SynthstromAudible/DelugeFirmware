@@ -72,6 +72,9 @@ namespace {
 /// "are you sure" confirmation is one option you either press select on or back out of.
 constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
 
+/// The session modes' one option, EXIT (`MidiLearnMode::getOptions`, `ConfigureSongMacros::getOptions`).
+constexpr std::array kExitOptions{String::STRING_FOR_CONFIGURE_SONG_MACROS_EXIT};
+
 /// @brief Run one of the device's resets through the context's device actions; the menu closes either way.
 /// @param ctx The menu's context, whose device actions run the reset; none runs with no port.
 /// @param reset The reset, a `DeviceActions` member.
@@ -359,7 +362,7 @@ size_t sample_browser_synth_options_now(const menu::MenuContext& ctx, std::span<
 
 /// `Kit::padAction` and `Synth::padAction` return `SampleBrowser::padAction`. The mute column is the browser's exit,
 /// whose close takes this menu with it; every other pad does nothing here.
-Result sample_browser_pad(const UiEvent& event, const UiContext& ctx) {
+Result sample_browser_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event, const UiContext& ctx) {
 	if (event.x == deluge::ui::gfx::grid::kDelugeGrid.main_cols) {
 		return browser::browser_scene().handle(event, ctx);
 	}
@@ -401,6 +404,57 @@ AfterAccept accept_cancel_stem_export(const menu::MenuContext& ctx, uint8_t /*op
 /// A menu whose OK only closes it (`DoneStemExport::acceptCurrentOption`).
 AfterAccept accept_close(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
 	return AfterAccept::Close;
+}
+
+/// `MidiLearnMode::acceptCurrentOption` and its BACK: the song view leaves MIDI learn mode.
+void exit_midi_learn(const menu::MenuContext& ctx) {
+	if (ctx.ports.song_actions != nullptr) {
+		ctx.ports.song_actions->exit_midi_learn();
+	}
+}
+
+AfterAccept accept_midi_learn(const menu::MenuContext& ctx, uint8_t /*option*/) {
+	exit_midi_learn(ctx);
+	return AfterAccept::Close;
+}
+
+/// `ConfigureSongMacros::acceptCurrentOption` and its BACK: the song view leaves the macro configuration.
+void exit_macros(const menu::MenuContext& ctx) {
+	if (ctx.ports.song_actions != nullptr) {
+		ctx.ports.song_actions->exit_macros_config();
+	}
+}
+
+AfterAccept accept_macros(const menu::MenuContext& ctx, uint8_t /*option*/) {
+	exit_macros(ctx);
+	return AfterAccept::Close;
+}
+
+/// The two session modes' `padAction`: a press in the audition column leaves the mode and closes the menu; every other
+/// pad is the song view's (`GridPadClaim::AuditionOnly`), so only the audition column's arrive here.
+template <void (*Exit)(const menu::MenuContext&)>
+Result session_mode_pad(const menu::MenuContext& ctx, const UiEvent& event, const UiContext& /*ui_ctx*/) {
+	Result r;
+	r.handled = true;
+	if (event.on && event.x == deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1) {
+		Exit(ctx);
+		(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	}
+	return r;
+}
+
+/// `ConfigureSongMacros::renderOLED`'s tail: the selected macro's kind under the option, or nothing.
+std::optional<std::string_view> footer_macro_kind(const menu::MenuContext& ctx, std::span<char> scratch) {
+	if (ctx.ports.song_actions == nullptr) {
+		return std::nullopt;
+	}
+	const std::optional<std::string_view> kind = ctx.ports.song_actions->selected_macro_kind();
+	if (!kind.has_value()) {
+		return std::nullopt;
+	}
+	const std::size_t n = std::min(kind->size(), scratch.size());
+	std::copy_n(kind->data(), n, scratch.data());
+	return std::string_view{scratch.data(), n};
 }
 
 /// @brief An LED as the LED frame names it: its button.
@@ -470,6 +524,21 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kConfirmOptions,
      .accept = accept_cancel_stem_export},
     {.title = String::STRING_FOR_DONE_EXPORT_STEMS, .options = kConfirmOptions, .accept = accept_close},
+    {.title = String::STRING_FOR_MIDI_LEARN,
+     .options = kExitOptions,
+     .accept = accept_midi_learn,
+     .pad = session_mode_pad<exit_midi_learn>,
+     .on_back = exit_midi_learn,
+     .session_beneath = true,
+     .greyout = {.cols = 0x01, .rows = 0}},
+    {.title = String::STRING_FOR_CONFIGURE_SONG_MACROS_SHORT,
+     .options = kExitOptions,
+     .accept = accept_macros,
+     .footer = footer_macro_kind,
+     .pad = session_mode_pad<exit_macros>,
+     .on_back = exit_macros,
+     .session_beneath = true,
+     .greyout = {.cols = 0x01, .rows = 0}},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});
@@ -634,6 +703,9 @@ bool ContextMenuScene::owns(const UiEvent& event) const {
 Result ContextMenuScene::after_render() {
 	const deluge::ui::views::oled::ContextMenuInput in = std::exchange(input_, {});
 	if (in.back) {
+		if (const BackFn on_back = descriptor(id_).on_back; on_back != nullptr) {
+			on_back(ctx_);
+		}
 		return close();
 	}
 	if (in.accept) {
@@ -670,7 +742,7 @@ Result ContextMenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 
 	case UiEvent::Kind::Pad:
 		if (desc.pad != nullptr) {
-			return desc.pad(event, ctx);
+			return desc.pad(ctx_, event, ctx);
 		}
 		// `ContextMenu::padAction`: a press closes, and every pad event is `DEALT_WITH` -- so a
 		// release is swallowed rather than falling through to the view underneath.

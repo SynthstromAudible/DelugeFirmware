@@ -244,6 +244,8 @@ public:
 	// Midi learn mode
 	void enterMidiLearnMode();
 	void exitMidiLearnMode();
+	/// @return Whether MIDI learn mode is on from the song menu's MIDI LEARN window, rather than from LEARN held.
+	[[nodiscard]] bool learningFromMenu() const { return learningFromMenu_; }
 
 	// display tempo
 	void displayPotentialTempoChange(UI* ui);
@@ -348,6 +350,8 @@ private:
 	bool viewingRecordArmingActive = false;
 	// Members for grid layout
 private:
+	/// MIDI learn mode is on from the song menu's window: `enterMidiLearnMode` until `exitMidiLearnMode`.
+	bool learningFromMenu_ = false;
 	bool gridRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                       uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 	void gridRenderActionModes(int32_t y, RGB image[][kDisplayWidth + kSideBarWidth],

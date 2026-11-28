@@ -76,43 +76,12 @@ namespace deluge::gui::ui {
 /// `SetClipLengthToSampleLength`, `OpenSongMidiLearn` and `OpenSongMacros`. The `switch` has an arm
 /// for every `MenuAction` and no `default:` -- see below.
 ///
-/// @par The two context menus open even when `setupAndCheckAvailability()` says no
+/// @par The song menu's two mode windows
 ///
-/// `song::MidiLearn::selectButtonPress` and `song::ConfigureMacros::selectButtonPress`
-/// (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`,
-/// `origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) are each two statements: a
-/// `setupAndCheckAvailability()` **whose `bool` they throw away** and an `openUI(...)` that runs unconditionally. This
-/// dispatcher does the same, and the `(void)` casts at those two arms are the only difference in spelling.
-///
-/// **Only one of the two can actually answer false, which is narrower than "it returns a bool
-/// legacy discards" suggests.** `ConfigureSongMacros::setupAndCheckAvailability`
-/// (`gui/context_menu/configure_song_macros.cpp`) enters the mode and then `return true;`
-/// -- there is no false. `MidiLearnMode::setupAndCheckAvailability`
-/// (`gui/context_menu/midi_learn_mode.cpp`) returns `currentUIMode == UI_MODE_MIDI_LEARN`
-/// *after* calling `sessionView.enterMidiLearnMode()`, and that call reaches
-/// `View::startMIDILearn`, which assigns the mode **only
-/// under** `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`. So the
-/// false answer means exactly one thing: some other UI mode was latched when the press landed, and
-/// MIDI learn did not arm.
-///
-/// **Discarding it is not special to these two sites**, which is worth saying because the opposite
-/// was assumed. Some callers discard the result and some bind it to a `bool available` and branch
-/// (`gui/context_menu/save_song_or_instrument.cpp` branches;
-/// `origin/main:src/deluge/gui/menu_item/reset_settings/reset.h` and `gui/views/session_view.cpp` discard).
-/// It is a split convention, and these two sites are on the discarding side of it. Reproduced, not
-/// improved.
-///
-/// @warning **What opening an unavailable MIDI-learn menu does, reported rather than fixed.** The
-///          context menu appears and reads "MIDI learn", but `currentUIMode` still holds the other
-///          mode, and `UI`'s base MIDI-learn answers act only when `currentUIMode ==
-///          UI_MODE_MIDI_LEARN` (`UI::noteOnReceivedForMidiLearn` and its siblings) -- so the menu learns nothing.
-///          `SessionView::enterMidiLearnMode` has meanwhile overwritten `previousGridModeActive` and forced
-///          `gridModeActive` to `SessionGridModeLaunch`
-///          (`gui/views/session_view.cpp`) regardless, and `SessionView::exitMidiLearnMode` restores those
-///          while `View::endMIDILearn` leaves the latched mode alone, because it only
-///          clears `currentUIMode` when it *is* `UI_MODE_MIDI_LEARN` (`gui/views/view.cpp`).
-///          So it is a cosmetic-but-real defect -- a menu that cannot do its job -- and it is
-///          main's, unchanged here.
+/// MIDI LEARN and SONG MACROS enter the song view's mode through `SongActions` and open their window
+/// (`gui::ui::openSongMenu`). MIDI learn can refuse -- `View::startMIDILearn` arms only from no UI mode or from MIDI
+/// learn itself -- and then no window opens: a window holding a mode that is not on would offer to end nothing. Main
+/// opens it whatever the mode did.
 ///
 /// @par The `switch` has no `default:`, deliberately
 ///

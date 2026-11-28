@@ -667,6 +667,8 @@ bool ShellHostUI::claimsGridPad(int32_t x, int32_t y, int32_t velocity) {
 		return x != kDisplayWidth + 1 || !rootTakesAuditionPad();
 	case deluge::ui::shell::GridPadClaim::AllButClipAudition:
 		return x != kDisplayWidth + 1;
+	case deluge::ui::shell::GridPadClaim::AuditionOnly:
+		return x == kDisplayWidth + 1;
 	case deluge::ui::shell::GridPadClaim::ShortcutsOnly:
 		// `SoundEditor::potentialShortcutPadAction`'s gate (`shortcutPadGate`): SHIFT, or an audition held over the
 		// instrument clip view. A pad the root view keeps (`rootKeepsShortcutPad`: the automation view's interpolation
@@ -738,8 +740,13 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			// the guest (`timerCallback`).
 			shell().note_activity(nowMs()); // as `dispatchInputEvent` (`deluge/deluge.cpp`) notes it: every pad is
 			                                // activity, forwarded or not
-			if (shell().stack().input_top().grid_pad_claim() == deluge::ui::shell::GridPadClaim::AllButClipAudition) {
+			const deluge::ui::shell::GridPadClaim claim = shell().stack().input_top().grid_pad_claim();
+			if (claim == deluge::ui::shell::GridPadClaim::AllButClipAudition) {
 				forwardClipAuditionPad(x, y, velocity);
+			}
+			else if (claim == deluge::ui::shell::GridPadClaim::AuditionOnly) {
+				// The view beneath takes the pad as it is: the song view, under its MIDI-learn or song-macro window.
+				(void)getRootUI()->padAction(x, y, velocity);
 			}
 			else {
 				(void)forwardGridPad(x, y, velocity);
@@ -950,6 +957,19 @@ void ShellHostUI::modButtonAction(uint8_t whichButton, bool on) {
 	armTickSoon();
 }
 
+std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int32_t offset) {
+	// The input top passes the scroll to the root view (`Scene::passes_scroll_to_root`), and the guest's root view is
+	// the legacy one under every scene it stacks.
+	if (!shell().stack().has_input_scene() || !shell().stack().input_top().passes_scroll_to_root()) {
+		return std::nullopt;
+	}
+	RootUI* const root = getRootUI();
+	if (root == nullptr) {
+		return std::nullopt;
+	}
+	return horizontal ? root->horizontalEncoderAction(offset) : root->verticalEncoderAction(offset);
+}
+
 ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
 	// `SoundEditor::horizontalEncoderAction`'s note arms, which come before
 	// anything else it does. The forwarded handler's own result is returned.
@@ -965,6 +985,10 @@ ActionResult ShellHostUI::horizontalEncoderAction(int32_t offset) {
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
+		return *result;
+	}
+	if (const std::optional<ActionResult> result = forwardRootScroll(true, offset)) {
+		shell().note_activity(nowMs());
 		return *result;
 	}
 	feedDetents(EncoderRole::Horizontal, offset);
@@ -988,6 +1012,10 @@ ActionResult ShellHostUI::verticalEncoderAction(int32_t offset) {
 		if (getCurrentUI() == this) {
 			armTickSoon();
 		}
+		return *result;
+	}
+	if (const std::optional<ActionResult> result = forwardRootScroll(false, offset)) {
+		shell().note_activity(nowMs());
 		return *result;
 	}
 	if (const std::optional<ActionResult> result = forwardMarkerVertical(offset)) {

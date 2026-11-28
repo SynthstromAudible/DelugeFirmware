@@ -5,28 +5,18 @@
 /// Legacy's side is frozen (`tests/golden/ui/context_menu_oracle/`): each case opened the legacy menu over the session
 /// view, played its steps, and recorded the OLED page, the popups, and the menu's digest (what it called, whether it is
 /// still up, its LEDs and its greyout; `support/context_menu_answers.h`) after each. The scene's side plays the same
-/// steps and is compared with the frozen frames. While a legacy menu still exists, the freezer records it again and
-/// checks it still matches its files, its outside calls running through recording seams
-/// (`gui/context_menu/song_menu_seams.h`) so that no case drives the session view; it writes the files only when
-/// `CONTEXT_MENU_ORACLE_OUT` names a directory.
+/// steps through a shell and is compared with the frozen frames; its song actions are recorded under the names the
+/// frozen calls use. The pads and the scroll the two session modes hand to the song view are recorded as the guest
+/// hands them (`ShellHostUI`'s `GridPadClaim::AuditionOnly` and `forwardRootScroll`), since a bare shell has no song
+/// view beneath; `context_menu_bridge_spec.cpp` runs the guest's own.
 
 #include "support/context_menu_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
-#include "support/song_fixture.h"
 
-#include "gui/context_menu/configure_song_macros.h"
-#include "gui/context_menu/context_menu.h"
-#include "gui/context_menu/midi_learn_mode.h"
-#include "gui/context_menu/song_menu_seams.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
-#include "hid/button.h"
-#include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -35,7 +25,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "cppspec.hpp"
 
@@ -43,7 +32,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <functional>
 #include <optional>
 #include <string>
@@ -55,15 +43,14 @@
 namespace {
 
 namespace diff = deluge::ui::test::differential;
-namespace seams = deluge::gui::context_menu::seams;
 using deluge::ui::scenes::spec::PopupCapture;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
-/// @brief Which legacy menu a case opens.
+/// @brief Which menu a case opens.
 enum class Menu : uint8_t { ClearSong, CancelStemExport, DoneStemExport, MidiLearnMode, SongMacros };
 
-/// @brief One case: its steps, the menu, and what the recording seams answer.
+/// @brief One case: its steps, the menu, and what the recorded song actions answer.
 struct CaseSpec {
 	diff::Case c;
 	Menu menu;
@@ -76,7 +63,7 @@ struct CaseSpec {
 
 /// The calls since the last frame, space-separated.
 std::string g_calls;
-/// What the seams answer for the case running.
+/// What the recorded song actions answer for the case running.
 bool g_learn_takes = true;
 const char* g_macro_kind = nullptr;
 
@@ -87,197 +74,17 @@ void log_call(std::string_view call) {
 	g_calls += call;
 }
 
-constexpr seams::SongMenuCalls kRecording{
-    .enter_midi_learn =
-        [] {
-	        log_call("enter_midi_learn()");
-	        return g_learn_takes;
-        },
-    .exit_midi_learn = [] { log_call("exit_midi_learn()"); },
-    .enter_macros = [] { log_call("enter_macros()"); },
-    .exit_macros = [] { log_call("exit_macros()"); },
-    .session_pad = [](int32_t x, int32_t y, int32_t v) { log_call(std::format("session_pad({},{},{})", x, y, v)); },
-    .macros_pad = [](int32_t x, int32_t y, int32_t v) { log_call(std::format("macros_pad({},{},{})", x, y, v)); },
-    .session_encoder =
-        [](bool horizontal, int32_t offset) {
-	        log_call(std::format("session_encoder({},{})", horizontal ? "h" : "v", offset));
-        },
-    .macros_scroll = [](int32_t x, int32_t y) { log_call(std::format("macros_scroll({},{})", x, y)); },
-    .macro_kind = [] { return g_macro_kind; },
-};
+// --- the digest's LEDs ---------------------------------------------------------------------------
 
-// --- legacy's side --------------------------------------------------------------------------------
-
-/// @brief The LEDs a song menu sets, in the order the digest lists them.
-struct LedName {
-	IndicatorLED led;
-	std::string_view name;
-};
-constexpr std::array kLeds{
-    LedName{IndicatorLED::BACK, "BACK"},
-    LedName{IndicatorLED::LOAD, "LOAD"},
-    LedName{IndicatorLED::SAVE, "SAVE"},
-    LedName{IndicatorLED::SYNTH, "SYNTH"},
-    LedName{IndicatorLED::KIT, "KIT"},
-    LedName{IndicatorLED::CROSS_SCREEN_EDIT, "CROSS_SCREEN_EDIT"},
-    LedName{IndicatorLED::CLIP_VIEW, "CLIP_VIEW"},
-    LedName{IndicatorLED::SESSION_VIEW, "SESSION_VIEW"},
-    LedName{IndicatorLED::SCALE_MODE, "SCALE_MODE"},
-};
-
-/// @return Legacy's LEDs as the digest writes them.
-std::string legacy_leds() {
-	std::string out;
-	for (const LedName& l : kLeds) {
-		const bool blinking = indicator_leds::getLedBlinkerIndex(l.led) != 255;
-		const bool on = indicator_leds::ledStates[static_cast<uint8_t>(l.led)];
-		if (!out.empty()) {
-			out += ' ';
-		}
-		out += std::format("{}={}", l.name, blinking ? "blink" : (on ? "on" : "off"));
-	}
-	return out;
-}
-
-/// @return The legacy menu object @p m.
-deluge::gui::ContextMenu& legacy_menu(Menu m) {
-	if (m == Menu::SongMacros) {
-		return deluge::gui::context_menu::configureSongMacros;
-	}
-	return deluge::gui::context_menu::midiLearnMode;
-}
-
-/// @return Whether legacy's menu @p m still exists to be recorded live; the others are frozen only.
-constexpr bool legacy_exists(Menu m) {
-	return m == Menu::MidiLearnMode || m == Menu::SongMacros;
-}
-
-/// @brief Legacy's `Button` for a step's button.
-deluge::hid::Button legacy_button(ButtonId b) {
-	using namespace deluge::hid::button;
-	switch (b) {
-	case ButtonId::Back:
-		return BACK;
-	case ButtonId::SelectEnc:
-		return SELECT_ENC;
-	default:
-		return BACK;
-	}
-}
-
-/// @brief The legacy menu, opened over the session view as each of its openers opens it.
-class LegacySide final : public diff::Side {
-public:
-	explicit LegacySide(const CaseSpec& spec) : spec_(spec), menu_(legacy_menu(spec.menu)) {}
-	~LegacySide() override {
-		if (isUIOpen(&menu_)) {
-			closeUI(&menu_);
-		}
-		seams::set_song_menu_calls({});
-		nullifyUIs();
-	}
-	LegacySide(const LegacySide&) = delete;
-	LegacySide& operator=(const LegacySide&) = delete;
-
-	void enter() override {
-		g_calls.clear();
-		g_learn_takes = spec_.learn_takes;
-		g_macro_kind = spec_.macro_kind;
-		steps_ = 0;
-		seams::set_song_menu_calls(kRecording);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&sessionView);
-		// Every LED the digest lists starts off, so it records what the menu sets and nothing an earlier case left.
-		for (const LedName& l : kLeds) {
-			indicator_leds::stopLedBlinking(l.led);
-			indicator_leds::setLedState(l.led, false);
-		}
-		// Each opener's own shape: the song menu's two discard the availability answer (`shell_action_dispatch.cpp`),
-		// the others open only when it is true.
-		bool available = false;
-		switch (spec_.menu) {
-		case Menu::MidiLearnMode:
-			(void)deluge::gui::context_menu::midiLearnMode.setupAndCheckAvailability();
-			available = true;
-			break;
-		case Menu::SongMacros:
-			(void)deluge::gui::context_menu::configureSongMacros.setupAndCheckAvailability();
-			available = true;
-			break;
-		default:
-			available = menu_.setupAndCheckAvailability();
-			break;
-		}
-		if (available) {
-			(void)openUI(&menu_);
-		}
-	}
-
-	void feed(const diff::Step& s, uint32_t /*at_ms*/) override {
-		++steps_;
-		if (steps_ >= spec_.kind_steps) {
-			g_macro_kind = nullptr;
-		}
-		if (!isUIOpen(&menu_)) {
-			return;
-		}
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			(void)menu_.buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			(void)menu_.padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == EncoderRole::Select) {
-				menu_.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == EncoderRole::Horizontal) {
-				(void)menu_.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == EncoderRole::Vertical) {
-				(void)menu_.verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame f;
-		const bool open = isUIOpen(&menu_);
-		std::string greyout;
-		if (open) {
-			deluge::hid::display::OLED::main.clear();
-			menu_.renderOLED(deluge::hid::display::OLED::main);
-			const auto& canvas = deluge::hid::display::OLED::main;
-			f.oled = page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
-			uint32_t cols = 0;
-			uint32_t rows = 0;
-			if (menu_.getGreyoutColsAndRows(&cols, &rows)) {
-				greyout = std::format("cols=0x{:08x} rows=0x{:02x}", cols, rows);
-			}
-		}
-		// The LEDs while the menu is up: once it closes, the view beneath it sets its own.
-		f.model = deluge::ui::scenes::spec::menu_digest(g_calls, open, open ? legacy_leds() : std::string{}, greyout);
-		g_calls.clear();
-		f.popups = diff::popups_text(popups_.events());
-		popups_.clear();
-		return f;
-	}
-
-private:
-	const CaseSpec& spec_;
-	deluge::gui::ContextMenu& menu_;
-	PopupCapture popups_;
-	size_t steps_ = 0;
-};
+/// @brief The LEDs a song menu sets, by the names the digest gives them, in the order it lists them.
+constexpr std::array<std::string_view, 9> kLeds{
+    "BACK", "LOAD", "SAVE", "SYNTH", "KIT", "CROSS_SCREEN_EDIT", "CLIP_VIEW", "SESSION_VIEW", "SCALE_MODE"};
 
 // --- the scene's side -----------------------------------------------------------------------------
 
 namespace cm = deluge::ui::scenes::context_menu;
 
-/// @brief The song actions the scene's descriptors call, logged under the names legacy's seams use.
+/// @brief The song actions the scene's descriptors call, logged under the names the frozen calls use.
 class RecordingSongActions final : public deluge::ui::scenes::bind::SongActions {
 public:
 	void clear_song() override { log_call("clear_song()"); }
@@ -307,8 +114,9 @@ cm::DescriptorId descriptor_for(Menu m) {
 	case Menu::DoneStemExport:
 		return cm::DescriptorId::DoneStemExport;
 	case Menu::MidiLearnMode:
+		return cm::DescriptorId::MidiLearnMode;
 	case Menu::SongMacros:
-		break;
+		return cm::DescriptorId::SongMacros;
 	}
 	return cm::DescriptorId::Count;
 }
@@ -318,10 +126,10 @@ constexpr std::array kSceneLeds{
     ButtonId::Back,        ButtonId::Load, ButtonId::Save,    ButtonId::Synth, ButtonId::Kit,
     ButtonId::CrossScreen, ButtonId::Clip, ButtonId::Session, ButtonId::Scale,
 };
-static_assert(kSceneLeds.size() == kLeds.size(), "the two LED lists name the same LEDs, in the same order");
+static_assert(kSceneLeds.size() == kLeds.size(), "each digest LED has its button");
 
 /// @return The scene's LEDs as the digest writes them: a blink of either kind is `blink`, an LED it does not set is
-///         off (legacy's side starts every listed LED off).
+///         off (legacy's side started every listed LED off).
 std::string scene_leds() {
 	deluge::ui::widgets::core::LedFrame frame;
 	cm::context_menu_scene().leds(frame);
@@ -338,7 +146,7 @@ std::string scene_leds() {
 		if (!out.empty()) {
 			out += ' ';
 		}
-		out += std::format("{}={}", kLeds[i].name, state);
+		out += std::format("{}={}", kLeds[i], state);
 	}
 	return out;
 }
@@ -362,6 +170,13 @@ public:
 		steps_ = 0;
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.song_actions = &actions_;
+		// The song menu's openers enter the mode first, and open the MIDI LEARN window only when it took.
+		if (spec_.menu == Menu::MidiLearnMode && !actions_.enter_midi_learn().has_value()) {
+			return;
+		}
+		if (spec_.menu == Menu::SongMacros) {
+			actions_.enter_macros_config();
+		}
 		cm::context_menu_scene().open(ctx);
 		shell_.init(
 		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(descriptor_for(spec_.menu))});
@@ -381,10 +196,16 @@ public:
 			break;
 		}
 		case diff::Step::Kind::Pad:
+			if (handed_to_song_view(s)) {
+				break;
+			}
 			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
 			                      at_ms);
 			break;
 		case diff::Step::Kind::Encoder: {
+			if (handed_to_song_view(s)) {
+				break;
+			}
 			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
 			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
 			                      at_ms);
@@ -411,6 +232,32 @@ public:
 	}
 
 private:
+	/// @brief A pad or a scroll the guest gives the song view under a session mode, recorded as the song view's call
+	///        legacy's menu made; nothing for the rest.
+	/// @return Whether the step was the song view's.
+	bool handed_to_song_view(const diff::Step& s) {
+		const bool open = shell_.stack().depth() > 0 && shell_.stack().input_top().kind() == cm::kContextMenuSceneKind;
+		if (!open || !cm::descriptor(cm::context_menu_scene().descriptor_id()).session_beneath) {
+			return false;
+		}
+		const bool macros = spec_.menu == Menu::SongMacros;
+		if (s.kind == diff::Step::Kind::Pad && s.x != deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1) {
+			log_call(std::format("{}({},{},{})", macros ? "macros_pad" : "session_pad", s.x, s.y, s.down ? 64 : 0));
+			return true;
+		}
+		if (s.kind == diff::Step::Kind::Encoder && s.encoder != EncoderRole::Select) {
+			const bool horizontal = s.encoder == EncoderRole::Horizontal;
+			if (macros) {
+				log_call(std::format("macros_scroll({},{})", horizontal ? s.detents : 0, horizontal ? 0 : s.detents));
+			}
+			else {
+				log_call(std::format("session_encoder({},{})", horizontal ? "h" : "v", s.detents));
+			}
+			return true;
+		}
+		return false;
+	}
+
 	const CaseSpec& spec_;
 	RecordingSongActions actions_;
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
@@ -555,20 +402,13 @@ const std::vector<CaseSpec>& cases() {
 		CaseSpec& footer = add("macros_footer", Menu::SongMacros, s);
 		footer.macro_kind = "FILL";
 		footer.kind_steps = 1;
+		// D215: the kind is drawn as option_window's footer, an L arrow and the text at x 35; main's is the text alone
+		// at x 22.
+		footer.c.mask.oled_d_row = 215;
 		return v;
 	}();
 	return all;
 }
-
-/// @brief The song every case runs over, current for the case and put back after.
-struct SongScope {
-	deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
-	Song* const saved = currentSong;
-	SongScope() { deluge::ui::scenes::spec::make_current(song.song); }
-	~SongScope() { deluge::ui::scenes::spec::make_current(saved); }
-	SongScope(const SongScope&) = delete;
-	SongScope& operator=(const SongScope&) = delete;
-};
 
 void select_language() {
 	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
@@ -578,44 +418,11 @@ void select_language() {
 
 // clang-format off
 describe context_menu_differential_body("song context menus against legacy's", $ {
-	it("records legacy's frames for every case: written when CONTEXT_MENU_ORACLE_OUT names a directory, else matching the files", _ {
-		select_language();
-		const char* const out_dir = std::getenv("CONTEXT_MENU_ORACLE_OUT");
-		for (const CaseSpec& spec : cases()) {
-			if (!legacy_exists(spec.menu)) {
-				continue;
-			}
-			SongScope song;
-			std::vector<diff::Frame> frames;
-			{
-				LegacySide legacy{spec};
-				frames = diff::record(spec.c, legacy);
-			}
-			const std::string text = diff::frozen_encode(frames);
-			const std::optional<std::vector<diff::Frame>> back = diff::frozen_decode(text);
-			expect(back.has_value()).to_be_true(spec.c.name + " decodes");
-			if (back.has_value()) {
-				expect(diff::frozen_encode(*back)).to_equal(text, spec.c.name + " decodes to what it recorded");
-			}
-			if (out_dir != nullptr && *out_dir != '\0') {
-				std::ofstream file{std::filesystem::path{out_dir} / diff::frozen_file_name(spec.c.name),
-				                   std::ios::binary};
-				file << text;
-			}
-			else {
-				// While legacy's menus exist, what they draw and do stays what was frozen.
-				const std::optional<std::string> frozen = diff::read_file(
-				    deluge::ui::scenes::spec::context_menu_oracle_dir() / diff::frozen_file_name(spec.c.name));
-				expect(frozen.value_or(std::string{"<no file>"})).to_equal(text, spec.c.name + " matches its frozen file");
-			}
-		}
-	});
-
 	it("draws and does what legacy's menus did, for every menu the scene has", _ {
 		select_language();
 		for (const CaseSpec& spec : cases()) {
-			if (descriptor_for(spec.menu) == cm::DescriptorId::Count) {
-				continue;
+			if (spec.c.name == "midi_learn_refused") {
+				continue; // D214: the window does not open; its own example below
 			}
 			const std::optional<std::string> text = diff::read_file(
 			    deluge::ui::scenes::spec::context_menu_oracle_dir() / diff::frozen_file_name(spec.c.name));
@@ -631,6 +438,20 @@ describe context_menu_differential_body("song context menus against legacy's", $
 			BelowBezel scene_panel{scene};
 			const std::optional<diff::Divergence> d = diff::run(spec.c, legacy_panel, scene_panel);
 			expect(diff::report(spec.c, d)).to_equal(std::string{});
+		}
+	});
+
+	it("opens no MIDI LEARN window when the mode does not take, where legacy opened one (D214)", _ {
+		select_language();
+		for (const CaseSpec& spec : cases()) {
+			if (spec.c.name != "midi_learn_refused") {
+				continue;
+			}
+			SceneSide scene{spec};
+			const std::vector<diff::Frame> frames = diff::record(spec.c, scene);
+			expect(frames.front().model)
+			    .to_equal(deluge::ui::scenes::spec::menu_digest("enter_midi_learn()", false, "", ""));
+			expect(frames.front().oled.empty()).to_be_true();
 		}
 	});
 
