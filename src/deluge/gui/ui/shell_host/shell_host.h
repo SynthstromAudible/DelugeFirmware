@@ -72,6 +72,13 @@ namespace deluge::gui::shell_host {
 /// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
 [[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
 
+/// @brief The host's SongLoad: the song browser's loads, through `songLoader`.
+[[nodiscard]] deluge::ui::scenes::bind::SongLoad& song_load();
+/// @brief The host's SongSave: the save browser's saves, through `songSaver`.
+[[nodiscard]] deluge::ui::scenes::bind::SongSave& song_save();
+/// @brief The host's SongPreview: a song file's preview pads, read through the prefix channel.
+[[nodiscard]] deluge::ui::scenes::bind::SongPreview& song_preview();
+
 /// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
 ///        queue for `runPendingSongActions`. Must not run inside a shell's tick.
 void clearSong();
