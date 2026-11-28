@@ -61,6 +61,8 @@ public:
 	void writeCurrentValue() override {}
 
 	bool usesAffectEntire() override { return true; }
+	// Applying a template overwrites a lot, so only the SELECT button does it
+	bool columnButtonActsAsSelect() override { return false; }
 
 	MenuItem* selectButtonPress() override {
 		auto chosen = getValue<SoundTemplate>();
