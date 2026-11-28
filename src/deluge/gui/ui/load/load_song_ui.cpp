@@ -878,6 +878,10 @@ void LoadSongUI::runArmSegment() {
 
 	loadToDelete_ = currentSong;
 
+	// Once the swap is armed the render performs it at the launch tick, which can be before this function returns, and
+	// the swap clears preLoadedSong. The song itself lives on as currentSong, so keep hold of it here.
+	Song* const loadedSong = preLoadedSong;
+
 	if (playbackHandler.isEitherClockActive()) {
 
 		// If load button was already released while that loading was happening, arm for song-swap now
@@ -906,7 +910,7 @@ void LoadSongUI::runArmSegment() {
 		// rest of the samples which weren't needed right away. (though we might run out of RAM cos we haven't discarded
 		// all the old samples yet)
 		AudioEngine::logAction("asking for samples");
-		restLoad_.emplace(deluge::storage::AsyncSampleLoad::forSong(*preLoadedSong, &sampleLoadContext_));
+		restLoad_.emplace(deluge::storage::AsyncSampleLoad::forSong(*loadedSong, &sampleLoadContext_));
 		// Park until currentUIMode leaves the two loading modes - the arming, or the swap the arming
 		// launches, is what moves it. The rest pass walks on while we wait, ticked from loadRoutine().
 		loadPhase_ = LoadPhase::AWAIT_ARM;
