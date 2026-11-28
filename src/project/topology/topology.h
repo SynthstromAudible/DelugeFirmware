@@ -1,0 +1,116 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "project/containers.h"
+#include "project/topology/ids.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace deluge::project {
+
+/// @brief What a track plays.
+enum class DeviceKind : uint8_t {
+	SYNTH,
+	KIT,
+	MIDI_OUT,
+	CV_OUT,
+	CLIP_PLAYER, ///< an audio track's clips
+};
+
+/// @brief One placement of a clip in a track's arrangement.
+struct Instance {
+	InstanceId id{};
+	ClipId clip{};
+	int32_t pos{0};
+	int32_t length{0};
+	bool operator==(const Instance&) const = default;
+};
+
+/// @brief A kit's row. Its payload is the drum store's record with the same id.
+struct KitRow {
+	KitRowId id{};
+	bool operator==(const KitRow&) const = default;
+};
+
+/// @brief A kit device's rows, in order.
+struct Kit {
+	model_vector<KitRow> rows;
+	bool operator==(const Kit&) const = default;
+};
+
+/// @brief A track's device. Its payload is the output store's record with the track's id.
+struct Device {
+	DeviceKind kind{DeviceKind::SYNTH};
+	std::optional<Kit> kit; ///< present exactly when kind is KIT
+	bool operator==(const Device&) const = default;
+};
+
+/// @brief A track: its device and its arrangement instances, sorted by position.
+struct Track {
+	TrackId id{};
+	Device device;
+	model_vector<Instance> instances;
+	bool operator==(const Track&) const = default;
+};
+
+/// @brief A clip's place: the track it belongs to.
+struct TopologyClip {
+	ClipId id{};
+	TrackId track{};
+	bool operator==(const TopologyClip&) const = default;
+};
+
+/// @brief The song's topology: its tracks in order, its session and arrangement-only clip lists, and each clip's track.
+class Topology {
+public:
+	model_vector<Track> tracks;                  ///< in order
+	model_vector<ClipId> session_clips;          ///< in order
+	model_vector<ClipId> arrangement_only_clips; ///< in order
+	model_map<ClipId, TopologyClip> clips;       ///< every clip of either list
+
+	/// @brief The track @p id.
+	/// @param id A track's id.
+	/// @return The track, or nullptr when the topology has none with that id.
+	[[nodiscard]] const Track* track(TrackId id) const;
+
+	/// @brief The track a clip belongs to.
+	/// @param clip A clip's id.
+	/// @return The track's id, or nullopt for a clip the topology does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const;
+
+	/// @brief A new instance id, never handed out before by this topology.
+	/// @return The id.
+	[[nodiscard]] InstanceId mint_instance();
+
+	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance id it
+	///        has held, @p other's included.
+	/// @param other The lists to take.
+	void assign_lists(Topology&& other);
+
+	/// @brief Whether two topologies hold the same tracks, clip lists and clips.
+	/// @param other The topology to compare with.
+	/// @return True when they are the same.
+	[[nodiscard]] bool operator==(const Topology& other) const;
+
+private:
+	uint32_t next_instance_{1};
+};
+
+} // namespace deluge::project

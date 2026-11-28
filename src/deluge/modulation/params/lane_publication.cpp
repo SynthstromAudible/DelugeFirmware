@@ -23,6 +23,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_snapshot.h"
@@ -554,6 +555,7 @@ LaneOperation::~LaneOperation() {
 	if (--g_operations == 0) {
 		try {
 			LanePublication::publishDirty(false);
+			deluge::bridge::refresh_topology_if_dirty();
 		} catch (...) {
 			// Out of memory building a snapshot: the lanes stay marked for the next publish point
 		}

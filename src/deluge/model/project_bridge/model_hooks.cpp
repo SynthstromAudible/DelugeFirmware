@@ -22,6 +22,7 @@
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
 #include "util/exceptions.h"
@@ -63,6 +64,10 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::NODES_AT_INDEX:
 		deluge::noteIndexedNodeEdit();
 		break;
+	case ModelEdit::TOPOLOGY:
+		deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+		deluge::bridge::mark_topology_dirty();
+		return;
 	case ModelEdit::NODES:
 		break;
 	}

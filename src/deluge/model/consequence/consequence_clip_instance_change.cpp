@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "model/clip/clip_instance.h"
 #include "model/instrument/instrument.h"
+#include "model/project_bridge/topology_bridge.h"
 
 ConsequenceClipInstanceChange::ConsequenceClipInstanceChange(Output* newOutput, ClipInstance* clipInstance,
                                                              int32_t posAfter, int32_t lengthAfter, Clip* clipAfter) {
@@ -40,6 +41,7 @@ Error ConsequenceClipInstanceChange::revert(TimeType time, ModelStack* modelStac
 	clipInstance->pos = pos[time];
 	clipInstance->length = length[time];
 	clipInstance->clip = clip[time];
+	deluge::bridge::mark_topology_dirty();
 
 	return Error::NONE;
 }

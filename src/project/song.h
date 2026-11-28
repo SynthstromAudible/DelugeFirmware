@@ -34,6 +34,7 @@
 #include "project/param_automation.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
+#include "project/topology/topology.h"
 #include "project/transport.h"
 
 namespace deluge::project {
@@ -131,6 +132,8 @@ public:
 	DrumStructure drum_structure;            // per-drum structural records (channel/note…), keyed by Drum::id
 	AudioClipStructure audio_clip_structure; // per-AudioClip descriptor records, keyed by Clip::id
 	OutputStructure output_structure;        // per-output identity records (name/colour…), keyed by Output::id
+	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
+	Topology topology;
 
 private:
 	/// @brief The next identity: counts up for the whole run.

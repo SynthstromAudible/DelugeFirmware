@@ -39,6 +39,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
@@ -969,6 +970,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 			// Close it off
 			clipInstance->length = arrangementRecordPos - clipInstance->pos;
+			deluge::bridge::mark_topology_dirty();
 		}
 
 		newClip->beingRecordedFromClip = beingRecordedFromClip;
@@ -990,6 +992,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		clipInstance->clip = newClip;
 		clipInstance->pos = arrangementRecordPos;
 		clipInstance->length = loopLength();
+		deluge::bridge::mark_topology_dirty();
 
 		newClip->activeIfNoSolo = false; // And now, we want it to actually be false
 		output->setActiveClip(modelStack, PgmChangeSend::NEVER);
@@ -1047,6 +1050,7 @@ doNormal:
 
 	if (!shouldRetainLinksToOutput) {
 		output = nullptr;
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -1468,6 +1472,7 @@ Error AudioClip::changeOutput(ModelStackWithTimelineCounter* modelStack, Output*
 Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput,
                            AudioClip* favourClipForCloningParamManager) {
 	output = newOutput;
+	deluge::bridge::mark_topology_dirty();
 	Error error = solicitParamManager(modelStack->song, nullptr, favourClipForCloningParamManager);
 	if (error != Error::NONE) {
 		return error;

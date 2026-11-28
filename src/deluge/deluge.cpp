@@ -101,6 +101,7 @@
 #include "gui/ui/shell_note_bridge.h"
 #include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "ui/scenes/registry.h"
 
 namespace encoders = deluge::hid::encoders;
@@ -356,6 +357,7 @@ void setupBlankSong() {
 	currentSong = preLoadedSong;
 	preLoadedSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
@@ -749,6 +751,8 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
+		// The topology the jobs (and the render, since the last job) changed, into the model
+		deluge::bridge::refresh_topology_if_dirty();
 		return next;
 	} catch (...) {
 		// appLoop.service() already catches a throwing job's own body, so this is something else --
@@ -790,6 +794,7 @@ void deleteOldSongBeforeLoadingNew() {
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	deluge::bridge::mark_topology_dirty();
 	AudioEngine::retire(toDelete);
 	AudioEngine::awaitRetired();
 }

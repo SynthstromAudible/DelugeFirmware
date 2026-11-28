@@ -66,6 +66,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
@@ -3537,6 +3538,7 @@ bool SessionView::createNewTrackForInstrumentClip(OutputType type, InstrumentCli
 	else if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
 		clip->output = currentSong->getNonAudioInstrumentToSwitchTo(type, Availability::INSTRUMENT_UNUSED, 0, -1,
 		                                                            &instrumentAlreadyInSong);
+		deluge::bridge::mark_topology_dirty();
 		if (clip->output == nullptr) {
 			return false;
 		}

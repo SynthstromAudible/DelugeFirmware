@@ -33,6 +33,7 @@
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
@@ -622,6 +623,7 @@ void Clip::beginInstance(Song* song, int32_t arrangementRecordPos) {
 		else {
 			if (clipInstance->length > maxLength) {
 				clipInstance->length = maxLength;
+				deluge::bridge::mark_topology_dirty();
 			}
 		}
 	}
@@ -632,6 +634,7 @@ setupClipInstance:
 		clipInstance->clip = this;
 		clipInstance->length = loopLength();
 		clipInstance->pos = arrangementRecordPos;
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -645,6 +648,7 @@ void Clip::endInstance(int32_t arrangementRecordPos, bool evenIfOtherClip) {
 		// has already been changed on Instrument because other Clip became it already in same launch.
 		if (clipInstance->clip == this || evenIfOtherClip) {
 			clipInstance->length = arrangementRecordPos - clipInstance->pos;
+			deluge::bridge::mark_topology_dirty();
 		}
 	}
 
@@ -1164,6 +1168,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 					clipInstance = &output->clipInstances[clipInstanceI];
 
 					clipInstance->pos = oldClipInstancePos + repeatCount * loopLength();
+					deluge::bridge::mark_topology_dirty();
 				}
 			}
 
@@ -1204,6 +1209,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			clipInstance->clip = newClip;
 			clipInstance->length = newLength;
+			deluge::bridge::mark_topology_dirty();
 
 			newClip->activeIfNoSolo =
 			    true; // Must set this before calling setPos, otherwise, ParamManagers won't know to expectEvent()

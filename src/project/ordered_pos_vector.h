@@ -51,10 +51,12 @@ template <typename T, auto keyMember = &T::pos>
 requires std::is_member_pointer_v<decltype(keyMember)>
 class OrderedPosVector {
 	static constexpr bool keyIsWritable = std::is_member_object_pointer_v<decltype(keyMember)>;
+	/// What an edit reports: an element type that sets kTopologyElement (the clip instance) is part of the song's
+	/// topology.
+	static constexpr ModelEdit kEdit = requires { T::kTopologyElement; } ? ModelEdit::TOPOLOGY : ModelEdit::NODES;
 	/// What an insert or erase at a caller's index reports: an element type that sets kIndexedEditsAreCompound (the
 	/// automation node) has its index ops checked for an enclosing compound edit.
-	static constexpr ModelEdit kAtIndex =
-	    requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NODES_AT_INDEX : ModelEdit::NODES;
+	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NODES_AT_INDEX : kEdit;
 
 public:
 	OrderedPosVector() = default;
@@ -62,7 +64,7 @@ public:
 	OrderedPosVector(OrderedPosVector&&) noexcept = default;
 	/// @brief A structural edit when this vector is one the render walks (a note-row drag swaps two rows' vectors).
 	OrderedPosVector& operator=(OrderedPosVector&& other) noexcept {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		elements_ = std::move(other.elements_);
 		return *this;
 	}
@@ -76,7 +78,7 @@ public:
 	OrderedPosVector& operator=(OrderedPosVector const& other) {
 		model_vector<T> copy = other.elements_;
 		{
-			EditGuard guard;
+			EditGuard guard{kEdit};
 			elements_.swap(copy);
 		}
 		return *this;
@@ -86,7 +88,7 @@ public:
 	///
 	/// Only for use when this object is a byte-copy of another instance and so doesn't own what it points at.
 	void init() {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		new (&elements_) model_vector<T>();
 	}
 
@@ -116,7 +118,7 @@ public:
 	/// @brief Raw resize; the caller maintains the sort invariant, as with insertAt.
 	/// @param newSize The new element count.
 	void resize(size_t newSize) {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		elements_.resize(newSize);
 	}
 
@@ -128,7 +130,7 @@ public:
 	/// @return The new element's index, or AllocError::OUT_OF_MEMORY.
 	std::expected<int32_t, AllocError> insertSorted(int32_t key, bool isDefinitelyLast = false) {
 		static_assert(keyIsWritable, "insertSorted writes the key; needs a data-member key, not a getter");
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		int32_t i = isDefinitelyLast ? static_cast<int32_t>(elements_.size()) : firstAtOrAfter(key);
 		auto inserted = insertElements(i, 1);
 		if (!inserted) {
@@ -142,7 +144,7 @@ public:
 	/// @param numAdditionalElementsNeeded Number of extra elements to make room for.
 	/// @return Success, or AllocError::OUT_OF_MEMORY.
 	std::expected<void, AllocError> reserveExtra(int32_t numAdditionalElementsNeeded) {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		try {
 			elements_.reserve(elements_.size() + numAdditionalElementsNeeded);
 		} catch (...) {
@@ -152,7 +154,7 @@ public:
 	}
 
 	void swap(OrderedPosVector& other) noexcept {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		elements_.swap(other.elements_);
 	}
 
@@ -241,7 +243,7 @@ public:
 	}
 
 	void deleteAtKey(int32_t key) {
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		auto it = find_key(key);
 		if (it != elements_.end()) {
 			elements_.erase(it);
@@ -257,7 +259,7 @@ public:
 	void clear() {
 		model_vector<T> old;
 		{
-			EditGuard guard;
+			EditGuard guard{kEdit};
 			old.swap(elements_);
 		}
 	}
@@ -273,7 +275,7 @@ public:
 	/// @param effectiveLength Length of the span the keys wrap within.
 	void shiftHorizontal(int32_t amount, int32_t effectiveLength) {
 		static_assert(keyIsWritable, "shiftHorizontal writes keys; needs a data-member key, not a getter");
-		EditGuard guard;
+		EditGuard guard{kEdit};
 		if (elements_.empty()) {
 			return;
 		}
@@ -348,7 +350,7 @@ public:
 		}
 
 		{
-			EditGuard guard;
+			EditGuard guard{kEdit};
 			elements_.swap(tiled);
 		}
 		return true;

@@ -42,6 +42,7 @@ struct CoherenceChecks {
 	bool decode = true;        ///< the record encoded at the slot's magnitude, then decoded == the record
 	bool chains = true;        ///< each host chain (a kit's, an audio track's, the master's) == its owner's encoding
 	bool song_settings = true; ///< every setting group's record == its engine copy (songSettingsIncoherence)
+	bool topology = true;      ///< the song's topology records == its runtime lists (topology_incoherence)
 	/// no sound holds a param of an engine it is not playing (parkedIncoherence): a check for a song just loaded, as a
 	/// mode switch keeps the parked engine's params
 	bool parked = false;
@@ -73,6 +74,13 @@ std::string parkedIncoherence(::Song& song);
 /// @param song The song whose kit, audio-track and master chains are checked.
 /// @return The break as "output <id> effects: <where>" or "master effects: <where>", or empty if all agree.
 std::string chainIncoherence(::Song& song);
+
+/// @brief What differs between @p song's topology records and its runtime lists, or "" when they agree: the tracks'
+///        order, ids and device kinds, each kit's rows, both clip lists, each clip's track, and each track's
+///        instances (position, length, clip, and that each carries an id).
+/// @param song The song whose records and runtime lists are compared.
+/// @return The first difference, or empty.
+std::string topology_incoherence(::Song& song);
 
 /// @brief Visit every setting group of every owner @p song addresses: the song, each output's track and (MIDI and CV)
 ///        instrument device, each kit lane, each note row and each audio clip.

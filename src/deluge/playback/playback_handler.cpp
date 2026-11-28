@@ -100,6 +100,7 @@
 #include "libdeluge/signals.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/topology_bridge.h"
 
 PlaybackHandler playbackHandler{};
 
@@ -1580,6 +1581,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
 	// acts on it.
 	deluge::markSongChanged();
+	deluge::bridge::mark_topology_dirty();
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;
 

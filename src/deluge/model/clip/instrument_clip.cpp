@@ -82,6 +82,7 @@
 #include <ranges>
 #include <utility>
 
+#include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 
 using deluge::project::Iterance;
@@ -1818,6 +1819,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 		}
 	}
 	output = newInstrument;
+	deluge::bridge::mark_topology_dirty();
 	affectEntire = true; // Moved here from changeInstrument, March 2021
 
 	return Error::NONE;
@@ -2492,6 +2494,7 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 
 	if (!shouldRetainLinksToOutput) {
 		output = nullptr;
+		deluge::bridge::mark_topology_dirty();
 	}
 }
 
@@ -2534,6 +2537,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
                                          InstrumentClip* favourClipForCloningParamManager) {
 
 	output = newInstrument;
+	deluge::bridge::mark_topology_dirty();
 	affectEntire = (newInstrument->type != OutputType::KIT); // Moved here from changeInstrument, March 2021
 
 	Error error = solicitParamManager(song, newParamManager, favourClipForCloningParamManager);
@@ -4153,6 +4157,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 		output = modelStack->song->getInstrumentFromPresetSlot(outputType, backedUpInstrumentSlot[outputTypeAsIdx],
 		                                                       backedUpInstrumentSubSlot[outputTypeAsIdx],
 		                                                       instrumentName, dirPath, false);
+		deluge::bridge::mark_topology_dirty();
 
 		if (!output) {
 

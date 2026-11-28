@@ -16,6 +16,7 @@
 //     record's state, so a record freed under it would read freed memory)
 
 #include "definitions_cxx.hpp"
+#include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
 #include <cstdio>
@@ -78,6 +79,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "processing/audio_output.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
@@ -1342,6 +1344,41 @@ void testTwoOutputsOneIdInFile() {
 	if (synths.size() != 2) {
 		return;
 	}
+	const deluge::project::Topology& topology = song->project.topology;
+	check(topology.tracks.size() == 2, "topology: the loaded song's two synths are its two tracks");
+	if (topology.tracks.size() == 2) {
+		check(topology.tracks[0].id == deluge::project::TrackId{synths[0]->id().value_or(0)}
+		          && topology.tracks[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
+		      "topology: the tracks are in the output list's order");
+	}
+	// A clip moved to another output already in the song changes no list: only its own mark reaches the records
+	InstrumentClip* moved = nullptr;
+	for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {
+		Clip* clip = song->live.clips.session_clips[i];
+		if (clip->output == synths[0] && clip->type == ClipType::INSTRUMENT) {
+			moved = static_cast<InstrumentClip*>(clip);
+		}
+	}
+	check(moved != nullptr, "topology: the first synth has a clip");
+	if (moved != nullptr) {
+		deluge::bridge::refresh_topology_if_dirty(*song); // a job's end: nothing noted since the load
+		(void)moved->setAudioInstrument(synths[1], song, false, nullptr, nullptr);
+		deluge::bridge::refresh_topology_if_dirty(*song); // the next job's end
+		check(topology.track_of(deluge::project::ClipId{moved->id()})
+		          == std::optional{deluge::project::TrackId{synths[1]->id().value_or(0)}},
+		      "topology: a clip moved to another output belongs to that output's track");
+		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow the moved clip");
+
+		// An instance added to an output's arrangement changes that output's vector and nothing else
+		const int32_t at = synths[1]->clipInstances.insertSorted(0).value_or(-1);
+		check(at >= 0, "topology: an instance can be added");
+		if (at >= 0) {
+			synths[1]->clipInstances[at].clip = moved;
+			synths[1]->clipInstances[at].length = moved->loopLength();
+		}
+		deluge::bridge::refresh_topology_if_dirty(*song);
+		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow an added instance");
+	}
 	check(synths[0]->id() != synths[1]->id(), "read ids: the second synth on one id takes an id of its own");
 	for (SoundInstrument* synth : synths) {
 		Sound& sound = *synth;
@@ -1596,6 +1633,7 @@ void testSaveLeavesRecordsCoherent(deluge::edits::Context& ctx) {
 	}
 	check(writer.finish().has_value(), "save: the synth writes");
 	check(sound.state() == before, "save: the record is as it was");
+	deluge::bridge::refresh_topology_if_dirty(ctx.song); // the job adding the synth ends
 	check(deluge::harness::expectSongCoherent(ctx.song, "after a save") == 0, "save: every sound is coherent");
 }
 

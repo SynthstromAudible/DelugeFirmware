@@ -20,13 +20,12 @@
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_instance_change.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/session.h"
 #include "util/functions.h"
 #include <new>
 
-ClipInstance::ClipInstance() {
-	// TODO Auto-generated constructor stub
-}
+ClipInstance::ClipInstance() = default;
 
 RGB ClipInstance::getColour() {
 	if (!clip || clip->isArrangementOnlyClip()) {
@@ -50,4 +49,5 @@ void ClipInstance::change(Action* action, Output* output, int32_t newPos, int32_
 	pos = newPos;
 	length = newLength;
 	clip = newClip;
+	deluge::bridge::mark_topology_dirty();
 }

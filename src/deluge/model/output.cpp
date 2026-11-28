@@ -25,6 +25,7 @@
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "playback/move_section.h"
@@ -279,6 +280,7 @@ void Output::clipLengthChanged(Clip* clip, int32_t oldLength) {
 				}
 
 				instance->length = newLength;
+				deluge::bridge::mark_topology_dirty();
 			}
 		}
 	}
@@ -542,6 +544,7 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create
 	// another ClipInstance in. Oh and also, this sets the ClipInstance's Clip to the new Clip we created, above
 	clipInstance->length = 1;
+	deluge::bridge::mark_topology_dirty();
 
 	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 	if (action) {

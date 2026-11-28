@@ -1,0 +1,147 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/project_bridge/topology_bridge.h"
+
+#include "libdeluge/system.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "project/topology/topology.h"
+
+#include <atomic>
+#include <optional>
+
+namespace deluge::bridge {
+namespace {
+
+using project::ClipId;
+using project::Device;
+using project::DeviceKind;
+using project::Instance;
+using project::Kit;
+using project::KitRow;
+using project::KitRowId;
+using project::Topology;
+using project::TopologyClip;
+using project::Track;
+using project::TrackId;
+
+[[nodiscard]] DeviceKind device_kind(OutputType type) {
+	switch (type) {
+	case OutputType::KIT:
+		return DeviceKind::KIT;
+	case OutputType::MIDI_OUT:
+		return DeviceKind::MIDI_OUT;
+	case OutputType::CV:
+		return DeviceKind::CV_OUT;
+	case OutputType::AUDIO:
+		return DeviceKind::CLIP_PLAYER;
+	case OutputType::SYNTH:
+	case OutputType::NONE:
+		break;
+	}
+	return DeviceKind::SYNTH;
+}
+
+[[nodiscard]] Kit kit_rows(const ::Kit& kit) {
+	Kit rows;
+	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		if (const std::optional<uint32_t> id = drum->id()) {
+			rows.rows.push_back(KitRow{.id = KitRowId{*id}});
+		}
+	}
+	return rows;
+}
+
+[[nodiscard]] Device device_of(Output& output) {
+	Device device{.kind = device_kind(output.type)};
+	if (output.type == OutputType::KIT) {
+		device.kit = kit_rows(static_cast<const ::Kit&>(output));
+	}
+	return device;
+}
+
+/// The output's instances, each keeping the id it carries or given a new one by @p ids.
+void read_instances(Output& output, Track& track, Topology& ids) {
+	for (ClipInstance& instance : output.clipInstances) {
+		if (!instance.id) {
+			instance.id = ids.mint_instance();
+		}
+		track.instances.push_back(Instance{
+		    .id = *instance.id,
+		    .clip = ClipId{instance.clip != nullptr ? instance.clip->id() : 0},
+		    .pos = instance.pos,
+		    .length = instance.length,
+		});
+	}
+}
+
+void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, Topology& topology) {
+	for (size_t i = 0; i < clips.size(); ++i) {
+		const Clip* clip = clips[i];
+		const ClipId id{clip->id()};
+		order.push_back(id);
+		const std::optional<uint32_t> output = clip->output != nullptr ? clip->output->id() : std::nullopt;
+		topology.clips.insert_or_assign(id, TopologyClip{.id = id, .track = TrackId{output.value_or(0)}});
+	}
+}
+
+} // namespace
+
+void refresh_topology(::Song& song) {
+	Topology& records = song.project.topology;
+	Topology fresh;
+	{
+		// The render edits these lists itself (launches, arrangement recording): it waits until they are read
+		AudioExcludedSection section;
+		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+			const std::optional<uint32_t> id = output->id();
+			if (!id) {
+				continue;
+			}
+			Track& track = fresh.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
+			read_instances(*output, track, records);
+		}
+		read_clips(song.live.clips.session_clips, fresh.session_clips, fresh);
+		read_clips(song.live.clips.arrangement_only_clips, fresh.arrangement_only_clips, fresh);
+	}
+	records.assign_lists(std::move(fresh));
+}
+
+void refresh_topology_if_dirty(::Song& song) {
+	if (!detail::topology_dirty.exchange(false, std::memory_order_acq_rel)) {
+		return;
+	}
+	try {
+		refresh_topology(song);
+	} catch (...) {
+		mark_topology_dirty(); // the records are as they were: the next publish point tries again
+		throw;
+	}
+}
+
+void refresh_topology_if_dirty() {
+	if (currentSong != nullptr) {
+		refresh_topology_if_dirty(*currentSong);
+	}
+}
+
+} // namespace deluge::bridge

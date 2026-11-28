@@ -19,7 +19,10 @@
 
 #include "gui/colour/colour.h"
 #include "model/positionable.h"
+#include "project/topology/ids.h"
+
 #include <cstdint>
+#include <optional>
 
 class InstrumentClip;
 class Action;
@@ -28,10 +31,15 @@ class Clip;
 
 class ClipInstance : public Positionable {
 public:
+	/// A clip instance is part of the song's topology: its vector's edits report as topology edits.
+	static constexpr bool kTopologyElement = true;
+
 	ClipInstance();
 	RGB getColour();
 	void change(Action* action, Output* output, int32_t newPos, int32_t newLength, Clip* newClip);
 
 	int32_t length{};
 	Clip* clip{};
+	/// Its durable id, once the model has minted one; not saved.
+	std::optional<deluge::project::InstanceId> id;
 };
