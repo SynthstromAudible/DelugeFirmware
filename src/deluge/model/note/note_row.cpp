@@ -3335,8 +3335,14 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 			}
 		});
 	}
-	// The notes, as the model reads them from the row's element (every form the firmware reads).
-	const std::vector<deluge::project::DocNote> read = deluge::project::decode_notes(node, song_firmware_version);
+	// The notes, as the model reads them from the row's element (every form the firmware reads). Its list comes from
+	// the heap, which throws when it is full.
+	std::vector<deluge::project::DocNote> read;
+	try {
+		read = deluge::project::decode_notes(node, song_firmware_version);
+	} catch (deluge::exception&) {
+		return Error::INSUFFICIENT_RAM;
+	}
 	(void)notes.reserveExtra(static_cast<int32_t>(read.size())); // if it fails, the insert below reports it
 	for (const deluge::project::DocNote& from : read) {
 		const int32_t i = notes.insertSorted(from.pos, true).value_or(-1);

@@ -14,7 +14,13 @@ if [[ ! -f "$tree/build.ninja" ]]; then
     echo "clean-roundtrip-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-cmake --build "$tree" --target clean_roundtrip --config Debug >/dev/null
+# The corpus gates run side by side and build the one host tree: one builds it at a time (no flock: macOS, unlocked).
+build=(cmake --build "$tree" --target clean_roundtrip --config Debug)
+if command -v flock >/dev/null; then
+    flock "$tree/.corpus-gate-build.lock" "${build[@]}" >/dev/null
+else
+    "${build[@]}" >/dev/null
+fi
 corpus=""
 for candidate in "${DELUGE_SONG_CORPUS:-}" "${DELUGE_BACKUP:+$DELUGE_BACKUP/SONGS}" "$HOME/Deluge Backup/SONGS"; do
     if [[ -n "$candidate" && -d "$candidate" ]]; then

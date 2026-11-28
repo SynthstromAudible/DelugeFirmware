@@ -40,10 +40,16 @@ def main(argv=None):
         for folder, kind in (("SYNTHS", "SYNTH"), ("KITS", "KIT")):
             presets = os.path.join(beside, folder)
             if os.path.isdir(presets):
-                cases += [
-                    (preset, ["--preset", preset, kind], False)
-                    for preset in driver.find_songs(presets)
-                ]
+                # In a song of the default tick magnitude, and of another: a new sound's defaults follow it.
+                for preset in driver.find_songs(presets):
+                    cases.append((preset, ["--preset", preset, kind, "1"], False))
+                    cases.append(
+                        (
+                            f"{preset} (tick magnitude 2)",
+                            ["--preset", preset, kind, "2"],
+                            False,
+                        )
+                    )
 
     ok = fail = 0
     results = driver.run_all(

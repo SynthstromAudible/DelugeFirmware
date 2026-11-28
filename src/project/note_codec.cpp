@@ -23,9 +23,6 @@ constexpr std::size_t kSplitProbabilityWidth = 28;
 constexpr std::size_t kLiftWidth = 22;
 /// The first firmware that wrote the current form.
 constexpr FirmwareVersion kSplitProbabilitySince = FirmwareVersion::community({.major = 1, .minor = 3, .patch = 0});
-/// The velocity a note takes when its file gives none or one out of range.
-constexpr uint8_t kDefaultVelocity = 64;
-constexpr uint8_t kMaxVelocity = 127;
 
 /// The value @p digits spell, as the firmware's fixed-length hex reader makes it: each char shifts the value 4 left and
 /// ORs in `c - 55` from `A` up, `c - 48` below, with no check on the char.
@@ -39,8 +36,8 @@ uint32_t hex_value(std::string_view digits) {
 	return value;
 }
 
-/// The note one record holds, before the clamps. A lift-form record's probability byte also names its fill and iterance
-/// preset, as files before community 1.3 stored them.
+/// The note one record holds, before normalise_notes. A lift-form record's probability byte also names its fill and
+/// iterance preset, as files before community 1.3 stored them.
 DocNote read_record(std::string_view record, bool lift_form) {
 	DocNote note{.pos = static_cast<int32_t>(hex_value(record.substr(0, 8))),
 	             .length = static_cast<int32_t>(hex_value(record.substr(8, 8))),
@@ -50,7 +47,7 @@ DocNote read_record(std::string_view record, bool lift_form) {
 	             .fill = std::to_underlying(FillMode::OFF),
 	             .lift = static_cast<uint8_t>(hex_value(record.substr(18, 2)))};
 	if (!lift_form) {
-		note.iterance = Iterance::from_packed(static_cast<int32_t>(hex_value(record.substr(22, 4)))).packed();
+		note.iterance = static_cast<uint16_t>(hex_value(record.substr(22, 4)));
 		note.fill = static_cast<uint8_t>(hex_value(record.substr(26, 2)));
 		return note;
 	}
@@ -67,7 +64,7 @@ DocNote read_record(std::string_view record, bool lift_form) {
 	return note;
 }
 
-/// Apply the clamps that do not depend on the note before: lift, length, velocity, probability and fill.
+/// Apply the rules that do not depend on the note before: lift, length, velocity, probability, iterance and fill.
 void clamp(DocNote& note) {
 	if (note.lift == 0 || note.lift > kMaxVelocity) {
 		note.lift = kDefaultLift;
@@ -80,14 +77,16 @@ void clamp(DocNote& note) {
 	if (chance > kProbabilityValueCount || note.probability >= (kProbabilityValueCount | kFollowPreviousProbability)) {
 		note.probability = static_cast<uint8_t>(kProbabilityValueCount);
 	}
+	note.iterance = Iterance::from_packed(note.iterance).packed();
 	if (note.fill > std::to_underlying(FillMode::FILL)) {
 		note.fill = std::to_underlying(FillMode::OFF);
 	}
 }
 
-/// Whether a note at @p pos of @p length may follow a note that ended at @p min_pos.
+/// Whether a note at @p pos of @p length may follow a note that ended at @p min_pos, and ends within the longest
+/// sequence. Its length is at least 1.
 bool fits(int32_t pos, int32_t length, int32_t min_pos) {
-	return pos >= min_pos && pos <= kMaxSequenceLength - length;
+	return pos >= min_pos && length <= kMaxSequenceLength && pos <= kMaxSequenceLength - length;
 }
 
 /// The notes of the hex string @p text: whole records of @p width chars after `0x`; a short tail is ignored.
@@ -95,48 +94,48 @@ void read_hex(const std::string& text, std::size_t width, std::vector<DocNote>& 
 	if (!text.starts_with("0x")) {
 		return;
 	}
-	int32_t min_pos = 0;
+	notes.reserve(notes.size() + (text.size() - 2) / width);
 	for (std::size_t at = 2; at + width <= text.size(); at += width) {
-		DocNote note = read_record(std::string_view{text}.substr(at, width), width == kLiftWidth);
-		clamp(note);
-		if (!fits(note.pos, note.length, min_pos)) {
-			continue;
-		}
-		min_pos = note.pos + note.length;
-		notes.push_back(note);
+		notes.push_back(read_record(std::string_view{text}.substr(at, width), width == kLiftWidth));
 	}
 }
 
-/// The notes of the oldest form, a list of `<note velocity pos length>`: each takes the defaults it lacks, its pos
-/// rises to the end of the note before, and it plays always, with no iterance or fill. The firmware reads this form
-/// unsigned and its velocity as a byte, so a negative pos drops the note and a velocity wraps before it is clamped.
+/// The notes of the oldest form, a list of `<note velocity pos length>`: each takes the defaults it lacks, its velocity
+/// clamped to 1..127, and plays always, with no iterance or fill. Its pos rises to the end of the note before (the
+/// last of @p notes, whichever form held it).
 void read_list(const Value& list, std::vector<DocNote>& notes) {
-	uint32_t min_pos = 0;
 	for (const Value* element : serialization::elements_named(list, "note")) {
 		if (!element->isMap()) {
 			continue;
 		}
-		const auto velocity =
-		    static_cast<uint8_t>(serialization::int_of(element->find("velocity")).value_or(kDefaultVelocity));
-		const uint32_t pos =
-		    std::max(static_cast<uint32_t>(serialization::int_of(element->find("pos")).value_or(0)), min_pos);
-		const uint32_t length =
-		    std::max(static_cast<uint32_t>(serialization::int_of(element->find("length")).value_or(1)), uint32_t{1});
-		if (pos > static_cast<uint32_t>(kMaxSequenceLength) - length) {
-			continue;
+		const int32_t min_pos = notes.empty() ? 0 : notes.back().pos + notes.back().length;
+		const int64_t velocity = serialization::int_of(element->find("velocity")).value_or(kDefaultVelocity);
+		const int64_t pos = serialization::int_of(element->find("pos")).value_or(0);
+		const int64_t length = serialization::int_of(element->find("length")).value_or(1);
+		const DocNote note{
+		    .pos = static_cast<int32_t>(std::clamp<int64_t>(pos, min_pos, kMaxSequenceLength)),
+		    .length = static_cast<int32_t>(std::clamp<int64_t>(length, 1, int64_t{kMaxSequenceLength} + 1)),
+		    .velocity = static_cast<uint8_t>(std::clamp<int64_t>(velocity, 1, kMaxVelocity)),
+		};
+		if (fits(note.pos, note.length, min_pos)) {
+			notes.push_back(note);
 		}
-		min_pos = pos + length;
-		notes.push_back({.pos = static_cast<int32_t>(pos),
-		                 .length = static_cast<int32_t>(length),
-		                 .velocity = std::clamp(velocity, uint8_t{1}, kMaxVelocity),
-		                 .probability = static_cast<uint8_t>(kProbabilityValueCount),
-		                 .iterance = kIteranceOff.packed(),
-		                 .fill = std::to_underlying(FillMode::OFF),
-		                 .lift = kDefaultLift});
 	}
 }
 
 } // namespace
+
+void normalise_notes(std::vector<DocNote>& notes) {
+	int32_t min_pos = 0;
+	std::erase_if(notes, [&](DocNote& note) {
+		clamp(note);
+		if (!fits(note.pos, note.length, min_pos)) {
+			return true;
+		}
+		min_pos = note.pos + note.length;
+		return false;
+	});
+}
 
 std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersion& firmware) {
 	std::vector<DocNote> notes;
@@ -148,6 +147,7 @@ std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersio
 	if (const std::string* text = serialization::text_of(hex)) {
 		read_hex(*text, lift_form != nullptr ? kLiftWidth : kSplitProbabilityWidth, notes);
 	}
+	normalise_notes(notes);
 	if (const Value* list = row_element.find("notes")) {
 		read_list(*list, notes);
 	}

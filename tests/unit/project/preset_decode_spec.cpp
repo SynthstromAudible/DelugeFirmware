@@ -1,7 +1,11 @@
 #include "controls_test_plugins.h"
+#include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/state_access.h"
+#include "project/arp_codec.h"
 #include "project/preset_document.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "support/printers/arp_record_printer.h"
 #include "support/printers/song_document_printer.h"
 
 #include <cppspec.hpp>
@@ -78,6 +82,26 @@ describe preset_decode("a legacy preset read into the model", ${
 		const auto* knob = std::get_if<OwnerParamTarget>(&preset->mappings.entries()[0].target);
 		expect(knob != nullptr).to_equal(true);
 		expect(knob->owner).to_equal(ControlsAddress{ControlsAddress::Kind::OUTPUT, preset->output_order[0].id});
+	});
+
+	it("reads an FM preset by its own stamp: before community 1.2 its filters are off", _ {
+		const auto lpf_of = [](const char* xml) {
+			const auto preset = preset_of_xml(xml);
+			const DocOutput& output = preset->outputs.at(preset->output_order[0].id);
+			const auto* state = output.instrument->state.as<deluge::instruments::classic::DelugeSynth>();
+			return deluge::instruments::classic::sound_effects(*state).filter.lpf_mode;
+		};
+		expect(lpf_of(R"(<sound firmwareVersion="c1.1.0" mode="fm" lpfMode="24dB"/>)"))
+		    .to_equal(deluge::effects::FilterMode::OFF);
+		expect(lpf_of(R"(<sound firmwareVersion="c1.2.0" mode="fm" lpfMode="24dB"/>)"))
+		    .to_equal(deluge::effects::FilterMode::TRANSISTOR_24DB);
+	});
+
+	it("gives a kit row without an arp a new row's, synced to the song it loads into", _ {
+		const auto preset = decode_preset(*parseXml(R"(<kit><soundSources><sound name="K"/></soundSources></kit>)"),
+		                                  test::test_plugins(), 2);
+		expect(int{preset->drums.at(1).arp->sync_level}).to_equal(6);
+		expect(new_arp_record(2)).to_equal(*preset->drums.at(1).arp);
 	});
 
 	it("refuses a document that holds no preset", _ {

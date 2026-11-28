@@ -87,7 +87,8 @@ void forget_recall(std::optional<InstrumentSlot>& slot) {
 	}
 }
 
-/// @p document with every sound's recall cleared (forget_recall): what a document holds that a format can.
+/// @p document with every sound's recall cleared (forget_recall): what a document holds that a format can. Songs and
+/// presets alike; that a load keeps the recall the engine keeps is model-decode-diff's to check.
 template <typename R>
 R held_by_a_format(R document) {
 	for (auto& [id, output] : document.outputs) {

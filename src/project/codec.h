@@ -34,17 +34,6 @@ enum class LoadError : uint8_t {
 	MISSING_PRESET, ///< the document holds no synth, kit or MIDI preset
 };
 
-/// @brief The firmware that wrote @p element: its own `firmwareVersion` (a preset's root holds one), else @p otherwise.
-[[nodiscard]] inline FirmwareVersion firmware_of(const serialization::Value& element,
-                                                 const FirmwareVersion& otherwise) {
-	if (element.isMap()) {
-		if (const std::string* version = serialization::text_of(element.find("firmwareVersion"))) {
-			return FirmwareVersion::parse(*version);
-		}
-	}
-	return otherwise;
-}
-
 /// @brief What decoding a song needs to know about its document beyond each record's own keys.
 struct DecodeContext {
 	/// The file's input tick magnitude (`inputTickMagnitude`): sync values are stored relative to it.
@@ -66,7 +55,7 @@ using deluge::plugin::sync_level_to_file;
 		if (auto magnitude = serialization::int_of(song.find("inputTickMagnitude"))) {
 			context.input_tick_magnitude = *magnitude;
 		}
-		context.firmware = firmware_of(song, context.firmware);
+		context.firmware = serialization::firmware_of(song, context.firmware);
 	}
 	return context;
 }

@@ -119,12 +119,44 @@ describe note_codec("a note row's notes", ${
 		    {.pos = 11, .length = 1, .velocity = 64, .probability = kAlways, .iterance = 0, .fill = 0, .lift = kDefaultLift}});
 	});
 
-	it("reads the oldest list as the firmware does: unsigned, its velocity a byte", _ {
+	it("reads the oldest list's numbers as numbers: a pos before the last note's end rises to it, a velocity clamps", _ {
 		const auto notes = notes_of(
 		    R"(<noteRow><notes><note pos="-5" length="2"/><note pos="3" velocity="300"/></notes></noteRow>)");
-		expect(notes.size()).to_equal(std::size_t{1});
-		expect(notes[0].pos).to_equal(3);
-		expect(int{notes[0].velocity}).to_equal(300 % 256);
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(notes[0].pos).to_equal(0);
+		expect(notes[1].pos).to_equal(3);
+		expect(int{notes[1].velocity}).to_equal(127);
+	});
+
+	it("drops a list note longer than the longest sequence, and reads a negative length as 1", _ {
+		const auto notes = notes_of(
+		    R"(<noteRow><notes><note pos="0" length="1700000000"/><note pos="4" length="-1"/></notes></noteRow>)");
+		expect(notes).to_equal(std::vector<DocNote>{{.pos = 4, .length = 1, .velocity = 64, .probability = kAlways,
+		                                             .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+	});
+
+	it("places a list note without a pos at the end of the note before", _ {
+		const auto notes =
+		    notes_of(R"(<noteRow><notes><note pos="10" length="4"/><note length="2"/></notes></noteRow>)");
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(notes[1].pos).to_equal(14);
+	});
+
+	it("starts the list after the last hex note, so the row stays in order", _ {
+		const std::string hex = record("00000060", "00000018", "64", "40", "14", "0000", "00");
+		const auto notes = notes_of(R"(<noteRow noteDataWithSplitProb="0x)" + hex
+		                            + R"("><notes><note pos="0" length="1"/></notes></noteRow>)");
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(notes[1].pos).to_equal(0x60 + 0x18);
+	});
+
+	it("normalises a row as the firmware's reader would: clamps each note, then drops what overlaps", _ {
+		std::vector<DocNote> row{{.pos = 0, .length = 0, .velocity = 0, .probability = kFollowPreviousProbability | 20,
+		                          .iterance = 0x0003, .fill = 9, .lift = 200},
+		                         {.pos = 0, .length = 4}};
+		normalise_notes(row);
+		expect(row).to_equal(std::vector<DocNote>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
+		                                           .iterance = 0, .fill = 0, .lift = kDefaultLift}});
 	});
 
 	it("reads a JSON row as the XML one", _ {

@@ -35,14 +35,15 @@ class Sound;
 
 namespace deluge::bridge {
 
-/// @brief Read a sound's element onto @p state as the firmware reads it: the plugin's decode, then the file's firmware
-/// settles what that firmware did not play (an FM sound before community 1.2 rendered no filter, whatever mode it
-/// saved). The engine's load and the model's decode both read a sound this way.
+/// @brief Read a sound's element onto @p state as the firmware reads it: the plugin's decode, then the firmware that
+/// wrote the element settles what it did not play (classic::settle_as_written). That firmware is the element's own
+/// stamp (a preset's root holds one), else @p firmware. The engine's load and the model's decode both read a sound
+/// this way.
 ///
 /// @param element        The sound's element.
 /// @param state          The state the read starts from, and its result.
 /// @param tick_magnitude The input tick magnitude synced values are stored relative to.
-/// @param firmware       The firmware that wrote the element: a preset's own stamp, else its song's.
+/// @param firmware       The firmware of the document the element is part of.
 /// @return Nothing, or why the plugin could not read the element.
 [[nodiscard]] std::expected<void, deluge::plugin::StateError>
 readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,

@@ -505,7 +505,7 @@ std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const 
 		// A preset's root names the firmware that wrote it; one that names none is read as the oldest. A preset has no
 		// other output to record from, so a recording index has nothing to name.
 		(void)decode_output(NamedChild{.name = element, .node = node}, document, outputIds, drumIds, tick_magnitude,
-		                    firmware_of(*node, FirmwareVersion::official({})), plugins);
+		                    serialization::firmware_of(*node, FirmwareVersion::official({})), plugins);
 		return document;
 	}
 	return std::unexpected(LoadError::MISSING_PRESET);

@@ -78,10 +78,13 @@ describe note_schema("a note row's notes in the clean format", ${
 		expect(custom.find("iteranceSteps")->str()).to_equal(std::string{"10"});
 	});
 
-	it("clamp a probability past its range, and keep a fill whose word is unknown", _ {
+	it("clamp a probability past its range, keep a fill whose word is unknown, and give a missing field a new note's", _ {
 		const auto back = sch::decode(kRowSchema, *parseJson(R"({"notes": [{"probability": 30, "fill": "sometimes"}]})"));
 		expect(int{back->value.notes[0].probability}).to_equal(kProbabilityValueCount);
 		expect(int{back->value.notes[0].fill}).to_equal(0);
+		expect(back->value.notes[0].length).to_equal(1);
+		expect(int{back->value.notes[0].velocity}).to_equal(int{kDefaultVelocity});
+		expect(int{back->value.notes[0].lift}).to_equal(int{kDefaultLift});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::CLAMPED, "notes/0/probability"}, {sch::LoadNote::Kind::UNKNOWN_WORD, "notes/0/fill"}});
 	});

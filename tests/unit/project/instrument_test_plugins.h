@@ -5,6 +5,7 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "project/instrument_slot.h"
+#include "serialization/tree.h"
 
 #include <utility>
 
@@ -13,9 +14,10 @@ namespace deluge::project::test {
 namespace detail {
 
 inline plugin::StateHandle decode_instrument(const serialization::Value& element, int32_t tick_magnitude,
-                                             const FirmwareVersion& /*firmware*/) {
+                                             const FirmwareVersion& firmware) {
 	instruments::classic::SoundState state;
 	(void)instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
+	instruments::classic::settle_as_written(state, serialization::firmware_of(element, firmware));
 	return plugin::StateHandle::of<instruments::classic::DelugeSynth>(std::move(state));
 }
 

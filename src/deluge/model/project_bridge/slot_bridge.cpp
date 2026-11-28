@@ -55,12 +55,7 @@ std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::s
 	    !read) {
 		return read;
 	}
-	// Old FM patches can have a filter mode saved in them even though it wouldn't have rendered at the time
-	if (deluge::instruments::classic::synth_mode(state) == SynthMode::FM
-	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
-		deluge::instruments::classic::sound_effects(state).filter.hpf_mode = deluge::effects::FilterMode::OFF;
-		deluge::instruments::classic::sound_effects(state).filter.lpf_mode = deluge::effects::FilterMode::OFF;
-	}
+	deluge::instruments::classic::settle_as_written(state, deluge::serialization::firmware_of(element, firmware));
 	return {};
 }
 

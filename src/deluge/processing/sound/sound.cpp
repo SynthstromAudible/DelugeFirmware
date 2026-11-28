@@ -88,7 +88,6 @@
 #include "processing/sound/param_manager_view.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/codec.h"
 #include "project/param_automation.h"
 #include "project/sound_routing_codec.h"
 #include "storage/audio/audio_file_manager.h"
@@ -2389,9 +2388,8 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		return Error::FILE_CORRUPTED;
 	}
 	deluge::instruments::classic::SoundState decoded = *state_;
-	if (const auto read =
-	        deluge::bridge::readSoundElement(*element, decoded, modelStack->song->getInputTickMagnitude(),
-	                                         deluge::project::firmware_of(*element, song_firmware_version));
+	if (const auto read = deluge::bridge::readSoundElement(*element, decoded, modelStack->song->getInputTickMagnitude(),
+	                                                       song_firmware_version);
 	    !read) {
 		// A form only released firmware wrote (a DX7 on an oscillator) is the upgrader's to convert
 		return read.error() == deluge::plugin::StateError::LEGACY_FORM ? Error::FILE_UNSUPPORTED

@@ -24,6 +24,10 @@ inline constexpr int32_t kProbabilityValueCount = 20;
 inline constexpr uint8_t kFollowPreviousProbability = 128;
 /// The lift (note-off velocity) a note takes when its file gives none or one out of range.
 inline constexpr uint8_t kDefaultLift = 64;
+/// The velocity a note takes when its file gives none or one out of range.
+inline constexpr uint8_t kDefaultVelocity = 64;
+/// The highest velocity or lift a note holds.
+inline constexpr uint8_t kMaxVelocity = 127;
 /// Before community 1.3, a probability byte of 0 made a note play only while FILL is held.
 inline constexpr uint8_t kLegacyFillProbability = 0;
 /// Before community 1.3, a probability byte of 128 made a note play only while FILL is not held.
