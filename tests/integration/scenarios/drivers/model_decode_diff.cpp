@@ -34,6 +34,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -45,6 +46,7 @@
 #include <string_view>
 #include <type_traits>
 #include <variant>
+#include <vector>
 
 #include "model/project_bridge/controls_bridge.h"
 #include "scenarios/drivers/driver.h"
@@ -354,6 +356,47 @@ int compare_slots(const char* label, const deluge::project::Song& project, const
 
 /// Every synth track's arp @p file holds is the one @p project's record holds: what loading kept, or what a save and
 /// reload kept.
+/// 0 when the loaded topology's order is the saved file's: its outputs (the tracks), each kit's drums (its rows), and
+/// the session and arrangement-only clips; else 5 after printing the first difference.
+int compare_topology_order(const deluge::project::Topology& topology, const SongDocument& file) {
+	auto differ = [](const std::string& what) {
+		std::fprintf(io.err, "FAIL topology order: %s\n", what.c_str());
+		return 5;
+	};
+	if (file.output_order.size() != topology.tracks.size()) {
+		return differ(std::to_string(file.output_order.size()) + " outputs saved, "
+		              + std::to_string(topology.tracks.size()) + " tracks recorded");
+	}
+	for (size_t i = 0; i < topology.tracks.size(); ++i) {
+		const SongDocument::OutputEntry& entry = file.output_order[i];
+		const deluge::project::Track& track = topology.tracks[i];
+		if (deluge::project::TrackId{entry.id} != track.id) {
+			return differ("track " + std::to_string(i));
+		}
+		const size_t rows = track.device.kit ? track.device.kit->rows.size() : 0;
+		if (entry.drums.size() != rows) {
+			return differ("track " + std::to_string(i) + "'s row count");
+		}
+		for (size_t j = 0; j < rows; ++j) {
+			if (deluge::project::KitRowId{entry.drums[j].id} != track.device.kit->rows[j].id) {
+				return differ("track " + std::to_string(i) + "'s row " + std::to_string(j));
+			}
+		}
+	}
+	std::vector<deluge::project::ClipId> session;
+	std::vector<deluge::project::ClipId> arrangement_only;
+	for (const SongDocument::ClipEntry& clip : file.clip_order) {
+		(clip.arrangement_only ? arrangement_only : session).push_back(deluge::project::ClipId{clip.id});
+	}
+	if (!std::ranges::equal(session, topology.session_clips)) {
+		return differ("the session clips");
+	}
+	if (!std::ranges::equal(arrangement_only, topology.arrangement_only_clips)) {
+		return differ("the arrangement-only clips");
+	}
+	return 0;
+}
+
 int compare_synth_arps(const char* when, const deluge::project::Song& project, const SongDocument& file) {
 	for (const auto& [id, output] : file.outputs) {
 		if (!output.arp) {
@@ -435,6 +478,9 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		if (int r = compare_synth_arps("saved and reloaded", m, *original)) {
 			return r;
 		}
+	}
+	if (int r = compare_topology_order(m.topology, d)) {
+		return r;
 	}
 
 	if (!(d.transport == m.transport)) {
