@@ -27,6 +27,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -90,6 +91,11 @@ public:
 	/// @return The voice, for release.
 	VoiceId note_on(NoteOn on, uint32_t order) {
 		assert(on.unison_count >= 1 && on.unison_count <= kMaxParts);
+		while (committed_parts() + on.unison_count > kMaxParts) {
+			if (steal_one() == 0) {
+				break;
+			}
+		}
 		const VoiceId voice = ++last_voice_;
 		for (uint32_t u = 0; u < on.unison_count; ++u) {
 			assert(waiting_count_ < kMaxParts);
@@ -105,6 +111,7 @@ public:
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
 		assert(n <= kMaxBlock);
+		retire();
 		admit();
 		layout();
 		write_controls(controls);
@@ -117,6 +124,50 @@ public:
 		else if (shapes_.remainder == Width::MONO) {
 			render_bank(mono_, n);
 		}
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s] && parts_[s].leaving) {
+				parts_[s].faded = true;
+			}
+		}
+	}
+
+	/// @brief Releases @p voice's parts: each stage's release hook, at once for a live part, at admission for a
+	/// waiting one.
+	void release(VoiceId voice) {
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s] && parts_[s].voice == voice && !parts_[s].released) {
+				parts_[s].released = true;
+				apply_to_state(s, [&](Lane& lane) { release_hooks(lane); });
+			}
+		}
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			if (waiting_[w].voice == voice) {
+				waiting_[w].released = true;
+			}
+		}
+	}
+
+	/// @brief Makes at least @p parts parts leave: whole voices, released ones first, oldest first.
+	void cull(std::size_t parts) {
+		std::size_t gone = 0;
+		while (gone < parts) {
+			const std::size_t taken = steal_one();
+			if (taken == 0) {
+				break;
+			}
+			gone += taken;
+		}
+	}
+
+	/// @return The parts that will sound: live and not leaving, plus waiting.
+	[[nodiscard]] std::size_t committed_parts() const {
+		std::size_t n = waiting_count_;
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s] && !parts_[s].leaving) {
+				++n;
+			}
+		}
+		return n;
 	}
 
 	/// @brief Calls `f(slot, part)` for each live part.
@@ -257,6 +308,9 @@ private:
 			parts_[slot] = waiting_[w];
 			parts_[slot].at = {};
 			pending_[slot] = started(parts_[slot]);
+			if (parts_[slot].released) {
+				release_hooks(pending_[slot]);
+			}
 			live_[slot] = true;
 			++live_count_;
 		}
@@ -345,6 +399,127 @@ private:
 			parts_[s].at = at;
 		}
 		shapes_ = target;
+	}
+
+	/// Runs @p f on the part in @p slot's lane as scalars, then writes it back.
+	template <class F>
+	void apply_to_state(std::size_t slot, const F& f) {
+		const Address at = parts_[slot].at;
+		if (at.width == Width::NONE) {
+			f(pending_[slot]);
+			return;
+		}
+		with_bank(at, [&](auto& bank) {
+			Lane lane = read_lane(bank, at.lane);
+			f(lane);
+			write_lane(bank, at.lane, lane);
+		});
+	}
+
+	/// Every stage's release hook on @p lane.
+	void release_hooks(Lane& lane) const {
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(
+			    [&] {
+				    if constexpr (has_release<Stages>) {
+					    Stages::release(std::get<I>(shared_), std::get<I>(lane.state));
+				    }
+			    }(),
+			    ...);
+		}(std::index_sequence_for<Stages...>{});
+	}
+	/// Every stage's fade hook on @p lane.
+	void fade_hooks(Lane& lane) const {
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(
+			    [&] {
+				    if constexpr (has_fade<Stages>) {
+					    Stages::fade(std::get<I>(shared_), std::get<I>(lane.state));
+				    }
+			    }(),
+			    ...);
+		}(std::index_sequence_for<Stages...>{});
+	}
+	/// Whether any stage says @p lane has finished sounding.
+	[[nodiscard]] static bool finished(const Lane& lane) {
+		bool done = false;
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(
+			    [&] {
+				    if constexpr (has_finished<Stages>) {
+					    done = done || Stages::finished(std::get<I>(lane.state));
+				    }
+			    }(),
+			    ...);
+		}(std::index_sequence_for<Stages...>{});
+		return done;
+	}
+
+	/// Marks one voice leaving (released voices first, then the oldest; waiting voices too, which never sounded) and
+	/// fades its live parts. @return The parts it takes, 0 if none is left to take.
+	std::size_t steal_one() {
+		VoiceId victim = 0;
+		bool victim_released = false;
+		uint32_t victim_order = std::numeric_limits<uint32_t>::max();
+		auto consider = [&](const Part& p) {
+			const bool better =
+			    (p.released && !victim_released) || (p.released == victim_released && p.order < victim_order);
+			if (victim == 0 || better) {
+				victim = p.voice;
+				victim_released = p.released;
+				victim_order = p.order;
+			}
+		};
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s] && !parts_[s].leaving) {
+				consider(parts_[s]);
+			}
+		}
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			consider(waiting_[w]);
+		}
+		if (victim == 0) {
+			return 0;
+		}
+		std::size_t taken = 0;
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s] && !parts_[s].leaving && parts_[s].voice == victim) {
+				parts_[s].leaving = true;
+				parts_[s].faded = false;
+				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane); });
+				++taken;
+			}
+		}
+		std::size_t kept = 0;
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			if (waiting_[w].voice == victim) {
+				++taken;
+			}
+			else {
+				waiting_[kept++] = waiting_[w];
+			}
+		}
+		waiting_count_ = kept;
+		return taken;
+	}
+
+	/// Frees the parts that finished in the last block, and the leaving parts whose fade has rendered.
+	void retire() {
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (!live_[s]) {
+				continue;
+			}
+			bool done = parts_[s].leaving && parts_[s].faded;
+			if (!done) {
+				with_bank(parts_[s].at, [&](auto& bank) { done = finished(read_lane(bank, parts_[s].at.lane)); });
+			}
+			if (done) {
+				vacate(parts_[s].at);
+				parts_[s] = Part{};
+				live_[s] = false;
+				--live_count_;
+			}
+		}
 	}
 
 	template <class Controls>
