@@ -1,0 +1,24 @@
+# Saving a kit over an existing one: KIT turns the boot clip into a kit, its preset browser loads the first factory kit
+# and SELECT keeps it; KIT while SAVE is held opens the kit save browser on that kit, offering its next free name;
+# turning onto an existing kit and SELECT asks to overwrite; OK saves over it and closes the browser.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Kit down
+320   button Kit up
+2000  snapshot kit-browser
+2500  button SelectEnc down
+2520  button SelectEnc up
+4000  snapshot kit
+4500  button Save down
+4600  button Kit down
+4620  button Kit up
+4700  button Save up
+6000  snapshot save-browser
+6500  encoder Select -1
+7500  snapshot on-existing
+8000  button SelectEnc down
+8020  button SelectEnc up
+9500  snapshot overwrite-menu
+10000 button SelectEnc down
+10020 button SelectEnc up
+12500 snapshot overwritten

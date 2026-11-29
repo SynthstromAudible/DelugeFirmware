@@ -1,0 +1,17 @@
+# Saving a kit row: KIT turns the boot clip into a kit and SELECT keeps the first factory kit; SAVE pressed while a row
+# is auditioned opens the kit-row save browser on that row's sound ("Save synth preset"); BACK closes it.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Kit down
+320   button Kit up
+2500  button SelectEnc down
+2520  button SelectEnc up
+4000  snapshot kit
+4500  pad 17 0 down
+4800  button Save down
+4820  button Save up
+5000  pad 17 0 up
+6500  snapshot save-browser
+7000  button Back down
+7020  button Back up
+8500  snapshot closed

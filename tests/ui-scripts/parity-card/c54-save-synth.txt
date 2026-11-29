@@ -1,0 +1,22 @@
+# Saving the boot clip's synth: SYNTH while SAVE is held opens the synth save browser on the synth's own preset,
+# offering its next free name; SELECT saves it and closes the browser; opened again, the next name after that.
+# card: content/sweep-bare.img
+100   snapshot boot
+3000  button Save down
+3100  button Synth down
+3120  button Synth up
+3200  button Save up
+4500  snapshot save-browser
+5000  button SelectEnc down
+5020  button SelectEnc up
+8000  snapshot saved
+8500  button Save down
+8600  button Synth down
+8620  button Synth up
+8700  button Save up
+10000 snapshot save-again
+10500 encoder Select +1
+11500 snapshot turned
+12000 button Back down
+12020 button Back up
+13500 snapshot closed

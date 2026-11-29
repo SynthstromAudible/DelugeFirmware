@@ -1,0 +1,12 @@
+# The fixture card for the preset and kit-row save browsers' specs: synth slots with a numbered variation, a named
+# synth with its own numbered variation, a kit, a MIDI preset and a folder. The save browsers list names only, so
+# every file's content is the same small document.
+base tests/fixtures/card
+copy SYNTHS/SYNT004.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SYNTHS/SYNT005.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SYNTHS/BASS.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SYNTHS/BASS_2.XML from=tests/fixtures/songs/two_synths_one_id.XML
+dir SYNTHS/LEADS
+copy SYNTHS/LEADS/LEAD1.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy KITS/KIT002.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy MIDI/MIDI001.XML from=tests/fixtures/songs/two_synths_one_id.XML
