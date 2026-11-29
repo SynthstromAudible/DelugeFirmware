@@ -458,8 +458,10 @@ deluge::ui::views::oled::MenuDxParam DxParamItem::present(const MenuContext& ctx
 	else {
 		return m;
 	}
+	// An operator's 21 bytes, or the pitch envelope's 8 (`op` 6): the bytes after them are the globals, not its own.
 	const size_t first = static_cast<size_t>(op) * 21;
-	std::copy_n(params.begin() + first, std::min(m.op.size(), params.size() - first), m.op.begin());
+	const size_t own = op == 6 ? 8 : m.op.size();
+	std::copy_n(params.begin() + first, own, m.op.begin());
 	m.selected = static_cast<int8_t>(idx);
 	return m;
 }

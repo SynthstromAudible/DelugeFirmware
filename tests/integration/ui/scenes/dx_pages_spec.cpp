@@ -453,6 +453,9 @@ describe dx_pages("the DX7 menu pages", ${
 		const auto pitch_env = presented(6 * 21 + 5);
 		expect(static_cast<int32_t>(pitch_env.layout)).to_equal(static_cast<int32_t>(Layout::Envelope));
 		expect(static_cast<int32_t>(pitch_env.op[5])).to_equal(static_cast<int32_t>(patch.params[6 * 21 + 5]));
+		for (size_t i = 8; i < pitch_env.op.size(); i++) {
+			expect(static_cast<int32_t>(pitch_env.op[i])).to_equal(0); // the pitch envelope has 8 bytes, the rest none
+		}
 		const auto depth = presented(9);
 		expect(static_cast<int32_t>(depth.layout)).to_equal(static_cast<int32_t>(Layout::Scaling));
 		expect(std::string{depth.curves[0]}).to_equal(std::string{dx::curve_name(patch.params[11])});
