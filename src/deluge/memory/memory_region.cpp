@@ -68,8 +68,15 @@ uint32_t MemoryRegion::padSize(uint32_t requiredSize) {
 			extraSize += maxAlign_;
 			requiredSize -= maxAlign_;
 		}
+		// What's left after taking off whole maxAlign_ chunks can be 1, 2 or 4: a power of 2, so it would be kept
+		// below, but not a multiple of 8, which would leave the total unaligned. Round those up to 8 and no further:
+		// 8, 16 and 32 are fine as they are, and padding them out to minAlign_ would stop exact multiples of
+		// maxAlign_ from packing
+		if (requiredSize < 8) {
+			requiredSize = 8;
+		}
 		// if it's not a power of 2 go up to the next power of 2
-		if (!((requiredSize & (requiredSize - 1)) == 0)) {
+		else if (!((requiredSize & (requiredSize - 1)) == 0)) {
 			int magnitude = 32 - clz(requiredSize);
 			requiredSize = 1 << magnitude;
 		}

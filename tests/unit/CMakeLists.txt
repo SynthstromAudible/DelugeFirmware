@@ -118,6 +118,7 @@ add_executable(UnitTests
         mic_velocity_echo_tests.cpp
         mic_velocity_map_tests.cpp
         mic_velocity_delay_tests.cpp
+        sample_folder_index_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

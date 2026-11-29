@@ -531,7 +531,11 @@ addNewNote:
 					newLength = note->length + squareStart + squareWidth - noteEnd;
 				}
 
+				// When wrap-editing, complexSetNoteLength() rebuilds the note array and can free the old one, so find
+				// the note again by its position (which doesn't change) rather than keep the old pointer.
+				int32_t notePos = note->pos;
 				complexSetNoteLength(note, newLength, modelStack, action);
+				note = notes.getElement(notes.search(notePos, GREATER_OR_EQUAL));
 
 				*firstNote = *lastNote = note;
 
@@ -1093,24 +1097,19 @@ modifyNote:
 			                                                     modelStack->noteRowId, &notes, false);
 		}
 
-		// Doing a wrap while reversed is unique because we have to move our note from one end of the array to the other
-		if (wrapping && reversed) {
-			int32_t probability = note->getProbability();
-			Iterance iterance = note->getIterance();
-			int32_t fill = note->getFill();
-			int32_t noteOnVelocity = note->getVelocity();
-			uint16_t lockSet = note->getLockSet();
-			AnchorMarker anchorMarker = note->anchorMarker;
+		// Doing a wrap while reversed is unique because we have to move our note from one end of the array to the
+		// other. With only one note it's at both ends already. Otherwise insert the new slot first: the insert can need
+		// memory (deleting first could even free the whole array), and if it fails nothing has changed yet.
+		if (wrapping && reversed && notes.getNumElements() > 1) {
+			int32_t newI = notes.getNumElements();
+			if (notes.insertAtIndex(newI) != Error::NONE) {
+				ignoreNoteOnsBefore_ = 0;
+				return; // Leave the note as it was
+			}
+			*notes.getElement(newI) = *notes.getElement(0); // Re-fetch both: the insert may have moved the array
 			notes.deleteAtIndex(0, 1, false);
-			i = notes.getNumElements();
-			notes.insertAtIndex(i); // Shouldn't be able to fail.
+			i = newI - 1;
 			note = notes.getElement(i);
-			note->setProbability(probability);
-			note->setVelocity(noteOnVelocity);
-			note->setIterance(iterance);
-			note->setFill(fill);
-			note->setLockSet(lockSet);
-			note->anchorMarker = anchorMarker;
 		}
 
 		note->pos = newNoteLeftPos; // This will stay the same if we're pingponging
@@ -3071,8 +3070,11 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 	// Go through each Note within the original length
 	for (int32_t i = 0; i < numNotesBefore; i++) {
 		Note* note = notes.getElement(i);
+		// Copy what we need: the loop below can delete this note from the array (when its first repeat fails its
+		// iterance), after which `note` points at a different note or at memory the array no longer uses
 		Iterance iterance = note->iterance;
 		int32_t pos = note->pos;
+		int32_t noteLength = note->length;
 
 		// If it's iteration dependent
 		if (iterance != kDefaultIteranceValue) {
@@ -3095,7 +3097,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 				if (pingponging && (whichRepeatTotal & 1)) {
 					thisRepeatedNotePos = -thisRepeatedNotePos;
 					if (noteTailsAllowed) {
-						thisRepeatedNotePos += (oldLoopLength - note->length);
+						thisRepeatedNotePos += (oldLoopLength - noteLength);
 						if (thisRepeatedNotePos < 0) {
 							thisRepeatedNotePos =
 							    oldLoopLength
@@ -3253,6 +3255,10 @@ void NoteRow::resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMake
 
 // TODO: make this compatible with reverse playback
 void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
+
+	if (!notes.getNumElements()) {
+		return; // No notes, so the play-pos can't be inside one (and the lookup below would have no element)
+	}
 
 	int32_t effectiveCurrentPos = modelStack->getLastProcessedPos(); // Why did we not opt for the "actual" one?
 
@@ -4278,7 +4284,8 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	}
 
 	// Deal with single droning note case - but don't do this for samples in CUT or STRETCH mode
-	if (numToInsert == 1 && notes.getElement(0)->length == otherNoteRowLength) {
+	// (This row can be empty - then there's no note of ours to extend, so take the normal path)
+	if (numToInsert == 1 && notes.getNumElements() && notes.getElement(0)->length == otherNoteRowLength) {
 		Sound* sound = nullptr;
 		ParamManagerForTimeline* paramManagerNow = nullptr;
 

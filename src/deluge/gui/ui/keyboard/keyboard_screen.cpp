@@ -229,8 +229,8 @@ void KeyboardScreen::updateActiveNotes() {
 
 	// Map from the current index of a note to its index in the previous note state.
 	//
-	// -1 if the note was not present in the previous
-	std::array<size_t, kMaxNumActiveNotes> currentToLastIdx;
+	// -1 if the note was not present in the previous (so this must be signed: the "< 0" test below relies on it)
+	std::array<int32_t, kMaxNumActiveNotes> currentToLastIdx;
 	{
 		size_t currentIdx;
 		for (currentIdx = 0; currentIdx < currentNotesState.count; ++currentIdx) {
@@ -742,7 +742,8 @@ void KeyboardScreen::selectEncoderAction(int8_t offset) {
 	         && getCurrentInstrumentClip()->inScaleMode) {
 
 		toggleScaleModeOnButtonRelease = false;
-		int32_t newRootNote = ((currentSong->key.rootNote + kOctaveSize) + offset) % kOctaveSize;
+		// offset can be more than an octave down (a fast turn), and C's % keeps the sign, so wrap into 0..11 properly
+		int32_t newRootNote = (((currentSong->key.rootNote + offset) % kOctaveSize) + kOctaveSize) % kOctaveSize;
 		instrumentClipView.setupChangingOfRootNote(newRootNote);
 		bool useSharps = useSharpsForNoteNames(); // Of the new key
 
