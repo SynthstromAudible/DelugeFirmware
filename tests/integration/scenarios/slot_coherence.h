@@ -96,6 +96,11 @@ std::string topology_shadow_failure(const char* prefix);
 /// @return Why it fails (a snapshot walk changed the lists, or no walk took the snapshot), or empty.
 std::string render_walk_failure(const char* prefix);
 
+/// @brief Prints the arrangement instances the render wrote itself and the take instances that found no room
+///        (`<prefix>-INSTANCE-WRITES render= overflows=`).
+/// @return Why it fails (either is not 0), or empty.
+std::string instance_writes_failure(const char* prefix);
+
 /// @brief Visit every setting group of every owner @p song addresses: the song, each output's track and (MIDI and CV)
 ///        instrument device, each kit lane, each note row and each audio clip.
 /// @param song  The song.

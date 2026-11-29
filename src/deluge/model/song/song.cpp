@@ -36,6 +36,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
@@ -4688,20 +4689,13 @@ Error Song::placeFirstInstancesOfActiveClips(int32_t pos) {
 		Clip* clip = live.clips.session_clips[c];
 
 		if (isClipActive(clip)) {
-			int32_t clipInstanceI = std::ssize(clip->output->clipInstances);
-			Error error = deluge::error_of(clip->output->clipInstances.insertAt(clipInstanceI));
-			if (error != Error::NONE) {
-				return error;
+			if (!deluge::channel::begin_take_instance(*clip->output, *clip, pos, clip->loopLength())) {
+				return Error::INSUFFICIENT_RAM;
 			}
-
-			ClipInstance* clipInstance = &clip->output->clipInstances[clipInstanceI];
-			clipInstance->clip = clip;
-			clipInstance->length = clip->loopLength();
-			clipInstance->pos = pos;
-			deluge::bridge::mark_topology_dirty();
 		}
 	}
-
+	// The take's first instances into the store now: the interaction tier reads them from here on
+	deluge::channel::commit_instance_copies(*this);
 	return Error::NONE;
 }
 
@@ -4722,21 +4716,13 @@ void Song::endInstancesOfActiveClips(int32_t pos, bool detachClipsToo) {
 				clipNow->beingRecordedFromClip = nullptr;
 			}
 
-			int32_t clipInstanceI = clip->output->clipInstances.firstAtOrAfter(pos + 1) - 1;
-			if (clipInstanceI >= 0) {
-				ClipInstance* clipInstance = &clip->output->clipInstances[clipInstanceI];
-				if (clipInstance->clip == clipNow) {
-					int32_t newLength = pos - clipInstance->pos;
-					if (newLength == 0) {
-						clip->output->clipInstances.erase(clip->output->clipInstances.begin() + clipInstanceI);
-					}
-					else {
-						clipInstance->length = newLength;
-						deluge::bridge::mark_topology_dirty();
-					}
-				}
-			}
+			// The take's instance ends here; one that would end where it began goes
+			deluge::channel::end_take_instance(*clip->output, *clipNow, pos);
 		}
+	}
+	// Into the store now, where the interaction tier reads it next
+	if (!deluge::memory::onRenderTier()) {
+		deluge::channel::commit_instance_copies(*this);
 	}
 }
 

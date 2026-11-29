@@ -117,6 +117,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_effect.h"
@@ -144,6 +145,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
@@ -714,6 +716,16 @@ struct KnobTurn {
 	int32_t value;
 };
 std::vector<KnobTurn> g_knobAt;
+
+/// RENDER_LAUNCH: `<block>:<session clip index>,…`; unset by default. At each block the clip's status is toggled, as a
+/// pad press in the song view toggles it: the render launches or stops it at the next quantised point, which while
+/// recording into the arrangement begins or ends its take's instance on the render.
+struct Launch {
+	unsigned long long block;
+	int32_t clip;
+};
+std::vector<Launch> g_launchAt;
+size_t g_launchesDone = 0;
 size_t g_knobsDone = 0;
 int32_t g_knobsApplied = 0;
 
@@ -737,6 +749,20 @@ void readArrangeRecord() {
 		g_sourceEditAt = std::strtoull(at, nullptr, 10);
 	}
 	g_sourceEditAsked = g_sourceEditAt.has_value();
+	g_launchAt.clear();
+	g_launchesDone = 0;
+	for (const char* at = std::getenv("RENDER_LAUNCH"); at != nullptr && *at != '\0';) {
+		const char* comma = std::strchr(at, ',');
+		const std::string item(at, comma != nullptr ? static_cast<size_t>(comma - at) : std::strlen(at));
+		at = comma != nullptr ? comma + 1 : nullptr;
+		unsigned long long block = 0;
+		int clip = 0;
+		if (std::sscanf(item.c_str(), "%llu:%d", &block, &clip) != 2) {
+			g_report.fail("LAUNCH a launch is not <block>:<session clip index>");
+			continue;
+		}
+		g_launchAt.push_back({block, clip});
+	}
 	const char* list = std::getenv("RENDER_KNOB");
 	for (const char* at = list; at != nullptr && *at != '\0';) {
 		const char* comma = std::strchr(at, ',');
@@ -964,6 +990,28 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	const int32_t sourceLength = sourceRow.loopLengthIfIndependent();
 	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
+}
+
+/// @brief Print every output's arrangement instances from the store, in the output list's order: where each starts,
+/// how long it plays, and its clip (`s<i>` a session clip, `a<i>` an arrangement-only one, `-` none).
+void dumpTakeInstances() {
+	const auto& session_clips = currentSong->live.clips.session_clips;
+	const auto& arranged = currentSong->live.clips.arrangement_only_clips;
+	int32_t o = 0;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next, o++) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			std::string clip = "-";
+			if (instance.clip != nullptr) {
+				const auto s = std::ranges::find(session_clips, instance.clip);
+				const auto a = std::ranges::find(arranged, instance.clip);
+				clip = s != session_clips.end() ? "s" + std::to_string(s - session_clips.begin())
+				       : a != arranged.end()    ? "a" + std::to_string(a - arranged.begin())
+				                                : "?";
+			}
+			printf("RS-TAKE-INSTANCE output=%d pos=%d length=%d clip=%s\n", static_cast<int>(o),
+			       static_cast<int>(instance.pos), static_cast<int>(instance.length), clip.c_str());
+		}
+	}
 }
 
 /// @brief Print every arrangement take's lanes from the model: its length, then each lane's base and nodes (position,
@@ -1237,6 +1285,16 @@ void stepPlaying() {
 		printf("RS-METRONOME block=%llu on=%d\n", static_cast<unsigned long long>(g_blocksRendered),
 		       playbackHandler.metronomeOn ? 1 : 0);
 	}
+	while (g_launchesDone < g_launchAt.size() && g_blocksRendered >= g_launchAt[g_launchesDone].block) {
+		const Launch& launch = g_launchAt[g_launchesDone++];
+		const auto& clips = currentSong->live.clips.session_clips;
+		if (launch.clip < 0 || launch.clip >= std::ssize(clips)) {
+			g_report.fail("LAUNCH the song has no session clip %d", launch.clip);
+			continue;
+		}
+		session.toggleClipStatus(clips[launch.clip], nullptr, false, kInternalButtonPressLatency);
+		printf("RS-LAUNCH block=%llu clip=%d\n", static_cast<unsigned long long>(g_blocksRendered), launch.clip);
+	}
 	while (g_knobsDone < g_knobAt.size() && g_blocksRendered >= g_knobAt[g_knobsDone].block) {
 		turnKnob(g_blocksRendered, g_knobAt[g_knobsDone]);
 		g_knobsDone++;
@@ -1294,6 +1352,9 @@ void report() {
 	}
 	if (const std::string walk = deluge::harness::render_walk_failure("RS"); !walk.empty()) {
 		g_report.fail("TOPOLOGY-WALK %s", walk.c_str());
+	}
+	if (const std::string writes = deluge::harness::instance_writes_failure("RS"); !writes.empty()) {
+		g_report.fail("INSTANCE-WRITES %s", writes.c_str());
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {
@@ -1382,6 +1443,7 @@ void report() {
 			g_report.fail("TAKE-STALE a collection's published lanes are not its model's after the take");
 		}
 		dumpTakes();
+		dumpTakeInstances();
 		printf("RS-TAKE-PLAYED checked=%d mismatched=%d\n", g_playedChecked, g_playedMismatched);
 #if ALPHA_OR_BETA_VERSION
 		uint32_t repeats = 0;

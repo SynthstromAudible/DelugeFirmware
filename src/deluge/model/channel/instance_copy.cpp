@@ -1,0 +1,395 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#include "model/channel/instance_copy.h"
+
+#include "libdeluge/system.h"
+#include "memory/heaps.h"
+#include "memory/memory_allocator_interface.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/channel/working_copy_table.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
+#include "model/consequence/consequence_edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "project/containers.h"
+#include "project/song.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <new>
+#include <utility>
+
+namespace deluge::channel {
+
+namespace {
+
+/// One instance a take made, as its copy holds it until the store has it whole.
+struct TakeEntry {
+	Clip* clip = nullptr;
+	int32_t pos = 0;
+	int32_t length = 0;
+	bool open = false;     ///< still growing: the output's current take instance
+	bool undoable = false; ///< a linear take's own: the commit records its creation and its final length
+	bool removed = false;  ///< ended where it began: the commit takes it out of the store, if there
+	std::optional<project::InstanceId> applied; ///< the store's id once committed
+	int32_t applied_length = 0;                 ///< what the store holds
+	Clip* applied_clip = nullptr;               ///< what the store holds
+};
+
+/// One recording output's take instances: a payload of the working-copy table.
+struct InstanceCopy {
+	Output* output = nullptr;
+	TakeEntry* entries = nullptr; ///< room for kTakeEntries
+	uint8_t count = 0;
+
+	[[nodiscard]] bool holds_copy() const noexcept { return entries != nullptr; }
+	[[nodiscard]] RetiredCopy take_copy() noexcept {
+		return {.memory = std::exchange(entries, nullptr), .destroy = &destroy_entries};
+	}
+	static void destroy_entries(void* memory) {
+		auto* entries = static_cast<TakeEntry*>(memory);
+		for (std::size_t i = 0; i < kTakeEntries; i++) {
+			entries[i].~TakeEntry();
+		}
+		memory::dealloc(memory);
+	}
+
+	/// @return The open entry, or nullptr.
+	[[nodiscard]] TakeEntry* open_entry() noexcept {
+		for (uint8_t i = count; i > 0; i--) {
+			if (entries[i - 1].open) {
+				return &entries[i - 1];
+			}
+		}
+		return nullptr;
+	}
+};
+
+/// The outputs recording at once that have a copy.
+inline constexpr std::size_t kInstanceCopies = 32;
+using Table = WorkingCopyTable<InstanceCopy, kInstanceCopies>;
+Table g_table;
+
+std::atomic<uint32_t> g_overflows{0};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_render_writes{0};
+#endif
+
+/// [interaction] The ids each output's take added, committed so far.
+struct Added {
+	const Output* output = nullptr;
+	project::model_vector<project::InstanceId> ids;
+};
+std::vector<Added> g_added;
+
+void count_overflow() noexcept {
+	g_overflows.fetch_add(1, std::memory_order_relaxed);
+}
+
+/// @return The slot holding @p output's copy (live, or ended and not yet released), or nullptr.
+[[nodiscard]] Table::Slot* slot_of(const Output& output, bool live_only) noexcept {
+	for (Table::Slot& slot : g_table.slots()) {
+		if (slot.payload.output == &output && slot.payload.holds_copy() && (!live_only || Table::live(slot))) {
+			return &slot;
+		}
+	}
+	return nullptr;
+}
+
+/// Holds the render off while the interaction tier writes a copy the render owns.
+class CopyWrite {
+public:
+	CopyWrite() {
+		if (!memory::onRenderTier()) {
+			section_.emplace();
+		}
+	}
+
+private:
+	std::optional<AudioExcludedSection> section_;
+};
+
+[[nodiscard]] std::optional<project::ClipId> clip_id(const Clip* clip) {
+	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
+}
+
+[[nodiscard]] Added& added_of(const Output& output) {
+	for (Added& added : g_added) {
+		if (added.output == &output) {
+			return added;
+		}
+	}
+	return g_added.emplace_back(Added{.output = &output});
+}
+
+} // namespace
+
+bool arm_instance_copy(Output& output) {
+	if (slot_of(output, true) != nullptr) {
+		return true;
+	}
+	Table::Slot* slot = g_table.free_slot();
+	void* memory = slot != nullptr ? memory::alloc_sdram(sizeof(TakeEntry) * kTakeEntries) : nullptr;
+	if (memory == nullptr) {
+		count_overflow();
+		return false;
+	}
+	auto* entries = static_cast<TakeEntry*>(memory);
+	for (std::size_t i = 0; i < kTakeEntries; i++) {
+		new (&entries[i]) TakeEntry{};
+	}
+	AudioExcludedSection section; // the render finds the copy from here on
+	(void)g_table.install(*slot, InstanceCopy{.output = &output, .entries = entries}, Hold::TAKE);
+	return true;
+}
+
+bool begin_take_instance(Output& output, Clip& clip, int32_t pos, int32_t length, bool undoable) {
+	if (!memory::onRenderTier()) {
+		(void)arm_instance_copy(output); // the render finds one armed before every job while recording
+	}
+	CopyWrite write;
+	Table::Slot* slot = slot_of(output, true);
+	if (slot == nullptr) {
+		count_overflow();
+		return false;
+	}
+	InstanceCopy& copy = slot->payload;
+	if (TakeEntry* open = copy.open_entry()) {
+		// The open one ends where this begins (only a late start can make it reach further)
+		open->length = std::min(open->length, pos - open->pos);
+		open->open = false;
+		open->removed = open->length <= 0;
+	}
+	if (copy.count == kTakeEntries) {
+		count_overflow();
+		slot->written = true;
+		return false;
+	}
+	copy.entries[copy.count++] =
+	    TakeEntry{.clip = &clip, .pos = pos, .length = length, .open = true, .undoable = undoable};
+	slot->written = true;
+	return true;
+}
+
+void end_take_instance(Output& output, const Clip& clip, int32_t pos, bool even_if_other) {
+	CopyWrite write;
+	Table::Slot* slot = slot_of(output, true);
+	TakeEntry* open = slot != nullptr ? slot->payload.open_entry() : nullptr;
+	if (open == nullptr || open->pos > pos || (open->clip != &clip && !even_if_other)) {
+		return;
+	}
+	open->length = pos - open->pos;
+	open->open = false;
+	open->removed = open->length <= 0;
+	slot->written = true;
+}
+
+void set_open_take_instance(Output& output, Clip& clip, int32_t length, bool close) {
+	CopyWrite write;
+	Table::Slot* slot = slot_of(output, true);
+	TakeEntry* open = slot != nullptr ? slot->payload.open_entry() : nullptr;
+	if (open == nullptr) {
+		return;
+	}
+	open->clip = &clip;
+	open->length = length;
+	open->open = !close;
+	slot->written = true;
+}
+
+std::optional<OpenTakeInstance> open_take_instance(const Output& output) {
+	CopyWrite write;
+	Table::Slot* slot = slot_of(output, true);
+	const TakeEntry* open = slot != nullptr ? slot->payload.open_entry() : nullptr;
+	if (open == nullptr) {
+		return std::nullopt;
+	}
+	return OpenTakeInstance{.clip = open->clip, .pos = open->pos, .length = open->length};
+}
+
+void end_take_instances(Output& output) {
+	if (Table::Slot* slot = slot_of(output, true)) {
+		slot->ended.store(true, std::memory_order_relaxed);
+	}
+}
+
+bool has_take_room(const Output& output) {
+	CopyWrite write;
+	const Table::Slot* slot = slot_of(output, true);
+	return slot != nullptr && slot->payload.count < kTakeEntries;
+}
+
+void arm_or_end_instance_copies(::Song& song) {
+	if (playbackHandler.recording != RecordingMode::OFF) {
+		// Each output a take may record on has its copy before the render needs it
+		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+			(void)arm_instance_copy(*output);
+		}
+		return;
+	}
+	for (Table::Slot& slot : g_table.slots()) {
+		if (slot.payload.holds_copy()) {
+			slot.ended.store(true, std::memory_order_relaxed);
+		}
+	}
+}
+
+void commit_instance_copies(::Song& song) {
+	if (g_table.held() == 0) {
+		return;
+	}
+	edits::Context ctx{song, song.project};
+	for (Table::Slot& slot : g_table.slots()) {
+		if (!slot.payload.holds_copy()) {
+			continue;
+		}
+		// What the render wrote, read with it held off; the Edits then run with it free
+		std::array<TakeEntry, kTakeEntries> seen{};
+		uint8_t count = 0;
+		bool ended = false;
+		{
+			AudioExcludedSection section;
+			if (!slot.written && !slot.ended.load(std::memory_order_relaxed)) {
+				continue;
+			}
+			count = slot.payload.count;
+			std::copy_n(slot.payload.entries, count, seen.begin());
+			slot.written = false;
+			ended = slot.ended.load(std::memory_order_relaxed);
+		}
+		Output& output = *slot.payload.output;
+		const project::TrackId track{output.id().value_or(0)};
+		Action* record_step = nullptr;
+		const auto record = [&](Clip* clip, std::expected<edits::Inverse, Error>& inverse, bool creation) {
+			if (record_step == nullptr) {
+				record_step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			}
+			if (record_step == nullptr || !inverse || !*inverse) {
+				return;
+			}
+			if (creation && clip != nullptr) {
+				// The clip first: undo, walking back, takes the instance out before the clip goes
+				(void)record_step->recordClipExistenceChange(&song, &song.live.clips.arrangement_only_clips, clip,
+				                                             ExistenceChangeType::CREATE);
+			}
+			ConsequenceRecord made = make_consequence<ConsequenceEdit>(std::move(*inverse));
+			if (made) {
+				record_step->add_consequence(std::move(made));
+			}
+			else {
+				actionLogger.note_record_failed();
+			}
+		};
+		std::array<std::optional<project::InstanceId>, kTakeEntries> applied{};
+		for (uint8_t i = 0; i < count; i++) {
+			TakeEntry& entry = seen[i];
+			applied[i] = entry.applied;
+			if (entry.removed) {
+				if (entry.applied) {
+					edits::RemoveInstance remove{track, *entry.applied};
+					(void)remove.apply(ctx);
+				}
+				continue;
+			}
+			if (!entry.applied) {
+				edits::AddInstance add{track, {.clip = clip_id(entry.clip), .pos = entry.pos, .length = entry.length}};
+				std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
+				if (inverse) {
+					applied[i] = add.added();
+					if (entry.undoable) {
+						record(entry.clip, inverse, true);
+					}
+				}
+				continue;
+			}
+			if (entry.length != entry.applied_length || entry.clip != entry.applied_clip) {
+				edits::SetInstanceClip set{track, *entry.applied, clip_id(entry.clip), entry.length};
+				std::expected<edits::Inverse, Error> inverse = set.apply(ctx);
+				if (inverse && entry.undoable) {
+					record(nullptr, inverse, false);
+				}
+			}
+		}
+		// What the store now holds, and the entries it holds whole leave the copy (their ids kept for the take's undo)
+		Added& added = added_of(output);
+		{
+			AudioExcludedSection section;
+			InstanceCopy& copy = slot.payload;
+			for (uint8_t i = 0; i < count; i++) {
+				copy.entries[i].applied = applied[i];
+				copy.entries[i].applied_length = seen[i].length;
+				copy.entries[i].applied_clip = seen[i].clip;
+			}
+			uint8_t kept = 0;
+			for (uint8_t i = 0; i < copy.count; i++) {
+				TakeEntry& entry = copy.entries[i];
+				// A take that ended keeps nothing open: what the store holds of it is the take's
+				const bool whole =
+				    entry.applied && !entry.removed
+				    && (ended
+				        || (!entry.open && entry.length == entry.applied_length && entry.clip == entry.applied_clip));
+				const bool gone = entry.removed && i < count;
+				if (whole) {
+					added.ids.push_back(*entry.applied);
+				}
+				if (whole || gone) {
+					continue;
+				}
+				copy.entries[kept++] = entry;
+			}
+			copy.count = kept;
+		}
+		if (ended) {
+			(void)g_table.release([&](const Table::Slot& candidate) { return &candidate == &slot; },
+			                      [](InstanceCopy&, bool) {});
+		}
+	}
+}
+
+std::span<const project::InstanceId> take_added(const Output& output) {
+	for (const Added& added : g_added) {
+		if (added.output == &output) {
+			return added.ids;
+		}
+	}
+	return {};
+}
+
+void forget_take_added(const Output& output) {
+	std::erase_if(g_added, [&](const Added& added) { return added.output == &output; });
+}
+
+#ifdef DELUGE_HOST
+void note_render_instance_write() noexcept {
+	g_render_writes.fetch_add(1, std::memory_order_relaxed);
+}
+
+uint32_t render_instance_writes() noexcept {
+	return g_render_writes.load(std::memory_order_relaxed);
+}
+#endif
+
+uint32_t take_instance_overflows() noexcept {
+	return g_overflows.load(std::memory_order_relaxed);
+}
+
+} // namespace deluge::channel

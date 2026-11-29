@@ -1,0 +1,19 @@
+RS-TAKE-INSTANCE output=0 pos=0 length=384 clip=s0
+RS-TAKE-INSTANCE output=0 pos=768 length=864 clip=s0
+RS-TAKE-INSTANCE output=1 pos=0 length=768 clip=a2
+RS-TAKE-INSTANCE output=2 pos=0 length=384 clip=a3
+RS-TAKE-INSTANCE output=2 pos=384 length=384 clip=a1
+RS-TAKE-INSTANCE output=2 pos=768 length=384 clip=a0
+RS-TAKE clips=4
+RS-TAKE clip=0 type=1 len=384
+RS-TAKE clip=0 row=-1 kind=3 lane=23 base=0 nodes=0,0,s 288,805306368,s 
+RS-TAKE clip=1 type=1 len=384
+RS-TAKE clip=1 row=-1 kind=3 lane=23 base=0 nodes=0,0,s 288,805306368,s 
+RS-TAKE clip=2 type=0 len=768
+RS-TAKE clip=2 row=-1 kind=3 lane=23 base=-536870912 nodes=0,0,s 83,-536870912,s 349,-536870912,i 
+RS-TAKE clip=2 row=0 kind=1 lane=24 base=2147483647 nodes=0,2147483647,s 192,536870912,s 384,2147483647,s 576,536870912,s 
+RS-TAKE clip=2 row=1 kind=1 lane=24 base=2147483647 nodes=0,2147483647,s 96,805306368,s 192,2147483647,s 288,805306368,s 384,2147483647,s 480,805306368,s 576,2147483647,s 672,805306368,s 
+RS-TAKE clip=3 type=1 len=384
+RS-TAKE clip=3 row=-1 kind=3 lane=16 base=536870912 nodes=0,2147483647,s 55,536870912,s 359,536870912,i 
+RS-TAKE clip=3 row=-1 kind=3 lane=23 base=0 nodes=0,0,s 288,805306368,s 
+RS-PCM sha256=5d51134e1e54c4741d8c3c4a4f12c6b2fcb121d15f293486daa81b1593d617b2 frames=384000 peak=1987687424 rms_db=-15.03

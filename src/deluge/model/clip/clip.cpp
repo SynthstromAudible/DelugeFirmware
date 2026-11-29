@@ -25,6 +25,7 @@
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
@@ -609,71 +610,16 @@ bool Clip::deleteSoundsWhichWontSound(Song* song) {
 	        && this != song->live.sync_scaling_clip);
 }
 
-void Clip::beginInstance(Song* song, int32_t arrangementRecordPos) {
-
-	int32_t clipInstanceI = std::ssize(output->clipInstances);
-	ClipInstance* clipInstance;
-
-	// If there's a previous instance, make sure it doesn't cut into the new one. This is only actually necessary if
-	// doing a "late start"
-	if (clipInstanceI) {
-		clipInstance = &output->clipInstances[clipInstanceI - 1];
-		int32_t maxLength = arrangementRecordPos - clipInstance->pos;
-
-		if (maxLength <= 0) { // Shouldn't normally go below 0...
-			// This can run on the render (arrangement recording's ticks). There, deletingClipInstanceForClip() would
-			// freeze with E473: with no action it discards the undo logs and deletes the clip at once, and both hand
-			// clips to AudioEngine::retire(), which only the interaction tier may call. Believed unreachable: it needs
-			// the output's last instance to start at or after the record position, and arrangement recording clears
-			// the instances from that position on before it begins a new one.
-			const int32_t numInstancesBefore = std::ssize(output->clipInstances);
-			song->deletingClipInstanceForClip(output, clipInstance->clip, nullptr, false); // Calls audio routine...
-			clipInstanceI--;
-			// For an arrangement-only clip that deletes the clip and its instances with it, and may free the array,
-			// so the pointer taken above is not used again: the slot is reused if it is still there, and otherwise a
-			// new instance goes in at its sorted position.
-			if (std::ssize(output->clipInstances) == numInstancesBefore) {
-				clipInstance = &output->clipInstances[clipInstanceI];
-				goto setupClipInstance;
-			}
-			if (auto inserted = output->clipInstances.insertSorted(arrangementRecordPos)) {
-				clipInstance = &output->clipInstances[*inserted];
-				goto setupClipInstance;
-			}
-			return;
-		}
-		else {
-			if (clipInstance->length > maxLength) {
-				clipInstance->length = maxLength;
-				deluge::bridge::mark_topology_dirty();
-			}
-		}
-	}
-
-	if (output->clipInstances.insertAt(clipInstanceI)) {
-		clipInstance = &output->clipInstances[clipInstanceI];
-setupClipInstance:
-		clipInstance->clip = this;
-		clipInstance->length = loopLength();
-		clipInstance->pos = arrangementRecordPos;
-		deluge::bridge::mark_topology_dirty();
-	}
+void Clip::beginInstance(Song* /*song*/, int32_t arrangementRecordPos) {
+	// The take's instance goes into the output's working copy, closing the one before it there; the store has it at the
+	// next commit
+	(void)deluge::channel::begin_take_instance(*output, *this, arrangementRecordPos, loopLength());
 }
 
 void Clip::endInstance(int32_t arrangementRecordPos, bool evenIfOtherClip) {
-	int32_t clipInstanceI = output->clipInstances.firstAtOrAfter(arrangementRecordPos) - 1;
-	if (clipInstanceI >= 0) {
-		ClipInstance* clipInstance = &output->clipInstances[clipInstanceI];
-
-		// evenIfOtherClip is an emergency hung over New Year's Day 2019 fix to the problem where this could get called
-		// on the wrong Clip (same Instrument though) because getClipToRecordTo() returns wrong Clip because activeClip
-		// has already been changed on Instrument because other Clip became it already in same launch.
-		if (clipInstance->clip == this || evenIfOtherClip) {
-			clipInstance->length = arrangementRecordPos - clipInstance->pos;
-			deluge::bridge::mark_topology_dirty();
-		}
-	}
-
+	// evenIfOtherClip: called on the wrong Clip (same Instrument) when getClipToRecordTo() returns another because the
+	// output's activeClip already changed in the same launch
+	deluge::channel::end_take_instance(*output, *this, arrangementRecordPos, evenIfOtherClip);
 	beingRecordedFromClip = nullptr;
 }
 
@@ -1155,17 +1101,12 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 				return false;
 			}
 
-			// Find the ClipInstance which we expect to have already been created
-			int32_t clipInstanceI =
-			    output->clipInstances.firstAtOrAfter(playbackHandler.getActualArrangementRecordPos() + 1) - 1;
-
-			// If it can't be found (should be impossible), we'll just get out and leave everything the same, so at
-			// least nothing will crash
-			if (clipInstanceI < 0) {
+			// The take's instance, which we expect to have already been made; if there is none (should be impossible),
+			// leave everything the same, so at least nothing will crash
+			const std::optional<deluge::channel::OpenTakeInstance> open = deluge::channel::open_take_instance(*output);
+			if (!open) {
 				return false;
 			}
-
-			ClipInstance* clipInstance = &output->clipInstances[clipInstanceI];
 
 			if (type == ClipType::AUDIO) {
 
@@ -1173,24 +1114,13 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 				// untouched params, so that can all be one ClipInstance
 
 				if (repeatCount >= 1) {
-
-					int32_t oldClipInstancePos = clipInstance->pos;
-
-					clipInstance->length = repeatCount * loopLength();
-
-					// And then we'll need a new ClipInstance for this new instance that we're gonna record some
+					// The repeats so far end it, and a new instance begins for the repeat we're gonna record some
 					// automation on
-					clipInstanceI++;
-
-					Error error = deluge::error_of(output->clipInstances.insertAt(clipInstanceI));
-					if (error != Error::NONE) {
+					deluge::channel::set_open_take_instance(*output, *this, repeatCount * loopLength(), true);
+					if (!deluge::channel::begin_take_instance(*output, *this, open->pos + repeatCount * loopLength(),
+					                                          0)) {
 						return false;
 					}
-
-					clipInstance = &output->clipInstances[clipInstanceI];
-
-					clipInstance->pos = oldClipInstancePos + repeatCount * loopLength();
-					deluge::bridge::mark_topology_dirty();
 				}
 			}
 
@@ -1229,9 +1159,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			expectNoFurtherTicks(modelStack->song, false); // Don't sound
 
-			clipInstance->clip = newClip;
-			clipInstance->length = newLength;
-			deluge::bridge::mark_topology_dirty();
+			deluge::channel::set_open_take_instance(*output, *newClip, newLength, false);
 
 			newClip->activeIfNoSolo =
 			    true; // Must set this before calling setPos, otherwise, ParamManagers won't know to expectEvent()

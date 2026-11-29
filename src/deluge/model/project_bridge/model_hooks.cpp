@@ -22,6 +22,7 @@
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
@@ -65,6 +66,11 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 		deluge::noteIndexedNodeEdit();
 		break;
 	case ModelEdit::TOPOLOGY:
+#ifdef DELUGE_HOST
+		if (deluge::memory::onRenderTier()) {
+			deluge::channel::note_render_instance_write(); // the render writes a take's instances to its copy only
+		}
+#endif
 		deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR);
 		deluge::bridge::mark_topology_dirty();
 		return;
