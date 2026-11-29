@@ -331,6 +331,11 @@ std::string model_digest(const CaseSpec& spec, const SongScope& s) {
 	                   folder_digest(spec.folder));
 }
 
+/// @return The digest of a frame with the browser closed: the model alone.
+std::string closed_digest(const CaseSpec& spec, const SongScope& s) {
+	return fx::browser_digest("none", model_digest(spec, s), "", "", "", -1);
+}
+
 /// @return A step's popups as `diff::popups_text` gives them, then each error the step showed as `error <text>`.
 std::string popups_and_errors(const std::vector<deluge::ui::scenes::spec::PopupEvent>& events) {
 	std::string out = diff::popups_text(events);
@@ -559,8 +564,11 @@ public:
 				}
 			}
 		}
-		f.model = fx::browser_digest(top, model_digest(spec_, song_), legacy_leds(), Browser::currentDir,
-		                             QwertyUI::enteredText, Peek::selected());
+		// A closed browser's frame is the model alone: what legacy leaves in its browser state and the view's LEDs
+		// after it closes is no browser's.
+		f.model = top == "none" ? closed_digest(spec_, song_)
+		                        : fx::browser_digest(top, model_digest(spec_, song_), legacy_leds(),
+		                                             Browser::currentDir, QwertyUI::enteredText, Peek::selected());
 		f.popups = popups_and_errors(popups_.events());
 		popups_.clear();
 		return f;
