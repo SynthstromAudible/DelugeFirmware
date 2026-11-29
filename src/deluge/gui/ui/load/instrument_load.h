@@ -109,6 +109,9 @@ struct InstrumentLoadRequest {
 	MidiDefinitionTarget definition{};
 	/// Set by InstrumentLoad::request(): the generation its LoadTicket names.
 	uint32_t generation = 0;
+	/// Set by InstrumentLoad::request(): deluge::songGeneration() as it was asked for. The clips and instruments the
+	/// request names are that song's, so it is dropped once another song (or a load's stand-in) is current.
+	uint32_t songGeneration = 0;
 };
 
 /// @brief What the browser decided about a load before any card work: done already, reuse an Instrument, or read one.

@@ -24,6 +24,7 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "io/midi/mapping_index_stale.h"
 #include "memory/general_memory_allocator.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -112,6 +113,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 	}
 	InstrumentLoadRequest ticketed = request;
 	ticketed.generation = ticket.generation;
+	ticketed.songGeneration = deluge::songGeneration();
 	// Main's detents pile up only while `doPresetNavigation` runs for the same output; behind anything else (a new
 	// track, a change of type, another output's turn) its turn arrives on its own and moves one preset.
 	ticketed.preset.behindLoad =
@@ -293,6 +295,14 @@ bool InstrumentLoad::supersede() {
 }
 
 bool InstrumentLoad::step() {
+	// A load asked for under another song names that song's clips and instruments, and the song has been let go: a
+	// load or clear freed it, or a swap took it out of play. It is dropped as a cancelled one is, creations included,
+	// and what it parsed is deleted, never having been added to a song.
+	if (phase_ != Phase::Idle && active_.songGeneration != deluge::songGeneration()) {
+		pileOrigin_.reset();
+		dropActive();
+		return phase_ != Phase::Idle;
+	}
 	// A newer request cancels this one at a phase boundary. The swap runs in one pass, so it never is one; a walk's is
 	// once it has landed (stepWalk()).
 	// Main's `doPresetNavigation` reads the landed preset's document before it takes the detents that piled up behind
