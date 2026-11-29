@@ -17,6 +17,7 @@
 #include "dsp/float/osc/saw_bands.h"
 
 #include "board_config.h"
+#include "dsp/float/osc/detail/quarter_sine.h"
 
 #include <array>
 #include <numbers>
@@ -35,40 +36,6 @@ bool saw_bands_built = false;
 namespace {
 
 constexpr std::size_t kBandStride = kSawBandSize + 1;
-constexpr std::size_t kQuarter = kSawBandSize / 4;
-
-/// cos and sin of 2π/kSawBandSize, as the nearest doubles.
-constexpr double kStepCos = 0.9999952938095762;
-constexpr double kStepSin = 0.003067956762965976;
-
-/// sin(2π k / kSawBandSize) for k = 0 … kSawBandSize / 4, from basic double arithmetic only.
-/// Rotating (cos, sin) by the step angle k times accumulates a rounding error of about k · 1e-16, so every entry is
-/// within 1e-13 of the true sine; the top entry is set to its exact value, 1.
-struct QuarterSine {
-	std::array<double, kQuarter + 1> value{};
-
-	QuarterSine() {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		double c = 1.0;
-		double s = 0.0;
-		for (std::size_t k = 1; k < kQuarter; ++k) {
-			const double next_c = (c * kStepCos) - (s * kStepSin);
-			const double next_s = (s * kStepCos) + (c * kStepSin);
-			c = next_c;
-			s = next_s;
-			value[k] = s;
-		}
-		value[kQuarter] = 1.0;
-	}
-
-	/// sin(2π k / kSawBandSize) for any k below kSawBandSize, by the sine's symmetries.
-	[[nodiscard]] double at(std::size_t k) const {
-		if (k >= kSawBandSize / 2) {
-			return -at(k - (kSawBandSize / 2));
-		}
-		return value[k <= kQuarter ? k : (kSawBandSize / 2) - k];
-	}
-};
 
 } // namespace
 
@@ -79,7 +46,7 @@ void build_saw_bands() {
 	}
 	// About 4 KB, on the caller's stack for the one build (at boot, off the audio tier) rather than in .bss for the
 	// image's life.
-	const QuarterSine sine;
+	const detail::QuarterSine sine;
 	const double scale = -2.0 / std::numbers::pi;
 	for (std::size_t i = 0; i < kBandStride; ++i) {
 		// Band 10 holds harmonic 1; band b adds the harmonics above 2^(9 − b) up to 2^(10 − b).
