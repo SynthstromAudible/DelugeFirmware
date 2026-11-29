@@ -432,11 +432,11 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		using Layout = deluge::ui::views::oled::MenuDxParam::Layout;
 		const deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		std::array<char, 32> shown_title{}; // the title a presented page points at: outlives each call below
 		const auto presented = [&](int16_t param) {
 			menu_scene().land_dx(menu::DxState{.param = param});
 			r.open(nodes::dx_param);
-			std::array<char, 32> title{};
-			return nodes::kDxParam.present(r.menu_context(), r.state(), title);
+			return nodes::kDxParam.present(r.menu_context(), r.state(), shown_title);
 		};
 		const auto detune = presented(dx::kRandomDetune);
 		expect(static_cast<int32_t>(detune.layout)).to_equal(static_cast<int32_t>(Layout::Number));
