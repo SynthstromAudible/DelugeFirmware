@@ -107,6 +107,8 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
 
 #include "plugin/types/display_mapping.h"
 
@@ -176,6 +178,8 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page: titled from the cursor (MPE INPUT / MPE OUTPUT), with IN and OUT.
+	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -197,6 +201,8 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page: no title, with the lower and the upper zone.
+	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -224,6 +230,9 @@ public:
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	void on_reread(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The number screen: the node's title, the value being edited, and the bounds the zone pair allows.
+	deluge::ui::views::oled::MenuInt present(const MenuContext& ctx, const MenuState& state,
+	                                         deluge::ui::shell::TextScratch& title) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,

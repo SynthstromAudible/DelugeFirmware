@@ -20,6 +20,8 @@
 
 #include "ui/scenes/menu/nodes/midi_command.h"
 
+#include "ui/views/oled/menu_midi.h"
+
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
@@ -31,15 +33,11 @@
 #include "base/notify/notice_queue.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
 
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
 
-#include <charconv>
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -52,146 +50,77 @@ using deluge::l10n::String;
 using deluge::project::kFirstCcChannel;
 using deluge::project::kFirstProgramChangeChannel;
 
-/// @brief The node currently on screen, so this item can draw its own title.
-///
-/// A `CustomItem` is handed `MenuState`, not its own `Node` -- `nodes/settings.cpp`'s `focused_of` /
-/// `draw_title_for` pair, and `nodes/edit_name.cpp`'s inline copy of the same three lines.
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
-}
-
 /// @brief `l10n::get(id)` through the profile's own table.
 std::string_view text_of(String id, deluge::ui::shell::TextScratch& scratch) {
 	return deluge_profile().text_or_digits(sid(id), scratch);
 }
 
-/// @brief Legacy's `intToString(v, buffer, 1)`, into a caller-owned buffer.
-std::string_view format_int(int32_t v, char (&buf)[12]) {
-	const std::to_chars_result r = std::to_chars(buf, buf + sizeof(buf), v);
-	return std::string_view{buf, static_cast<size_t>(r.ptr - buf)};
-}
-
-/// @brief The first of `drawPixelsForOled`'s three text rows, in @p f's frame-local coordinates.
-///
-/// Two corrections stacked, both recorded in `ui/widgets/core/metrics.h` rather than as literals here:
-///
-///   * `kMidiCommandRowY48` / `kMidiCommandRowY64` -- legacy's literal canvas row 20 minus the
-///     panel's own `visible_top`, which the frame's origin already carries. It is a *pair* because
-///     `visible_top` is 5 on the 48-row panel and 0 on a 64-row one, so a single constant is wrong
-///     on one of them by five rows. Selected from `Style::menu_base_y`, the profile value
-///     `ui::widgets::oled::output_name` already picks its own 48/64 pair with (`output_name` in
-///     `ui/widgets/oled/misc.cpp`) -- never from the framebuffer's height, so a mismatched (Style, Geometry) pair
-///     cannot disagree.
-///   * `kApple7Height7YAdjust` -- legacy draws these rows at `kTextSizeYUpdated` (7), which selects
-///     the Apple face's height-7 variant; `FontId::Apple7` is the height-9 one, which draws the
-///     same glyphs one row lower. Laying the rect one row high cancels that.
-///
-/// Together the ink lands on legacy's own canvas rows 20 / 29 / 38, on both panels.
-int32_t command_row0_y(const deluge::ui::widgets::oled::OledFrame& f) {
-	const bool tall = f.style.menu_base_y == deluge::ui::widgets::core::kMenuBaseY64;
-	return (tall ? deluge::ui::widgets::core::kMidiCommandRowY64 : deluge::ui::widgets::core::kMidiCommandRowY48)
-	       + deluge::ui::widgets::core::kApple7Height7YAdjust;
-}
-
 } // namespace
 
-deluge::ui::widgets::core::Response MidiCommandItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                          const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
+deluge::ui::views::oled::MenuMidiCommand MidiCommandItem::present(const MenuContext& ctx, const MenuState& state,
+                                                                  CommandText& text) const {
+	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
+	deluge::ui::views::oled::MenuMidiCommand m{
+	    .title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
+	    .unassigned = text_of(String::STRING_FOR_COMMAND_UNASSIGNED, text.unassigned)};
 
 	// A context with no MIDI devices port has no binding to show: the command reads as unassigned.
 	std::optional<bind::LearnedBinding> command =
 	    ctx.ports.midi != nullptr ? ctx.ports.midi->global_command(command_) : std::nullopt;
-	if (command && !command->channel_or_zone) {
-		command.reset(); // a command is learned only with its channel, as `LearnedMIDI::containsSomething` has it
+	if (!command || !command->channel_or_zone) {
+		return m; // a command is learned only with its channel, as `LearnedMIDI::containsSomething` has it
 	}
-	const int32_t row0_y = command_row0_y(f);
-	const int32_t row_h = f.style.row_height;
-	const int32_t spacing = deluge::ui::widgets::oled::spacing_x_for(f.style.row_font);
-	const auto row = [&](int32_t i, int32_t x) {
-		return deluge::ui::gfx::oled::Rect{x, row0_y + i * row_h, f.bounds().w - x, row_h};
-	};
-	const deluge::ui::widgets::oled::TextStyle ts{.font = f.style.row_font};
-	deluge::ui::shell::TextScratch scratch;
+	m.assigned = true;
 
-	if (!command) {
-		// `Command::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`).
-		deluge::ui::widgets::oled::text(f, row(0, 0), text_of(String::STRING_FOR_COMMAND_UNASSIGNED, scratch), ts);
+	// Row 0: the display name of the device the binding names, or "ANY MIDI DEVICE" for a binding with none.
+	m.device = command->device ? ctx.ports.midi->name(*command->device)
+	                           : text_of(String::STRING_FOR_ANY_MIDI_DEVICE, text.device);
+
+	// Row 1: the channel or MPE zone. The "great CC channel hack" is that `channel_or_zone` carries the message type in
+	// its high range (`kFirstCcChannel`, `kFirstProgramChangeChannel` -- `project/midi_command.h`), so the printed
+	// channel is the stored value minus whichever band it falls in, plus one for 1-based display.
+	//
+	// The two MPE-zone arms are live, not defensive: `PlaybackHandler::noteMessageReceived`
+	// (`playback/playback_handler.cpp`) resolves the channel through `MIDIPort::channelToZone`
+	// (`io/midi/midi_device.cpp`) *before* dispatching to `noteOnReceivedForMidiLearn`, so a note-on learn from an
+	// MPE-configured input port really does store `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` here. A CC's channel is
+	// resolved the same way.
+	const int32_t channel = *command->channel_or_zone;
+	int32_t band = 0;
+	if (channel >= kFirstProgramChangeChannel) {
+		band = kFirstProgramChangeChannel;
+	}
+	else if (channel >= kFirstCcChannel) {
+		band = kFirstCcChannel;
+	}
+	if (channel == project::kMidiChannelLowerZone) {
+		m.channel = text_of(String::STRING_FOR_MPE_LOWER_ZONE, text.channel);
+	}
+	else if (channel == project::kMidiChannelUpperZone) {
+		m.channel = text_of(String::STRING_FOR_MPE_UPPER_ZONE, text.channel);
 	}
 	else {
-		// Row 0: the device, side-scrolling. `Command::drawPixelsForOled`
-		// (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`) -- the display name of the device the binding
-		// names, or "ANY MIDI DEVICE" for a binding with none, drawn and then handed to `OLED::setupSideScroller`
-		// across the full panel width. `scroll_text` is this layer's side scroller and does both in one call; the
-		// scroll state is the menu's own per-depth `ScrollText` (`MenuState::scroll`), which nothing else on this
-		// screen uses.
-		std::string_view device = text_of(String::STRING_FOR_ANY_MIDI_DEVICE, scratch);
-		if (command->device) {
-			device = ctx.ports.midi->name(*command->device);
-		}
-		deluge::ui::widgets::oled::scroll_text(f, row(0, 0), device, f.style.row_font,
-		                                       state.scroll[state.depth < kMenuDepth ? state.depth : 0]);
-
-		// Row 1: the channel or MPE zone. `Command::drawPixelsForOled`
-		// (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`). The "great CC channel hack" is that
-		// `channel_or_zone` carries the message type in its high range (`kFirstCcChannel`, `kFirstProgramChangeChannel`
-		// -- `project/midi_command.h`), so the printed channel is the stored value minus whichever band it falls
-		// in, plus one for 1-based display.
-		//
-		// The two MPE-zone arms are live, not defensive: `PlaybackHandler::noteMessageReceived`
-		// (`playback/playback_handler.cpp`) resolves the channel through
-		// `MIDIPort::channelToZone` (`io/midi/midi_device.cpp`) *before* dispatching to
-		// `noteOnReceivedForMidiLearn`, so a note-on learn from an MPE-configured input port really
-		// does store `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` here. A CC's channel is resolved the same way.
-		deluge::ui::shell::TextScratch channel_scratch;
-		std::string_view channel_text;
-		const int32_t channel = *command->channel_or_zone;
-		if (channel == project::kMidiChannelLowerZone) {
-			channel_text = text_of(String::STRING_FOR_MPE_LOWER_ZONE, channel_scratch);
-		}
-		else if (channel == project::kMidiChannelUpperZone) {
-			channel_text = text_of(String::STRING_FOR_MPE_UPPER_ZONE, channel_scratch);
-		}
-		else {
-			channel_text = text_of(String::STRING_FOR_CHANNEL, channel_scratch);
-			int32_t channel_mod = 0;
-			if (channel >= kFirstProgramChangeChannel) {
-				channel_mod = kFirstProgramChangeChannel;
-			}
-			else if (channel >= kFirstCcChannel) {
-				channel_mod = kFirstCcChannel;
-			}
-			char buf[12];
-			deluge::ui::widgets::oled::text(f, row(1, spacing * 8), format_int(channel + 1 - channel_mod, buf), ts);
-		}
-		deluge::ui::widgets::oled::text(f, row(1, 0), channel_text, ts);
-
-		// Row 2: which kind of message, and its number. `Command::drawPixelsForOled`
-		// (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`). "Note"/"CC"/"PC" are bare literals in legacy too
-		// -- they are not in the string table.
-		std::string_view kind = "Note";
-		if (channel >= kFirstProgramChangeChannel) {
-			kind = "PC";
-		}
-		else if (channel >= kFirstCcChannel) {
-			kind = "CC";
-		}
-		deluge::ui::widgets::oled::text(f, row(2, 0), kind, ts);
-		char buf[12];
-		deluge::ui::widgets::oled::text(f, row(2, spacing * 5),
-		                                format_int(command->note_or_cc.value_or(project::MidiCommand::kNone), buf), ts);
+		m.channel = text_of(String::STRING_FOR_CHANNEL, text.channel);
+		m.channel_number = channel + 1 - band;
 	}
 
-	// A leaf's select press leaves the item -- `FirmwareVersionItem::render`'s own arm, and what
-	// `MenuItem::selectButtonPress`'s `return nullptr` means to `SoundEditor`
-	// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). `Kind::Custom`'s dispatch draws nothing else, so this item
-	// claims the press itself.
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true;
-	}
+	// Row 2: which kind of message, and its number. "Note"/"CC"/"PC" are bare literals in legacy too -- they are not
+	// in the string table.
+	m.kind = band == kFirstProgramChangeChannel ? std::string_view{"PC"}
+	         : band == kFirstCcChannel          ? std::string_view{"CC"}
+	                                            : std::string_view{"Note"};
+	m.number = command->note_or_cc.value_or(project::MidiCommand::kNone);
+	return m;
+}
+
+deluge::ui::widgets::core::Response MidiCommandItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
+	// The device row side-scrolls with the menu's own per-depth `ScrollText` (`MenuState::scroll`), which nothing else
+	// on this screen uses. A leaf's select press leaves the item -- `MenuItem::selectButtonPress`'s `return nullptr`
+	// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`); `menu_midi_command` reports it.
+	CommandText text;
+	state.tick.render_resp = deluge::ui::views::oled::menu_midi_command(
+	    f, present(ctx, state, text), state.scroll[state.depth < kMenuDepth ? state.depth : 0]);
 	return state.tick.render_resp;
 }
 

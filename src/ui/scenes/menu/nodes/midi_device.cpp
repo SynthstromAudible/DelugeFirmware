@@ -28,6 +28,7 @@
 
 #include "plugin/types/display_mapping.h"
 #include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
@@ -99,27 +100,35 @@ const Node* focused_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 }
 
-void draw_title(deluge::ui::widgets::oled::OledFrame& f, std::string_view text) {
-	deluge::ui::widgets::oled::title(f, text);
-}
-
-void draw_node_title(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	draw_title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch) : std::string_view{});
-}
-
-/// @brief Draw a two-option `Selection` and leave the cursor in `MenuState::list[depth]`.
+/// @brief The select turn on a two-option `Selection`, applied to the cursor in `MenuState::list[depth]` before the
+///        page is presented.
 ///
-/// `Selection::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/selection.cpp`) as the toolkit spells it.
-/// The cursor lives in `list[depth]` rather than in `enum_index` for the reason
-/// `dynamic.cpp`'s `render_output_selection` gives: it has to survive the descent into the page the
-/// select press opens and the walk back up, which is what legacy's `Selection` value member does.
-void render_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state,
-                      std::span<const std::string_view> names) {
+/// `Enumeration::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/enumeration.cpp`), which `Selection`
+/// inherits. The cursor lives in `list[depth]` rather than in `enum_index` for the reason `dynamic.cpp`'s
+/// `draw_output_selection` gives: it has to survive the descent into the page the select press opens and the walk back
+/// up, which is what legacy's `Selection` value member does.
+/// @return Whether the cursor moved.
+bool turn_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state, int32_t count) {
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
+	const bool changed = step_option(f, index, count);
+	state.list[d].cursor = static_cast<int16_t>(index);
+	return changed;
+}
+
+/// @brief Draw a selector's page through `menu_enum` and report this tick's turn on its `Response`.
+deluge::ui::widgets::core::Response draw_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state,
+                                                   const deluge::ui::views::oled::MenuEnum& page, bool changed) {
+	const size_t d = depth_of(state);
+	state.tick.render_resp = deluge::ui::views::oled::menu_enum(f, page, state.list[d], state.scroll[d]);
+	state.tick.render_resp.changed = changed;
+	return state.tick.render_resp;
+}
+
+/// @brief The node's title.
+std::string_view node_title(const MenuState& state, deluge::ui::shell::TextScratch& scratch) {
+	const Node* node = focused_of(state);
+	return node != nullptr ? deluge_profile().text_or_digits(node->title, scratch) : std::string_view{};
 }
 
 /// @brief The cursor, clamped into @p count options.
@@ -280,20 +289,24 @@ void MpeDirectionItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) co
 	state.walk.mpe_direction = std::to_underlying(MidiDirection::IN);
 }
 
-deluge::ui::widgets::core::Response MpeDirectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                           const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::views::oled::MenuEnum MpeDirectionItem::present(const MenuState& state, OptionWords& words) const {
 	// `DirectionSelector::getTitle()` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`) -- computed
 	// from the value, which is why this item cannot be a data node with a static `Node::title`.
 	const uint8_t direction = chosen(state, 2);
-	draw_title(f, deluge::ui::scenes::text_lookup(
-	                  sid(direction != 0 ? String::STRING_FOR_MPE_OUTPUT : String::STRING_FOR_MPE_INPUT)));
-
 	// `DirectionSelector::getOptions` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`).
-	const std::string_view names[] = {
-	    deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_IN)),
-	    deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_OUT)),
-	};
-	render_selection(f, state, names);
+	words.names[0] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_IN));
+	words.names[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_OUT));
+	return {.title = deluge::ui::scenes::text_lookup(
+	            sid(direction != 0 ? String::STRING_FOR_MPE_OUTPUT : String::STRING_FOR_MPE_INPUT)),
+	        .index = direction,
+	        .names = std::span<const std::string_view>{words.names.data(), 2}};
+}
+
+deluge::ui::widgets::core::Response MpeDirectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                           const MenuContext& /*ctx*/, MenuState& state) const {
+	const bool changed = turn_selection(f, state, 2);
+	OptionWords words;
+	(void)draw_selection(f, state, present(state, words), changed);
 
 	// `writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`):
 	// `whichDirection = getValue()`. A legacy `Value` writes on every encoder move, not only on the press, and
@@ -318,17 +331,19 @@ void MpeZoneItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) const {
 	state.walk.mpe_zone = std::to_underlying(MpeZone::LOWER);
 }
 
+deluge::ui::views::oled::MenuEnum MpeZoneItem::present(const MenuState& state, OptionWords& words) const {
+	// `ZoneSelector::getOptions` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`).
+	words.names[0] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_LOWER_ZONE));
+	words.names[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_UPPER_ZONE));
+	// `ZoneSelector` has no name and no `getTitle()`, so legacy's title is empty: the separator alone.
+	return {.title = {}, .index = chosen(state, 2), .names = std::span<const std::string_view>{words.names.data(), 2}};
+}
+
 deluge::ui::widgets::core::Response MpeZoneItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                       const MenuContext& /*ctx*/, MenuState& state) const {
-	// `ZoneSelector` has no name and no `getTitle()`, so legacy's title is empty: the separator alone.
-	draw_title(f, {});
-
-	// `ZoneSelector::getOptions` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`).
-	const std::string_view names[] = {
-	    deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_LOWER_ZONE)),
-	    deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_UPPER_ZONE)),
-	};
-	render_selection(f, state, names);
+	const bool changed = turn_selection(f, state, 2);
+	OptionWords words;
+	(void)draw_selection(f, state, present(state, words), changed);
 
 	state.walk.mpe_zone =
 	    chosen(state, 2); // `writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`)
@@ -356,14 +371,18 @@ void MpeZoneChannelsItem::on_reread(const MenuContext& ctx, MenuState& state) co
 	state.edit_int = mpe_zone_channels_value(ctx, state);
 }
 
+deluge::ui::views::oled::MenuInt MpeZoneChannelsItem::present(const MenuContext& ctx, const MenuState& state,
+                                                              deluge::ui::shell::TextScratch& title) const {
+	// `IntegerWithOff::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the huge centred
+	// number, or "OFF" at 0.
+	return {.title = node_title(state, title),
+	        .value = state.edit_int,
+	        .range = mpe_zone_channels_range(ctx, state),
+	        .look = deluge::ui::widgets::oled::IntLook{.off_at_zero = true}};
+}
+
 deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                               const MenuContext& ctx, MenuState& state) const {
-	draw_node_title(f, state);
-
-	// `IntegerWithOff::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`): the huge centred
-	// number, or "OFF" at 0. `f.bounds()`, not `menu_rect(f)`, for the reason
-	// `views::oled::menu_int` spells out -- `show_int` places its digits at a rect-relative
-	// `kValueY` calibrated for the full panel.
 	// `Integer::selectEncoderAction` on the select encoder, applied before the value is drawn, as
 	// `MenuScene::draw_screen` applies a leaf's.
 	f.claim_turn();
@@ -379,9 +398,10 @@ deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widget
 		state.tick.value_node = focused_of(state);
 	}
 	// The select press that leaves the item (`MenuItem::selectButtonPress` returning nullptr -> `goUpOneLevel`) is
-	// `show_int`'s to report.
-	state.tick.render_resp = deluge::ui::widgets::oled::show_int(
-	    f, f.bounds(), state.edit_int, range, deluge::ui::widgets::oled::IntLook{.off_at_zero = true});
+	// `menu_int`'s to report.
+	deluge::ui::shell::TextScratch title;
+	state.tick.render_resp =
+	    deluge::ui::views::oled::menu_int(f, present(ctx, state, title), state.scroll[depth_of(state)]);
 	state.tick.render_resp.changed = changed;
 	return state.tick.render_resp;
 }

@@ -28,6 +28,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/profile.h"
 
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 
@@ -302,6 +303,11 @@ void MidiDeviceLinkedItem::on_focus(const MenuContext& ctx, MenuState& state) co
 	state.walk.pending_scene = deluge::ui::shell::SceneId{browser::kBrowserSceneKind, browser_arg_};
 }
 
+std::string_view MidiDeviceLinkedItem::present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
+	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
+	return node != nullptr ? deluge_profile().text_or_digits(node->title, scratch) : std::string_view{};
+}
+
 deluge::ui::widgets::core::Response MidiDeviceLinkedItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                                const MenuContext& /*ctx*/, MenuState& state) const {
 	// Reached on the **unlink** arm only. On the link arm `after_render` files the `Push` at the end
@@ -312,7 +318,8 @@ deluge::ui::widgets::core::Response MidiDeviceLinkedItem::draw(deluge::ui::widge
 	// Legacy draws no page for this item at all (`Toggle` is toggled from the parent list, never
 	// entered), so the title is the whole of it -- `ActionItem::render`'s reasoning
 	// (`nodes/actions.cpp`), and what `PendingCustom::render` drew before this item existed.
-	draw_title_for(f, state);
+	deluge::ui::shell::TextScratch scratch;
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 
 	// `Toggle::selectButtonPress` returns `NO_NAVIGATION` (`origin/main:src/deluge/gui/menu_item/toggle.h`): the user
 	// is left on the parent list. `after_render`'s leaf arm turns `entered` into `ascend()`, which is how a
