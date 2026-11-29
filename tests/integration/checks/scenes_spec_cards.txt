@@ -20,3 +20,4 @@ preset_browser_differential_spec tests/fixtures/card-preset-browsers.card
 document_saver_spec tests/fixtures/card-preset-browsers.card
 preset_save_port_spec tests/fixtures/card-preset-browsers.card
 preset_load_differential_spec tests/fixtures/card-preset-load.card
+preset_acquirer_spec tests/fixtures/card-preset-load.card

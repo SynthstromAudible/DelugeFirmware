@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/load/preset_acquirer.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/browser.h"
@@ -359,7 +360,7 @@ bool InstrumentLoad::stepWalk() {
 			// Whatever this request is, the landing before it is only ever moved on from by it.
 			std::optional<deluge::storage::NavigationPile> landing = std::exchange(pileOrigin_, std::nullopt);
 			// The gesture's card-free prologue, as the request starts: a request superseded while queued never runs it.
-			if (!loadInstrumentPresetUI.beginAcquisition(active_.preset, &walk_)) {
+			if (!presetAcquirer.begin(active_.preset, &walk_)) {
 				return finish(Error::NONE, false);
 			}
 			if (walk_.walk == deluge::storage::AcquireWalk::Navigate && active_.preset.behindLoad) {
@@ -370,7 +371,7 @@ bool InstrumentLoad::stepWalk() {
 				walk_.pile = std::move(landing);
 			}
 			// Counted for song-preview-ab: an acquisition that runs, not one coalesced away.
-			LoadInstrumentPresetUI::presetAcquisitionsRun_++;
+			PresetAcquirer::countRun();
 		}
 		walkOut_ = walk_;
 		// Every kind runs here now, on the interaction tier, a folder at a time into a listing of its own: the
@@ -789,7 +790,7 @@ bool InstrumentLoad::finish(Error error, bool deliver) {
 		openGate();
 	}
 	if (acquire && deliver) {
-		loadInstrumentPresetUI.deliverAcquisition(preset, acquired);
+		presetAcquirer.deliver(preset, acquired);
 	}
 	else if (completion != nullptr) {
 		completion(error);

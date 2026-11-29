@@ -14,6 +14,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/popup_capture.h"
+#include "support/preset_card.h"
 #include "support/preset_load_answers.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
@@ -93,58 +94,6 @@ struct CaseSpec {
 	size_t unsettled = 0;         ///< the first this many steps leave the instrument load to run later
 };
 
-// --- the presets on the card ----------------------------------------------------------------------
-
-void heard(DocumentSaveEvent /*event*/, const deluge::storage::SaveRequest& /*request*/) {
-}
-
-/// @brief Save @p f's instrument as `<dir>/<name>.XML` unless the card has it already.
-void write_preset(fx::SongFixture& f, OutputType type, const std::string& dir, const std::string& name) {
-	const std::string path = dir + "/" + name + ".XML";
-	if (StorageManager::fileExists(path.c_str()).value_or(false)) {
-		return;
-	}
-	const deluge::storage::SaveRequest request{.consumer = deluge::storage::SaveConsumer::EnterKey,
-	                                           .mayOverwrite = false,
-	                                           .collectingSamples = false,
-	                                           .filePath = path,
-	                                           .enteredText = name,
-	                                           .dirPath = dir};
-	const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
-	                                         .output_type = type,
-	                                         .instrument = f.instrument,
-	                                         .clip = f.clip};
-	if (documentSaver.beginSave(request, job, &heard)) {
-		for (int32_t i = 0; i < 10000 && documentSaver.inFlight(); ++i) {
-			documentSaver.routine();
-		}
-	}
-}
-
-/// @brief Write every preset the cases browse: synths (one in a folder), two kits and a MIDI preset.
-void write_presets() {
-	Song* const saved = currentSong;
-	{
-		fx::SongFixture synth = fx::make_synth_song();
-		for (const char* name : {"SYNT000", "SYNT001", "SYNT002", "BASS", "BASS_2"}) {
-			write_preset(synth, OutputType::SYNTH, "SYNTHS", name);
-		}
-		write_preset(synth, OutputType::SYNTH, "SYNTHS/LEADS", "LEAD1");
-	}
-	{
-		fx::SongFixture kit = fx::make_kit_song();
-		(void)fx::add_drum<SoundDrum>(kit);
-		write_preset(kit, OutputType::KIT, "KITS", "KIT000");
-		write_preset(kit, OutputType::KIT, "KITS", "KIT001");
-	}
-	{
-		fx::SongFixture midi = fx::make_midi_song();
-		write_preset(midi, OutputType::MIDI_OUT, "MIDI", "MIDI000");
-		write_preset(midi, OutputType::MIDI_OUT, "MIDI", "MIDI001");
-	}
-	fx::make_current(saved);
-}
-
 // --- the song ---------------------------------------------------------------------------------------
 
 /// @brief A synth in the song on a session clip of its own, not the browsed one.
@@ -185,6 +134,7 @@ struct SongScope {
 			song.instrument->name = spec.name;
 			song.instrument->dirPath = spec.dir;
 		}
+		fx::activate(song);
 		if (!spec.backed_up_synth.empty()) {
 			song.clip->backedUpInstrumentName[static_cast<size_t>(OutputType::SYNTH)] = spec.backed_up_synth;
 			song.clip->backedUpInstrumentDirPath[static_cast<size_t>(OutputType::SYNTH)] = "SYNTHS";
@@ -711,7 +661,7 @@ const std::vector<CaseSpec>& cases() {
 describe preset_load_differential_body("the preset load browser against legacy's", $ {
 	it("records legacy's frames for every case: written when PRESET_LOAD_ORACLE_OUT names a directory, else matching the files", _ {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		write_presets();
+		fx::write_load_presets();
 		const char* const out_dir = std::getenv("PRESET_LOAD_ORACLE_OUT");
 		for (const CaseSpec& spec : cases()) {
 			SongScope song{spec};

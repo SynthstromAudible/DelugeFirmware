@@ -108,7 +108,7 @@ enum class PresetConsumer : uint8_t {
 /// The coalescer is latest-wins, which is right for a gesture that names a destination -- a held
 /// navigation encoder or a mashed output-type button only ever wanted where the user settled. It is
 /// wrong for a gesture that makes a new thing: superseding the middle of three rapid presses does
-/// not converge on anything, it loses a clip. `dispatchPresetAcquisition()` uses this to refuse a
+/// not converge on anything, it loses a clip. `PresetAcquirer::dispatch()` uses this to refuse a
 /// gesture rather than overwrite a queued creation.
 ///
 /// Exhaustive with no `default:`, so -Werror=switch makes a future PresetConsumer state which side
@@ -219,7 +219,7 @@ struct PresetRequest {
 	///        across the op's yields.
 	Instrument* oldInstrument{};
 	/// @brief The clip the gesture was made on, if any. Song-owned, so it stays valid across the
-	///        op's yields the same way `oldInstrument` does -- but note `isRequestInstrumentStillLive()`
+	///        op's yields the same way `oldInstrument` does -- but note `PresetAcquirer::isStillLive()`
 	///        guards only `oldInstrument`; a consumer that reads `clip` without also setting
 	///        `oldInstrument` gets no liveness check on the clip itself.
 	InstrumentClip* clip{};

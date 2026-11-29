@@ -31,6 +31,7 @@
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -287,7 +288,7 @@ void checkSong() {
 	const std::string name = (instrument != nullptr) ? instrument->name : "";
 	const int32_t clips =
 	    (currentSong != nullptr) ? static_cast<int32_t>(currentSong->live.clips.session_clips.size()) : 0;
-	const int32_t runs = LoadInstrumentPresetUI::presetAcquisitionsRun() - g_runsBefore;
+	const int32_t runs = deluge::gui::PresetAcquirer::acquisitionsRun() - g_runsBefore;
 	printf("CS-SONG clips=%d name=%s bound=%d acquisitions=%d ticks=%d\n", clips, name.c_str(), clipBound() ? 1 : 0,
 	       runs, g_wait.ticks());
 	if (clips != 1 || name.empty() || name == kDefaultSynthName || name == kOldSongMark || !clipBound() || runs != 1) {
@@ -441,7 +442,7 @@ void runTick() {
 	case Stage::Clear: {
 		g_readsBefore = deluge::gui::instrumentLoad.documentReads();
 		g_loadsBefore = deluge::gui::instrumentLoad.sampleLoads();
-		g_runsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
+		g_runsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during a take or a slice leaves
 		deluge::gui::shell_host::clearSong();
@@ -464,7 +465,7 @@ void runTick() {
 		// The clear is over once the swap has happened, its gate is released, and the new song's own preset
 		// request has landed.
 		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		const bool acquired = LoadInstrumentPresetUI::presetAcquisitionsRun() > g_runsBefore;
+		const bool acquired = deluge::gui::PresetAcquirer::acquisitionsRun() > g_runsBefore;
 		const bool ended = cleared && acquired && !deluge::gui::instrumentLoad.inFlight();
 		switch (g_wait.poll(ended)) {
 		case WaitState::Pending:

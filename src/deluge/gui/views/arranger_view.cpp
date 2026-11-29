@@ -24,6 +24,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/rename/rename_output_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -871,8 +872,8 @@ void ArrangerView::beginNewInstrumentAcquisition(int32_t yPressed, UI* ui) {
 	    .renderUi = (ui != nullptr) ? ui : this,
 	};
 	// Nothing here can act on a dropped gesture: the press is over either way, and the row simply
-	// stays empty, which is what it already showed. See dispatchPresetAcquisition()'s doc.
-	(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	// stays empty, which is what it already showed. See PresetAcquirer::dispatch()'s doc.
+	(void)deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // The new-instrument pad gesture's follow-up, run by InstrumentLoad on the interaction tier once the
@@ -2711,8 +2712,8 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	    .oldInstrument = (Instrument*)output,
 	};
 	// A dropped gesture leaves the row on the preset it already had; nothing to undo, and the next
-	// encoder tick dispatches again. See dispatchPresetAcquisition()'s doc.
-	(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	// encoder tick dispatches again. See PresetAcquirer::dispatch()'s doc.
+	(void)deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed, with `acquired` set;
@@ -2768,8 +2769,8 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	    .oldInstrument = oldInstrument,
 	};
 	// A dropped gesture leaves the row on its existing Instrument -- endAudition() above already ran,
-	// which is what a released pad would have done anyway. See dispatchPresetAcquisition()'s doc.
-	(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	// which is what a released pad would have done anyway. See PresetAcquirer::dispatch()'s doc.
+	(void)deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed, with `acquired` set;

@@ -36,6 +36,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/load/preset_walk.h"
 #include "gui/ui/notify_drain.h"
@@ -1803,7 +1804,7 @@ bool actAcquire() {
 	using namespace deluge::hid::button;
 	const char* leg = legName(g_leg);
 	g_aqClipsBefore = sessionClipList();
-	g_aqRunsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
+	g_aqRunsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 	g_aqSupersessionsBefore = deluge::gui::instrumentLoad.supersessions();
 	g_aqGiveUpsBefore = deluge::gui::instrumentLoad.giveUps();
 	g_aqNameBefore = (g_aqClip != nullptr && g_aqClip->output != nullptr) ? g_aqClip->output->name : "";
@@ -1892,7 +1893,7 @@ bool actAcquire() {
 			}
 			PresetAcquireProbe::releaseRow(g_tapRow);
 			g_tapReleased = true;
-			if (!loadInstrumentPresetUI.presetAcquisitionInFlight()) {
+			if (!deluge::gui::presetAcquirer.inFlight()) {
 				g_report.fail("AQ-TAP the acquisition landed before the pad was let go, so nothing was tested");
 			}
 		}
@@ -2140,7 +2141,7 @@ bool synthBoundTo(Output* output, const char* sample) {
 /// Check the gesture's outcome, once its acquisition has ended.
 void checkAcquireAct() {
 	const std::vector<Clip*> added = clipsAdded();
-	const int32_t runs = LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore;
+	const int32_t runs = deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 	Output* output = (g_aqClip != nullptr) ? g_aqClip->output : nullptr;
 	const std::string name = (output != nullptr) ? output->name : "";
 	if (g_leg == Leg::AqNew) {
@@ -2495,7 +2496,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		const int32_t giveUps = deluge::gui::instrumentLoad.confirmGiveUps();
 		printf("AQ-CHANGE-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
 		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
@@ -2512,7 +2513,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		const int32_t giveUps = deluge::gui::instrumentLoad.navigationGiveUps();
 		printf("AQ-NAV-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
 		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
@@ -2526,7 +2527,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		printf("AQ-SLOT-STALL error=%d kept=%d idle=%d before=%s name=%s\n", static_cast<int>(error), kept ? 1 : 0,
 		       idle ? 1 : 0, g_aqNameBefore.c_str(), name.c_str());
 		if (error != Error::SD_CARD || !kept || !idle) {
@@ -2583,9 +2584,9 @@ void runAcquireTick() {
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 11 && !g_aqTurned
-		    && LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore == 2) {
+		    && deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore == 2) {
 			// The first turn has landed and the pile behind it is walking: thirty more, behind that walk.
-			g_navThirdBehindWalk = loadInstrumentPresetUI.presetAcquisitionInFlight()
+			g_navThirdBehindWalk = deluge::gui::presetAcquirer.inFlight()
 			                       && static_cast<Instrument*>(g_aqClip->output)->name == kNavInstrumentFrom;
 			(void)focusClip(g_aqClip);
 			instrumentClipView.selectEncoderAction(kNavPastWindowPile);
@@ -2593,21 +2594,20 @@ void runAcquireTick() {
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 15 && !g_aqTurned
-		    && LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore == 2) {
+		    && deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore == 2) {
 			// The first turn has landed and the pile behind it is walking: one more, behind that walk.
-			g_navThirdBehindWalk =
-			    loadInstrumentPresetUI.presetAcquisitionInFlight() && g_aqClip->output->name == kNavWrapFrom;
+			g_navThirdBehindWalk = deluge::gui::presetAcquirer.inFlight() && g_aqClip->output->name == kNavWrapFrom;
 			(void)PresetAcquireProbe::turnInGrid(g_aqClip, kNavWrapMoves[2]);
 			g_aqTurned = true;
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 16) {
-			const int32_t begun = LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore;
+			const int32_t begun = deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 			if (!g_aqTurned && begun == 2) {
 				// The first turn has landed and the pile behind it is walking: its folder goes, and one more turn is
 				// made behind that walk.
 				g_navGoneThirdBehindWalk =
-				    loadInstrumentPresetUI.presetAcquisitionInFlight() && g_aqClip->output->name == kNavGoneFrom;
+				    deluge::gui::presetAcquirer.inFlight() && g_aqClip->output->name == kNavGoneFrom;
 				g_navGoneAway = deluge::io::rename(kNavGoneDir, kNavGoneAway).has_value();
 				(void)focusClip(g_aqClip);
 				instrumentClipView.selectEncoderAction(1);
@@ -2643,8 +2643,8 @@ void runAcquireTick() {
 				break;
 			}
 		}
-		const bool ended = g_wait.ticks() >= 1 && !loadInstrumentPresetUI.presetAcquisitionInFlight()
-		                   && (g_leg != Leg::AqSupersede || g_aqTurned);
+		const bool ended =
+		    g_wait.ticks() >= 1 && !deluge::gui::presetAcquirer.inFlight() && (g_leg != Leg::AqSupersede || g_aqTurned);
 		const WaitState waited = g_wait.poll(ended);
 		if (waited == WaitState::Pending) {
 			break;
@@ -2873,7 +2873,7 @@ void checkBlankBoot() {
 	Instrument* instrument = blankInstrument();
 	const bool isDefault =
 	    instrument != nullptr && instrument->type == OutputType::SYNTH && instrument->name == kDefaultSynthName;
-	const int32_t walks = LoadInstrumentPresetUI::presetAcquisitionsRun();
+	const int32_t walks = deluge::gui::PresetAcquirer::acquisitionsRun();
 	printf("BS-BOOT default=%d walks=%d outputs=%d ticks=%d\n", isDefault ? 1 : 0, walks, countOutputs(),
 	       g_wait.ticks());
 	if (!isDefault || walks != 1) {
@@ -2929,7 +2929,7 @@ void runBlankTick() {
 		}
 		break;
 	case BlankStep::Act:
-		g_blankRunsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
+		g_blankRunsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 		g_blankReadsBefore = deluge::gui::instrumentLoad.documentReads();
 		g_blankEdited = false;
 		if (g_leg == Leg::BlankEdited) {
@@ -2956,7 +2956,7 @@ void runBlankTick() {
 				deluge_file_bytes_set_latency_ms(0);
 			}
 		}
-		const bool acquired = LoadInstrumentPresetUI::presetAcquisitionsRun() > g_blankRunsBefore;
+		const bool acquired = deluge::gui::PresetAcquirer::acquisitionsRun() > g_blankRunsBefore;
 		const bool settled = acquired || g_wait.ticks() > kBlankSettleTicks;
 		const bool ready = (g_leg == Leg::BlankBoot) || cleared;
 		const bool ended = ready && settled && !deluge::gui::instrumentLoad.inFlight();

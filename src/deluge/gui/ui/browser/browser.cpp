@@ -507,7 +507,7 @@ Error Browser::readFileItemsForFolder(FileListing& into, const std::string& dirT
 	// the call sites because this is the ONLY place the browser opens a directory. Every other caller that reaches this
 	// function is one of `InstrumentLoad`'s walks -- PresetWalk, ConfirmPreset, PresetNavigation and SlotNameScan, each
 	// ticked on the interaction tier into a listing of its own -- and has its own instrumentation
-	// (presetAcquisitionsRun() and InstrumentLoad's walk counts) rather than this counter.
+	// (PresetAcquirer::acquisitionsRun() and InstrumentLoad's walk counts) rather than this counter.
 	//
 	// Whichever converted caller is active. Only one can be: a listing runs from the pump, a prediction from a
 	// keystroke, and neither nests inside the other.
