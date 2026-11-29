@@ -93,6 +93,7 @@ bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
 	cursor_blink_ = {};
 	row_scroll_ = {};
 	back_blink_restart_ = true;
+	deleted_repaint_ = false;
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 
@@ -229,7 +230,12 @@ void PatternLoadScene::file_deleted(std::string_view path) {
 	if (!is_open()) {
 		return;
 	}
-	(void)browse_.selected_file_deleted(path);
+	if (!browse_.selected_file_deleted(path)) {
+		return;
+	}
+	// The neighbour is selected: the selection moved, as a turn moves it, and the list is redrawn on the next tick.
+	ctx_.ports.pattern_load->scrolled();
+	deleted_repaint_ = true;
 }
 
 // --- input ----------------------------------------------------------------------------------------
@@ -363,6 +369,10 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 // --- the tick -------------------------------------------------------------------------------------
 
 Result PatternLoadScene::after_render() {
+	// A delete moved the selection between ticks; input waiting is kept for the next tick.
+	if (std::exchange(deleted_repaint_, false)) {
+		return repaint_all();
+	}
 	const deluge::ui::widgets::core::Response resp = std::exchange(resp_, {});
 	const bool grid_pass = std::exchange(grid_pass_, false);
 
@@ -433,7 +443,7 @@ std::optional<uint32_t> PatternLoadScene::next_timer() const {
 		return std::nullopt;
 	}
 	// A read's end is looked for on every tick while one is out: it may end at any.
-	if (ctx_.ports.pattern_load->in_flight()) {
+	if (ctx_.ports.pattern_load->in_flight() || deleted_repaint_) {
 		return 0;
 	}
 	if (browse_.awaiting_listing()) {

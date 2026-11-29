@@ -22,6 +22,8 @@ namespace {
 } // namespace
 
 void PatternLoader::begin(PatternPasteMode mode, bool selectedDrumOnly) {
+	// A preview still out from the last visit belongs to it, not to this one; a paste stays and lands.
+	dropPreview();
 	mode_ = mode;
 	selectedDrumOnly_ = selectedDrumOnly;
 	actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
@@ -54,9 +56,6 @@ void PatternLoader::request(PatternRead read) {
 }
 
 void PatternLoader::scrolled() {
-	if (mode_ == PatternPasteMode::NoScaling) {
-		instrumentClipView.patternClear();
-	}
 	if (mode_ == PatternPasteMode::NoOverwrite && pasteOnTop()) {
 		actionLogger.revert(BEFORE);
 		// A fresh action for the next paste's events.

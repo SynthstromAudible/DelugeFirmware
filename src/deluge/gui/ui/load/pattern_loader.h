@@ -36,7 +36,8 @@ struct PatternRead {
 
 class PatternLoader {
 public:
-	/// @brief Open a visit: a `PATTERN_PASTE` action, and the mode's clear of the clip view's pattern.
+	/// @brief Open a visit: a preview still out from the last one dropped, a `PATTERN_PASTE` action, and the mode's
+	///        clear of the clip view's pattern.
 	/// @param mode How the visit pastes. @param selectedDrumOnly A kit clip's selected drum alone, not the whole kit.
 	void begin(PatternPasteMode mode, bool selectedDrumOnly);
 

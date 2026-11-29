@@ -83,7 +83,8 @@ public:
 
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
-	/// @brief The card removed @p path: it leaves the list, and the neighbour is selected. Ignored while closed.
+	/// @brief The card removed @p path: it leaves the list, the neighbour is selected and the loader told the selection
+	///        moved. Ignored while closed.
 	void file_deleted(std::string_view path);
 	/// @return Whether the browser is up.
 	[[nodiscard]] bool is_open() const { return ctx_.ports.pattern_load != nullptr; }
@@ -125,6 +126,8 @@ private:
 	browser::FileBrowse browse_;
 	browser::FavouritesRow favourites_;
 	bool shift_ = false;
+	/// A delete moved the selection since the last tick: the next one redraws.
+	bool deleted_repaint_ = false;
 
 	/// The press of Select or LOAD that a release enters, and when its long press is.
 	std::optional<deluge::ui::shell::ButtonId> holding_;

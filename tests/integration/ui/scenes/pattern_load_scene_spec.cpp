@@ -1,8 +1,8 @@
 /// @file
 /// @brief The pattern load browser over a fake loader, for what the differential cannot pin down: each row's title and
 ///        LEDs, what the scene asks the loader and when, the mode's popup, PLAY, a paste closing it, BACK and the
-///        sidebar undoing the visit, deletion, and input refused under a UI mode. Through the app's catalogue, on
-///        `tests/fixtures/card-pattern.card`.
+///        sidebar undoing the visit, deletion and the selection it moves, and input refused under a UI mode. Through
+///        the app's catalogue, on `tests/fixtures/card-pattern.card`.
 
 #include "support/fake_song_ports.h"
 #include "support/pattern_card.h"
@@ -91,6 +91,16 @@ struct Opened {
 bool closes(const Result& r) {
 	for (const Action& a : r.actions) {
 		if (a.kind == Action::Kind::Remove && a.pop_to == pt::kPatternLoadSceneKind) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @return Whether @p r redraws the whole screen.
+bool repaints(const Result& r) {
+	for (const Action& a : r.actions) {
+		if (a.kind == Action::Kind::RepaintAll) {
 			return true;
 		}
 	}
@@ -227,7 +237,7 @@ describe pattern_load_scene("the pattern load browser", $ {
 		expect(closes(deeper.press(ButtonId::Back, true))).to_be_false();
 	});
 
-	it("undoes the visit and closes on a sidebar pad, as BACK in the pattern folder does (D225)", _ {
+	it("undoes the visit and closes on a sidebar pad, as BACK in the pattern folder does (D228)", _ {
 		Opened o;
 		expect(closes(o.pad(16, 0, 64))).to_be_true();
 		bool undone = false;
@@ -244,6 +254,18 @@ describe pattern_load_scene("the pattern load browser", $ {
 		(void)folder.turn(3);
 		expect(popup_of(folder.press(ButtonId::Save, true, true)))
 		    .to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+	});
+
+	it("tells the loader the selection moved when the selected pattern is deleted, and redraws", _ {
+		Opened o;
+		o.load.calls.clear();
+		pt::pattern_load_scene().file_deleted("PATTERNS/MELODIC/PAT000.XML");
+		expect(o.load.calls).to_equal(std::vector<std::string>{"scrolled"});
+		expect(pt::pattern_load_scene().next_timer().value_or(1)).to_equal(uint32_t{0});
+		expect(repaints(pt::pattern_load_scene().after_render())).to_be_true();
+		expect(std::string{pt::pattern_load_scene().entered_text()}).to_equal(std::string{"PAT001"});
+		pt::pattern_load_scene().file_deleted("PATTERNS/MELODIC/OTHER.XML");
+		expect(o.load.calls.size()).to_equal(std::size_t{1});
 	});
 
 	it("takes no BACK, Select, turn or deletion while a UI mode is set beneath", _ {

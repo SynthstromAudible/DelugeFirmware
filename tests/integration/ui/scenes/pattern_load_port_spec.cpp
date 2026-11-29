@@ -1,7 +1,8 @@
 /// @file
 /// @brief The host's pattern loader through its port: a visit's undo action, a preview and a paste into the clip, a
-///        paste replacing the one before it, undoing the visit, a preview dropped, and a file that is not a pattern.
-///        On `tests/fixtures/card-pattern.card`, with real reads.
+///        paste replacing the one before it, a scroll over the clip and without overwriting, undoing the visit, and a
+///        file that is not a pattern. On `tests/fixtures/card-pattern.card`, with real reads, which land inline: a
+///        spec never finishes booting, so a read still out is the scene spec's, over the fake loader.
 
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
@@ -118,7 +119,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(scope.notes()).to_equal(own);
 	});
 
-	it("ends a file that is not a pattern with its own error, shown, and leaves the clip alone (D226)", _ {
+	it("ends a file that is not a pattern with its own error, shown, and leaves the clip alone (D229)", _ {
 		Scope scope;
 		const std::string own = scope.notes();
 		PopupCapture popups;
@@ -128,13 +129,33 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(out.has_value()).to_be_true();
 		expect(out->error.has_value()).to_be_true();
 		expect(out->error.value_or(0)).not_().to_equal(int16_t{0});
-		// The read's own error (D226): `main` shows the error code for no error.
+		// The read's own error (D229): `main` shows the error code for no error.
 		bool shown = false;
 		for (const auto& e : popups.events()) {
 			shown = shown || (e.kind == deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE && e.text != "0");
 		}
 		expect(shown).to_be_true();
 		expect(scope.notes()).to_equal(own);
+	});
+
+	it("leaves the paste in place on a scroll when pasting over the clip", _ {
+		Scope scope;
+		scope.port.paste(kPat000);
+		run_out();
+		const std::string pasted = scope.notes();
+		scope.port.scrolled();
+		expect(scope.notes()).to_equal(pasted);
+	});
+
+	it("undoes the last paste on a scroll without overwriting, keeping the clip's own notes", _ {
+		Scope scope{bind::PasteMode::NoOverwrite};
+		const std::string own = scope.notes();
+		scope.port.paste(kPat000);
+		run_out();
+		expect(scope.notes()).not_().to_equal(own);
+		scope.port.scrolled();
+		expect(scope.notes()).to_equal(own);
+		expect(undo_top()).to_equal(static_cast<int>(ActionType::PATTERN_PASTE));
 	});
 
 	it("answers the paste mode and row it was bound to", _ {
