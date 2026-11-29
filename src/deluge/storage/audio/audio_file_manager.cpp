@@ -1543,6 +1543,13 @@ void AudioFileManager::removeReasonFromCluster(Cluster& cluster, char const* err
 			FREEZE_WITH_ERROR("E364");
 		}
 
+		// A loaded Cluster can't be in the load queue or being read: it's only marked loaded after its read has
+		// finished and been retired. So most of the time there's nothing to search for with interrupts off
+		if (cluster.loaded && !deletingSong) {
+			GeneralMemoryAllocator::get().putStealableInAppropriateQueue(&cluster);
+			return;
+		}
+
 		// If it's still in the load queue, remove it from there. (We know that loadCluster() isn't loading it right
 		// now because that would have added a "reason", so we wouldn't be here. But the SD interrupt might be reading
 		// it.) also do this on song swap
