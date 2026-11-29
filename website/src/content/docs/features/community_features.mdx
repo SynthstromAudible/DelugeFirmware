@@ -1342,7 +1342,9 @@ For a detailed description of this feature, please refer to the feature document
   a template, then press it to apply the template, or press :key[Back] to leave without applying. A template sets the
   sound up the same way whatever it was like before, including setting the envelopes' `CURVE` back to 32.
   - `ADSR`: envelopes 1 and 2 go back to `ADSR` with the settings a new synth has, and the pressure-to-volume and
-    Y-to-filter patch cables a new synth has are added if they're missing.
+    Y-to-filter patch cables a new synth has are added if they're missing. New synths (:key[Shift + Synth], or the
+    synth a new song starts with when the card has no synth presets) are a supersaw with a square an octave down and
+    the low-pass filter at 40, with this template's envelopes and cables.
   - `DRUM`: envelopes 1 and 2 become `AHD`, with no attack and a short hold and decay, for one-shot hits that play
     through whether or not the note is held. Envelope 2 decays faster than envelope 1, so in the default patch the
     filter gives each hit a click. Use the release gold knob to change how long the hit lasts. Like `ADSR`, it adds
@@ -1350,9 +1352,10 @@ For a detailed description of this feature, please refer to the feature document
   - `MPE`: envelope 1 becomes `MPE` following pressure, so the note's volume follows pressure and is silent without
     it. Envelope 2 becomes `MPE` following Y, so in the default patch the filter follows Y. The pressure-to-volume and
     Y-to-filter patch cables are removed, because the envelopes now do that job.
-  - `SAMPLE`: sets the sound up the way a new kit row is (sample oscillators, subtractive mode, open filter, no
-    transpose or unison, ADSR envelopes, and only the velocity, pressure and Y patch cables), then opens the sample
-    browser. Effects and the arpeggiator are left as they are.
+  - `SAMPLE`: sets the sound up the way a new kit row is (sample oscillators, subtractive mode, both filters off, no
+    transpose or unison, `AR` envelopes at full level, and only the velocity patch cable), then opens the sample
+    browser. Effects and the arpeggiator are left as they are. New kit rows, whether added with an empty row's
+    audition pad or made with an audition pad + :key[Load], start out this way too.
   - Nothing records which template was applied, so songs load on older firmware as before.
   - In a kit, hold :key[AffectEntire] while pressing the select encoder to apply the template to every sound row, for
     example to make a whole kit one-shot.

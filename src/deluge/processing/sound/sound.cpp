@@ -81,7 +81,7 @@ struct ParamValue {
 	int32_t value;
 };
 
-/// Envelopes 1 and 2 of a new synth (setupAsDefaultSynth), which the ADSR template puts back
+/// Envelopes 1 and 2 of the ADSR template, which a new synth gets too (setupAsNewSynth)
 constexpr std::array<ParamValue, 8> kDefaultSynthEnvelopes{{
     {params::LOCAL_ENV_0_ATTACK, static_cast<int32_t>(0x80000000)},
     {params::LOCAL_ENV_0_DECAY, static_cast<int32_t>(0xE6666654)},
@@ -120,6 +120,11 @@ std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode) {
 	                               : CableDefault{PatchSource::Y, params::LOCAL_LPF_FREQ, 20},
 	}};
 }
+
+// A new synth (setupAsNewSynth)
+constexpr int32_t kNewSynthOscBVolume = 0x47AE1457; // what the old default synth had
+constexpr int8_t kNewSynthLpfFreq = 40;             // user value
+constexpr int8_t kNewSynthVelocityCable = 50;       // user value
 
 // Sound templates, as user values (0 to 50)
 constexpr int8_t kDrumTemplateEnv1Hold = 5;
@@ -243,10 +248,20 @@ void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
 }
 
-void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
-
+void Sound::setupSampleRowModes() {
+	using deluge::modulation::EnvelopeMode;
 	polyphonic = PolyphonyMode::AUTO;
-	lpfMode = FilterMode::TRANSISTOR_24DB;
+	// Nothing colours the sample until you ask for it
+	lpfMode = FilterMode::OFF;
+	hpfMode = FilterMode::OFF;
+	// Plays at full level while held and stops on release, with no decay stage to set up
+	envelopeConfig[0] = {.mode = EnvelopeMode::AR};
+	envelopeConfig[1] = {.mode = EnvelopeMode::AR};
+	modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
+}
+
+void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
+	setupSampleRowModes();
 
 	sources[0].oscType = OscType::SAMPLE;
 	sources[1].oscType = OscType::SAMPLE;
@@ -256,47 +271,35 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 		patchedParams->params[p].setCurrentValueBasicForSetup(value);
 	}
 
-	modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
-
+	// Velocity to volume only: no pressure or Y cables
 	paramManager->getPatchCableSet()->numPatchCables = 1;
 	paramManager->getPatchCableSet()->patchCables[0].setup(
 	    PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	    getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue));
 
-	setupDefaultExpressionPatching(paramManager);
-
 	doneReadingFromFile();
 }
 
-void Sound::setupAsDefaultSynth(ParamManager* paramManager) {
+void Sound::setupAsNewSynth(ParamManager* paramManager) {
+	// A supersaw with a square an octave down under it
+	sources[0].oscType = OscType::SUPERSAW;
+	sources[1].oscType = OscType::SQUARE;
+	sources[1].transpose = -12;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(0x47AE1457);
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(0xA2000000);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(0x10000000);
+	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(kNewSynthOscBVolume);
+	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_LPF_FREQ, kNewSynthLpfFreq));
+
+	// Everything else is the ADSR template: its envelopes and expression cables, plus velocity to volume
 	for (auto [p, value] : kDefaultSynthEnvelopes) {
 		patchedParams->params[p].setCurrentValueBasicForSetup(value);
 	}
-	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(0x50000000);
-
-	paramManager->getPatchCableSet()->patchCables[0].setup(PatchSource::NOTE, params::LOCAL_LPF_FREQ, 0x08F5C28C);
-	paramManager->getPatchCableSet()->patchCables[1].setup(PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ, 0x1C28F5B8);
-	paramManager->getPatchCableSet()->patchCables[2].setup(PatchSource::VELOCITY, params::LOCAL_LPF_FREQ, 0x0F5C28F0);
-	paramManager->getPatchCableSet()->patchCables[3].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME, 0x3FFFFFE8);
-
-	paramManager->getPatchCableSet()->numPatchCables = 4;
-
+	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
+	patchCableSet->numPatchCables = 1;
+	patchCableSet->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
+	                                    getParamFromUserValue(params::PATCH_CABLE, kNewSynthVelocityCable));
 	setupDefaultExpressionPatching(paramManager);
-
-	lpfMode = FilterMode::TRANSISTOR_24DB; // Good for samples, I think
-
-	sources[0].oscType = OscType::SAW;
-	sources[1].transpose = -12;
-
-	numUnison = 4;
-	unisonDetune = 10;
-
-	transpose = -12;
 
 	doneReadingFromFile();
 }
@@ -326,6 +329,10 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 }
 
 void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
+	if (!is_dx) {
+		setupAsNewSynth(paramManager);
+		return;
+	}
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(-2147483648);
@@ -335,20 +342,11 @@ void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
 	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
 	    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
 	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(2147483647);
-	if (is_dx) {
-		sources[0].oscType = OscType::DX7;
-		sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
-		// velocity is forwarded to dx7 engine, don't do master volume
-		paramManager->getPatchCableSet()->numPatchCables = 0;
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(2147483647); // 30 ish
-	}
-	else {
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(-2147483648);
-
-		paramManager->getPatchCableSet()->numPatchCables = 1;
-		paramManager->getPatchCableSet()->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
-		                                                       getParamFromUserValue(params::PATCH_CABLE, 50));
-	}
+	sources[0].oscType = OscType::DX7;
+	sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
+	// velocity is forwarded to dx7 engine, don't do master volume
+	paramManager->getPatchCableSet()->numPatchCables = 0;
+	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(2147483647); // 30 ish
 
 	setupDefaultExpressionPatching(paramManager);
 
@@ -3266,9 +3264,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		if (synthMode != SynthMode::SUBTRACTIVE) {
 			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
 		}
-		setModes(EnvelopeMode::ADSR);
-		polyphonic = PolyphonyMode::AUTO;
-		lpfMode = FilterMode::TRANSISTOR_24DB;
+		setupSampleRowModes();
 		for (Source& source : sources) {
 			source.setOscType(OscType::SAMPLE);
 			source.transpose = 0;
@@ -3283,12 +3279,10 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		for (auto [p, value] : sampleRowParams()) {
 			setRawParam(p, value);
 		}
-		modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
 
-		// Only the cables a new kit row has
+		// Only the cable a new kit row has
 		deleteCablesIf([](const PatchCable&) { return true; });
 		addCable(PatchSource::VELOCITY, params::LOCAL_VOLUME, kSampleDrumVelocityCableUserValue);
-		addExpressionCables();
 
 		// The filter mode decides which cables are allowed
 		setupPatchingForAllParamManagers(modelStack->song);

@@ -6,6 +6,7 @@ twice (once on sample sounds). Turn the select encoder to choose, press it to ap
   patch cables if missing.
 - MPE: envelope 1 follows pressure (volume), envelope 2 follows Y (the filter, in the default patch). Removes the
   pressure-to-volume and Y-to-filter patch cables.
-- Sample: sets the sound up like a new kit row, then opens the sample browser.
+- Sample: sets the sound up like a new kit row (AR envelopes, filters off, velocity cable only), then opens the sample
+  browser.
 
 A template sets the sound up the same way whatever it was like before, including the envelopes' curve.
