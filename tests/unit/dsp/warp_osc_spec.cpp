@@ -77,10 +77,11 @@ struct Setup {
 	osc.reset();
 	std::vector<f32> out(n);
 	std::vector<uint32_t> phase(n);
+	std::vector<uint32_t> dry(n);
 	warp::Inputs<f32> in;
 	in.signal = {signal, signal};
 	in.master = {master, master};
-	osc.render(out, phase, in);
+	osc.render(out, phase, in, dry);
 	return out;
 }
 
@@ -295,6 +296,40 @@ describe warp_osc_spec_body("warped oscillator", ${
 			expect(got[i].first).to_equal(std::string{warp_records::kOscDigests[i].name});
 			expect(got[i].second).to_equal(warp_records::kOscDigests[i].digest);
 		}
+	});
+	it("renders a read warp at wet 0 as its silent modulator", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const std::vector<f32> none(512, 0.f);
+		Setup s{.rate = warp::Rate::X2, .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
+		        .osc = {.frequency = 0.013f}, .slots = {warp::SlotSettings{.depth = 0.6f, .wet = 0.f}, {}}};
+		expect(render(s, 512, signal) == render(s, 512, none)).to_equal(true);
+	});
+	it("renders an output warp at wet 0 as no warp, and at wet 0.5 halfway", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const warp::OscSettings osc{.frequency = 0.013f};
+		const auto ring = [&](f32 wet) {
+			return render({.modes = {warp::Mode::RING, warp::Mode::OFF}, .osc = osc,
+			               .slots = {warp::SlotSettings{.depth = 0.6f, .wet = wet}, {}}}, 512, signal);
+		};
+		expect(ring(0.f) == render({.osc = osc}, 512)).to_equal(true);
+		const std::vector<f32> dry = ring(0.f);
+		const std::vector<f32> wet = ring(1.f);
+		const std::vector<f32> half = ring(0.5f);
+		std::size_t off = 0;
+		for (std::size_t i = 0; i < 512; ++i) {
+			if (half[i] != dry[i] + ((wet[i] - dry[i]) * 0.5f)) { ++off; }
+		}
+		expect(off).to_equal(std::size_t{0});
+	});
+	it("renders a phasor warp at wet 0 as its dry phasor", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const std::vector<f32> none(512, 0.f);
+		const auto fm = [&](f32 wet, const std::vector<f32>& sig) {
+			return render({.rate = warp::Rate::X2, .modes = {warp::Mode::FM_LINEAR, warp::Mode::OFF},
+			               .osc = {.frequency = 0.013f}, .slots = {warp::SlotSettings{.depth = 0.6f, .wet = wet}, {}}},
+			              512, sig);
+		};
+		expect(fm(0.f, signal) == fm(1.f, none)).to_equal(true);
 	});
 });
 // clang-format on

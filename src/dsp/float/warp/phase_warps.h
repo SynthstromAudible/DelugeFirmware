@@ -48,6 +48,13 @@ template <class P, class V>
 	return phase + phase_of(signal * depth);
 }
 
+/// @brief @p from moved a share @p wet of the shorter way round to @p to: a read warp's dry/wet.
+template <class P, class V>
+[[nodiscard]] [[gnu::always_inline]] inline P toward(P from, P to, V wet) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	return from + phase_of(to_signed_unit(to - from) * wet);
+}
+
 /// @brief Whether a phasor that stepped from @p before to @p after wrapped. For positive increments below a cycle.
 /// @return A bool for a scalar phase, a Mask for a pack.
 template <class P>

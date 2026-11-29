@@ -139,6 +139,19 @@ template <std::size_t N>
 	return whole * Pack<f32, N>{0x1p-24f};
 }
 
+/// @brief A phase difference @p d as signed cycles in [−0.5, 0.5), to 2^−24 of a cycle: the shorter way round.
+[[nodiscard]] [[gnu::always_inline]] inline f32 to_signed_unit(uint32_t d) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	return static_cast<f32>(static_cast<int32_t>(d) >> 8) * 0x1p-24f;
+}
+/// @brief Each lane of @p d as signed cycles, as the scalar @ref to_signed_unit.
+template <std::size_t N>
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, N> to_signed_unit(U32Pack<N> d) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const auto ints = std::bit_cast<dsp::detail::I32Lanes<N>>(d.v) >> 8;
+	return Pack<f32, N>{__builtin_convertvector(ints, dsp::detail::F32Lanes<N>)} * Pack<f32, N>{0x1p-24f};
+}
+
 /// @brief @p cycles (signed) as a wrapped phase, to 2^−24 of a cycle (truncated toward zero).
 /// @pre @p cycles is finite; beyond ±@ref kPhaseOfLimit it clamps.
 [[nodiscard]] [[gnu::always_inline]] inline uint32_t phase_of(f32 cycles) {
