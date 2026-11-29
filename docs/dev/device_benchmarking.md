@@ -192,3 +192,10 @@ slots at 1x and at 2x with its half-band decimator, each of seven warp modes and
 modulation on one voice, and the decimator alone. Cycles are per voice-sample at the output rate. The image prints two
 extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
 are in `docs/dev/a9_dsp_performance.md`.
+
+The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
+parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
+between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
+edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
+region. Steady cases are per voice-sample, the churn case per pool-sample. The figures, and the voice's cost table
+`synth::fp::kBlepVoiceCosts`, are in `docs/dev/a9_dsp_performance.md`.

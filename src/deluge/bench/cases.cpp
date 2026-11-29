@@ -982,10 +982,32 @@ std::span<const Case> float_warp_list(CaseSet& s) {
 	return float_warp;
 }
 
+/// @brief The float pool list.
+std::span<const Case> float_pool_list(CaseSet& s) {
+	static const std::array float_pool{
+	    make_case("calibration_loop", s.calibration_loop),
+	    make_case("fp_voice_blep_sustain_mono", s.fp_voice_blep_sustain_mono),
+	    make_case("fp_voice_blep_sustain_poly4", s.fp_voice_blep_sustain_poly4),
+	    make_case("fp_pool_blep_1", s.fp_pool_blep_1),
+	    make_case("fp_pool_blep_2", s.fp_pool_blep_2),
+	    make_case("fp_pool_blep_3", s.fp_pool_blep_3),
+	    make_case("fp_pool_blep_4", s.fp_pool_blep_4),
+	    make_case("fp_pool_blep_5", s.fp_pool_blep_5),
+	    make_case("fp_pool_blep_8", s.fp_pool_blep_8),
+	    make_case("fp_pool_blep_churn", s.fp_pool_blep_churn),
+	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
+	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
+	};
+	return float_pool;
+}
+
 /// @brief The cases of @p L.
 template <CaseList L>
 std::span<const Case> list_cases(CaseSet& s) {
-	if constexpr (L == CaseList::FLOAT_WARP) {
+	if constexpr (L == CaseList::FLOAT_POOL) {
+		return float_pool_list(s);
+	}
+	else if constexpr (L == CaseList::FLOAT_WARP) {
 		return float_warp_list(s);
 	}
 	else if constexpr (L == CaseList::FLOAT_VOICE) {
@@ -1093,6 +1115,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::FLOAT_VOICE>(s);
 	case CaseList::FLOAT_WARP:
 		return list_cases<CaseList::FLOAT_WARP>(s);
+	case CaseList::FLOAT_POOL:
+		return list_cases<CaseList::FLOAT_POOL>(s);
 	case CaseList::FLOAT_FILTERS:
 		return list_cases<CaseList::FLOAT_FILTERS>(s);
 	case CaseList::KERNELS:

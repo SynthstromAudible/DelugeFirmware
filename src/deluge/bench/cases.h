@@ -77,6 +77,8 @@
 #include "dsp/float/osc/table_oscillator.h"
 #include "dsp/float/vca/vca.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/voice_pool.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -2513,6 +2515,53 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief The float_pool cases' pool: the BLEP voice, up to 8 parts (two Poly4 banks), blocks up to kMaxBlock.
+using FloatPool = synth::fp::VoicePool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
+
+/// @brief The BLEP voice through fp::VoicePool with kParts parts held: one bank shape's steady cost.
+/// @details **Timed state:** parts p = 0 … kParts − 1 noted on at setup (note 60 + p; its block values those of
+/// FloatBlepVoiceSettings' lane p: pitch, cutoff, Q and gain; every part on float_voice_program(0), the sound's
+/// program) and rendered into sustain under flush-to-zero; while timed the pool writes every part's block values and
+/// renders. Cycles are per voice-sample (`kLanes = kParts`); one bank's cost per sample is the figure times its parts.
+/// @tparam kParts 1 to 8.
+template <std::size_t kParts>
+class FloatPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the shared pool up afresh, notes kParts parts on and renders them into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief The BLEP voice through fp::VoicePool, its shapes changing: two parts held, a third noted on, released and
+/// culled in turn.
+/// @details **Timed state:** two parts held in sustain from setup, as FloatPoolCase<2>, and a three-block cycle: a
+/// note on (admitted at the next edge: Poly2 → Poly4, two lanes moved, a part started), a release and a cull (it fades
+/// over that block), a block after its retirement (Poly4 → Poly2, two lanes moved). The cycle's blocks render 3, 3
+/// and 2 parts. Cycles are per pool-sample (`kLanes = 1`).
+class FloatPoolChurnCase {
+public:
+	static constexpr std::size_t kLanes = 1; ///< Per pool-sample.
+	/// @brief Sets the shared pool up afresh with two parts held in sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief The cycle's event for this block, then one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	std::size_t block_ = 0;
+	uint32_t order_ = 0;
+	FloatPool::VoiceId third_ = 0;
+};
+
 /// @brief Every case, by name.
 struct CaseSet {
 	CalibrationLoop calibration_loop;                             ///< `calibration_loop`
@@ -2721,6 +2770,13 @@ struct CaseSet {
 	FloatWarpCase<1> fp_warp_pm_mono{
 	    {.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}};    ///< `fp_warp_pm_mono`
 	FloatHalfbandCase<4> fp_halfband_poly4;                                       ///< `fp_halfband_poly4`
+	FloatPoolCase<1> fp_pool_blep_1;                                              ///< `fp_pool_blep_1`
+	FloatPoolCase<2> fp_pool_blep_2;                                              ///< `fp_pool_blep_2`
+	FloatPoolCase<3> fp_pool_blep_3;                                              ///< `fp_pool_blep_3`
+	FloatPoolCase<4> fp_pool_blep_4;                                              ///< `fp_pool_blep_4`
+	FloatPoolCase<5> fp_pool_blep_5;                                              ///< `fp_pool_blep_5`
+	FloatPoolCase<8> fp_pool_blep_8;                                              ///< `fp_pool_blep_8`
+	FloatPoolChurnCase fp_pool_blep_churn;                                        ///< `fp_pool_blep_churn`
 	ReverbCase reverb_freeverb{ReverbKind::FREEVERB};                             ///< `reverb_freeverb`
 	ReverbCase reverb_mutable{ReverbKind::MUTABLE};                               ///< `reverb_mutable`
 	ReverbCase reverb_digital{ReverbKind::DIGITAL};                               ///< `reverb_digital`
@@ -2838,6 +2894,10 @@ enum class CaseList : uint8_t {
 	/// 1x and 2x, each of seven modes and two slots at 2x with its decimator, the phase-mod case on one voice, the
 	/// decimator alone, then the feedback chain's two cases from the chain list, as in the delay list.
 	FLOAT_WARP,
+	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
+	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two
+	/// cases from the chain list, as in the delay list.
+	FLOAT_POOL,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2879,6 +2939,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_FILTERS;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_VOICE;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_WARP)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WARP;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_POOL)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif
