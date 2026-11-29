@@ -89,6 +89,15 @@ std::string pad_text(const std::optional<dx::Pad>& pad) {
 	return pad ? std::to_string(pad->x) + "," + std::to_string(pad->y) : std::string{"-"};
 }
 
+/// @brief One render of the open page with a select turn of @p detents, as the shell would hand it; `after_render` is
+///        the caller's.
+void render_turn(int8_t detents) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
+}
+
 } // namespace
 
 // clang-format off
@@ -377,6 +386,104 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(static_cast<int32_t>(r.state().dx.param)).to_equal(4 * 21 + 16);
 	});
 
+	it("presents the DX7 lists' rows and titles as main's items name them", _ {
+		select_language();
+		MenuRig r;
+		r.open(nodes::dx_global_params);
+		nodes::DxListRows globals;
+		const deluge::ui::views::oled::MenuList g = nodes::kDxGlobalParams.present(r.state(), globals);
+		expect(g.rows.size()).to_equal(static_cast<size_t>(dx::kGlobalRows));
+		for (int32_t row = 0; row < dx::kGlobalRows && static_cast<size_t>(row) < g.rows.size(); row++) {
+			expect(std::string{g.rows[row].label}).to_equal(std::string{dx::global_row(row)});
+		}
+		expect(std::string{g.title}).to_equal(std::string{text_lookup(nodes::dx_global_params.title)});
+		expect(g.accelerate).to_be_true();
+		expect(g.empty_press_enters).to_be_false();
+
+		menu_scene().land_dx(menu::DxState{.op = 2});
+		r.open(nodes::dx_operator_params);
+		nodes::DxListRows ops;
+		const deluge::ui::views::oled::MenuList o = nodes::kDxOperatorParams.present(r.state(), ops);
+		expect(std::string{o.title}).to_equal(std::string{"DX7 operator 4"});
+		expect(o.rows.size()).to_equal(static_cast<size_t>(dx::kOperatorRows));
+		for (int32_t row = 0; row < dx::kOperatorRows && static_cast<size_t>(row) < o.rows.size(); row++) {
+			expect(std::string{o.rows[row].label}).to_equal(std::string{dx::operator_row(row)});
+		}
+		expect(o.accelerate).to_be_true();
+
+		r.open(nodes::dx_engine_select);
+		nodes::DxListRows modes;
+		const deluge::ui::views::oled::MenuList e = nodes::kDxEngineSelect.present(r.state(), modes);
+		expect(e.rows.size()).to_equal(size_t{3});
+		if (e.rows.size() == 3) {
+			expect(std::string{e.rows[0].label}).to_equal(std::string{"auto"});
+			expect(std::string{e.rows[1].label}).to_equal(std::string{"modern"});
+			expect(std::string{e.rows[2].label}).to_equal(std::string{"vintage"});
+		}
+		expect(std::string{e.title}).to_equal(std::string{text_lookup(nodes::dx_engine_select.title)});
+
+		nodes::DxListRows browse;
+		r.open(nodes::dx_menu);
+		expect(std::string{nodes::kDxBrowse.present(r.state(), browse)}).to_equal(std::string{text_lookup(nodes::dx_menu.title)});
+	});
+
+	it("presents the layout and the values main's page shows, and the title alone with no patch", _ {
+		select_language();
+		MenuRig r;
+		using Layout = deluge::ui::views::oled::MenuDxParam::Layout;
+		const deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		std::array<char, 32> shown_title{}; // the title a presented page points at: outlives each call below
+		const auto presented = [&](int16_t param) {
+			menu_scene().land_dx(menu::DxState{.param = param});
+			r.open(nodes::dx_param);
+			return nodes::kDxParam.present(r.menu_context(), r.state(), shown_title);
+		};
+		const auto detune = presented(dx::kRandomDetune);
+		expect(static_cast<int32_t>(detune.layout)).to_equal(static_cast<int32_t>(Layout::Number));
+		expect(detune.number).to_equal(patch.random_detune);
+		expect(static_cast<int32_t>(detune.number_digits)).to_equal(2);
+		const auto feedback = presented(135);
+		expect(static_cast<int32_t>(feedback.layout)).to_equal(static_cast<int32_t>(Layout::Number));
+		expect(feedback.number).to_equal(static_cast<int32_t>(patch.params[135]));
+		expect(static_cast<int32_t>(feedback.number_digits)).to_equal(1);
+		const auto rate = presented(1 * 21 + 3);
+		expect(static_cast<int32_t>(rate.layout)).to_equal(static_cast<int32_t>(Layout::Envelope));
+		expect(static_cast<int32_t>(rate.selected)).to_equal(3);
+		expect(static_cast<int32_t>(rate.op[3])).to_equal(static_cast<int32_t>(patch.params[1 * 21 + 3]));
+		const auto pitch_env = presented(6 * 21 + 5);
+		expect(static_cast<int32_t>(pitch_env.layout)).to_equal(static_cast<int32_t>(Layout::Envelope));
+		expect(static_cast<int32_t>(pitch_env.op[5])).to_equal(static_cast<int32_t>(patch.params[6 * 21 + 5]));
+		for (size_t i = 8; i < pitch_env.op.size(); i++) {
+			expect(static_cast<int32_t>(pitch_env.op[i])).to_equal(0); // the pitch envelope has 8 bytes, the rest none
+		}
+		const auto depth = presented(9);
+		expect(static_cast<int32_t>(depth.layout)).to_equal(static_cast<int32_t>(Layout::Scaling));
+		expect(std::string{depth.curves[0]}).to_equal(std::string{dx::curve_name(patch.params[11])});
+		expect(std::string{depth.curves[1]}).to_equal(std::string{dx::curve_name(patch.params[12])});
+		const auto velo = presented(15);
+		expect(static_cast<int32_t>(velo.layout)).to_equal(static_cast<int32_t>(Layout::Sensitivity));
+		expect(static_cast<int32_t>(velo.selected)).to_equal(15);
+		const auto fine = presented(2 * 21 + 19);
+		expect(static_cast<int32_t>(fine.layout)).to_equal(static_cast<int32_t>(Layout::Tuning));
+		expect(static_cast<int32_t>(fine.op[20])).to_equal(static_cast<int32_t>(patch.params[2 * 21 + 20]));
+		const auto algorithm = presented(134);
+		expect(static_cast<int32_t>(algorithm.layout)).to_equal(static_cast<int32_t>(Layout::Algorithm));
+		expect(algorithm.algorithm).to_equal(std::min<int32_t>(patch.params[134], 31));
+		expect(algorithm.diagram.data.empty()).to_be_false();
+		const auto lfo = presented(140);
+		expect(static_cast<int32_t>(lfo.layout)).to_equal(static_cast<int32_t>(Layout::Lfo));
+		expect(static_cast<int32_t>(lfo.selected)).to_equal(3);
+		expect(std::string{lfo.lfo_shape}).to_equal(std::string{dx::lfo_shape(patch.params[142])});
+		expect(std::string{lfo.title}.empty()).to_be_false();
+
+		MenuContext no_sound = r.menu_context();
+		no_sound.ports.sound = nullptr;
+		std::array<char, 32> title{};
+		const auto none = nodes::kDxParam.present(no_sound, r.state(), title);
+		expect(static_cast<int32_t>(none.layout)).to_equal(static_cast<int32_t>(Layout::None));
+		expect(std::string{none.title}.empty()).to_be_false();
+	});
+
 	it("draws every parameter layout as main's DxParam::renderOLED does", _ {
 		select_language();
 		MenuRig r;
@@ -449,6 +556,73 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(writes.calls.back().dx_patch->random_detune).to_equal(0);
 		r.turn(2);
 		expect(writes.calls.back().dx_patch->random_detune).to_equal(5);
+	});
+
+	it("moves the breakpoint's pad blink on the tick of a breakpoint turn", _ {
+		// The grid draws after the OLED and before `after_render`: the blink it plans reads the breakpoint the turn set.
+		select_language();
+		MenuRig r;
+		IsomorphicRoot root{r.song.clip};
+		r.song.clip->keyboardState.isomorphic.scrollOffset = 40;
+		r.song.clip->keyboardState.isomorphic.rowInterval = 5;
+		r.patch().params[1 * 21 + 8] = 45;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 1 * 21 + 8});
+		r.open(nodes::dx_param);
+		r.turn(5);
+		const std::optional<dx::Pad> want = dx::breakpoint_pad(50, 40, 5);
+		expect(want.has_value()).to_be_true();
+		expect(r.state().blink_plan.param.valid).to_be_true();
+		if (want.has_value()) {
+			expect(static_cast<int32_t>(r.state().blink_plan.param.x)).to_equal(static_cast<int32_t>(want->x));
+			expect(static_cast<int32_t>(r.state().blink_plan.param.y)).to_equal(static_cast<int32_t>(want->y));
+		}
+	});
+
+	it("stages a param turn in its render and writes the patch only in after_render, drawing the new value", _ {
+		select_language();
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.params[134] = 5;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 134});
+		r.open(nodes::dx_param);
+		render_turn(2);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(5);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_true();
+		if (r.state().walk.pending_dx_patch.has_value()) {
+			expect(static_cast<int32_t>(r.state().walk.pending_dx_patch->params[134])).to_equal(7);
+		}
+		(void)menu_scene().after_render();
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(7);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_false();
+	});
+
+	it("stages an engine turn in its render and writes the mode only in after_render", _ {
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.engine_mode = 0;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		r.open(nodes::dx_engine_select);
+		render_turn(1);
+		expect(static_cast<int32_t>(r.sound->dx7Patch.state().value().engine_mode)).to_equal(0);
+		(void)menu_scene().after_render();
+		expect(static_cast<int32_t>(r.sound->dx7Patch.state().value().engine_mode)).to_equal(1);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_false();
+	});
+
+	it("builds each of two param turns on consecutive ticks on the patch the last one wrote", _ {
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.params[134] = 5;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 134});
+		r.open(nodes::dx_param);
+		r.turn(1);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(6);
+		r.turn(1);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(7);
 	});
 
 	it("steps the param on a horizontal turn, wrapping, and the operator under Shift, staying put where main hangs", _ {

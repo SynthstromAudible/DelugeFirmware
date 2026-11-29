@@ -18,6 +18,7 @@ add_library(deluge_ui_views_oled STATIC
   slicer_count.cpp
   menu.cpp
   menu_cables.cpp
+  menu_dx.cpp
   context_menu.cpp
 )
 target_include_directories(deluge_ui_views_oled PUBLIC ${SHARED_INCLUDE})

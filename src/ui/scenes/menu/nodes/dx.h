@@ -20,21 +20,41 @@
 ///
 /// Legacy keeps the param shown and the two lists' cursors on its singletons, so they outlive the editor; the port
 /// keeps them in `MenuState::dx`, which `MenuScene::open` carries over. Every page edits the sound's DX7 engine's
-/// patch; every write is the whole patch, through `SoundWrites::write_dx_patch`.
+/// patch; every write is the whole patch, through `SoundWrites::write_dx_patch`. A turn stages what it writes in
+/// `MenuWalkState` (`pending_dx_patch`, `pending_dx_program`) and the item's `commit_pending` writes it after the
+/// render.
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_dx.h"
+#include "ui/widgets/oled/list.h"
+
+#include <array>
 #include <cstddef>
 #include <span>
 #include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 
+/// @brief The words a DX7 list's present member points its `views::oled::MenuList` at: its title, the bank's names
+///        for the cartridge page, and the rows. Local to the item's `draw`, so it outlives the view call.
+struct DxListRows {
+	std::array<char, 32> title{};
+	deluge::ui::shell::TextScratch scratch{};
+	bind::DxCartridgeNames bank{};
+	std::array<deluge::ui::widgets::oled::ListRow, 32> rows{};
+};
+
 /// @brief "load DX7 .syx file": opens the `.syx` browser over the menu as soon as it is entered, and again when BACK
 ///        from the cartridge page returns to it.
 class DxBrowseItem final : public CustomItem {
 public:
+	/// @brief The page's title, the focused node's (never on screen: the browser is pushed the tick it is entered).
+	std::string_view present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
@@ -54,9 +74,14 @@ public:
 /// `SoundWrites::load_dx_program`; SELECT closes the menu.
 class DxCartridgeItem final : public CustomItem {
 public:
+	/// @brief `DxCartridge::drawPixelsForOled`'s rows: the read bank's program names, none with no bank, and the title.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Load the program a move staged in this tick's draw (`MenuWalkState::pending_dx_program`) through
+	///        `SoundWrites::load_dx_program`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -68,9 +93,14 @@ public:
 ///        `origin/main:src/deluge/gui/menu_item/dx/engine_select.cpp`).
 class DxEngineSelectItem final : public CustomItem {
 public:
+	/// @brief The three engine modes as rows, and the title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Write the patch a turn staged in this tick's draw (`MenuWalkState::pending_dx_patch`) through
+	///        `SoundWrites::write_dx_patch`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -89,6 +119,8 @@ inline const DxCartridgeItem kDxCartridge{};
 ///        member does.
 class DxGlobalParamsItem final : public CustomItem {
 public:
+	/// @brief The globals' and the six operators' rows (`dx::global_row`), and the title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -106,6 +138,9 @@ public:
 ///        outlives the page, as legacy's one singleton's does.
 class DxOperatorParamsItem final : public CustomItem {
 public:
+	/// @brief One operator's rows (`dx::operator_row`), titled "DX7 operator N": `FormattedTitle::format(N)`, the
+	///        string's `*` replaced by the operator's number.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -127,10 +162,18 @@ public:
 /// with every operator off), the page stays where it is.
 class DxParamItem final : public CustomItem {
 public:
+	/// @brief `DxParam::drawPixelsForOled`'s layout for `MenuState::dx.param` of the patch the page shows (the staged
+	///        one, else the sound's), the table words looked up and the title formatted into @p title; `None` with no
+	///        patch.
+	deluge::ui::views::oled::MenuDxParam present(const MenuContext& ctx, const MenuState& state,
+	                                             std::array<char, 32>& title) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	/// @brief The select encoder's turn and press, and the horizontal encoder (`DxParam::horizontalEncoderAction`).
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Write the patch a turn staged in this tick's draw (`MenuWalkState::pending_dx_patch`) through
+	///        `SoundWrites::write_dx_patch`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
