@@ -26,6 +26,7 @@
 #include "ui/scenes/browser/browser_scene.h" // MidiDeviceLinkedItem's link arm opens this
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
 #include "ui/views/oled/menu.h"
@@ -62,15 +63,6 @@ static_assert(static_cast<uint16_t>(browser::BrowserId::MidiDeviceDefinition) ==
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;
-}
-
-/// @brief Draw the focused node's title, as `MenuItem::renderOLED` does before it calls
-///        `drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`).
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
 }
 
 /// @brief The track the menu's context names, as the song holds it; nullopt where it names none.
@@ -371,10 +363,29 @@ void SpecificOutputItem::on_focus(const MenuContext& ctx, MenuState& state) cons
 	state.list[d].cursor = static_cast<int16_t>(index);
 }
 
+deluge::ui::views::oled::MenuOutputSource SpecificOutputItem::present(const MenuContext& ctx, const MenuState& state,
+                                                                      OutputText& text) const {
+	const std::vector<bind::TrackFact> tracks =
+	    ctx.ports.tracks != nullptr ? ctx.ports.tracks->tracks() : std::vector<bind::TrackFact>{};
+	deluge::ui::views::oled::MenuOutputSource m{
+	    .title = node_title(state, text.title),
+	    // Main's `drawPixelsForOled` empty case. Not an l10n id: legacy's literal is not in `gui/l10n/strings.h`, and
+	    // inventing one would be a change to the l10n data rather than a port.
+	    .empty = "No track"};
+	const bind::TrackFact* out = track_at(tracks, editing_of(ctx), state.list[depth_of(state)].cursor);
+	if (out == nullptr) {
+		return m;
+	}
+	m.has_track = true;
+	m.type = output_type_text(*out);
+	const std::optional<serialization::Value> named = track_row(ctx, out->output_id, "name");
+	text.name = named ? named->str() : std::string{};
+	m.name = text.name;
+	return m;
+}
+
 deluge::ui::widgets::core::Response SpecificOutputItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                              const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
 	const size_t d = depth_of(state);
 	const std::optional<uint32_t> editing = editing_of(ctx);
 	const std::vector<bind::TrackFact> tracks =
@@ -399,58 +410,8 @@ deluge::ui::widgets::core::Response SpecificOutputItem::draw(deluge::ui::widgets
 		}
 	}
 
-	// Main's `SpecificSourceOutputSelector::drawPixelsForOled`, laid out at legacy's own offsets from the top of the
-	// panel.
-	//
-	// **`ui::widgets::oled::output_name` is deliberately not used**, even though it is the port of the same
-	// two-line output display (`ui/widgets/oled/misc.h`). Its rows are `View::drawOutputNameFromDetails`'s
-	// (12 and 30 on a 64-row panel), and that display has no screen title above it; this item does
-	// (`MenuItem::renderOLED`, `origin/main:src/deluge/gui/menu_item/menu_item.cpp`), and at row 12 the type label
-	// would collide with the title rule the profile puts at `menu_base_y`. Legacy's own numbers --
-	// 14 and 28, with 21 for the empty case -- clear it, so they are what this draws.
-	//
-	// They are also unconditional, on both panel geometries, because legacy's are: this item is
-	// newer code than `drawOutputNameFromDetails` and carries no
-	// `#if OLED_MAIN_HEIGHT_PIXELS == 64` pair to select between. Row 28 plus the 9-row title face
-	// still fits a 48-row panel, so nothing is clipped.
-	const deluge::ui::gfx::oled::Rect area = f.bounds();
-	const deluge::ui::gfx::oled::FontId type_font = f.style.row_font;   // kTextSpacingX / kTextSpacingY
-	const deluge::ui::gfx::oled::FontId name_font = f.style.title_font; // kTextTitleSpacingX / kTextTitleSizeY
-	const int32_t type_h = deluge::ui::widgets::oled::text_height_for(type_font);
-	const int32_t name_h = deluge::ui::widgets::oled::text_height_for(name_font);
-
-	const bind::TrackFact* out = track_at(tracks, editing, state.list[d].cursor);
-	if (out == nullptr) {
-		// Main's `drawPixelsForOled` empty case. Not an l10n id: legacy's literal is not in `gui/l10n/strings.h`, and
-		// inventing one would be a change to the l10n data rather than a port (`browser_scene.h`'s `Descriptor::title`
-		// makes the same call).
-		deluge::ui::widgets::oled::text(
-		    f, deluge::ui::gfx::oled::Rect{area.x, area.y + 21, area.w, type_h}, "No track",
-		    deluge::ui::widgets::oled::TextStyle{.font = type_font, .align = deluge::ui::widgets::oled::Align::Centre});
-	}
-	else {
-		deluge::ui::widgets::oled::text(
-		    f, deluge::ui::gfx::oled::Rect{area.x, area.y + 14, area.w, type_h}, output_type_text(*out),
-		    deluge::ui::widgets::oled::TextStyle{.font = type_font, .align = deluge::ui::widgets::oled::Align::Centre});
-		// Main's `drawPixelsForOled` name row -- centred when it fits, left-aligned when it does not (the side-scroller
-		// legacy arms in that case has no port; see `output_items.h`).
-		const std::optional<serialization::Value> named = track_row(ctx, out->output_id, "name");
-		const std::string name_text = named ? named->str() : std::string{};
-		const std::string_view name{name_text};
-		const bool fits = deluge::ui::gfx::oled::string_width_px(name, name_h) <= area.w;
-		deluge::ui::widgets::oled::text(
-		    f, deluge::ui::gfx::oled::Rect{area.x, area.y + 28, area.w, name_h}, name,
-		    deluge::ui::widgets::oled::TextStyle{.font = name_font,
-		                                         .align = fits ? deluge::ui::widgets::oled::Align::Centre
-		                                                       : deluge::ui::widgets::oled::Align::Left});
-	}
-
-	// `MenuItem::selectButtonPress`'s default is `nullptr` -- "go up a level" -- and this class does
-	// not override it. Nothing else here claims the press, so it has to be said explicitly; without
-	// it the page could only be left with BACK.
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true;
-	}
+	OutputText text;
+	state.tick.render_resp = deluge::ui::views::oled::menu_output_source(f, present(ctx, state, text));
 	return state.tick.render_resp;
 }
 

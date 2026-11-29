@@ -20,6 +20,7 @@
 ///        the exported root span. The `Node` literals are in `sound_osc.h`.
 
 #include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
@@ -51,10 +52,8 @@ deluge::ui::widgets::core::Response PendingCustom::draw(deluge::ui::widgets::ole
 	// Deliberately the same "honest placeholder" `MenuScene`'s own unimplemented-kind arm draws
 	// (`MenuScene::draw_screen`'s last arm, `views::oled::menu_title`): the user sees which item they are on rather
 	// than the previous screen.
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;
 }
 

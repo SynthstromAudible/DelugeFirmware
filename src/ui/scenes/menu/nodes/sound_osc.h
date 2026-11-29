@@ -125,11 +125,14 @@ namespace deluge::ui::scenes::menu::nodes {
 /// mechanism: a table that has to declare a node's shape before its item exists points here, and
 /// `validate_tree` reports that, with no option able to suppress it.
 ///
-/// Both members are defined in `sound_osc.cpp`: declaring them here keeps this header free of the
-/// oled toolkit's and the shell's dependency closures, exactly as `node.h` keeps `CustomItem` free
-/// of them.
+/// `draw` is defined in `sound_osc.cpp`, keeping this header free of the oled toolkit's dependency closure, exactly
+/// as `node.h` keeps `CustomItem` free of it; `present` is the shared `node_title` (`nodes/detail.h`).
 class PendingCustom final : public CustomItem {
 public:
+	/// @brief The page's title, the node's: the whole of what its page shows.
+	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
+		return node_title(state, scratch);
+	}
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,

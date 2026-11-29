@@ -10,6 +10,7 @@
 /// `with_range_dependent` already established.
 
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
@@ -76,27 +77,16 @@ inline bool step_option(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
 	return changed;
 }
 
+/// @brief The title of the node on screen, through the profile's table (its fallback digits into @p scratch); empty
+///        when the state names none. What every item's present member puts in its page's title.
+std::string_view node_title(const MenuState& state, deluge::ui::shell::TextScratch& scratch);
+
 /// @brief The words a selector's page shows (`views::oled::MenuEnum`): its title's fallback digits and up to five
 ///        options, kept by the item's `draw` for as long as the view call.
 struct OptionWords {
 	deluge::ui::shell::TextScratch title{};
 	std::array<std::string_view, 5> names{};
 };
-
-/// @brief A bespoke item's own option list on its page, as an `Enum` leaf's: the select turn moves @p index (five a
-///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
-///        press. Claims the turn and the select whether or not there are options.
-/// @return `changed` when @p index moved; `entered` on a press over a non-empty list.
-inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
-                                                       std::span<const std::string_view> names,
-                                                       deluge::ui::widgets::core::ListState& state,
-                                                       deluge::ui::widgets::core::ScrollText& scroll) {
-	const bool changed = step_option(f, index, static_cast<int32_t>(names.size()));
-	deluge::ui::widgets::core::Response resp =
-	    deluge::ui::widgets::oled::show_enum(f, deluge::ui::widgets::oled::menu_rect(f), index, names, state, scroll);
-	resp.changed = changed;
-	return resp;
-}
 
 /// @brief @p n with a title that differs from its name.
 ///

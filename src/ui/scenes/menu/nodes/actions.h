@@ -88,6 +88,10 @@ public:
 	///               `SceneId::arg` in disguise, and `menu/action.h` is inside this layer.
 	explicit ActionItem(MenuAction action) : action_{action} {}
 
+	/// @brief The page's title, the node's: the whole of what its page shows.
+	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
+		return node_title(state, scratch);
+	}
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
@@ -131,6 +135,8 @@ public:
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	void on_reread(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page: its node's title, the three performance-edit modes and the cursor.
+	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,

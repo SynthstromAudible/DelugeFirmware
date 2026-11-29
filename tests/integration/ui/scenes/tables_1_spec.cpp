@@ -749,6 +749,7 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 					rig.input.turn = static_cast<int8_t>(offset);
 					rig.input.shift = true;
 					nodes::kMultiRangeItem.draw(rig.frame, f.ctx, picker);
+					(void)nodes::kMultiRangeItem.commit_pending(f.ctx, picker); // as `after_render` does
 				}
 				display->cancelPopup();
 				const std::vector<SourceRange> driven = menu::ranges_of(f.ctx);
@@ -832,6 +833,7 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 			rig.input.turn = turn;
 			rig.input.shift = shift;
 			nodes::kMultiRangeItem.draw(rig.frame, f.ctx, picker);
+			(void)nodes::kMultiRangeItem.commit_pending(f.ctx, picker); // as `after_render` does
 			got.push_back(picker.list[0].scroll);
 		};
 		frame(0, false);

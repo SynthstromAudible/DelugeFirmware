@@ -57,6 +57,7 @@
 ///       `EditNameItem`'s shipped behaviour, not a new rule.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 
 #include <cstdint>
 
@@ -79,6 +80,10 @@ public:
 	int8_t source_index() const { return source_index_; }
 	int8_t range_source() const final { return source_index_; }
 
+	/// @brief The page's title, the node's: the whole of what its page shows.
+	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
+		return node_title(state, scratch);
+	}
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const final;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,

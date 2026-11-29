@@ -14,6 +14,7 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/value_steps.h"
 
 #include <cstdint>
 #include <optional>
@@ -90,6 +91,24 @@ struct MenuTick {
 	/// event, through `handle`: `after_render` marks the instrument edited for it, as
 	/// `SoundEditor::selectEncoderAction` does after its item takes the turn.
 	bool select_turned = false;
+};
+
+/// @brief One range-picker edit, staged in the render and written after it (`MultiRangeItem::commit_pending`).
+///
+/// Kept as the edit, not as a copy of the source's ranges: a range carries its file's path.
+struct PendingRangeEdit {
+	/// The range the turn was on.
+	int16_t index = 0;
+	/// An edge step: which edge, and the turn (only its sign counts, one note a frame).
+	widgets::oled::RangeEdge edge = widgets::oled::RangeEdge::Off;
+	int32_t turn = 0;
+	/// An insert: a new range at @ref index with this top note, the range below it given `previous_top` when set.
+	bool insert = false;
+	int16_t top_note = 0;
+	std::optional<int16_t> previous_top;
+	/// The picker's cursor and window before the insert moved them, put back if the insert is refused.
+	int16_t cursor_before = 0;
+	int16_t scroll_before = 0;
 };
 
 /// @brief What belongs to one walk through the tree from a root: the range picker, the selectors' choices, the
@@ -180,6 +199,13 @@ struct MenuWalkState {
 	/// @brief The program a cartridge-page move landed on this tick, for `after_render` to load
 	///        (`SoundWrites::load_dx_program`).
 	std::optional<int32_t> pending_dx_program{};
+	/// @brief The range edit a range-picker turn staged this tick, for `after_render` to write
+	///        (`MultiRangeItem::commit_pending`). The picker's rows read the source's ranges with it applied while it
+	///        is set, so the turn's frame shows the edit.
+	std::optional<PendingRangeEdit> pending_range_edit{};
+	/// @brief The range a range-picker cursor move landed on this tick, for `after_render` to make the source's default
+	///        (`SoundWrites::set_default_range`).
+	std::optional<int16_t> pending_default_range{};
 	/// @name The MPE pages' shared selection -- legacy's two menu-item members, as scene state.
 	///
 	/// `mpe::DirectionSelector::whichDirection` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`) and
@@ -312,26 +338,30 @@ struct DxState {
 ///
 /// @par The one-shot mailboxes, and the order `after_render` must drain them in
 ///
-/// Nine fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
+/// Eleven fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
 /// `CustomItem`'s `on_focus`, `handle` or `draw`; a widget's response) writes a request, and
 /// `MenuScene::after_render` -- the first hook each tick that owns both a mutable `MenuContext`
 /// and a `Result` -- performs it and clears the slot. They are `range_choice`, `source_choice`,
 /// `midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_dx_patch`,
-/// `pending_dx_program`, `pending_action` and `pending_scene`, and between them they use six "empty" conventions (`-1`
-/// for the two signed indices, `nullptr` for the pointer, the default `midi::DeviceId` for the device,
-/// `MenuAction::None` for the request, `SceneKind::Null` for the scene id, an empty optional for the polarity and the
-/// two DX7 writes) because each field's own type
-/// supplies the sentinel. `range_picker_pending` / `pending_after_range` are *not* mailboxes -- they are a two-tick
-/// handshake the picker's `select_chain` reads, and they outlive a single `after_render`.
+/// `pending_dx_program`, `pending_range_edit`, `pending_default_range`, `pending_action` and `pending_scene`, and
+/// between them they use six "empty" conventions (`-1` for the two signed indices, `nullptr` for the pointer, the
+/// default `midi::DeviceId` for the device, `MenuAction::None` for the request, `SceneKind::Null` for the scene id, an
+/// empty optional for the polarity, the two DX7 writes and the two range writes) because each field's own type supplies
+/// the sentinel. `range_picker_pending` / `pending_after_range` are *not* mailboxes -- they are a two-tick handshake
+/// the picker's `select_chain` reads, and they outlive a single `after_render`.
 ///
 /// **The contract, in one sentence: everything that changes what the *next* navigation step will
 /// see must drain before the navigation arm, and everything that is merely a consequence of this
 /// tick may drain after it.** Concretely, in `after_render`'s own order, with each mailbox's band:
 ///
-///   0. **`pending_polarity`, `pending_dx_patch`, `pending_dx_program`** -- first of all, before even the exit and
+///   0. **`pending_polarity`, `pending_dx_patch`, `pending_dx_program`, `pending_range_edit`,
+///      `pending_default_range`** -- first of all, before even the exit and
 ///      retarget arms that return early: the on-screen item's `CustomItem::commit_pending` writes its own while the
 ///      page it was staged on is still focused, whatever else this tick does. None asks for a `repaint` (the polarity
-///      raises its own OLED dirty fact; the DX7 writes need none, their page drew the staged value).
+///      raises its own OLED dirty fact; the DX7 and range writes need none, their page drew the staged value -- a
+///      refused range insert puts the cursor back for the next frame, which the turn's own repaint request already
+///      asked for). The range edit drains before the default range, and both before `range_choice` (band 1), which
+///      reads the inserted range.
 ///   1. **`range_choice`** -- above navigation. `select_range` writes `ctx_`'s multi-range and a
 ///      descent decided below reads it; legacy commits it inside `selectButtonPress`
 ///      (`SoundEditor::setCurrentMultiRange`).

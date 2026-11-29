@@ -717,7 +717,8 @@ struct CustomItem {
 	virtual void commit(const MenuContext&, MenuState&) const {}
 	/// @brief Write what the item staged during this tick's draw that is not its value (the cable strength page's
 	///        polarity, `MenuWalkState::pending_polarity`; the DX7 pages' patch and program, `pending_dx_patch` and
-	///        `pending_dx_program`), and clear it. `after_render` calls it once a tick on the
+	///        `pending_dx_program`; the range picker's edit and default range, `pending_range_edit` and
+	///        `pending_default_range`), and clear it. `after_render` calls it once a tick on the
 	///        item that was on screen, before any other arm (an exit or a retarget returns early): a draw never writes
 	///        the model.
 	/// @return Whether a write request was issued (traced as `MenuScene::DrainBand::ItemPending`).
