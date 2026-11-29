@@ -34,6 +34,7 @@ public:
 		PARAM_CHANGE = 3,
 		NOTE_ARRAY_CHANGE = 4,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
+		TEMPO_CHANGE = 6,     ///< A ConsequenceTempoChange
 	};
 
 	Consequence();

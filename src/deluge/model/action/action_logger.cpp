@@ -289,11 +289,12 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 		return;
 	}
 
-	// See if there's a previous one we can update
-	if (action->firstConsequence) {
-		ConsequenceTempoChange* consequence = (ConsequenceTempoChange*)action->firstConsequence;
-		consequence->timePerBig[AFTER] = timePerBigAfter;
+	// A step this joins keeps its oldest tempo: a legacy record's before-value is kept and its after-value updated,
+	// and an edit's inverse already restores the tempo before it (its redo is the tempo undo replaces)
+	if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::TEMPO_CHANGE) {
+		static_cast<ConsequenceTempoChange*>(action->firstConsequence)->timePerBig[AFTER] = timePerBigAfter;
 	}
+	else if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CONSEQUENCE_EDIT) {}
 	else {
 
 		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceTempoChange));
@@ -809,16 +810,18 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 void ActionLogger::deleteAllLogs() {
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
+	history_broken_ = false; // nothing is left that a failed record broke
 }
 
-void ActionLogger::discard_history() {
-	deleteAllLogs();
-	history_broken_ = false;
+void ActionLogger::drop_newest_step_if_empty() {
+	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
+		deleteLastAction();
+	}
 }
 
 void ActionLogger::settle() {
 	if (history_broken_) {
-		discard_history();
+		deleteAllLogs();
 	}
 }
 
@@ -948,6 +951,10 @@ void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 // whether whole Action was reverted, which is the only case where visual updating / rendering, and also the calling of
 // expectEvent(), would have taken place
 bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
+	settle(); // a history a failed record broke has nothing to undo
+	if (firstAction[BEFORE] == nullptr) {
+		return false;
+	}
 
 	bool revertedWholeAction = false;
 
@@ -990,9 +997,8 @@ bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
 
 		// Or if only one Consequence (per NoteRow), revert whole Action
 		else {
-			revert(BEFORE, true, false);
+			revertedWholeAction = revert(BEFORE, true, false);
 			D_PRINTLN("did secret undo, whole Action");
-			revertedWholeAction = true;
 		}
 
 		deleteLog(AFTER);

@@ -16,6 +16,7 @@ public:
 
 	/// @return A RestoreTempo of the tempo replaced.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:

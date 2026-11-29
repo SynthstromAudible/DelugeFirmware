@@ -48,8 +48,8 @@ public:
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	void deleteAllLogs();
-	/// @brief Drops the whole undo and redo history, the open step included.
-	void discard_history();
+	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
+	void drop_newest_step_if_empty();
 
 	/// @brief [interaction] A record the open step needed could not be made. A step missing a record would undo into
 	///        a state that never existed, so the history is dropped at the next safe point (settle()). Not at once: the
@@ -63,16 +63,18 @@ public:
 	///        job, and the start of an undo or redo.
 	void settle();
 
-	/// The bytes undo and redo may hold together before the oldest steps are dropped: the larger of 4 MiB and eight
-	/// times the largest total the undo gates reach, rounded up to a MiB. Those gates (edit-undo-redo, clear-song-undo,
-	/// clip-lifetime over the song corpus) reach 16176 bytes at most, with 6568 the largest single step, so 4 MiB.
+	/// The bytes undo and redo may hold together before the oldest steps are dropped: at least 4 MiB, and eight times
+	/// the largest history the undo gates build, so ordinary editing never meets it. It counts what each record holds
+	/// for itself, not a detached clip or output a deletion's record keeps alive (that is the song's memory, held a
+	/// while longer), nor the allocator's per-block overhead.
 	static constexpr std::size_t kUndoBudgetBytes = std::size_t{4} * 1024 * 1024;
 
 	/// @return The bytes both lists hold, every step's records included.
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
-	///        newest (it may be open); then, if they still do, the whole redo list.
+	///        newest (it may be open); then, if they still do, the whole redo list. Called where a step closes: when
+	///        getNewAction() opens the next one, and on closeAction(). It walks every record, so not per record.
 	void enforce_budget();
 
 #ifdef DELUGE_HOST

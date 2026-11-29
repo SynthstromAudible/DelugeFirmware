@@ -1213,8 +1213,7 @@ private:
 void mixed_step_target() {
 	std::fprintf(io.out, "# target mixed-step\n");
 	g_marks.clear();
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
+	actionLogger.deleteAllLogs();
 	Action* step = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 	check(step != nullptr, "mixed-step: a step opened");
 	if (step == nullptr) {
@@ -1629,8 +1628,7 @@ void fast_tempo_target(Song* song) {
 	}
 	const double target = song->getTimePerTimerTickFloat() * bpm_before / 1500.0;
 
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
+	actionLogger.deleteAllLogs();
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetTempo edit{target};
 	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "fast-tempo: apply succeeds");
@@ -1642,6 +1640,7 @@ void fast_tempo_target(Song* song) {
 		revert_checked(BEFORE, false, false);
 		return;
 	}
+	Clip* const current_before = getCurrentClip();
 	song->setCurrentClip(song->live.clips.session_clips[0]);
 	playbackHandler.setupPlaybackUsingInternalClock(0, false);
 	const int64_t started_at = playbackHandler.lastSwungTickActioned;
@@ -1652,14 +1651,20 @@ void fast_tempo_target(Song* song) {
 	if (playbackHandler.playbackState) {
 		playbackHandler.endPlayback();
 	}
-	song->setCurrentClip(nullptr);
+	song->setCurrentClip(current_before);
 }
 
 // Past the undo budget the oldest whole steps drop: with room for three and a half tempo steps, ten leave three.
 void budget_target(Song* song) {
 	std::fprintf(io.out, "# target budget\n");
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
+	actionLogger.deleteAllLogs();
+	/// Puts the budget back however the leg ends.
+	struct BudgetReset {
+		BudgetReset() = default;
+		BudgetReset(const BudgetReset&) = delete;
+		BudgetReset& operator=(const BudgetReset&) = delete;
+		~BudgetReset() { actionLogger.reset_budget_for_test(); }
+	} const budget_reset;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	constexpr int kSteps = 10;
 	std::array<uint64_t, kSteps + 1> tempos{song->project.transport.samples_per_timer_tick_big};
@@ -1684,14 +1689,25 @@ void budget_target(Song* song) {
 	check(!actionLogger.revert(BEFORE, false, false), "budget: the older steps were dropped");
 	check(song->project.transport.samples_per_timer_tick_big == tempos[kSteps - 3], "budget: nothing more undone");
 	check_topology("the budget's undos");
-	actionLogger.reset_budget_for_test();
+
+	// The redo list, past the budget with no undo step left to drop, goes whole.
+	check(actionLogger.firstAction[AFTER] != nullptr, "budget: the undone steps are redoable");
+	actionLogger.set_budget_for_test(1);
+	actionLogger.enforce_budget();
+	check(actionLogger.firstAction[AFTER] == nullptr, "budget: a redo list past the budget is dropped");
+
+	// The newest undo step is never dropped, however small the budget.
+	deluge::edits::SetTempo again{static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32) + 2.0};
+	check(deluge::edits::apply(ctx, again, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "budget: the newest step stays, alone");
+	actionLogger.deleteAllLogs();
 }
 
 // A record that cannot be made breaks the whole history, the open step with it: no step is kept half-recorded.
 void whole_steps_target(Song* song) {
 	std::fprintf(io.out, "# target whole-steps\n");
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
+	actionLogger.deleteAllLogs();
 	Action* step = actionLogger.getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::NOT_ALLOWED);
 	check(step != nullptr, "whole-steps: a step opened");
 	if (step == nullptr) {
@@ -1727,6 +1743,62 @@ void whole_steps_target(Song* song) {
 	check(!deluge::memory::allocationFailurePending(), "whole-steps: the legacy record failed");
 	check(actionLogger.history_broken(), "whole-steps: a failed legacy record breaks the history");
 	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the broken history has nothing to undo");
+}
+
+// The tempo knob's legacy record joining a grab-tempo step keeps the step's one edit record: undo returns to the tempo
+// before the grab, redo to the knob's.
+void tempo_join_target(Song* song) {
+	std::fprintf(io.out, "# target tempo-join\n");
+	actionLogger.deleteAllLogs();
+	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo grab{static_cast<double>(before >> 32) * 2.0 + 1.0};
+	check(deluge::edits::apply(ctx, grab, kTempoStep) == Error::NONE, "tempo-join: the grab applies");
+	const uint64_t knob = song->project.transport.samples_per_timer_tick_big + (uint64_t{5} << 32);
+	song->setTimePerTimerTick(knob, true); // the knob's path: it records a legacy tempo change
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo-join: one edit record, joined");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "tempo-join: one step");
+	revert_checked(BEFORE, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == before, "tempo-join: undo restores the tempo");
+	revert_checked(AFTER, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == knob, "tempo-join: redo restores the knob's tempo");
+	actionLogger.deleteAllLogs();
+}
+
+// A failed record's mark: cleared when the history goes some other way, honoured by the partial undo, and no empty
+// step left by an edit that fails.
+void history_marks_target(Song* song) {
+	std::fprintf(io.out, "# target history-marks\n");
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
+	                                                .addition = ActionAddition::ALLOWED};
+	const int8_t swing = song->project.groove.swing_amount;
+
+	// Dropping the history some other way clears the mark: the next step is not dropped with it.
+	actionLogger.deleteAllLogs();
+	actionLogger.note_record_failed();
+	actionLogger.deleteAllLogs();
+	deluge::edits::SetSwing turn{static_cast<int8_t>(swing == 10 ? 11 : 10)};
+	check(deluge::edits::apply(ctx, turn, kSwingStep) == Error::NONE, "history-marks: a swing edit applies");
+	actionLogger.settle();
+	check(actionLogger.firstAction[BEFORE] != nullptr, "history-marks: deleting the logs cleared the mark");
+
+	// The partial undo drops a broken history and reports no undo.
+	actionLogger.note_record_failed();
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStack* stack = setupModelStackWithSong(memory, song);
+	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo undid nothing");
+	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the broken history is gone");
+	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo of no history");
+	song->project.groove.swing_amount = swing;
+
+	// An edit that fails leaves no step behind.
+	g_marks.clear();
+	PopMark pop{99};
+	check(deluge::edits::apply(ctx, pop, kSwingStep) == Error::BUG, "history-marks: a failing edit fails");
+	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the failed edit left no step");
+	actionLogger.deleteAllLogs();
 }
 
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
@@ -2698,6 +2770,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	fast_tempo_target(song);
 	budget_target(song);
 	whole_steps_target(song);
+	tempo_join_target(song);
+	history_marks_target(song);
 	pasteTarget(song);
 	kitAddTarget(song);
 	kitRemoveTarget(song);

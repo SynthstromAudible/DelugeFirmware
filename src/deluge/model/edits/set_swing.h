@@ -17,7 +17,9 @@ public:
 
 	/// @return A SetSwing of the amount replaced.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return MergeKey::SWING: turns in one step merge, the step keeping the first turn's inverse.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::SWING; }
 
 private:

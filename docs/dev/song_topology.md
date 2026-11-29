@@ -150,8 +150,9 @@ step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inve
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
 
-Every record reports its bytes. Once undo and redo together hold more than `ActionLogger::kUndoBudgetBytes`, the
-oldest whole steps are dropped. A record that cannot be made marks the history broken, and the whole history is
+Every record reports its bytes. When a step closes and undo and redo together hold more than
+`ActionLogger::kUndoBudgetBytes`, the oldest whole undo steps are dropped, never the newest; if that is not enough,
+the redo list goes too. A deletion's record counts only itself, not the detached clip or output it keeps alive. A record that cannot be made marks the history broken, and the whole history is
 dropped at the next point where no gesture holds a step (the next undo or redo, or the end of the job), since a step
 missing a record would undo into a state that never existed.
 

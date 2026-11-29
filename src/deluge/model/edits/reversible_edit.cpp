@@ -52,7 +52,6 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 		return Error::NONE;
 	}
 	step->addConsequence(new (memory) ConsequenceEdit(std::move(*inverse)));
-	actionLogger.enforce_budget();
 	return Error::NONE;
 }
 
@@ -67,7 +66,13 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
-	return apply_and_record(ctx, edit, actionLogger.getNewAction(opening.type, opening.addition));
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	Action* const step = actionLogger.getNewAction(opening.type, opening.addition);
+	const Error error = apply_and_record(ctx, edit, step);
+	if (error != Error::NONE && step != nullptr && step != newest) {
+		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
+	}
+	return error;
 }
 
 } // namespace deluge::edits

@@ -22,6 +22,7 @@
 #include "playback/playback_handler.h"
 
 ConsequenceTempoChange::ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter) {
+	type = Consequence::TEMPO_CHANGE;
 	timePerBig[BEFORE] = newTimePerBigBefore;
 	timePerBig[AFTER] = newTimePerBigAfter;
 }

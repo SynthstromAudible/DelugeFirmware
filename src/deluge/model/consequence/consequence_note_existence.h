@@ -28,6 +28,7 @@ class ConsequenceNoteExistence final : public Consequence {
 public:
 	ConsequenceNoteExistence(InstrumentClip* newClip, int32_t newNoteRowId, Note* note, ExistenceChangeType newType);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	InstrumentClip* clip;
