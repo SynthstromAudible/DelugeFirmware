@@ -1882,11 +1882,19 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 	while (*(tag_name = reader.readNextTagOrAttributeName())) {
 		foundParam = false;
 		int32_t value = reader.readTagOrAttributeValueInt();
+		// The value indexes the ccTo arrays, so anything that isn't a CC number (e.g. 255 for unmapped, or from a
+		// damaged file) leaves the param unmapped
+		bool validCC = (value >= 0 && value <= kMaxMIDIValue);
+		if (!validCC) {
+			value = MIDI_CC_NONE;
+		}
 		// Loop through patched sound params
 		for (uint8_t paramId = 0; paramId < params::GLOBAL_NONE; paramId++) {
 			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::PATCHED, paramId, true))) {
 				soundParamToCC[paramId] = value;
-				ccToSoundParam[value] = paramId;
+				if (validCC) {
+					ccToSoundParam[value] = paramId;
+				}
 				foundParam = true;
 				break;
 			}
@@ -1897,7 +1905,9 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 				if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
 				                                               params::UNPATCHED_START + paramId, true))) {
 					soundParamToCC[params::UNPATCHED_START + paramId] = value;
-					ccToSoundParam[value] = params::UNPATCHED_START + paramId;
+					if (validCC) {
+						ccToSoundParam[value] = params::UNPATCHED_START + paramId;
+					}
 					foundParam = true;
 					break;
 				}
@@ -1908,7 +1918,9 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
 			                                               params::UNPATCHED_START + paramId, true))) {
 				globalParamToCC[paramId] = value;
-				ccToGlobalParam[value] = paramId;
+				if (validCC) {
+					ccToGlobalParam[value] = paramId;
+				}
 				break;
 			}
 		}
