@@ -5675,7 +5675,13 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 
 		if (newClip && newClip != clip) {
 			newClip->overdubNature = newOverdubNature;
-			(void)live.clips.session_clips.insertClipAt(newClip, clipIndex);
+			if (!live.clips.session_clips.insertClipAt(newClip, clipIndex)) {
+				// In no list, so nothing reaches it: freed as the clone's own failures free it
+				newClip->~Clip();
+				delugeDealloc(newClip);
+				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+				return nullptr;
+			}
 			if (clipIndex != persistentView.songViewYScroll) {
 				persistentView.songViewYScroll++;
 			}
