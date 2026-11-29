@@ -1,0 +1,14 @@
+# Scrolling synth presets: SYNTH in the boot synth clip opens the synth load browser on the clip's own preset; each
+# turn loads the preset it lands on; SELECT keeps the last one and closes the browser.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Synth down
+320   button Synth up
+2000  snapshot browser
+2500  encoder Select +1
+4000  snapshot turned
+4500  encoder Select +1
+6000  snapshot turned-again
+6500  button SelectEnc down
+6520  button SelectEnc up
+8000  snapshot committed

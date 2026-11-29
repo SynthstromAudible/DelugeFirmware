@@ -20,7 +20,6 @@
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"

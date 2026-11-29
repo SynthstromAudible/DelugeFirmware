@@ -1,0 +1,16 @@
+# The synth load browser over the keyboard: KEYBOARD turns the boot clip's view to the keyboard; SYNTH opens the synth
+# load browser over it, which draws the clip's audition sidebar in place of the keyboard's own; a turn loads the next
+# synth; BACK at the top leaves, putting the clip's synth back, and the keyboard's sidebar returns.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Keyboard down
+320   button Keyboard up
+1500  snapshot keyboard
+2000  button Synth down
+2020  button Synth up
+3500  snapshot browser
+4000  encoder Select +1
+5500  snapshot turned
+6000  button Back down
+6020  button Back up
+7500  snapshot left

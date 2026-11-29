@@ -92,7 +92,7 @@ public:
 	/// Latest-wins supersession is only correct while every target names the same kind of thing (a
 	/// destination to converge on). A caller whose targets are not all of that kind can look here
 	/// first and decline the new request instead, keeping what is queued -- which is what
-	/// `LoadInstrumentPresetUI::dispatchPresetAcquisition()` does for creation gestures.
+	/// `PresetAcquirer::dispatch()` does for creation gestures.
 	/// @return The queued target, or nullopt when nothing is queued (always so while idle).
 	[[nodiscard]] const std::optional<T>& queued() const { return queued_; }
 

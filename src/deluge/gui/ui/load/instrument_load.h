@@ -101,7 +101,7 @@ struct InstrumentLoadRequest {
 	/// Told how a browser load ended. A superseded or cancelled load tells it nothing.
 	void (*completion)(Error error) = nullptr;
 	Kind kind = Kind::Browse;
-	/// Acquire only: the gesture, handed to LoadInstrumentPresetUI's consumer follow-up when the Instrument is ready.
+	/// Acquire only: the gesture, handed to PresetAcquirer's consumer follow-up when the Instrument is ready.
 	deluge::storage::PresetRequest preset{};
 	/// Revert only: the original to read, and the swap to make when it is ready.
 	RevertTarget revert{};

@@ -42,13 +42,14 @@
 ///     (LC-REFUSED). The host build has no allocator leak count, so a leak shows as the preset's synth left in the
 ///     song, an orphaned param manager or a held sample lease.
 
+#include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
@@ -67,7 +68,9 @@
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/file_catalogue.h"
 #include "storage/file_item.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
 #include <cstdint>
@@ -86,9 +89,11 @@ namespace {
 using deluge::gui::CancelResult;
 using deluge::gui::instrumentLoad;
 using deluge::gui::LoadTicket;
+using deluge::harness::guestTick;
 using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
+using deluge::ui::scenes::preset_load::preset_load_scene;
 
 /// The presets, written through the firmware's serialisers once the boot song has its synth; each names a sample of
 /// its own (see load_cancel.card). Each leg that holds a sample load holds a sample nothing has
@@ -190,17 +195,29 @@ bool settled(bool met) {
 	return state == WaitState::Met;
 }
 
+/// BACK pressed and let go on the current UI, and the guest tick that delivers it to the browser.
 void pressBack() {
 	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
 	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
+	guestTick();
 }
 
 /// Ticks the browser while its listing runs, and says whether it still is.
 bool listingBusy() {
-	if (Browser::isListingInProgress()) {
-		getCurrentUI()->graphicsRoutine();
+	if (preset_load_scene().listing_busy()) {
+		guestTick();
 	}
-	return Browser::isListingInProgress();
+	return preset_load_scene().listing_busy();
+}
+
+/// Whether the preset browser is up and taking the guest's input.
+bool browserOnTop() {
+	return deluge::harness::guestTop(deluge::ui::scenes::preset_load::kPresetLoadSceneKind);
+}
+
+/// The browser's last scroll-load, as the ticket its request returned.
+LoadTicket scrollTicket() {
+	return LoadTicket{.generation = preset_load_scene().scroll_ticket()};
 }
 
 int32_t countOutputs() {
@@ -270,9 +287,12 @@ bool loadingAnimationShown() {
 	return deluge::hid::display::OLED::isWorkingAnimationPresent();
 }
 
+/// The browser's selected entry's file name, its extension included; empty with nothing selected.
 std::string currentFileName() {
-	const FileItem* item = loadInstrumentPresetUI.getCurrentFileItem();
-	return item != nullptr ? std::string{item->filename.c_str()} : std::string{};
+	const auto& items = deluge::storage::FileCatalogue::fileItems;
+	const int32_t index = preset_load_scene().file_index();
+	return index >= 0 && index < static_cast<int32_t>(items.size()) ? std::string{items[index].filename.c_str()}
+	                                                                : std::string{};
 }
 
 /// What a leg compares against: the clip's preset, the song's outputs and orphans, and InstrumentLoad's counts.
@@ -285,7 +305,7 @@ void mark() {
 	g_loadsBefore = instrumentLoad.sampleLoads();
 	g_cancelsBefore = instrumentLoad.cancellations();
 	g_giveUpsBefore = instrumentLoad.giveUps();
-	g_ticket = loadInstrumentPresetUI.scrollLoadTicket();
+	g_ticket = scrollTicket();
 	g_popupSeen = false;
 	g_steps = 0;
 }
@@ -293,18 +313,18 @@ void mark() {
 /// Select @p path in the browser, as the user's scroll onto it does: the listing lands, then a scroll-load is asked
 /// for.
 void select(const char* path) {
-	(void)loadInstrumentPresetUI.setFileByFullPath(OutputType::NONE, path);
+	preset_load_scene().select_path(path);
 }
 
 /// Whether the browser asked for a scroll-load since mark(), its listing over.
 bool scrollLoadAsked() {
-	return !listingBusy() && loadInstrumentPresetUI.scrollLoadTicket().generation != g_ticket.generation;
+	return !listingBusy() && preset_load_scene().scroll_ticket() != g_ticket.generation;
 }
 
 /// Whether the browser's latest scroll-load is the load in flight, with nothing queued behind it to replace it.
 bool scrollLoadCurrent() {
 	return scrollLoadAsked() && instrumentLoad.inFlight()
-	       && instrumentLoad.currentTicket().generation == loadInstrumentPresetUI.scrollLoadTicket().generation;
+	       && instrumentLoad.currentTicket().generation == preset_load_scene().scroll_ticket();
 }
 
 /// The clip still on the preset it had at mark(), with nothing of @p name in the song and no outputs added.
@@ -320,8 +340,7 @@ void backAndCheck(const char* stage, const char* name, const char* file) {
 	g_readsAtCancel = instrumentLoad.documentReads();
 	g_loadsAtCancel = instrumentLoad.sampleLoads();
 	const int32_t cancels = instrumentLoad.cancellations() - g_cancelsBefore;
-	const bool browserStayed =
-	    getCurrentUI() == &loadInstrumentPresetUI && currentFileName() == file && !Browser::isListingInProgress();
+	const bool browserStayed = browserOnTop() && currentFileName() == file && !preset_load_scene().listing_busy();
 	const bool dropped = !instrumentLoad.inFlight();
 	const bool animation = loadingAnimationShown();
 	g_popupSeen = display->hasPopup();
@@ -402,8 +421,8 @@ void stepFixture() {
 	changeRootUI(&instrumentClipView);
 	currentUIMode = UI_MODE_NONE;
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
-	loadInstrumentPresetUI.setupLoadInstrument(instrument->type, instrument, g_clip);
-	const bool opened = openUI(&loadInstrumentPresetUI);
+	const bool opened =
+	    deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, g_clip) && preset_load_scene().is_open();
 	printf("LC-SETUP opened=%d synth=%s\n", opened ? 1 : 0, instrument->name.c_str());
 	if (!opened) {
 		g_report.fail("SETUP the preset browser could not be opened");
@@ -494,7 +513,7 @@ void stepQueuedFirst() {
 	if (!settled(scrollLoadCurrent() && instrumentLoad.sampleLoads() != g_loadsBefore)) {
 		return;
 	}
-	g_ticket = loadInstrumentPresetUI.scrollLoadTicket();
+	g_ticket = scrollTicket();
 	select(kPresetD);
 	startWait("QUEUED the scroll onto LCD asking for its load");
 	g_stage = Stage::QueuedSecond;
@@ -505,14 +524,13 @@ void stepQueuedSecond() {
 		return;
 	}
 	const bool queued =
-	    instrumentLoad.inFlight()
-	    && instrumentLoad.currentTicket().generation != loadInstrumentPresetUI.scrollLoadTicket().generation;
+	    instrumentLoad.inFlight() && instrumentLoad.currentTicket().generation != preset_load_scene().scroll_ticket();
 	pressBack();
 	g_readsAtCancel = instrumentLoad.documentReads();
 	g_loadsAtCancel = instrumentLoad.sampleLoads();
 	const bool dropped = !instrumentLoad.inFlight();
 	const int32_t cancels = instrumentLoad.cancellations() - g_cancelsBefore;
-	const bool browserStayed = getCurrentUI() == &loadInstrumentPresetUI && currentFileName() == "LCD.XML";
+	const bool browserStayed = browserOnTop() && currentFileName() == "LCD.XML";
 	printf("LC-QUEUED-BACK queued=%d cancels=%d dropped=%d browserStayed=%d\n", queued ? 1 : 0, cancels,
 	       dropped ? 1 : 0, browserStayed ? 1 : 0);
 	if (!queued) {
@@ -551,7 +569,7 @@ void stepStaleWait() {
 	if (!settled(scrollLoadAsked() && !instrumentLoad.inFlight())) {
 		return;
 	}
-	const LoadTicket finished = loadInstrumentPresetUI.scrollLoadTicket();
+	const LoadTicket finished = scrollTicket();
 	Output* landed = g_clip->output;
 	const CancelResult result = instrumentLoad.cancel(finished);
 	const bool unchanged = g_clip->output == landed && landed->name == kNameA && !instrumentLoad.inFlight()
@@ -580,7 +598,7 @@ void stepNewerFirst() {
 	if (!settled(scrollLoadCurrent() && instrumentLoad.sampleLoads() != g_loadsBefore)) {
 		return;
 	}
-	g_newerTicket = loadInstrumentPresetUI.scrollLoadTicket();
+	g_newerTicket = scrollTicket();
 	g_ticket = g_newerTicket;
 	select(kPresetF);
 	startWait("STALE the scroll-load of LCF replacing LCE's");
@@ -590,7 +608,7 @@ void stepNewerFirst() {
 void stepNewerSecond() {
 	// LCF's load has replaced LCE's once it is the one in flight. Asked first: it runs the listing that asks for it.
 	const bool asked = scrollLoadAsked();
-	const LoadTicket newer = loadInstrumentPresetUI.scrollLoadTicket();
+	const LoadTicket newer = scrollTicket();
 	if (asked && !g_queuedStaleSeen && instrumentLoad.currentTicket().generation == g_newerTicket.generation) {
 		// LCF's load is queued behind LCE's, which is still in flight but is dropped for it at its next phase
 		// boundary: LCE's ticket is already Stale, and its cancel must not drop either.
@@ -639,7 +657,8 @@ void stepNewerSettle() {
 
 /// refused_for_a_creation: the clip view's new-synth gesture, which always completes.
 void stepRefusedStart() {
-	loadInstrumentPresetUI.close();
+	// Closed as its long-press BACK closes it: LCF stays, as nothing of the browser's is still loading.
+	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
 	changeRootUI(&instrumentClipView);
 	currentUIMode = UI_MODE_NONE;

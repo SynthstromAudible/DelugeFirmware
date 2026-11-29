@@ -1,0 +1,172 @@
+/// @file
+/// @brief The host's preset loader through its port: where a visit lands, a scroll-load landing and a failing one, a
+///        commit, a clone under its next name, the type rule and the change to CV, as the load browser drives them.
+///        On `tests/fixtures/card-preset-load.card`, with real loads.
+
+#include "support/preset_card.h"
+#include "support/song_fixture.h"
+
+#include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "model/clip/instrument_clip.h"
+#include "model/song/song.h"
+#include "modulation/params/param_manager.h"
+#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+
+#include "cppspec.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "support/spec_main.h"
+
+namespace {
+
+namespace fx = deluge::ui::scenes::spec;
+namespace bind = deluge::ui::scenes::bind;
+
+/// @brief Run the instrument load's job until nothing is in flight.
+void run_out() {
+	for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
+		deluge::gui::instrumentLoad.routine();
+	}
+}
+
+/// @brief A synth song on SYNTHS/SYNT000, the loader bound to it and SYNTHS listed; current for the example.
+struct Scope {
+	fx::SongFixture song = fx::make_synth_song();
+	Song* const saved = currentSong;
+	const int owner = 0;
+	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
+	Scope() {
+		fx::write_load_presets();
+		song.instrument->name = "SYNT000";
+		song.instrument->dirPath = "SYNTHS";
+		song.instrument->mightExistOnCard = true;
+		fx::activate(song);
+		fx::make_current(song.song);
+		setRootUILowLevel(&instrumentClipView); // the browser is opened over the clip's view
+		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
+		port.begin();
+		(void)deluge::gui::shell_host::catalogue().claim(&owner);
+		(void)deluge::gui::shell_host::catalogue().list(
+		    bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
+	}
+	~Scope() {
+		run_out();
+		deluge::gui::shell_host::catalogue().release(&owner);
+		nullifyUIs();
+		fx::make_current(saved);
+	}
+	Scope(const Scope&) = delete;
+	Scope& operator=(const Scope&) = delete;
+
+	/// @return The target of the listed entry @p name (without its extension).
+	[[nodiscard]] static bind::LoadTarget at(std::string_view name) {
+		auto& catalogue = deluge::gui::shell_host::catalogue();
+		bind::LoadTarget target{.name = std::string{name}, .dir = "SYNTHS"};
+		for (std::size_t i = 0; i < catalogue.count(); ++i) {
+			const std::optional<bind::CatalogueEntry> e = catalogue.entry(i);
+			if (e && (e->name == name || e->name == std::string{name} + ".XML")) {
+				target.entry = i;
+			}
+		}
+		return target;
+	}
+};
+
+} // namespace
+
+// clang-format off
+describe preset_load_port("the host's preset loader", $ {
+	it("is the synth row over a synth, and lands on the instrument's own preset, or the default folder of another type", _ {
+		Scope scope;
+		expect(static_cast<int>(scope.port.row())).to_equal(static_cast<int>(bind::PresetLoadRow::Synth));
+		const bind::PresetOpening own = scope.port.opening(bind::PresetType::Synth);
+		expect(own.dir).to_equal(std::string{"SYNTHS"});
+		expect(own.search_name).to_equal(std::string{"SYNT000.XML"});
+		expect(scope.port.opening(bind::PresetType::Kit).dir).to_equal(std::string{"KITS"});
+	});
+
+	it("loads the entry a scroll lands on into the clip, and says so once", _ {
+		Scope scope;
+		(void)scope.port.scroll_load(Scope::at("SYNT001"));
+		run_out();
+		const std::optional<bind::PresetLoadOutcome> out = scope.port.take_outcome();
+		expect(out.has_value()).to_be_true();
+		expect(static_cast<int>(out->end)).to_equal(static_cast<int>(bind::LoadEnd::Loaded));
+		expect(out->error.has_value()).to_be_false();
+		expect(scope.port.take_outcome().has_value()).to_be_false();
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT001"});
+		expect(scope.port.current_error().has_value()).to_be_false();
+	});
+
+	it("ends a load of a file that is not a preset with its error, kept for an audition press, the clip unchanged", _ {
+		Scope scope;
+		(void)scope.port.scroll_load(Scope::at("BROKEN"));
+		run_out();
+		const std::optional<bind::PresetLoadOutcome> out = scope.port.take_outcome();
+		expect(out.has_value()).to_be_true();
+		expect(out->error.has_value()).to_be_true();
+		expect(scope.port.current_error()).to_equal(out->error);
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT000"});
+	});
+
+	it("commits a load, and clones a preset under the next name its folder does not hold", _ {
+		Scope scope;
+		scope.port.commit(Scope::at("SYNT002"));
+		run_out();
+		std::optional<bind::PresetLoadOutcome> out = scope.port.take_outcome();
+		expect(static_cast<int>(out->end)).to_equal(static_cast<int>(bind::LoadEnd::Committed));
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT002"});
+		scope.port.clone(Scope::at("SYNT001"));
+		run_out();
+		out = scope.port.take_outcome();
+		expect(static_cast<int>(out->end)).to_equal(static_cast<int>(bind::LoadEnd::Cloned));
+		expect(out->error.has_value()).to_be_false();
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT001 2"});
+	});
+
+	it("puts a clip it moved off a shared instrument back on it, though a later load replaced the whole instrument", _ {
+		Scope scope;
+		InstrumentClip* const other = fx::detail::make_session_clip(scope.song.song);
+		ParamManagerForTimeline params;
+		(void)params.cloneParamCollectionsFrom(&scope.song.clip->paramManager, false, true);
+		other->setAudioInstrument(scope.song.instrument, scope.song.song, true, &params);
+		other->activeIfNoSolo = false; // two active session clips may not share an instrument, so a revert onto it waits
+		scope.song.song->setCurrentClip(scope.song.clip);
+		(void)scope.port.scroll_load(Scope::at("SYNT001")); // the clip alone moves: the instrument is shared
+		run_out();
+		expect(scope.song.clip->output).not_().to_equal(static_cast<Output*>(scope.song.instrument));
+		(void)scope.port.scroll_load(Scope::at("SYNT002")); // the clip's own instrument now, replaced whole
+		run_out();
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT002"});
+		scope.port.revert(Scope::at("SYNT002"));
+		run_out();
+		expect(scope.song.clip->output).to_equal(static_cast<Output*>(scope.song.instrument));
+		expect(other->output).to_equal(static_cast<Output*>(scope.song.instrument));
+	});
+
+	it("drops nothing when no load is out", _ {
+		Scope scope;
+		expect(scope.port.cancel(1)).to_be_false();
+		expect(scope.port.in_flight()).to_be_false();
+		expect(scope.port.commit_in_flight()).to_be_false();
+	});
+
+	it("allows a change to another type of an empty clip, not to its own, and changes to CV at once", _ {
+		Scope scope;
+		expect(scope.port.can_change_type(bind::PresetType::Synth)).to_be_false();
+		expect(scope.port.can_change_type(bind::PresetType::Kit)).to_be_true();
+		expect(scope.port.change_to_cv()).to_be_true();
+		expect(static_cast<int>(scope.song.clip->output->type)).to_equal(static_cast<int>(OutputType::CV));
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(preset_load_port_spec, preset_load_port)

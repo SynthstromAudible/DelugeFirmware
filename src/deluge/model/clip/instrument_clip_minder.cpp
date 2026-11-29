@@ -19,9 +19,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/save/save_midi_device_definition_ui.h"
 #include "gui/ui/save/save_pattern_ui.h"
 #include "gui/ui/save_browsers.h"
@@ -45,6 +46,7 @@
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/cv_instrument.h"
+#include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/scale/preset_scales.h"
@@ -161,7 +163,7 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	    .dirPath = getInstrumentFolder(newOutputType),
 	    // Snapshotted, not re-read by the completion: the clip current when the completion runs may
 	    // not be the clip this gesture was made on. `oldInstrument` doubles as the liveness guard
-	    // runAcquisitionFollowUp() already applies to every other clip-bearing consumer -- if `clip`'s
+	    // PresetAcquirer's follow-up already applies to every other clip-bearing consumer -- if `clip`'s
 	    // output is gone by the time this runs, the completion is skipped rather than acting on a
 	    // clip that may have moved on to something else entirely.
 	    .oldInstrument = (Instrument*)clip->output,
@@ -170,7 +172,7 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	// The acquisition may still fail once it runs (no unused slot, OOM, etc); the gesture itself was
 	// accepted here, so report success and let the completion surface any error, exactly as
 	// View::changeOutputType() does.
-	return loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	return deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // The MinderNewInstrument completion. No extra tail: createNewInstrument()'s bool is deliberately
@@ -425,8 +427,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			if (!((oldOutputType != newOutputType)
 			      && ((oldOutputType == OutputType::KIT) || (newOutputType == OutputType::KIT))
 			      && (!clip->isEmpty() || !clip->output->isEmpty()))) {
-				loadInstrumentPresetUI.setupLoadInstrument(newOutputType, instrument, clip);
-				openUI(&loadInstrumentPresetUI);
+				(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *instrument, clip);
 			}
 		}
 	}

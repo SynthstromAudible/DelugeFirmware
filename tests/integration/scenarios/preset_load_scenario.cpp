@@ -25,21 +25,25 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/load_instrument_preset.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/load/preset_folder_reader.h"
+#include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/load/preset_walk.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -68,10 +72,14 @@
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/file_catalogue.h"
 #include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
 #include <algorithm>
@@ -718,12 +726,41 @@ bool writeMidiDefinition(const char* path) {
 
 // ── Driving the browser ──────────────────────────────────────────────────────
 
-/// Tick the current UI while a browser listing runs, and say whether it still is.
+/// The preset load browser.
+deluge::ui::scenes::preset_load::PresetLoadScene& presetBrowser() {
+	return deluge::ui::scenes::preset_load::preset_load_scene();
+}
+
+/// Whether the preset browser is up and taking the guest's input.
+bool presetBrowserOnTop() {
+	return deluge::harness::guestTop(deluge::ui::scenes::preset_load::kPresetLoadSceneKind);
+}
+
+/// The preset browser's selected entry's file name, its extension included; empty with nothing selected.
+std::string presetBrowserFileName() {
+	const auto& items = deluge::storage::FileCatalogue::fileItems;
+	const int32_t index = presetBrowser().file_index();
+	return index >= 0 && index < static_cast<int32_t>(items.size()) ? std::string{items[index].filename.c_str()}
+	                                                                : std::string{};
+}
+
+/// One guest tick when the guest is up: a press fed to it reaches the browser there, and a load's end closes it there.
+void tickGuest() {
+	if (isUIOpen(&shellHostUI)) {
+		deluge::harness::guestTick();
+	}
+}
+
+/// Tick the current UI while a browser listing runs, and say whether it still is: the device-definition browser's on
+/// legacy's routine, the preset browser's on the guest's tick.
 bool listingBusy() {
 	if (Browser::isListingInProgress()) {
 		getCurrentUI()->graphicsRoutine();
 	}
-	return Browser::isListingInProgress();
+	if (presetBrowser().listing_busy()) {
+		tickGuest();
+	}
+	return Browser::isListingInProgress() || presetBrowser().listing_busy();
 }
 
 /// The Select encoder's press and release on the current UI, as a user's short press delivers them.
@@ -731,6 +768,7 @@ void pressSelect() {
 	using namespace deluge::hid::button;
 	(void)getCurrentUI()->buttonAction(SELECT_ENC, true);
 	(void)getCurrentUI()->buttonAction(SELECT_ENC, false);
+	tickGuest();
 }
 
 /// The kit clip's first drum and its NoteRow, or nulls.
@@ -767,24 +805,25 @@ bool openLeg() {
 	changeRootUI(&instrumentClipView);
 	auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 	auto* instrument = static_cast<Instrument*>(clip->output);
+	NoteRow* row = nullptr;
+	int32_t rowIndex = 0;
+	SoundDrum* drum = nullptr;
 	if (g_leg == Leg::Row) {
-		NoteRow* row = nullptr;
-		int32_t rowIndex = 0;
-		SoundDrum* drum = kitFirstDrum(&row, &rowIndex);
+		drum = kitFirstDrum(&row, &rowIndex);
 		if (drum == nullptr) {
 			return setupFailed(leg, "the kit clip has no first drum with a NoteRow");
 		}
 		g_rowIndex = rowIndex;
-		loadInstrumentPresetUI.setupLoadSynthToKit(instrument, instrumentClip, drum, row, rowIndex);
-	}
-	else {
-		loadInstrumentPresetUI.setupLoadInstrument(instrument->type, instrument, instrumentClip);
 	}
 	g_outputsBefore = countOutputs();
 	g_tierMark = markTier();
-	const bool opened = openUI(&loadInstrumentPresetUI);
-	printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0,
-	       getCurrentUI() == &loadInstrumentPresetUI ? 1 : 0, g_outputsBefore);
+	const bool opened =
+	    (g_leg == Leg::Row
+	         ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row, rowIndex)
+	         : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
+	    && presetBrowser().is_open();
+	printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0, presetBrowserOnTop() ? 1 : 0,
+	       g_outputsBefore);
 	return opened || setupFailed(leg, "the preset browser could not be opened");
 }
 
@@ -967,7 +1006,7 @@ void tickRevert() {
 		return;
 	}
 	g_revertTried = true;
-	g_revertClosedAtOnce = !isUIOpen(&loadInstrumentPresetUI);
+	g_revertClosedAtOnce = !presetBrowser().is_open();
 	g_revertGateClosed = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 	deluge_file_bytes_set_latency_ms(0);
 }
@@ -983,15 +1022,18 @@ void tickGate() {
 		return;
 	}
 	using namespace deluge::hid::button;
-	const OutputType typeBefore = Browser::outputTypeToLoad;
+	// Each fed to the browser through the guest, and delivered by the tick after it.
+	const OutputType typeBefore = deluge::gui::presetLoadSession.outputType();
+	const std::string dirBefore{presetBrowser().current_dir()};
 	(void)getCurrentUI()->buttonAction(KIT, true);
 	(void)getCurrentUI()->buttonAction(KIT, false);
-	g_gateTypeRefused = Browser::outputTypeToLoad == typeBefore;
-	const FileItem* item = loadInstrumentPresetUI.getCurrentFileItem();
-	const std::string before = item != nullptr ? item->filename.c_str() : "";
+	tickGuest();
+	g_gateTypeRefused =
+	    deluge::gui::presetLoadSession.outputType() == typeBefore && presetBrowser().current_dir() == dirBefore;
+	const std::string before = presetBrowserFileName();
 	(void)getCurrentUI()->selectEncoderAction(-1);
-	item = loadInstrumentPresetUI.getCurrentFileItem();
-	g_gateEncoderRefused = before == (item != nullptr ? item->filename.c_str() : "");
+	tickGuest();
+	g_gateEncoderRefused = before == presetBrowserFileName();
 }
 
 void actLeg() {
@@ -1001,20 +1043,22 @@ void actLeg() {
 			// The original's document is still being read on the first wait tick, where the gate is looked at.
 			deluge_file_bytes_set_latency_ms(kDocumentHoldMs);
 		}
-		// The mute pad, which is what backs out of the browser (padAction()'s potentiallyExit).
+		// The mute pad, which is what backs out of the browser, and the guest tick that delivers it.
 		(void)getCurrentUI()->padAction(kDisplayWidth, 0, 1);
+		tickGuest();
 		return;
 	}
 	if (g_leg == Leg::Supersede) {
 		// On to the light kit before the heavy kit's samples land.
-		(void)loadInstrumentPresetUI.setFileByFullPath(OutputType::NONE, kLitePreset);
+		presetBrowser().select_path(kLitePreset);
 		return;
 	}
 	if (g_leg == Leg::Clone || g_leg == Leg::Race) {
-		// A long press on Select: the press, then what the UI timer's callback does once it has been held.
-		(void)getCurrentUI()->buttonAction(SELECT_ENC, true);
-		(void)static_cast<UI&>(loadInstrumentPresetUI).timerCallback();
-		const bool menuOnTop = getCurrentUI() == &deluge::gui::context_menu::loadInstrumentPreset;
+		// Select held past the browser's long press on the guest's ticks, which opens LOAD PRESET, then let go; its
+		// one option, CLONE, is the one Select accepts. The ticks run no load job, so the race leg's scroll-load is
+		// still out when the clone is asked for.
+		deluge::harness::guestLongPressSelect();
+		const bool menuOnTop = deluge::harness::guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		printf("PL-SETUP leg=%s menuOnTop=%d\n", legName(g_leg), menuOnTop ? 1 : 0);
 		if (menuOnTop) {
 			pressSelect();
@@ -1029,17 +1073,17 @@ bool legEnded() {
 		return !isUIOpen(&loadMidiDeviceDefinitionUI) && !deluge::gui::instrumentLoad.inFlight();
 	}
 	if (isRevertLeg(g_leg)) {
-		return !isUIOpen(&loadInstrumentPresetUI) && !deluge::gui::instrumentLoad.inFlight();
+		return !presetBrowser().is_open() && !deluge::gui::instrumentLoad.inFlight();
 	}
 	if (g_leg == Leg::Supersede) {
 		// The light kit's load settled, with the browser left open on it.
-		return !Browser::isListingInProgress() && !loadInstrumentPresetUI.scrollLoadInFlight()
+		return !listingBusy() && !deluge::gui::shell_host::preset_load().in_flight()
 		       && static_cast<Instrument*>(g_kitClip->output)->name == kLiteName;
 	}
 	if (g_leg == Leg::Gate) {
-		return g_gateTried && !isUIOpen(&loadInstrumentPresetUI);
+		return g_gateTried && !presetBrowser().is_open();
 	}
-	return !isUIOpen(&loadInstrumentPresetUI);
+	return !presetBrowser().is_open();
 }
 
 /// PL-TIER: since the leg opened the browser, loads read documents and loaded samples, and no sample was read from the
@@ -1138,7 +1182,7 @@ void checkLeg() {
 		checkRevert();
 		return;
 	}
-	const bool browserClosed = !isUIOpen(&loadInstrumentPresetUI);
+	const bool browserClosed = !presetBrowser().is_open();
 	switch (g_leg) {
 	case Leg::Race: {
 		auto* instrument = static_cast<Instrument*>(g_synthClip->output);
@@ -1168,7 +1212,8 @@ void checkLeg() {
 			              "heavy "
 			              "kit in, or left it in the song");
 		}
-		loadInstrumentPresetUI.close();
+		// Closed as its long-press BACK closes it: the light kit, landed, stays.
+		deluge::harness::guestClose();
 		break;
 	}
 	case Leg::Gate: {
@@ -1666,7 +1711,7 @@ bool placeNavWrapKits() {
 
 /// Put the other kit and its clips back as placeNavWrapKits() found them.
 void restoreNavWrapKits() {
-	loadInstrumentPresetUI.emptyFileItems();
+	Browser::emptyFileItems();
 	for (Clip* clip : g_navWrapStopped) {
 		clip->activeIfNoSolo = true;
 	}
@@ -1692,7 +1737,7 @@ void armNavWrapMove() {
 	if (g_navWrapMove > 0) {
 		spec.pile = g_navWrapWalk.landing();
 	}
-	g_navWrapWalk.arm(loadInstrumentPresetUI, spec);
+	g_navWrapWalk.arm(deluge::gui::presetFolderReader, spec);
 }
 
 /// Set pile-wrapped-twice up and start its first move. @return False when the song has no second kit to use.
@@ -1803,7 +1848,7 @@ bool actAcquire() {
 	using namespace deluge::hid::button;
 	const char* leg = legName(g_leg);
 	g_aqClipsBefore = sessionClipList();
-	g_aqRunsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
+	g_aqRunsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 	g_aqSupersessionsBefore = deluge::gui::instrumentLoad.supersessions();
 	g_aqGiveUpsBefore = deluge::gui::instrumentLoad.giveUps();
 	g_aqNameBefore = (g_aqClip != nullptr && g_aqClip->output != nullptr) ? g_aqClip->output->name : "";
@@ -1892,7 +1937,7 @@ bool actAcquire() {
 			}
 			PresetAcquireProbe::releaseRow(g_tapRow);
 			g_tapReleased = true;
-			if (!loadInstrumentPresetUI.presetAcquisitionInFlight()) {
+			if (!deluge::gui::presetAcquirer.inFlight()) {
 				g_report.fail("AQ-TAP the acquisition landed before the pad was let go, so nothing was tested");
 			}
 		}
@@ -2140,7 +2185,7 @@ bool synthBoundTo(Output* output, const char* sample) {
 /// Check the gesture's outcome, once its acquisition has ended.
 void checkAcquireAct() {
 	const std::vector<Clip*> added = clipsAdded();
-	const int32_t runs = LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore;
+	const int32_t runs = deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 	Output* output = (g_aqClip != nullptr) ? g_aqClip->output : nullptr;
 	const std::string name = (output != nullptr) ? output->name : "";
 	if (g_leg == Leg::AqNew) {
@@ -2495,7 +2540,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		const int32_t giveUps = deluge::gui::instrumentLoad.confirmGiveUps();
 		printf("AQ-CHANGE-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
 		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
@@ -2512,7 +2557,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		const int32_t giveUps = deluge::gui::instrumentLoad.navigationGiveUps();
 		printf("AQ-NAV-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
 		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
@@ -2526,7 +2571,7 @@ void checkAcquireAct() {
 		deluge_file_directory_set_latency_ms(0);
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
-		const bool idle = !loadInstrumentPresetUI.presetAcquisitionInFlight();
+		const bool idle = !deluge::gui::presetAcquirer.inFlight();
 		printf("AQ-SLOT-STALL error=%d kept=%d idle=%d before=%s name=%s\n", static_cast<int>(error), kept ? 1 : 0,
 		       idle ? 1 : 0, g_aqNameBefore.c_str(), name.c_str());
 		if (error != Error::SD_CARD || !kept || !idle) {
@@ -2583,9 +2628,9 @@ void runAcquireTick() {
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 11 && !g_aqTurned
-		    && LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore == 2) {
+		    && deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore == 2) {
 			// The first turn has landed and the pile behind it is walking: thirty more, behind that walk.
-			g_navThirdBehindWalk = loadInstrumentPresetUI.presetAcquisitionInFlight()
+			g_navThirdBehindWalk = deluge::gui::presetAcquirer.inFlight()
 			                       && static_cast<Instrument*>(g_aqClip->output)->name == kNavInstrumentFrom;
 			(void)focusClip(g_aqClip);
 			instrumentClipView.selectEncoderAction(kNavPastWindowPile);
@@ -2593,21 +2638,20 @@ void runAcquireTick() {
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 15 && !g_aqTurned
-		    && LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore == 2) {
+		    && deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore == 2) {
 			// The first turn has landed and the pile behind it is walking: one more, behind that walk.
-			g_navThirdBehindWalk =
-			    loadInstrumentPresetUI.presetAcquisitionInFlight() && g_aqClip->output->name == kNavWrapFrom;
+			g_navThirdBehindWalk = deluge::gui::presetAcquirer.inFlight() && g_aqClip->output->name == kNavWrapFrom;
 			(void)PresetAcquireProbe::turnInGrid(g_aqClip, kNavWrapMoves[2]);
 			g_aqTurned = true;
 			break;
 		}
 		if (g_leg == Leg::AqNavWrap && g_aqAct == 16) {
-			const int32_t begun = LoadInstrumentPresetUI::presetAcquisitionsRun() - g_aqRunsBefore;
+			const int32_t begun = deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 			if (!g_aqTurned && begun == 2) {
 				// The first turn has landed and the pile behind it is walking: its folder goes, and one more turn is
 				// made behind that walk.
 				g_navGoneThirdBehindWalk =
-				    loadInstrumentPresetUI.presetAcquisitionInFlight() && g_aqClip->output->name == kNavGoneFrom;
+				    deluge::gui::presetAcquirer.inFlight() && g_aqClip->output->name == kNavGoneFrom;
 				g_navGoneAway = deluge::io::rename(kNavGoneDir, kNavGoneAway).has_value();
 				(void)focusClip(g_aqClip);
 				instrumentClipView.selectEncoderAction(1);
@@ -2643,8 +2687,8 @@ void runAcquireTick() {
 				break;
 			}
 		}
-		const bool ended = g_wait.ticks() >= 1 && !loadInstrumentPresetUI.presetAcquisitionInFlight()
-		                   && (g_leg != Leg::AqSupersede || g_aqTurned);
+		const bool ended =
+		    g_wait.ticks() >= 1 && !deluge::gui::presetAcquirer.inFlight() && (g_leg != Leg::AqSupersede || g_aqTurned);
 		const WaitState waited = g_wait.poll(ended);
 		if (waited == WaitState::Pending) {
 			break;
@@ -2716,7 +2760,8 @@ void runWalkMachineTick() {
 	case WalkMachineStep::ArmFound:
 		g_walkSavedDir = Browser::currentDir;
 		g_walkTierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
-		g_presetWalk.arm(loadInstrumentPresetUI, kWalkStartDir, currentSong, OutputType::SYNTH, Availability::ANY);
+		g_presetWalk.arm(deluge::gui::presetFolderReader, kWalkStartDir, currentSong, OutputType::SYNTH,
+		                 Availability::ANY);
 		startWait("the preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunFound;
 		break;
@@ -2754,11 +2799,12 @@ void runWalkMachineTick() {
 		break;
 
 	case WalkMachineStep::ArmExhaust:
-		loadInstrumentPresetUI.emptyFileItems();
+		Browser::emptyFileItems();
 		// A real, empty filler folder -- NOT a missing one. The PL sibling's first draft searched a
 		// folder that never existed and passed on FOLDER_DOESNT_EXIST (10), which tests a missing
 		// folder rather than an exhausted search.
-		g_presetWalk.arm(loadInstrumentPresetUI, "SYNTHS/WALK/W01", currentSong, OutputType::SYNTH, Availability::ANY);
+		g_presetWalk.arm(deluge::gui::presetFolderReader, "SYNTHS/WALK/W01", currentSong, OutputType::SYNTH,
+		                 Availability::ANY);
 		startWait("the exhausting preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunExhaust;
 		break;
@@ -2783,7 +2829,7 @@ void runWalkMachineTick() {
 		break;
 
 	case WalkMachineStep::Report: {
-		loadInstrumentPresetUI.emptyFileItems();
+		Browser::emptyFileItems();
 		Browser::currentDir = g_walkSavedDir;
 
 		const bool descended = g_walkFound && g_walkFoundName == std::string(kNestedFilename);
@@ -2873,7 +2919,7 @@ void checkBlankBoot() {
 	Instrument* instrument = blankInstrument();
 	const bool isDefault =
 	    instrument != nullptr && instrument->type == OutputType::SYNTH && instrument->name == kDefaultSynthName;
-	const int32_t walks = LoadInstrumentPresetUI::presetAcquisitionsRun();
+	const int32_t walks = deluge::gui::PresetAcquirer::acquisitionsRun();
 	printf("BS-BOOT default=%d walks=%d outputs=%d ticks=%d\n", isDefault ? 1 : 0, walks, countOutputs(),
 	       g_wait.ticks());
 	if (!isDefault || walks != 1) {
@@ -2929,7 +2975,7 @@ void runBlankTick() {
 		}
 		break;
 	case BlankStep::Act:
-		g_blankRunsBefore = LoadInstrumentPresetUI::presetAcquisitionsRun();
+		g_blankRunsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 		g_blankReadsBefore = deluge::gui::instrumentLoad.documentReads();
 		g_blankEdited = false;
 		if (g_leg == Leg::BlankEdited) {
@@ -2956,7 +3002,7 @@ void runBlankTick() {
 				deluge_file_bytes_set_latency_ms(0);
 			}
 		}
-		const bool acquired = LoadInstrumentPresetUI::presetAcquisitionsRun() > g_blankRunsBefore;
+		const bool acquired = deluge::gui::PresetAcquirer::acquisitionsRun() > g_blankRunsBefore;
 		const bool settled = acquired || g_wait.ticks() > kBlankSettleTicks;
 		const bool ready = (g_leg == Leg::BlankBoot) || cleared;
 		const bool ended = ready && settled && !deluge::gui::instrumentLoad.inFlight();
@@ -3043,18 +3089,24 @@ void runTick() {
 			g_step = Step::Select;
 			break;
 		}
-		printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), Browser::currentDir.c_str(),
-		       loadInstrumentPresetUI.getCurrentFileItem() != nullptr
-		           ? loadInstrumentPresetUI.getCurrentFileItem()->filename.c_str()
-		           : "");
+		if (g_leg == Leg::MidiDef) {
+			const FileItem* item = Browser::getCurrentFileItem();
+			printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), Browser::currentDir.c_str(),
+			       item != nullptr ? item->filename.c_str() : "");
+		}
+		else {
+			printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), std::string{presetBrowser().current_dir()}.c_str(),
+			       presetBrowserFileName().c_str());
+		}
 		startWait("the selection's scroll-load finishing", kMaxLegTicks);
 		g_step = actsWithoutSettling() ? Step::Act : Step::Settle;
 		break;
 	case Step::Settle:
 		// The load the selection started, left to finish as a user waits for it before pressing anything: a
 		// scroll-load still in flight would otherwise land after the leg's own load.
-		switch (g_wait.poll(!(g_leg == Leg::Supersede ? markTier().sampleLoads == g_heavyLoadsBefore
-		                                              : loadInstrumentPresetUI.scrollLoadInFlight()))) {
+		switch (g_wait.poll(!(g_leg == Leg::Supersede
+		                          ? markTier().sampleLoads == g_heavyLoadsBefore
+		                          : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:
@@ -3086,7 +3138,7 @@ void runTick() {
 			(void)loadMidiDeviceDefinitionUI.setFileByFullPath(OutputType::NONE, legPreset());
 		}
 		else {
-			(void)loadInstrumentPresetUI.setFileByFullPath(OutputType::NONE, legPreset());
+			presetBrowser().select_path(legPreset());
 		}
 		startWait("a browser listing finishing", kMaxListingTicks);
 		g_step = Step::SelectWait;
@@ -3110,6 +3162,8 @@ void runTick() {
 		if (isRevertLeg(g_leg)) {
 			tickRevert();
 		}
+		// A load's end closes the browser on the guest's tick after it.
+		tickGuest();
 		switch (g_wait.poll(legEnded())) {
 		case WaitState::Pending:
 			break;

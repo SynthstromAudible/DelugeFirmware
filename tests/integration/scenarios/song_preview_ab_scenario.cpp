@@ -63,8 +63,8 @@
 #include "gui/context_menu/clip_settings/new_clip_type.h" // the picker's chosen type, set by the grid ENTER probe
 #include "gui/ui/browser/dx_cartridge_bank.h"             // dxCartridgeBank, the bank the DX stage reads back
 #include "gui/ui/browser/dx_cartridge_read.h"             // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/load_instrument_preset_ui.h"        // presetAcquisitionsRun(), the acquire stage's inert counter
 #include "gui/ui/load/load_ui.h"                          // the legacy load browser the listing stages drive
+#include "gui/ui/load/preset_acquirer.h"                  // the acquire stage's inert counter
 #include "gui/ui/save/save_ui.h"                          // the legacy save browser the new-name stages drive
 #include "gui/ui/shell_host/shell_host.h"                 // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host_ui.h"                         // shellHostUI, the menu the DX stage drives
@@ -402,7 +402,7 @@ public:
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the one
-	/// LoadInstrumentPresetUI reader NEVER covers (Browser::getUnusedSlot(), not one of that class's
+	/// preset reader NEVER covers (Browser::getUnusedSlot(), not one of the preset acquirer's
 	/// three readers) and a slot scan that must not reach the directory channel from the interaction
 	/// tier. Reads getCurrentInstrumentClip() live, exactly as the real
 	/// gesture (handleInstrumentChange() -> createNewInstrument()) does -- no clip parameter, to keep
@@ -2163,15 +2163,15 @@ constexpr const char* kAcqNestedFirstName = "NESTED00";
 // gestures in this same stage), so the row actually written can differ from this one. Read back via
 // `arrangerView.yPressedEffective`, not this constant, for exactly that reason.
 constexpr int32_t kAcqRow = 0;
-// Read from the production counter (LoadInstrumentPresetUI::presetAcquisitionsRun()): it counts ops
+// Read from the production counter (deluge::gui::PresetAcquirer::acquisitionsRun()): it counts ops
 // that actually RUN, not dispatch attempts.
 int32_t acqDispatches() {
-	return LoadInstrumentPresetUI::presetAcquisitionsRun();
+	return deluge::gui::PresetAcquirer::acquisitionsRun();
 }
 int32_t g_acqLoads = 0;          // acquisition gestures that actually ran
 std::string g_acqReferenceName;  // the instrument the reference gesture settled on
-int32_t g_acqCoalesceBefore = 0; // presetAcquisitionsRun() sampled before Coalesce's 3 gestures
-int32_t g_acqNonAudioBefore = 0; // presetAcquisitionsRun() sampled before NonAudio's CV switch
+int32_t g_acqCoalesceBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before Coalesce's 3 gestures
+int32_t g_acqNonAudioBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before NonAudio's CV switch
 
 // The boot song's session InstrumentClip -- View::changeOutputType() and
 // View::navigateThroughPresetsForInstrumentClip() act on a Clip, not an Output row,
@@ -2180,7 +2180,7 @@ int32_t g_acqNonAudioBefore = 0; // presetAcquisitionsRun() sampled before NonAu
 // a real SYNTH Instrument, dirPath "SYNTHS" -- already exists by the time AcquireStep::ViewNavigate
 // reads it back via getCurrentInstrumentClip().
 InstrumentClip* g_viewClip = nullptr;
-int32_t g_acqViewBefore = 0;       // presetAcquisitionsRun() sampled before each View gesture below
+int32_t g_acqViewBefore = 0;       // PresetAcquirer::acquisitionsRun() sampled before each View gesture below
 std::string g_acqViewNameBefore{}; // g_viewClip->output's name, sampled before ViewNavigate dispatches
 
 // The empty-pad new-track gesture (AcquireStep::SessionNewTrack). The pad has to be one with no clip
@@ -2269,7 +2269,7 @@ void releaseAcquiredInstrument() {
 }
 
 void runAcquireTick() {
-	if (readsAcquisitionOutcome(g_acquireStep) && loadInstrumentPresetUI.presetAcquisitionInFlight()) {
+	if (readsAcquisitionOutcome(g_acquireStep) && deluge::gui::presetAcquirer.inFlight()) {
 		return; // the gesture's acquisition has not ended yet
 	}
 	switch (g_acquireStep) {
@@ -2362,7 +2362,7 @@ void runAcquireTick() {
 		// single-flight, so the second and third `request()`s land while the first op is still
 		// in-flight and only update its latest-wins slot rather than dispatching a NEW op --
 		// coalescing them onto (at most) one actual run. "loads" is read from the production
-		// counter (LoadInstrumentPresetUI::presetAcquisitionsRun()) on CoalesceCheck, one tick after
+		// counter (deluge::gui::PresetAcquirer::acquisitionsRun()) on CoalesceCheck, one tick after
 		// this dispatches all three -- reading it here, in the same tick, would always see a delta of
 		// 0 (none of the three has run yet regardless of whether coalescing happened), which would
 		// make this check pass vacuously rather than for the reason it names.
@@ -2397,7 +2397,7 @@ void runAcquireTick() {
 		// changeOutputType() never calls, and so would prove nothing about this split.
 		//
 		// The Output ending up CV is readable in this same tick (changeOutputType()'s synchronous arm
-		// really does run to completion inline), but presetAcquisitionsRun() is not: if
+		// really does run to completion inline), but PresetAcquirer::acquisitionsRun() is not: if
 		// changeOutputType() ever regressed to dispatching on this arm, the op would only be
 		// ENQUEUED by the time this tick's read ran, and the delta would still read 0 -- passing for
 		// the wrong reason, the same same-tick trap the rest of this stage avoids. So the
@@ -2483,7 +2483,7 @@ void runAcquireTick() {
 	}
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
-		// navigate -- proves PresetConsumer::ViewChangeType's switch arm (load_instrument_preset_ui.cpp)
+		// navigate -- proves PresetConsumer::ViewChangeType's switch arm (preset_acquirer.cpp)
 		// is actually WIRED to View::completeChangeOutputTypeFor(), asserted by the REAL outcome below
 		// (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
@@ -2660,7 +2660,7 @@ void runAcquireTick() {
 		if (dispatched != 1) {
 			g_report.fail("ACQUIRE SessionView's Grid navigate arm ran %d op(s), expected 1", dispatched);
 		}
-		// The real outcome, not the dispatch count: presetAcquisitionsRun_ increments at the TOP of
+		// The real outcome, not the dispatch count: PresetAcquirer's run count increments at the TOP of
 		// runPresetAcquisitionOp, before the follow-up switch, so a count-only check passes identically
 		// with SessionNavigate's arm still an empty `break;`.
 		if (nameAfter == g_acqViewNameBefore) {
@@ -2714,7 +2714,7 @@ void runAcquireTick() {
 	}
 	case AcquireStep::ViewNewInstrument: {
 		// The shift/FM new-instrument gesture: a DIFFERENT card read from every step above (Browser::
-		// getUnusedSlot(), not one of the three LoadInstrumentPresetUI readers). Deliberately LAST: it
+		// getUnusedSlot(), not one of the preset acquirer's three readers). Deliberately LAST: it
 		// creates a genuinely new "SYNT<N>"-named Instrument and adds
 		// it to the live Song (createNewInstrument() -> currentSong->addOutput()), which earlier steps'
 		// Unlaunched scans would otherwise pick up as an

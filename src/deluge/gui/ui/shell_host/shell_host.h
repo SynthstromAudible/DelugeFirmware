@@ -16,7 +16,12 @@ struct DocumentJob;
 }
 
 class AudioClip;
+class Instrument;
+class InstrumentClip;
+class NoteRow;
 class SampleRecorder;
+class SoundDrum;
+enum class OutputType : uint8_t;
 class Sample;
 
 namespace deluge::edits {
@@ -84,6 +89,14 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] deluge::ui::scenes::bind::PresetSave& preset_save();
 /// @brief Bind the preset saver to what the save browser about to open saves: the instrument, or a kit row's sound.
 void bind_preset_save(const deluge::gui::save::DocumentJob& job);
+/// @brief The host's PresetLoad: the preset load browser's loads, through `instrumentLoad` and the browse session.
+[[nodiscard]] deluge::ui::scenes::bind::PresetLoad& preset_load();
+/// @brief Bind the preset loader to the visit about to open: loading @p type over @p instrument, played by @p clip
+///        (null from the arranger or session).
+void bind_preset_load_instrument(OutputType type, Instrument* instrument, InstrumentClip* clip);
+/// @brief Bind the preset loader to loading a synth into the kit row @p row (index @p rowIndex) of @p kit, played by
+///        @p clip; @p drum is the row's sound, or null.
+void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
 /// @brief The host's SongPreview: a song file's preview pads, read through the prefix channel.
 [[nodiscard]] deluge::ui::scenes::bind::SongPreview& song_preview();
 /// @brief How long a song preview's read may go unanswered before it gives up with `Error::SD_CARD`: the channel stall

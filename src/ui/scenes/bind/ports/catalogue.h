@@ -19,6 +19,15 @@ enum class FileKinds : uint8_t {
 	SYX,   ///< DX7 SysEx banks: `.SYX`
 };
 
+/// @brief Which of the song's instruments a listing shows beside the folder's files: those of one type whose folder
+///        is the one listed, saved or not, hibernating or not.
+enum class SongInstruments : uint8_t {
+	NONE,  ///< none: the listing is the card's alone
+	SYNTH, ///< the song's synths
+	KIT,   ///< the song's kits
+	MIDI,  ///< the song's MIDI instruments
+};
+
 /// @brief Which entries a listing reads, relative to the name it starts at.
 enum class SearchFrom : uint8_t {
 	LEFT,  ///< the entries before the name
@@ -57,6 +66,7 @@ struct ListingSpec {
 	bool interpret_note_names = false;                 ///< whether names sort note names in pitch order
 	std::optional<SearchFrom> search;                  ///< empty: BOTH when there is a name to start at, else RIGHT
 	NameObserver* observer = nullptr;                  ///< shown every file the read passes, or null
+	SongInstruments song_instruments = SongInstruments::NONE; ///< the song's instruments listed beside the files
 };
 
 /// @brief A listing's result: the name a caller cannot read back from the catalogue, and its error.
@@ -70,6 +80,8 @@ struct ListingOutcome {
 struct CatalogueEntry {
 	std::string_view name; ///< the file's name with its extension, or the folder's; valid until the catalogue changes
 	bool folder = false;   ///< whether the entry is a folder
+	bool in_song = false;  ///< whether one of the song's instruments stands behind the entry
+	bool maybe_on_card = true; ///< false only for a song instrument never saved: no file behind it
 };
 
 /// @brief Where a name sorts among the listed entries.

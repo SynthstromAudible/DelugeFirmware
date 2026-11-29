@@ -22,7 +22,6 @@
 #include "gui/colour/palette.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/rename/rename_midi_cc_ui.h"
 #include "gui/ui/root_knobs.h"
