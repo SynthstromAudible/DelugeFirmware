@@ -91,6 +91,11 @@ inline constexpr uint32_t kLongestStaleRun = 8;
 /// @return The failure, or empty.
 std::string topology_shadow_failure(const char* prefix);
 
+/// @brief Prints how the render's output walks went (`<prefix>-TOPOLOGY-WALK snapshot= lists= changed_mid_walk=`).
+/// @param prefix The scenario's report prefix.
+/// @return Why it fails (a snapshot walk changed the lists, or no walk took the snapshot), or empty.
+std::string render_walk_failure(const char* prefix);
+
 /// @brief Visit every setting group of every owner @p song addresses: the song, each output's track and (MIDI and CV)
 ///        instrument device, each kit lane, each note row and each audio clip.
 /// @param song  The song.

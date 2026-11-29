@@ -38,6 +38,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -510,6 +511,20 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 		}
 	}
 	return failures;
+}
+
+std::string render_walk_failure(const char* prefix) {
+	const model::RenderWalkCounts counts = model::render_walk_counts();
+	std::printf("%s-TOPOLOGY-WALK snapshot=%u lists=%u changed_mid_walk=%u\n", prefix,
+	            static_cast<unsigned>(counts.snapshot), static_cast<unsigned>(counts.lists),
+	            static_cast<unsigned>(counts.changed_mid_walk));
+	if (counts.changed_mid_walk != 0) {
+		return "a walk over the snapshot changed the lists it stands for";
+	}
+	if (counts.snapshot == 0 && counts.lists != 0) {
+		return "no walk took the published snapshot";
+	}
+	return {};
 }
 
 std::string topology_shadow_failure(const char* prefix) {

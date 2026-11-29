@@ -18,6 +18,7 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
 #include "processing/engines/audio_engine.h"
@@ -212,6 +213,40 @@ uint32_t topology_retired_while_named() noexcept {
 ///        exit check.
 extern "C" uint32_t deluge_topology_retired_while_named(void) {
 	return deluge::model::topology_retired_while_named();
+}
+
+namespace deluge::model {
+namespace {
+std::atomic<uint32_t> walks_snapshot{0};
+std::atomic<uint32_t> walks_lists{0};
+std::atomic<uint32_t> walks_changed{0};
+} // namespace
+
+void note_render_walk(bool snapshot, bool changed) noexcept {
+	(snapshot ? walks_snapshot : walks_lists).fetch_add(1, std::memory_order_relaxed);
+	if (changed) {
+		walks_changed.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+RenderWalkCounts render_walk_counts() noexcept {
+	return {
+	    .snapshot = walks_snapshot.load(std::memory_order_relaxed),
+	    .lists = walks_lists.load(std::memory_order_relaxed),
+	    .changed_mid_walk = walks_changed.load(std::memory_order_relaxed),
+	};
+}
+
+void reset_render_walk_counts() noexcept {
+	walks_snapshot.store(0, std::memory_order_relaxed);
+	walks_lists.store(0, std::memory_order_relaxed);
+	walks_changed.store(0, std::memory_order_relaxed);
+}
+} // namespace deluge::model
+
+/// @brief [task] Snapshot walks during which a change to the lists was noted, for the golden harness's exit check.
+extern "C" uint32_t deluge_render_walks_changed(void) {
+	return deluge::model::render_walk_counts().changed_mid_walk;
 }
 
 /// @brief [task] Blocks whose topology snapshot differed from the render's lists with nothing unpublished, for the

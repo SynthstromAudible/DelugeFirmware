@@ -81,6 +81,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 #include "processing/audio_output.h"
@@ -1754,6 +1755,20 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	delugeDealloc(kit_memory);
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
+
+	// A walk over the snapshot whose visitor changes the lists is counted: it would not see the change
+	const uint32_t changed_before = model::render_walk_counts().changed_mid_walk;
+	bool marked = false;
+	model::for_each_output(ctx.song, [&](Output& /*output*/) {
+		if (!marked) {
+			deluge::bridge::mark_topology_dirty();
+			marked = true;
+		}
+	});
+	check(model::render_walk_counts().changed_mid_walk == changed_before + 1,
+	      "render topology: a change noted during a snapshot walk is counted");
+	model::reset_render_walk_counts(); // on purpose: the harness fails a run that has one
+	deluge::bridge::refresh_topology_if_dirty();
 }
 
 int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
