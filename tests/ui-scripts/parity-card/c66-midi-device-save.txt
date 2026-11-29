@@ -1,0 +1,15 @@
+# A MIDI device definition saved from the clip view: MIDI makes the boot clip's track a MIDI track; SAVE + the first
+# mod encoder's press opens "Save midi device" on a new name; SELECT saves it, linking the track to the file.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Midi down
+320   button Midi up
+1000  snapshot midi-clip
+1300  button Save down
+1500  button ModEnc0 down
+1520  button ModEnc0 up
+1600  button Save up
+3000  snapshot save-browser
+3300  button SelectEnc down
+3320  button SelectEnc up
+5000  snapshot saved

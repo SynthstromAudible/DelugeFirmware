@@ -1,0 +1,46 @@
+# A melodic pattern saved and loaded back: two notes drawn in the boot clip; SAVE + X opens "Save Pattern" on a new
+# PATTERN slot and SELECT saves it; the notes are cleared; LOAD + X opens "Load Pattern", previewing the file it lands
+# on; PLAY previews it again; a turn moves off and back; SELECT pastes and closes. Opened again, BACK at the top undoes
+# the visit and closes.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   pad 0 0 down
+320   pad 0 0 up
+400   pad 3 2 down
+420   pad 3 2 up
+1000  snapshot notes
+1300  button Save down
+1500  button XEnc down
+1520  button XEnc up
+1600  button Save up
+3000  snapshot save-browser
+3300  button SelectEnc down
+3320  button SelectEnc up
+5000  snapshot saved
+5300  pad 0 0 down
+5320  pad 0 0 up
+5400  pad 3 2 down
+5420  pad 3 2 up
+6000  snapshot cleared
+6300  button Load down
+6500  button XEnc down
+6520  button XEnc up
+6600  button Load up
+8000  snapshot load-browser
+8300  button Play down
+8500  button Play up
+9500  snapshot previewed
+9800  encoder Select +1
+10300 encoder Select -1
+11500 snapshot turned
+11800 button SelectEnc down
+11820 button SelectEnc up
+13500 snapshot pasted
+13800 button Load down
+14000 button XEnc down
+14020 button XEnc up
+14100 button Load up
+15500 snapshot reopened
+15800 button Back down
+15820 button Back up
+17500 snapshot undone

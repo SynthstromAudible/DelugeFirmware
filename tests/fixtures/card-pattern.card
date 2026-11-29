@@ -1,0 +1,11 @@
+# The fixture card for the pattern and MIDI device browsers' specs: the pattern folders with a subfolder, a file that
+# is not a pattern, and the device definitions' folder with a file that is not a definition. The broken files and the
+# subfolder sort last, so each folder opens on a real file. The specs' setup writes the patterns and definitions
+# themselves, so every one is in the format the readers take.
+base tests/fixtures/card
+dir PATTERNS/MELODIC/ZGROOVES
+dir PATTERNS/RHYTHMIC/KIT
+dir PATTERNS/RHYTHMIC/DRUM
+copy PATTERNS/MELODIC/ZBROKEN.XML from=tests/fixtures/card-pattern.card
+dir MIDI_DEVICES/DEFINITION
+copy MIDI_DEVICES/DEFINITION/ZBROKEN.XML from=tests/fixtures/card-pattern.card

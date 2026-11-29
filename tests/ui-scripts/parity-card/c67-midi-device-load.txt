@@ -1,0 +1,18 @@
+# A MIDI device definition loaded from the clip view: MIDI makes the boot clip's track a MIDI track; LOAD + the first
+# mod encoder's press opens "Load midi device" on the definitions folder; a turn moves to the next file; SELECT loads
+# it and closes.
+# card: tests/fixtures/card-midi-definition.card
+100   snapshot boot
+300   button Midi down
+320   button Midi up
+1000  snapshot midi-clip
+1300  button Load down
+1500  button ModEnc0 down
+1520  button ModEnc0 up
+1600  button Load up
+3000  snapshot load-browser
+3300  encoder Select +1
+4500  snapshot turned
+4800  button SelectEnc down
+4820  button SelectEnc up
+6500  snapshot loaded

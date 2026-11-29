@@ -1,0 +1,836 @@
+/// @file
+/// @brief The pattern and MIDI device browsers against legacy's own.
+///
+/// Legacy's side is frozen (`tests/golden/ui/pattern_browser_oracle/`): each case makes a song whose current clip
+/// holds what the case needs, opens one of the four legacy browsers as the clip view's gesture does, plays the case's
+/// steps, and records the OLED page, the pads as they are sent, the popups and errors, the browser's digest and the
+/// model's (`support/pattern_browser_answers.h`) after each. Reads and saves run for real, off
+/// `tests/fixtures/card-pattern.card`, whose patterns and definitions the setup writes once. The freezer writes the
+/// files only when `PATTERN_BROWSER_ORACLE_OUT` names a directory.
+///
+/// UI timers never fire in this harness, so the side drives what they would: the listing's ticks, the pattern read's
+/// and the instrument load's jobs and the save job after every step, and the long-press timer once where a case holds
+/// a button.
+
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+#include "support/pattern_browser_answers.h"
+#include "support/popup_capture.h"
+#include "support/song_browser_answers.h"
+#include "support/song_fixture.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/context_menu/delete_file.h"
+#include "gui/context_menu/overwrite_file.h"
+#include "gui/context_menu/save_song_or_instrument.h"
+#include "gui/l10n/l10n.h"
+#include "gui/ui/browser/browser.h"
+#include "gui/ui/load/instrument_load.h"
+#include "gui/ui/load/load_midi_device_definition_ui.h"
+#include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/save/save_midi_device_definition_ui.h"
+#include "gui/ui/save/save_pattern_ui.h"
+#include "gui/ui/save/save_ui.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
+#include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
+#include "io/file.hpp"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "processing/sound/sound_drum.h"
+#include "storage/storage_manager.h"
+#include "ui/widgets/core/input.h"
+#include "unit/ui/gfx/support/pbm.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace {
+
+namespace diff = deluge::ui::test::differential;
+namespace fx = deluge::ui::scenes::spec;
+using deluge::ui::scenes::spec::PopupCapture;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+/// @brief What the current clip plays.
+enum class Plays : uint8_t { Synth, Kit, Midi };
+/// @brief Which browser the case opens.
+enum class Opens : uint8_t { LoadPattern, SavePattern, LoadMidi, SaveMidi };
+/// @brief How the pattern load pastes: as the clip view's LOAD + X picks it with nothing, CROSS SCREEN or SCALE held.
+enum class Mode : uint8_t { Plain, NoOverwrite, NoScaling };
+
+/// @brief One case: its steps, the song it runs over and how the browser is opened.
+struct CaseSpec {
+	diff::Case c;
+	Plays plays = Plays::Synth;
+	Opens opens = Opens::LoadPattern;
+	Mode mode = Mode::Plain;
+	bool affect_entire = true; ///< a kit clip: the whole kit's pattern, or only the selected drum's
+	bool linked = true;        ///< a MIDI clip: its track is linked to `MIDI_DEVICES/DEFINITION/DEV001.XML`, not the
+	                           ///< folder's first file, so where the browser lands shows which it searched for
+	std::string folder;        ///< the folder whose files the model digest lists
+	size_t hold_after = 0;     ///< after this many steps the long-press timer fires once; 0 for never
+};
+
+constexpr std::string_view kMelodic = "PATTERNS/MELODIC";
+constexpr std::string_view kKitPatterns = "PATTERNS/RHYTHMIC/KIT";
+constexpr std::string_view kDrumPatterns = "PATTERNS/RHYTHMIC/DRUM";
+constexpr std::string_view kDefinitions = "MIDI_DEVICES/DEFINITION";
+/// The note the browsed clip holds before any paste, distinct from every pattern's.
+constexpr int32_t kOwnNotePos = 12;
+
+// --- notes --------------------------------------------------------------------------------------------
+
+/// @brief Put a note of @p length at @p pos on the clip's row for @p y_note (a melodic clip).
+void add_note(InstrumentClip* clip, int32_t y_note, int32_t pos, int32_t length) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
+	ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(y_note, stack);
+	NoteRow* const row = with_row->getNoteRow();
+	const auto i = row->notes.insertSorted(pos);
+	if (!i.has_value()) {
+		return;
+	}
+	row->notes[*i].setLength(length);
+	row->notes[*i].setVelocity(64);
+}
+
+/// @brief Put a note of @p length at @p pos on @p drum's row.
+void add_drum_note(InstrumentClip* clip, Drum* drum, int32_t pos, int32_t length) {
+	int32_t index = 0;
+	NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
+	const auto i = row->notes.insertSorted(pos);
+	if (!i.has_value()) {
+		return;
+	}
+	row->notes[*i].setLength(length);
+	row->notes[*i].setVelocity(64);
+}
+
+/// @brief Remove every note from @p clip, as the clip's CLEAR gesture does.
+void clear_notes(InstrumentClip* clip) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
+	clip->clear(nullptr, stack, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true);
+}
+
+/// @return Every note of @p clip, `y:pos+len@vel`, in row order.
+std::string notes_of(InstrumentClip* clip) {
+	std::string out;
+	for (NoteRow& row : clip->noteRows) {
+		for (Note& note : row.notes) {
+			out += std::format("{}{}:{}+{}@{}", out.empty() ? "" : " ", row.y(), note.pos, note.getLength(),
+			                   note.getVelocity());
+		}
+	}
+	return out.empty() ? "-" : out;
+}
+
+// --- the card -------------------------------------------------------------------------------------------
+
+/// @brief Write the document @p body serialises as @p path, replacing one there.
+void write_document(const std::string& path, const std::function<void(Serializer&)>& body) {
+	(void)deluge::io::unlink(path);
+	if (StorageManager::createXMLFile(path.c_str(), smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false)
+	    != Error::NONE) {
+		return;
+	}
+	body(GetSerializer());
+	(void)GetSerializer().closeFileAfterWriting(path.c_str(), nullptr, nullptr);
+}
+
+/// @brief Remove every file in @p folder but the fixture card's own `ZBROKEN.XML`: what an earlier case saved, and
+///        what the setup writes again.
+void empty_folder(std::string_view folder) {
+	std::vector<std::string> files;
+	{
+		auto dir = deluge::io::Directory::open(folder);
+		if (!dir.has_value()) {
+			return;
+		}
+		for (;;) {
+			const auto entry = dir->read();
+			if (!entry.has_value() || !entry->has_value()) {
+				break;
+			}
+			const DelugeDirEntry& e = **entry;
+			if (!e.is_directory && std::string_view{e.name} != "ZBROKEN.XML") {
+				files.push_back(std::format("{}/{}", folder, e.name));
+			}
+		}
+	}
+	for (const std::string& f : files) {
+		(void)deluge::io::unlink(f);
+	}
+}
+
+/// @brief Write the patterns and definitions every case browses: three melodic patterns (one in a folder), a kit's
+///        and a drum's, and two device definitions. Anything else a case left in their folders is removed first.
+void write_card() {
+	for (const std::string& folder :
+	     {std::string{kMelodic}, std::format("{}/ZGROOVES", kMelodic), std::string{kKitPatterns},
+	      std::string{kDrumPatterns}, std::string{kDefinitions}}) {
+		empty_folder(folder);
+	}
+	Song* const saved = currentSong;
+	UI* const saved_root = getRootUI();
+	{
+		fx::SongFixture synth = fx::make_synth_song();
+		fx::make_current(synth.song);
+		setRootUILowLevel(&instrumentClipView);
+		const auto pattern = [&](std::string_view dir, std::string_view name, int32_t pos) {
+			clear_notes(synth.clip);
+			add_note(synth.clip, 60, pos, 24);
+			add_note(synth.clip, 64, pos + 48, 12);
+			write_document(std::format("{}/{}.XML", dir, name),
+			               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
+		};
+		pattern(kMelodic, "PAT000", 0);
+		pattern(kMelodic, "PAT001", 24);
+		pattern(std::format("{}/ZGROOVES", kMelodic), "PAT002", 72);
+	}
+	{
+		fx::SongFixture kit = fx::make_kit_song();
+		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
+		fx::make_current(kit.song);
+		setRootUILowLevel(&instrumentClipView);
+		add_drum_note(kit.clip, drum, 0, 6);
+		add_drum_note(kit.clip, drum, 48, 6);
+		kit.clip->affectEntire = true;
+		write_document(std::format("{}/KPAT000.XML", kKitPatterns),
+		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
+		kit.clip->affectEntire = false;
+		write_document(std::format("{}/DPAT000.XML", kDrumPatterns),
+		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, true); });
+	}
+	{
+		fx::SongFixture midi = fx::make_midi_song();
+		fx::make_current(midi.song);
+		auto* const instrument = static_cast<MIDIInstrument*>(midi.instrument);
+		for (std::string_view name : {"DEV000", "DEV001"}) {
+			write_document(std::format("{}/{}.XML", kDefinitions, name),
+			               [&](Serializer& w) { instrument->writeDeviceDefinitionFile(w, false); });
+		}
+	}
+	fx::make_current(saved);
+	if (saved_root != nullptr) {
+		setRootUILowLevel(saved_root);
+	}
+}
+
+/// @return The files and folders @p folder holds, `name:size` (a folder `name/`), sorted.
+std::string folder_digest(const std::string& folder) {
+	if (folder.empty()) {
+		return "-";
+	}
+	std::vector<std::string> names;
+	auto dir = deluge::io::Directory::open(folder);
+	if (!dir.has_value()) {
+		return "unreadable";
+	}
+	for (;;) {
+		const auto entry = dir->read();
+		if (!entry.has_value() || !entry->has_value()) {
+			break;
+		}
+		const DelugeDirEntry& e = **entry;
+		if (e.is_hidden || e.is_system) {
+			continue;
+		}
+		names.push_back(e.is_directory ? std::format("{}/", e.name) : std::format("{}:{}", e.name, e.size));
+	}
+	std::ranges::sort(names);
+	std::string out;
+	for (const std::string& n : names) {
+		out += (out.empty() ? "" : " ") + n;
+	}
+	return out.empty() ? "empty" : out;
+}
+
+// --- the song -------------------------------------------------------------------------------------------
+
+/// @brief The song a case runs over, current for the case and put back after: the clip holds one note of its own.
+struct SongScope {
+	fx::SongFixture song;
+	Song* const saved = currentSong;
+	SoundDrum* drum = nullptr;
+
+	explicit SongScope(const CaseSpec& spec) {
+		switch (spec.plays) {
+		case Plays::Synth:
+			song = fx::make_synth_song();
+			break;
+		case Plays::Kit:
+			song = fx::make_kit_song();
+			drum = fx::add_drum<SoundDrum>(song);
+			song.clip->affectEntire = spec.affect_entire;
+			break;
+		case Plays::Midi:
+			song = fx::make_midi_song();
+			if (spec.linked) {
+				static_cast<MIDIInstrument*>(song.instrument)->deviceDefinitionFileName =
+				    std::format("{}/DEV001.XML", kDefinitions);
+			}
+			break;
+		}
+		fx::make_current(song.song);
+		if (drum != nullptr) {
+			add_drum_note(song.clip, drum, kOwnNotePos, 6);
+		}
+		else if (spec.plays == Plays::Synth) {
+			add_note(song.clip, 62, kOwnNotePos, 12);
+		}
+		actionLogger.deleteAllLogs();
+	}
+	~SongScope() {
+		actionLogger.deleteAllLogs();
+		fx::make_current(saved);
+	}
+	SongScope(const SongScope&) = delete;
+	SongScope& operator=(const SongScope&) = delete;
+};
+
+/// @return What the model holds after a step: the clip's notes, the undo log's newest action, the MIDI track's linked
+///         definition and the visit's folder.
+std::string model_digest(const CaseSpec& spec, const SongScope& s) {
+	const Action* const top = actionLogger.firstAction[BEFORE];
+	const std::string undo = top != nullptr ? std::format("{}", std::to_underlying(top->type)) : std::string{"-"};
+	std::string linked = "-";
+	if (s.song.clip->output->type == OutputType::MIDI_OUT) {
+		const std::string& file = static_cast<const MIDIInstrument*>(s.song.clip->output)->deviceDefinitionFileName;
+		linked = file.empty() ? std::string{"none"} : file;
+	}
+	return std::format("notes=[{}] undo={} linked={} folder=[{}]", notes_of(s.song.clip), undo, linked,
+	                   folder_digest(spec.folder));
+}
+
+/// @return A step's popups as `diff::popups_text` gives them, then each error the step showed as `error <text>`.
+std::string popups_and_errors(const std::vector<deluge::ui::scenes::spec::PopupEvent>& events) {
+	std::string out = diff::popups_text(events);
+	for (const deluge::ui::scenes::spec::PopupEvent& e : events) {
+		if (e.kind == deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE) {
+			out += "error " + e.text + '\n';
+		}
+	}
+	return out;
+}
+
+// --- legacy's side --------------------------------------------------------------------------------------
+
+struct LedName {
+	IndicatorLED led;
+	std::string_view name;
+};
+constexpr std::array kLeds{
+    LedName{IndicatorLED::LOAD, "LOAD"},
+    LedName{IndicatorLED::SAVE, "SAVE"},
+    LedName{IndicatorLED::BACK, "BACK"},
+    LedName{IndicatorLED::PLAY, "PLAY"},
+    LedName{IndicatorLED::KEYBOARD, "KEYBOARD"},
+    LedName{IndicatorLED::SYNTH, "SYNTH"},
+    LedName{IndicatorLED::KIT, "KIT"},
+    LedName{IndicatorLED::MIDI, "MIDI"},
+    LedName{IndicatorLED::CV, "CV"},
+    LedName{IndicatorLED::SESSION_VIEW, "SESSION_VIEW"},
+    LedName{IndicatorLED::CLIP_VIEW, "CLIP_VIEW"},
+    LedName{IndicatorLED::SCALE_MODE, "SCALE_MODE"},
+    LedName{IndicatorLED::CROSS_SCREEN_EDIT, "CROSS_SCREEN_EDIT"},
+};
+
+std::string legacy_leds() {
+	std::string out;
+	for (const LedName& l : kLeds) {
+		const bool blinking = indicator_leds::getLedBlinkerIndex(l.led) != 255;
+		const bool on = indicator_leds::ledStates[static_cast<uint8_t>(l.led)];
+		if (!out.empty()) {
+			out += ' ';
+		}
+		out += std::format("{}={}", l.name, blinking ? "blink" : (on ? "on" : "off"));
+	}
+	return out;
+}
+
+/// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
+constexpr int32_t kGreyoutFull = 6500000;
+
+/// @brief The browser state a digest reads that `Browser` keeps to itself.
+struct Peek : Browser {
+	[[nodiscard]] static int32_t selected() { return fileIndexSelected; }
+};
+
+/// @return Which screen is up, as the digest names it.
+std::string_view top_name() {
+	UI* const ui = getCurrentUI();
+	if (ui == &loadPatternUI) {
+		return "load_pattern";
+	}
+	if (ui == &savePatternUI) {
+		return "save_pattern";
+	}
+	if (ui == &loadMidiDeviceDefinitionUI) {
+		return "load_midi";
+	}
+	if (ui == &saveMidiDeviceDefinitionUI) {
+		return "save_midi";
+	}
+	if (ui == &deluge::gui::context_menu::overwriteFile) {
+		return "overwrite_menu";
+	}
+	if (ui == &deluge::gui::context_menu::saveSongOrInstrument) {
+		return "options_menu";
+	}
+	if (ui == &deluge::gui::context_menu::deleteFile) {
+		return "delete_menu";
+	}
+	return "none";
+}
+
+deluge::hid::Button legacy_button(ButtonId b) {
+	using namespace deluge::hid::button;
+	switch (b) {
+	case ButtonId::SelectEnc:
+		return SELECT_ENC;
+	case ButtonId::Load:
+		return LOAD;
+	case ButtonId::Save:
+		return SAVE;
+	case ButtonId::Shift:
+		return SHIFT;
+	case ButtonId::Play:
+		return PLAY;
+	case ButtonId::XEnc:
+		return X_ENC;
+	case ButtonId::Back:
+	default:
+		return BACK;
+	}
+}
+
+/// @brief One of the four legacy browsers, opened over the clip view as the clip view's gesture opens it.
+class LegacySide final : public diff::Side {
+public:
+	LegacySide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
+	~LegacySide() override {
+		settle(true);
+		// Whatever the case left up is closed as the user would close it, so no listing or typed name carries into the
+		// next case: a menu first, then the browser beneath (`Browser::close` empties its listing).
+		for (int32_t i = 0; i < 4 && top_name() != "none"; ++i) {
+			UI* const ui = getCurrentUI();
+			if (ui == &loadPatternUI) {
+				loadPatternUI.close();
+			}
+			else if (ui == &savePatternUI) {
+				savePatternUI.close();
+			}
+			else if (ui == &loadMidiDeviceDefinitionUI) {
+				loadMidiDeviceDefinitionUI.close();
+			}
+			else if (ui == &saveMidiDeviceDefinitionUI) {
+				saveMidiDeviceDefinitionUI.close();
+			}
+			else {
+				ui->close();
+			}
+			settle(true);
+		}
+		nullifyUIs();
+		currentUIMode = UI_MODE_NONE;
+	}
+	LegacySide(const LegacySide&) = delete;
+	LegacySide& operator=(const LegacySide&) = delete;
+
+	void enter() override {
+		steps_ = 0;
+		nullifyUIs();
+		currentUIMode = UI_MODE_NONE;
+		setRootUILowLevel(&instrumentClipView);
+		for (const LedName& l : kLeds) {
+			indicator_leds::stopLedBlinking(l.led);
+			indicator_leds::setLedState(l.led, false);
+		}
+		switch (spec_.opens) {
+		case Opens::LoadPattern:
+			// `InstrumentClipMinder::buttonAction`'s LOAD + X: the browser opens, then its paste mode is set up while
+			// the opening listing is still out.
+			if (openUI(&loadPatternUI)) {
+				switch (spec_.mode) {
+				case Mode::Plain:
+					loadPatternUI.setupLoadPatternUI();
+					break;
+				case Mode::NoOverwrite:
+					loadPatternUI.setupLoadPatternUI(false, false);
+					break;
+				case Mode::NoScaling:
+					loadPatternUI.setupLoadPatternUI(true, true);
+					break;
+				}
+			}
+			break;
+		case Opens::SavePattern:
+			(void)openUI(&savePatternUI);
+			break;
+		case Opens::LoadMidi:
+			(void)openUI(&loadMidiDeviceDefinitionUI);
+			break;
+		case Opens::SaveMidi:
+			(void)openUI(&saveMidiDeviceDefinitionUI);
+			break;
+		}
+		settle(true);
+	}
+
+	void feed(const diff::Step& s, uint32_t /*at_ms*/) override {
+		++steps_;
+		UI* const ui = getCurrentUI();
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			(void)Buttons::buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == EncoderRole::Select) {
+				ui->selectEncoderAction(static_cast<int8_t>(s.detents));
+			}
+			else if (s.encoder == EncoderRole::Horizontal) {
+				(void)ui->horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == EncoderRole::Vertical) {
+				(void)ui->verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
+			(void)getCurrentUI()->timerCallback();
+		}
+		settle(true);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
+		diff::Frame f;
+		const std::string_view top = top_name();
+		if (top != "none") {
+			deluge::hid::display::OLED::main.clear();
+			// As the device composes the panel: a UI that shows the one beneath (a context menu) draws over it.
+			if (getCurrentUI()->oledShowsUIUnderneath && getUIUpOneLevel() != nullptr) {
+				getUIUpOneLevel()->renderOLED(deluge::hid::display::OLED::main);
+			}
+			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
+			const auto& canvas = deluge::hid::display::OLED::main;
+			f.oled = page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
+			// The pads as they are sent (`PadLEDs::prepareColour`): the greyout the UIs ask for, at its full amount.
+			const auto [cols, rows] = getUIGreyoutColsAndRows();
+			for (size_t y = 0; y < f.pads.size(); ++y) {
+				for (size_t x = 0; x < f.pads[y].size(); ++x) {
+					RGB c = PadLEDs::image[y][x];
+					const bool greyed = ((rows >> y) & 1U) != 0 || ((cols >> (f.pads[y].size() - 1 - x)) & 1U) != 0;
+					if (greyed) {
+						c = c.greyOut(kGreyoutFull);
+					}
+					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
+				}
+			}
+		}
+		f.model = fx::browser_digest(top, model_digest(spec_, song_), legacy_leds(), Browser::currentDir,
+		                             QwertyUI::enteredText, Peek::selected());
+		f.popups = popups_and_errors(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+private:
+	/// @brief Run the listing's ticks, and with @p jobs the pattern read's, the instrument load's and the save job,
+	///        until all are idle.
+	static void settle(bool jobs) {
+		for (int32_t i = 0; i < 20000; ++i) {
+			bool busy = false;
+			if (Browser::isListingInProgress()) {
+				getCurrentUI()->graphicsRoutine();
+				busy = true;
+			}
+			if (jobs && loadPatternUI.loadInFlight()) {
+				loadPatternUI.loadRoutine();
+				busy = true;
+			}
+			if (jobs && deluge::gui::instrumentLoad.inFlight()) {
+				deluge::gui::instrumentLoad.routine();
+				busy = true;
+			}
+			if (jobs && SaveUI::anySaveInFlight()) {
+				SaveUI::saveRoutine();
+				busy = true;
+			}
+			if (!busy) {
+				return;
+			}
+		}
+	}
+
+	const CaseSpec& spec_;
+	SongScope& song_;
+	PopupCapture popups_;
+	size_t steps_ = 0;
+};
+
+// --- the cases ------------------------------------------------------------------------------------------
+
+void click(std::vector<diff::Step>& steps, ButtonId b) {
+	steps.push_back(diff::Step::press(b, true));
+	steps.push_back(diff::Step::press(b, false));
+}
+
+void tap(std::vector<diff::Step>& steps, uint8_t x, uint8_t y) {
+	steps.push_back(diff::Step::pad(x, y, true));
+	steps.push_back(diff::Step::pad(x, y, false));
+}
+
+void turn(std::vector<diff::Step>& steps, EncoderRole role, int32_t detents) {
+	steps.push_back(diff::Step::turn(role, detents));
+}
+
+constexpr uint8_t kMuteColumn = 16;
+
+/// The melodic folder lists PAT000, PAT001, ZBROKEN, ZGROOVES; a pattern load opens on PAT000. The definitions folder
+/// lists DEV000, DEV001, ZBROKEN.
+///
+/// @return Every case, in the order the files are written.
+const std::vector<CaseSpec>& cases() {
+	static const std::vector<CaseSpec> all = [] {
+		std::vector<CaseSpec> v;
+		const auto add = [&](std::string name, std::vector<diff::Step> steps) -> CaseSpec& {
+			CaseSpec& spec = v.emplace_back();
+			spec.c = diff::Case{.name = std::move(name), .steps = std::move(steps)};
+			spec.folder = std::string{kMelodic};
+			return spec;
+		};
+		const auto kit = [](CaseSpec& c, bool entire) -> CaseSpec& {
+			c.plays = Plays::Kit;
+			c.affect_entire = entire;
+			c.folder = std::string{entire ? kKitPatterns : kDrumPatterns};
+			return c;
+		};
+		const auto midi = [](CaseSpec& c, Opens opens, bool linked) -> CaseSpec& {
+			c.plays = Plays::Midi;
+			c.opens = opens;
+			c.linked = linked;
+			c.folder = std::string{kDefinitions};
+			return c;
+		};
+		std::vector<diff::Step> s;
+
+		// The pattern load's opening in each mode, then BACK at the top; the kit's and the drum's.
+		click(s, ButtonId::Back);
+		add("pattern_open_plain", s);
+		add("pattern_open_nooverwrite", s).mode = Mode::NoOverwrite;
+		add("pattern_open_noscaling", s).mode = Mode::NoScaling;
+		kit(add("kit_pattern_open", s), true);
+		kit(add("drum_pattern_open", s), false);
+		s.clear();
+
+		// A scroll in each mode loads nothing.
+		turn(s, EncoderRole::Select, 1);
+		turn(s, EncoderRole::Select, -1);
+		add("pattern_scroll_plain", s);
+		add("pattern_scroll_nooverwrite", s).mode = Mode::NoOverwrite;
+		add("pattern_scroll_noscaling", s).mode = Mode::NoScaling;
+		s.clear();
+
+		// PLAY on a file, on a folder, and in an empty folder.
+		click(s, ButtonId::Play);
+		add("pattern_play_file", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::Play);
+		add("pattern_play_folder", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::SelectEnc);
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::Play);
+		add("pattern_play_empty", s);
+		s.clear();
+
+		// Select on a file pastes and closes; twice (the second paste reverts the first); in no-overwrite and
+		// no-scaling; the drum's.
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::SelectEnc);
+		add("pattern_paste", s);
+		add("pattern_paste_nooverwrite", s).mode = Mode::NoOverwrite;
+		add("pattern_paste_noscaling", s).mode = Mode::NoScaling;
+		s.clear();
+		click(s, ButtonId::Play);
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::Load);
+		add("pattern_paste_after_preview", s);
+		s.clear();
+		click(s, ButtonId::SelectEnc);
+		kit(add("drum_pattern_paste", s), false);
+		s.clear();
+
+		// BACK at the top after a preview undoes it; into a folder and back up; Shift+SAVE on a file and a folder.
+		click(s, ButtonId::Play);
+		click(s, ButtonId::Back);
+		add("pattern_back_top", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::SelectEnc);
+		click(s, ButtonId::Back);
+		add("pattern_back_deeper", s);
+		s.clear();
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		click(s, ButtonId::Save);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		add("pattern_delete", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		click(s, ButtonId::Save);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		add("pattern_delete_folder", s);
+		s.clear();
+
+		// A file that is not a pattern (D226); the sidebar's exit after a preview (D225).
+		turn(s, EncoderRole::Select, 2);
+		click(s, ButtonId::Play);
+		add("pattern_broken", s);
+		s.clear();
+		click(s, ButtonId::Play);
+		tap(s, kMuteColumn, 0);
+		add("pattern_sidebar_exit", s);
+		s.clear();
+
+		// The MIDI device load: linked (D227) and unlinked opens, then BACK; a load; a load that fails; input while a
+		// load is out; BACK deeper is the same as at the top in a flat folder; the sidebar's exit.
+		click(s, ButtonId::Back);
+		midi(add("midi_load_linked", s), Opens::LoadMidi, true);
+		midi(add("midi_load_unlinked", s), Opens::LoadMidi, false);
+		s.clear();
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_load", s), Opens::LoadMidi, false);
+		s.clear();
+		turn(s, EncoderRole::Select, 2);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_load_error", s), Opens::LoadMidi, false);
+		s.clear();
+		tap(s, kMuteColumn, 0);
+		midi(add("midi_sidebar_exit", s), Opens::LoadMidi, false);
+		s.clear();
+
+		// The pattern saves: each title, then a save; over an existing file (OVERWRITE, accepted); the long press's
+		// options; BACK at the top.
+		click(s, ButtonId::SelectEnc);
+		add("pattern_save_melodic", s).opens = Opens::SavePattern;
+		kit(add("pattern_save_kit", s), true).opens = Opens::SavePattern;
+		kit(add("pattern_save_drum", s), false).opens = Opens::SavePattern;
+		s.clear();
+		turn(s, EncoderRole::Select, -4);
+		click(s, ButtonId::SelectEnc);
+		click(s, ButtonId::SelectEnc);
+		add("pattern_save_overwrite", s).opens = Opens::SavePattern;
+		s.clear();
+		s.push_back(diff::Step::press(ButtonId::SelectEnc, true));
+		s.push_back(diff::Step::press(ButtonId::SelectEnc, false));
+		{
+			CaseSpec& o = add("pattern_save_options", s);
+			o.opens = Opens::SavePattern;
+			o.hold_after = 1;
+		}
+		s.clear();
+		click(s, ButtonId::Back);
+		add("pattern_save_back", s).opens = Opens::SavePattern;
+		s.clear();
+
+		// The MIDI device saves: linked (the name offered is the linked file's, so the save asks to overwrite) and
+		// unlinked opens, then a save; the overwrite accepted, linking the track.
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_save_linked", s), Opens::SaveMidi, true);
+		midi(add("midi_save_unlinked", s), Opens::SaveMidi, false);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_save_overwrite", s), Opens::SaveMidi, true);
+		s.clear();
+		return v;
+	}();
+	return all;
+}
+
+} // namespace
+
+// clang-format off
+describe pattern_browser_differential_body("the pattern and MIDI device browsers against legacy's", $ {
+	it("records legacy's frames for every case: written when PATTERN_BROWSER_ORACLE_OUT names a directory, else matching the files", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		write_card();
+		const char* const out_dir = std::getenv("PATTERN_BROWSER_ORACLE_OUT");
+		for (const CaseSpec& spec : cases()) {
+			// A case starts from the card as the setup wrote it: a save or a delete by an earlier case is undone.
+			write_card();
+			SongScope song{spec};
+			std::vector<diff::Frame> frames;
+			{
+				LegacySide legacy{spec, song};
+				frames = diff::record(spec.c, legacy);
+			}
+			const std::string text = diff::frozen_encode(frames);
+			const std::optional<std::vector<diff::Frame>> back = diff::frozen_decode(text);
+			expect(back.has_value()).to_be_true(spec.c.name + " decodes");
+			if (back.has_value()) {
+				expect(diff::frozen_encode(*back)).to_equal(text, spec.c.name + " decodes to what it recorded");
+			}
+			if (out_dir != nullptr && *out_dir != '\0') {
+				std::ofstream file{std::filesystem::path{out_dir} / diff::frozen_file_name(spec.c.name),
+				                   std::ios::binary};
+				file << text;
+			}
+			else {
+				const std::filesystem::path path = fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name);
+				std::ifstream file{path, std::ios::binary};
+				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
+				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
+			}
+		}
+	});
+
+	it("reads every frozen case: it decodes, with one frame more than its case has steps", _ {
+		for (const CaseSpec& spec : cases()) {
+			const std::filesystem::path path = fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name);
+			std::ifstream file{path, std::ios::binary};
+			const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
+			const std::optional<std::vector<diff::Frame>> frames = diff::frozen_decode(frozen);
+			expect(frames.has_value()).to_be_true(spec.c.name + " decodes");
+			if (frames.has_value()) {
+				expect(frames->size()).to_equal(spec.c.steps.size() + 1, spec.c.name + " has a frame per step and one on entry");
+			}
+		}
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(pattern_browser_differential_spec, pattern_browser_differential_body)
