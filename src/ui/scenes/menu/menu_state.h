@@ -358,9 +358,10 @@ struct DxState {
 ///      `pending_default_range`** -- first of all, before even the exit and
 ///      retarget arms that return early: the on-screen item's `CustomItem::commit_pending` writes its own while the
 ///      page it was staged on is still focused, whatever else this tick does. None asks for a `repaint` (the polarity
-///      raises its own OLED dirty fact; the DX7 and range writes need none, their page drew the staged value). The
-///      range edit drains before the default range, and both before `range_choice` (band 1), which reads the inserted
-///      range.
+///      raises its own OLED dirty fact; the DX7 and range writes need none, their page drew the staged value -- a
+///      refused range insert puts the cursor back for the next frame, which the turn's own repaint request already
+///      asked for). The range edit drains before the default range, and both before `range_choice` (band 1), which
+///      reads the inserted range.
 ///   1. **`range_choice`** -- above navigation. `select_range` writes `ctx_`'s multi-range and a
 ///      descent decided below reads it; legacy commits it inside `selectButtonPress`
 ///      (`SoundEditor::setCurrentMultiRange`).

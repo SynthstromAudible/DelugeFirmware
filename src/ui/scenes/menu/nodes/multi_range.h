@@ -35,8 +35,9 @@
 /// ## Editing a range edge
 ///
 /// A horizontal turn picks an edge (`MenuState::edit_edge`, legacy's `soundEditor.editingRangeEdge`), the select
-/// encoder moves it a note at a time through one ranges write, and BACK cancels it before it would go up; the edited
-/// half of the row is inverted and no row is selected. All of it is read in `render`, where the turns and BACK arrive.
+/// encoder moves it a note at a time (staged in the draw and written after it as one ranges write, by
+/// `MultiRangeItem::commit_pending`), and BACK cancels it before it would go up; the edited half of the row is
+/// inverted and no row is selected. All of it is read in the draw, where the turns and BACK arrive.
 /// Opening the picker turns the edge off (`MultiRange::beginSession` ends in `Range::beginSession`).
 ///
 /// ## Inserting and deleting a range
@@ -143,9 +144,9 @@ std::string_view range_row_label(std::span<const int16_t> tops, bool sharps, int
                                  deluge::ui::shell::TextScratch& scratch);
 
 /// @brief The source's ranges' top notes as the picker shows them this tick: the record's, with @p state's staged
-///        edit applied. Every reader of the picker's ranges in the render reads these.
-/// @return How many it wrote into @p out.
-size_t shown_top_notes(const MenuContext& ctx, const MenuState& state, std::span<int16_t> out);
+///        edit applied, every range (the picker lists the first `kMaxRangeRows`, but a row's label reads the next
+///        range's top). Every reader of the picker's ranges in the render reads these.
+std::vector<int16_t> shown_top_notes(const MenuContext& ctx, const MenuState& state);
 
 /// @brief `MultiRange::mayEditRangeEdge` (`origin/main:src/deluge/gui/menu_item/multi_range.cpp`): the left edge of any
 ///        range but the first, the right edge of any but the last.

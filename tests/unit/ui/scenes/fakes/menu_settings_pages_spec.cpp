@@ -164,6 +164,10 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 		nodes::ReadoutText charging;
 		expect(std::string{nodes::kBatteryLevelItem.present(ctx, state, charging).text})
 		    .to_equal(std::string{"55% (3480mV) CHG"});
+		host.ui.battery_mv = 4184; // 99%: FULL wins over CHG, the charge check still saying it rises
+		nodes::ReadoutText nearly;
+		expect(std::string{nodes::kBatteryLevelItem.present(ctx, state, nearly).text})
+		    .to_equal(std::string{"99% (4184mV) FULL"});
 
 		host.ui.battery_mv = 2600;
 		deluge::ui::test::Rig48 third;

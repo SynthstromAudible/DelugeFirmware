@@ -61,6 +61,10 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 16,
 
 deluge::ui::widgets::core::Response ContextMenuItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext&,
                                                           MenuState& state) const {
+	// Drawn for at most the one tick between `on_focus` asking for the push and the router applying
+	// it -- `EditNameItem::draw`'s own reasoning (`nodes/edit_name.cpp`). Legacy never draws these
+	// items at all: `selectButtonPress` opens the context menu directly and returns `NO_NAVIGATION`
+	// before `SoundEditor` gets to render anything.
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;

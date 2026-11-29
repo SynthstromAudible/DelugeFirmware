@@ -49,6 +49,9 @@ using deluge::l10n::String;
 
 deluge::ui::widgets::core::Response PendingCustom::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                         const MenuContext& /*ctx*/, MenuState& state) const {
+	// Deliberately the same "honest placeholder" `MenuScene`'s own unimplemented-kind arm draws
+	// (`MenuScene::draw_screen`'s last arm, `views::oled::menu_title`): the user sees which item they are on rather
+	// than the previous screen.
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;

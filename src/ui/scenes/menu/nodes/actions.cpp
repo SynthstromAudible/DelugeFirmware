@@ -62,6 +62,16 @@ int16_t view_mode_cursor(const MenuContext& ctx) {
 
 deluge::ui::widgets::core::Response ActionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                      const MenuContext& /*ctx*/, MenuState& state) const {
+	// **Never reached on the shipped path, and that is the fidelity result, not an oversight.** `after_render` runs
+	// `enter_child` -> `enter_leaf` -> `on_focus` and then the action drain's `ascend()` within the *same* call, so the
+	// item is focused for zero renders -- which is exactly legacy, where `shouldEnterSubmenu() == false` means
+	// `SoundEditor` calls `selectButtonPress()` and never navigates in at all (`SoundEditor::buttonAction` in
+	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`). (`ContextMenuItem::draw` in `nodes/context_menu_items.cpp`)
+	// *is* drawn for one tick, because its request is a scene push the router applies a tick later.)
+	//
+	// It still has to draw something: a caller that opens this node *as a root* -- `open()` directly,
+	// or a `SceneId::arg` deep link -- lands on it at depth 0, where `ascend()` is a no-op, and then
+	// this is the whole screen. The item's own title, exactly what `PendingCustom::draw` draws.
 	deluge::ui::shell::TextScratch scratch;
 	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;

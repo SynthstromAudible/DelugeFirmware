@@ -123,38 +123,29 @@ std::string_view range_row_label(std::span<const int16_t> tops, bool sharps, int
 
 std::string_view range_row_label(const MenuContext& ctx, int32_t index, char* buf, size_t cap,
                                  deluge::ui::shell::TextScratch& scratch) {
-	std::array<int16_t, kMaxRangeRows> tops{};
-	const size_t n = shown_top_notes(ctx, MenuState{}, tops);
-	return range_row_label(std::span<const int16_t>{tops.data(), n}, sharps_preferred(ctx), index, buf, cap, scratch);
+	const std::vector<int16_t> tops = shown_top_notes(ctx, MenuState{});
+	return range_row_label(tops, sharps_preferred(ctx), index, buf, cap, scratch);
 }
 
-size_t shown_top_notes(const MenuContext& ctx, const MenuState& state, std::span<int16_t> out) {
+std::vector<int16_t> shown_top_notes(const MenuContext& ctx, const MenuState& state) {
 	std::vector<synth::SourceRange> ranges = ranges_of(ctx);
 	if (const std::optional<PendingRangeEdit>& edit = state.walk.pending_range_edit; edit && !edit->insert) {
 		step_range_edge(ranges, edit->index, edit->edge, edit->turn);
 	}
-	size_t n = 0;
+	std::vector<int16_t> tops;
+	tops.reserve(ranges.size() + 1);
 	for (const synth::SourceRange& range : ranges) {
-		if (n == out.size()) {
-			break;
-		}
-		out[n++] = range.top_note;
+		tops.push_back(range.top_note);
 	}
 	if (const std::optional<PendingRangeEdit>& edit = state.walk.pending_range_edit; edit && edit->insert) {
 		// `insert_range`'s result, ahead of it: the new range at its index, and the range below given its new top.
-		const auto at = static_cast<size_t>(std::clamp<int32_t>(edit->index, 0, static_cast<int32_t>(n)));
-		if (n < out.size()) {
-			std::copy_backward(out.begin() + static_cast<std::ptrdiff_t>(at),
-			                   out.begin() + static_cast<std::ptrdiff_t>(n),
-			                   out.begin() + static_cast<std::ptrdiff_t>(n + 1));
-			out[at] = edit->top_note;
-			n++;
-		}
+		const auto at = static_cast<size_t>(std::clamp<int32_t>(edit->index, 0, static_cast<int32_t>(tops.size())));
+		tops.insert(tops.begin() + static_cast<std::ptrdiff_t>(at), edit->top_note);
 		if (edit->previous_top && at >= 1) {
-			out[at - 1] = *edit->previous_top;
+			tops[at - 1] = *edit->previous_top;
 		}
 	}
-	return n;
+	return tops;
 }
 
 namespace {
@@ -259,9 +250,8 @@ deluge::ui::views::oled::MenuList MultiRangeItem::present(const MenuContext& ctx
 	// `drawItemsForOled`. This builds every row and lets `ui::widgets::oled::list` pick the slice;
 	// `ListState::keep_scroll` gives the widget legacy's window, which keeps its scroll rather than re-centring on the
 	// cursor.
-	std::array<int16_t, kMaxRangeRows> tops{};
-	const size_t count = shown_top_notes(ctx, state, tops);
-	const std::span<const int16_t> shown{tops.data(), count};
+	const std::vector<int16_t> shown = shown_top_notes(ctx, state);
+	const size_t count = std::min(shown.size(), kMaxRangeRows);
 	const bool sharps = sharps_preferred(ctx);
 	for (size_t i = 0; i < count; i++) {
 		rows.rows[i] = {};

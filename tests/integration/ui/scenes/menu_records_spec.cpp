@@ -197,7 +197,36 @@ describe menu_range_writes("the range picker's writes", ${
 		(void)range_frame(ctx, st, -1, /*shift=*/true); // before range 1: the window would move with it
 		expect(static_cast<int32_t>(st.list[0].cursor)).to_equal(1);
 		expect(static_cast<int32_t>(st.list[0].scroll)).to_equal(0);
+		expect(static_cast<int32_t>(st.walk.range_choice)).to_equal(1);
 		expect(st.walk.pending_range_edit.has_value()).to_be_false();
+		expect(sound.sourceResources[0].ranges.size()).to_equal(size_t{3});
+		menu::MenuState after = st;
+		const std::string next = range_frame(ctx, after, 0);
+		menu::MenuState fresh = picker_on(1);
+		fresh.list[0].scroll = 0;
+		expect(next).to_equal(range_frame(ctx, fresh, 0));
+	});
+
+	it("labels row 63 by its own top note on a source with more ranges than the picker lists", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		deluge::edits::settingFor(sound, "osc1/type", Value::makeScalar("sample"));
+		(void)sound.getOrCreateFirstRange(0);
+		sound.sourceResources[0].ranges.getElement(0)->topNote = 20;
+		for (int32_t i = 1; i < 66; i++) {
+			sound.sourceResources[0].ranges.insertMultiRange(i)->topNote = static_cast<int16_t>(i == 65 ? 32767 : 20 + i);
+		}
+		deluge::edits::recordRanges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(63);
+		nodes::RangeRows rows;
+		const deluge::ui::views::oled::MenuList page = nodes::kMultiRangeItem.present(ctx, st, rows, 128);
+		expect(page.rows.size()).to_equal(nodes::kMaxRangeRows);
+		const std::string label{page.rows[63].label};
+		expect(label.substr(label.size() - 3)).not_().to_equal(std::string{"top"});
+		char buf[nodes::kRangeRowChars];
+		deluge::ui::shell::TextScratch scratch;
+		expect(label).to_equal(std::string{nodes::range_row_label(ctx, 63, buf, sizeof(buf), scratch)});
 	});
 
 	it("an edge turn with a popup up writes nothing", _ {
