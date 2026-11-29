@@ -1256,7 +1256,7 @@ void ArrangerView::outputActivated(Output* output) {
 	int32_t i = output->clipInstances.firstAtOrAfter(actualPos + 1) - 1;
 	ClipInstance* clipInstance = output->clipInstances.tryGet(i);
 	if (clipInstance && clipInstance->pos + clipInstance->length > actualPos) {
-		arrangement.resumeClipInstancePlayback(clipInstance);
+		arrangement.resumeClipInstancePlayback(deluge::model::view_of(*clipInstance));
 	}
 
 	playbackHandler.expectEvent(); // In case it doesn't get called by the above call instead

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/topology/instance_list.h"
 #include "playback/mode/playback_mode.h"
 
 class ClipInstance;
@@ -50,7 +51,8 @@ public:
 
 	// Clips remain "active" even after playback has stopped, or after they've finished playing but the next Clip for
 	// the Instrument / row hasn't started yet. It'll also become active if the user starts editing one
-	void resumeClipInstancePlayback(ClipInstance* clipInstance, bool doingComplete = true,
+	/// @brief Puts @p instance's clip where the play position has it, and resumes it when @p doingComplete.
+	void resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete = true,
 	                                bool mayActuallyResumeClip = true);
 	void rowEdited(Output* output, int32_t startPos, int32_t endPos, Clip* clipRemoved,
 	               ClipInstance* clipInstanceAdded);

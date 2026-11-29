@@ -135,6 +135,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "model/topology/topology_publication.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
@@ -1411,6 +1412,12 @@ void report() {
 	}
 	if (const std::string walk = deluge::harness::render_walk_failure("RS"); !walk.empty()) {
 		g_report.fail("TOPOLOGY-WALK %s", walk.c_str());
+	}
+	// RENDER_EXPECT_SNAPSHOT_INSTANCES=1: the song plays arrangement instances, so the render must have read them from
+	// the published snapshot at least once (a reader that never takes it would still render the lists' instances)
+	if (const char* expect = std::getenv("RENDER_EXPECT_SNAPSHOT_INSTANCES");
+	    expect != nullptr && std::strcmp(expect, "1") == 0 && deluge::model::instance_read_counts().snapshot == 0) {
+		g_report.fail("TOPOLOGY-INSTANCES the song plays its arrangement, but no instance read took the snapshot");
 	}
 	if (const std::string writes = deluge::harness::instance_writes_failure("RS"); !writes.empty()) {
 		g_report.fail("INSTANCE-WRITES %s", writes.c_str());

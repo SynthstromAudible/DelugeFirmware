@@ -5079,7 +5079,7 @@ tryAgain:
 			// If it's still playing...
 			if (clipInstance->pos + clipInstance->length > playbackHandler.getActualSwungTickCount()) {
 				deluge::playback::MoveSection section{"Song::instrumentSwapped arranger"};
-				arrangement.resumeClipInstancePlayback(clipInstance); // Sets activeClip
+				arrangement.resumeClipInstancePlayback(deluge::model::view_of(*clipInstance)); // Sets activeClip
 			}
 
 			// Otherwise, just set the activeClip anyway
