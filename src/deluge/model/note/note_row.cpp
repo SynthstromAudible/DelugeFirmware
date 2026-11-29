@@ -3581,7 +3581,10 @@ useDefaultLift:
 				if (velocity == 0 || velocity > 127) {
 					velocity = 64;
 				}
-				if ((probability & 127) > kNumProbabilityValues || probability >= (kNumProbabilityValues | 128)) {
+				// The value is 1 to kNumProbabilityValues (the top bit means "follow previous"): playback indexes
+				// arrays with value - 1
+				if ((probability & 127) == 0 || (probability & 127) > kNumProbabilityValues
+				    || probability >= (kNumProbabilityValues | 128)) {
 					probability = kNumProbabilityValues;
 				}
 				if (fill < FillMode::OFF || fill > FillMode::FILL) {
