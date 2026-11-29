@@ -182,6 +182,14 @@ whole voices over one block (released voices first, then the oldest) and retires
 cost is per bank, from the chain's measured cycles per bank width (`CostTable`), with the marginal cost and saving of a
 change in parts for the host's voice budget.
 
+**The BLEP voice** (`src/synth/pool/blep_voice.h`) is the float voice slice's voice as three pool stages: the
+oscillator's and the SVF's own coefficients are their per-block `BlockT`, the envelope's program is the sound's and
+each part keeps the one it started with, and the amplifier is `(x · e) · gain`, as `fp::Vca` computes it. A part
+alone equals the slice's `Mono` chain bit for bit. In a bank its envelope runs at the bank's split (the least run of
+its lanes), so a pooled part stays within 2^-18 of its solo render (`voice_pool_chain_spec`); without the envelope it
+is exact in any packing. Its bank costs on the A9 are `kBlepVoiceCosts`; the figures are in
+`docs/dev/a9_dsp_performance.md` ("Float voice pool").
+
 ## Tests
 
 - **Golden masters** (`golden-synth`, `golden-synth-arm`): byte-identical on x86 and ARM. The

@@ -24,6 +24,7 @@
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/blep_oscillator.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
 #include <cstddef>
@@ -217,5 +218,9 @@ void write_blocks(const BlepVoiceControls& controls, Blocks& blocks) {
 	std::get<1>(blocks) = SvfStage::block({.cutoff = controls.cutoff, .q = controls.q});
 	std::get<2>(blocks).gain = controls.gain;
 }
+
+/// @brief One bank of the BLEP voice, cycles per sample on the A9 at n = 128: the `float_pool` bench list
+/// (`fp_pool_blep_1`, 2 × `fp_pool_blep_2`, 4 × `fp_pool_blep_4`), measured 2026-11-29; docs/dev/a9_dsp_performance.md.
+inline constexpr CostTable kBlepVoiceCosts{.mono = 115.58f, .poly2 = 159.90f, .poly4 = 196.00f};
 
 } // namespace deluge::synth::fp
