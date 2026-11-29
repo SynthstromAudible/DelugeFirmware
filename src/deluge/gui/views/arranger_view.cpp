@@ -2985,7 +2985,7 @@ void ArrangerView::shiftAutomationHorizontally(int32_t offset, int32_t scroll_am
 			    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT], scroll_amount);
 			action->addConsequence(consequence);
 		}
-		else {
+		else if (action != nullptr) {
 			actionLogger.note_record_failed();
 		}
 		unpatchedParams->insertTime(modelStackWithUnpatchedParams,
