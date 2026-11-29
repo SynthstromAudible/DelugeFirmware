@@ -180,6 +180,7 @@ Error SampleRecorder::setup(int32_t newNumChannels, AudioInputChannel newMode, b
 	if (error != Error::NONE) {
 gotError:
 		audioFileManager.destroyAudioFileObject(*sample); // ~Sample + free (routed through the manager if adopted)
+		sample = nullptr; // The caller destroys this recorder next, and ~SampleRecorder() detaches any sample
 		return error;
 	}
 
