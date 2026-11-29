@@ -23,6 +23,7 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <tuple>
 #include <type_traits>
@@ -153,8 +154,20 @@ void get_field(const P& packed, std::size_t lane, S& scalar);
 
 /// A V field: one lane.
 template <class P>
-requires requires(P p, std::size_t l, f32 x) { p.set(l, x); }
+requires requires(P p, const P cp, std::size_t l, f32 x) {
+	p.set(l, x);
+	{ cp.get(l) } -> std::same_as<f32>;
+}
 void set_field(P& packed, std::size_t lane, const f32& scalar) {
+	packed.set(lane, scalar);
+}
+/// A u32 field (a phase, a table index): one lane, exactly.
+template <class P>
+requires requires(P p, const P cp, std::size_t l, uint32_t x) {
+	p.set(l, x);
+	{ cp.get(l) } -> std::same_as<uint32_t>;
+}
+void set_field(P& packed, std::size_t lane, const uint32_t& scalar) {
 	packed.set(lane, scalar);
 }
 /// An array of fields: element by element.
@@ -177,6 +190,14 @@ requires requires(const P p, std::size_t l) {
 	{ p.get(l) } -> std::same_as<f32>;
 }
 void get_field(const P& packed, std::size_t lane, f32& scalar) {
+	scalar = packed.get(lane);
+}
+/// A u32 field: one lane, exactly.
+template <class P>
+requires requires(const P p, std::size_t l) {
+	{ p.get(l) } -> std::same_as<uint32_t>;
+}
+void get_field(const P& packed, std::size_t lane, uint32_t& scalar) {
 	scalar = packed.get(lane);
 }
 /// An array of fields: element by element.
