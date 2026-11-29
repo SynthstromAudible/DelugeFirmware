@@ -25,7 +25,7 @@
 #include <string>
 #include <string_view>
 
-class LoadInstrumentPresetUI;
+class PresetFolderReader;
 
 namespace deluge::gui {
 
@@ -43,7 +43,7 @@ enum class ScanPhase : uint8_t { Idle, Read, Done, Failed };
 class SlotNameScan {
 public:
 	/// @brief Start a scan of @p dir for @p outputType's next slot name.
-	void arm(LoadInstrumentPresetUI& ui, std::string_view dir, OutputType outputType);
+	void arm(PresetFolderReader& ui, std::string_view dir, OutputType outputType);
 
 	/// @brief Advance the scan.
 	/// @return Whether it is still waiting on its folder open.
@@ -57,7 +57,7 @@ public:
 private:
 	ScanPhase phase_{ScanPhase::Idle};
 	deluge::gui::browser::FileListing listing_;
-	LoadInstrumentPresetUI* ui_{};
+	PresetFolderReader* ui_{};
 	std::string dir_;
 	OutputType outputType_{OutputType::SYNTH};
 	std::expected<std::string, Error> result_{std::unexpected{Error::UNSPECIFIED}};

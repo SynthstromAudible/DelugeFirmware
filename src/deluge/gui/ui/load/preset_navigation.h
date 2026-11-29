@@ -28,7 +28,7 @@
 
 class FileItem;
 class Instrument;
-class LoadInstrumentPresetUI;
+class PresetFolderReader;
 
 namespace deluge::gui {
 
@@ -53,7 +53,7 @@ public:
 	static constexpr int32_t kMaxNavigationReads = 64;
 
 	/// @brief Start a scroll from @p spec's preset, one preset on in its direction, or by its pile.
-	void arm(LoadInstrumentPresetUI& ui, const deluge::storage::AcquireWalkSpec& spec);
+	void arm(PresetFolderReader& ui, const deluge::storage::AcquireWalkSpec& spec);
 	/// @return Whether it is still waiting on a folder open.
 	bool tick();
 	[[nodiscard]] std::expected<FileItem*, Error> result() const { return result_; }
@@ -77,7 +77,7 @@ private:
 	Phase phase_{Phase::Idle};
 	Mode mode_{Mode::Step};
 	deluge::gui::browser::FileListing listing_;
-	LoadInstrumentPresetUI* ui_{};
+	PresetFolderReader* ui_{};
 	std::string dir_;
 	std::string searchName_; ///< with its extension; empty once a read from the far end has cleared it
 	/// Main's `oldNameString`: the preset moved on from, then each file landed on, which a pile past a trimmed edge

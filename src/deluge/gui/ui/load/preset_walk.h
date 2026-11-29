@@ -27,7 +27,7 @@
 #include <string_view>
 
 class FileItem;
-class LoadInstrumentPresetUI;
+class PresetFolderReader;
 class Song;
 
 namespace deluge::gui {
@@ -91,7 +91,7 @@ public:
 	/// @param song Searched for already-loaded Instruments too; null reads the folder alone.
 	/// @param outputType Which kind of preset is wanted.
 	/// @param availabilityRequirement Which presets may be landed on.
-	void arm(LoadInstrumentPresetUI& ui, std::string_view startDir, Song* song, OutputType outputType,
+	void arm(PresetFolderReader& ui, std::string_view startDir, Song* song, OutputType outputType,
 	         Availability availabilityRequirement);
 
 	/// @brief Advance by at most one folder read. Returns true while there is still work.
@@ -168,7 +168,7 @@ private:
 	/// observing a half-walked list.
 	deluge::gui::browser::FileListing listing_;
 
-	LoadInstrumentPresetUI* ui_{};
+	PresetFolderReader* ui_{};
 	Song* song_{};
 	OutputType outputType_{};
 	Availability availabilityRequirement_{Availability::ANY};

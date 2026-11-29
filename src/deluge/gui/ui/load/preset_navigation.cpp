@@ -18,8 +18,8 @@
 #include "gui/ui/load/preset_navigation.h"
 
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/navigation_step.h"
+#include "gui/ui/load/preset_folder_reader.h"
 #include "model/song/song.h"
 #include "storage/file_item.h"
 #include "util/functions.h" // getThingName
@@ -31,7 +31,7 @@
 
 namespace deluge::gui {
 
-void PresetNavigation::arm(LoadInstrumentPresetUI& ui, const deluge::storage::AcquireWalkSpec& spec) {
+void PresetNavigation::arm(PresetFolderReader& ui, const deluge::storage::AcquireWalkSpec& spec) {
 	ui_ = &ui;
 	offset_ = spec.offset;
 	oldInstrument_ = spec.oldInstrument;

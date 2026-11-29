@@ -17,10 +17,11 @@
 
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/load/preset_folder_reader.h"
+#include "gui/ui/load/preset_load_session.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -342,7 +343,7 @@ bool InstrumentLoad::step() {
 }
 
 bool InstrumentLoad::stepDecide() {
-	decision_ = loadInstrumentPresetUI.decideLoad(active_);
+	decision_ = presetLoadSession.decide(active_);
 	if (decision_.done) {
 		return finish(decision_.error);
 	}
@@ -456,24 +457,24 @@ void InstrumentLoad::beginWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::UnusedSlot) {
 		// Counted for the preset-load gate (AQ-SLOT): a walk begun.
 		slotScans_++;
-		slot_scan_.arm(loadInstrumentPresetUI, walkOut_.dirPath, walkOut_.outputType);
+		slot_scan_.arm(presetFolderReader, walkOut_.dirPath, walkOut_.outputType);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Navigate) {
 		// Counted for the preset-load gate (AQ-NAV-TIER): a walk begun.
 		navigationsRun_++;
-		navigation_.arm(loadInstrumentPresetUI, walkOut_);
+		navigation_.arm(presetFolderReader, walkOut_);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {
 		// Counted for the preset-load gate (AQ-CHANGE-TIER): a walk begun.
 		confirmsRun_++;
-		confirm_.arm(loadInstrumentPresetUI, walkOut_);
+		confirm_.arm(presetFolderReader, walkOut_);
 		return;
 	}
 	// The search's folder goes straight to the walk, never through Browser::currentDir: reading it back through
 	// the browser's directory would move whichever browser is open underneath the walk.
-	walk_machine_.arm(loadInstrumentPresetUI, walkOut_.dirPath, walkOut_.includeSong ? currentSong : nullptr,
+	walk_machine_.arm(presetFolderReader, walkOut_.dirPath, walkOut_.includeSong ? currentSong : nullptr,
 	                  walkOut_.outputType, walkOut_.availability);
 }
 
@@ -591,7 +592,7 @@ OutputType InstrumentLoad::outputTypeToParse() const {
 	if (active_.kind == Kind::Revert) {
 		return active_.revert.outputType;
 	}
-	return active_.target.loadingSynthToKitRow ? OutputType::SYNTH : Browser::outputTypeToLoad;
+	return active_.target.loadingSynthToKitRow ? OutputType::SYNTH : presetLoadSession.outputType();
 }
 
 bool InstrumentLoad::stepStage() {
@@ -627,13 +628,10 @@ bool InstrumentLoad::stepParse() {
 	std::string name = acquire ? walked_.name : revert ? active_.revert.name : active_.target.name;
 	std::string dirPath = acquire ? walked_.dirPath : revert ? active_.revert.dirPath : active_.target.dirPath;
 	if (!acquire && active_.target.loadingSynthToKitRow) {
-		error = StorageManager::parseSynthDrumDocument(document_, currentSong,
-		                                               loadInstrumentPresetUI.instrumentClipToLoadFor, &newDrum_);
+		error = StorageManager::parseSynthDrumDocument(document_, currentSong, presetLoadSession.clip(), &newDrum_);
 	}
 	else {
-		InstrumentClip* clip = acquire  ? nullptr
-		                       : revert ? active_.revert.clip
-		                                : loadInstrumentPresetUI.instrumentClipToLoadFor;
+		InstrumentClip* clip = acquire ? nullptr : revert ? active_.revert.clip : presetLoadSession.clip();
 		error = StorageManager::parseInstrumentDocument(document_, currentSong, clip, outputTypeToParse(), false,
 		                                                &newInstrument_, &name, &dirPath);
 	}
@@ -698,18 +696,18 @@ bool InstrumentLoad::stepSamples() {
 
 bool InstrumentLoad::stepSwap() {
 	if (active_.kind == Kind::Revert) {
-		loadInstrumentPresetUI.swapRevert(active_.revert, newInstrument_);
+		presetLoadSession.swapRevert(active_.revert, newInstrument_);
 		newInstrument_ = nullptr; // the song's now
 		return finish(Error::NONE);
 	}
 	Error error = Error::NONE;
 	if (active_.target.loadingSynthToKitRow) {
-		error = loadInstrumentPresetUI.swapKitRow(active_, newDrum_);
+		error = presetLoadSession.swapKitRow(active_, newDrum_);
 		newDrum_ = nullptr; // the kit's now, or discarded by the swap
 	}
 	else {
 		Instrument* instrument = (decision_.reuse != nullptr) ? decision_.reuse : newInstrument_;
-		error = loadInstrumentPresetUI.swapInstrument(active_, decision_, instrument);
+		error = presetLoadSession.swapInstrument(active_, decision_, instrument);
 		newInstrument_ = nullptr; // the song's now
 	}
 	if (error != Error::NONE) {

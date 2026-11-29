@@ -78,47 +78,10 @@ bool LoadInstrumentPresetUI::opened() {
 	if (getRootUI() == &keyboardScreen) {
 		PadLEDs::skipGreyoutFade();
 	}
-	if (instrumentToReplace) {
-		initialOutputType = instrumentToReplace->type;
-		initialName = instrumentToReplace->name;
-		initialDirPath = instrumentToReplace->dirPath;
-	}
-
-	if (loadingSynthToKitRow) {
-		initialOutputType = outputTypeToLoad = OutputType::SYNTH;
-		if (soundDrumToReplace) {
-			initialName = soundDrumToReplace->name();
-		}
-		else {
-			initialName = "";
-		}
-
-		initialDirPath = "SYNTHS";
-	}
-
-	switch (instrumentToReplace->type) {
-	case OutputType::MIDI_OUT:
-		initialChannelSuffix = ((MIDIInstrument*)instrumentToReplace)->channelSuffix;
-		// intentional fallthrough to share code with CV case
-
-	case OutputType::CV:
-		initialChannel = ((NonAudioInstrument*)instrumentToReplace)->getChannel();
-		break;
-
-	// explicit fallthrough cases
-	case OutputType::AUDIO:
-	case OutputType::SYNTH:
-	case OutputType::KIT:
-	case OutputType::NONE:;
-	}
-
-	changedInstrumentForClip = false;
-	replacedWholeInstrument = false;
-
-	if (instrumentClipToLoadFor) {
-		instrumentClipToLoadFor
-		    ->backupPresetSlot(); // Store this now cos we won't be storing it between each navigation we do
-	}
+	deluge::gui::presetLoadSession.setHooks(
+	    {.nameListed = &listsName, .instrumentGone = &forgetInstrument, .revertPath = &revertPath});
+	deluge::gui::presetLoadSession.begin(); // backs the clip's preset slot up: no navigation stores it
+	outputTypeToLoad = deluge::gui::presetLoadSession.outputType();
 
 	Error error = beginSlotSession(); // Requires currentDir to be set. (Not anymore?)
 	if (error != Error::NONE) {
@@ -152,6 +115,7 @@ std::string LoadInstrumentPresetUI::setupForOutputType() {
 	indicator_leds::setLedState(IndicatorLED::MIDI, false);
 	indicator_leds::setLedState(IndicatorLED::CV, false);
 
+	const bool loadingSynthToKitRow = deluge::gui::presetLoadSession.synthToKitRow();
 	if (loadingSynthToKitRow) {
 		indicator_leds::blinkLed(IndicatorLED::SYNTH);
 		indicator_leds::blinkLed(IndicatorLED::KIT);
@@ -200,78 +164,19 @@ std::string LoadInstrumentPresetUI::setupForOutputType() {
 	// not used for midi
 	filePrefix = (outputTypeToLoad == OutputType::SYNTH) ? "SYNT" : "KIT";
 
-	enteredText.clear();
-
-	char const* defaultDir = getInstrumentFolder(outputTypeToLoad);
-
-	std::string searchFilename;
-
-	// I don't have this calling arrivedInNewFolder(), because as you can see below, we want to either just display the
-	// existing preset, or skip any which aren't "available" (what ConfirmPreset does for the change-type).
-
-	// If same Instrument type as we already had...
-	if (instrumentToReplace && instrumentToReplace->type == outputTypeToLoad) {
-
-		// Then we can start by just looking at the existing Instrument, cos they're the same type...
-		currentDir = instrumentToReplace->dirPath;
-		searchFilename = instrumentToReplace->name;
-
-		if (currentDir.empty()) {
-			goto useDefaultFolder;
-		}
-	}
-
-	// Or if the Instruments are different types...
-	else {
-		if (loadingSynthToKitRow && soundDrumToReplace) {
-
-			if (!soundDrumToReplace->name().empty()) {
-				enteredText = soundDrumToReplace->name();
-				searchFilename = soundDrumToReplace->name();
-			}
-
-			if (&soundDrumToReplace->path) {
-				currentDir = soundDrumToReplace->path;
-				if (currentDir.empty()) {
-					goto useDefaultFolder;
-				}
-			}
-
-			else {
-				goto useDefaultFolder;
-			}
-		}
-		// If we've got a Clip, we can see if it used to use another Instrument of this new type...
-		else if (instrumentClipToLoadFor && outputTypeToLoad != OutputType::MIDI_OUT) {
-			const size_t outputTypeToLoadAsIdx = static_cast<size_t>(outputTypeToLoad);
-			const std::string& backedUpName = instrumentClipToLoadFor->backedUpInstrumentName[outputTypeToLoadAsIdx];
-			enteredText = backedUpName;
-			searchFilename = backedUpName;
-			currentDir = instrumentClipToLoadFor->backedUpInstrumentDirPath[outputTypeToLoadAsIdx];
-			if (currentDir.empty()) {
-				goto useDefaultFolder;
-			}
-		}
-
-		// Otherwise we just start with nothing. currentSlot etc remain set to "zero" from before
-		else {
-useDefaultFolder:
-			currentDir = defaultDir;
-		}
-	}
-
-	if (!searchFilename.empty()) {
-		searchFilename.append(".XML");
-	}
-
-	return searchFilename;
+	// Not arrivedInNewFolder(): the browser either shows the existing preset or lands as the session says, without
+	// skipping presets that are not "available" (as ConfirmPreset does for a change of type).
+	deluge::gui::PresetOpening at = deluge::gui::presetLoadSession.opening(outputTypeToLoad);
+	currentDir = std::move(at.dir);
+	enteredText = std::move(at.entered);
+	return at.search_name;
 }
 
 // Shared post-listing tail for both async Open listings this UI dispatches (onBrowserOpened(), run
 // once beginListing()'s listing completes): the browser-open path from opened(), and the output-type
 // switch path from changeOutputType() (see onBrowserOpened() below for how the two are told apart).
 void LoadInstrumentPresetUI::finishArrivedInFolder(char const* defaultDir) {
-	currentInstrumentLoadError = (fileIndexSelected >= 0) ? Error::NONE : Error::UNSPECIFIED;
+	deluge::gui::presetLoadSession.setCurrentError((fileIndexSelected >= 0) ? Error::NONE : Error::UNSPECIFIED);
 
 	// The redrawing of the sidebar only actually has to happen if we just changed to a different type *or* if we came
 	// in from (musical) keyboard view, I think
@@ -308,6 +213,7 @@ void LoadInstrumentPresetUI::onListingFailed(Error error) {
 	if (changingOutputType_) {
 		changingOutputType_ = false;
 		outputTypeToLoad = outputTypeBeforeChange_;
+		deluge::gui::presetLoadSession.setOutputType(outputTypeToLoad);
 		if (!listingRestored_) {
 			// No copy of what the change replaced, for want of memory: outputTypeToLoad is simply reverted, and the
 			// browser stays open.
@@ -332,7 +238,7 @@ void LoadInstrumentPresetUI::folderContentsReady(int32_t entryDirection) {
 deluge::gui::InstrumentLoadTarget LoadInstrumentPresetUI::snapshotTarget(int32_t movementDirection) {
 	FileItem* currentFileItem = getCurrentFileItem();
 	return {
-	    .loadingSynthToKitRow = loadingSynthToKitRow,
+	    .loadingSynthToKitRow = deluge::gui::presetLoadSession.synthToKitRow(),
 	    .movementDirection = movementDirection,
 	    .hasFile = currentFileItem != nullptr,
 	    .isFolder = currentFileItem != nullptr && currentFileItem->isFolder,
@@ -366,7 +272,7 @@ ActionResult LoadInstrumentPresetUI::backButtonAction() {
 }
 
 void LoadInstrumentPresetUI::onScrollLoaded(Error error) {
-	loadInstrumentPresetUI.currentInstrumentLoadError = error;
+	deluge::gui::presetLoadSession.setCurrentError(error);
 	if (error != Error::NONE) {
 		display->displayError(error);
 	}
@@ -387,7 +293,7 @@ void LoadInstrumentPresetUI::enterKeyPress() {
 	}
 
 	else {
-		// The commit does its own authoritative load of the file, rather than trusting currentInstrumentLoadError: a
+		// The commit does its own authoritative load of the file, rather than trusting the session's current error: a
 		// scroll-load of it may still be out, in which case the machine promotes that load to the commit.
 		deluge::gui::instrumentLoad.request(
 		    {.target = snapshotTarget(0), .commit = true, .completion = &onCommitLoaded});
@@ -395,7 +301,7 @@ void LoadInstrumentPresetUI::enterKeyPress() {
 }
 
 void LoadInstrumentPresetUI::onCommitLoaded(Error error) {
-	loadInstrumentPresetUI.currentInstrumentLoadError = error;
+	deluge::gui::presetLoadSession.setCurrentError(error);
 	if (error != Error::NONE) {
 		display->displayError(error);
 		return;
@@ -530,58 +436,25 @@ ActionResult LoadInstrumentPresetUI::timerCallback() {
 }
 
 void LoadInstrumentPresetUI::changeOutputType(OutputType newOutputType) {
-	if (newOutputType == outputTypeToLoad) {
+	if (!deluge::gui::presetLoadSession.canChangeType(newOutputType)) {
 		return;
 	}
 
-	// Switching to/from a kit requires the target clip and output to be empty.
-	// Arranger browsing replaces an output without a target clip; the current clip may belong to another track.
-	if (((outputTypeToLoad == OutputType::KIT) || (newOutputType == OutputType::KIT))
-	    && ((instrumentClipToLoadFor && !instrumentClipToLoadFor->isEmpty()) || !instrumentToReplace->isEmpty())) {
-		return;
-	}
-
-	// If CV, we have a different method for this, and the UI will be exited
+	// CV changes the instrument at once, and the browser closes.
 	if (newOutputType == OutputType::CV) {
-
-		Instrument* newInstrument;
-		// In arranger...
-		if (!instrumentClipToLoadFor) {
-			newInstrument = currentSong->changeOutputType(instrumentToReplace, newOutputType);
-		}
-
-		// Or, in SessionView or a ClipMinder
-		else {
-
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack =
-			    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, instrumentClipToLoadFor);
-
-			newInstrument = instrumentClipToLoadFor->changeOutputType(modelStack, newOutputType);
-		}
-
-		// If that succeeded, get out
-		if (newInstrument) {
-
-			// If going back to a view where the new selection won't immediately be displayed, gotta give some
-			// confirmation
-			if (!getRootUI()->toClipMinder()) {
-				char const* message;
-				message = "Instrument switched to CV channel";
-				display->displayPopup(message);
-			}
-
+		if (deluge::gui::presetLoadSession.changeToCv()) {
 			close();
 		}
 	}
 
-	// Or, for normal synths, kits and midi
+	// Or, for synths, kits and MIDI
 	else {
 		// Copied before setupForOutputType() changes the folder and entered text, so a failed listing puts back the
 		// previous type's, not a mixture of the two. beginListing() below keeps this copy.
 		captureListingRestore();
 		OutputType oldOutputType = outputTypeToLoad;
 		outputTypeToLoad = newOutputType;
+		deluge::gui::presetLoadSession.setOutputType(newOutputType);
 
 		std::string searchFilename = setupForOutputType();
 		// Run this as a listing too, the same way opened() does. changingOutputType_
@@ -602,523 +475,17 @@ void LoadInstrumentPresetUI::changeOutputType(OutputType newOutputType) {
 			// newOutputType - and the next listing that does complete won't get misrouted by a
 			// stuck changingOutputType_).
 			outputTypeToLoad = outputTypeBeforeChange_;
+			deluge::gui::presetLoadSession.setOutputType(outputTypeToLoad);
 			changingOutputType_ = false;
 		}
 	}
-}
-
-void LoadInstrumentPresetUI::revertToInitialPreset() {
-
-	// Can only do this if we've changed Instrument in one of the two ways, but not both.
-	// TODO: that's very limiting, and I can't remember why I mandated this, or what would be so hard about allowing
-	// this. Very often, the user might enter this interface for a Clip sharing its Output/Instrument with other Clips,
-	// so when user starts navigating through presets, it'll first do a "change just for Clip", but then on the new
-	// preset, this will now be the only Clip, so next time it'll do a "replace whole Instrument".
-	if (changedInstrumentForClip == replacedWholeInstrument) {
-		return;
-	}
-
-	Availability availabilityRequirement;
-	bool oldInstrumentShouldBeReplaced;
-	if (instrumentClipToLoadFor) {
-		oldInstrumentShouldBeReplaced =
-		    currentSong->shouldOldOutputBeReplaced(instrumentClipToLoadFor, &availabilityRequirement);
-	}
-
-	else {
-		oldInstrumentShouldBeReplaced = true;
-		availabilityRequirement = Availability::INSTRUMENT_UNUSED;
-	}
-
-	// If we're looking to replace the whole Instrument, but we're not allowed, that's obviously a no-go
-	if (replacedWholeInstrument && !oldInstrumentShouldBeReplaced) {
-		return;
-	}
-
-	bool needToAddInstrumentToSong = false;
-
-	Instrument* initialInstrument = nullptr;
-
-	// Search main, non-hibernating Instruments
-	initialInstrument =
-	    currentSong->getInstrumentFromPresetSlot(initialOutputType, initialChannel, initialChannelSuffix,
-	                                             initialName.c_str(), initialDirPath.c_str(), false, true);
-
-	// If we found it already as a non-hibernating one...
-	if (initialInstrument) {
-
-		// ... check that our availabilityRequirement allows this
-		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {
-			return;
-		}
-
-		else if (availabilityRequirement == Availability::INSTRUMENT_AVAILABLE_IN_SESSION) {
-			if (currentSong->doesOutputHaveActiveClipInSession(initialInstrument)) {
-				return;
-			}
-		}
-	}
-
-	// Or if we did not find it as a non-hibernating one...
-	else {
-
-		needToAddInstrumentToSong = true;
-
-		// MIDI / CV
-		if (initialOutputType == OutputType::MIDI_OUT || initialOutputType == OutputType::CV) {
-
-			// One MIDIInstrument may be hibernating...
-			if (initialOutputType == OutputType::MIDI_OUT) {
-				initialInstrument = currentSong->grabHibernatingMIDIInstrument(initialChannel, initialChannelSuffix);
-				if (initialInstrument) {
-					goto gotAnInstrument;
-				}
-			}
-
-			// Otherwise, create a new one
-			initialInstrument =
-			    StorageManager::createNewNonAudioInstrument(initialOutputType, initialChannel, initialChannelSuffix);
-			if (!initialInstrument) {
-				return;
-			}
-		}
-
-		// Synth / kit...
-		else {
-
-			// Search hibernating Instruments
-			initialInstrument = currentSong->getInstrumentFromPresetSlot(initialOutputType, 0, 0, initialName.c_str(),
-			                                                             initialDirPath.c_str(), true, false);
-
-			// If found hibernating synth or kit...
-			if (initialInstrument) {
-				// Must remove it from hibernation list
-				currentSong->removeInstrumentFromHibernationList(initialInstrument);
-			}
-
-			// Or if could not find hibernating synth or kit...
-			else {
-
-				// Set this stuff so that getCurrentFilePath() will return what we want. This is just ok because we're
-				// exiting anyway
-				outputTypeToLoad = initialOutputType;
-				enteredText = initialName;
-				currentDir = initialDirPath;
-
-				// Try getting from file
-				std::string filePath = getCurrentFilePath();
-
-				// No fileExists() pre-flight: it would be a BLOCKING card open on a path the Revert below reads
-				// anyway, and this runs from padAction() -> exitAction() on the interaction tier, where a card
-				// wait is what this ladder exists to stop.
-				//
-				// It would not be load-bearing in any case: the file can vanish between the check and the load,
-				// so InstrumentLoad has always had to handle a Revert whose file is gone. Asking first would only
-				// make that handling look unnecessary.
-
-				// Off the card, on the interaction tier: the browser closes now, and swapRevert() puts the original
-				// back when InstrumentLoad has it. The gate stays closed until then, and closing the browser does not
-				// cancel it.
-				(void)deluge::gui::instrumentLoad.request({.commit = true,
-				                                           .kind = deluge::gui::InstrumentLoadRequest::Kind::Revert,
-				                                           .revert = {.path = filePath,
-				                                                      .name = initialName,
-				                                                      .dirPath = initialDirPath,
-				                                                      .outputType = initialOutputType,
-				                                                      .clip = instrumentClipToLoadFor,
-				                                                      .instrumentToReplace = instrumentToReplace,
-				                                                      .replaceWhole = replacedWholeInstrument,
-				                                                      .needToAdd = true}});
-				return;
-			}
-
-			initialInstrument->loadAllAudioFiles(true);
-		}
-	}
-
-gotAnInstrument:
-	swapRevert({.outputType = initialOutputType,
-	            .clip = instrumentClipToLoadFor,
-	            .instrumentToReplace = instrumentToReplace,
-	            .replaceWhole = replacedWholeInstrument,
-	            .needToAdd = needToAddInstrumentToSong},
-	           initialInstrument);
-}
-
-void LoadInstrumentPresetUI::swapRevert(const deluge::gui::RevertTarget& target, Instrument* initialInstrument) {
-	if (initialInstrument == nullptr) {
-		return;
-	}
-
-	// If swapping whole Instrument...
-	if (target.replaceWhole) {
-
-		// We know the Instrument hasn't been added to the Song, and this call will do it
-		currentSong->replaceInstrument(target.instrumentToReplace, initialInstrument);
-
-		replacedWholeInstrument = true;
-	}
-
-	// Otherwise, just changeInstrument() for this one Clip.
-	else {
-
-		// If that Instrument wasn't already in use in the Song, copy default velocity over
-		initialInstrument->setDefaultVelocity(target.instrumentToReplace->defaultVelocity);
-
-		// If we're here, we know the Clip is not playing in the arranger (and doesn't even have an instance in there)
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, target.clip);
-
-		Error error = target.clip->changeInstrument(modelStack, initialInstrument, nullptr,
-		                                            InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
-		// TODO: deal with errors!
-
-		if (target.needToAdd) {
-			currentSong->addOutput(initialInstrument);
-		}
-
-		changedInstrumentForClip = true;
-	}
-}
-
-bool LoadInstrumentPresetUI::isInstrumentInList(Instrument* searchInstrument, Output* list) {
-	while (list) {
-		if (list == searchInstrument) {
-			return true;
-		}
-		list = list->next;
-	}
-	return false;
-}
-
-// Returns whether it was in fact an unused one that it was able to return
-bool LoadInstrumentPresetUI::findUnusedSlotVariation(std::string* oldName, std::string* newName) {
-
-	shouldInterpretNoteNames = false;
-
-	char const* oldNameChars = oldName->c_str();
-	int32_t oldNameLength = strlen(oldNameChars);
-
-	{
-		int32_t oldNumber = 1;
-		(*newName) = *oldName;
-
-		int32_t numberStartPos;
-
-		char const* underscoreAddress = strrchr(oldNameChars, ' ');
-		if (underscoreAddress) {
-lookAtSuffixNumber:
-			int32_t underscorePos = (uintptr_t)underscoreAddress - (uintptr_t)oldNameChars;
-			numberStartPos = underscorePos + 1;
-			int32_t oldNumberLength = oldNameLength - numberStartPos;
-			if (oldNumberLength > 0) {
-				int32_t numberHere = stringToUIntOrError(&oldNameChars[numberStartPos]);
-				if (numberHere >= 0) { // If it actually was a number, as opposed to other chars
-					oldNumber = numberHere;
-					(*newName).resize(numberStartPos);
-					goto addNumber;
-				}
-			}
-		}
-		else {
-			underscoreAddress = strrchr(oldNameChars, '_');
-			if (underscoreAddress) {
-				goto lookAtSuffixNumber;
-			}
-		}
-
-		numberStartPos = oldNameLength + 1;
-		(*newName).append(" ");
-
-addNumber:
-		for (;; oldNumber++) {
-			(*newName).resize(numberStartPos);
-			(*newName).append(deluge::string::fromInt(oldNumber + 1));
-			char const* newNameChars = newName->c_str();
-
-			int32_t i = listing.search(newNameChars).index;
-			if (i >= listing.size()) {
-				break;
-			}
-
-			FileItem* fileItem = &listing.item(i);
-			char const* fileItemNameChars = fileItem->filename.c_str();
-			int32_t newNameLength = strlen(newNameChars);
-			if (!memcasecmp(newNameChars, fileItemNameChars, newNameLength)) {
-				if (fileItemNameChars[newNameLength] == 0) {
-					continue;
-				}
-				if (fileItemNameChars[newNameLength] == '.' && fileItem->filenameIncludesExtension) {
-					continue;
-				}
-			}
-
-			break;
-		}
-	}
-
-	return true;
-}
-
-// I thiiink you're supposed to check currentFileExists before calling this?
-//
-// The card-free prologue of every browser load: nothing to load, an existing or hibernating Instrument to reuse, or
-// a preset to read from the card. It reads the request's snapshot, never the browser's live list, and
-// instrumentToReplace live, as the load before it left it.
-deluge::gui::InstrumentLoadDecision
-LoadInstrumentPresetUI::decideLoad(const deluge::gui::InstrumentLoadRequest& request) {
-	const deluge::gui::InstrumentLoadTarget& target = request.target;
-	deluge::gui::InstrumentLoadDecision decision{};
-
-	if (!target.hasFile) {
-		// Make it say "NONE" on numeric Deluge, for consistency with old times.
-		decision.error = Error::FILE_NOT_FOUND;
-		decision.done = true;
-		return decision;
-	}
-
-	if (target.isFolder) {
-		decision.done = true;
-		return decision;
-	}
-
-	if (target.loadingSynthToKitRow) {
-		// An unsaved (in-memory only) synth preset cannot be loaded into a kit row because the drum is read from the
-		// preset's XML on the card. If the preset hasn't been saved yet, there is no file to read.
-		if (!target.maybeExistsOnCard) {
-			decision.error = Error::FILE_NOT_SAVED;
-			decision.done = true;
-		}
-		return decision;
-	}
-
-	if (target.existingInstrument == instrumentToReplace && !request.clone) {
-		// Happens if navigate over a folder's name (Instrument stays the same), then back onto that neighbouring
-		// Instrument - you'd incorrectly get a "USED" error without this.
-		decision.done = true;
-		return decision;
-	}
-
-	// Work out availabilityRequirement. This can't change as presets are navigated through... I don't think?
-	Availability availabilityRequirement;
-	bool oldInstrumentShouldBeReplaced;
-	if (instrumentClipToLoadFor) {
-		oldInstrumentShouldBeReplaced =
-		    currentSong->shouldOldOutputBeReplaced(instrumentClipToLoadFor, &availabilityRequirement);
-	}
-	else {
-		oldInstrumentShouldBeReplaced = true;
-		availabilityRequirement = Availability::INSTRUMENT_UNUSED;
-	}
-
-	// If we found an already existing Instrument object...
-	if (!request.clone && target.existingInstrument != nullptr) {
-		const bool wasHibernating =
-		    isInstrumentInList(target.existingInstrument, currentSong->live.media.first_hibernating_instrument);
-
-		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {
-			if (!wasHibernating) {
-				decision.error = Error::PRESET_IN_USE;
-				decision.done = true;
-				return decision;
-			}
-		}
-		else if (availabilityRequirement == Availability::INSTRUMENT_AVAILABLE_IN_SESSION) {
-			if (!wasHibernating && currentSong->doesOutputHaveActiveClipInSession(target.existingInstrument)) {
-				decision.error = Error::PRESET_IN_USE;
-				decision.done = true;
-				return decision;
-			}
-		}
-
-		// Ok, we can have it! This can only happen when changing a clip that is the only instance of its instrument to
-		// another instrument that has an inactive clip already.
-		decision.reuse = target.existingInstrument;
-		decision.wasHibernating = wasHibernating;
-		decision.shouldReplaceWhole = oldInstrumentShouldBeReplaced && wasHibernating;
-		decision.needToAdd = wasHibernating;
-		return decision;
-	}
-
-	// Or, if we need to load from file - perhaps forcibly because the user manually chose to clone...
-	if (request.clone) {
-		std::string fileName = target.name;
-		if (!findUnusedSlotVariation(&fileName, &decision.clonedName)) {
-			decision.error = Error::UNSPECIFIED;
-			decision.done = true;
-			return decision;
-		}
-	}
-	decision.shouldReplaceWhole = oldInstrumentShouldBeReplaced;
-	decision.needToAdd = true;
-	return decision;
-}
-
-// The tail of every browser load of a synth, kit or MIDI preset, in one pass, once the new Instrument has its
-// samples.
-Error LoadInstrumentPresetUI::swapInstrument(const deluge::gui::InstrumentLoadRequest& request,
-                                             const deluge::gui::InstrumentLoadDecision& decision,
-                                             Instrument* newInstrument) {
-	if (decision.wasHibernating) {
-		currentSong->removeInstrumentFromHibernationList(newInstrument);
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, instrumentClipToLoadFor);
-
-	// If swapping whole Instrument...
-	if (decision.shouldReplaceWhole) {
-
-		// We know the Instrument hasn't been added to the Song, and this call will do it
-		currentSong->replaceInstrument(instrumentToReplace, newInstrument);
-
-		replacedWholeInstrument = true;
-	}
-
-	// Otherwise, just changeInstrument() for this one Clip
-	else {
-
-		// If that Instrument wasn't already in use in the Song, copy default velocity over
-		newInstrument->setDefaultVelocity(instrumentToReplace->defaultVelocity);
-
-		// If we're here, we know the Clip is not playing in the arranger (and doesn't even have an instance in there)
-
-		Error error = instrumentClipToLoadFor->changeInstrument(
-		    modelStack, newInstrument, nullptr, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED, nullptr, true);
-		// TODO: deal with errors!
-
-		if (decision.needToAdd) {
-			currentSong->addOutput(newInstrument);
-		}
-
-		changedInstrumentForClip = true;
-	}
-
-	// Check if old Instrument has been deleted, in which case need to update the appropriate FileItem.
-	if (!isInstrumentInList(instrumentToReplace, currentSong->live.media.first_output)
-	    && !isInstrumentInList(instrumentToReplace, currentSong->live.media.first_hibernating_instrument)) {
-		for (int32_t f = listing.size() - 1; f >= 0; f--) {
-			FileItem* fileItem = &listing.item(f);
-			if (fileItem->instrument == instrumentToReplace) {
-				fileItem->instrument = nullptr;
-				break;
-			}
-		}
-	}
-
-	// The FileItem cache of the loaded Instrument is not written: the listing may have been rebuilt since the load was
-	// asked for, so no FileItem pointer is held across it. A later listing re-associates the Instrument with its file
-	// through the song's own scan.
-	currentInstrument = newInstrument;
-
-	if (instrumentClipToLoadFor) {
-		view.instrumentChanged(modelStack,
-		                       newInstrument); // modelStack's TimelineCounter is set to instrumentClipToLoadFor, FYI
-
-		if (showingAuditionPads()) {
-			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-		}
-	}
-	else {
-		currentSong->instrumentSwapped(newInstrument);
-		view.setActiveModControllableTimelineCounter(newInstrument->getActiveClip());
-	}
-
-	instrumentToReplace = newInstrument;
-	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
-	deluge::model::settleLoadedDelays(*currentSong);
-	display->removeWorkingAnimation();
-	return Error::NONE;
-}
-
-// The tail of a synth preset loaded into a kit row, in one pass, around the drum's load: the old drum is taken out
-// only once the new one is ready.
-Error LoadInstrumentPresetUI::swapKitRow(const deluge::gui::InstrumentLoadRequest& request, SoundDrum* newDrum) {
-	Kit* kitToLoadFor = static_cast<Kit*>(instrumentToReplace);
-	SoundDrum* oldDrum = soundDrumToReplace;
-
-	newDrum->path = request.target.dirPath.c_str();
-
-	// Steal the ParamManager that loading backed up, so its (now empty) backup entry is removed from the Song. Take it
-	// out of the backups first - setDrum() backs up the old ParamManager, which can move the backups around
-	ParamManagerForTimeline paramManager;
-	if (currentSong->live.param_backup.getPreferablyWithClip(newDrum, instrumentClipToLoadFor, &paramManager)
-	    == nullptr) {
-		// The old drum stays where it was; the new one never reached the kit.
-		currentSong->live.param_backup.deleteFor(newDrum);
-		AudioEngine::retire(newDrum);
-		return Error::FILE_CORRUPTED;
-	}
-
-	kitToLoadFor->addDrum(newDrum);
-	// The name lives in the DocDrum addDrum just bound. It is the real on-card name (display-agnostic), taken from the
-	// snapshot, so it can't pick up whatever the user has since scrolled onto.
-	deluge::edits::laneSettingFor(*newDrum, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{request.target.name}));
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, instrumentClipToLoadFor);
-	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, noteRow);
-	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
-	// Back up the old ParamManager so it's freed along with the old drum below, rather than leaked
-	noteRow->setDrum(newDrum, kitToLoadFor, modelStackWithNoteRow, instrumentClipToLoadFor, &paramManager, true);
-
-	// The same Drum is shared by NoteRows in every Clip of this Kit - move all of them onto the new drum, otherwise
-	// they'd be left pointing at the old one once it's retired. They clone their ParamManager from the row above.
-	if (oldDrum != nullptr) {
-		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
-			if (clip->output != kitToLoadFor) {
-				continue;
-			}
-			for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
-				NoteRow* thisNoteRow = &clip->noteRows[i];
-				if (thisNoteRow->drum != oldDrum) {
-					continue;
-				}
-				alignas(ModelStackWithAutoParam) char otherModelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithNoteRow* otherModelStackWithNoteRow =
-				    setupModelStackWithTimelineCounter(otherModelStackMemory, currentSong, clip)
-				        ->addNoteRow(clip->getNoteRowId(thisNoteRow, i), thisNoteRow);
-				thisNoteRow->stopCurrentlyPlayingNote(otherModelStackWithNoteRow);
-				thisNoteRow->setDrum(newDrum, kitToLoadFor, otherModelStackWithNoteRow, instrumentClipToLoadFor,
-				                     nullptr, true);
-			}
-		}
-
-		// Nothing references the old drum now, so it can go
-		kitToLoadFor->renderingDrums.remove(oldDrum);
-		kitToLoadFor->removeDrum(oldDrum);
-		currentSong->live.param_backup.deleteFor(oldDrum);
-		oldDrum->wontBeRenderedForAWhile();
-		// Out of the kit for good: the render's let-go of the drum must not write back into the kit's
-		// renderingDrums, which may be freed by then (SoundDrum::setSkippingRendering skips a null kit).
-		// Erase again first: a sequencer note-on between the first erase and here re-inserts the drum. The render
-		// will own this set in later work.
-		kitToLoadFor->renderingDrums.remove(oldDrum);
-		oldDrum->kit = nullptr;
-		AudioEngine::retire(oldDrum);
-	}
-
-	soundDrumToReplace = newDrum;
-	kitToLoadFor->selectedDrum = newDrum;
-	kitToLoadFor->beenEdited();
-	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
-	deluge::model::settleLoadedDelays(*currentSong);
-	// The view may still have the old drum cached as its knobs' owner, and gold knobs turned while this
-	// browser is open go straight to it
-	view.setActiveModControllableTimelineCounter(instrumentClipToLoadFor);
-	return Error::NONE;
 }
 
 // Previously called "exitAndResetInstrumentToInitial()". Does just that.
 void LoadInstrumentPresetUI::exitAction() {
 	// A load still out would swap in behind the revert.
 	deluge::gui::instrumentLoad.cancelBrowserLoads();
-	revertToInitialPreset();
+	deluge::gui::presetLoadSession.revert();
 	LoadUI::exitAction();
 }
 
@@ -1133,9 +500,9 @@ ActionResult LoadInstrumentPresetUI::padAction(int32_t x, int32_t y, int32_t on)
 		if (!showingAuditionPads()) {
 			goto potentiallyExit;
 		}
-		if (currentInstrumentLoadError != Error::NONE) {
+		if (deluge::gui::presetLoadSession.currentError() != Error::NONE) {
 			if (on) {
-				display->displayError(currentInstrumentLoadError);
+				display->displayError(deluge::gui::presetLoadSession.currentError());
 			}
 		}
 		else {
@@ -1193,4 +560,37 @@ bool LoadInstrumentPresetUI::renderSidebar(uint32_t whichRows, RGB image[][kDisp
 
 bool LoadInstrumentPresetUI::showingAuditionPads() {
 	return getRootUI()->toClipMinder();
+}
+
+bool LoadInstrumentPresetUI::listsName(std::string_view name) {
+	shouldInterpretNoteNames = false;
+	const std::string wanted{name};
+	const int32_t i = loadInstrumentPresetUI.listing.search(wanted.c_str()).index;
+	if (i >= loadInstrumentPresetUI.listing.size()) {
+		return false;
+	}
+	const FileItem& item = loadInstrumentPresetUI.listing.item(i);
+	const char* const listed = item.filename.c_str();
+	if (memcasecmp(wanted.c_str(), listed, static_cast<int32_t>(wanted.size())) != 0) {
+		return false;
+	}
+	return listed[wanted.size()] == 0 || (listed[wanted.size()] == '.' && item.filenameIncludesExtension);
+}
+
+void LoadInstrumentPresetUI::forgetInstrument(const Instrument* instrument) {
+	for (int32_t f = loadInstrumentPresetUI.listing.size() - 1; f >= 0; f--) {
+		FileItem& item = loadInstrumentPresetUI.listing.item(f);
+		if (item.instrument == instrument) {
+			item.instrument = nullptr;
+			break;
+		}
+	}
+}
+
+std::string LoadInstrumentPresetUI::revertPath(OutputType type, const std::string& dir, const std::string& name) {
+	// The browser is leaving, so its type, entered text and folder may name the original preset.
+	outputTypeToLoad = type;
+	enteredText = name;
+	currentDir = dir;
+	return loadInstrumentPresetUI.getCurrentFilePath();
 }

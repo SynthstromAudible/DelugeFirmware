@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_ui.h"
+#include "gui/ui/load/preset_load_session.h"
 #include "hid/button.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -31,26 +32,7 @@ class Instrument;
 class InstrumentClip;
 class Output;
 
-namespace deluge::gui {
-class ConfirmPreset;
-class PresetWalk;
-class SlotNameScan;
-} // namespace deluge::gui
-
 class LoadInstrumentPresetUI final : public LoadUI {
-private:
-	/// InstrumentLoad runs the browser's own loads, and calls back into its card-free prologue and its swap.
-	friend class deluge::gui::InstrumentLoad;
-	/// PresetWalk makes the folder reads the preset search is built out of, which are the browser's
-	/// own protected ones. It is a separate class rather than a member because it outlives a single
-	/// call -- the whole point is that it can stop between folders.
-	friend class deluge::gui::PresetWalk;
-	/// SlotNameScan makes the one folder read a new instrument's slot name comes from -- the same protected read
-	/// PresetWalk uses, for the same reason.
-	friend class deluge::gui::SlotNameScan;
-	/// ConfirmPreset makes the change-type's folder reads -- the same protected read, for the same reason.
-	friend class deluge::gui::ConfirmPreset;
-
 public:
 	LoadInstrumentPresetUI() = default;
 	bool opened() override;
@@ -77,21 +59,11 @@ public:
 	void setupLoadInstrument(OutputType newOutputType, Instrument* instrumentToReplace_,
 	                         InstrumentClip* instrumentClipToLoadFor_) {
 		Browser::outputTypeToLoad = newOutputType;
-		instrumentToReplace = instrumentToReplace_;
-		instrumentClipToLoadFor = instrumentClipToLoadFor_;
-		loadingSynthToKitRow = false;
-		soundDrumToReplace = nullptr;
-		noteRowIndex = 255; // (not set value for note rows)
-		noteRow = nullptr;
+		deluge::gui::presetLoadSession.bindInstrument(newOutputType, instrumentToReplace_, instrumentClipToLoadFor_);
 	}
 	void setupLoadSynthToKit(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex) {
 		Browser::outputTypeToLoad = OutputType::SYNTH;
-		instrumentToReplace = kit;
-		instrumentClipToLoadFor = clip;
-		loadingSynthToKitRow = true;
-		soundDrumToReplace = drum;
-		noteRowIndex = rowIndex; // (not set value for note rows)
-		noteRow = row;
+		deluge::gui::presetLoadSession.bindSynthToKitRow(kit, clip, drum, row, rowIndex);
 	}
 
 	// ui
@@ -117,58 +89,29 @@ private:
 	std::string setupForOutputType();
 	void finishArrivedInFolder(char const* defaultDir);
 	void changeOutputType(OutputType newOutputType);
-	void revertToInitialPreset();
 	void exitAction() override;
-	bool isInstrumentInList(Instrument* searchInstrument, Output* list);
-	bool findUnusedSlotVariation(std::string* oldName, std::string* newName);
 
 	/// @brief The snapshot a load of the current file is asked for with. Taken when it is asked for, the only point
 	///        at which the browser's live list and entered text may be read for it.
 	[[nodiscard]] deluge::gui::InstrumentLoadTarget snapshotTarget(int32_t movementDirection);
-	/// @brief The card-free prologue of a load: nothing to load, reuse an existing or hibernating Instrument, or read
-	///        the preset (with a clone's name found). Reads instrumentToReplace live, as the load it follows left it.
-	deluge::gui::InstrumentLoadDecision decideLoad(const deluge::gui::InstrumentLoadRequest& request);
-	/// @brief Swap @p newInstrument in for instrumentToReplace, in one pass, as @p decision says.
-	/// @return Error::NONE, or the swap's failure.
-	Error swapInstrument(const deluge::gui::InstrumentLoadRequest& request,
-	                     const deluge::gui::InstrumentLoadDecision& decision, Instrument* newInstrument);
-	/// @brief Replace the kit row's drum with @p newDrum, in one pass.
-	/// @return Error::NONE, or FILE_CORRUPTED when the new drum has no param manager.
-	Error swapKitRow(const deluge::gui::InstrumentLoadRequest& request, SoundDrum* newDrum);
-	/// @brief Put @p initialInstrument back on the clip, as @p target says: the tail every revert ends with, whether
-	///        the original came from memory or off the card.
-	void swapRevert(const deluge::gui::RevertTarget& target, Instrument* initialInstrument);
 	/// @brief A scroll-load's end: records the error, and shows it.
 	static void onScrollLoaded(Error error);
 	/// @brief A commit's end: shows an error, or recalculates a kit's colours and closes the browser.
 	static void onCommitLoaded(Error error);
+	/// @brief The session's hooks: whether the listing holds @p name, bare or with its extension.
+	static bool listsName(std::string_view name);
+	/// @brief The session's hooks: the listing forgets @p instrument, which a swap took out of the song.
+	static void forgetInstrument(const Instrument* instrument);
+	/// @brief The session's hooks: the path a revert reads, as the browser names the file it has selected.
+	static std::string revertPath(OutputType type, const std::string& dir, const std::string& name);
 
 	// Tells changeOutputType()'s Open listing apart from opened()'s in the shared onBrowserOpened()/
 	// onListingFailed() hooks (see changeOutputType()'s comment).
 	bool changingOutputType_{};
 	OutputType outputTypeBeforeChange_{};
 
-	InstrumentClip* instrumentClipToLoadFor{}; // Can be NULL - if called from Arranger.
-	Instrument* instrumentToReplace{}; // The Instrument that's actually successfully loaded and assigned to the Clip.
-
-	// these are all necessary to setup a sound drum
-	bool loadingSynthToKitRow{};
-	SoundDrum* soundDrumToReplace{};
-	int32_t noteRowIndex{};
-	NoteRow* noteRow{};
-	Error currentInstrumentLoadError;
 	/// The browser's most recent scroll-load; see scrollLoadTicket().
 	deluge::gui::LoadTicket scrollLoadTicket_{};
-
-	int16_t initialChannel{};
-	int8_t initialChannelSuffix{};
-	OutputType initialOutputType;
-
-	bool changedInstrumentForClip{};
-	bool replacedWholeInstrument{};
-
-	std::string initialName{};
-	std::string initialDirPath{};
 };
 
 extern LoadInstrumentPresetUI loadInstrumentPresetUI;
