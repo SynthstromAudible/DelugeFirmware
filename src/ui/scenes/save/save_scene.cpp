@@ -30,8 +30,59 @@ using deluge::ui::widgets::core::kFlashTime;
 namespace {
 
 constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDescriptors{{
-    // `SaveSongUI::SaveSongUI`: its title, and `Browser`'s song icon. Songs take letter variations (`SONG185A`).
-    {.title = "Save song", .file_icon = &gfx::oled::icons::browserSong, .slot_prefix = "SONG", .default_dir = "SONGS"},
+    // `SaveSongUI`: its title, and `Browser`'s song icon. Songs take letter variations (`SONG185A`).
+    {.title = "Save song",
+     .file_icon = &gfx::oled::icons::browserSong,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "SONG",
+     .default_dir = "SONGS",
+     .blink_led = ButtonId::Session,
+     .view_leds_off = true,
+     .collect_media = true,
+     .keeps_name = false,
+     .uses_preset_port = false},
+    // `SaveInstrumentPresetUI::opened`, by the instrument's type: title, icon, prefix and the LED that blinks.
+    {.title = "Save synth",
+     .file_icon = &gfx::oled::icons::browserSynth,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "SYNT",
+     .default_dir = "SYNTHS",
+     .blink_led = ButtonId::Synth,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true},
+    {.title = "Save kit",
+     .file_icon = &gfx::oled::icons::browserKit,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "KIT",
+     .default_dir = "KITS",
+     .blink_led = ButtonId::Kit,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true},
+    {.title = "Save midi preset",
+     .file_icon = &gfx::oled::icons::browserMidi,
+     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+     .slot_prefix = "MIDI",
+     .default_dir = "MIDI",
+     .blink_led = ButtonId::Midi,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true},
+    // `SaveKitRowUI::opened`: the row's sound, saved as a synth preset.
+    {.title = "Save synth preset",
+     .file_icon = &gfx::oled::icons::browserSynth,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "SYNT",
+     .default_dir = "SYNTHS",
+     .blink_led = ButtonId::Synth,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(SaveTarget::Count), "one descriptor per save target");
 
@@ -77,6 +128,32 @@ Result popup(String text) {
 const SaveDescriptor& descriptor(SaveTarget target) noexcept {
 	const auto i = static_cast<size_t>(target);
 	return kDescriptors[i < kDescriptors.size() ? i : 0];
+}
+
+// --- what the row saves ---------------------------------------------------------------------------
+
+std::string_view SaveScene::target_name() const {
+	return d().uses_preset_port ? ctx_.ports.preset_save->target_name() : ctx_.ports.song_save->song_name();
+}
+
+std::string_view SaveScene::target_dir() const {
+	return d().uses_preset_port ? ctx_.ports.preset_save->target_dir() : ctx_.ports.song_save->song_dir();
+}
+
+std::string_view SaveScene::target_extension() const {
+	return d().uses_preset_port ? ctx_.ports.preset_save->extension() : ctx_.ports.song_save->song_extension();
+}
+
+std::expected<void, bind::SaveRefusal> SaveScene::port_save(const bind::SaveRequest& request) {
+	return d().uses_preset_port ? ctx_.ports.preset_save->save(request) : ctx_.ports.song_save->save(request);
+}
+
+std::optional<bind::SaveOutcome> SaveScene::port_take_outcome() {
+	return d().uses_preset_port ? ctx_.ports.preset_save->take_outcome() : ctx_.ports.song_save->take_outcome();
+}
+
+std::expected<void, int16_t> SaveScene::port_make_folder(std::string_view path) {
+	return d().uses_preset_port ? ctx_.ports.preset_save->make_folder(path) : ctx_.ports.song_save->make_folder(path);
 }
 
 // --- the name survey ------------------------------------------------------------------------------
@@ -127,13 +204,17 @@ void SaveScene::Survey::observe(std::string_view file_name) {
 // --- entering and leaving -------------------------------------------------------------------------
 
 bool SaveScene::on_enter(const SceneId& id) {
-	if (id.arg >= std::to_underlying(SaveTarget::Count) || ctx_.ports.song_save == nullptr
-	    || ctx_.ports.catalogue == nullptr) {
+	if (id.arg >= std::to_underlying(SaveTarget::Count) || ctx_.ports.catalogue == nullptr) {
 		ctx_ = {};
 		return false;
 	}
 	target_ = static_cast<SaveTarget>(id.arg);
-	bind::SongSave& save = *ctx_.ports.song_save;
+	if ((d().uses_preset_port ? static_cast<const void*>(ctx_.ports.preset_save)
+	                          : static_cast<const void*>(ctx_.ports.song_save))
+	    == nullptr) {
+		ctx_ = {};
+		return false;
+	}
 	state_ = State::Browsing;
 	holding_.reset();
 	hold_deadline_ms_.reset();
@@ -149,15 +230,16 @@ bool SaveScene::on_enter(const SceneId& id) {
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 
-	// `SaveSongUI::opened`: the song's folder, landing on the song's own file.
-	const std::string name{save.song_name()};
+	// The folder of what is saved. The song lands on its own file; a preset searches for its name alone, so it lands
+	// on none (`SaveInstrumentPresetUI::opened`).
+	const std::string name{target_name()};
 	survey_.reset(name, d().slot_prefix);
 	browse_.set_catalogue(ctx_.ports.catalogue);
 	browse_.begin({.kinds = bind::FileKinds::XML,
 	               .keep_unmatched_text = true,
 	               .observer = &survey_,
 	               .slot_prefix = d().slot_prefix});
-	std::string dir{save.song_dir()};
+	std::string dir{target_dir()};
 	if (dir.empty()) {
 		dir = d().default_dir;
 	}
@@ -166,8 +248,11 @@ bool SaveScene::on_enter(const SceneId& id) {
 		i->clear_tick_squares();
 	}
 	opening_ = true;
-	browse_.open(std::move(dir), name.empty() ? std::string{} : name + std::string{save.song_extension()},
-	             std::string{d().default_dir});
+	std::string select = name;
+	if (!name.empty() && !d().keeps_name) {
+		select += target_extension();
+	}
+	browse_.open(std::move(dir), std::move(select), std::string{d().default_dir});
 	return true;
 }
 
@@ -187,7 +272,13 @@ void SaveScene::on_exit() {
 // --- the listing and the offered name -------------------------------------------------------------
 
 void SaveScene::offer_new_name() {
-	const std::string name{ctx_.ports.song_save->song_name()};
+	const std::string name{target_name()};
+	if (d().keeps_name && !name.empty()) {
+		// What is saved keeps its name as the text, with no entry selected (`SaveInstrumentPresetUI::opened`).
+		browse_.set_entered_text(name);
+		browse_.select_none();
+		return;
+	}
 	if (name.empty() || !survey_.saw_current()) {
 		// No file of the song's name here (`pickBrandNewNameIfNoneNominated`, with the text `QwertyUI::opened`
 		// cleared): the next free slot.
@@ -228,10 +319,10 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	if (name.empty() || state_ == State::Saving) {
 		return false;
 	}
-	const auto started = ctx_.ports.song_save->save({.dir = std::string{browse_.current_dir()},
-	                                                 .name = std::string{name},
-	                                                 .may_overwrite = may_overwrite,
-	                                                 .collect_media = collect_media});
+	const auto started = port_save({.dir = std::string{browse_.current_dir()},
+	                                .name = std::string{name},
+	                                .may_overwrite = may_overwrite,
+	                                .collect_media = collect_media});
 	if (!started.has_value()) {
 		return false; // the port showed why
 	}
@@ -263,7 +354,7 @@ bool SaveScene::option_chosen(SaveOption option) {
 		// `Browser::createFolder`: make the folder of the typed name, then go into it.
 		std::string path{browse_.current_dir()};
 		path.append("/").append(browse_.entered_text());
-		if (const auto made = ctx_.ports.song_save->make_folder(path); !made.has_value()) {
+		if (const auto made = port_make_folder(path); !made.has_value()) {
 			base::notify::notice_error_code(made.error());
 			return true;
 		}
@@ -286,7 +377,7 @@ std::size_t SaveScene::options_now(std::span<uint8_t> out) const {
 		}
 	};
 	// `SaveSongOrInstrument::isCurrentOptionAvailable`.
-	if (!item.has_value() || !item->folder) {
+	if (d().collect_media && (!item.has_value() || !item->folder)) {
 		add(SaveOption::CollectMedia);
 	}
 	if (!browse_.entered_text().empty() && !item.has_value()) {
@@ -426,7 +517,7 @@ Result SaveScene::after_render() {
 	// The running save's end: saved closes the browser and any menu over it; a taken name asks to overwrite; a failure
 	// (its error shown) takes a menu down and leaves the browser up.
 	if (state_ == State::Saving) {
-		const std::optional<bind::SaveOutcome> out = ctx_.ports.song_save->take_outcome();
+		const std::optional<bind::SaveOutcome> out = port_take_outcome();
 		if (!out.has_value()) {
 			return {};
 		}
@@ -542,7 +633,7 @@ void SaveScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::Ole
 	    std::min(f.style.menu_rows < 1 ? 1 : f.style.menu_rows, static_cast<int32_t>(browser::kMaxBrowserRows)));
 	std::array<deluge::ui::views::oled::BrowserRow, browser::kMaxBrowserRows> rows{};
 	const deluge::ui::views::oled::BrowserList list =
-	    browse_.present_rows(f.style, f.bounds().w, rows, d().title, d().file_icon, nullptr);
+	    browse_.present_rows(f.style, f.bounds().w, rows, d().title, d().file_icon, d().file_icon_edge);
 	for (const deluge::ui::views::oled::BrowserRow& row : list.rows) {
 		if (row.selected && !row.scrolls) {
 			row_scroll_ = {};
@@ -567,8 +658,9 @@ void SaveScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 }
 
 void SaveScene::leds(deluge::ui::widgets::core::LedFrame& f) {
-	// `QwertyUI::opened`'s BACK, `SaveSongUI::opened`'s SESSION and `SaveUI::focusRegained`'s SAVE, blinking together;
-	// LOAD off, and the view LEDs `SaveSongUI::opened` turns off.
+	// `QwertyUI::opened`'s BACK, `SaveUI::focusRegained`'s SAVE and the row's own LED (`SaveSongUI::opened`'s SESSION,
+	// a preset's type LED), blinking together; LOAD off; and, for the song, the view LEDs `SaveSongUI::opened` turns
+	// off.
 	if (std::exchange(back_blink_restart_, false)) {
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);
 	}
@@ -576,12 +668,15 @@ void SaveScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	using deluge::ui::widgets::core::LedState;
 	const auto shared = LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
 	const LedState off{LedState::Kind::Off, 0, 0};
-	for (const ButtonId b : {ButtonId::Back, ButtonId::Session, ButtonId::Save}) {
+	for (const ButtonId b : {ButtonId::Back, d().blink_led, ButtonId::Save}) {
 		(void)f.set(static_cast<LedId>(b), shared);
 	}
-	for (const ButtonId b : {ButtonId::Load, ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::CrossScreen,
-	                         ButtonId::Clip, ButtonId::Scale}) {
-		(void)f.set(static_cast<LedId>(b), off);
+	(void)f.set(static_cast<LedId>(ButtonId::Load), off);
+	if (d().view_leds_off) {
+		for (const ButtonId b :
+		     {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::CrossScreen, ButtonId::Clip, ButtonId::Scale}) {
+			(void)f.set(static_cast<LedId>(b), off);
+		}
 	}
 }
 

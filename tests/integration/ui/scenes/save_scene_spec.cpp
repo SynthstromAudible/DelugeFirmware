@@ -166,6 +166,36 @@ describe save_scene("the save browser", $ {
 		expect(static_cast<int>(sv::save_scene().state())).to_equal(static_cast<int>(sv::SaveScene::State::Browsing));
 	});
 
+	it("opens a preset row on the preset's own name with no entry selected, and offers no COLLECT MEDIA", _ {
+		deluge::ui::scenes::spec::FakePresetSave preset;
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_save = &preset;
+		sv::save_scene().open(ctx);
+		expect(sv::save_scene().on_enter(
+		           deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(sv::SaveTarget::Synth)}))
+		    .to_be_true();
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"BASS"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
+		std::array<uint8_t, 3> options{};
+		expect(sv::save_scene().options_now(options)).to_equal(std::size_t{1});
+		expect(static_cast<int>(options[0])).to_equal(static_cast<int>(sv::SaveOption::CreateFolder));
+		sv::save_scene().on_exit();
+	});
+
+	it("does not open a preset row without a preset saver", _ {
+		FakeSongSave song;
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.song_save = &song;
+		sv::save_scene().open(ctx);
+		expect(sv::save_scene().on_enter(
+		           deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(sv::SaveTarget::Kit)}))
+		    .to_be_false();
+		expect(sv::save_scene().is_open()).to_be_false();
+	});
+
 	it("starts no second save while one runs", _ {
 		Opened o;
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_false();

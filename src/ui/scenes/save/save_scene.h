@@ -14,6 +14,7 @@
 /// ended. `SaveTarget` is the table's index, so the preset, kit-row and pattern saves become rows rather than scenes.
 
 #include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/naming.h"
@@ -30,6 +31,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -43,16 +45,28 @@ inline constexpr deluge::ui::shell::SceneKind kSaveSceneKind =
 
 /// @brief What a save browser saves; `SceneId::arg` selects one.
 enum class SaveTarget : uint16_t {
-	Song = 0, ///< the song (`SaveSongUI`)
+	Song = 0,   ///< the song (`SaveSongUI`)
+	Synth,      ///< the current synth's preset (`SaveInstrumentPresetUI`)
+	Kit,        ///< the current kit's preset
+	MidiPreset, ///< the current MIDI instrument's preset
+	KitRow,     ///< a kit row's sound, as a synth preset (`SaveKitRowUI`)
 	Count,
 };
 
 /// @brief What one save browser is: its title, its row icon, and how it names a new file.
 struct SaveDescriptor {
-	std::string_view title;           ///< the screen's title, as legacy's constructor spells it
-	const gfx::oled::Icon* file_icon; ///< a file row's icon
-	std::string_view slot_prefix;     ///< the prefix that takes letter variations ("SONG"); empty for numbers only
-	std::string_view default_dir;     ///< where the browser opens with no folder of its own, and is made if missing
+	std::string_view title;                ///< the screen's title, as legacy spells it
+	const gfx::oled::Icon* file_icon;      ///< a file row's icon
+	const gfx::oled::Icon* file_icon_edge; ///< a one-column part drawn after the icon (MIDI's), or null
+	std::string_view slot_prefix;          ///< the prefix a slot name starts with ("SONG", "SYNT")
+	std::string_view default_dir; ///< where the browser opens with no folder of its own, and is made if missing
+	deluge::ui::shell::ButtonId blink_led; ///< blinks with BACK and SAVE: SESSION for the song, the preset's type
+	bool view_leds_off;                    ///< the view LEDs go off while the browser is up (the song save)
+	bool collect_media;                    ///< COLLECT MEDIA is among the options (the song save)
+	/// The text starts as what is saved's own name, with no entry selected, whether or not its file is in the folder
+	/// (a preset). Otherwise the browser lands on the song's file and offers its next free variation.
+	bool keeps_name;
+	bool uses_preset_port; ///< saved through `preset_save`, not `song_save`
 };
 
 /// @return The descriptor of @p target; `Count` or past it answers the song's.
@@ -116,7 +130,7 @@ public:
 	/// @brief The card removed @p path: it leaves the list, and the neighbour is selected. Ignored while closed.
 	void file_deleted(std::string_view path);
 	/// @return Whether the browser is up.
-	[[nodiscard]] bool is_open() const { return ctx_.ports.song_save != nullptr; }
+	[[nodiscard]] bool is_open() const { return ctx_.ports.song_save != nullptr || ctx_.ports.preset_save != nullptr; }
 
 	// --- for specs ----------------------------------------------------------------------------
 
@@ -170,6 +184,16 @@ private:
 	/// @brief Close the browser, and a menu over it.
 	static deluge::ui::shell::Result close();
 	[[nodiscard]] deluge::ui::views::grid::KeyboardPads present_keys() const;
+
+	/// @name What the row saves, through its port
+	/// @{
+	[[nodiscard]] std::string_view target_name() const;
+	[[nodiscard]] std::string_view target_dir() const;
+	[[nodiscard]] std::string_view target_extension() const;
+	[[nodiscard]] std::expected<void, bind::SaveRefusal> port_save(const bind::SaveRequest& request);
+	[[nodiscard]] std::optional<bind::SaveOutcome> port_take_outcome();
+	[[nodiscard]] std::expected<void, int16_t> port_make_folder(std::string_view path);
+	/// @}
 
 	menu::MenuContext ctx_{};
 	SaveTarget target_ = SaveTarget::Song;

@@ -1,6 +1,10 @@
 /// @file
 /// @brief The preset and kit-row save browsers against legacy's own.
 ///
+/// The scene's side is the save browser on a shell over the fake surfaces, saving through the host's own preset saver
+/// with the same seam answering: so SAME NAME, the popups and the recorded saves come from the same code legacy's side
+/// ran, and only the write is left out.
+///
 /// Legacy's side is frozen (`tests/golden/ui/preset_browser_oracle/`): each case makes a song whose current clip
 /// plays the instrument the case saves, opens the legacy save browser as its opener does, plays the case's steps, and
 /// records the OLED page, the pads as they are sent, the popups and the browser's digest
@@ -11,13 +15,17 @@
 /// UI timers never fire in this harness, so the side drives what they would: the listing's ticks after every step,
 /// and the long-press timer once where a case holds a button.
 
+#include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
+#include "fakes.h"
 #include "gui/context_menu/delete_file.h"
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/context_menu/save_song_or_instrument.h"
@@ -26,6 +34,7 @@
 #include "gui/ui/save/document_save_seam.h"
 #include "gui/ui/save/save_instrument_preset_ui.h"
 #include "gui/ui/save/save_kit_row_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
 #include "hid/button.h"
@@ -37,8 +46,14 @@
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/save/save_scene.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "cppspec.hpp"
@@ -58,6 +73,9 @@
 namespace {
 
 namespace diff = deluge::ui::test::differential;
+namespace sv = deluge::ui::scenes::save;
+namespace cm = deluge::ui::scenes::context_menu;
+
 namespace seams = deluge::gui::save::seams;
 using deluge::ui::scenes::spec::PopupCapture;
 using deluge::ui::shell::ButtonId;
@@ -183,6 +201,18 @@ std::string legacy_leds() {
 		out += std::format("{}={}", l.name, blinking ? "blink" : (on ? "on" : "off"));
 	}
 	return out;
+}
+
+/// @return The digest of a frame with the browser closed: only the saves the step made.
+std::string closed_digest() {
+	std::string leds;
+	for (const LedName& l : kLeds) {
+		if (!leds.empty()) {
+			leds += ' ';
+		}
+		leds += std::format("{}=off", l.name);
+	}
+	return deluge::ui::scenes::spec::browser_digest("none", g_calls, leds, "", "", -1);
 }
 
 /// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
@@ -318,8 +348,11 @@ public:
 				}
 			}
 		}
-		f.model = deluge::ui::scenes::spec::browser_digest(top, g_calls, legacy_leds(), Browser::currentDir,
-		                                                   QwertyUI::enteredText, Peek::selected());
+		// Closed, the view beneath sets its own LEDs, and what the browser last held is no longer shown.
+		f.model = top == "none"
+		              ? closed_digest()
+		              : deluge::ui::scenes::spec::browser_digest(top, g_calls, legacy_leds(), Browser::currentDir,
+		                                                         QwertyUI::enteredText, Peek::selected());
 		g_calls.clear();
 		f.popups = diff::popups_text(popups_.events());
 		popups_.clear();
@@ -338,6 +371,214 @@ private:
 	SongScope& song_;
 	PopupCapture popups_;
 	size_t steps_ = 0;
+};
+
+// --- the scene's side -----------------------------------------------------------------------------
+
+/// @return The LEDs as the digest lists them, from the save scene's frame and, when a menu is up, the menu's over it.
+std::string scene_leds(bool menu_up) {
+	deluge::ui::widgets::core::LedFrame frame;
+	sv::save_scene().leds(frame);
+	if (menu_up) {
+		cm::context_menu_scene().leds(frame);
+	}
+	static constexpr std::array kIds{ButtonId::Load,    ButtonId::Save, ButtonId::Back,  ButtonId::Keyboard,
+	                                 ButtonId::Synth,   ButtonId::Kit,  ButtonId::Midi,  ButtonId::Cv,
+	                                 ButtonId::Session, ButtonId::Clip, ButtonId::Scale, ButtonId::CrossScreen};
+	static_assert(kIds.size() == kLeds.size(), "one button per digest LED");
+	std::string out;
+	for (size_t i = 0; i < kLeds.size(); i++) {
+		std::string_view state = "off";
+		for (const auto& [id, led] : frame.entries()) {
+			if (id != static_cast<deluge::ui::widgets::core::LedId>(kIds[i])) {
+				continue;
+			}
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			state = led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+		}
+		if (!out.empty()) {
+			out += ' ';
+		}
+		out += std::format("{}={}", kLeds[i].name, state);
+	}
+	return out;
+}
+
+/// @return The row a case opens.
+sv::SaveTarget target_of(Saves saves) {
+	switch (saves) {
+	case Saves::Synth:
+		return sv::SaveTarget::Synth;
+	case Saves::Kit:
+		return sv::SaveTarget::Kit;
+	case Saves::Midi:
+		return sv::SaveTarget::MidiPreset;
+	case Saves::KitRow:
+		return sv::SaveTarget::KitRow;
+	}
+	return sv::SaveTarget::Synth;
+}
+
+/// @brief The save browser on a shell over the fake surfaces, saving through the host's preset saver bound to the
+///        case's instrument or drum, with the recording seam answering.
+class SceneSide final : public diff::Side {
+public:
+	SceneSide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
+	~SceneSide() override {
+		seams::set_document_save_calls({});
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		g_calls.clear();
+		g_case = &spec_;
+		g_saves = 0;
+		steps_ = 0;
+		offset_ms_ = 0;
+		seams::set_document_save_calls(kRecording);
+		if (spec_.saves == Saves::KitRow) {
+			deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::KitRow,
+			                                           .output_type = OutputType::SYNTH,
+			                                           .drum = song_.drum,
+			                                           .params = song_.drum_params});
+		}
+		else {
+			const OutputType type = spec_.saves == Saves::Kit    ? OutputType::KIT
+			                        : spec_.saves == Saves::Midi ? OutputType::MIDI_OUT
+			                                                     : OutputType::SYNTH;
+			deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+			                                           .output_type = type,
+			                                           .instrument = song_.song.instrument,
+			                                           .clip = song_.song.clip});
+		}
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
+		ctx.ports.card_actions = &cards_;
+		sv::save_scene().open(ctx);
+		shell_.init(deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(target_of(spec_.saves))});
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		++steps_;
+		const uint32_t now = at_ms + offset_ms_;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] = deluge::ui::scenes::spec::board_xy(s.button);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)},
+			                      now);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
+			                      now);
+			break;
+		case diff::Step::Kind::Encoder: {
+			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
+			                      now);
+			break;
+		}
+		}
+		shell_.tick(now);
+		drain_notices();
+		lift_popup();
+		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
+			// The case holds the button past the long press, as the freezer fired legacy's timer.
+			offset_ms_ += sv::SaveScene::kLongPressMs + 1;
+			shell_.tick(at_ms + offset_ms_);
+			lift_popup();
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		shell_.tick(at_ms + offset_ms_);
+		drain_notices();
+		lift_popup();
+		shell_.tick(at_ms + offset_ms_);
+		diff::Frame f;
+		const std::string_view top = top_name();
+		if (top != "none") {
+			f.oled = fake_.pbm(0);
+			const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+			for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+				for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+					const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+					f.pads[y][x] = {c.r, c.g, c.b};
+				}
+			}
+		}
+		const sv::SaveScene& scene = sv::save_scene();
+		f.model = top == "none" ? closed_digest()
+		                        : deluge::ui::scenes::spec::browser_digest(
+		                              top, g_calls, scene_leds(top != "preset" && top != "kitrow"), scene.current_dir(),
+		                              scene.entered_text(), scene.file_index());
+		g_calls.clear();
+		f.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+private:
+	/// @brief Take the notices before the shell shows them: popups are compared on their own (`PopupCapture`), and a
+	///        frame's panel leaves them out.
+	static void drain_notices() {
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	}
+
+	/// @brief A popup a scene's action put up: record it as legacy's display recorded its own, and take it down, so the
+	///        frame's panel is the browser's page as legacy's is.
+	void lift_popup() {
+		const std::string lines = shell_.state_lines();
+		const size_t at = lines.find("notice ");
+		if (at == std::string::npos) {
+			return;
+		}
+		const size_t end = lines.find('\n', at);
+		const std::string line = lines.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+		const size_t space = line.find(' ');
+		popups_.shown(space == std::string::npos ? line : line.substr(space + 1));
+		(void)shell_.stack().remove(deluge::ui::shell::SceneKind::Popup);
+	}
+
+	[[nodiscard]] std::string_view top_name() {
+		if (shell_.stack().depth() == 0) {
+			return "none";
+		}
+		const deluge::ui::shell::Scene& top = shell_.stack().input_top();
+		if (top.kind() == sv::kSaveSceneKind) {
+			return spec_.saves == Saves::KitRow ? "kitrow" : "preset";
+		}
+		if (top.kind() == cm::kContextMenuSceneKind) {
+			switch (cm::context_menu_scene().descriptor_id()) {
+			case cm::DescriptorId::OverwriteFile:
+				return "overwrite";
+			case cm::DescriptorId::SaveOptions:
+				return "options";
+			case cm::DescriptorId::DeleteFile:
+				return "delete";
+			default:
+				return "menu";
+			}
+		}
+		return "other";
+	}
+
+	const CaseSpec& spec_;
+	SongScope& song_;
+	deluge::ui::scenes::bind::test::RecordingCardActions cards_;
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	uitest::FakeSurfaceSet fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell shell_{fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	                                deluge::ui::shell::ShellConfig{}};
+	PopupCapture popups_;
+	size_t steps_ = 0;
+	uint32_t offset_ms_ = 0;
 };
 
 // --- the cases ------------------------------------------------------------------------------------
@@ -514,6 +755,25 @@ describe preset_browser_differential_body("preset and kit-row save browsers agai
 				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
 				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
 			}
+		}
+	});
+
+	it("draws and does what legacy's save browsers did, for every case", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		for (const CaseSpec& spec : cases()) {
+			const std::optional<std::string> text = diff::read_file(
+			    deluge::ui::scenes::spec::preset_browser_oracle_dir() / diff::frozen_file_name(spec.c.name));
+			const std::optional<std::vector<diff::Frame>> frames =
+			    text.has_value() ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(spec.c.name + " is frozen");
+			if (!frames.has_value()) {
+				continue;
+			}
+			SongScope song{spec};
+			diff::FrozenSide frozen{*frames};
+			SceneSide scene{spec, song};
+			const std::optional<diff::Divergence> d = diff::run(spec.c, frozen, scene);
+			expect(diff::report(spec.c, d)).to_equal(std::string{});
 		}
 	});
 
