@@ -25,16 +25,33 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/list.h"
+
+#include <array>
 #include <cstddef>
 #include <span>
 #include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 
+/// @brief The words a DX7 list's present member points its `views::oled::MenuList` at: its title, the bank's names
+///        for the cartridge page, and the rows. Local to the item's `draw`, so it outlives the view call.
+struct DxListRows {
+	std::array<char, 32> title{};
+	deluge::ui::shell::TextScratch scratch{};
+	bind::DxCartridgeNames bank{};
+	std::array<deluge::ui::widgets::oled::ListRow, 32> rows{};
+};
+
 /// @brief "load DX7 .syx file": opens the `.syx` browser over the menu as soon as it is entered, and again when BACK
 ///        from the cartridge page returns to it.
 class DxBrowseItem final : public CustomItem {
 public:
+	/// @brief The page's title, the focused node's (never on screen: the browser is pushed the tick it is entered).
+	std::string_view present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
@@ -54,6 +71,8 @@ public:
 /// `SoundWrites::load_dx_program`; SELECT closes the menu.
 class DxCartridgeItem final : public CustomItem {
 public:
+	/// @brief `DxCartridge::drawPixelsForOled`'s rows: the read bank's program names, none with no bank, and the title.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -68,6 +87,8 @@ public:
 ///        `origin/main:src/deluge/gui/menu_item/dx/engine_select.cpp`).
 class DxEngineSelectItem final : public CustomItem {
 public:
+	/// @brief The three engine modes as rows, and the title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -89,6 +110,8 @@ inline const DxCartridgeItem kDxCartridge{};
 ///        member does.
 class DxGlobalParamsItem final : public CustomItem {
 public:
+	/// @brief The globals' and the six operators' rows (`dx::global_row`), and the title.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -106,6 +129,9 @@ public:
 ///        outlives the page, as legacy's one singleton's does.
 class DxOperatorParamsItem final : public CustomItem {
 public:
+	/// @brief One operator's rows (`dx::operator_row`), titled "DX7 operator N": `FormattedTitle::format(N)`, the
+	///        string's `*` replaced by the operator's number.
+	deluge::ui::views::oled::MenuList present(const MenuState& state, DxListRows& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;

@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 
 #include "ui/shell/notices.h"
@@ -709,6 +710,26 @@ describe dx_cartridge("the DX7 cartridge", ${
 		}
 		settle(r);
 		expect(r.shell.stack().depth()).to_equal(size_t{0});
+	});
+
+	it("presents the bank's programs as the cartridge page's rows, and none with no bank", _ {
+		select_language();
+		load_bank();
+		MenuRig r;
+		r.open(nodes::dx_cartridge);
+		nodes::DxListRows text;
+		const deluge::ui::views::oled::MenuList m = nodes::kDxCartridge.present(r.menu_context(), r.state(), text);
+		expect(m.rows.size()).to_equal(size_t{32});
+		if (m.rows.size() == 32) {
+			expect(std::string{m.rows[0].label}).to_equal(std::string{"PROG 0"});
+			expect(std::string{m.rows[31].label}).to_equal(std::string{"PROG 31"});
+		}
+		expect(std::string{m.title}).to_equal(std::string{deluge::ui::scenes::text_lookup(nodes::dx_cartridge.title)});
+		expect(m.accelerate).to_be_true();
+		DX7Cartridge* const held = std::exchange(bank(), nullptr);
+		nodes::DxListRows none;
+		expect(nodes::kDxCartridge.present(r.menu_context(), r.state(), none).rows.size()).to_equal(size_t{0});
+		bank() = held;
 	});
 
 	it("draws the cartridge page's title only with no bank, and loads nothing on a turn", _ {

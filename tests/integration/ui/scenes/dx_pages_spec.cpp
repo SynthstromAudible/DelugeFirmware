@@ -377,6 +377,47 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(static_cast<int32_t>(r.state().dx.param)).to_equal(4 * 21 + 16);
 	});
 
+	it("presents the DX7 lists' rows and titles as main's items name them", _ {
+		select_language();
+		MenuRig r;
+		r.open(nodes::dx_global_params);
+		nodes::DxListRows globals;
+		const deluge::ui::views::oled::MenuList g = nodes::kDxGlobalParams.present(r.state(), globals);
+		expect(g.rows.size()).to_equal(static_cast<size_t>(dx::kGlobalRows));
+		for (int32_t row = 0; row < dx::kGlobalRows && static_cast<size_t>(row) < g.rows.size(); row++) {
+			expect(std::string{g.rows[row].label}).to_equal(std::string{dx::global_row(row)});
+		}
+		expect(std::string{g.title}).to_equal(std::string{text_lookup(nodes::dx_global_params.title)});
+		expect(g.accelerate).to_be_true();
+		expect(g.empty_press_enters).to_be_false();
+
+		menu_scene().land_dx(menu::DxState{.op = 2});
+		r.open(nodes::dx_operator_params);
+		nodes::DxListRows ops;
+		const deluge::ui::views::oled::MenuList o = nodes::kDxOperatorParams.present(r.state(), ops);
+		expect(std::string{o.title}).to_equal(std::string{"DX7 operator 4"});
+		expect(o.rows.size()).to_equal(static_cast<size_t>(dx::kOperatorRows));
+		for (int32_t row = 0; row < dx::kOperatorRows && static_cast<size_t>(row) < o.rows.size(); row++) {
+			expect(std::string{o.rows[row].label}).to_equal(std::string{dx::operator_row(row)});
+		}
+		expect(o.accelerate).to_be_true();
+
+		r.open(nodes::dx_engine_select);
+		nodes::DxListRows modes;
+		const deluge::ui::views::oled::MenuList e = nodes::kDxEngineSelect.present(r.state(), modes);
+		expect(e.rows.size()).to_equal(size_t{3});
+		if (e.rows.size() == 3) {
+			expect(std::string{e.rows[0].label}).to_equal(std::string{"auto"});
+			expect(std::string{e.rows[1].label}).to_equal(std::string{"modern"});
+			expect(std::string{e.rows[2].label}).to_equal(std::string{"vintage"});
+		}
+		expect(std::string{e.title}).to_equal(std::string{text_lookup(nodes::dx_engine_select.title)});
+
+		nodes::DxListRows browse;
+		r.open(nodes::dx_menu);
+		expect(std::string{nodes::kDxBrowse.present(r.state(), browse)}).to_equal(std::string{text_lookup(nodes::dx_menu.title)});
+	});
+
 	it("draws every parameter layout as main's DxParam::renderOLED does", _ {
 		select_language();
 		MenuRig r;
