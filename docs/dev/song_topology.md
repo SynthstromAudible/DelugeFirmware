@@ -172,6 +172,24 @@ the redo list goes too. A deletion's record counts only itself, not the detached
 dropped at the next point where no gesture holds a step (the next undo or redo, or the end of the job), since a step
 missing a record would undo into a state that never existed.
 
+### What the render produces while recording
+
+One channel carries it to the model: render-owned working copies (`model/channel/working_copy_table.h`). The
+interaction tier makes a copy of some model data, with room reserved, and installs it with the render held off; the
+render finds it by handle, writes only the copy and marks it written; before every job the interaction tier commits
+the written copies into the model, and it releases them once their take ends, freeing each through the engine's retire
+list. Two kinds use it: a lane's automation while a take records it (`modulation/automation/working_copies`), and an
+output's arrangement instances while a take records into the arrangement (`model/channel/instance_copy.h`).
+
+So the render writes no arrangement instance and opens no undo step while a take records. It begins and ends a take's
+instances (a launch while the session records into the arrangement, an audio take's loop end, linear recording's start
+and end) in the take's copy, and reads its own there; the commit before every job brings each into the store with the
+instance Edits, so the arranger shows the take growing within a job. A take's undo is instance Edits by id: the clear at
+its start removes instances before their clips, and its end records, in its step, the arrangement-only clips it made and
+then a removal of each instance it added, so undo and redo keep clips and instances valid both ways. Undoing a take also
+restores the song automation the take trimmed from its start. A linear take records its own clip and instance in its
+RECORD step as the commit applies them.
+
 ## Open
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
