@@ -28,6 +28,7 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
@@ -39,6 +40,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include <iterator>
+#include <optional>
 
 extern "C" {}
 
@@ -358,7 +360,7 @@ void Arrangement::resetPlayPos(int32_t newPos, bool doingComplete, int32_t butto
 }
 
 /// @return The instance of @p output playing at @p pos, or nullopt.
-static std::optional<deluge::model::InstanceView> instancePlayingAt(const Output& output, int32_t pos) {
+static std::optional<deluge::model::InstanceView> instance_playing_at(const Output& output, int32_t pos) {
 	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
 	const std::optional<int32_t> at = instances.playing_at(pos);
 	return at ? std::optional{instances[*at]} : std::nullopt;
@@ -388,7 +390,7 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 		if (!currentSong->isOutputActiveInArrangement(output)) {
 			continue;
 		}
-		if (const std::optional<deluge::model::InstanceView> playing = instancePlayingAt(*output, newPos)) {
+		if (const std::optional<deluge::model::InstanceView> playing = instance_playing_at(*output, newPos)) {
 			resumeClipInstancePlayback(*playing, doingComplete);
 		}
 	}
@@ -401,7 +403,7 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 
 	// An output with no clip instance here may make one and do a spot of linear recording
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
-		if (!currentSong->isOutputActiveInArrangement(output) || instancePlayingAt(*output, newPos).has_value()
+		if (!currentSong->isOutputActiveInArrangement(output) || instance_playing_at(*output, newPos).has_value()
 		    || !output->wantsToBeginArrangementRecording()) {
 			continue;
 		}

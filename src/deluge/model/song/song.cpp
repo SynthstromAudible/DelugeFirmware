@@ -346,6 +346,7 @@ Song::~Song() {
 #include "model/project_bridge/param_serialization.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/instance_list.h"
 #include "model/topology/render_walk.h"
 #include "util/structural_edit_probe.h"
 

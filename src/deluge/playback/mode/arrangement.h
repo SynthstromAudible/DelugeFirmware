@@ -18,8 +18,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "model/topology/instance_list.h"
 #include "playback/mode/playback_mode.h"
+
+namespace deluge::model {
+struct InstanceView;
+} // namespace deluge::model
 
 class ClipInstance;
 class Output;

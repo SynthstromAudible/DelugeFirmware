@@ -152,8 +152,8 @@ clip picked or ended at a position) read `model::instances_of`. Both give a `mod
 track's instances when one is current, else the output's list, chosen once per walk or query. The render changes no
 instance list (a take's instances reach the store through its working copy), so a snapshot walk sees what the lists
 hold. The script gate `render-instance-reads` keeps arrangement playback off `Output::clipInstances`; in host builds
-every snapshot read is compared with the output's list (`RS-TOPOLOGY-INSTANCES snapshot= lists= mismatches=`), and a
-mismatch fails the run. The render songs that play an arrangement also fail if no read took the snapshot
+every snapshot read is compared with the output's list (`RS-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`), and a
+mismatch fails the run. The render songs that play an arrangement also fail if no render-tier read took the snapshot
 (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
 The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the

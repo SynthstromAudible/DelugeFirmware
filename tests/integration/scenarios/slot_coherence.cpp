@@ -534,9 +534,9 @@ std::string render_walk_failure(const char* prefix) {
 	            static_cast<unsigned>(counts.snapshot), static_cast<unsigned>(counts.lists),
 	            static_cast<unsigned>(counts.changed_mid_walk));
 	const model::InstanceReadCounts reads = model::instance_read_counts();
-	std::printf("%s-TOPOLOGY-INSTANCES snapshot=%u lists=%u mismatches=%u\n", prefix,
-	            static_cast<unsigned>(reads.snapshot), static_cast<unsigned>(reads.lists),
-	            static_cast<unsigned>(reads.mismatches));
+	std::printf("%s-TOPOLOGY-INSTANCES snapshot=%u render=%u lists=%u mismatches=%u\n", prefix,
+	            static_cast<unsigned>(reads.snapshot), static_cast<unsigned>(reads.render_snapshot),
+	            static_cast<unsigned>(reads.lists), static_cast<unsigned>(reads.mismatches));
 	if (counts.changed_mid_walk != 0) {
 		return "a walk over the snapshot changed the lists it stands for";
 	}

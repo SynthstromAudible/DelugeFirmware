@@ -18,8 +18,10 @@
 
 #include "model/clip/clip_instance_vector.h"
 #include "model/topology/topology_snapshot.h"
+#include "project/topology/ids.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <optional>
@@ -27,6 +29,14 @@
 #include <variant>
 
 namespace deluge::model {
+
+/// @return The view of @p instance the render reads.
+[[nodiscard]] inline InstanceView view_of(const ClipInstance& instance) noexcept {
+	return {.id = instance.id.value_or(project::InstanceId{}),
+	        .clip = instance.clip,
+	        .pos = instance.pos,
+	        .length = instance.length};
+}
 
 /// @brief [audio] [interaction] One output's arrangement instances as the render reads them: a published snapshot
 ///        track's, or the output's instance list when no snapshot is current. Sorted by position; read-only; it holds
@@ -56,11 +66,7 @@ public:
 		if (const Views* views = std::get_if<Views>(&source_)) {
 			return (*views)[static_cast<std::size_t>(index)];
 		}
-		const ClipInstance& instance = (*std::get<const ClipInstanceVector*>(source_))[index];
-		return {.id = instance.id.value_or(project::InstanceId{}),
-		        .clip = instance.clip,
-		        .pos = instance.pos,
-		        .length = instance.length};
+		return view_of((*std::get<const ClipInstanceVector*>(source_))[index]);
 	}
 
 	/// @return The index of the first instance starting at or after @p pos, or size().
@@ -89,13 +95,5 @@ private:
 	using Views = std::span<const InstanceView>;
 	std::variant<Views, const ClipInstanceVector*> source_;
 };
-
-/// @return The view of @p instance the render reads.
-[[nodiscard]] inline InstanceView view_of(const ClipInstance& instance) noexcept {
-	return {.id = instance.id.value_or(project::InstanceId{}),
-	        .clip = instance.clip,
-	        .pos = instance.pos,
-	        .length = instance.length};
-}
 
 } // namespace deluge::model

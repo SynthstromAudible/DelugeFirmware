@@ -2045,8 +2045,6 @@ std::vector<InstanceRecord> instances_of(Song* song) {
 	return all;
 }
 
-/// A take's start clears the arrangement from its position (instances, their arrangement-only clips, the tail of the
-/// one before): undone, every instance is back under its id with its clip; redone, cleared again.
 /// The arranger holds a pad on an instance; another instance goes in before it: the held pad still names the same
 /// instance, by its id, with nothing moving an index along. Undoing the insert keeps it named.
 void held_instance_survives_insert_target(Song* song) {
@@ -2075,7 +2073,7 @@ void held_instance_survives_insert_target(Song* song) {
 		revert_checked(BEFORE, false, false);
 		now = arrangerView.pressed_instance();
 		check(now != nullptr && now->pos == held_pos, "held-instance: undoing the insert keeps it named");
-		arrangerView.pressedClipInstanceOutput = nullptr;
+		arrangerView.release_pressed_instance();
 		check(arrangerView.pressed_instance() == nullptr, "held-instance: no pad held, none named");
 		actionLogger.deleteAllLogs();
 		return;
@@ -2083,6 +2081,8 @@ void held_instance_survives_insert_target(Song* song) {
 	std::fprintf(io.out, "# no-instance-to-hold\n");
 }
 
+/// A take's start clears the arrangement from its position (instances, their arrangement-only clips, the tail of the
+/// one before): undone, every instance is back under its id with its clip; redone, cleared again.
 void clear_beyond_target(Song* song) {
 	int32_t end = 0;
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {

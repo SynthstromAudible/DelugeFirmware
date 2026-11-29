@@ -70,13 +70,13 @@
 #include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
-#include "playback/render_requests.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -1331,6 +1331,11 @@ ClipInstance* ArrangerView::instance_after_pressed() const {
 	return at ? pressedClipInstanceOutput->clipInstances.tryGet(*at + 1) : nullptr;
 }
 
+void ArrangerView::release_pressed_instance() {
+	pressedClipInstanceOutput = nullptr;
+	pressed_instance_.reset();
+}
+
 ClipInstance* ArrangerView::last_interacted_instance() const {
 	Output* output = currentSong->getOutputFromIndex(lastInteractedOutputIndex);
 	if (output == nullptr || !last_interacted_instance_) {
@@ -2359,11 +2364,12 @@ bool ArrangerView::renderRow(ModelStack* modelStack, int32_t yDisplay, int32_t x
 		return false;
 	}
 
-	if (drawGhostClipInstanceHere && pressed_instance() != nullptr) {
+	ClipInstance* ghost = drawGhostClipInstanceHere ? pressed_instance() : nullptr;
+	if (ghost != nullptr) {
 
 		int32_t xMovement = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
 		                    - pressedClipInstanceXScrollWhenLastInValidPosition;
-		ClipInstance* clipInstance = pressed_instance();
+		ClipInstance* clipInstance = ghost;
 		int32_t newStartPos = clipInstance->pos + xMovement;
 		int32_t newEndPos = newStartPos + clipInstance->length;
 

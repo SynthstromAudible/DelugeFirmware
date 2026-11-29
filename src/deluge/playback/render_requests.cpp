@@ -60,12 +60,9 @@ struct RenderRequest {
 deluge::util::SpscRing<RenderRequest, 16> g_requests;
 /// [render] -> [interaction] Set when a request found the queue full and was dropped. The interaction tier can no
 /// longer tell what it named, so it does the conservative part of every request: it releases the gold knobs' focus,
-/// forgets every MIDI follow stored clip not of the current song, and has the arranger find its last-touched
-/// ClipInstance again by position. A song swap is never lost this way: see
+/// and forgets every MIDI follow stored clip not of the current song. A song swap is never lost this way: see
 /// g_pendingSwap.
 std::atomic<bool> g_requestsOverflowed{false};
-
-/// [interaction] The arranger's handlers for ClipInstances inserted elsewhere, set by the arranger itself.
 
 /// [render] -> [interaction] A swap the render made whose interaction side has not run yet, in a slot of its own so it
 /// can never be dropped: the outgoing song's auditioning must be stopped (an external instrument's note-off) whatever

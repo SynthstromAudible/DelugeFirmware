@@ -2,7 +2,8 @@
 
 Fails if src/deluge/playback/mode/arrangement.cpp names `clipInstances`, or if one of the render-tier Output functions
 that read the arrangement does: they read `deluge::model::instances_of` (model/topology/render_instances.h), which takes
-the published snapshot when one is current.
+the published snapshot when one is current. It names the render's readers it knows: a new render-tier reader of the
+arrangement elsewhere goes on RENDER_FUNCTIONS (or its file beside ARRANGEMENT).
 
 Gate render-instance-reads:
     arrangement playback (playback/mode/arrangement.cpp and the Output functions that end or pick an arrangement clip
@@ -31,7 +32,7 @@ def _strip_comments(text: str) -> str:
 def _function_body(text: str, name: str) -> str:
     start = text.find(name + "(")
     if start < 0:
-        raise SystemExit(f"check_render_instance_reads: {name} not found in {OUTPUT}")
+        raise SystemExit(f"check_render_instance_reads: no definition of {name}")
     brace = text.index("{", start)
     depth = 0
     for i in range(brace, len(text)):

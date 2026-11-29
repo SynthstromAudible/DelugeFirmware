@@ -18,6 +18,7 @@
 
 #include "model/output.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 
 #include <concepts>
@@ -29,9 +30,10 @@ namespace deluge::model {
 #ifdef DELUGE_HOST
 /// How the render's instance reads went.
 struct InstanceReadCounts {
-	uint32_t snapshot;   ///< Reads that took a snapshot track.
-	uint32_t lists;      ///< Reads that took an output's list.
-	uint32_t mismatches; ///< Snapshot reads whose instances were not the output's list's.
+	uint32_t snapshot;        ///< Reads that took a snapshot track.
+	uint32_t render_snapshot; ///< Of those, the ones the render tier made.
+	uint32_t lists;           ///< Reads that took an output's list.
+	uint32_t mismatches;      ///< Snapshot reads whose instances were not the output's list's.
 };
 
 /// @brief [audio] [interaction] Counts one read, comparing a snapshot read with @p output's list (clip, position and
@@ -52,13 +54,17 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 
 /// @brief [audio] [interaction] Visits @p song's outputs in order with their instances: all from the published
 ///        snapshot when render_topology() allows it, else all from the lists. The choice is made once, when the walk
-///        starts. The visitor must not change the song's lists: a snapshot walk would not see the change.
+///        starts. The visitor must not change the song's lists: a snapshot walk would not see the change. Host builds
+///        count the walk with for_each_output's (render_walk_counts()), a change noted during a snapshot walk included.
 /// @param song  The song whose outputs to visit.
 /// @param visit Called with each output and its instances.
 template <class Visit>
 requires std::invocable<Visit&, Output&, InstanceList>
 void for_each_track(const ::Song& song, Visit&& visit) {
 	if (const TopologySnapshot* snapshot = render_topology(song)) {
+#ifdef DELUGE_HOST
+		const uint32_t generation = topology_generation();
+#endif
 		for (const TrackView& track : snapshot->tracks) {
 			const InstanceList list{std::span<const InstanceView>{track.instances}};
 #ifdef DELUGE_HOST
@@ -66,6 +72,9 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 #endif
 			std::invoke(visit, *track.runtime, list);
 		}
+#ifdef DELUGE_HOST
+		note_render_walk(true, topology_generation() != generation); // a change noted mid-walk is counted and fails
+#endif
 		return;
 	}
 	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
@@ -76,6 +85,9 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 #endif
 		std::invoke(visit, *output, list);
 	}
+#ifdef DELUGE_HOST
+	note_render_walk(false, false);
+#endif
 }
 
 } // namespace deluge::model

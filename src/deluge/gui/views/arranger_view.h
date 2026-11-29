@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "project/topology/ids.h"
-
-#include <optional>
-
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "gui/views/timeline_view.h"
+#include "project/topology/ids.h"
+
+#include <optional>
 
 class ClipInstance;
 class InstrumentClip;
@@ -54,6 +53,8 @@ public:
 	void press_instance(Output& output, ClipInstance& instance);
 	/// @return The instance after the held pad's in pressedClipInstanceOutput's instances, or nullptr.
 	[[nodiscard]] ClipInstance* instance_after_pressed() const;
+	/// @brief Holds no pad: forgets the held instance and its output.
+	void release_pressed_instance();
 	/// @brief The instance last touched, found by its id in the output lastInteractedOutputIndex names.
 	/// @return The instance, or nullptr when none is remembered or it has gone.
 	[[nodiscard]] ClipInstance* last_interacted_instance() const;
@@ -148,8 +149,6 @@ public:
 	int32_t originallyPressedClipActualLength{};
 	bool pressedHead{};
 
-	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
-	std::optional<deluge::project::InstanceId> pressed_instance_;
 	Output* pressedClipInstanceOutput{};
 	int32_t pressedClipInstanceXScrollWhenLastInValidPosition{};
 	bool pressedClipInstanceIsInValidPosition{};
@@ -164,8 +163,6 @@ public:
 	int32_t lastInteractedOutputIndex;
 	int32_t lastInteractedPos;
 	uint8_t lastInteractedSection;
-	/// The instance last touched, by id, in the output lastInteractedOutputIndex names.
-	std::optional<deluge::project::InstanceId> last_interacted_instance_;
 
 	int32_t lastInteractedArrangementPos;
 
@@ -184,6 +181,11 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
+	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
+	std::optional<deluge::project::InstanceId> pressed_instance_;
+	/// The instance last touched, by id, in the output lastInteractedOutputIndex names.
+	std::optional<deluge::project::InstanceId> last_interacted_instance_;
+
 	void changeOutputType(OutputType newOutputType);
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);

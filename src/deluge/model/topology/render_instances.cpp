@@ -16,6 +16,8 @@
  */
 #include "model/topology/render_instances.h"
 
+#include "memory/heaps.h"
+
 #include <atomic>
 
 namespace deluge::model {
@@ -42,6 +44,7 @@ InstanceList instances_of(const ::Song& song, const Output& output) {
 #ifdef DELUGE_HOST
 namespace {
 std::atomic<uint32_t> g_snapshot_reads{0};
+std::atomic<uint32_t> g_render_snapshot_reads{0};
 std::atomic<uint32_t> g_list_reads{0};
 std::atomic<uint32_t> g_mismatches{0};
 } // namespace
@@ -52,6 +55,11 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 		return;
 	}
 	g_snapshot_reads.fetch_add(1, std::memory_order_relaxed);
+	if (memory::onRenderTier()) {
+		g_render_snapshot_reads.fetch_add(1, std::memory_order_relaxed);
+	}
+	// The interaction tier edits the lists with the render held off, and a snapshot is taken only while it reflects
+	// every noted edit, so the two hold the same instances here
 	const InstanceList lists{output.clipInstances};
 	bool same = lists.size() == list.size();
 	for (int32_t i = 0; same && i < list.size(); i++) {
@@ -66,6 +74,7 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 
 InstanceReadCounts instance_read_counts() noexcept {
 	return {.snapshot = g_snapshot_reads.load(std::memory_order_relaxed),
+	        .render_snapshot = g_render_snapshot_reads.load(std::memory_order_relaxed),
 	        .lists = g_list_reads.load(std::memory_order_relaxed),
 	        .mismatches = g_mismatches.load(std::memory_order_relaxed)};
 }
