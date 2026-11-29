@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -96,9 +97,32 @@ struct Harness {
 	std::size_t mismatches = 0;
 	std::size_t compared = 0;
 
+	std::set<std::pair<Pool::VoiceId, uint32_t>> faded;
+
 	Harness() { pool.set_shared(shared); }
 
+	void release(Pool::VoiceId voice) {
+		pool.release(voice);
+		for (auto& [key, solo] : solos) {
+			if (key.first == voice) {
+				solo.release();
+			}
+		}
+	}
+	/// Fades the Solos of the voices the pool marked leaving since the last block.
+	void follow_steals() {
+		pool.for_each_part([&](std::size_t /*slot*/, const Pool::Part& part) {
+			if (part.leaving && !part.faded) {
+				auto entry = solos.find({part.voice, part.on.unison_part});
+				if (entry != solos.end() && faded.insert(entry->first).second) {
+					entry->second.fade();
+				}
+			}
+		});
+	}
+
 	void block() {
+		follow_steals();
 		pool.render(kBlock, controls);
 		pool.for_each_part([&](std::size_t slot, const Pool::Part& part) {
 			const auto key = std::pair{part.voice, part.on.unison_part};
@@ -174,6 +198,92 @@ describe voice_pool_spec_body("float voice pool", ${
 			h.block();
 			expect(h.pool.live_parts()).to_equal(std::size_t{6});
 			expect(h.pool.shapes() == shapes_for(6)).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+	});
+	context("release, retire, steals and culls", _ {
+		it("retires a released part when its gate finishes, and shrinks the banks", _ {
+			Harness h;
+			const auto a = h.pool.note_on({.note = 60.f}, 1);
+			std::ignore = h.pool.note_on({.note = 64.f}, 2);
+			h.block();
+			expect(h.pool.shapes() == shapes_for(2)).to_equal(true);
+			h.release(a);
+			h.block(); // release 40 samples: still sounding after one 32-sample block
+			expect(h.pool.live_parts()).to_equal(std::size_t{2});
+			h.block(); // finishes during this block
+			h.block(); // retired at this edge
+			expect(h.pool.live_parts()).to_equal(std::size_t{1});
+			expect(h.pool.shapes() == shapes_for(1)).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("steals the oldest released voice first, fades it one block and admits the new note after", _ {
+			Harness h;
+			uint32_t order = 1;
+			std::vector<Pool::VoiceId> voices;
+			for (int v = 0; v < 16; ++v) { voices.push_back(h.pool.note_on({.note = 40.f + static_cast<f32>(v)}, order++)); }
+			h.block();
+			h.release(voices[5]);
+			h.block();
+			const auto late = h.pool.note_on({.note = 90.f}, order++);
+			expect(h.pool.committed_parts()).to_equal(std::size_t{16});
+			bool five_leaving = false;
+			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == voices[5]) { five_leaving = p.leaving; } });
+			expect(five_leaving).to_equal(true);
+			h.block(); // voice 5 fades over this block; the new note waits
+			bool late_live = false;
+			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == late) { late_live = true; } });
+			expect(late_live).to_equal(false);
+			h.block(); // voice 5 retired, the new note admitted at this edge
+			late_live = false;
+			bool five_live = false;
+			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) {
+				if (p.voice == late) { late_live = true; }
+				if (p.voice == voices[5]) { five_live = true; }
+			});
+			expect(late_live).to_equal(true);
+			expect(five_live).to_equal(false);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("steals the oldest held voice when none is released, all its unison parts together", _ {
+			Harness h;
+			uint32_t order = 1;
+			const auto first = h.pool.note_on({.note = 40.f, .unison_count = 4}, order++);
+			for (int v = 0; v < 12; ++v) { std::ignore = h.pool.note_on({.note = 50.f + static_cast<f32>(v)}, order++); }
+			h.block();
+			std::ignore = h.pool.note_on({.note = 90.f, .unison_count = 2}, order++);
+			std::size_t leaving = 0;
+			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) {
+				if (p.leaving) {
+					++leaving;
+					expect(p.voice).to_equal(first);
+				}
+			});
+			expect(leaving).to_equal(std::size_t{4});
+			h.block();
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{14});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("culls released voices first when the host asks", _ {
+			Harness h;
+			std::ignore = h.pool.note_on({.note = 60.f}, 1);
+			const auto b = h.pool.note_on({.note = 62.f}, 2);
+			std::ignore = h.pool.note_on({.note = 64.f}, 3);
+			h.block();
+			h.release(b);
+			h.pool.cull(1);
+			std::size_t leaving = 0;
+			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) {
+				if (p.leaving) {
+					++leaving;
+					expect(p.voice).to_equal(b);
+				}
+			});
+			expect(leaving).to_equal(std::size_t{1});
+			h.block();
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{2});
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 	});
