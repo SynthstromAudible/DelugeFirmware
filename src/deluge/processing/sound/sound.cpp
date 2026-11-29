@@ -636,7 +636,8 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "num")) {
 				int32_t contents = reader.readTagOrAttributeValueInt();
-				numUnison = std::max((int32_t)0, std::min((int32_t)kMaxNumVoicesUnison, contents));
+				// At least 1: render indexes unison part numUnison - 1 and divides by sqrt(numUnison)
+				numUnison = std::clamp(contents, 1_i32, (int32_t)kMaxNumVoicesUnison);
 				reader.exitTag("num");
 			}
 			else if (!strcmp(tagName, "detune")) {
@@ -3199,6 +3200,7 @@ void Sound::recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelSt
 }
 
 void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
+	newNum = std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison);
 	int32_t oldNum = numUnison;
 
 	numUnison = newNum;
