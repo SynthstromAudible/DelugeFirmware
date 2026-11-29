@@ -47,6 +47,8 @@ struct WarpBlocks {
 	alignas(16) std::array<P, kRenderMax> phase{};  ///< The oscillator's phase scratch.
 	alignas(16) std::array<P, kRenderMax> master{}; ///< A hard sync's master phase.
 	alignas(16) std::array<V, kMaxBlock> out{};     ///< The output-rate block.
+	dsp::fp::warp::Osc<V> osc;                      ///< The oscillator timed: each case sets it up afresh.
+	dsp::fp::HalfbandDecimator<V> decimator;        ///< The decimator timed: each case resets it.
 };
 
 WarpBlocks<dsp::f32> warp_blocks_mono{};
@@ -91,16 +93,17 @@ void FloatWarpCase<N>::setup(std::size_t n) {
 	dsp::fp::build_tri_bands();
 	auto& b = warp_blocks<V>();
 	const std::size_t factor = std::to_underlying(settings_.rate);
-	osc_.set_shape(dsp::fp::warp::Shape::SAW);
-	osc_.set_rate(settings_.rate);
-	osc_.set_slot(0, settings_.modes[0], settings_.feedback);
-	osc_.set_slot(1, settings_.modes[1]);
+	b.osc = dsp::fp::warp::Osc<V>{};
+	b.osc.set_shape(dsp::fp::warp::Shape::SAW);
+	b.osc.set_rate(settings_.rate);
+	b.osc.set_slot(0, settings_.modes[0], settings_.feedback);
+	b.osc.set_slot(1, settings_.modes[1]);
 	for (std::size_t lane = 0; lane < N; ++lane) {
-		osc_.configure(lane, {.frequency = lane_frequency(lane)},
-		               {{{.depth = settings_.depth, .ratio = 2.f}, {.depth = settings_.depth, .ratio = 2.f}}});
+		b.osc.configure(lane, {.frequency = lane_frequency(lane)},
+		                {{{.depth = settings_.depth, .ratio = 2.f}, {.depth = settings_.depth, .ratio = 2.f}}});
 	}
-	osc_.reset();
-	decimator_.reset();
+	b.osc.reset();
+	b.decimator.reset();
 	const dsp::f32 render_f0 = lane_frequency(0) / static_cast<dsp::f32>(factor);
 	const uint32_t master_inc = dsp::fp::increment_of(render_f0);
 	for (std::size_t i = 0; i < n * factor; ++i) {
@@ -121,17 +124,17 @@ void FloatWarpCase<N>::block(std::size_t n) {
 		in.master = {std::span<const dsp::fp::U32Of<V>>{b.master.data(), render_n}, {}};
 	}
 	const std::span<V> render{b.render.data(), render_n};
-	osc_.render(render, std::span{b.phase.data(), render_n}, in);
+	b.osc.render(render, std::span{b.phase.data(), render_n}, in);
 	if (settings_.rate == dsp::fp::warp::Rate::X2) {
-		decimator_.decimate(render, std::span{b.out.data(), n});
+		b.decimator.decimate(render, std::span{b.out.data(), n});
 	}
 }
 
 template <std::size_t N>
 void FloatHalfbandCase<N>::setup(std::size_t n) {
 	flush_.enable();
-	decimator_.reset();
 	auto& b = warp_blocks<dsp::Pack<dsp::f32, N>>();
+	b.decimator.reset();
 	for (std::size_t i = 0; i < 2 * n; ++i) {
 		b.render[i] = dsp::Pack<dsp::f32, N>{triangle_at(0.013f, i)};
 	}
@@ -141,7 +144,7 @@ template <std::size_t N>
 void FloatHalfbandCase<N>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	auto& b = warp_blocks<dsp::Pack<dsp::f32, N>>();
-	decimator_.decimate(std::span<const dsp::Pack<dsp::f32, N>>{b.render.data(), 2 * n}, std::span{b.out.data(), n});
+	b.decimator.decimate(std::span<const dsp::Pack<dsp::f32, N>>{b.render.data(), 2 * n}, std::span{b.out.data(), n});
 }
 
 template class FloatWarpCase<1>;

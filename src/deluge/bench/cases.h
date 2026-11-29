@@ -2471,7 +2471,9 @@ struct FloatWarpSettings {
 /// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), the slots at `depth`, the modulator a
 /// fixed triangle at twice lane 0's pitch and a hard sync's master a phasor at lane 0's pitch, both filled at setup and
 /// repeated every block; the phasors and the decimator carry from block to block from rest at setup, under
-/// flush-to-zero. Cycles are per voice-sample at the output rate (`kLanes = N`).
+/// flush-to-zero. The oscillator and decimator live in float_warp_cases.cpp's per-lane-type statics, which every case
+/// sets up afresh, so the case set holds only the settings. Cycles are per voice-sample at the output rate
+/// (`kLanes = N`).
 /// @tparam N 1 for the scalar stage, 4 for Pack<f32, 4>.
 template <std::size_t N>
 class FloatWarpCase {
@@ -2491,8 +2493,6 @@ public:
 
 private:
 	FloatWarpSettings settings_;
-	dsp::fp::warp::Osc<V> osc_;
-	dsp::fp::HalfbandDecimator<V> decimator_;
 	FloatBenchFlush flush_;
 };
 
@@ -2512,7 +2512,6 @@ public:
 	void block(std::size_t n);
 
 private:
-	dsp::fp::HalfbandDecimator<dsp::Pack<dsp::f32, N>> decimator_;
 	FloatBenchFlush flush_;
 };
 
