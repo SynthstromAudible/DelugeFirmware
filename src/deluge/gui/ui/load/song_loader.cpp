@@ -45,6 +45,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
@@ -178,6 +179,11 @@ bool SongLoader::isLoadingSong() const {
 void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 	// For queueing while playing only, and never over a load in flight.
 	if (!playbackHandler.isEitherClockActive() || performingLoad || offset == 0) {
+		return;
+	}
+	// A stem export plays the song pass after pass, holding the output, clip or drum note row it is exporting: a
+	// swap to the next song would free them under it.
+	if (stemExport.processStarted) {
 		return;
 	}
 	const std::string& dir = currentSong->project.metadata.dir_path;
