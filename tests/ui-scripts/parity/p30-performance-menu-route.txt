@@ -1,0 +1,23 @@
+# The PERFORM FX menu's editing-mode route: from the performance view, SELECT opens the menu; PERFORM FX, its value
+# EDITING MODE page turned to VALUE and pressed, then BACK out of the mode.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  button SelectEnc down
+2020  button SelectEnc up
+2700  snapshot menu
+3000  button SelectEnc down
+3020  button SelectEnc up
+3700  snapshot editing_mode
+4000  encoder Select +1
+4700  snapshot value_row
+5000  button SelectEnc down
+5020  button SelectEnc up
+5700  snapshot value_mode
+6000  button Back down
+6020  button Back up
+6700  snapshot mode_left
+7000  quit

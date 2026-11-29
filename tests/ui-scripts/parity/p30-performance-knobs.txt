@@ -1,0 +1,16 @@
+# The mod encoders over the performance view: a column held and the gold knob turned on its param, then the same turn
+# with nothing held.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  pad 0 4 down
+2400  encoder GoldUpper +3
+3000  snapshot held_turn
+3200  pad 0 4 up
+3900  snapshot released
+4200  encoder GoldUpper +3
+4900  snapshot free_turn
+5200  quit

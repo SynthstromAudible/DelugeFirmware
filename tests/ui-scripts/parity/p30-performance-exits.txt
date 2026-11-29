@@ -1,0 +1,41 @@
+# Leaving the performance view: a held KEYBOARD peeks and returns; KEYBOARD back to the song view; re-entered, CLIP to
+# the clip; re-entered, SELECT opens the menu and BACK closes it; SHIFT + a pad opens the menu at its shortcut.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  button Keyboard down
+3200  snapshot peek
+3400  button Keyboard up
+4100  snapshot peek_back
+4400  button Keyboard down
+4420  button Keyboard up
+5100  snapshot song
+5400  button Keyboard down
+5420  button Keyboard up
+6100  snapshot again
+6400  button Clip down
+6420  button Clip up
+7100  snapshot clip
+7400  button Session down
+7420  button Session up
+7700  button Keyboard down
+7720  button Keyboard up
+8400  snapshot third
+8700  button SelectEnc down
+8720  button SelectEnc up
+9400  snapshot menu
+9700  button Back down
+9720  button Back up
+10400 snapshot menu_closed
+10700 button Shift down
+10800 pad 3 2 down
+10820 pad 3 2 up
+10900 button Shift up
+11600 snapshot shortcut
+11900 button Back down
+11920 button Back up
+12600 snapshot shortcut_closed
+12900 quit

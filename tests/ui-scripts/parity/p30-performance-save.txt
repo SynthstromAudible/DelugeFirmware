@@ -1,0 +1,37 @@
+# The performance view's layout file: in value editing a row's value is changed, SAVE + KEYBOARD writes the layout,
+# BACK leaves the mode, the view is left and re-entered and shows the saved value; LOAD + KEYBOARD reads it back.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  button Shift down
+2100  button Keyboard down
+2120  button Keyboard up
+2200  button Shift up
+2900  snapshot value_mode
+3200  pad 0 3 down
+3320  pad 0 3 up
+3600  encoder Select +4
+4300  snapshot changed
+4600  button Save down
+4700  button Keyboard down
+4720  button Keyboard up
+4800  button Save up
+5500  snapshot saved
+5800  button Back down
+5820  button Back up
+6500  snapshot mode_left
+6800  button Session down
+6820  button Session up
+7500  snapshot session
+7800  button Keyboard down
+7820  button Keyboard up
+8500  snapshot reopened
+8800  button Load down
+8900  button Keyboard down
+8920  button Keyboard up
+9000  button Load up
+9700  snapshot loaded
+10000 quit
