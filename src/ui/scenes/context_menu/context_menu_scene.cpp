@@ -567,7 +567,8 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
     {.title = String::STRING_FOR_DELETE_QMARK,
      .options = kConfirmOptions,
      .accept = accept_delete_file,
-     .leds = kForSavingLeds},
+     .leds = kForSavingLeds,
+     .accept_button = ButtonId::Save},
     {.title = String::STRING_FOR_CLEAR_SONG_QMARK,
      .options = kConfirmOptions,
      .accept = accept_clear_song,
@@ -595,13 +596,15 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kConfirmOptions,
      .accept = accept_overwrite,
      .pad = overwrite_pad,
-     .leds = kForSavingLeds},
+     .leds = kForSavingLeds,
+     .accept_button = ButtonId::Save},
     {.title = String::STRING_FOR_OPTIONS,
      .options = kSaveOptions,
      .accept = accept_save_option,
      .options_now = save_options_now,
      .pad = save_options_pad,
-     .leds = kForSavingLeds},
+     .leds = kForSavingLeds,
+     .accept_button = ButtonId::Save},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});
@@ -798,6 +801,17 @@ Result ContextMenuScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 	}
 	refresh_available();
+	if (event.kind == UiEvent::Kind::Button && desc.accept_button != ButtonId::None
+	    && event.button == desc.accept_button) {
+		// `ContextMenu::buttonAction`'s accept button: the option is accepted on the press, and the release is the
+		// menu's too.
+		if (event.on) {
+			return accept_current_option();
+		}
+		Result r;
+		r.handled = true;
+		return r;
+	}
 	switch (event.kind) {
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:

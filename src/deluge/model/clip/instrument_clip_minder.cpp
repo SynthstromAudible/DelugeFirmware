@@ -22,10 +22,9 @@
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
-#include "gui/ui/save/save_instrument_preset_ui.h"
-#include "gui/ui/save/save_kit_row_ui.h"
 #include "gui/ui/save/save_midi_device_definition_ui.h"
 #include "gui/ui/save/save_pattern_ui.h"
+#include "gui/ui/save_browsers.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -366,7 +365,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)
 		         || (b == MIDI && getCurrentOutputType() == OutputType::MIDI_OUT)) {
-			openUI(&saveInstrumentPresetUI);
+			(void)deluge::gui::ui::openPresetSaveBrowser();
 		}
 	}
 

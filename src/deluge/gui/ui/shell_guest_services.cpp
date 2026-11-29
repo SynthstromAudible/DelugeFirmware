@@ -27,7 +27,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/song_loader.h"
-#include "gui/ui/save/save_instrument_preset_ui.h"
+#include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -409,7 +409,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 			deluge::ui::scenes::menu_scene().delete_range_press();
 		}
 		else {
-			openUI(&saveInstrumentPresetUI);
+			(void)deluge::gui::ui::openPresetSaveBrowser();
 		}
 	}
 	return ActionResult::DEALT_WITH;

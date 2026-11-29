@@ -1,6 +1,6 @@
 """The document-save channel gate.
 
-Saves a preset through the REAL ENTER gesture and requires that the document was written whole, read back through the
+Saves a preset through the document saver, as the save browser's ENTER starts it, and requires that the document was written whole, read back through the
 channel, and stored through the byte channel's write-from after boot. No other gate builds that whole-document write,
 and a feature no gate builds is code that has never run. The byte channel has no feature switch, so there is one leg.
 
@@ -28,15 +28,15 @@ What the checks cover:
                 document it was replacing byte-for-byte intact, and removes the temp file.
 
 Gate document-save-channel:
-    a preset saved through the real ENTER gesture must be written WHOLE, read back through the channel (DS-VERIFIED,
+    a preset saved through the document saver must be written WHOLE, read back through the channel (DS-VERIFIED,
     DS-VERIFY-ARM), and stored through the byte channel's write-from after boot (DS-TICKED). One leg: the byte channel
     has no feature switch, so there is no second arm to run. DS-OCCUPIED saves onto a name that is already taken and
-    requires both that the user is asked and that the existing document is left alone: silently replacing somebody's
-    preset is the worst thing this code could do. DS-BACKMIDSAVE and DS-EXITMIDSAVE press BACK and fire the long-press
-    exit while the save is still running, and require the save screen to stay open: a save spans ticks with the UI live,
-    and leaving its screen mid-save would let the save's own close() read below the bottom of the UI stack. Both first
-    require that the save really is still in flight, so a save that finished early fails the check instead of passing it
-    for free. DS-GUARD-SONG dispatches a preset save while a song save's collection or document machine is still running
+    requires both that the save ends at the overwrite question and that the existing document is left alone: silently
+    replacing somebody's preset is the worst thing this code could do. DS-BACKMIDSAVE and DS-EXITMIDSAVE start a second
+    save while the first is still running, through the saver and through the save browser's preset port, and require
+    both refused with the first still in flight: a save spans ticks with the UI live, and the save browser holds its
+    screen while the saver reports a save in flight. Both first require that the save really is still in flight, so a
+    save that finished early fails the check instead of passing it for free. DS-GUARD-SONG dispatches a preset save while a song save's collection or document machine is still running
     with the save guard already released, and requires the dispatch refused and the song document whole: the shared
     serialiser holds the song's staged document for that whole window. DS-ACCOUNTED removes a preset's file between its
     write landing and its read-back's first answer, and requires the one answer the channel gave -- NOT_FOUND, which
@@ -98,13 +98,13 @@ def check(gate, run):
         "no DS-VERIFIED line",
     )
 
-    # DS-BACKMIDSAVE / DS-EXITMIDSAVE. The staged preset save spans ticks and ends in close(); leaving its screen
-    # mid-save must be refused, and must be attempted while the save is genuinely running.
+    # DS-BACKMIDSAVE / DS-EXITMIDSAVE. The staged preset save spans ticks; a second save started over it, through the
+    # saver or the save browser's port, must be refused, and must be attempted while the save is genuinely running.
     _require_line(gate, run, "DS-BACKMIDSAVE inFlight=1 back=1", "DS-BACKMIDSAVE")
     _require_line(gate, run, "DS-EXITMIDSAVE exit=1", "DS-EXITMIDSAVE")
 
     # DS-FINISHED / DS-KITFINISHED / DS-GUARD. What a save does AFTER the document lands, and what it refuses BEFORE. A
-    # staged save can skip all of it -- close, confirm, rename, and the check that refuses a slot another instrument in
+    # staged save can skip all of it -- telling its listener Saved, rename, and the check that refuses a slot another instrument in
     # the song already holds -- with every byte on the card still correct, so nothing that compares bytes can see it.
     _require_line(gate, run, "DS-FINISHED closed=1 named=1", "DS-FINISHED")
     _require_line(

@@ -1,19 +1,15 @@
 /// @file
 /// @brief The preset and kit-row save browsers against legacy's own.
 ///
+/// Legacy's side is frozen (`tests/golden/ui/preset_browser_oracle/`): each case made a song whose current clip played
+/// the instrument the case saves, opened the legacy save browser as its opener did, played the case's steps, and
+/// recorded the OLED page, the pads as they are sent, the popups and the browser's digest
+/// (`support/song_browser_answers.h`) after each, its write answered by the document save's seam
+/// (`gui/ui/save/document_save_seam.h`) after its real pre-write check.
+///
 /// The scene's side is the save browser on a shell over the fake surfaces, saving through the host's own preset saver
 /// with the same seam answering: so SAME NAME, the popups and the recorded saves come from the same code legacy's side
-/// ran, and only the write is left out.
-///
-/// Legacy's side is frozen (`tests/golden/ui/preset_browser_oracle/`): each case makes a song whose current clip
-/// plays the instrument the case saves, opens the legacy save browser as its opener does, plays the case's steps, and
-/// records the OLED page, the pads as they are sent, the popups and the browser's digest
-/// (`support/song_browser_answers.h`) after each. The save's write runs through the document save's seam
-/// (`gui/ui/save/document_save_seam.h`), after its real pre-write check, so a case writes no file. The freezer writes
-/// the files only when `PRESET_BROWSER_ORACLE_OUT` names a directory.
-///
-/// UI timers never fire in this harness, so the side drives what they would: the listing's ticks after every step,
-/// and the long-press timer once where a case holds a button.
+/// ran, and only the write is left out. Both must draw and do the same at every step.
 
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
@@ -26,22 +22,10 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/context_menu/delete_file.h"
-#include "gui/context_menu/overwrite_file.h"
-#include "gui/context_menu/save_song_or_instrument.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
+#include "gui/ui/save/document_jobs.h"
 #include "gui/ui/save/document_save_seam.h"
-#include "gui/ui/save/save_instrument_preset_ui.h"
-#include "gui/ui/save/save_kit_row_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
-#include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
@@ -54,7 +38,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "cppspec.hpp"
 
@@ -169,209 +152,25 @@ struct SongScope {
 	SongScope& operator=(const SongScope&) = delete;
 };
 
-// --- legacy's side --------------------------------------------------------------------------------
+// --- what a digest reads ---------------------------------------------------------------------------
 
-struct LedName {
-	IndicatorLED led;
-	std::string_view name;
+/// @brief The LEDs a digest lists, in its order.
+constexpr std::array<std::string_view, 12> kLedNames{
+    "LOAD", "SAVE", "BACK",         "KEYBOARD",  "SYNTH",      "KIT",
+    "MIDI", "CV",   "SESSION_VIEW", "CLIP_VIEW", "SCALE_MODE", "CROSS_SCREEN_EDIT",
 };
-constexpr std::array kLeds{
-    LedName{IndicatorLED::LOAD, "LOAD"},
-    LedName{IndicatorLED::SAVE, "SAVE"},
-    LedName{IndicatorLED::BACK, "BACK"},
-    LedName{IndicatorLED::KEYBOARD, "KEYBOARD"},
-    LedName{IndicatorLED::SYNTH, "SYNTH"},
-    LedName{IndicatorLED::KIT, "KIT"},
-    LedName{IndicatorLED::MIDI, "MIDI"},
-    LedName{IndicatorLED::CV, "CV"},
-    LedName{IndicatorLED::SESSION_VIEW, "SESSION_VIEW"},
-    LedName{IndicatorLED::CLIP_VIEW, "CLIP_VIEW"},
-    LedName{IndicatorLED::SCALE_MODE, "SCALE_MODE"},
-    LedName{IndicatorLED::CROSS_SCREEN_EDIT, "CROSS_SCREEN_EDIT"},
-};
-
-std::string legacy_leds() {
-	std::string out;
-	for (const LedName& l : kLeds) {
-		const bool blinking = indicator_leds::getLedBlinkerIndex(l.led) != 255;
-		const bool on = indicator_leds::ledStates[static_cast<uint8_t>(l.led)];
-		if (!out.empty()) {
-			out += ' ';
-		}
-		out += std::format("{}={}", l.name, blinking ? "blink" : (on ? "on" : "off"));
-	}
-	return out;
-}
 
 /// @return The digest of a frame with the browser closed: only the saves the step made.
 std::string closed_digest() {
 	std::string leds;
-	for (const LedName& l : kLeds) {
+	for (const std::string_view name : kLedNames) {
 		if (!leds.empty()) {
 			leds += ' ';
 		}
-		leds += std::format("{}=off", l.name);
+		leds += std::format("{}=off", name);
 	}
 	return deluge::ui::scenes::spec::browser_digest("none", g_calls, leds, "", "", -1);
 }
-
-/// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
-constexpr int32_t kGreyoutFull = 6500000;
-
-/// @brief The browser state a digest reads that `Browser` keeps to itself.
-struct Peek : Browser {
-	[[nodiscard]] static int32_t selected() { return fileIndexSelected; }
-};
-
-/// @return Which screen is up, as the digest names it.
-std::string_view top_name() {
-	UI* const ui = getCurrentUI();
-	if (ui == &saveInstrumentPresetUI) {
-		return "preset";
-	}
-	if (ui == &saveKitRowUI) {
-		return "kitrow";
-	}
-	if (ui == &deluge::gui::context_menu::overwriteFile) {
-		return "overwrite";
-	}
-	if (ui == &deluge::gui::context_menu::saveSongOrInstrument) {
-		return "options";
-	}
-	if (ui == &deluge::gui::context_menu::deleteFile) {
-		return "delete";
-	}
-	return "none";
-}
-
-deluge::hid::Button legacy_button(ButtonId b) {
-	using namespace deluge::hid::button;
-	switch (b) {
-	case ButtonId::SelectEnc:
-		return SELECT_ENC;
-	case ButtonId::Save:
-		return SAVE;
-	case ButtonId::Shift:
-		return SHIFT;
-	case ButtonId::Keyboard:
-		return KEYBOARD;
-	case ButtonId::Back:
-	default:
-		return BACK;
-	}
-}
-
-/// @brief The legacy save browser, opened over the session view as its opener opens it.
-class LegacySide final : public diff::Side {
-public:
-	LegacySide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
-	~LegacySide() override {
-		seams::set_document_save_calls({});
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-	}
-	LegacySide(const LegacySide&) = delete;
-	LegacySide& operator=(const LegacySide&) = delete;
-
-	void enter() override {
-		g_calls.clear();
-		g_case = &spec_;
-		g_saves = 0;
-		steps_ = 0;
-		seams::set_document_save_calls(kRecording);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&sessionView);
-		for (const LedName& l : kLeds) {
-			indicator_leds::stopLedBlinking(l.led);
-			indicator_leds::setLedState(l.led, false);
-		}
-		if (spec_.saves == Saves::KitRow) {
-			saveKitRowUI.setup(song_.drum, song_.drum_params);
-			(void)openUI(&saveKitRowUI);
-		}
-		else {
-			(void)openUI(&saveInstrumentPresetUI);
-		}
-		settle();
-	}
-
-	void feed(const diff::Step& s, uint32_t /*at_ms*/) override {
-		++steps_;
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			(void)Buttons::buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			(void)getCurrentUI()->padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == EncoderRole::Select) {
-				getCurrentUI()->selectEncoderAction(static_cast<int8_t>(s.detents));
-			}
-			else if (s.encoder == EncoderRole::Horizontal) {
-				(void)getCurrentUI()->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == EncoderRole::Vertical) {
-				(void)getCurrentUI()->verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
-			(void)getCurrentUI()->timerCallback();
-		}
-		settle();
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame f;
-		const std::string_view top = top_name();
-		if (top != "none") {
-			deluge::hid::display::OLED::main.clear();
-			// As the device composes the panel: a UI that shows the one beneath (a context menu) draws over it.
-			if (getCurrentUI()->oledShowsUIUnderneath && getUIUpOneLevel() != nullptr) {
-				getUIUpOneLevel()->renderOLED(deluge::hid::display::OLED::main);
-			}
-			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
-			const auto& canvas = deluge::hid::display::OLED::main;
-			f.oled = page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
-			// The pads as they are sent (`PadLEDs::prepareColour`): the greyout the UIs ask for, at its full amount.
-			const auto [cols, rows] = getUIGreyoutColsAndRows();
-			for (size_t y = 0; y < f.pads.size(); ++y) {
-				for (size_t x = 0; x < f.pads[y].size(); ++x) {
-					RGB c = PadLEDs::image[y][x];
-					const bool greyed = ((rows >> y) & 1U) != 0 || ((cols >> (f.pads[y].size() - 1 - x)) & 1U) != 0;
-					if (greyed) {
-						c = c.greyOut(kGreyoutFull);
-					}
-					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
-				}
-			}
-		}
-		// Closed, the view beneath sets its own LEDs, and what the browser last held is no longer shown.
-		f.model = top == "none"
-		              ? closed_digest()
-		              : deluge::ui::scenes::spec::browser_digest(top, g_calls, legacy_leds(), Browser::currentDir,
-		                                                         QwertyUI::enteredText, Peek::selected());
-		g_calls.clear();
-		f.popups = diff::popups_text(popups_.events());
-		popups_.clear();
-		return f;
-	}
-
-private:
-	/// @brief Run the listing's ticks until the browser is idle.
-	static void settle() {
-		for (int32_t i = 0; i < 20000 && Browser::isListingInProgress(); ++i) {
-			getCurrentUI()->graphicsRoutine();
-		}
-	}
-
-	const CaseSpec& spec_;
-	SongScope& song_;
-	PopupCapture popups_;
-	size_t steps_ = 0;
-};
 
 // --- the scene's side -----------------------------------------------------------------------------
 
@@ -385,9 +184,9 @@ std::string scene_leds(bool menu_up) {
 	static constexpr std::array kIds{ButtonId::Load,    ButtonId::Save, ButtonId::Back,  ButtonId::Keyboard,
 	                                 ButtonId::Synth,   ButtonId::Kit,  ButtonId::Midi,  ButtonId::Cv,
 	                                 ButtonId::Session, ButtonId::Clip, ButtonId::Scale, ButtonId::CrossScreen};
-	static_assert(kIds.size() == kLeds.size(), "one button per digest LED");
+	static_assert(kIds.size() == kLedNames.size(), "one button per digest LED");
 	std::string out;
-	for (size_t i = 0; i < kLeds.size(); i++) {
+	for (size_t i = 0; i < kLedNames.size(); i++) {
 		std::string_view state = "off";
 		for (const auto& [id, led] : frame.entries()) {
 			if (id != static_cast<deluge::ui::widgets::core::LedId>(kIds[i])) {
@@ -399,7 +198,7 @@ std::string scene_leds(bool menu_up) {
 		if (!out.empty()) {
 			out += ' ';
 		}
-		out += std::format("{}={}", kLeds[i].name, state);
+		out += std::format("{}={}", kLedNames[i], state);
 	}
 	return out;
 }
@@ -727,37 +526,6 @@ const std::vector<CaseSpec>& cases() {
 
 // clang-format off
 describe preset_browser_differential_body("preset and kit-row save browsers against legacy's", $ {
-	it("records legacy's frames for every case: written when PRESET_BROWSER_ORACLE_OUT names a directory, else matching the files", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		const char* const out_dir = std::getenv("PRESET_BROWSER_ORACLE_OUT");
-		for (const CaseSpec& spec : cases()) {
-			SongScope song{spec};
-			std::vector<diff::Frame> frames;
-			{
-				LegacySide legacy{spec, song};
-				frames = diff::record(spec.c, legacy);
-			}
-			const std::string text = diff::frozen_encode(frames);
-			const std::optional<std::vector<diff::Frame>> back = diff::frozen_decode(text);
-			expect(back.has_value()).to_be_true(spec.c.name + " decodes");
-			if (back.has_value()) {
-				expect(diff::frozen_encode(*back)).to_equal(text, spec.c.name + " decodes to what it recorded");
-			}
-			if (out_dir != nullptr && *out_dir != '\0') {
-				std::ofstream file{std::filesystem::path{out_dir} / diff::frozen_file_name(spec.c.name),
-				                   std::ios::binary};
-				file << text;
-			}
-			else {
-				const std::filesystem::path path =
-				    deluge::ui::scenes::spec::preset_browser_oracle_dir() / diff::frozen_file_name(spec.c.name);
-				std::ifstream file{path, std::ios::binary};
-				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
-				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
-			}
-		}
-	});
-
 	it("draws and does what legacy's save browsers did, for every case", _ {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		for (const CaseSpec& spec : cases()) {

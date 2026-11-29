@@ -26,7 +26,7 @@
 #include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
-#include "gui/ui/save/save_instrument_preset_ui.h"
+#include "gui/ui/save/save_ui.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"

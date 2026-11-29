@@ -112,7 +112,9 @@ public:
 	/// `SaveSongUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
-	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b11, 0}; }
+	/// No greyout of its own (`SaveUI` leaves `getGreyoutColsAndRows` to the UI beneath): over the sound menu the
+	/// menu's stands, over a view the view's.
+	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {}; }
 
 	// --- the menus over it ---------------------------------------------------------------------
 

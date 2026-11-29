@@ -28,6 +28,7 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
@@ -317,6 +318,41 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		expect(static_cast<int>(del.options.empty() ? String{} : del.options[0])).to_equal(static_cast<int>(String::STRING_FOR_OK));
 		expect(del.leds.size()).to_equal(size_t{2});
 		expect(context_menu::descriptor(DescriptorId::SampleBrowserKit).leds.empty()).to_be_true();
+	});
+
+	it("accepts the saving menus on SAVE as on Select, as ContextMenuForSaving::getAcceptButton does", _ {
+		for (const DescriptorId id : {DescriptorId::DeleteFile, DescriptorId::OverwriteFile, DescriptorId::SaveOptions}) {
+			expect(static_cast<int>(context_menu::descriptor(id).accept_button))
+			    .to_equal(static_cast<int>(deluge::ui::shell::ButtonId::Save));
+		}
+		expect(static_cast<int>(context_menu::descriptor(DescriptorId::ClearSong).accept_button))
+		    .to_equal(static_cast<int>(deluge::ui::shell::ButtonId::None));
+	});
+
+	it("takes SAVE's release on a saving menu as its own, and accepts on the press", _ {
+		reset_globals();
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open(context_of(f), DescriptorId::OverwriteFile);
+		r.tick(0);
+		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), false, false, 0,
+		                                       lowering.profile(), &lowering};
+		const auto save = [&](bool on) {
+			return context_menu_scene().handle(
+			    UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = deluge::ui::shell::ButtonId::Save}, ctx);
+		};
+		const auto released = save(false);
+		expect(released.handled).to_be_true();
+		expect(released.actions.size()).to_equal(size_t{0});
+		// With no save browser up, OVERWRITE's save is refused, and the menu closes.
+		const auto pressed = save(true);
+		expect(pressed.handled).to_be_true();
+		bool closes = false;
+		for (const auto& a : pressed.actions) {
+			closes = closes || a.kind == deluge::ui::shell::Action::Kind::Remove;
+		}
+		expect(closes).to_be_true();
 	});
 
 	it("gives the sample browser's two folder menus main's headings and options", _ {

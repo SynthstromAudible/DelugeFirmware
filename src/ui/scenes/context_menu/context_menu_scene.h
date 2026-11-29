@@ -206,6 +206,10 @@ struct Descriptor {
 	///        SAVE blink and LOAD off, for one.
 	std::span<const LedSetting> leds{};
 
+	/// @brief A button besides Select that accepts the option on its press, its release swallowed
+	///        (`ContextMenu::getAcceptButton`): SAVE for `ContextMenuForSaving`'s menus. `ButtonId::None` for none.
+	deluge::ui::shell::ButtonId accept_button = deluge::ui::shell::ButtonId::None;
+
 	/// @brief What BACK does before the menu closes, or null for nothing.
 	BackFn on_back = nullptr;
 

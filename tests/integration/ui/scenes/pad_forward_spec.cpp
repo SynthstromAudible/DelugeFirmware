@@ -42,7 +42,6 @@
 #include "definitions_cxx.hpp" // kDisplayWidth
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/save/save_instrument_preset_ui.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
@@ -70,6 +69,7 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/scene.h" // SceneKind
 
@@ -85,6 +85,9 @@
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+
+#include <optional>
+#include <utility>
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
@@ -712,7 +715,18 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		display->cancelPopup();
 
 		(void)shellHostUI.buttonAction(deluge::hid::button::SAVE, true);
-		expect(getCurrentUI()).to_equal(&saveInstrumentPresetUI);
+		// The save browser over the menu, on the synth preset's row.
+		auto& stack = shellHostUI.shell().stack();
+		expect(stack.input_top().kind()).to_equal(deluge::ui::scenes::save::kSaveSceneKind);
+		std::optional<deluge::ui::shell::SceneId> save_id;
+		for (size_t i = 0; i < stack.depth(); ++i) {
+			if (stack.scenes()[i] == &stack.input_top()) {
+				save_id = stack.id_at(i);
+			}
+		}
+		expect(save_id.has_value()).to_be_true();
+		expect(save_id.value_or(deluge::ui::shell::SceneId{}).arg)
+		    .to_equal(std::to_underlying(deluge::ui::scenes::save::SaveTarget::Synth));
 	});
 
 	it("swaps the clip view and the keyboard screen under the menu on KEYBOARD, and lights KEYBOARD", _ {
