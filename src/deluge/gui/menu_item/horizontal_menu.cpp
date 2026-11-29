@@ -593,6 +593,7 @@ void HorizontalMenu::endSession() {
 	}
 
 	for (const auto it : items) {
+		it->parentMenuClosed();
 		it->parent = nullptr;
 	}
 }
@@ -642,7 +643,9 @@ double HorizontalMenu::calcNextKnobSpeed(int8_t offset) {
 
 void HorizontalMenu::handleItemAction(MenuItem* menuItem) {
 	if (!menuItem->isSubmenu() && !menuItem->allowToBeginSessionFromHorizontalMenu()) {
-		menuItem->selectButtonPress();
+		if (menuItem->columnButtonActsAsSelect()) {
+			menuItem->selectButtonPress();
+		}
 		return displayNotification(menuItem);
 	}
 

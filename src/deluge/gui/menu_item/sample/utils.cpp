@@ -3,6 +3,7 @@
 #include "processing/sound/sound.h"
 #include "processing/source.h"
 
+#include "processing/sound/synth_mode_traits.h"
 #include <model/clip/audio_clip.h>
 #include <model/song/song.h>
 
@@ -10,7 +11,7 @@ bool isSampleModeSample(ModControllableAudio* modControllable, int32_t whichThin
 	const auto sound = static_cast<Sound*>(modControllable);
 	Source& source = sound->sources[whichThing];
 
-	return sound->getSynthMode() == ::SynthMode::SUBTRACTIVE && source.oscType == OscType::SAMPLE
+	return synth_mode::allowsSampleOscillators(sound->synthMode) && source.oscType == OscType::SAMPLE
 	       && source.hasAtLeastOneAudioFileLoaded();
 }
 

@@ -42,6 +42,7 @@
 #include "processing/live/live_pitch_shifter.h"
 #include "processing/render_wave.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
@@ -233,7 +234,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 			guides[s].noteOffReceived = false;
 			guides[s].sequenceSyncLengthTicks = 0; // That's the default - may get overwritten below
 
-			if (sound.getSynthMode() != SynthMode::FM
+			if (synth_mode::mayHaveResourceOscillators(sound.synthMode)
 			    && (sound.sources[s].oscType == OscType::SAMPLE || sound.sources[s].oscType == OscType::WAVETABLE)) {
 
 				// Set up MultiRange
@@ -267,7 +268,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 		}
 		else {
 gotInactive:
-			if (sound.getSynthMode() == SynthMode::RINGMOD) {
+			if (synth_mode::requiresBothSources(sound.synthMode)) {
 				return false;
 			}
 			sourceEverActive = false;
@@ -293,7 +294,7 @@ activenessDetermined:
 
 		// FM overrides osc type to always be sines
 		OscType oscType;
-		if (sound.getSynthMode() == SynthMode::FM) {
+		if (!synth_mode::oscTypeApplies(sound.synthMode)) {
 			oscType = OscType::SINE;
 		}
 		else {
@@ -325,7 +326,7 @@ activenessDetermined:
 		}
 	}
 
-	if (sound.getSynthMode() == SynthMode::FM) {
+	if (synth_mode::hasModulators(sound.synthMode)) {
 		uint32_t initialPhase = getOscInitialPhaseForZero(OscType::SINE);
 		for (int32_t u = 0; u < sound.numUnison; u++) {
 			for (int32_t m = 0; m < kNumModulators; m++) {
@@ -419,7 +420,7 @@ void Voice::randomizeOscPhases(const Sound& sound) {
 			}
 			// TODO: we should do sample play pos, too
 		}
-		if (sound.getSynthMode() == SynthMode::FM) {
+		if (synth_mode::hasModulators(sound.synthMode)) {
 			for (int32_t m = 0; m < kNumModulators; m++) {
 				unisonParts[u].modulatorPhase[m] = getNoise();
 			}
@@ -461,7 +462,7 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 		uint32_t phaseIncrement;
 
 		// Sample-osc
-		if (sound.getSynthMode() != SynthMode::FM
+		if (synth_mode::mayHaveResourceOscillators(sound.synthMode)
 		    && (source->oscType == OscType::SAMPLE || source->oscType == OscType::INPUT_L
 		        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO)) {
 
@@ -541,7 +542,7 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 	}
 
 	// FM modulators
-	if (sound.getSynthMode() == SynthMode::FM) {
+	if (synth_mode::hasModulators(sound.synthMode)) {
 		for (int32_t m = 0; m < kNumModulators; m++) {
 
 			if (!noteLocks.modulatorActive(sound, m, paramManager)) {
@@ -624,7 +625,7 @@ void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage
 		previouslyIgnoredNoteOff = true;
 	}
 
-	if (sound.synthMode != SynthMode::FM) {
+	if (synth_mode::mayHaveResourceOscillators(sound.synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			if (sound.sources[s].oscType == OscType::SAMPLE && guides[s].loopEndPlaybackAtByte) {
 				for (int32_t u = 0; u < sound.numUnison; u++) {
@@ -887,8 +888,8 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 
 	// If not already releasing and some release is set, and no noise-source...
 	//@todo - cache this, it never changes
-	if (sound.getSynthMode() != SynthMode::FM && envelopes[0].state < EnvelopeStage::RELEASE && hasReleaseStage()
-	    && !noteLocks.noiseEverActive(paramManager)) {
+	if (synth_mode::mayHaveResourceOscillators(sound.synthMode) && envelopes[0].state < EnvelopeStage::RELEASE
+	    && hasReleaseStage() && !noteLocks.noiseEverActive(paramManager)) {
 
 		uint32_t whichSourcesNeedAttention = 0;
 
@@ -1037,7 +1038,7 @@ skipAutoRelease: {}
 	int32_t overallOscillatorAmplitudeIncrement;
 
 	// If not ringmod, then sources need their volume calculated
-	if (synthMode != SynthMode::RINGMOD) [[likely]] {
+	if (synth_mode::sourceVolumeApplies(synthMode)) [[likely]] {
 
 		// params::LOCAL_OSC_x_VOLUME can normally only be up to a quarter of full range, but patching can make it up to
 		// full-range overallOscAmplitude (same range as) params::LOCAL_VOLUME, is the same.
@@ -1048,7 +1049,7 @@ skipAutoRelease: {}
 
 		// If FM, we work the overall amplitude into each oscillator's, to avoid having to do an extra multiplication
 		// for every audio sample at the end
-		if (synthMode == SynthMode::FM) {
+		if (!synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 
 			// Apply compensation for unison
 			overallOscAmplitude =
@@ -1094,7 +1095,7 @@ skipAutoRelease: {}
 		filterGainLastTime = filterGain;
 
 		// If FM, cache whether modulators are active
-		if (synthMode == SynthMode::FM) {
+		if (synth_mode::hasModulators(synthMode)) {
 			for (int32_t m = 0; m < kNumModulators; m++) {
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
@@ -1111,13 +1112,15 @@ skipAutoRelease: {}
 
 	int32_t sourceWaveIndexIncrements[kNumSources];
 
-	if (synthMode != SynthMode::FM) {
+	if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 		if (!doneFirstRender && paramFinalValues[params::LOCAL_ENV_0_ATTACK] > 245632) {
 			overallOscAmplitudeLastTime = overallOscAmplitude;
 		}
 		overallOscillatorAmplitudeIncrement =
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
+	}
 
+	if (synth_mode::oscTypeApplies(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1158,7 +1161,7 @@ skipAutoRelease: {}
 
 	// If any noise, do that. By cutting a corner here, we do it just once for all "unison", rather than for each
 	// unison. Increasing number of unison cuts the volume of the oscillators
-	if (paramFinalValues[params::LOCAL_NOISE_VOLUME] != 0 && synthMode != SynthMode::FM) [[unlikely]] {
+	if (paramFinalValues[params::LOCAL_NOISE_VOLUME] != 0 && synth_mode::hasNoise(synthMode)) [[unlikely]] {
 
 		// This was >>2, but because I had a bug in V2.0.x which made noise too loud if filter on,
 		// I'm now making this louder to compensate and remain consistent by going just >>1.
@@ -1198,8 +1201,9 @@ skipAutoRelease: {}
 
 	uint32_t sourcesToRenderInStereo = 0;
 
+	switch (synthMode) {
 	// Normal mode: subtractive / samples. We do each source first, for all unison
-	if (synthMode == SynthMode::SUBTRACTIVE) {
+	case SynthMode::SUBTRACTIVE: {
 		bool unisonPartBecameInactive = false;
 
 		uint32_t oscSyncPhaseIncrement[kMaxNumVoicesUnison];
@@ -1294,10 +1298,12 @@ skipAutoRelease: {}
 				}
 			}
 		}
+		break;
 	}
 
 	// Otherwise (FM and ringmod) we go through each unison first, and for each one we render both sources together
-	else {
+	case SynthMode::FM:
+	case SynthMode::RINGMOD: {
 		if (stereoUnison) {
 			// oscBuffer is always a stereo temp buffer
 			didStereoTempBuffer = true;
@@ -1533,7 +1539,7 @@ carriersDone: {}
 			}
 		}
 
-skipUnisonPart: {}
+skipUnisonPart: { } break; }
 	}
 
 	if (didStereoTempBuffer) {
@@ -1557,7 +1563,7 @@ skipUnisonPart: {}
 				int32_t outputSampleR = *(oscBufferPos++);
 
 				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
-				if (synthMode != SynthMode::FM) {
+				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
 				}
@@ -1587,7 +1593,7 @@ skipUnisonPart: {}
 				int32_t outputSampleR = *(oscBufferPos++);
 
 				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
-				if (synthMode != SynthMode::FM) {
+				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
 				}
@@ -1638,7 +1644,7 @@ skipUnisonPart: {}
 			do {
 				int32_t output = *oscBufferPos;
 
-				if (synthMode != SynthMode::FM) {
+				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
 					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
 				}
@@ -1669,7 +1675,7 @@ skipUnisonPart: {}
 			do {
 				int32_t output = *oscBufferPos;
 
-				if (synthMode != SynthMode::FM) {
+				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
 					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
 				}

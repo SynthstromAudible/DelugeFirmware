@@ -1552,6 +1552,8 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 		}
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
 		const MenuItem* item = nullptr;
+		// A sound shortcut's second layer, to open instead if its first layer doesn't apply to this sound
+		MenuItem* secondLayerFallback = nullptr;
 
 		D_PRINTLN("getting potential actions, kit? %b", editingKitAffectEntire());
 		// session views (arranger, song, performance)
@@ -1667,6 +1669,9 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 						item = secondLayerItem;
 					}
 				}
+				else {
+					secondLayerFallback = paramShortcutsForSoundsSecondLayer[x][y];
+				}
 			}
 		}
 
@@ -1726,6 +1731,12 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			if (!setupSuccess && item == &modulator0Volume && shortcutSound
 			    && shortcutSound->sources[thingIndex].oscType == OscType::DX7) {
 				item = &dxParam;
+				setupSuccess = setup(currentClip, item, thingIndex);
+			}
+
+			// The first layer doesn't apply to this sound (like Synth Mode for samples), so open the second layer
+			if (!setupSuccess && secondLayerFallback != nullptr) {
+				item = secondLayerFallback;
 				setupSuccess = setup(currentClip, item, thingIndex);
 			}
 

@@ -1,0 +1,34 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include <cstdint>
+
+namespace deluge {
+
+/// A one-step setup of a sound for a style of playing (see Sound::applyTemplate). Applying one doesn't depend on how
+/// the sound was set up before, and nothing records which was applied.
+enum class SoundTemplate : uint8_t {
+	ADSR,   ///< Envelopes 1 and 2 ADSR
+	DRUM,   ///< Envelopes 1 and 2 AHD: one-shot hits
+	MPE,    ///< Envelope 1 follows pressure, envelope 2 follows Y
+	SAMPLE, ///< What a new kit row gets: sample oscillators, AR envelopes, no filters
+	DX7,    ///< What a new DX7 synth gets: the DX7 engine on oscillator 1
+};
+
+} // namespace deluge

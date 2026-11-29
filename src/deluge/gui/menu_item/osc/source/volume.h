@@ -18,6 +18,7 @@
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc::source {
 
@@ -31,7 +32,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return (sound->getSynthMode() != SynthMode::RINGMOD);
+		return synth_mode::sourceVolumeApplies(sound->synthMode);
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }

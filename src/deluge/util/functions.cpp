@@ -824,15 +824,16 @@ LFOType stringToLFOType(char const* string) {
 
 char const* synthModeToString(SynthMode synthMode) {
 	switch (synthMode) {
+	case SynthMode::SUBTRACTIVE:
+		return "subtractive";
+
 	case SynthMode::FM:
 		return "fm";
 
 	case SynthMode::RINGMOD:
 		return "ringmod";
-
-	default:
-		return "subtractive";
 	}
+	__builtin_unreachable();
 }
 
 SynthMode stringToSynthMode(char const* string) {

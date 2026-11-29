@@ -23,6 +23,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::modulator {
 class Destination final : public Selection {
@@ -43,7 +44,7 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
-					if (soundDrum->synthMode == SynthMode::FM) {
+					if (synth_mode::hasModulators(soundDrum->synthMode)) {
 						soundDrum->modulator1ToModulator0 = current_value;
 					}
 				}
@@ -65,7 +66,7 @@ public:
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return sound->synthMode == SynthMode::FM;
+		return synth_mode::hasModulators(sound->synthMode);
 	}
 };
 
