@@ -24,6 +24,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "storage/multi_range/multi_range.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/doc_clip_printer.h"
 #include "support/song_fixture.h"
@@ -34,6 +35,7 @@
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
+#include <optional>
 #include <string>
 
 using namespace deluge::ui::scenes;
@@ -60,9 +62,160 @@ int32_t picker_cursor(const MenuContext& ctx) {
 	return state.walk.range_choice;
 }
 
+/// @brief One frame of the range picker over @p ctx with a select turn of @p turn (SHIFT held when @p shift), then
+///        the item's `commit_pending`, as `after_render` runs it. Returns the frame's panel.
+std::string range_frame(const MenuContext& ctx, menu::MenuState& st, int8_t turn, bool shift = false,
+                        bool commit = true) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = turn;
+	rig.input.shift = shift;
+	st.tick = {};
+	(void)nodes::kMultiRangeItem.draw(rig.frame, ctx, st);
+	if (commit) {
+		(void)nodes::kMultiRangeItem.commit_pending(ctx, st);
+	}
+	return rig.pbm();
+}
+
+/// @brief A range picker's state on @p cursor, at depth 0.
+menu::MenuState picker_on(int16_t cursor) {
+	menu::MenuState st{};
+	st.path[0] = &nodes::multi_range;
+	st.depth = 0;
+	st.list[0].cursor = cursor;
+	return st;
+}
+
 } // namespace
 
 // clang-format off
+describe menu_range_writes("the range picker's writes", ${
+	it("an edge turn moves the edge's note", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(0);
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Right;
+		(void)range_frame(ctx, st, 1);
+		expect(static_cast<int32_t>(sound.sourceResources[0].ranges.getElement(0)->topNote)).to_equal(41);
+	});
+
+	it("a SHIFT turn inserts a range after the cursor's, and the cursor follows it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(0);
+		(void)range_frame(ctx, st, 1, /*shift=*/true);
+		expect(sound.sourceResources[0].ranges.size()).to_equal(size_t{4});
+		expect(static_cast<int32_t>(st.list[0].cursor)).to_equal(1);
+	});
+
+	it("a cursor move makes the range the source's default", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		sound.sourceResources[0].defaultRangeI = 0;
+		menu::MenuState st = picker_on(0);
+		(void)range_frame(ctx, st, 1);
+		expect(sound.sourceResources[0].defaultRangeI).to_equal(1);
+		expect(static_cast<int32_t>(st.walk.range_choice)).to_equal(1);
+	});
+
+	it("an edge turn leaves the ranges unwritten until after the render, and shows the new edge", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(0);
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Right;
+		const std::string turned = range_frame(ctx, st, 1, false, /*commit=*/false);
+		expect(static_cast<int32_t>(sound.sourceResources[0].ranges.getElement(0)->topNote)).to_equal(40);
+		expect(st.walk.pending_range_edit.has_value()).to_be_true();
+		expect(nodes::kMultiRangeItem.commit_pending(ctx, st)).to_be_true();
+		expect(static_cast<int32_t>(sound.sourceResources[0].ranges.getElement(0)->topNote)).to_equal(41);
+		expect(st.walk.pending_range_edit.has_value()).to_be_false();
+		menu::MenuState again = st;
+		expect(turned).to_equal(range_frame(ctx, again, 0));
+	});
+
+	it("a SHIFT insert is written after the render, and the frame already shows the new range", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(0);
+		const std::string turned = range_frame(ctx, st, 1, /*shift=*/true, /*commit=*/false);
+		expect(sound.sourceResources[0].ranges.size()).to_equal(size_t{3});
+		expect(static_cast<int32_t>(st.list[0].cursor)).to_equal(1);
+		expect(nodes::kMultiRangeItem.commit_pending(ctx, st)).to_be_true();
+		expect(sound.sourceResources[0].ranges.size()).to_equal(size_t{4});
+		menu::MenuState again = st;
+		expect(turned).to_equal(range_frame(ctx, again, 0));
+	});
+
+	it("a cursor move's default range is written after the render", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		sound.sourceResources[0].defaultRangeI = 0;
+		menu::MenuState st = picker_on(0);
+		(void)range_frame(ctx, st, 1, false, /*commit=*/false);
+		expect(sound.sourceResources[0].defaultRangeI).to_equal(0);
+		expect(st.walk.pending_default_range).to_equal(std::optional<int16_t>{1});
+		(void)nodes::kMultiRangeItem.commit_pending(ctx, st);
+		expect(sound.sourceResources[0].defaultRangeI).to_equal(1);
+		expect(st.walk.pending_default_range.has_value()).to_be_false();
+	});
+
+	it("two edge turns on consecutive ticks each move the edge once", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		menu::MenuState st = picker_on(0);
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Right;
+		(void)range_frame(ctx, st, 1);
+		(void)range_frame(ctx, st, 1);
+		expect(static_cast<int32_t>(sound.sourceResources[0].ranges.getElement(0)->topNote)).to_equal(42);
+	});
+
+	it("a failed insert puts the cursor and the window back", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		deluge::ui::scenes::bind::test::RecordingSoundWrites refusing;
+		refusing.accept = false;
+		ctx.ports.sound_writes = &refusing;
+		menu::MenuState st = picker_on(1);
+		st.list[0].scroll = 0;
+		(void)range_frame(ctx, st, -1, /*shift=*/true); // before range 1: the window would move with it
+		expect(static_cast<int32_t>(st.list[0].cursor)).to_equal(1);
+		expect(static_cast<int32_t>(st.list[0].scroll)).to_equal(0);
+		expect(st.walk.pending_range_edit.has_value()).to_be_false();
+	});
+
+	it("an edge turn with a popup up writes nothing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		give_three_ranges(sound, 0);
+		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
+		deluge::ui::scenes::bind::test::FakeUiFacts popup;
+		popup.popup = true;
+		ctx.ports.ui = &popup;
+		menu::MenuState st = picker_on(0);
+		st.edit_edge = deluge::ui::widgets::oled::RangeEdge::Right;
+		(void)range_frame(ctx, st, 1);
+		expect(static_cast<int32_t>(sound.sourceResources[0].ranges.getElement(0)->topNote)).to_equal(40);
+		expect(st.walk.pending_range_edit.has_value()).to_be_false();
+	});
+});
+
 describe menu_records("a menu's questions, answered from the record", ${
 	it("opens the range picker on the range the source remembers, and on the middle one for a source with none", _ {
 		// `MultiRange::beginSession` (`origin/main:src/deluge/gui/menu_item/multi_range.cpp`) reads
@@ -247,4 +400,4 @@ describe menu_records("a menu's questions, answered from the record", ${
 	});
 });
 
-CPPSPEC_SPEC(menu_records)
+DELUGE_SPEC(menu_records_spec, menu_range_writes, menu_records)

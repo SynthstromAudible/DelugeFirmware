@@ -58,6 +58,7 @@
 #include "ui/scenes/menu/nodes/sound_osc.h" // the ten `range_specific` nodes this page chains to
 
 #include "instruments/classic/sound_state.h"
+#include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h" // RangeEdge
 
 #include "ui/shell/profile.h" // ui::shell::TextScratch
@@ -70,14 +71,36 @@
 
 namespace deluge::ui::scenes::menu::nodes {
 
+/// @brief The most ranges the picker lists, and the longest row label it draws.
+inline constexpr size_t kMaxRangeRows = 64;
+inline constexpr size_t kRangeRowChars = 24;
+
+/// @brief The picker's page (`views::oled::MenuList`): the title's fallback digits and one labelled row per range,
+///        kept by `MultiRangeItem::draw` for as long as the view call.
+struct RangeRows {
+	deluge::ui::shell::TextScratch title{};
+	char labels[kMaxRangeRows][kRangeRowChars]{};
+	deluge::ui::shell::TextScratch digits[kMaxRangeRows]{};
+	deluge::ui::widgets::oled::ListRow rows[kMaxRangeRows]{};
+};
+
 /// @brief The note-range picker. One row per `MultiRange` on the addressed `Source`, labelled with
 ///        the note span it covers (`MultiRange::getText`, `origin/main:src/deluge/gui/menu_item/multi_range.cpp`).
 class MultiRangeItem final : public CustomItem {
 public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
+	/// @brief The page: its node's title and one row per range over the source's ranges with this tick's staged edit
+	///        applied (`MultiRange::drawPixelsForOled`), the edited edge's half of the cursor's row inverted.
+	/// @param panel_width The frame's width, where the right edge's inversion ends.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, RangeRows& rows,
+	                                          int16_t panel_width) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
+	/// @brief Write the edit and the default range the render staged (`pending_range_edit`, `pending_default_range`),
+	///        in that order: an edge step as the whole ranges, an insert through `insert_range` ("RANGE INSERTED" on
+	///        success; the cursor and window put back on a refusal).
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	/// @brief The list's turn and select, the horizontal encoder (`MultiRange::horizontalEncoderAction`, every turn),
 	///        and BACK while an edge is edited (`SoundEditor::buttonAction` cancels the edge before going up).
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
@@ -114,6 +137,15 @@ inline const MultiRangeItem kMultiRangeItem{};
 /// @return A view over @p buf.
 std::string_view range_row_label(const MenuContext& ctx, int32_t index, char* buf, size_t cap,
                                  deluge::ui::shell::TextScratch& scratch);
+
+/// @brief The same label over @p tops, the ranges' top notes in order, with @p sharps the device's preference.
+std::string_view range_row_label(std::span<const int16_t> tops, bool sharps, int32_t index, char* buf, size_t cap,
+                                 deluge::ui::shell::TextScratch& scratch);
+
+/// @brief The source's ranges' top notes as the picker shows them this tick: the record's, with @p state's staged
+///        edit applied. Every reader of the picker's ranges in the render reads these.
+/// @return How many it wrote into @p out.
+size_t shown_top_notes(const MenuContext& ctx, const MenuState& state, std::span<int16_t> out);
 
 /// @brief `MultiRange::mayEditRangeEdge` (`origin/main:src/deluge/gui/menu_item/multi_range.cpp`): the left edge of any
 ///        range but the first, the right edge of any but the last.

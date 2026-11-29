@@ -221,9 +221,9 @@ it reads no pads, no shift and no held Select (`FrameInput::covered`).
 
 A hook with no `Result` of its own — a `CustomItem`'s `on_focus`, `handle` or `draw`, a widget's
 response — asks for something by writing a field on `MenuState`, and `MenuScene::after_render`
-performs it and clears the slot. The nine mailboxes are `range_choice`, `source_choice`,
-`midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_dx_patch` and
-`pending_dx_program` (the last three drained first, by the on-screen item's `CustomItem::commit_pending`, ahead of the
+performs it and clears the slot. The eleven mailboxes are `range_choice`, `source_choice`,
+`midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_dx_patch`,
+`pending_dx_program`, `pending_range_edit` and `pending_default_range` (the last five drained first, by the on-screen item's `CustomItem::commit_pending`, ahead of the
 arms that exit or retarget early), `pending_action` and `pending_scene`;
 `range_picker_pending` is a two-tick handshake, not a mailbox; `pending_after_range` is the picker's memory of
 its item, kept until the next substitution or re-root, as `main`'s `menuItemHeadingTo` is.
