@@ -127,7 +127,17 @@ built from the records on the interaction tier (`build_topology_snapshot`) and p
 current song (`publish_topology`): an atomic swap, with the old snapshot handed to the engine's retire list so it
 outlives every block that read it. A publish that fails is tried again at the next publish point. Every
 `AudioEngine::retire` of a song, output, clip or drum withdraws the published snapshot first, so no snapshot outlives
-an object it names. The next publish point then publishes again. The render does not walk the snapshot yet.
+an object it names. The next publish point then publishes again.
+
+The render walks the snapshot where it only reads the output list: `Song::renderAudio`'s output loop (which offline
+stem export renders through too), `updateReverbParams`, `killAllVoices`' audio sweep and the session tick's arp pass,
+all through `model::for_each_output` (`src/deluge/model/topology/render_walk.h`). A walk takes the snapshot only when
+`model::render_topology` returns it: it is that song's, it reflects every noted change, and it holds every output and
+drum on the lists (an object with no id has no record). Otherwise it walks the lists, so an object the render itself
+creates, or a song swap the render makes, is walked from the lists until the next publish. The launch and tick walks
+over clips and instances stay on the lists, since their loops change those lists as they go; they move with the
+clips. The kit render stays on its own lists too: it looks rows up in each clip's note-row order, which the snapshot
+does not hold.
 
 In host builds, a shadow check holds it to the render's own lists at every block start
 (`model::check_topology_shadow`). The check compares pointers and never follows one from the snapshot. It counts a
@@ -137,6 +147,10 @@ block was compared, or on a long run of stale blocks. The golden harness fails a
 
 `edit_undo_redo` checks, after every apply, undo and redo, that the published snapshot equals one rebuilt from the
 runtime.
+
+`render_song` and `render_preset` also report how the output walks went (`RS-TOPOLOGY-WALK snapshot= lists=
+changed_mid_walk=`) and fail when no walk took the snapshot, or when a change to the lists was noted during a snapshot
+walk (the walk would have missed it); the golden harness fails any scenario on the latter.
 
 ### Undo
 
