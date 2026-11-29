@@ -25,7 +25,7 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/save/save_kit_row_ui.h"
+#include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/song_menus.h"
@@ -563,11 +563,11 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 	else if (b == SAVE && currentUIMode == UI_MODE_AUDITIONING) {
 		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(lastAuditionedYDisplay, currentSong, nullptr);
 		if (noteRow->drum->type == DrumType::SOUND) {
-			saveKitRowUI.setup((SoundDrum*)noteRow->drum, &noteRow->paramManager);
+			auto* const drum = static_cast<SoundDrum*>(noteRow->drum);
 			AudioEngine::stopAnyPreviewing();
 			cancelAllAuditioning();
 			display->cancelPopup();
-			openUI(&saveKitRowUI);
+			(void)deluge::gui::ui::openKitRowSaveBrowser(*drum, noteRow->paramManager);
 		}
 	}
 	// Save / delete button if NoteRow held down
@@ -2132,8 +2132,7 @@ ActionResult InstrumentClipView::commandSaveKitRow(InstrumentClip* clip, Output*
 			auto* drum = static_cast<SoundDrum*>(noteRow->drum);
 			currentUIMode = UI_MODE_NONE;
 			indicator_leds::setLedState(IndicatorLED::SAVE, false);
-			saveKitRowUI.setup(static_cast<SoundDrum*>(drum), &noteRow->paramManager);
-			openUI(&saveKitRowUI);
+			(void)deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(drum), noteRow->paramManager);
 		}
 	}
 

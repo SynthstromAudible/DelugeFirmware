@@ -50,6 +50,7 @@
 
 #include "gui/ui/load/cancel_result.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
@@ -268,7 +269,7 @@ void runTick() {
 		// then reads it back, then finishes, and a load begun before that finish would run beside the
 		// save still in flight. The bound stays: a save that never lands must end the run with a report,
 		// not a timeout.
-		const bool saveIdle = !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
+		const bool saveIdle = !songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight();
 		switch (g_wait.poll(saveIdle && fileExists(kSavePath))) {
 		case WaitState::Pending:
 			break;

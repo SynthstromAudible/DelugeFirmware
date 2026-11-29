@@ -52,6 +52,7 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
@@ -186,7 +187,7 @@ bool saveMachineryIdle() {
 	// Three machines: the sample collection, the staged document write the song save
 	// runs on a machine of its own, and the staged-save machine the base class runs. Miss any one of
 	// them and this reads the card while the save is still going.
-	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight();
 }
 
 uint32_t crc32(const void* data, size_t len) {

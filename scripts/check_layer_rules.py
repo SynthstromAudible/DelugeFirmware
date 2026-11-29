@@ -70,10 +70,8 @@ ROOT_UI_GLOBALS = (
     # the browsers and savers the file scenes replace (`gui/ui/browser/`, `gui/ui/save/`,
     # `gui/ui/load/`) -- the group a scene is most likely to reach for.
     "loadInstrumentPresetUI",
-    "saveInstrumentPresetUI",
     "loadPatternUI",
     "savePatternUI",
-    "saveKitRowUI",
     "loadMidiDeviceDefinitionUI",
     "saveMidiDeviceDefinitionUI",
 )

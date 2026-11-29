@@ -173,6 +173,15 @@ std::optional<std::string> next_default_name(std::string_view current, std::stri
 	return prefix + decimal(std::max(highest, 1) + 1, 1);
 }
 
+bool caseless_equal(std::string_view a, std::string_view b) noexcept {
+	return a.size() == b.size() && std::ranges::equal(a, b, [](char x, char y) { return upper(x) == upper(y); });
+}
+
+std::string_view stem_of(std::string_view name) noexcept {
+	const size_t dot = name.rfind('.');
+	return dot == std::string_view::npos ? name : name.substr(0, dot);
+}
+
 std::string next_slot_name(std::string_view last, std::string_view thing) {
 	if (last.empty()) {
 		return std::string{thing} + "1";

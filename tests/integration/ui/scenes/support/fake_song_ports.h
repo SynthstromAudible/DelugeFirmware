@@ -4,6 +4,7 @@
 /// @brief Scripted song-browser ports for the scene specs: each records what it was asked and answers what the
 ///        example sets.
 
+#include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
@@ -88,6 +89,41 @@ private:
 };
 
 /// @brief A preview reader that reads nothing: it records each path, and answers what the example sets.
+/// @brief A preset saver that records each save and answers from `answers`, as `FakeSongSave` does.
+struct FakePresetSave final : bind::PresetSave {
+	std::vector<bind::SaveRequest> requests;
+	std::vector<bind::SaveOutcome> answers;   ///< one per save, in order; the last repeats
+	std::optional<bind::SaveOutcome> pending; ///< the running save's answer, until `land()`
+	std::string name = "BASS";
+	std::string dir = "SYNTHS";
+	std::vector<std::string> folders_made;
+
+	[[nodiscard]] std::expected<void, bind::SaveRefusal> save(const bind::SaveRequest& request) override {
+		if (pending.has_value()) {
+			return std::unexpected(bind::SaveRefusal::InFlight);
+		}
+		requests.push_back(request);
+		pending = answers.empty() ? bind::SaveOutcome{} : answers[std::min(requests.size(), answers.size()) - 1];
+		return {};
+	}
+	/// @brief The running save ends with its answer.
+	void land() { landed_ = std::exchange(pending, std::nullopt); }
+	[[nodiscard]] std::optional<bind::SaveOutcome> take_outcome() override {
+		return std::exchange(landed_, std::nullopt);
+	}
+	[[nodiscard]] bool in_flight() const override { return pending.has_value(); }
+	[[nodiscard]] std::string_view target_name() const override { return name; }
+	[[nodiscard]] std::string_view target_dir() const override { return dir; }
+	[[nodiscard]] std::string_view extension() const override { return ".XML"; }
+	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
+		folders_made.emplace_back(path);
+		return {};
+	}
+
+private:
+	std::optional<bind::SaveOutcome> landed_;
+};
+
 struct FakeSongPreview final : bind::SongPreview {
 	std::vector<std::string> requested;
 	std::optional<std::expected<bind::PreviewPads, int16_t>> answer;

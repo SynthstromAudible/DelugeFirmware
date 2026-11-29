@@ -474,7 +474,7 @@ runtime_s = 300
 name = "document-save-channel"
 template = "scenario"
 kind = "property"
-gates = "a preset saved through the real ENTER gesture is written whole, read back through the channel and stored through the byte channel's write-from"
+gates = "a preset and a kit row saved through the document saver are written whole, stored through the write-from and read back through the channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "document_save_channel"
 result = "DS-RESULT failures=0"

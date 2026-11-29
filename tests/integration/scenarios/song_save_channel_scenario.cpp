@@ -44,6 +44,7 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -319,7 +320,7 @@ void inflateSong() {
 /// base class drives. Reading the card while any is still running asks a question the save has not
 /// answered yet.
 bool saveMachineryIdle() {
-	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight();
 }
 
 /// Start loading the saved document back through the real loader.
@@ -383,7 +384,7 @@ void runTick() {
 		// no input -- BACK and the long-press exit included -- for as long as its save port says the save runs
 		// (the browser's own refusal is its scene spec's). The machine side, here: mid-save the port must still
 		// report the save in flight (back), and must refuse a second save rather than start one over it (exit).
-		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || SaveUI::saveInFlight();
+		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || documentSaver.inFlight();
 		auto& port = deluge::gui::shell_host::song_save();
 		const bool backBlocked = port.in_flight();
 		printf("SS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);

@@ -1,0 +1,16 @@
+# Saving from the sound menu: SELECT opens the boot synth's sound menu, SAVE opens the synth save browser over it, and
+# BACK returns to the menu.
+# card: content/sweep-bare.img
+100   snapshot boot
+3000  button SelectEnc down
+3020  button SelectEnc up
+4000  snapshot menu
+4500  button Save down
+4520  button Save up
+6000  snapshot save-browser
+6500  button Back down
+6520  button Back up
+8000  snapshot back-to-menu
+8500  button Back down
+8520  button Back up
+9500  snapshot closed

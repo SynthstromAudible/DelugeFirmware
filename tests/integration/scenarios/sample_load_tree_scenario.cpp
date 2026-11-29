@@ -43,6 +43,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
@@ -1963,7 +1964,7 @@ void runTick() {
 		g_stage = Stage::SaveWait;
 		break;
 	case Stage::SaveWait:
-		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -2063,7 +2064,7 @@ void runTick() {
 		g_stage = Stage::CrucialSaveWait;
 		break;
 	case Stage::CrucialSaveWait:
-		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:

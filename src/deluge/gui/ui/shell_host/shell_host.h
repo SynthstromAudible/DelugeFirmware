@@ -11,6 +11,10 @@
 #include <string_view>
 #include <vector>
 
+namespace deluge::gui::save {
+struct DocumentJob;
+}
+
 class AudioClip;
 class SampleRecorder;
 class Sample;
@@ -76,6 +80,10 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] deluge::ui::scenes::bind::SongLoad& song_load();
 /// @brief The host's SongSave: the save browser's saves, through `songSaver`.
 [[nodiscard]] deluge::ui::scenes::bind::SongSave& song_save();
+/// @brief The host's PresetSave: the preset and kit-row saves, through `documentSaver`.
+[[nodiscard]] deluge::ui::scenes::bind::PresetSave& preset_save();
+/// @brief Bind the preset saver to what the save browser about to open saves: the instrument, or a kit row's sound.
+void bind_preset_save(const deluge::gui::save::DocumentJob& job);
 /// @brief The host's SongPreview: a song file's preview pads, read through the prefix channel.
 [[nodiscard]] deluge::ui::scenes::bind::SongPreview& song_preview();
 /// @brief How long a song preview's read may go unanswered before it gives up with `Error::SD_CARD`: the channel stall

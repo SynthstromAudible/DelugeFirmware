@@ -125,6 +125,9 @@ public:
 		}
 	}
 
+	/// @brief Record a popup the shell put up from a scene's `Popup` action, read off the shell by a spec that drives
+	///        the scene through one.
+	void shown(std::string text) { add(PopupEvent::Kind::POPUP, std::move(text), PopupEvent::Route::ACTION); }
 	/// @return Every event, in the order it happened.
 	[[nodiscard]] const std::vector<PopupEvent>& events() const { return events_; }
 

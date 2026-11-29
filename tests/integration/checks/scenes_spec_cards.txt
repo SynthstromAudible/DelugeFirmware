@@ -16,3 +16,6 @@ file_browse_spec tests/fixtures/card-song-browsers.card
 song_ports_spec tests/fixtures/card-song-browsers.card
 save_scene_spec tests/fixtures/card-song-browsers.card
 song_load_scene_spec tests/fixtures/card-song-browsers.card
+preset_browser_differential_spec tests/fixtures/card-preset-browsers.card
+document_saver_spec tests/fixtures/card-preset-browsers.card
+preset_save_port_spec tests/fixtures/card-preset-browsers.card

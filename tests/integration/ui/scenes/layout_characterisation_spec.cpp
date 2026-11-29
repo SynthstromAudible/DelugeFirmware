@@ -227,7 +227,8 @@ void expect_layout(auto& self, Sound& sound, Song* song, const std::function<voi
 	}
 }
 
-/// @brief A synth fixture's layout, its preset written as `SaveInstrumentPresetUI::serializeForSave` writes it.
+/// @brief A synth fixture's layout, its preset written as `deluge::gui::save::serialize` writes an
+///        InstrumentPreset job.
 void expect_synth_layout(auto& self, spec::SongFixture& f, const Layout& want) {
 	expect_layout(
 	    self, *static_cast<SoundInstrument*>(f.instrument), f.song, [&] { f.instrument->writeToFile(f.clip, f.song); },
