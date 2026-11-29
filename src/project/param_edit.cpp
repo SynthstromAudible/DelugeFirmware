@@ -1295,6 +1295,10 @@ void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loop
 			int32_t sourceI = resultingIndex0;
 			int32_t stopAtI = resultingIndex1;
 			int32_t destI = 0;
+			// Whether the second pass (the nodes after the wrap, at the front) has been done. It can't be inferred
+			// from stopAtI, an index, against numNodesToStealAfterWrap, a count: the two are equal whenever the
+			// first pass ends at that index.
+			bool doneAfterWrap = false;
 			for (;;) {
 				while (sourceI < stopAtI) {
 					ParamNode& dest = (*outStolen)[destI];
@@ -1306,9 +1310,10 @@ void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loop
 					sourceI++;
 					destI++;
 				}
-				if (stopAtI == numNodesToStealAfterWrap) {
+				if (doneAfterWrap) {
 					break;
 				}
+				doneAfterWrap = true;
 				sourceI = 0;
 				stopAtI = numNodesToStealAfterWrap;
 			}
