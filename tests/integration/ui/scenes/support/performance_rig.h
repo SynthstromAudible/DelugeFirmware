@@ -170,6 +170,10 @@ public:
 		}
 		currentUIMode = UI_MODE_NONE;
 		enter_view_();
+		// The view draws its OLED on events (a press draws the FX display there directly), and its whole screen when
+		// it opens: the entry draws it once, as `opened` does, and each frame reads what the last event left.
+		deluge::hid::display::OLED::clearMainImage();
+		performanceView.renderOLED(deluge::hid::display::OLED::main);
 		seen_ = popups_.events().size();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
@@ -202,12 +206,12 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
 		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, nullptr, true);
-		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, nullptr);
+		// The view draws nothing without an occupancy mask to fill.
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 				const RGB c =

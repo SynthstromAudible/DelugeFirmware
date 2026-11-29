@@ -133,7 +133,16 @@ describe performance_differential("scenes/performance PerformanceScene against P
 		for (const LedgerCase& lc : cases()) {
 			legacy.enter();
 			const diff::Frame first = legacy.frame(diff::kFirstFrameMs);
-			expect(lc.c.name + " opens with a frame").to_equal(lc.c.name + (first.oled.empty() ? " empty" : " opens with a frame"));
+			size_t lit = 0;
+			for (const auto& row : first.pads) {
+				for (const diff::Frame::Rgb& c : row) {
+					lit += (c.r | c.g | c.b) != 0 ? 1 : 0;
+				}
+			}
+			expect(lc.c.name + " lit pads " + std::to_string(lit > 0)).to_equal(lc.c.name + " lit pads 1");
+			const size_t body = first.oled.find('\n', first.oled.find('\n') + 1); // after "P1" and the size line
+			const bool oled_drawn = body != std::string::npos && first.oled.find('1', body) != std::string::npos;
+			expect(lc.c.name + " oled drawn " + std::to_string(oled_drawn)).to_equal(lc.c.name + " oled drawn 1");
 			uint32_t at = diff::kFirstFrameMs;
 			for (const diff::Step& s : lc.c.steps) {
 				legacy.feed(s, ++at);
