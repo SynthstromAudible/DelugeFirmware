@@ -89,6 +89,15 @@ std::string pad_text(const std::optional<dx::Pad>& pad) {
 	return pad ? std::to_string(pad->x) + "," + std::to_string(pad->y) : std::string{"-"};
 }
 
+/// @brief One render of the open page with a select turn of @p detents, as the shell would hand it; `after_render` is
+///        the caller's.
+void render_turn(int8_t detents) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
+}
+
 } // namespace
 
 // clang-format off
@@ -512,6 +521,51 @@ describe dx_pages("the DX7 menu pages", ${
 			expect(static_cast<int32_t>(r.state().blink_plan.param.x)).to_equal(static_cast<int32_t>(want->x));
 			expect(static_cast<int32_t>(r.state().blink_plan.param.y)).to_equal(static_cast<int32_t>(want->y));
 		}
+	});
+
+	it("stages a param turn in its render and writes the patch only in after_render, drawing the new value", _ {
+		select_language();
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.params[134] = 5;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 134});
+		r.open(nodes::dx_param);
+		render_turn(2);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(5);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_true();
+		if (r.state().walk.pending_dx_patch.has_value()) {
+			expect(static_cast<int32_t>(r.state().walk.pending_dx_patch->params[134])).to_equal(7);
+		}
+		(void)menu_scene().after_render();
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(7);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_false();
+	});
+
+	it("stages an engine turn in its render and writes the mode only in after_render", _ {
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.engine_mode = 0;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		r.open(nodes::dx_engine_select);
+		render_turn(1);
+		expect(static_cast<int32_t>(r.sound->dx7Patch.state().value().engine_mode)).to_equal(0);
+		(void)menu_scene().after_render();
+		expect(static_cast<int32_t>(r.sound->dx7Patch.state().value().engine_mode)).to_equal(1);
+		expect(r.state().walk.pending_dx_patch.has_value()).to_be_false();
+	});
+
+	it("builds each of two param turns on consecutive ticks on the patch the last one wrote", _ {
+		MenuRig r;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		patch.params[134] = 5;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 134});
+		r.open(nodes::dx_param);
+		r.turn(1);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(6);
+		r.turn(1);
+		expect(static_cast<int32_t>(r.patch().params[134])).to_equal(7);
 	});
 
 	it("steps the param on a horizontal turn, wrapping, and the operator under Shift, staying put where main hangs", _ {

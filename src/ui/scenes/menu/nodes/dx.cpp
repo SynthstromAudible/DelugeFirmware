@@ -96,11 +96,27 @@ std::optional<deluge::instruments::classic::DxPatchState> patch_of(const MenuCon
 	return patch != nullptr ? std::optional{*patch} : std::nullopt;
 }
 
-/// @brief Write the sound's DX7 patch.
-void write_patch(const MenuContext& ctx, const deluge::instruments::classic::DxPatchState& patch) {
-	if (ctx.ports.sound_writes != nullptr && ctx.addresses.slot) {
-		(void)ctx.ports.sound_writes->write_dx_patch(*ctx.addresses.slot, patch);
+/// @brief The patch the DX7 pages show this tick: the one a turn staged (`MenuWalkState::pending_dx_patch`), until
+///        `after_render` writes it, else the sound's.
+std::optional<deluge::instruments::classic::DxPatchState> shown_patch(const MenuContext& ctx, const MenuState& state) {
+	return state.walk.pending_dx_patch ? state.walk.pending_dx_patch : patch_of(ctx);
+}
+
+/// @brief Stage @p patch for `after_render` to write: a render never writes the model.
+void stage_patch(MenuState& state, const deluge::instruments::classic::DxPatchState& patch) {
+	state.walk.pending_dx_patch = patch;
+}
+
+/// @brief Write the patch a turn staged, if any, and clear it (`CustomItem::commit_pending`).
+/// @return Whether a write request was issued.
+bool commit_staged_patch(const MenuContext& ctx, MenuState& state) {
+	const std::optional<deluge::instruments::classic::DxPatchState> patch =
+	    std::exchange(state.walk.pending_dx_patch, std::nullopt);
+	if (!patch || ctx.ports.sound_writes == nullptr || !ctx.addresses.slot) {
+		return false;
 	}
+	(void)ctx.ports.sound_writes->write_dx_patch(*ctx.addresses.slot, *patch);
+	return true;
 }
 
 /// @brief The focused level's list, put on @p cursor.
@@ -296,10 +312,13 @@ deluge::ui::shell::Result DxBrowseItem::handle(const deluge::ui::shell::UiEvent&
 namespace {
 
 /// @brief Load program @p program of the bank the last read loaded into the sound's DX7.
-void load_program(const MenuContext& ctx, int32_t program) {
-	if (ctx.ports.sound_writes != nullptr && ctx.addresses.slot) {
-		(void)ctx.ports.sound_writes->load_dx_program(*ctx.addresses.slot, program);
+/// @return Whether a load request was issued.
+bool load_program(const MenuContext& ctx, int32_t program) {
+	if (ctx.ports.sound_writes == nullptr || !ctx.addresses.slot) {
+		return false;
 	}
+	(void)ctx.ports.sound_writes->load_dx_program(*ctx.addresses.slot, program);
+	return true;
 }
 
 } // namespace
@@ -340,7 +359,7 @@ deluge::ui::widgets::core::Response DxCartridgeItem::draw(deluge::ui::widgets::o
 		const int32_t next = std::clamp<int32_t>(list.cursor + t, 0, static_cast<int32_t>(m.rows.size()) - 1);
 		if (next != list.cursor) {
 			list.cursor = static_cast<int16_t>(next);
-			load_program(ctx, next);
+			state.walk.pending_dx_program = next; // loaded by `commit_pending`, after the render
 			f.gate().request_repaint();
 		}
 	}
@@ -350,6 +369,11 @@ deluge::ui::widgets::core::Response DxCartridgeItem::draw(deluge::ui::widgets::o
 		state.walk.exit_completely = true;
 	}
 	return resp;
+}
+
+bool DxCartridgeItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
+	const std::optional<int32_t> program = std::exchange(state.walk.pending_dx_program, std::nullopt);
+	return program && load_program(ctx, *program);
 }
 
 deluge::ui::widgets::core::InputClaims DxCartridgeItem::owned_input(const MenuContext& /*ctx*/,
@@ -380,13 +404,13 @@ size_t dx_engine_names(const MenuContext& /*ctx*/, std::span<std::string_view> o
 }
 
 void DxEngineSelectItem::on_focus(const MenuContext& ctx, MenuState& state) const {
-	const std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx);
+	const std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
 	focus_list(state, static_cast<int16_t>(patch ? patch->engine_mode : 0));
 }
 
 void DxEngineSelectItem::on_reread(const MenuContext& ctx, MenuState& state) const {
 	// `DxEngineSelect::readValueAgain`: `currentValue` is the patch's engine mode.
-	const std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx);
+	const std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
 	state.list[depth_of(state)].cursor = static_cast<int16_t>(patch ? patch->engine_mode : 0);
 }
 
@@ -403,9 +427,9 @@ deluge::ui::widgets::core::Response DxEngineSelectItem::draw(deluge::ui::widgets
 	if (const auto t = static_cast<int32_t>(deluge::ui::widgets::oled::select_delta(f)); t != 0) {
 		const int32_t next = list.cursor + t;
 		if (next >= 0 && next < std::ssize(kEngineModes)) {
-			if (std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx)) {
+			if (std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state)) {
 				patch->engine_mode = static_cast<uint8_t>(next);
-				write_patch(ctx, *patch);
+				stage_patch(state, *patch);
 			}
 			list.cursor = static_cast<int16_t>(next);
 			f.gate().request_repaint();
@@ -413,6 +437,10 @@ deluge::ui::widgets::core::Response DxEngineSelectItem::draw(deluge::ui::widgets
 	}
 	DxListRows text;
 	return draw_menu_list(f, state, present(state, text)); // SELECT ascends: `selectButtonPress` answers nothing
+}
+
+bool DxEngineSelectItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
+	return commit_staged_patch(ctx, state);
 }
 
 deluge::ui::widgets::core::InputClaims DxEngineSelectItem::owned_input(const MenuContext& /*ctx*/,
@@ -530,7 +558,7 @@ const Node* dx_operator_params_chain(const MenuContext& /*ctx*/, const MenuState
 
 deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
                                                       MenuState& state) const {
-	std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx);
+	std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
 	int16_t& param = state.dx.param;
 	f.claim_turn();
 	f.claim_horizontal();
@@ -543,7 +571,7 @@ deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled:
 		else if (param == dx::kRandomDetune) {
 			patch->random_detune = std::clamp<int32_t>(patch->random_detune + t, 0, dx::upper_limit(param));
 		}
-		write_patch(ctx, *patch);
+		stage_patch(state, *patch); // written by `commit_pending`, after the render
 		f.gate().request_repaint();
 	}
 	if (const int8_t h = f.horizontal(); h != 0) {
@@ -575,12 +603,16 @@ deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled:
 	if (f.select_pressed()) {
 		state.tick.render_resp.entered = true; // `selectButtonPress` answers nothing: SELECT goes up
 	}
-	if (const std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx)) {
+	if (const std::optional<deluge::instruments::classic::DxPatchState> shown = shown_patch(ctx, state)) {
 		// Legacy draws in the canvas's own coordinates, the rows above the panel's visible top included.
 		deluge::ui::widgets::oled::OledFrame panel = deluge::ui::widgets::oled::panel_frame(f);
-		draw_param(panel, f.origin.y, *patch, state.dx.param);
+		draw_param(panel, f.origin.y, *shown, state.dx.param);
 	}
 	return state.tick.render_resp;
+}
+
+bool DxParamItem::commit_pending(const MenuContext& ctx, MenuState& state) const {
+	return commit_staged_patch(ctx, state);
 }
 
 deluge::ui::widgets::core::InputClaims DxParamItem::owned_input(const MenuContext& /*ctx*/,
@@ -607,7 +639,9 @@ std::optional<ItemBlink> DxParamItem::own_blink(const MenuContext& ctx, const Me
 	if (param >= 0 && param < dx::kFirstGlobal && param % dx::kOperatorParams >= 8 && param % dx::kOperatorParams <= 12
 	    && ctx.ports.clips != nullptr) {
 		if (const std::optional<bind::IsomorphicKeyboard> keyboard = ctx.ports.clips->isomorphic_keyboard()) {
-			const std::optional<deluge::instruments::classic::DxPatchState> patch = patch_of(ctx);
+			// The staged patch: the grid draws after the OLED and before `after_render`, so a breakpoint turn moves the
+			// blink on its own tick.
+			const std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
 			const int32_t breakpoint = param - param % dx::kOperatorParams + 8;
 			const std::optional<dx::Pad> pad =
 			    patch ? dx::breakpoint_pad(patch->params[breakpoint], keyboard->scroll_offset, keyboard->row_interval)

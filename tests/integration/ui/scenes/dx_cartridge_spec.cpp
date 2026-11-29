@@ -34,6 +34,7 @@
 #include "support/oracle_table.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
@@ -243,6 +244,15 @@ void shift_save(MenuRig& r) {
 	r.tick();
 	r.button(kShiftX, kShiftY, false);
 	r.tick();
+}
+
+/// @brief One render of the open page with a select turn of @p detents, as the shell would hand it; `after_render` is
+///        the caller's.
+void render_turn(int8_t detents) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
 }
 
 } // namespace
@@ -710,6 +720,24 @@ describe dx_cartridge("the DX7 cartridge", ${
 		}
 		settle(r);
 		expect(r.shell.stack().depth()).to_equal(size_t{0});
+	});
+
+	it("stages a cartridge move in its render and loads the program only in after_render", _ {
+		load_bank();
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		writes.calls.clear();
+		render_turn(1);
+		expect(writes.calls.size()).to_equal(size_t{0});
+		expect(r.state().walk.pending_dx_program.value_or(-1)).to_equal(1);
+		(void)menu_scene().after_render();
+		expect(writes.calls.size()).to_equal(size_t{1});
+		if (!writes.calls.empty()) {
+			expect(writes.calls.back().kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::DX_PROGRAM);
+			expect(writes.calls.back().value).to_equal(int64_t{1});
+		}
+		expect(r.state().walk.pending_dx_program.has_value()).to_be_false();
 	});
 
 	it("presents the bank's programs as the cartridge page's rows, and none with no bank", _ {

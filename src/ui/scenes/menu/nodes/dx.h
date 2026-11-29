@@ -20,7 +20,9 @@
 ///
 /// Legacy keeps the param shown and the two lists' cursors on its singletons, so they outlive the editor; the port
 /// keeps them in `MenuState::dx`, which `MenuScene::open` carries over. Every page edits the sound's DX7 engine's
-/// patch; every write is the whole patch, through `SoundWrites::write_dx_patch`.
+/// patch; every write is the whole patch, through `SoundWrites::write_dx_patch`. A turn stages what it writes in
+/// `MenuWalkState` (`pending_dx_patch`, `pending_dx_program`) and the item's `commit_pending` writes it after the
+/// render.
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -76,6 +78,9 @@ public:
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Load the program a move staged in this tick's draw (`MenuWalkState::pending_dx_program`) through
+	///        `SoundWrites::load_dx_program`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -92,6 +97,9 @@ public:
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Write the patch a turn staged in this tick's draw (`MenuWalkState::pending_dx_patch`) through
+	///        `SoundWrites::write_dx_patch`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
@@ -157,6 +165,9 @@ public:
 	                                         MenuState& state) const override;
 	/// @brief The select encoder's turn and press, and the horizontal encoder (`DxParam::horizontalEncoderAction`).
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& ctx, const MenuState& state) const override;
+	/// @brief Write the patch a turn staged in this tick's draw (`MenuWalkState::pending_dx_patch`) through
+	///        `SoundWrites::write_dx_patch`, and clear it.
+	bool commit_pending(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
