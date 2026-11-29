@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
@@ -27,11 +28,12 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 
 /// @file
@@ -188,144 +190,126 @@ struct Inputs {
 	std::array<std::span<const U32Of<V>>, 2> master{};
 };
 
-/// @brief One oscillator with two warp slots. See the file's description.
-/// @tparam V f32 for one voice, Pack<f32, N> for one per lane.
+/// @brief An oscillator's sound-level choices, which every lane shares.
+struct OscModes {
+	Shape shape = Shape::SAW;                       ///< The wave.
+	Rate rate = Rate::X1;                           ///< The render rate.
+	std::array<Mode, 2> slot{Mode::OFF, Mode::OFF}; ///< Each slot's mode.
+	int8_t feedback_slot = -1;                      ///< The FM_PHASE slot fed its own output, or −1.
+	friend constexpr bool operator==(const OscModes&, const OscModes&) = default;
+};
+
+/// @brief One slot's block values over V.
 template <class V>
-class Osc {
-public:
-	using P = U32Of<V>;                      ///< The phase type.
-	static constexpr std::size_t kSlots = 2; ///< Warp slots.
+struct SlotBlockT {
+	V depth{0.f};                    ///< As SlotValues::depth.
+	V a{0.f};                        ///< As SlotValues::a.
+	V b{0.f};                        ///< As SlotValues::b.
+	V c{0.f};                        ///< As SlotValues::c.
+	U32Of<V> k_whole{uint32_t{1}};   ///< As SlotValues::k_whole.
+	U32Of<V> ratio_inc{uint32_t{0}}; ///< As SlotValues::ratio_inc.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{&SlotBlockT::depth, &SlotBlockT::a,       &SlotBlockT::b,
+	                                          &SlotBlockT::c,     &SlotBlockT::k_whole, &SlotBlockT::ratio_inc};
+};
 
-	/// @brief Sets the wave. Configure the lanes after.
-	void set_shape(Shape shape) { shape_ = shape; }
-	/// @brief Sets the render rate. Configure the lanes after.
-	void set_rate(Rate rate) { rate_ = rate; }
-	/// @brief Sets slot @p slot's mode; @p feedback (FM_PHASE only, one slot at most) feeds it the output.
-	/// Configure the lanes after.
-	void set_slot(std::size_t slot, Mode mode, bool feedback = false) {
-		assert(slot < kSlots);
-		assert(!feedback || mode == Mode::FM_PHASE);
-		modes_[slot] = mode;
-		if (feedback) {
-			feedback_slot_ = slot;
-		}
-		else if (feedback_slot_ == slot) {
-			feedback_slot_.reset();
-		}
-		assert(modes_[0] != Mode::SYNC_RATIO || modes_[1] != Mode::SYNC_RATIO); // one ratio phasor
-	}
+/// @brief An oscillator's block values over V: its increment, pulse width, table band and slots.
+template <class V>
+struct OscBlockT {
+	U32Of<V> inc{uint32_t{0}};           ///< At the render rate.
+	U32Of<V> pulse_width{uint32_t{0}};   ///< PULSE: the second read's offset.
+	U32Of<V> band{uint32_t{0}};          ///< The table band's offset.
+	std::array<SlotBlockT<V>, 2> slot{}; ///< Each slot's values.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields =
+	    std::tuple{&OscBlockT::inc, &OscBlockT::pulse_width, &OscBlockT::band, &OscBlockT::slot};
+};
 
-	/// @brief Lane @p lane's pitch, pulse width and slot amounts, for the current shape, rate and modes.
-	void configure(std::size_t lane, const OscSettings& osc, const std::array<SlotSettings, kSlots>& slots) {
+/// @brief An oscillator's carried state over V. OscStateT{} is at rest.
+template <class V>
+struct OscStateT {
+	U32Of<V> phase{uint32_t{0}};       ///< The phasor.
+	U32Of<V> ratio_phase{uint32_t{0}}; ///< SYNC_RATIO's read phasor.
+	std::array<U32Of<V>, 2> master_previous{U32Of<V>{uint32_t{0}}, U32Of<V>{uint32_t{0}}}; ///< Each slot's last master.
+	std::array<V, 2> signal_previous{V{0.f}, V{0.f}}; ///< Each slot's last signal, for a crossing.
+	V feedback1{0.f};                                 ///< The last output.
+	V feedback2{0.f};                                 ///< The one before.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields =
+	    std::tuple{&OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous,
+	               &OscStateT::signal_previous, &OscStateT::feedback1,   &OscStateT::feedback2};
+};
+
+/// @brief One lane's block values for @p osc and @p slots under @p modes, as scalars.
+[[nodiscard]] inline OscBlockT<f32> osc_block(const OscModes& modes, const OscSettings& osc,
+                                              const std::array<SlotSettings, 2>& slots) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 render_frequency =
-		    std::clamp(osc.frequency, 1e-6f, 0.45f) / static_cast<f32>(std::to_underlying(rate_));
-		put_lane(c_.inc, lane, increment_of(render_frequency));
-		put_lane(c_.pulse_width, lane, increment_of(std::clamp(osc.pulse_width, 0.01f, 0.99f)));
-		f32 effective = render_frequency;
-		for (std::size_t s = 0; s < kSlots; ++s) {
-			const SlotValues v = slot_values(modes_[s], slots[s], render_frequency);
-			put_lane(c_.slot[s].depth, lane, v.depth);
-			put_lane(c_.slot[s].a, lane, v.a);
-			put_lane(c_.slot[s].b, lane, v.b);
-			put_lane(c_.slot[s].c, lane, v.c);
-			put_lane(c_.slot[s].k_whole, lane, v.k_whole);
-			put_lane(c_.slot[s].ratio_inc, lane, v.ratio_inc);
-			effective = effective * v.rate_factor;
-		}
-		// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
-		const f32 limit = rate_ == Rate::X2 ? 2.f * effective : effective;
-		const std::size_t band = shape_ == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
-		put_lane(c_.band, lane, static_cast<uint32_t>(band * (kSawBandSize + 1)));
+	OscBlockT<f32> b;
+	const f32 render_frequency =
+	    std::clamp(osc.frequency, 1e-6f, 0.45f) / static_cast<f32>(std::to_underlying(modes.rate));
+	b.inc = increment_of(render_frequency);
+	b.pulse_width = increment_of(std::clamp(osc.pulse_width, 0.01f, 0.99f));
+	f32 effective = render_frequency;
+	for (std::size_t s = 0; s < 2; ++s) {
+		const SlotValues v = slot_values(modes.slot[s], slots[s], render_frequency);
+		b.slot[s].depth = v.depth;
+		b.slot[s].a = v.a;
+		b.slot[s].b = v.b;
+		b.slot[s].c = v.c;
+		b.slot[s].k_whole = v.k_whole;
+		b.slot[s].ratio_inc = v.ratio_inc;
+		effective = effective * v.rate_factor;
 	}
+	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
+	const f32 limit = modes.rate == Rate::X2 ? 2.f * effective : effective;
+	const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
+	b.band = static_cast<uint32_t>(band * (kSawBandSize + 1));
+	return b;
+}
 
-	/// @brief Every lane's phasors and feedback at rest.
-	void reset() { st_ = State{}; }
-
-	/// @brief Renders @p out (render-rate samples) from @p in, using @p phase_scratch (at least out.size()).
-	void render(std::span<V> out, std::span<P> phase_scratch, const Inputs<V>& in) {
-		assert(phase_scratch.size() >= out.size());
-		const std::span<P> phase = phase_scratch.first(out.size());
-		advance(phase, in);
-		if (feedback_slot_) {
-			read_fused(out, phase, in);
-		}
-		else {
-			for (std::size_t s = 0; s < kSlots; ++s) {
-				if (is_read_warp(modes_[s])) {
-					for (std::size_t i = 0; i < phase.size(); ++i) {
-						phase[i] = warp_read(s, phase[i], signal_at(in, s, i));
-					}
-				}
-			}
-			read_all(out, phase);
-		}
-		for (std::size_t s = 0; s < kSlots; ++s) {
-			if (is_output_warp(modes_[s])) {
-				for (std::size_t i = 0; i < out.size(); ++i) {
-					out[i] = warp_output(s, out[i], signal_at(in, s, i));
-				}
-			}
-		}
-	}
-
-private:
-	struct SlotCoefficients {
-		V depth{0.f};
-		V a{0.f};
-		V b{0.f};
-		V c{0.f};
-		P k_whole{uint32_t{1}};
-		P ratio_inc{uint32_t{0}};
-	};
-	struct Coefficients {
-		P inc{uint32_t{0}};
-		P pulse_width{uint32_t{0}};
-		P band{uint32_t{0}};
-		std::array<SlotCoefficients, kSlots> slot{};
-	};
-	struct State {
-		P phase{uint32_t{0}};
-		P ratio_phase{uint32_t{0}};
-		std::array<P, kSlots> master_previous{P{uint32_t{0}}, P{uint32_t{0}}};
-		std::array<V, kSlots> signal_previous{V{0.f}, V{0.f}};
-		V feedback1{0.f};
-		V feedback2{0.f};
-	};
+namespace detail {
+/// The oscillator's passes over V, on its modes, block values and state.
+template <class V>
+struct OscRender {
+	using P = U32Of<V>;
+	static constexpr std::size_t kSlots = 2;
+	using M = OscModes;
+	using C = OscBlockT<V>;
+	using S = OscStateT<V>;
 
 	[[nodiscard]] static V signal_at(const Inputs<V>& in, std::size_t s, std::size_t i) {
 		return in.signal[s].empty() ? V{0.f} : in.signal[s][i];
 	}
 
 	/// The phasor pass: each sample's increment (FM linear), step, resets (syncs), and the phase the wave is read at.
-	void advance(std::span<P> phase, const Inputs<V>& in) {
+	static void advance(const M& m, const C& c, S& st, std::span<P> phase, const Inputs<V>& in) {
 		for (std::size_t i = 0; i < phase.size(); ++i) {
-			P inc = c_.inc;
+			P inc = c.inc;
 			for (std::size_t s = 0; s < kSlots; ++s) {
-				if (modes_[s] == Mode::FM_LINEAR) {
-					inc = fm_linear(inc, signal_at(in, s, i), c_.slot[s].depth);
+				if (m.slot[s] == Mode::FM_LINEAR) {
+					inc = fm_linear(inc, signal_at(in, s, i), c.slot[s].depth);
 				}
 			}
-			const P before = st_.phase;
-			st_.phase = st_.phase + inc;
-			P read = st_.phase;
+			const P before = st.phase;
+			st.phase = st.phase + inc;
+			P read = st.phase;
 			for (std::size_t s = 0; s < kSlots; ++s) {
-				if (modes_[s] == Mode::SYNC_HARD) {
+				if (m.slot[s] == Mode::SYNC_HARD) {
 					if (in.master[s].empty()) {
 						const V now = signal_at(in, s, i);
-						st_.phase = sync_reset(st_.phase, rising(st_.signal_previous[s], now));
-						st_.signal_previous[s] = now;
+						st.phase = sync_reset(st.phase, rising(st.signal_previous[s], now));
+						st.signal_previous[s] = now;
 					}
 					else {
 						const P now = in.master[s][i];
-						st_.phase = sync_reset(st_.phase, wrapped(st_.master_previous[s], now));
-						st_.master_previous[s] = now;
+						st.phase = sync_reset(st.phase, wrapped(st.master_previous[s], now));
+						st.master_previous[s] = now;
 					}
-					read = st_.phase;
+					read = st.phase;
 				}
-				else if (modes_[s] == Mode::SYNC_RATIO) {
-					st_.ratio_phase = sync_reset(st_.ratio_phase + c_.slot[s].ratio_inc, wrapped(before, st_.phase));
-					read = st_.ratio_phase;
+				else if (m.slot[s] == Mode::SYNC_RATIO) {
+					st.ratio_phase = sync_reset(st.ratio_phase + c.slot[s].ratio_inc, wrapped(before, st.phase));
+					read = st.ratio_phase;
 				}
 			}
 			phase[i] = read;
@@ -333,9 +317,9 @@ private:
 	}
 
 	/// Slot @p s's read-domain warp of @p p.
-	[[nodiscard]] P warp_read(std::size_t s, P p, V signal) const {
-		const SlotCoefficients& k = c_.slot[s];
-		switch (modes_[s]) {
+	[[nodiscard]] static P warp_read(const M& m, const C& c, std::size_t s, P p, V signal) {
+		const SlotBlockT<V>& k = c.slot[s];
+		switch (m.slot[s]) {
 		case Mode::FM_PHASE:
 			return pm(p, signal, k.depth);
 		case Mode::PW_SQUEEZE:
@@ -350,9 +334,9 @@ private:
 	}
 
 	/// Slot @p s's output-domain warp of @p x.
-	[[nodiscard]] V warp_output(std::size_t s, V x, V signal) const {
-		const SlotCoefficients& k = c_.slot[s];
-		switch (modes_[s]) {
+	[[nodiscard]] static V warp_output(const M& m, const C& c, std::size_t s, V x, V signal) {
+		const SlotBlockT<V>& k = c.slot[s];
+		switch (m.slot[s]) {
 		case Mode::RING:
 			return ring(x, signal);
 		case Mode::AM:
@@ -366,90 +350,169 @@ private:
 		}
 	}
 
-	template <Shape S>
-	[[nodiscard]] V read_shape(P p) const {
+	template <Shape Sh>
+	[[nodiscard]] static V read_shape(const C& c, P p) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		if constexpr (S == Shape::SAW) {
-			return read_band<V>(saw_bands(), c_.band, p);
+		if constexpr (Sh == Shape::SAW) {
+			return read_band<V>(saw_bands(), c.band, p);
 		}
-		else if constexpr (S == Shape::TRIANGLE) {
-			return read_band<V>(tri_bands(), c_.band, p);
+		else if constexpr (Sh == Shape::TRIANGLE) {
+			return read_band<V>(tri_bands(), c.band, p);
 		}
-		else if constexpr (S == Shape::SINE) {
+		else if constexpr (Sh == Shape::SINE) {
 			// The saw set's last band is −(2/π)·sin.
-			return read_band<V>(saw_bands(), c_.band, p) * V{-std::numbers::pi_v<f32> / 2.f};
+			return read_band<V>(saw_bands(), c.band, p) * V{-std::numbers::pi_v<f32> / 2.f};
 		}
 		else {
-			return read_band<V>(saw_bands(), c_.band, p) - read_band<V>(saw_bands(), c_.band, p + c_.pulse_width);
+			return read_band<V>(saw_bands(), c.band, p) - read_band<V>(saw_bands(), c.band, p + c.pulse_width);
 		}
 	}
 
-	[[nodiscard]] V read(P p) const {
-		switch (shape_) {
+	[[nodiscard]] static V read(const M& m, const C& c, P p) {
+		switch (m.shape) {
 		case Shape::SAW:
-			return read_shape<Shape::SAW>(p);
+			return read_shape<Shape::SAW>(c, p);
 		case Shape::TRIANGLE:
-			return read_shape<Shape::TRIANGLE>(p);
+			return read_shape<Shape::TRIANGLE>(c, p);
 		case Shape::SINE:
-			return read_shape<Shape::SINE>(p);
+			return read_shape<Shape::SINE>(c, p);
 		case Shape::PULSE:
-			return read_shape<Shape::PULSE>(p);
+			return read_shape<Shape::PULSE>(c, p);
 		}
 		return V{0.f};
 	}
 
-	template <Shape S>
-	void read_each(std::span<V> out, std::span<const P> phase) const {
+	template <Shape Sh>
+	static void read_each(const C& c, std::span<V> out, std::span<const P> phase) {
 		for (std::size_t i = 0; i < out.size(); ++i) {
-			out[i] = read_shape<S>(phase[i]);
+			out[i] = read_shape<Sh>(c, phase[i]);
 		}
 	}
 
 	/// The read pass, the shape dispatched once.
-	void read_all(std::span<V> out, std::span<const P> phase) const {
-		switch (shape_) {
+	static void read_all(const M& m, const C& c, std::span<V> out, std::span<const P> phase) {
+		switch (m.shape) {
 		case Shape::SAW:
-			read_each<Shape::SAW>(out, phase);
+			read_each<Shape::SAW>(c, out, phase);
 			break;
 		case Shape::TRIANGLE:
-			read_each<Shape::TRIANGLE>(out, phase);
+			read_each<Shape::TRIANGLE>(c, out, phase);
 			break;
 		case Shape::SINE:
-			read_each<Shape::SINE>(out, phase);
+			read_each<Shape::SINE>(c, out, phase);
 			break;
 		case Shape::PULSE:
-			read_each<Shape::PULSE>(out, phase);
+			read_each<Shape::PULSE>(c, out, phase);
 			break;
 		}
 	}
 
 	/// The read-domain warps and the read as one per-sample loop, for a feedback slot. Feedback is the mean of the last
 	/// two outputs, which keeps it from hunting at high depth.
-	void read_fused(std::span<V> out, std::span<const P> phase, const Inputs<V>& in) {
+	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
+	                       const Inputs<V>& in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			P q = phase[i];
 			for (std::size_t s = 0; s < kSlots; ++s) {
-				if (feedback_slot_ == s) {
-					q = pm(q, (st_.feedback1 + st_.feedback2) * V{0.5f}, c_.slot[s].depth);
+				if (m.feedback_slot == static_cast<int>(s)) {
+					q = pm(q, (st.feedback1 + st.feedback2) * V{0.5f}, c.slot[s].depth);
 				}
-				else if (is_read_warp(modes_[s])) {
-					q = warp_read(s, q, signal_at(in, s, i));
+				else if (is_read_warp(m.slot[s])) {
+					q = warp_read(m, c, s, q, signal_at(in, s, i));
 				}
 			}
-			const V y = read(q);
-			st_.feedback2 = st_.feedback1;
-			st_.feedback1 = y;
+			const V y = read(m, c, q);
+			st.feedback2 = st.feedback1;
+			st.feedback1 = y;
 			out[i] = y;
 		}
 	}
+};
+} // namespace detail
 
-	Shape shape_ = Shape::SAW;
-	Rate rate_ = Rate::X1;
-	std::array<Mode, kSlots> modes_{Mode::OFF, Mode::OFF};
-	std::optional<std::size_t> feedback_slot_;
-	Coefficients c_{};
-	State st_{};
+/// @brief Renders @p out (render-rate samples) under @p modes from @p block, carrying @p state; @p phase is scratch
+/// of at least out.size().
+template <class V>
+void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& state, std::span<V> out,
+                std::span<U32Of<V>> phase, const Inputs<V>& in) {
+	using R = detail::OscRender<V>;
+	assert(phase.size() >= out.size());
+	phase = phase.first(out.size());
+	R::advance(modes, block, state, phase, in);
+	if (modes.feedback_slot >= 0) {
+		R::read_fused(modes, block, state, out, phase, in);
+	}
+	else {
+		for (std::size_t s = 0; s < R::kSlots; ++s) {
+			if (is_read_warp(modes.slot[s])) {
+				for (std::size_t i = 0; i < phase.size(); ++i) {
+					phase[i] = R::warp_read(modes, block, s, phase[i], R::signal_at(in, s, i));
+				}
+			}
+		}
+		R::read_all(modes, block, out, phase);
+	}
+	for (std::size_t s = 0; s < R::kSlots; ++s) {
+		if (is_output_warp(modes.slot[s])) {
+			for (std::size_t i = 0; i < out.size(); ++i) {
+				out[i] = R::warp_output(modes, block, s, out[i], R::signal_at(in, s, i));
+			}
+		}
+	}
+}
+
+/// @brief One oscillator with two warp slots over its own modes, block values and state. See the file's description.
+/// @tparam V f32 for one voice, Pack<f32, N> for one per lane.
+template <class V>
+class Osc {
+public:
+	using P = U32Of<V>;                      ///< The phase type.
+	static constexpr std::size_t kSlots = 2; ///< Warp slots.
+
+	/// @brief Sets the wave. Configure the lanes after.
+	void set_shape(Shape shape) { modes_.shape = shape; }
+	/// @brief Sets the render rate. Configure the lanes after.
+	void set_rate(Rate rate) { modes_.rate = rate; }
+	/// @brief Sets slot @p slot's mode; @p feedback (FM_PHASE only, one slot at most) feeds it the output.
+	/// Configure the lanes after.
+	void set_slot(std::size_t slot, Mode mode, bool feedback = false) {
+		assert(slot < kSlots);
+		assert(!feedback || mode == Mode::FM_PHASE);
+		modes_.slot[slot] = mode;
+		if (feedback) {
+			modes_.feedback_slot = static_cast<int8_t>(slot);
+		}
+		else if (modes_.feedback_slot == static_cast<int8_t>(slot)) {
+			modes_.feedback_slot = -1;
+		}
+		assert(modes_.slot[0] != Mode::SYNC_RATIO || modes_.slot[1] != Mode::SYNC_RATIO); // one ratio phasor
+	}
+
+	/// @brief Lane @p lane's pitch, pulse width and slot amounts, for the current shape, rate and modes.
+	void configure(std::size_t lane, const OscSettings& osc, const std::array<SlotSettings, kSlots>& slots) {
+		const OscBlockT<f32> b = osc_block(modes_, osc, slots);
+		if constexpr (std::same_as<V, f32>) {
+			assert(lane == 0);
+			block_ = b;
+		}
+		else {
+			dsp::set_lane(block_, lane, b);
+		}
+	}
+
+	/// @brief Every lane's phasors and feedback at rest.
+	void reset() { state_ = OscStateT<V>{}; }
+
+	/// @brief Renders @p out (render-rate samples) from @p in, using @p phase_scratch (at least out.size()).
+	void render(std::span<V> out, std::span<P> phase_scratch, const Inputs<V>& in) {
+		render_osc(modes_, block_, state_, out, phase_scratch, in);
+	}
+
+private:
+	OscModes modes_{};
+	OscBlockT<V> block_{};
+	OscStateT<V> state_{};
 };
 
 } // namespace deluge::dsp::fp::warp
