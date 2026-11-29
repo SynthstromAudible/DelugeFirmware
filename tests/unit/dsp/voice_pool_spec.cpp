@@ -287,6 +287,26 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 	});
+	context("cost", _ {
+		it("reports the banks it renders and the change a part more or fewer makes", _ {
+			Pool pool{CostTable{.mono = 95.f, .poly2 = 120.f, .poly4 = 200.f}};
+			pool.set_shared({});
+			std::ignore = pool.note_on({.note = 60.f}, 1);
+			pool.render(kBlock, controls);
+			expect(pool.cost()).to_equal(95.f);
+			expect(pool.marginal_cost(1)).to_equal(25.f);  // Mono → Poly2
+			expect(pool.marginal_cost(3)).to_equal(105.f); // Mono → Poly4
+			expect(pool.saving(1)).to_equal(95.f);
+			std::ignore = pool.note_on({.note = 62.f}, 2);
+			std::ignore = pool.note_on({.note = 64.f}, 3);
+			std::ignore = pool.note_on({.note = 65.f}, 4);
+			std::ignore = pool.note_on({.note = 67.f}, 5);
+			pool.render(kBlock, controls);
+			expect(pool.cost()).to_equal(295.f);         // Poly4 + Mono
+			expect(pool.saving(1)).to_equal(95.f);        // → Poly4
+			expect(pool.marginal_cost(1)).to_equal(25.f); // → Poly4 + Poly2
+		});
+	});
 });
 // clang-format on
 DELUGE_SPEC(voice_pool_spec, voice_pool_spec_body)
