@@ -118,7 +118,7 @@ public:
 	[[nodiscard]] bool planTransfers(std::vector<PlannedTransfer>& into, bool collectingSamples,
 	                                 const std::string& songAlternatePath, int32_t alternateDirLength);
 
-	/// @brief Drive one step of a sample collection. Called from SaveUI::saveRoutine().
+	/// @brief Drive one step of a sample collection. Called from the save job's routine (`save_job.h`).
 	void collectRoutine();
 
 	/// @brief Whether a sample collection is in flight. NOT the same as the save UI being open.

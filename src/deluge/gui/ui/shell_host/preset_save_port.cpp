@@ -5,7 +5,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/shell_host/card_answers.h"
 #include "hid/display/display.h"
 #include "model/clip/clip.h"
@@ -47,7 +47,7 @@ public:
 	}
 
 	[[nodiscard]] std::expected<void, SaveRefusal> save(const SaveRequest& request) override {
-		if (SaveUI::anySaveInFlight()) {
+		if (deluge::gui::save::anySaveInFlight()) {
 			return std::unexpected(SaveRefusal::InFlight);
 		}
 		if (job_.kind == deluge::gui::save::DocumentKind::InstrumentPreset) {

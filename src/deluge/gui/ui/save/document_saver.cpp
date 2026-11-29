@@ -1,6 +1,6 @@
 #include "gui/ui/save/document_saver.h"
+#include "gui/ui/save/save_job.h"
 
-#include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "hid/display/display.h"
 #include "libdeluge/file_bytes.h"
@@ -44,7 +44,7 @@ bool DocumentSaver::beginSave(const deluge::storage::SaveRequest& request, const
 	phase_ = Phase::SERIALIZE;
 	// Run once here rather than waiting for the save job: work dispatched during boot must not sit waiting for a
 	// repeating job that is not running yet.
-	SaveUI::saveRoutine();
+	deluge::gui::save::saveRoutine();
 	return true;
 }
 
@@ -94,7 +94,7 @@ bool DocumentSaver::deferStep() {
 	if (stallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	SaveUI::waitUntil(stallBound_.deadlineUs());
+	deluge::gui::save::waitUntil(stallBound_.deadlineUs());
 	return true;
 }
 
@@ -179,7 +179,7 @@ void DocumentSaver::runWritePhase() {
 		writeIssued_ = true;
 		stallBound_.reset();
 		// Only its answer ends this wait, re-checked in case its wake is lost: see the PENDING branch below.
-		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 
@@ -190,7 +190,7 @@ void DocumentSaver::runWritePhase() {
 		// Waited out however long the card takes, and not counted against the stall bound: the write is copying
 		// from the staged document and cannot be cancelled, so giving up would release the serialiser under it and
 		// remove a temp file it still has open. Its answer brings the job back, re-checked in case that wake is lost.
-		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 	if (collected == DELUGE_CHANNEL_UNKNOWN) {
@@ -201,7 +201,7 @@ void DocumentSaver::runWritePhase() {
 			endSave(DocumentSaveEvent::Failed);
 			return;
 		}
-		deluge::runtime::appLoop.request(SaveUI::saveJob);
+		deluge::runtime::appLoop.request(deluge::gui::save::saveJob);
 		return;
 	}
 	writeIssued_ = false;

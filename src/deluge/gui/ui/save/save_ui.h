@@ -48,24 +48,11 @@ public:
 	void selectEncoderAction(int8_t offset) final;
 	/// @}
 
-	/// @brief Whether any save -- a staged document or the song save -- is still running.
-	[[nodiscard]] static bool anySaveInFlight();
-
 	/// @brief The file a save under the entered name writes, which is not always the selected file: a song saves as
 	/// JSON whatever the selected song was saved as. Presets save as XML.
 	[[nodiscard]] virtual std::string getSaveFilePath();
 
 protected:
-	/// The song and document save machines run under this class's save job and wait the way it lets them.
-	friend class SongSaver;
-	friend class DocumentSaver;
-	/// @brief Note that the machine being run ends this run waiting: on the channel's DELUGE_WAKE_STORAGE, and at the
-	///        latest at @p deadlineUs (a stall bound's deadline, or a write-from's re-check).
-	static void waitUntil(uint64_t deadlineUs);
-	/// Set by @ref waitUntil during the machine's step; a machine still in flight that did not set it runs again at
-	/// once.
-	static inline bool waitedThisRun_{};
-
 	// void displayText(bool blinkImmediately) final;
 	void enterKeyPress() final;
 	/// @brief A save screen's own button handling, reached only when no save is in flight.
@@ -137,16 +124,6 @@ public:
 	/// also ends a staged save "successfully" having written nothing.
 	/// @param request The dispatched save.
 	virtual void afterStagedSave(const deluge::storage::SaveRequest& /*request*/) {}
-
-	/// @brief Drive the document save one step, and the song save's collection and document machines. Run by
-	///        @ref saveJob.
-	static void saveRoutine();
-
-	/// @brief The job that runs @ref saveRoutine, set by `registerJobs`.
-	///
-	/// It has no gap and listens for `DELUGE_WAKE_STORAGE`: a save's start requests it, and each run asks for the next
-	/// one it needs -- at once when a machine can move again, or at the stall bound's deadline of the wait it is on.
-	static inline deluge::runtime::JobId saveJob{deluge::runtime::kNoJob};
 
 private:
 	/// @brief Told how this screen's document save ended: asks to overwrite, or runs the completion.

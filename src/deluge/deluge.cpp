@@ -25,7 +25,7 @@
 #include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -465,8 +465,9 @@ void registerJobs() {
 	// song load above, it parks between steps and needs something to bring it back -- and returning to
 	// the run loop is the only reason the storage driver can make progress at all.
 	// It runs when a save starts, when the channel answers, and at the stall bound's deadline of the wait it is on --
-	// see SaveUI::saveJob.
-	SaveUI::saveJob = appLoop.add("document save", [] { SaveUI::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// see deluge::gui::save::saveJob.
+	deluge::gui::save::saveJob =
+	    appLoop.add("document save", [] { deluge::gui::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The sample browser's claim is a phase machine on this tier, and like the save above it waits between steps and
 	// needs something to bring it back, whichever UI is on top. It runs when a claim is asked for, when a storage
 	// channel answers, and at the time its wait asks for -- see SampleClaim::armNextRun.

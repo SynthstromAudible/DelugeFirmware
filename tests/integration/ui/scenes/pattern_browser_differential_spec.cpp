@@ -28,6 +28,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/save/save_midi_device_definition_ui.h"
 #include "gui/ui/save/save_pattern_ui.h"
 #include "gui/ui/save/save_ui.h"
@@ -583,8 +584,8 @@ private:
 				deluge::gui::instrumentLoad.routine();
 				busy = true;
 			}
-			if (jobs && SaveUI::anySaveInFlight()) {
-				SaveUI::saveRoutine();
+			if (jobs && deluge::gui::save::anySaveInFlight()) {
+				deluge::gui::save::saveRoutine();
 				busy = true;
 			}
 			if (!busy) {

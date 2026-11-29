@@ -20,6 +20,7 @@
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/context_menu/save_song_or_instrument.h"
 #include "gui/ui/save/document_saver.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
@@ -103,12 +104,8 @@ std::string SaveUI::getSaveFilePath() {
 	return currentDir + "/" + enteredText + ".XML";
 }
 
-bool SaveUI::anySaveInFlight() {
-	return documentSaver.inFlight() || songSaver.inFlight();
-}
-
 ActionResult SaveUI::buttonAction(deluge::hid::Button b, bool on) {
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		// The save screen ignores the press, but it is NOT dealt with: the global handlers behind this still
 		// run. None of them can close this screen, and swallowing them would lose a SHIFT release -- leaving
 		// shift held after the save -- and take PLAY and RECORD away for as long as a save runs.
@@ -131,35 +128,35 @@ ActionResult SaveUI::saveScreenButtonAction(deluge::hid::Button b, bool on) {
 
 ActionResult SaveUI::exitUI() {
 	// The long-press BACK timer reaches the screen through here, not through buttonAction().
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		return ActionResult::DEALT_WITH;
 	}
 	return SlotBrowser::exitUI();
 }
 
 ActionResult SaveUI::padAction(int32_t x, int32_t y, int32_t velocity) {
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		return ActionResult::DEALT_WITH;
 	}
 	return SlotBrowser::padAction(x, y, velocity);
 }
 
 ActionResult SaveUI::verticalEncoderAction(int32_t offset) {
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		return ActionResult::DEALT_WITH;
 	}
 	return SlotBrowser::verticalEncoderAction(offset);
 }
 
 ActionResult SaveUI::horizontalEncoderAction(int32_t offset) {
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		return ActionResult::DEALT_WITH;
 	}
 	return SlotBrowser::horizontalEncoderAction(offset);
 }
 
 void SaveUI::selectEncoderAction(int8_t offset) {
-	if (anySaveInFlight()) {
+	if (deluge::gui::save::anySaveInFlight()) {
 		return;
 	}
 	SlotBrowser::selectEncoderAction(offset);
@@ -216,41 +213,6 @@ void SaveUI::onDocumentSaveEvent(DocumentSaveEvent event, const deluge::storage:
 	case DocumentSaveEvent::Failed:
 		ui->runSaveCompletion(request, false);
 		return;
-	}
-}
-
-void SaveUI::waitUntil(uint64_t deadlineUs) {
-	waitedThisRun_ = true;
-	// A wait here is for an answer, which raises its own wake, or after a refused request, which raises none once
-	// the answer that refused it ages out of the channel. The re-check bounds the second, so a refused save asks
-	// again after the protected span rather than at the stall deadline.
-	deluge::runtime::appLoop.requestAt(
-	    saveJob, std::min(deadlineUs, deluge::runtime::nowUs() + deluge::storage::bytes::kRefusedRecheckUs));
-}
-
-void SaveUI::saveRoutine() {
-	// A machine still in flight after its step either waits (see waitUntil) or has more to do at once.
-	bool moreNow = false;
-	// The song save's sample collection runs on its own machine, for the reason its enum is separate:
-	// its flow is not a staged document write and sharing one would make both harder to follow.
-	if (songSaver.collectInFlight()) {
-		waitedThisRun_ = false;
-		songSaver.collectRoutine();
-		moreNow |= songSaver.collectInFlight() && !waitedThisRun_;
-	}
-	// The song's document write runs on a machine of its own, entered when the collection finishes.
-	if (songSaver.docInFlight()) {
-		waitedThisRun_ = false;
-		songSaver.docRoutine();
-		moreNow |= songSaver.docInFlight() && !waitedThisRun_;
-	}
-	if (documentSaver.inFlight()) {
-		waitedThisRun_ = false;
-		documentSaver.routine();
-		moreNow |= documentSaver.inFlight() && !waitedThisRun_;
-	}
-	if (moreNow) {
-		deluge::runtime::appLoop.request(saveJob);
 	}
 }
 
