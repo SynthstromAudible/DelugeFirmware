@@ -135,6 +135,7 @@ bind::ListingSpec FileBrowse::make_request(bind::ListingStep step) const {
 	req.allow_folders_sharing_name_with_file = config_.allow_folders_sharing_name_with_file;
 	req.interpret_note_names = config_.interpret_note_names;
 	req.observer = config_.observer;
+	req.song_instruments = config_.song_instruments;
 	return req;
 }
 

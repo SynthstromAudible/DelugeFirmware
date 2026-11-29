@@ -11,21 +11,26 @@
 /// UI timers never fire in this harness, so the side drives what they would: the listing's ticks and the instrument
 /// load's job after every step, and the long-press timer once where a case holds a button.
 
+#include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/preset_load_answers.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
+#include "fakes.h"
 #include "gui/context_menu/load_instrument_preset.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/save/document_saver.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -43,8 +48,14 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "cppspec.hpp"
@@ -65,6 +76,8 @@ namespace {
 
 namespace diff = deluge::ui::test::differential;
 namespace fx = deluge::ui::scenes::spec;
+namespace pl = deluge::ui::scenes::preset_load;
+namespace cm = deluge::ui::scenes::context_menu;
 using deluge::ui::scenes::spec::PopupCapture;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -440,8 +453,10 @@ public:
 				}
 			}
 		}
-		f.model = fx::browser_digest(top, song_digest(song_), legacy_leds(), Browser::currentDir, QwertyUI::enteredText,
-		                             Peek::selected());
+		// A closed browser has no folder, text or selection: the frame carries what the step left in the song.
+		f.model = top == "none" ? fx::browser_digest(top, song_digest(song_), legacy_leds(), "", "", -1)
+		                        : fx::browser_digest(top, song_digest(song_), legacy_leds(), Browser::currentDir,
+		                                             QwertyUI::enteredText, Peek::selected());
 		f.popups = popups_and_errors(popups_.events());
 		popups_.clear();
 		return f;
@@ -470,6 +485,258 @@ private:
 	SongScope& song_;
 	PopupCapture popups_;
 	size_t steps_ = 0;
+};
+
+// --- the scene's side -----------------------------------------------------------------------------
+
+constexpr std::array<std::string_view, 12> kLedNames{
+    "LOAD", "SAVE", "BACK",         "KEYBOARD",  "SYNTH",      "KIT",
+    "MIDI", "CV",   "SESSION_VIEW", "CLIP_VIEW", "SCALE_MODE", "CROSS_SCREEN_EDIT",
+};
+
+/// @return The LEDs as the digest lists them, from the browser's frame and, when a menu is up, the menu's over it.
+std::string scene_leds(bool menu_up) {
+	deluge::ui::widgets::core::LedFrame frame;
+	pl::preset_load_scene().leds(frame);
+	if (menu_up) {
+		cm::context_menu_scene().leds(frame);
+	}
+	static constexpr std::array kIds{ButtonId::Load,    ButtonId::Save, ButtonId::Back,  ButtonId::Keyboard,
+	                                 ButtonId::Synth,   ButtonId::Kit,  ButtonId::Midi,  ButtonId::Cv,
+	                                 ButtonId::Session, ButtonId::Clip, ButtonId::Scale, ButtonId::CrossScreen};
+	static_assert(kIds.size() == kLedNames.size(), "one button per digest LED");
+	std::string out;
+	for (size_t i = 0; i < kLedNames.size(); i++) {
+		// An LED the browser leaves alone is the view's beneath, as legacy lit it.
+		const LedName& l = kLeds[i];
+		const bool blinking = indicator_leds::getLedBlinkerIndex(l.led) != 255;
+		std::string_view state =
+		    blinking ? "blink" : (indicator_leds::ledStates[static_cast<uint8_t>(l.led)] ? "on" : "off");
+		for (const auto& [id, led] : frame.entries()) {
+			if (id != static_cast<deluge::ui::widgets::core::LedId>(kIds[i])) {
+				continue;
+			}
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			state = led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+		}
+		if (!out.empty()) {
+			out += ' ';
+		}
+		out += std::format("{}={}", kLedNames[i], state);
+	}
+	return out;
+}
+
+/// @brief What stands for the guest on legacy's UI stack while the scene is up, as `ShellHostUI` does on the device:
+///        the view beneath is no longer the top UI, and gets its focus back when the guest goes.
+class GuestStandIn final : public UI {
+public:
+	UIType getUIType() override { return UIType::SHELL_HOST; }
+	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
+};
+GuestStandIn g_guest;
+
+/// @brief The load browser on a shell over the fake surfaces, loading through the host's preset loader bound as the
+///        case's opener binds it. The view beneath is legacy's, as on the device: it draws the sidebar.
+class SceneSide final : public diff::Side {
+public:
+	SceneSide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
+	~SceneSide() override {
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		deluge::gui::instrumentLoad.cancelBrowserLoads();
+		settle_loads();
+		nullifyUIs();
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		steps_ = 0;
+		offset_ms_ = 0;
+		drain_notices(); // what an earlier case left in the queue
+		popups_.clear();
+		nullifyUIs();
+		switch (spec_.root) {
+		case Root::Clip:
+			setRootUILowLevel(&instrumentClipView);
+			break;
+		case Root::Session:
+			setRootUILowLevel(&sessionView);
+			break;
+		case Root::Arranger:
+			setRootUILowLevel(&arrangerView);
+			break;
+		}
+		for (const LedName& l : kLeds) {
+			indicator_leds::stopLedBlinking(l.led);
+			indicator_leds::setLedState(l.led, false);
+		}
+		if (spec_.opens == Opens::SynthToRow) {
+			deluge::gui::shell_host::bind_preset_load_kit_row(song_.song.instrument, song_.song.clip, song_.drum,
+			                                                  song_.row, song_.row_index);
+		}
+		else {
+			deluge::gui::shell_host::bind_preset_load_instrument(opened_type(spec_.opens), song_.song.instrument,
+			                                                     spec_.root == Root::Clip ? song_.song.clip : nullptr);
+		}
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_load = &deluge::gui::shell_host::preset_load();
+		ctx.ports.favourites = &deluge::gui::shell_host::favourites();
+		ctx.ports.card_actions = &cards_;
+		pl::preset_load_scene().open(ctx);
+		(void)openUI(&g_guest);
+		shell_.init(deluge::ui::shell::SceneId{pl::kPresetLoadSceneKind, 0});
+		settle(0);
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		++steps_;
+		const uint32_t now = at_ms + offset_ms_;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] = deluge::ui::scenes::spec::board_xy(s.button);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)},
+			                      now);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
+			                      now);
+			break;
+		case diff::Step::Kind::Encoder: {
+			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
+			                      now);
+			break;
+		}
+		}
+		shell_.tick(now);
+		drain_notices();
+		lift_popup();
+		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
+			// The case holds the button past the long press, as the freezer fired legacy's timer.
+			offset_ms_ += deluge::ui::scenes::browser::kLongPressMs + 1;
+			shell_.tick(at_ms + offset_ms_);
+			drain_notices();
+			lift_popup();
+		}
+		if (steps_ > spec_.unsettled) {
+			settle(at_ms + offset_ms_);
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		shell_.tick(at_ms + offset_ms_);
+		drain_notices();
+		lift_popup();
+		shell_.tick(at_ms + offset_ms_);
+		// The scene closed: the guest goes, and the view beneath has its focus back.
+		if (shell_.stack().depth() == 0 && isUIOpen(&g_guest)) {
+			g_guest.close();
+		}
+		diff::Frame f;
+		const std::string_view top = top_name();
+		if (top != "none") {
+			f.oled = fake_.pbm(0);
+			// The device's pads: the browser's main pads, and the sidebar as the view beneath draws it, under the
+			// browser's greyout.
+			const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+			const deluge::ui::widgets::grid::GreyoutMask mask = pl::preset_load_scene().greyout_mask();
+			for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+				for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+					if (x < kDisplayWidth) {
+						const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+						f.pads[y][x] = {c.r, c.g, c.b};
+						continue;
+					}
+					RGB c = PadLEDs::image[y][x];
+					if (((mask.cols >> (diff::Mask::kColumns - 1 - x)) & 1U) != 0 || ((mask.rows >> y) & 1U) != 0) {
+						c = c.greyOut(kGreyoutFull);
+					}
+					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
+				}
+			}
+		}
+		const pl::PresetLoadScene& scene = pl::preset_load_scene();
+		f.model = top == "none" ? fx::browser_digest(top, song_digest(song_), legacy_leds(), "", "", -1)
+		                        : fx::browser_digest(top, song_digest(song_), scene_leds(top != "load"),
+		                                             scene.current_dir(), scene.entered_text(), scene.file_index());
+		f.popups = popups_and_errors(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+private:
+	/// @brief Run the instrument load's job, ticking the shell between passes, until nothing is out.
+	void settle(uint32_t now) {
+		for (int32_t i = 0; i < 2000; ++i) {
+			const bool loading = deluge::gui::instrumentLoad.inFlight();
+			if (loading) {
+				deluge::gui::instrumentLoad.routine();
+			}
+			shell_.tick(now);
+			drain_notices();
+			lift_popup();
+			if (!loading && !deluge::gui::instrumentLoad.inFlight()) {
+				return;
+			}
+		}
+	}
+	static void settle_loads() {
+		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
+			deluge::gui::instrumentLoad.routine();
+		}
+	}
+
+	/// @brief Take the notices before the shell shows them: popups are compared on their own (`PopupCapture`), and a
+	///        frame's panel leaves them out.
+	static void drain_notices() {
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	}
+
+	/// @brief A popup a scene's action put up: record it as legacy's display recorded its own, and take it down, so the
+	///        frame's panel is the browser's page as legacy's is.
+	void lift_popup() {
+		const std::string lines = shell_.state_lines();
+		const size_t at = lines.find("notice ");
+		if (at == std::string::npos) {
+			return;
+		}
+		const size_t end = lines.find('\n', at);
+		const std::string line = lines.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+		const size_t space = line.find(' ');
+		popups_.shown(space == std::string::npos ? line : line.substr(space + 1));
+		(void)shell_.stack().remove(deluge::ui::shell::SceneKind::Popup);
+	}
+
+	[[nodiscard]] std::string_view top_name() {
+		if (shell_.stack().depth() == 0) {
+			return "none";
+		}
+		const deluge::ui::shell::Scene& top = shell_.stack().input_top();
+		if (top.kind() == pl::kPresetLoadSceneKind) {
+			return "load";
+		}
+		if (top.kind() == cm::kContextMenuSceneKind) {
+			return cm::context_menu_scene().descriptor_id() == cm::DescriptorId::LoadPreset ? "clone_menu" : "menu";
+		}
+		return "other";
+	}
+
+	const CaseSpec& spec_;
+	SongScope& song_;
+	deluge::ui::scenes::bind::test::RecordingCardActions cards_;
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	uitest::FakeSurfaceSet fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell shell_{fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	                                deluge::ui::shell::ShellConfig{}};
+	PopupCapture popups_;
+	size_t steps_ = 0;
+	uint32_t offset_ms_ = 0;
 };
 
 // --- the cases ------------------------------------------------------------------------------------
@@ -578,7 +845,8 @@ const std::vector<CaseSpec>& cases() {
 		add("synth_to_kit_refused", s).has_note = true;
 		s.clear();
 		click(s, ButtonId::Midi);
-		add("synth_to_midi", s);
+		// D223: legacy loads a switched type's first preset twice, the first copy left hibernating; the scene once.
+		add("synth_to_midi", s).c.mask.model_d_row = 223;
 		s.clear();
 		click(s, ButtonId::Cv);
 		add("synth_to_cv", s);
@@ -687,6 +955,26 @@ describe preset_load_differential_body("the preset load browser against legacy's
 				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
 				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
 			}
+		}
+	});
+
+	it("draws and does what legacy's load browser did, for every case", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		fx::write_load_presets();
+		for (const CaseSpec& spec : cases()) {
+			const std::optional<std::string> text =
+			    diff::read_file(fx::preset_load_oracle_dir() / diff::frozen_file_name(spec.c.name));
+			const std::optional<std::vector<diff::Frame>> frames =
+			    text.has_value() ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(spec.c.name + " is frozen");
+			if (!frames.has_value()) {
+				continue;
+			}
+			SongScope song{spec};
+			diff::FrozenSide frozen{*frames};
+			SceneSide scene{spec, song};
+			const std::optional<diff::Divergence> d = diff::run(spec.c, frozen, scene);
+			expect(diff::report(spec.c, d)).to_equal(std::string{});
 		}
 	});
 

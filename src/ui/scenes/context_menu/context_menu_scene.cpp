@@ -28,6 +28,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
@@ -73,6 +74,7 @@ namespace {
 /// `ResetSettings::getOptions()`: a single `STRING_FOR_OK`. **Not a NO/YES pair** -- legacy's
 /// "are you sure" confirmation is one option you either press select on or back out of.
 constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
+constexpr std::array kLoadPresetOptions{String::STRING_FOR_CLONE};
 /// The save options, in `save::SaveOption`'s order.
 constexpr std::array kSaveOptions{String::STRING_FOR_COLLECT_MEDIA, String::STRING_FOR_CREATE_FOLDER,
                                   String::STRING_FOR_DELETE};
@@ -389,6 +391,9 @@ AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*optio
 	if (save::save_scene().is_open()) {
 		save::save_scene().delete_selected();
 	}
+	else if (preset_load::preset_load_scene().is_open()) {
+		preset_load::preset_load_scene().delete_selected();
+	}
 	else if (song_load::song_load_scene().is_open()) {
 		song_load::song_load_scene().delete_selected();
 	}
@@ -424,6 +429,13 @@ Result overwrite_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event
 AfterAccept accept_save_option(const menu::MenuContext& /*ctx*/, uint8_t option) {
 	return save::save_scene().option_chosen(static_cast<save::SaveOption>(option)) ? AfterAccept::Close
 	                                                                               : AfterAccept::StayOpen;
+}
+
+/// `LoadInstrumentPreset::acceptCurrentOption`: CLONE loads a copy. The menu stays up; the copy's landing closes it
+/// with the browser, and a failed one shows its error and leaves it up.
+AfterAccept accept_load_preset(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
+	preset_load::preset_load_scene().clone_chosen();
+	return AfterAccept::StayOpen;
 }
 
 /// `SaveSongOrInstrument::isCurrentOptionAvailable`.
@@ -529,6 +541,13 @@ constexpr std::array kClearSongLeds{
     LedSetting{.led = led(ButtonId::Scale), .state = kLedOff},
 };
 
+/// `ContextMenuForLoading::focusRegained`: LOAD blinks, SAVE is off.
+constexpr std::array kForLoadingLeds{
+    LedSetting{.led = led(ButtonId::Load),
+               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+    LedSetting{.led = led(ButtonId::Save), .state = kLedOff},
+};
+
 /// `ContextMenuForSaving::focusRegained`: SAVE blinks, LOAD is off.
 constexpr std::array kForSavingLeds{
     LedSetting{.led = led(ButtonId::Save),
@@ -605,6 +624,11 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .pad = save_options_pad,
      .leds = kForSavingLeds,
      .accept_button = ButtonId::Save},
+    {.title = String::STRING_FOR_LOAD_PRESET,
+     .options = kLoadPresetOptions,
+     .accept = accept_load_preset,
+     .leds = kForLoadingLeds,
+     .accept_button = ButtonId::Load},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});

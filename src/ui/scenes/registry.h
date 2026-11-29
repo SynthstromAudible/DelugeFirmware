@@ -20,8 +20,8 @@
 /// (`overlay::kParamPopupSceneKind`), `FirstApp + 7` the record count-in digit
 /// (`overlay::kCountInSceneKind`), `FirstApp + 8` the slicer (`slicing::kSlicerSceneKind`),
 /// `FirstApp + 9` the audio clip view (`audio_clip::kAudioClipSceneKind`) -- the first ROOT scene
-/// in this table -- `FirstApp + 10` the save browser (`save::kSaveSceneKind`) and `FirstApp + 11` the song browser
-/// (`song_load::kSongLoadSceneKind`).
+/// in this table -- `FirstApp + 10` the save browser (`save::kSaveSceneKind`), `FirstApp + 11` the song browser
+/// (`song_load::kSongLoadSceneKind`) and `FirstApp + 12` the preset load browser (`preset_load::kPresetLoadSceneKind`).
 
 #include "ui/shell/scene.h"
 
@@ -124,6 +124,7 @@ menu::MenuScene& menu_scene();
 ///         `by_kind[SceneKind::FirstApp + 9]` is `&audio_clip::audio_clip_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 10]` is `&save::save_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 11]` is `&song_load::song_load_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 12]` is `&preset_load::preset_load_scene()`, whose
 ///         `by_kind[SceneKind::Screensaver]` is `&overlay::screensaver_scene()` (the one
 ///         shell-owned kind an application fills in -- see the note above), and whose every other
 ///         slot is null.
