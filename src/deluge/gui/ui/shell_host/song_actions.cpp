@@ -123,6 +123,8 @@ void clearSong() {
 	Song* const old = currentSong;
 	preLoadedSong->ensureAtLeastOneSessionClip();               // the built-in default synth; reads no card
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap below hands it to the render
+	// Complete: until now a launch event on the render must not have swapped it in. The swap below clears this again.
+	preLoadedSongIsComplete.store(true, std::memory_order_release);
 	playbackHandler.doSongSwap(playbackHandler.isEitherClockActive());
 	if (old != nullptr) {
 		AudioEngine::retire(old);

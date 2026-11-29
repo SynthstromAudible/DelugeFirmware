@@ -22,6 +22,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -157,6 +158,9 @@ Clip::~Clip() {
 		FREEZE_WITH_ERROR("E471");
 	}
 #endif
+	// AudioEngine::retire() already took a deleted clip out of MIDI follow's held-note table; this covers the clips
+	// destroyed without a retire (discarded during creation, a song torn down whole).
+	midiFollow.removeClip(this);
 	// Drop this clip's DOM structural record so the tree store doesn't accumulate dead entries. Guarded on
 	// the record being currentSong's: a whole song is torn down with currentSong null or already another song (whose
 	// clip ids may collide with this one's), and its entire project (clip_structure included) goes with it, so no
@@ -622,9 +626,21 @@ void Clip::beginInstance(Song* song, int32_t arrangementRecordPos) {
 			// clips to AudioEngine::retire(), which only the interaction tier may call. Believed unreachable: it needs
 			// the output's last instance to start at or after the record position, and arrangement recording clears
 			// the instances from that position on before it begins a new one.
+			const int32_t numInstancesBefore = std::ssize(output->clipInstances);
 			song->deletingClipInstanceForClip(output, clipInstance->clip, nullptr, false); // Calls audio routine...
 			clipInstanceI--;
-			goto setupClipInstance;
+			// For an arrangement-only clip that deletes the clip and its instances with it, and may free the array,
+			// so the pointer taken above is not used again: the slot is reused if it is still there, and otherwise a
+			// new instance goes in at its sorted position.
+			if (std::ssize(output->clipInstances) == numInstancesBefore) {
+				clipInstance = &output->clipInstances[clipInstanceI];
+				goto setupClipInstance;
+			}
+			if (auto inserted = output->clipInstances.insertSorted(arrangementRecordPos)) {
+				clipInstance = &output->clipInstances[*inserted];
+				goto setupClipInstance;
+			}
+			return;
 		}
 		else {
 			if (clipInstance->length > maxLength) {

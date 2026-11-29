@@ -74,6 +74,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
+#include "playback/render_requests.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -114,6 +115,10 @@ void pointKnobsAtRow(Output& output) {
 
 ArrangerView::ArrangerView() {
 	doingAutoScrollNow = false;
+	deluge::playback::setArrangementInsertHooks({
+	    .inserted = [](Output* output, int32_t index) { arrangerView.clipInstanceInsertedElsewhere(output, index); },
+	    .movedUnknown = [] { arrangerView.clipInstancesMovedUnknown(); },
+	});
 
 	lastInteractedOutputIndex = 0;
 	lastInteractedPos = -1;
@@ -1289,6 +1294,30 @@ void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, Cl
 	view.setActiveModControllableTimelineCounter(clip);
 }
 
+void ArrangerView::clipInstanceInsertedElsewhere(Output* output, int32_t index) {
+	if (output == pressedClipInstanceOutput && pressedClipInstanceIndex >= index) {
+		pressedClipInstanceIndex++;
+	}
+	if (lastInteractedClipInstance != nullptr && output == currentSong->getOutputFromIndex(lastInteractedOutputIndex)) {
+		ClipInstance* clipInstance =
+		    output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos));
+		lastInteractedClipInstance =
+		    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
+	}
+}
+
+void ArrangerView::clipInstancesMovedUnknown() {
+	if (lastInteractedClipInstance == nullptr) {
+		return;
+	}
+	Output* output = currentSong->getOutputFromIndex(lastInteractedOutputIndex);
+	ClipInstance* clipInstance =
+	    output != nullptr ? output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos))
+	                      : nullptr;
+	lastInteractedClipInstance =
+	    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
+}
+
 void ArrangerView::rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance) {
 	lastInteractedOutputIndex = yDisplay + currentSong->persistentView.arrangementYScroll;
 	lastInteractedPos = clipInstance->pos;
@@ -1438,6 +1467,9 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 				// To the right is allowed
 				else {
 					clipInstance = createClipInstance(output, y, squareStart);
+					if (clipInstance == nullptr) {
+						return; // Out of memory: createClipInstance() has shown the error
+					}
 				}
 			}
 		}
@@ -1461,6 +1493,10 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 	// Or, if no ClipInstance anywhere to the left, make a new one
 	else {
 		clipInstance = createClipInstance(output, y, squareStart);
+	}
+
+	if (clipInstance == nullptr) {
+		return; // Out of memory: createClipInstance() has shown the error
 	}
 
 	recordEditPadPress(output, clipInstance, x, y, xScroll);
@@ -2156,6 +2192,19 @@ itsInvalid:
 		}
 	}
 
+	// Unless the order of elements and the Output both stay, the ClipInstance is taken out of its old place before it
+	// goes into the new one: make sure that insert cannot fail first.
+	const bool movesInArray = newOutputToDragInto != pressedClipInstanceOutput
+	                          || (prevClipInstance != clipInstance && nextClipInstance != clipInstance);
+	if (movesInArray) {
+		if (!newOutputToDragInto->clipInstances.reserveExtra(1)) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			goto itsInvalid;
+		}
+		// The reserve may have moved the array this instance is in
+		clipInstance = &pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
+	}
+
 	pressedClipInstanceIsInValidPosition = true;
 
 	int32_t length = clipInstance->length;
@@ -2167,8 +2216,7 @@ itsInvalid:
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
 
 	// If order of elements hasn't changed and Output hasn't either...
-	if (newOutputToDragInto == pressedClipInstanceOutput
-	    && (prevClipInstance == clipInstance || nextClipInstance == clipInstance)) {
+	if (!movesInArray) {
 		deluge::edits::Context editCtx{*currentSong, currentSong->project};
 		deluge::edits::EditClipInstance instEdit{newOutputToDragInto,  clipInstance,       newStartPos,
 		                                         clipInstance->length, clipInstance->clip, action};
@@ -2184,8 +2232,8 @@ itsInvalid:
 		pressedClipInstanceOutput->clipInstances.erase(pressedClipInstanceOutput->clipInstances.begin()
 		                                               + pressedClipInstanceIndex);
 
+		// Cannot fail: the room was reserved above, and erasing gives none back
 		pressedClipInstanceIndex = newOutputToDragInto->clipInstances.insertSorted(newStartPos).value_or(-1);
-		// TODO: error check
 		clipInstance = &newOutputToDragInto->clipInstances[pressedClipInstanceIndex];
 		clipInstance->clip = clip;
 		clipInstance->length = length;

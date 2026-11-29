@@ -117,6 +117,7 @@ void KeyboardLayoutInKey::renderPads(RGB image[][kDisplayWidth + kSideBarWidth])
 			// If highlighting notes is active, do it
 			else if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
 			             == RuntimeFeatureStateToggle::On
+			         && note < kHighestKeyboardNote // The top of the scroll range reaches one past the array
 			         && getHighlightedNotes()[note] != 0) {
 				image[y][x] = colourSource.adjust(getHighlightedNotes()[note], 1);
 			}

@@ -823,7 +823,8 @@ void Session::showLaunchRepeatsRemaining() {
 }
 
 void Session::launchSchedulingMightNeedCancelling() {
-	if (!preLoadedSong && !areAnyClipsArmed()) {
+	// A song swap is armed only once the loaded song is complete: until then any scheduled launch is the clips'.
+	if (!preLoadedSongIsComplete.load(std::memory_order_acquire) && !areAnyClipsArmed()) {
 		cancelAllLaunchScheduling();
 		RootUI* rootUI = getRootUI();
 		if (songLoader.isLoadingSong()) {
@@ -2205,7 +2206,8 @@ bool Session::endPlayback() {
 	if (launchEventAtSwungTickCount || currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
 		cancelAllLaunchScheduling();
 
-		if (preLoadedSong) {
+		// A song still being loaded is not swapped in: the loader swaps it in itself once it is complete.
+		if (preLoadedSongIsComplete.load(std::memory_order_acquire) && preLoadedSong != nullptr) {
 			return true;
 		}
 		else {
@@ -2443,8 +2445,10 @@ traverseClips:
 				deluge::recording::endRecordingSoon();
 			}
 
-			// If we're doing a song swap...
-			if (preLoadedSong) {
+			// If we're doing a song swap... A launch that was already scheduled when a song load began does not swap
+			// in the song still being read: it launches as normal, and the loader arms the swap once the song is
+			// complete.
+			if (preLoadedSongIsComplete.load(std::memory_order_acquire) && preLoadedSong != nullptr) {
 				cancelAllLaunchScheduling();
 				lastSectionArmed = REALLY_OUT_OF_RANGE;
 				playbackHandler.doSongSwap();

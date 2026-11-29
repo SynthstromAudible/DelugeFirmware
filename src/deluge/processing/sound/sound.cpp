@@ -2305,10 +2305,11 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 				if (sourceEverActive && getSynthMode() != SynthMode::FM && oscType(s) == OscType::SAMPLE
 				    && voice->part.guides[s].audioFileHolder && voice->part.guides[s].audioFileHolder->audioFile) {
 
-					// For samples, set the current play pos for the new unison part, if num unison went up
-					if (newNum > oldNum) {
+					// For samples, set the current play pos for each new unison part, if num unison went up. The count
+					// can change by more than one at once (affect-entire on a kit whose drums differ)
+					for (int32_t u = std::max<int32_t>(oldNum, 1); u < newNum; u++) {
 
-						SourceSlot* newPart = &voice->kernel.unison_parts[oldNum].slots[s];
+						SourceSlot* newPart = &voice->kernel.unison_parts[u].slots[s];
 						SourceSlot* oldPart = &voice->kernel.unison_parts[oldNum - 1].slots[s];
 
 						newPart->active = oldPart->active;
@@ -2318,7 +2319,7 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 							newPart->phase_increment_stored_value = oldPart->phase_increment_stored_value;
 							newPart->carrier_feedback = oldPart->carrier_feedback;
 
-							SamplePlaybackAdapter& newSample = voice->part.ports(oldNum, s).sample;
+							SamplePlaybackAdapter& newSample = voice->part.ports(u, s).sample;
 							if (!newSample.cloneVoiceSampleFrom(voice->part.ports(oldNum - 1, s).sample)) {
 								newPart->active = false;
 								continue;
@@ -2336,10 +2337,11 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 							// TODO: should really check success of that...
 						}
 					}
-					else if (newNum < oldNum) {
-						for (int32_t l = 0; l < kNumClustersLoadedAhead; l++) {
-							voice->kernel.unison_parts[newNum].slots[s].unassign(false);
-						}
+
+					// Release every removed part's sample, if num unison went down: the voice's end unassigns only
+					// the parts below the count
+					for (int32_t u = newNum; u < oldNum; u++) {
+						voice->kernel.unison_parts[u].slots[s].unassign(false);
 					}
 				}
 			}

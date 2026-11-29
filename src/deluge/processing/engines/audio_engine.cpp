@@ -46,6 +46,7 @@
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/midi_follow.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
 #include "libdeluge/audio_io.h"
@@ -469,6 +470,15 @@ PLACE_SDRAM_BSS char paramManagerForSamplePreviewMemory[sizeof(ParamManagerForTi
 PLACE_SDRAM_BSS char sampleForPreviewMemory[sizeof(SoundDrum)];
 
 SampleRecorder* firstRecorder = nullptr;
+
+bool isSampleBeingRecorded(Sample const* sample) {
+	for (SampleRecorder* recorder = firstRecorder; recorder != nullptr; recorder = recorder->next) {
+		if (recorder->sample == sample) {
+			return true;
+		}
+	}
+	return false;
+}
 
 // Let's keep these grouped - the stuff we're gonna access regularly during audio rendering
 int32_t cpuDireness = 0;
@@ -2328,6 +2338,9 @@ void retire(Clip* clip) {
 		}
 	}
 	view.releaseKnobsIfOn(*clip);
+	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
+	// after this would otherwise send its note-off through the retired clip.
+	midiFollow.removeClip(clip);
 	withdraw_topology_naming(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);

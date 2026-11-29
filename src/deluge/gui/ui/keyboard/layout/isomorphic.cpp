@@ -124,6 +124,7 @@ void KeyboardLayoutIsomorphic::renderPads(RGB image[][kDisplayWidth + kSideBarWi
 			// If highlighting notes is active, do it
 			else if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
 			             == RuntimeFeatureStateToggle::On
+			         && noteCode < kHighestKeyboardNote // The top of the scroll range reaches one past the array
 			         && getHighlightedNotes()[noteCode] != 0) {
 				image[y][x] = noteColours[normalizedPadOffset].adjust(getHighlightedNotes()[noteCode], 1);
 			}

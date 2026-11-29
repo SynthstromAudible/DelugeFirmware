@@ -48,6 +48,9 @@ after it:
     CL-SAVEKIT      a playing kit clip's kit holds a second drum no note row has, triggered just before the song is
                     saved (Song::writeToFile() into memory, as the song save serialises): Kit::writeDataToFile() hands
                     that drum to the render (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot.
+                    Before the save, another clip of the kit is deleted from the arranger with undo, so the undo log
+                    holds it (undoHeld=1 on the first CL-SAVE line); a logged clip's rows may name the drum the save
+                    prunes, so the save must discard the log (undoHeld=0 on the second, required).
                     CL-SAVE says what the drum was doing at the save and how many bytes it wrote; CL-DANGLING (inKit=,
                     renderingActive=) whether the kit still holds it afterwards.
     CL-EPOCH0       first, at boot: Create New Song right after deluge_app_init() returns, before the audio tier has
@@ -75,6 +78,9 @@ after it:
     CL-SONGSWAP     the same load with the clock running and a synth sounding: the load arms a swap
                     (Session::armForSongSwap()), the render launches it (doSongSwap()), and
                     SongLoader::runFinishSegment() hands the old song to the render.
+    CL-HALFREAD     SONGSWAP, while the new song is published but not yet complete (before the arm): a clip launch
+                    scheduled for the next tick falls due. Required swapped=0: the launch must not swap in the
+                    half-loaded song.
     CL-BURST        BURSTSONG's song before the clear: how many outputs, session clips and registered Sounds it holds.
     CL-LETGO        BURSTSONG's letGoMicros: the host wall time of the longest block-top let-go during the clear -- the
                     one that lets go of the whole song, all of it inside one render block. Reported, not required.
@@ -91,6 +97,9 @@ after it:
                     currentClip or the gold knobs' focus still names the retired clip. Required 0 and 0.
     CL-FREED        per clip leg, before its leg line: the scenario renders a few blocks and reclaims, so the retired
                     clip is destroyed (and ~Clip()'s check runs) inside its own leg; pending= is what is still waiting.
+    CL-FOLLOW       per clip leg, after CL-FREED: held=1 when MIDI follow's held-note table still names the freed clip.
+                    The scenario puts the clip in the table just before the deletion, as a note held on a MIDI
+                    controller would. Required held=0: the note-off would otherwise go through the freed clip.
     CL-RECLAIM      printed twice: once after the other legs and before WONTSOUND, and once more after WONTSOUND has
                     run, each time AudioEngine::retiredPending() once the render has run and reclaimRetired() has been
                     called. The first is report-only; the final one (the last CL-RECLAIM line) is required pending=0.
@@ -306,6 +315,8 @@ def _required_failures(lines: list[str]) -> str:
         elif f"CL-FREED leg={leg} pending=0" not in lines:
             # The clip was never freed inside the leg, so ~Clip()'s check never ran on it: a 0 would prove nothing.
             failed += f"{leg}(not-freed) "
+        elif f"CL-FOLLOW leg={leg} held=0" not in lines:
+            failed += f"{leg}(follow) "
     # Just after the deletion, before any block: the interaction tier must no longer see the retired clip as the
     # current clip or the view's active one (AudioEngine::retire(Clip*) clears them itself).
     for leg in ("SESSIONDELETE", "ARRANGERNOUNDO"):
@@ -317,6 +328,19 @@ def _required_failures(lines: list[str]) -> str:
         line = _last_leg(lines, leg)
         if not line or "aborted=1" in line or not has_fields(line, soundsLive=0):
             failed += f"{leg} "
+    if "CL-HALFREAD leg=SONGSWAP swapped=0" not in lines:
+        failed += "SONGSWAP(halfread) "
+    # The undo log held a deleted clip of the kit before the save, and the save, pruning a drum, discarded it.
+    saves = starting(lines, "CL-SAVE leg=SAVEKIT ")
+    before = [line for line in saves if "bytes" not in fields(line)]
+    after = [line for line in saves if "bytes" in fields(line)]
+    if (
+        not before
+        or not has_fields(before[-1], undoHeld=1)
+        or not after
+        or not has_fields(after[-1], undoHeld=0)
+    ):
+        failed += "SAVEKIT(undo) "
     # The old song must be unreachable when ~Song runs.
     for leg in REQUIRED_SONG_LEGS:
         line = _last_leg(lines, leg)

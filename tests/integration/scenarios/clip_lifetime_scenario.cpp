@@ -102,6 +102,9 @@
 
 DELUGE_SCENARIO_DECLARE(clip_lifetime);
 
+/// MIDI follow's held-note table (io/midi/midi_follow.cpp): the clip each held note was sent to.
+extern Clip* clipForLastNoteReceived[kMaxMIDIValue + 1];
+
 /// Called right after deluge_app_init() (scenario_table.h's `onAppInit`): EPOCH0, clearing the song at boot, before the
 /// render has run a block. It does nothing when `CLIP_LIFETIME_FROM` names a later leg.
 extern "C" void deluge_scenario_clip_lifetime_boot(void);
@@ -216,6 +219,8 @@ bool g_reclaimDone = false;
 /// paths have already built the new song; Song::retiredPendingAtLastConstruction() once the leg's clear or load is
 /// over; and AudioEngine::retireViolations() at the start of the deletion.
 int32_t g_pendingAfterDelete = 0;
+/// SONGSWAP: whether the launch due mid-load has been scheduled (CL-HALFREAD).
+bool g_halfReadProbed = false;
 /// CLEARPLAYING: the temp-recorded Sample its audio clip holds. Compared by value only once the clear has run.
 Sample* g_tempSample = nullptr;
 /// BURSTSONG: AudioEngine::retireDrainMicrosMax() over the clear -- the longest block-top let-go.
@@ -487,6 +492,25 @@ Clip* cloneIntoSession(Clip* source) {
 	return clone;
 }
 
+/// Make session clip @p clip arrangement-only, the way the firmware makes one from a session clip: give it an instance
+/// in the arranger, then remove it from the session -- removeSessionClip() then moves it to arrangementOnlyClips
+/// (section 255) rather than deleting it.
+bool makeArrangementOnly(Clip* clip) {
+	Output* output = clip->output;
+	const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
+	if (i < 0) {
+		return setupFailed("no room for a clip instance");
+	}
+	ClipInstance& instance = output->clipInstances[i];
+	instance.length = clip->loopLength();
+	instance.clip = clip;
+	currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
+	if (!clip->isArrangementOnlyClip() || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
+		return setupFailed("the clip did not become arrangement-only");
+	}
+	return true;
+}
+
 /// BURSTSONG's song: @p first and kBurstOutputs - 1 more synth clips, each on a synth of its own, then a second clip
 /// on each of those synths.
 bool buildBurstSong(InstrumentClip* first) {
@@ -632,21 +656,8 @@ bool setupLeg() {
 	case Leg::ArrangerDelete:
 	case Leg::UndoDelete:
 	case Leg::ArrangerNoUndo: {
-		// An arrangement-only clip, made the way the firmware makes one from a session clip: give it an instance in
-		// the arranger, then remove it from the session -- removeSessionClip() then moves it to arrangementOnlyClips
-		// (section 255) rather than deleting it.
-		Output* output = clip->output;
-		const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
-		if (i < 0) {
-			return setupFailed("no room for a clip instance");
-		}
-		ClipInstance& instance = output->clipInstances[i];
-		instance.length = clip->loopLength();
-		instance.clip = clip;
-		currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
-		if (!clip->isArrangementOnlyClip()
-		    || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
-			return setupFailed("the clip did not become arrangement-only");
+		if (!makeArrangementOnly(clip)) {
+			return false;
 		}
 		// The user entered the clip from the arranger and came back out: it is still the current clip and the view's.
 		// The arranger's own gesture is made from the arranger.
@@ -853,11 +864,21 @@ void deleteLeg() {
 		// The kit's render kills the voices of a drum its clip has no row for, so the note held since the setup is
 		// gone by now -- but the drum stays in the set the render walks. Said before the save, which may end the
 		// process.
-		printf("CL-SAVE leg=SAVEKIT voicesAtSave=%d renderingActive=%d\n",
-		       static_cast<int32_t>(g_drum->numActiveVoices()), g_kit->renderingDrums.contains(g_drum) ? 1 : 0);
+		// A deleted clip of the same kit, kept by the undo log. The save prunes the orphan drum, and a logged clip
+		// may have a row naming a pruned drum, so the save discards the log first -- retiring this clip in the middle
+		// of the kit's own write.
+		g_step = "undoHeldKitClip";
+		Clip* held = cloneIntoSession(g_victim);
+		if (held != nullptr && makeArrangementOnly(held)) {
+			arrangerDeleteGesture(held, true);
+		}
+		printf("CL-SAVE leg=SAVEKIT voicesAtSave=%d renderingActive=%d undoHeld=%d\n",
+		       static_cast<int32_t>(g_drum->numActiveVoices()), g_kit->renderingDrums.contains(g_drum) ? 1 : 0,
+		       actionLogger.firstAction[BEFORE] != nullptr ? 1 : 0);
 		fflush(stdout);
 		const int32_t bytes = serializeSong();
-		printf("CL-SAVE leg=SAVEKIT bytes=%d\n", bytes);
+		printf("CL-SAVE leg=SAVEKIT bytes=%d undoHeld=%d\n", bytes,
+		       actionLogger.firstAction[BEFORE] != nullptr ? 1 : 0);
 		fflush(stdout);
 		break;
 	}
@@ -1181,6 +1202,10 @@ void runTick() {
 		// The handlers stay in until the report: what the deletion leaves dangling is read by the blocks after it.
 		installHandlers();
 		(void)AudioEngine::retireDrainMicrosMax(true);
+		if (isClipLeg(g_leg)) {
+			// A note held on a MIDI controller that MIDI follow sent to the clip: its note-off would go to this clip.
+			clipForLastNoteReceived[kNote] = g_victim;
+		}
 		deleteLeg();
 		// A clear has built the new song by now; a load has only opened its browser.
 		g_pendingAfterDelete = static_cast<int32_t>(AudioEngine::retiredPending());
@@ -1245,6 +1270,21 @@ void runTick() {
 		// The clear or load runs on its own, a tick at a time; an armed swap launches in the render, at the end of the
 		// longest clip's loop, and the song loader then destroys the old song (runFinishSegment()).
 		g_step = "await";
+		if (g_leg == Leg::SongSwap && !g_halfReadProbed && preLoadedSong != nullptr
+		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED
+		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+			// The new song is published but still being read or getting its essential samples, and a clip launch
+			// the user scheduled before the load falls due now: it must launch in the current song, not swap in the
+			// half-loaded one.
+			g_halfReadProbed = true;
+			Song* const before = currentSong;
+			g_step = "halfReadLaunch";
+			session.scheduleLaunchTiming(playbackHandler.lastSwungTickActioned + 1, 1, 1);
+			renderBlocks(kSwapBlocksPerStep);
+			printf("CL-HALFREAD leg=SONGSWAP swapped=%d\n", currentSong != before ? 1 : 0);
+			fflush(stdout);
+			g_step = "await";
+		}
 		renderBlocks(isLoadLeg(g_leg) && legPlays(g_leg) ? kSwapBlocksPerStep : 1);
 		if (g_wait.poll(songLegOver()) == WaitState::Pending) {
 			break;
@@ -1300,6 +1340,8 @@ void runTick() {
 			AudioEngine::reclaimRetired();
 			printf("CL-FREED leg=%s pending=%u\n", legName(g_leg),
 			       static_cast<unsigned>(AudioEngine::retiredPending()));
+			printf("CL-FOLLOW leg=%s held=%d\n", legName(g_leg),
+			       std::ranges::contains(clipForLastNoteReceived, g_victim) ? 1 : 0);
 			g_step = "report";
 		}
 		const int32_t clips = Clip::clipsDestroyedWhileReferenced() - g_clipsBefore;

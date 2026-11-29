@@ -51,6 +51,32 @@ describe synth_voice_spec_body("synth::Voice", ${
 		expect(peak).to_be_greater_than(int64_t{1} << 16);
 	});
 
+	// The FM modulator's pitch splits the note into an octave and a note within it, which indexes the frequency table
+	it("plays an FM note whose modulator is transposed far below the lowest note", _{
+		auto rig = std::make_unique<Rig>();
+		const NoteSetup setup = note_setup(OscType::SINE);
+		SoundConfig at_note_on = snapshot(SynthMode::FM);
+		at_note_on.voicing.transpose = -96;
+		at_note_on.engine.modulators[0].transpose = -96;
+		expect(rig->voice.note_on(setup, at_note_on, note(0), rig->clock(), 1, rig->noise)).to_be_true();
+		RenderConfig cfg = config(SynthMode::FM, OscType::SINE);
+		cfg.sound.voicing.transpose = -96;
+		cfg.sound.engine.modulators[0].transpose = -96;
+		expect(render_block(*rig, setup, cfg)).to_be_true();
+	});
+
+	// The glide's start splits the interval into an octave and a note within it, which indexes the interval table
+	it("glides from a note more than 120 semitones away", _{
+		for (const int32_t last : {0, 127}) {
+			auto rig = std::make_unique<Rig>();
+			NoteSetup setup = note_setup(OscType::SAW);
+			setup.porta = true;
+			setup.last_note_code = last;
+			expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(127 - last), rig->clock(), 1, rig->noise)).to_be_true();
+			expect(render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SAW))).to_be_true();
+		}
+	});
+
 	it("plays a sample through its port and releases a play-once sample before its end", _{
 		auto rig = std::make_unique<Rig>();
 		rig->samples[0][0] = FakeSamplePort{4000};

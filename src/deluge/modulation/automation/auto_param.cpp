@@ -989,6 +989,15 @@ adjustNodeJustReached:
 					int32_t iNew = nodesRef.insertSorted(posOverridingEnds)
 					                   .value_or(-1); // Can only do this now, after updating nodeJustReached, above
 					if (iNew != -1) {
+						// The insert shifted the later nodes and may have moved the array, and nodeJustReached is read
+						// again below when reversed. (Only reversed: otherwise a redundant node may have been deleted
+						// above, so iJustReached isn't valid any more - and isn't needed.)
+						if (reversed) {
+							if (iNew <= iJustReached) {
+								iJustReached++;
+							}
+							nodeJustReached = &nodesRef[iJustReached];
+						}
 						iRight = iNew;
 						ParamNode& inserted = nodesRef[iRight];
 						inserted.value = valueOverridingEnds;
@@ -2116,6 +2125,10 @@ void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t po
 				int32_t sourceI = resultingIndexes[0];
 				int32_t stopAtI = resultingIndexes[1];
 				int32_t destI = 0;
+				// Whether the second pass (the nodes after the wrap, at the start of the array) has been done. It
+				// can't be inferred from stopAtI, an index, against numNodesToStealAfterWrap, a count: the two are
+				// equal whenever the first pass ends at that index.
+				bool doneAfterWrap = false;
 
 goAgain:
 				while (sourceI < stopAtI) {
@@ -2131,7 +2144,8 @@ goAgain:
 					destI++;
 				}
 
-				if (stopAtI != numNodesToStealAfterWrap) {
+				if (!doneAfterWrap) {
+					doneAfterWrap = true;
 					sourceI = 0;
 					stopAtI = numNodesToStealAfterWrap;
 					goto goAgain;

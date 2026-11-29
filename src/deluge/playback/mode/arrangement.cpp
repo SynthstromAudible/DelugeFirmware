@@ -32,6 +32,7 @@
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "util/functions.h"
@@ -408,6 +409,12 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 		Error error = output->possiblyBeginArrangementRecording(currentSong, newPos);
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
+		}
+		else {
+			// The new ClipInstance went in at newPos, where no other starts: a pad held in the arranger may be on
+			// one it shifted along.
+			// The arranger's press state is the interaction tier's: on the render this is posted.
+			deluge::playback::arrangementClipInstanceInserted(output, output->clipInstances.firstAtOrAfter(newPos));
 		}
 	}
 }

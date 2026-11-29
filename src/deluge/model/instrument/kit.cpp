@@ -30,6 +30,7 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -279,6 +280,13 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 				// ... but, if no NoteRow has this Drum, we actually want to delete it now, so that its existence
 				// doesn't affect drumIndexes!
 				if (!song->findNoteRowForDrum(this, thisDrum)) {
+					// findNoteRowForDrum() does not see the deleted clips the undo log keeps, and their rows still
+					// name their drums so the deletion can be undone: undoing after this prune would restore a row
+					// naming a freed drum. Discard the log first. It holds only detached clips, which the save walks
+					// none of, and discarding it hands them to the render rather than freeing them here.
+					if (song == currentSong) {
+						actionLogger.deleteAllLogs();
+					}
 
 					{
 						AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
@@ -1792,7 +1800,8 @@ Drum* Kit::getDrumFromNoteCode(InstrumentClip* clip, int32_t noteCode) {
 	// default middle C1 note number = 36
 	// noteRowId + 36 = C1 up for kit sounds
 	// this is configurable through the default menu
-	if (noteCode >= 0) {
+	// No clip when the Kit has no active Clip: callers pass the model stack's timeline counter, which can be null.
+	if (noteCode >= 0 && clip != nullptr) {
 		int32_t index = noteCode;
 		if (index < std::ssize(clip->noteRows)) {
 			NoteRow* noteRow = clip->noteRows.tryGet(index);
@@ -1818,12 +1827,10 @@ void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithT
 void Kit::receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
                              int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
                              InstrumentClip* clip) {
-	Kit* kit = (Kit*)clip->output;
-	Drum* thisDrum = getDrumFromNoteCode(clip, note);
+	Drum* thisDrum = getDrumFromNoteCode(clip, note); // clip can be null; this Kit is its output anyway
 
 	if (thisDrum) {
-		kit->receivedNoteForDrum(modelStack, cable, on, channel, note, velocity, shouldRecordNotes, doingMidiThru,
-		                         thisDrum);
+		receivedNoteForDrum(modelStack, cable, on, channel, note, velocity, shouldRecordNotes, doingMidiThru, thisDrum);
 	}
 }
 
@@ -1841,11 +1848,9 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 		return;
 	}
 
-	Kit* kit = (Kit*)clip->output;
-	Drum* firstDrum = kit->getDrumFromIndex(0);
-
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
-		kit->receivedMPEYForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
+	// clip can be null (no active Clip); this Kit is its output anyway
+	for (Drum* thisDrum = getDrumFromIndex(0); thisDrum; thisDrum = thisDrum->next) {
+		receivedMPEYForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
 	}
 }
 

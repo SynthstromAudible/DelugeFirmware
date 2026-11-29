@@ -561,3 +561,9 @@ private:
 
 extern Song* currentSong;
 extern Song* preLoadedSong;
+/// [interaction] -> [render] Whether preLoadedSong is complete and may be swapped in. preLoadedSong is published while
+/// it is still being built (code that runs during loading looks at it), and the render's launch-event swap can run at
+/// any tick of a load, so a swap other than the builder's own waits for this. Release-stored true by the builder
+/// (SongLoader's arm segment, clearSong()) once the song is complete; cleared by PlaybackHandler::doSongSwap(). Read it
+/// (acquire) before preLoadedSong: while it is true, preLoadedSong is non-null and fully written.
+extern std::atomic<bool> preLoadedSongIsComplete;

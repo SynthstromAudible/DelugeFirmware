@@ -40,6 +40,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
+#include "util/const_functions.h"
 #include "util/sound_menu_open.h"
 #include <cstring>
 #include <optional>
@@ -698,7 +699,8 @@ void KeyboardScreen::selectEncoderAction(int8_t offset) {
 
 		bool useSharps = FlashStorage::defaultUseSharps;
 		toggleScaleModeOnButtonRelease = false;
-		int32_t newRootNote = ((currentSong->project.scale.key.rootNote + kOctaveSize) + offset) % kOctaveSize;
+		// offset can be more than an octave down (a fast turn), so wrap into 0..11 with mod(), not %
+		int32_t newRootNote = mod(currentSong->project.scale.key.rootNote + offset, kOctaveSize);
 		instrumentClipView.setupChangingOfRootNote(newRootNote);
 
 		char noteName[3] = {0};

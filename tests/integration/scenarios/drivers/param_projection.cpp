@@ -2430,6 +2430,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		    {{48, 7, false}},
 		    {{0, 10, true}, {32, 20, true}, {64, 30, false}, {96, -40, true}},
 		    {{5, 1, false}, {40, 2, false}, {90, 3, false}, {110, 4, false}}, // spans a loop-wrap region
+		    {{5, 1, false}}, // a wrapping region whose only node lies past the wrap
 		};
 		const int32_t loopLen = 128;
 
