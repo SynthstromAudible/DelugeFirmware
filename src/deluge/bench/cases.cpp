@@ -8,8 +8,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
 #include <type_traits>
 
 namespace deluge::bench {
@@ -557,591 +560,718 @@ void Chain3FusedCase::block(std::size_t /*n*/) {
 	chain_.render_block(spans_.a, spans_.out);
 }
 
-CaseSet& case_set() {
-	static CaseSet set;
-	return set;
+namespace {
+
+/// @brief The DELUGE_DSP_BENCH_ONLY filter: a case is built only if its name contains it (empty keeps every case).
+#if defined(DELUGE_DSP_BENCH_ONLY)
+constexpr std::string_view kBenchOnly = DELUGE_DSP_BENCH_ONLY;
+#else
+constexpr std::string_view kBenchOnly;
+#endif
+/// @brief The DELUGE_DSP_BENCH_SKIP filter: a case whose name contains it is not built (empty skips none).
+#if defined(DELUGE_DSP_BENCH_SKIP)
+constexpr std::string_view kBenchSkip = DELUGE_DSP_BENCH_SKIP;
+#else
+constexpr std::string_view kBenchSkip;
+#endif
+
+/// @brief Whether the case named @p name is built: the calibration loop always, the rest as the filters say.
+[[nodiscard]] constexpr bool case_kept(std::string_view name) {
+	if (name == "calibration_loop") {
+		return true;
+	}
+	const bool only = kBenchOnly.empty() || name.find(kBenchOnly) != std::string_view::npos;
+	const bool skip = !kBenchSkip.empty() && name.find(kBenchSkip) != std::string_view::npos;
+	return only && !skip;
 }
+
+/// @brief A list's cases: up to kCapacity, the ones its filters keep.
+template <std::size_t kCapacity>
+class CaseArray {
+public:
+	/// @brief Appends @p c.
+	constexpr void add(Case c) {
+		assert(size_ < kCapacity);
+		cases_[size_++] = c;
+	}
+	/// @return The cases added.
+	[[nodiscard]] std::span<const Case> cases() const { return {cases_.data(), size_}; }
+
+private:
+	std::array<Case, kCapacity> cases_{};
+	std::size_t size_ = 0;
+};
+
+} // namespace
+
+/// @brief Adds the case @p name, a function-local static made from the rest (a prvalue of its type), to @p list,
+/// unless the filters leave it out: then the case, and its code, are not in the image.
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): the name is both the case's identifier and its result-line string.
+#define DELUGE_BENCH_CASE(list, name, ...)                                                                             \
+	if constexpr (case_kept(#name)) {                                                                                  \
+		static auto name = __VA_ARGS__;                                                                                \
+		(list).add(make_case(#name, name));                                                                            \
+	}
 
 namespace {
 
 /// @brief The kernels list.
-std::span<const Case> kernel_list(CaseSet& s) {
-	static const std::array kernels{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("amplitude", s.amplitude),
-	    make_case("crude_amplitude", s.crude_amplitude),
-	    make_case("pulse", s.pulse),
-	    make_case("band_limited_table", s.band_limited_table),
-	    make_case("crude_saw", s.crude_saw),
-	    make_case("crude_square", s.crude_square),
-	    make_case("crude_triangle", s.crude_triangle),
-	    make_case("synced_pulse", s.synced_pulse),
-	    make_case("wavetable", s.wavetable),
-	    make_case("mono_gain", s.mono_gain),
-	    make_case("mono_vec_gain", s.mono_vec_gain),
-	    make_case("stereo_gain", s.stereo_gain),
-	    make_case("duck_envelope", s.duck_envelope),
-	    make_case("shift_tracker", s.shift_tracker),
-	    make_case("one_pole_lp", s.one_pole_lp),
-	    make_case("one_pole_ap", s.one_pole_ap),
-	    make_case("antialiased_tanh", s.antialiased_tanh),
-	    make_case("tanh3", s.tanh3),
-	    make_case("dry_wet_blend", s.dry_wet_blend),
-	    make_case("release_rate", s.release_rate),
-	    make_case("supersaw", s.supersaw),
-	    make_case("sample_interpolate", s.sample_interpolate),
-	};
-	return kernels;
+std::span<const Case> kernel_list() {
+	static const auto kernels = [] {
+		CaseArray<23> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, amplitude, AmplitudeCase{});
+		DELUGE_BENCH_CASE(list, crude_amplitude, CrudeAmplitudeCase{});
+		DELUGE_BENCH_CASE(list, pulse, PulseCase{});
+		DELUGE_BENCH_CASE(list, band_limited_table, BandLimitedTableCase{});
+		DELUGE_BENCH_CASE(list, crude_saw, CrudeSawCase{});
+		DELUGE_BENCH_CASE(list, crude_square, CrudeSquareCase{});
+		DELUGE_BENCH_CASE(list, crude_triangle, CrudeTriangleCase{});
+		DELUGE_BENCH_CASE(list, synced_pulse, SyncedPulseCase{});
+		DELUGE_BENCH_CASE(list, wavetable, WavetableCase{});
+		DELUGE_BENCH_CASE(list, mono_gain, MonoGainCase{});
+		DELUGE_BENCH_CASE(list, mono_vec_gain, MonoVecGainCase{});
+		DELUGE_BENCH_CASE(list, stereo_gain, StereoGainCase{});
+		DELUGE_BENCH_CASE(list, duck_envelope, DuckEnvelopeCase{});
+		DELUGE_BENCH_CASE(list, shift_tracker, ShiftTrackerCase{});
+		DELUGE_BENCH_CASE(list, one_pole_lp, OnePoleLowPassCase{});
+		DELUGE_BENCH_CASE(list, one_pole_ap, OnePoleAllPassCase{});
+		DELUGE_BENCH_CASE(list, antialiased_tanh, AntialiasedTanhCase{});
+		DELUGE_BENCH_CASE(list, tanh3, Tanh3Case{});
+		DELUGE_BENCH_CASE(list, dry_wet_blend, DryWetBlendCase{});
+		DELUGE_BENCH_CASE(list, release_rate, ReleaseRateCase{});
+		DELUGE_BENCH_CASE(list, supersaw, SupersawCase{});
+		DELUGE_BENCH_CASE(list, sample_interpolate, SampleInterpolateCase{});
+		return list;
+	}();
+	return kernels.cases();
 }
 
 /// @brief The lanes list.
-std::span<const Case> lanes_list(CaseSet& s) {
-	static const std::array lanes{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("one_pole_lp", s.one_pole_lp),
-	    make_case("one_pole_x2", s.one_pole_x2),
-	    make_case("one_pole_x4", s.one_pole_x4),
-	    make_case("shift_tracker", s.shift_tracker),
-	    make_case("shift_tracker_x4", s.shift_tracker_x4),
-	    make_case("shift_tracker_x8", s.shift_tracker_x8),
-	    make_case("antialiased_tanh", s.antialiased_tanh),
-	    make_case("stereo_antialiased_tanh", s.stereo_antialiased_tanh),
-	    make_case("mono_gain", s.mono_gain),
-	    make_case("stereo_gain", s.stereo_gain),
-	};
-	return lanes;
+std::span<const Case> lanes_list() {
+	static const auto lanes = [] {
+		CaseArray<11> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, one_pole_lp, OnePoleLowPassCase{});
+		DELUGE_BENCH_CASE(list, one_pole_x2, OnePoleX2Case{});
+		DELUGE_BENCH_CASE(list, one_pole_x4, OnePoleX4Case{});
+		DELUGE_BENCH_CASE(list, shift_tracker, ShiftTrackerCase{});
+		DELUGE_BENCH_CASE(list, shift_tracker_x4, ShiftTrackerX4Case{});
+		DELUGE_BENCH_CASE(list, shift_tracker_x8, ShiftTrackerX8Case{});
+		DELUGE_BENCH_CASE(list, antialiased_tanh, AntialiasedTanhCase{});
+		DELUGE_BENCH_CASE(list, stereo_antialiased_tanh, StereoAntialiasedTanhCase{});
+		DELUGE_BENCH_CASE(list, mono_gain, MonoGainCase{});
+		DELUGE_BENCH_CASE(list, stereo_gain, StereoGainCase{});
+		return list;
+	}();
+	return lanes.cases();
 }
 
 /// @brief The chain list.
-std::span<const Case> chain_list(CaseSet& s) {
-	static const std::array chain{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("delay_feedback_legacy_analog", s.delay_feedback_legacy_analog),
-	    make_case("delay_feedback_passes_analog", s.delay_feedback_passes_analog),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_passes_digital", s.delay_feedback_passes_digital),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	    make_case("delay_feedback_chain_digital_out_of_place", s.delay_feedback_chain_digital_out_of_place),
-	    make_case("tanh3", s.tanh3),
-	    make_case("one_pole_lp", s.one_pole_lp),
-	    make_case("shift_tracker", s.shift_tracker),
-	    make_case("chain3_passes", s.chain3_passes),
-	    make_case("chain3_fused", s.chain3_fused),
-	};
-	return chain;
+std::span<const Case> chain_list() {
+	static const auto chain = [] {
+		CaseArray<12> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, delay_feedback_legacy_analog, DelayFeedbackLegacyAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_passes_analog, DelayFeedbackPassesAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_passes_digital, DelayFeedbackPassesDigitalCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital_out_of_place, DelayFeedbackChainDigitalOutOfPlaceCase{});
+		DELUGE_BENCH_CASE(list, tanh3, Tanh3Case{});
+		DELUGE_BENCH_CASE(list, one_pole_lp, OnePoleLowPassCase{});
+		DELUGE_BENCH_CASE(list, shift_tracker, ShiftTrackerCase{});
+		DELUGE_BENCH_CASE(list, chain3_passes, Chain3PassesCase{});
+		DELUGE_BENCH_CASE(list, chain3_fused, Chain3FusedCase{});
+		return list;
+	}();
+	return chain.cases();
 }
 
 /// @brief The delay list.
-std::span<const Case> delay_list(CaseSet& s) {
-	static const std::array delay{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("delay_whole_native_straight_digital", s.delay_whole_native_straight_digital),
-	    make_case("delay_whole_native_straight_analog", s.delay_whole_native_straight_analog),
-	    make_case("delay_whole_native_cross_digital", s.delay_whole_native_cross_digital),
-	    make_case("delay_whole_native_cross_analog", s.delay_whole_native_cross_analog),
-	    make_case("delay_whole_res_lo_straight_digital", s.delay_whole_res_lo_straight_digital),
-	    make_case("delay_whole_res_lo_straight_analog", s.delay_whole_res_lo_straight_analog),
-	    make_case("delay_whole_res_lo_cross_digital", s.delay_whole_res_lo_cross_digital),
-	    make_case("delay_whole_res_lo_cross_analog", s.delay_whole_res_lo_cross_analog),
-	    make_case("delay_whole_res_hi_straight_digital", s.delay_whole_res_hi_straight_digital),
-	    make_case("delay_whole_res_hi_straight_analog", s.delay_whole_res_hi_straight_analog),
-	    make_case("delay_whole_res_hi_cross_digital", s.delay_whole_res_hi_cross_digital),
-	    make_case("delay_whole_res_hi_cross_analog", s.delay_whole_res_hi_cross_analog),
-	    make_case("delay_whole_growing", s.delay_whole_growing),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return delay;
+std::span<const Case> delay_list() {
+	static const auto delay = [] {
+		CaseArray<16> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, delay_whole_native_straight_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::NATIVE, false, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_native_straight_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::NATIVE, false, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_native_cross_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::NATIVE, true, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_native_cross_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::NATIVE, true, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_lo_straight_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_LO, false, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_lo_straight_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_LO, false, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_lo_cross_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_LO, true, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_lo_cross_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_LO, true, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_hi_straight_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_HI, false, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_hi_straight_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_HI, false, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_hi_cross_digital,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_HI, true, false)});
+		DELUGE_BENCH_CASE(list, delay_whole_res_hi_cross_analog,
+		                  DelayWholeCase{delay_whole_mode(DelayTapeForm::RES_HI, true, true)});
+		DELUGE_BENCH_CASE(list, delay_whole_growing, DelayWholeCase{kDelayWholeGrowing});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return delay.cases();
 }
 
 /// @brief The filters list.
-std::span<const Case> filters_list(CaseSet& s) {
-	static const std::array filters{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("filter_lp12_mono", s.filter_lp12_mono),
-	    make_case("filter_lp12_stereo", s.filter_lp12_stereo),
-	    make_case("filter_lp24_mono", s.filter_lp24_mono),
-	    make_case("filter_lp24_stereo", s.filter_lp24_stereo),
-	    make_case("filter_lpdrive_mono", s.filter_lpdrive_mono),
-	    make_case("filter_lpdrive_stereo", s.filter_lpdrive_stereo),
-	    make_case("filter_lpdrive_os_mono", s.filter_lpdrive_os_mono),
-	    make_case("filter_lpdrive_os_stereo", s.filter_lpdrive_os_stereo),
-	    make_case("filter_hp_mono", s.filter_hp_mono),
-	    make_case("filter_hp_stereo", s.filter_hp_stereo),
-	    make_case("filter_lp12_resonant_mono", s.filter_lp12_resonant_mono),
-	    make_case("filter_lp12_resonant_stereo", s.filter_lp12_resonant_stereo),
-	    make_case("filter_lp24_resonant_mono", s.filter_lp24_resonant_mono),
-	    make_case("filter_lp24_resonant_stereo", s.filter_lp24_resonant_stereo),
-	    make_case("filter_lpdrive_resonant_mono", s.filter_lpdrive_resonant_mono),
-	    make_case("filter_lpdrive_resonant_stereo", s.filter_lpdrive_resonant_stereo),
-	    make_case("filter_lp12_unresonant_mono", s.filter_lp12_unresonant_mono),
-	    make_case("filter_lp12_unresonant_stereo", s.filter_lp12_unresonant_stereo),
-	    make_case("filter_lp24_unresonant_mono", s.filter_lp24_unresonant_mono),
-	    make_case("filter_lp24_unresonant_stereo", s.filter_lp24_unresonant_stereo),
-	    make_case("filter_lpdrive_unresonant_mono", s.filter_lpdrive_unresonant_mono),
-	    make_case("filter_lpdrive_unresonant_stereo", s.filter_lpdrive_unresonant_stereo),
-	    make_case("filter_hp_morph_mono", s.filter_hp_morph_mono),
-	    make_case("filter_hp_morph_stereo", s.filter_hp_morph_stereo),
-	    make_case("filter_svf_band_mono", s.filter_svf_band_mono),
-	    make_case("filter_svf_band_stereo", s.filter_svf_band_stereo),
-	    make_case("filter_svf_notch_mono", s.filter_svf_notch_mono),
-	    make_case("filter_svf_notch_stereo", s.filter_svf_notch_stereo),
-	    make_case("filterset_hl_stereo", s.filterset_hl_stereo),
-	    make_case("filterset_lh_stereo", s.filterset_lh_stereo),
-	    make_case("filterset_par_stereo", s.filterset_par_stereo),
-	    make_case("filter_lp24_fading_stereo", s.filter_lp24_fading_stereo),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return filters;
+std::span<const Case> filters_list() {
+	static const auto filters = [] {
+		CaseArray<35> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, filter_lp12_mono, FilterMonoCase{kFilterLow12});
+		DELUGE_BENCH_CASE(list, filter_lp12_stereo, FilterStereoCase{kFilterLow12});
+		DELUGE_BENCH_CASE(list, filter_lp24_mono, FilterMonoCase{kFilterLow24});
+		DELUGE_BENCH_CASE(list, filter_lp24_stereo, FilterStereoCase{kFilterLow24});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_mono, FilterMonoCase{kFilterLowDrive});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_stereo, FilterStereoCase{kFilterLowDrive});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_os_mono, FilterMonoCase{kFilterLowDriveOs});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_os_stereo, FilterStereoCase{kFilterLowDriveOs});
+		DELUGE_BENCH_CASE(list, filter_hp_mono, FilterMonoCase{kFilterHigh});
+		DELUGE_BENCH_CASE(list, filter_hp_stereo, FilterStereoCase{kFilterHigh});
+		DELUGE_BENCH_CASE(list, filter_lp12_resonant_mono, FilterMonoCase{kFilterLow12Resonant});
+		DELUGE_BENCH_CASE(list, filter_lp12_resonant_stereo, FilterStereoCase{kFilterLow12Resonant});
+		DELUGE_BENCH_CASE(list, filter_lp24_resonant_mono, FilterMonoCase{kFilterLow24Resonant});
+		DELUGE_BENCH_CASE(list, filter_lp24_resonant_stereo, FilterStereoCase{kFilterLow24Resonant});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_resonant_mono, FilterMonoCase{kFilterLowDriveResonant});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_resonant_stereo, FilterStereoCase{kFilterLowDriveResonant});
+		DELUGE_BENCH_CASE(list, filter_lp12_unresonant_mono, FilterMonoCase{kFilterLow12Unresonant});
+		DELUGE_BENCH_CASE(list, filter_lp12_unresonant_stereo, FilterStereoCase{kFilterLow12Unresonant});
+		DELUGE_BENCH_CASE(list, filter_lp24_unresonant_mono, FilterMonoCase{kFilterLow24Unresonant});
+		DELUGE_BENCH_CASE(list, filter_lp24_unresonant_stereo, FilterStereoCase{kFilterLow24Unresonant});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_unresonant_mono, FilterMonoCase{kFilterLowDriveUnresonant});
+		DELUGE_BENCH_CASE(list, filter_lpdrive_unresonant_stereo, FilterStereoCase{kFilterLowDriveUnresonant});
+		DELUGE_BENCH_CASE(list, filter_hp_morph_mono, FilterMonoCase{kFilterHighMorph});
+		DELUGE_BENCH_CASE(list, filter_hp_morph_stereo, FilterStereoCase{kFilterHighMorph});
+		DELUGE_BENCH_CASE(list, filter_svf_band_mono, FilterMonoCase{kFilterSvfBand});
+		DELUGE_BENCH_CASE(list, filter_svf_band_stereo, FilterStereoCase{kFilterSvfBand});
+		DELUGE_BENCH_CASE(list, filter_svf_notch_mono, FilterMonoCase{kFilterSvfNotch});
+		DELUGE_BENCH_CASE(list, filter_svf_notch_stereo, FilterStereoCase{kFilterSvfNotch});
+		DELUGE_BENCH_CASE(list, filterset_hl_stereo,
+		                  FilterStereoCase{filter_set_case(dsp::fixed::FilterRoute::HIGH_TO_LOW)});
+		DELUGE_BENCH_CASE(list, filterset_lh_stereo,
+		                  FilterStereoCase{filter_set_case(dsp::fixed::FilterRoute::LOW_TO_HIGH)});
+		DELUGE_BENCH_CASE(list, filterset_par_stereo,
+		                  FilterStereoCase{filter_set_case(dsp::fixed::FilterRoute::PARALLEL)});
+		DELUGE_BENCH_CASE(list, filter_lp24_fading_stereo, FilterStereoCase{kFilterLow24Fading});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return filters.cases();
 }
 
 /// @brief The compressor list.
-std::span<const Case> compressor_list(CaseSet& s) {
-	static const std::array compressor{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("compressor_wet_render", s.compressor_wet_render),
-	    make_case("compressor_wet_neutral", s.compressor_wet_neutral),
-	    make_case("compressor_blend_render", s.compressor_blend_render),
-	    make_case("compressor_blend_neutral", s.compressor_blend_neutral),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return compressor;
+std::span<const Case> compressor_list() {
+	static const auto compressor = [] {
+		CaseArray<7> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, compressor_wet_render, CompressorCase{kCompressorWetRender});
+		DELUGE_BENCH_CASE(list, compressor_wet_neutral, CompressorCase{kCompressorWetNeutral});
+		DELUGE_BENCH_CASE(list, compressor_blend_render, CompressorCase{kCompressorBlendRender});
+		DELUGE_BENCH_CASE(list, compressor_blend_neutral, CompressorCase{kCompressorBlendNeutral});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return compressor.cases();
 }
 
 /// @brief The mod FX list.
-std::span<const Case> mod_fx_list(CaseSet& s) {
-	static const std::array mod_fx{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("mod_fx_chorus_stereo", s.mod_fx_chorus_stereo),
-	    make_case("mod_fx_chorus_mono", s.mod_fx_chorus_mono),
-	    make_case("mod_fx_chorus_stereo_stereo", s.mod_fx_chorus_stereo_stereo),
-	    make_case("mod_fx_chorus_stereo_mono", s.mod_fx_chorus_stereo_mono),
-	    make_case("mod_fx_dimension_stereo", s.mod_fx_dimension_stereo),
-	    make_case("mod_fx_dimension_mono", s.mod_fx_dimension_mono),
-	    make_case("mod_fx_flanger_stereo", s.mod_fx_flanger_stereo),
-	    make_case("mod_fx_flanger_mono", s.mod_fx_flanger_mono),
-	    make_case("mod_fx_warble_stereo", s.mod_fx_warble_stereo),
-	    make_case("mod_fx_warble_mono", s.mod_fx_warble_mono),
-	    make_case("mod_fx_phaser", s.mod_fx_phaser),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return mod_fx;
+std::span<const Case> mod_fx_list() {
+	static const auto mod_fx = [] {
+		CaseArray<14> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, mod_fx_chorus_stereo, ModFxCase{kModFxChorusStereo});
+		DELUGE_BENCH_CASE(list, mod_fx_chorus_mono, ModFxCase{kModFxChorusMono});
+		DELUGE_BENCH_CASE(list, mod_fx_chorus_stereo_stereo, ModFxCase{kModFxChorusStereoStereo});
+		DELUGE_BENCH_CASE(list, mod_fx_chorus_stereo_mono, ModFxCase{kModFxChorusStereoMono});
+		DELUGE_BENCH_CASE(list, mod_fx_dimension_stereo, ModFxCase{kModFxDimensionStereo});
+		DELUGE_BENCH_CASE(list, mod_fx_dimension_mono, ModFxCase{kModFxDimensionMono});
+		DELUGE_BENCH_CASE(list, mod_fx_flanger_stereo, ModFxCase{kModFxFlangerStereo});
+		DELUGE_BENCH_CASE(list, mod_fx_flanger_mono, ModFxCase{kModFxFlangerMono});
+		DELUGE_BENCH_CASE(list, mod_fx_warble_stereo, ModFxCase{kModFxWarbleStereo});
+		DELUGE_BENCH_CASE(list, mod_fx_warble_mono, ModFxCase{kModFxWarbleMono});
+		DELUGE_BENCH_CASE(list, mod_fx_phaser, ModFxCase{kModFxPhaser});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return mod_fx.cases();
 }
 
 /// @brief The granular list.
-std::span<const Case> granular_list(CaseSet& s) {
-	static const std::array granular{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("granular_sparse_unison", s.granular_sparse_unison),
-	    make_case("granular_sparse_random", s.granular_sparse_random),
-	    make_case("granular_dense_unison", s.granular_dense_unison),
-	    make_case("granular_dense_random", s.granular_dense_random),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return granular;
+std::span<const Case> granular_list() {
+	static const auto granular = [] {
+		CaseArray<7> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, granular_sparse_unison, GranularCase{kGranularSparseUnison});
+		DELUGE_BENCH_CASE(list, granular_sparse_random, GranularCase{kGranularSparseRandom});
+		DELUGE_BENCH_CASE(list, granular_dense_unison, GranularCase{kGranularDenseUnison});
+		DELUGE_BENCH_CASE(list, granular_dense_random, GranularCase{kGranularDenseRandom});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return granular.cases();
 }
 
 /// @brief The stutter list.
-std::span<const Case> stutter_list(CaseSet& s) {
-	static const std::array stutter{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("stutter_record_native", s.stutter_record_native),
-	    make_case("stutter_record_resampled", s.stutter_record_resampled),
-	    make_case("stutter_play_native", s.stutter_play_native),
-	    make_case("stutter_play_resampled", s.stutter_play_resampled),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return stutter;
+std::span<const Case> stutter_list() {
+	static const auto stutter = [] {
+		CaseArray<7> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, stutter_record_native, StutterCase{{.play = false, .resampled = false}});
+		DELUGE_BENCH_CASE(list, stutter_record_resampled, StutterCase{{.play = false, .resampled = true}});
+		DELUGE_BENCH_CASE(list, stutter_play_native, StutterCase{{.play = true, .resampled = false}});
+		DELUGE_BENCH_CASE(list, stutter_play_resampled, StutterCase{{.play = true, .resampled = true}});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return stutter.cases();
 }
 
 /// @brief The reverb list.
-std::span<const Case> reverb_list(CaseSet& s) {
-	static const std::array reverb{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("reverb_freeverb", s.reverb_freeverb),
-	    make_case("reverb_mutable", s.reverb_mutable),
-	    make_case("reverb_digital", s.reverb_digital),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return reverb;
+std::span<const Case> reverb_list() {
+	static const auto reverb = [] {
+		CaseArray<6> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, reverb_freeverb, ReverbCase{ReverbKind::FREEVERB});
+		DELUGE_BENCH_CASE(list, reverb_mutable, ReverbCase{ReverbKind::MUTABLE});
+		DELUGE_BENCH_CASE(list, reverb_digital, ReverbCase{ReverbKind::DIGITAL});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return reverb.cases();
 }
 
 /// @brief The DX7 list.
-std::span<const Case> dx7_list(CaseSet& s) {
-	static const std::array dx7{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("dx7_modern_alg1", s.dx7_modern_alg1),
-	    make_case("dx7_modern_alg32", s.dx7_modern_alg32),
-	    make_case("dx7_mki_alg1_fb", s.dx7_mki_alg1_fb),
-	    make_case("dx7_mki_alg4_fb3", s.dx7_mki_alg4_fb3),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return dx7;
+std::span<const Case> dx7_list() {
+	static const auto dx7 = [] {
+		CaseArray<7> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, dx7_modern_alg1, Dx7Case{kDx7ModernAlg1});
+		DELUGE_BENCH_CASE(list, dx7_modern_alg32, Dx7Case{kDx7ModernAlg32});
+		DELUGE_BENCH_CASE(list, dx7_mki_alg1_fb, Dx7Case{kDx7MkIAlg1Fb});
+		DELUGE_BENCH_CASE(list, dx7_mki_alg4_fb3, Dx7Case{kDx7MkIAlg4Fb3});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return dx7.cases();
 }
 
 /// @brief The effect chain list.
-std::span<const Case> fx_chains_list(CaseSet& s) {
-	static const std::array fx_chains{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fx_chain_sound", s.fx_chain_sound),
-	    make_case("fx_chain_sound_reference", s.fx_chain_sound_reference),
-	    make_case("fx_chain_clip", s.fx_chain_clip),
-	    make_case("fx_chain_clip_reference", s.fx_chain_clip_reference),
-	    make_case("fx_chain_master", s.fx_chain_master),
-	    make_case("fx_chain_master_reference", s.fx_chain_master_reference),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return fx_chains;
+std::span<const Case> fx_chains_list() {
+	static const auto fx_chains = [] {
+		CaseArray<9> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fx_chain_sound, FxChainCase{{.home = FxChainHome::SOUND, .reference = false}});
+		DELUGE_BENCH_CASE(list, fx_chain_sound_reference, FxChainCase{{.home = FxChainHome::SOUND, .reference = true}});
+		DELUGE_BENCH_CASE(list, fx_chain_clip, FxChainCase{{.home = FxChainHome::CLIP, .reference = false}});
+		DELUGE_BENCH_CASE(list, fx_chain_clip_reference, FxChainCase{{.home = FxChainHome::CLIP, .reference = true}});
+		DELUGE_BENCH_CASE(list, fx_chain_master, FxChainCase{{.home = FxChainHome::MASTER, .reference = false}});
+		DELUGE_BENCH_CASE(list, fx_chain_master_reference,
+		                  FxChainCase{{.home = FxChainHome::MASTER, .reference = true}});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return fx_chains.cases();
 }
 
 /// @brief The FFT forward list.
-std::span<const Case> fft_forward_list(CaseSet& s) {
-	static const std::array fft_forward{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fft_fwd_16", s.fft_fwd_16),
-	    make_case("fft_fwd_32", s.fft_fwd_32),
-	    make_case("fft_fwd_64", s.fft_fwd_64),
-	    make_case("fft_fwd_128", s.fft_fwd_128),
-	    make_case("fft_fwd_256", s.fft_fwd_256),
-	    make_case("fft_fwd_512", s.fft_fwd_512),
-	    make_case("fft_fwd_1024", s.fft_fwd_1024),
-	    make_case("fft_fwd_2048", s.fft_fwd_2048),
-	    make_case("fft_fwd_4096", s.fft_fwd_4096),
-	    make_case("fft_fwd_8192", s.fft_fwd_8192),
-	};
-	return fft_forward;
+std::span<const Case> fft_forward_list() {
+	static const auto fft_forward = [] {
+		CaseArray<11> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fft_fwd_16, FftCase{{.inverse = false, .magnitude = 4}});
+		DELUGE_BENCH_CASE(list, fft_fwd_32, FftCase{{.inverse = false, .magnitude = 5}});
+		DELUGE_BENCH_CASE(list, fft_fwd_64, FftCase{{.inverse = false, .magnitude = 6}});
+		DELUGE_BENCH_CASE(list, fft_fwd_128, FftCase{{.inverse = false, .magnitude = 7}});
+		DELUGE_BENCH_CASE(list, fft_fwd_256, FftCase{{.inverse = false, .magnitude = 8}});
+		DELUGE_BENCH_CASE(list, fft_fwd_512, FftCase{{.inverse = false, .magnitude = 9}});
+		DELUGE_BENCH_CASE(list, fft_fwd_1024, FftCase{{.inverse = false, .magnitude = 10}});
+		DELUGE_BENCH_CASE(list, fft_fwd_2048, FftCase{{.inverse = false, .magnitude = 11}});
+		DELUGE_BENCH_CASE(list, fft_fwd_4096, FftCase{{.inverse = false, .magnitude = 12}});
+		DELUGE_BENCH_CASE(list, fft_fwd_8192, FftCase{{.inverse = false, .magnitude = 13}});
+		return list;
+	}();
+	return fft_forward.cases();
 }
 
 /// @brief The FFT inverse list.
-std::span<const Case> fft_inverse_list(CaseSet& s) {
-	static const std::array fft_inverse{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fft_inv_8", s.fft_inv_8),
-	    make_case("fft_inv_16", s.fft_inv_16),
-	    make_case("fft_inv_32", s.fft_inv_32),
-	    make_case("fft_inv_64", s.fft_inv_64),
-	    make_case("fft_inv_128", s.fft_inv_128),
-	    make_case("fft_inv_256", s.fft_inv_256),
-	    make_case("fft_inv_512", s.fft_inv_512),
-	    make_case("fft_inv_1024", s.fft_inv_1024),
-	    make_case("fft_inv_2048", s.fft_inv_2048),
-	    make_case("fft_inv_4096", s.fft_inv_4096),
-	    make_case("fft_inv_8192", s.fft_inv_8192),
-	};
-	return fft_inverse;
+std::span<const Case> fft_inverse_list() {
+	static const auto fft_inverse = [] {
+		CaseArray<12> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fft_inv_8, FftCase{{.inverse = true, .magnitude = 3}});
+		DELUGE_BENCH_CASE(list, fft_inv_16, FftCase{{.inverse = true, .magnitude = 4}});
+		DELUGE_BENCH_CASE(list, fft_inv_32, FftCase{{.inverse = true, .magnitude = 5}});
+		DELUGE_BENCH_CASE(list, fft_inv_64, FftCase{{.inverse = true, .magnitude = 6}});
+		DELUGE_BENCH_CASE(list, fft_inv_128, FftCase{{.inverse = true, .magnitude = 7}});
+		DELUGE_BENCH_CASE(list, fft_inv_256, FftCase{{.inverse = true, .magnitude = 8}});
+		DELUGE_BENCH_CASE(list, fft_inv_512, FftCase{{.inverse = true, .magnitude = 9}});
+		DELUGE_BENCH_CASE(list, fft_inv_1024, FftCase{{.inverse = true, .magnitude = 10}});
+		DELUGE_BENCH_CASE(list, fft_inv_2048, FftCase{{.inverse = true, .magnitude = 11}});
+		DELUGE_BENCH_CASE(list, fft_inv_4096, FftCase{{.inverse = true, .magnitude = 12}});
+		DELUGE_BENCH_CASE(list, fft_inv_8192, FftCase{{.inverse = true, .magnitude = 13}});
+		return list;
+	}();
+	return fft_inverse.cases();
 }
 
 /// @brief The mod-matrix list.
-std::span<const Case> mod_matrix_list(CaseSet& s) {
-	static const std::array mod_matrix{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("matrix_q31_typical", s.matrix_q31_typical),
-	    make_case("matrix_q31_all", s.matrix_q31_all),
-	    make_case("matrix_q31_initial", s.matrix_q31_initial),
-	    make_case("envelope_attack", s.envelope_attack),
-	    make_case("envelope_decay", s.envelope_decay),
-	    make_case("envelope_sustain", s.envelope_sustain),
-	    make_case("envelope_release", s.envelope_release),
-	    make_case("envelope_hold", s.envelope_hold),
-	    make_case("envelope_slew", s.envelope_slew),
-	    make_case("envelope_decay_x64", s.envelope_decay_x64),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return mod_matrix;
+std::span<const Case> mod_matrix_list() {
+	static const auto mod_matrix = [] {
+		CaseArray<13> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, matrix_q31_typical, MatrixCase{ModMatrixKind::TYPICAL});
+		DELUGE_BENCH_CASE(list, matrix_q31_all, MatrixCase{ModMatrixKind::ALL});
+		DELUGE_BENCH_CASE(list, matrix_q31_initial, MatrixCase{ModMatrixKind::INITIAL});
+		DELUGE_BENCH_CASE(list, envelope_attack, EnvelopeCase{EnvelopeKind::ATTACK});
+		DELUGE_BENCH_CASE(list, envelope_decay, EnvelopeCase{EnvelopeKind::DECAY});
+		DELUGE_BENCH_CASE(list, envelope_sustain, EnvelopeCase{EnvelopeKind::SUSTAIN});
+		DELUGE_BENCH_CASE(list, envelope_release, EnvelopeCase{EnvelopeKind::RELEASE});
+		DELUGE_BENCH_CASE(list, envelope_hold, EnvelopeCase{EnvelopeKind::HOLD});
+		DELUGE_BENCH_CASE(list, envelope_slew, EnvelopeCase{EnvelopeKind::SLEW});
+		DELUGE_BENCH_CASE(list, envelope_decay_x64, EnvelopeCase{EnvelopeKind::DECAY, 64});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return mod_matrix.cases();
 }
 
 /// @brief The virtual-analog shapes list.
-std::span<const Case> va_shapes_list(CaseSet& s) {
-	static const std::array va_shapes{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("va_saw_crude", s.va_saw_crude),
-	    make_case("va_saw_crude_sync", s.va_saw_crude_sync),
-	    make_case("va_square_crude_sync", s.va_square_crude_sync),
-	    make_case("va_triangle_crude_sync", s.va_triangle_crude_sync),
-	    make_case("va_saw_sync", s.va_saw_sync),
-	    make_case("va_analog_saw_sync", s.va_analog_saw_sync),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return va_shapes;
+std::span<const Case> va_shapes_list() {
+	static const auto va_shapes = [] {
+		CaseArray<9> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, va_saw_crude, VaShapeCase{kVaSawCrude});
+		DELUGE_BENCH_CASE(list, va_saw_crude_sync, VaShapeCase{kVaSawCrudeSync});
+		DELUGE_BENCH_CASE(list, va_square_crude_sync, VaShapeCase{kVaSquareCrudeSync});
+		DELUGE_BENCH_CASE(list, va_triangle_crude_sync, VaShapeCase{kVaTriangleCrudeSync});
+		DELUGE_BENCH_CASE(list, va_saw_sync, VaShapeCase{kVaSawSync});
+		DELUGE_BENCH_CASE(list, va_analog_saw_sync, VaShapeCase{kVaAnalogSawSync});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return va_shapes.cases();
 }
 
 /// @brief The pitch shift list.
-std::span<const Case> pitch_shift_list(CaseSet& s) {
-	static const std::array pitch_shift{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("sample_read_sinc_mono", s.sample_read_sinc_mono),
-	    make_case("sample_read_sinc_stereo", s.sample_read_sinc_stereo),
-	    make_case("sample_read_linear_mono", s.sample_read_linear_mono),
-	    make_case("sample_read_linear_stereo", s.sample_read_linear_stereo),
-	    make_case("sample_read_sinc_stereo16", s.sample_read_sinc_stereo16),
-	    make_case("sample_read_sinc_stereo24", s.sample_read_sinc_stereo24),
-	    make_case("sample_read_sinc_mono16", s.sample_read_sinc_mono16),
-	    make_case("sample_read_sinc_reverse16", s.sample_read_sinc_reverse16),
-	    make_case("sample_read_sinc_up4", s.sample_read_sinc_up4),
-	    make_case("sample_read_sinc_condense16", s.sample_read_sinc_condense16),
-	    make_case("sample_read_native_mono16", s.sample_read_native_mono16),
-	    make_case("sample_read_native_stereo16", s.sample_read_native_stereo16),
-	    make_case("sample_read_native_stereo24", s.sample_read_native_stereo24),
-	    make_case("sample_read_native_condense16", s.sample_read_native_condense16),
-	    make_case("stretch_voice_pitched", s.stretch_voice_pitched),
-	    make_case("stretch_voice_unpitched", s.stretch_voice_unpitched),
-	    make_case("pitch_shift_up7", s.pitch_shift_up7),
-	    make_case("pitch_shift_down12", s.pitch_shift_down12),
-	    make_case("pitch_shift_stereo_up7", s.pitch_shift_stereo_up7),
-	    make_case("pitch_shift_perc_up7", s.pitch_shift_perc_up7),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return pitch_shift;
+std::span<const Case> pitch_shift_list() {
+	static const auto pitch_shift = [] {
+		CaseArray<23> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_mono, SampleReadCase{{.stereo = false, .linear = false}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_stereo, SampleReadCase{{.stereo = true, .linear = false}});
+		DELUGE_BENCH_CASE(list, sample_read_linear_mono, SampleReadCase{{.stereo = false, .linear = true}});
+		DELUGE_BENCH_CASE(list, sample_read_linear_stereo, SampleReadCase{{.stereo = true, .linear = true}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_stereo16, SampleReadCase{{.stereo = true, .byte_depth = 2}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_stereo24, SampleReadCase{{.stereo = true, .byte_depth = 3}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_mono16, SampleReadCase{{.byte_depth = 2}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_reverse16,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .reverse = true}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_up4,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .rate = 4u << 24}});
+		DELUGE_BENCH_CASE(list, sample_read_sinc_condense16,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .out_channels = 1}});
+		DELUGE_BENCH_CASE(list, sample_read_native_mono16, SampleReadCase{{.byte_depth = 2, .native = true}});
+		DELUGE_BENCH_CASE(list, sample_read_native_stereo16,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .native = true}});
+		DELUGE_BENCH_CASE(list, sample_read_native_stereo24,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 3, .native = true}});
+		DELUGE_BENCH_CASE(list, sample_read_native_condense16,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .out_channels = 1, .native = true}});
+		DELUGE_BENCH_CASE(list, stretch_voice_pitched,
+		                  StretchVoiceCase{{.pitch_increment = static_cast<uint32_t>(kPitchShiftUp7)}});
+		DELUGE_BENCH_CASE(list, stretch_voice_unpitched, StretchVoiceCase{{}});
+		DELUGE_BENCH_CASE(list, pitch_shift_up7, PitchShiftCase{{.phase_increment = kPitchShiftUp7}});
+		DELUGE_BENCH_CASE(list, pitch_shift_down12, PitchShiftCase{{.phase_increment = kPitchShiftDown12}});
+		DELUGE_BENCH_CASE(list, pitch_shift_stereo_up7,
+		                  PitchShiftCase{{.phase_increment = kPitchShiftUp7, .stereo = true}});
+		DELUGE_BENCH_CASE(list, pitch_shift_perc_up7,
+		                  PitchShiftCase{{.phase_increment = kPitchShiftUp7, .percussive = true}});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return pitch_shift.cases();
 }
 
 /// @brief The float filters list.
-std::span<const Case> float_filters_list(CaseSet& s) {
-	static const std::array float_filters{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fp_one_pole_mono", s.fp_one_pole_mono),
-	    make_case("fp_one_pole_poly2", s.fp_one_pole_poly2),
-	    make_case("fp_one_pole_poly4", s.fp_one_pole_poly4),
-	    make_case("fp_one_pole_linked2", s.fp_one_pole_linked2),
-	    make_case("fp_smoother_mono", s.fp_smoother_mono),
-	    make_case("fp_smoother_poly4", s.fp_smoother_poly4),
-	    make_case("fp_svf_mono", s.fp_svf_mono),
-	    make_case("fp_svf_poly2", s.fp_svf_poly2),
-	    make_case("fp_svf_poly4", s.fp_svf_poly4),
-	    make_case("fp_svf_linked2", s.fp_svf_linked2),
-	    make_case("fp_svf_bank4_sum", s.fp_svf_bank4_sum),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return float_filters;
+std::span<const Case> float_filters_list() {
+	static const auto float_filters = [] {
+		CaseArray<14> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_one_pole_mono, FloatMonoCase<FloatOnePoleSettings>{});
+		DELUGE_BENCH_CASE(list, fp_one_pole_poly2, FloatPolyCase<FloatOnePoleSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_one_pole_poly4, FloatPolyCase<FloatOnePoleSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_one_pole_linked2, FloatLinkedCase<FloatOnePoleSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_smoother_mono, FloatMonoCase<FloatSmootherSettings>{});
+		DELUGE_BENCH_CASE(list, fp_smoother_poly4, FloatPolyCase<FloatSmootherSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_svf_mono, FloatMonoCase<FloatSvfSettings>{});
+		DELUGE_BENCH_CASE(list, fp_svf_poly2, FloatPolyCase<FloatSvfSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_svf_poly4, FloatPolyCase<FloatSvfSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_svf_linked2, FloatLinkedCase<FloatSvfSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_svf_bank4_sum, FloatBankCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_filters.cases();
 }
 
 /// @brief The float voice list.
-std::span<const Case> float_voice_list(CaseSet& s) {
-	static const std::array float_voice{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fp_blep_saw_mono", s.fp_blep_saw_mono),
-	    make_case("fp_blep_saw_poly2", s.fp_blep_saw_poly2),
-	    make_case("fp_blep_saw_poly4", s.fp_blep_saw_poly4),
-	    make_case("fp_table_saw_mono", s.fp_table_saw_mono),
-	    make_case("fp_table_saw_poly2", s.fp_table_saw_poly2),
-	    make_case("fp_table_saw_poly4", s.fp_table_saw_poly4),
-	    make_case("fp_envelope_mono", s.fp_envelope_mono),
-	    make_case("fp_envelope_poly4", s.fp_envelope_poly4),
-	    make_case("fp_envelope_sustain_poly4", s.fp_envelope_sustain_poly4),
-	    make_case("fp_envelope_fade_poly4", s.fp_envelope_fade_poly4),
-	    make_case("fp_voice_blep_mono", s.fp_voice_blep_mono),
-	    make_case("fp_voice_blep_poly2", s.fp_voice_blep_poly2),
-	    make_case("fp_voice_blep_poly4", s.fp_voice_blep_poly4),
-	    make_case("fp_voice_blep_sustain_mono", s.fp_voice_blep_sustain_mono),
-	    make_case("fp_voice_blep_sustain_poly4", s.fp_voice_blep_sustain_poly4),
-	    make_case("fp_voice_blep_linked2", s.fp_voice_blep_linked2),
-	    make_case("fp_voice_table_poly4", s.fp_voice_table_poly4),
-	    make_case("fp_ladder_clean_mono", s.fp_ladder_clean_mono),
-	    make_case("fp_ladder_clean_poly4", s.fp_ladder_clean_poly4),
-	    make_case("fp_ladder_drive_mono", s.fp_ladder_drive_mono),
-	    make_case("fp_ladder_drive_poly4", s.fp_ladder_drive_poly4),
-	    make_case("fp_voice_ladder_mono", s.fp_voice_ladder_mono),
-	    make_case("fp_voice_ladder_poly4", s.fp_voice_ladder_poly4),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return float_voice;
+std::span<const Case> float_voice_list() {
+	static const auto float_voice = [] {
+		CaseArray<26> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_blep_saw_mono, FloatSourceMonoCase<FloatBlepSettings>{});
+		DELUGE_BENCH_CASE(list, fp_blep_saw_poly2, FloatSourcePolyCase<FloatBlepSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_blep_saw_poly4, FloatSourcePolyCase<FloatBlepSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_table_saw_mono, FloatSourceMonoCase<FloatTableSettings>{});
+		DELUGE_BENCH_CASE(list, fp_table_saw_poly2, FloatSourcePolyCase<FloatTableSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_envelope_mono, FloatSourceMonoCase<FloatEnvelopeSettings>{});
+		DELUGE_BENCH_CASE(list, fp_envelope_poly4, FloatSourcePolyCase<FloatEnvelopeSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_envelope_sustain_poly4, FloatSourcePolyCase<FloatEnvelopeSustainSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_envelope_fade_poly4, FloatSourcePolyCase<FloatEnvelopeFadeSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_mono, FloatSourceMonoCase<FloatBlepVoiceSettings>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_poly2, FloatSourcePolyCase<FloatBlepVoiceSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_poly4, FloatSourcePolyCase<FloatBlepVoiceSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_sustain_mono, FloatSourceMonoCase<FloatBlepVoiceSustainSettings>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_sustain_poly4, FloatSourcePolyCase<FloatBlepVoiceSustainSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_linked2, FloatSourceLinkedCase<FloatBlepVoiceSettings, 2>{});
+		DELUGE_BENCH_CASE(list, fp_voice_table_poly4, FloatSourcePolyCase<FloatTableVoiceSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_ladder_clean_mono, FloatMonoCase<FloatLadderCleanSettings>{});
+		DELUGE_BENCH_CASE(list, fp_ladder_clean_poly4, FloatPolyCase<FloatLadderCleanSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_ladder_drive_mono, FloatMonoCase<FloatLadderDriveSettings>{});
+		DELUGE_BENCH_CASE(list, fp_ladder_drive_poly4, FloatPolyCase<FloatLadderDriveSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_voice_ladder_mono, FloatSourceMonoCase<FloatLadderVoiceSettings>{});
+		DELUGE_BENCH_CASE(list, fp_voice_ladder_poly4, FloatSourcePolyCase<FloatLadderVoiceSettings, 4>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_voice.cases();
 }
 
 /// @brief The float warp list.
-std::span<const Case> float_warp_list(CaseSet& s) {
-	static const std::array float_warp{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fp_table_saw_poly4", s.fp_table_saw_poly4),
-	    make_case("fp_warp_dry_x1_poly4", s.fp_warp_dry_x1_poly4),
-	    make_case("fp_warp_dry_x2_poly4", s.fp_warp_dry_x2_poly4),
-	    make_case("fp_warp_pm_poly4", s.fp_warp_pm_poly4),
-	    make_case("fp_warp_pm_feedback_poly4", s.fp_warp_pm_feedback_poly4),
-	    make_case("fp_warp_fm_linear_poly4", s.fp_warp_fm_linear_poly4),
-	    make_case("fp_warp_sync_hard_poly4", s.fp_warp_sync_hard_poly4),
-	    make_case("fp_warp_squeeze_poly4", s.fp_warp_squeeze_poly4),
-	    make_case("fp_warp_harmonic_poly4", s.fp_warp_harmonic_poly4),
-	    make_case("fp_warp_fold_poly4", s.fp_warp_fold_poly4),
-	    make_case("fp_warp_two_slots_poly4", s.fp_warp_two_slots_poly4),
-	    make_case("fp_warp_pm_mono", s.fp_warp_pm_mono),
-	    make_case("fp_halfband_poly4", s.fp_halfband_poly4),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return float_warp;
+std::span<const Case> float_warp_list() {
+	static const auto float_warp = [] {
+		CaseArray<16> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_warp_dry_x1_poly4, FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1}});
+		DELUGE_BENCH_CASE(list, fp_warp_dry_x2_poly4, FloatWarpCase<4>{{}});
+		DELUGE_BENCH_CASE(list, fp_warp_pm_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_pm_feedback_poly4,
+		    FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}, .feedback = true}});
+		DELUGE_BENCH_CASE(list, fp_warp_fm_linear_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_LINEAR, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(list, fp_warp_sync_hard_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::SYNC_HARD, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(list, fp_warp_squeeze_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::PW_SQUEEZE, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(list, fp_warp_harmonic_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::PW_HARMONIC, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(list, fp_warp_fold_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FOLD, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_two_slots_poly4,
+		    FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::PW_SQUEEZE}}});
+		DELUGE_BENCH_CASE(list, fp_warp_pm_mono,
+		                  FloatWarpCase<1>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}});
+		DELUGE_BENCH_CASE(list, fp_halfband_poly4, FloatHalfbandCase<4>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_warp.cases();
 }
 
 /// @brief The float pool list.
-std::span<const Case> float_pool_list(CaseSet& s) {
-	static const std::array float_pool{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fp_voice_blep_sustain_mono", s.fp_voice_blep_sustain_mono),
-	    make_case("fp_voice_blep_sustain_poly4", s.fp_voice_blep_sustain_poly4),
-	    make_case("fp_pool_blep_1", s.fp_pool_blep_1),
-	    make_case("fp_pool_blep_2", s.fp_pool_blep_2),
-	    make_case("fp_pool_blep_3", s.fp_pool_blep_3),
-	    make_case("fp_pool_blep_4", s.fp_pool_blep_4),
-	    make_case("fp_pool_blep_5", s.fp_pool_blep_5),
-	    make_case("fp_pool_blep_8", s.fp_pool_blep_8),
-	    make_case("fp_pool_blep_churn", s.fp_pool_blep_churn),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return float_pool;
+std::span<const Case> float_pool_list() {
+	static const auto float_pool = [] {
+		CaseArray<12> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_sustain_mono, FloatSourceMonoCase<FloatBlepVoiceSustainSettings>{});
+		DELUGE_BENCH_CASE(list, fp_voice_blep_sustain_poly4, FloatSourcePolyCase<FloatBlepVoiceSustainSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_1, FloatPoolCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_2, FloatPoolCase<2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_3, FloatPoolCase<3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_4, FloatPoolCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_5, FloatPoolCase<5>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_8, FloatPoolCase<8>{});
+		DELUGE_BENCH_CASE(list, fp_pool_blep_churn, FloatPoolChurnCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_pool.cases();
 }
 
 /// @brief The float pool warp list.
-std::span<const Case> float_pool_warp_list(CaseSet& s) {
-	static const std::array float_pool_warp{
-	    make_case("calibration_loop", s.calibration_loop),
-	    make_case("fp_pool_warp_1", s.fp_pool_warp_1),
-	    make_case("fp_pool_warp_2", s.fp_pool_warp_2),
-	    make_case("fp_pool_warp_4", s.fp_pool_warp_4),
-	    make_case("fp_pool_warp_dire_4", s.fp_pool_warp_dire_4),
-	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
-	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
-	};
-	return float_pool_warp;
+std::span<const Case> float_pool_warp_list() {
+	static const auto float_pool_warp = [] {
+		CaseArray<7> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_2, FloatWarpPoolCase<2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_dire_4, FloatWarpPoolCase<4, true>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_pool_warp.cases();
 }
 
 /// @brief The cases of @p L.
 template <CaseList L>
-std::span<const Case> list_cases(CaseSet& s) {
+std::span<const Case> list_cases() {
 	if constexpr (L == CaseList::FLOAT_POOL_WARP) {
-		return float_pool_warp_list(s);
+		return float_pool_warp_list();
 	}
 	else if constexpr (L == CaseList::FLOAT_POOL) {
-		return float_pool_list(s);
+		return float_pool_list();
 	}
 	else if constexpr (L == CaseList::FLOAT_WARP) {
-		return float_warp_list(s);
+		return float_warp_list();
 	}
 	else if constexpr (L == CaseList::FLOAT_VOICE) {
-		return float_voice_list(s);
+		return float_voice_list();
 	}
 	else if constexpr (L == CaseList::FLOAT_FILTERS) {
-		return float_filters_list(s);
+		return float_filters_list();
 	}
 	else if constexpr (L == CaseList::PITCH_SHIFT) {
-		return pitch_shift_list(s);
+		return pitch_shift_list();
 	}
 	else if constexpr (L == CaseList::VA_SHAPES) {
-		return va_shapes_list(s);
+		return va_shapes_list();
 	}
 	else if constexpr (L == CaseList::MOD_MATRIX) {
-		return mod_matrix_list(s);
+		return mod_matrix_list();
 	}
 	else if constexpr (L == CaseList::FFT_FORWARD) {
-		return fft_forward_list(s);
+		return fft_forward_list();
 	}
 	else if constexpr (L == CaseList::FFT_INVERSE) {
-		return fft_inverse_list(s);
+		return fft_inverse_list();
 	}
 	else if constexpr (L == CaseList::FX_CHAINS) {
-		return fx_chains_list(s);
+		return fx_chains_list();
 	}
 	else if constexpr (L == CaseList::STUTTER) {
-		return stutter_list(s);
+		return stutter_list();
 	}
 	else if constexpr (L == CaseList::REVERB) {
-		return reverb_list(s);
+		return reverb_list();
 	}
 	else if constexpr (L == CaseList::DX7) {
-		return dx7_list(s);
+		return dx7_list();
 	}
 	else if constexpr (L == CaseList::GRANULAR) {
-		return granular_list(s);
+		return granular_list();
 	}
 	else if constexpr (L == CaseList::MOD_FX) {
-		return mod_fx_list(s);
+		return mod_fx_list();
 	}
 	else if constexpr (L == CaseList::COMPRESSOR) {
-		return compressor_list(s);
+		return compressor_list();
 	}
 	else if constexpr (L == CaseList::FILTERS) {
-		return filters_list(s);
+		return filters_list();
 	}
 	else if constexpr (L == CaseList::DELAY) {
-		return delay_list(s);
+		return delay_list();
 	}
 	else if constexpr (L == CaseList::LANES) {
-		return lanes_list(s);
+		return lanes_list();
 	}
 	else if constexpr (L == CaseList::CHAIN) {
-		return chain_list(s);
+		return chain_list();
 	}
 	else {
-		return kernel_list(s);
+		return kernel_list();
 	}
 }
 
 } // namespace
 
 std::span<const Case> cases(CaseList list) {
-	CaseSet& s = case_set();
 #if defined(DELUGE_DSP_BENCH)
 	// A bench image runs only its own list: building only that list's cases keeps the others' code out of on-chip
 	// SRAM, which the image fills.
-	return list == kBenchCaseList ? list_cases<kBenchCaseList>(s) : std::span<const Case>{};
+	return list == kBenchCaseList ? list_cases<kBenchCaseList>() : std::span<const Case>{};
 #else
 	switch (list) {
 	case CaseList::DELAY:
-		return list_cases<CaseList::DELAY>(s);
+		return list_cases<CaseList::DELAY>();
 	case CaseList::LANES:
-		return list_cases<CaseList::LANES>(s);
+		return list_cases<CaseList::LANES>();
 	case CaseList::CHAIN:
-		return list_cases<CaseList::CHAIN>(s);
+		return list_cases<CaseList::CHAIN>();
 	case CaseList::FILTERS:
-		return list_cases<CaseList::FILTERS>(s);
+		return list_cases<CaseList::FILTERS>();
 	case CaseList::COMPRESSOR:
-		return list_cases<CaseList::COMPRESSOR>(s);
+		return list_cases<CaseList::COMPRESSOR>();
 	case CaseList::MOD_FX:
-		return list_cases<CaseList::MOD_FX>(s);
+		return list_cases<CaseList::MOD_FX>();
 	case CaseList::GRANULAR:
-		return list_cases<CaseList::GRANULAR>(s);
+		return list_cases<CaseList::GRANULAR>();
 	case CaseList::STUTTER:
-		return list_cases<CaseList::STUTTER>(s);
+		return list_cases<CaseList::STUTTER>();
 	case CaseList::PITCH_SHIFT:
-		return list_cases<CaseList::PITCH_SHIFT>(s);
+		return list_cases<CaseList::PITCH_SHIFT>();
 	case CaseList::REVERB:
-		return list_cases<CaseList::REVERB>(s);
+		return list_cases<CaseList::REVERB>();
 	case CaseList::DX7:
-		return list_cases<CaseList::DX7>(s);
+		return list_cases<CaseList::DX7>();
 	case CaseList::FX_CHAINS:
-		return list_cases<CaseList::FX_CHAINS>(s);
+		return list_cases<CaseList::FX_CHAINS>();
 	case CaseList::FFT_FORWARD:
-		return list_cases<CaseList::FFT_FORWARD>(s);
+		return list_cases<CaseList::FFT_FORWARD>();
 	case CaseList::MOD_MATRIX:
-		return list_cases<CaseList::MOD_MATRIX>(s);
+		return list_cases<CaseList::MOD_MATRIX>();
 	case CaseList::FFT_INVERSE:
-		return list_cases<CaseList::FFT_INVERSE>(s);
+		return list_cases<CaseList::FFT_INVERSE>();
 	case CaseList::VA_SHAPES:
-		return list_cases<CaseList::VA_SHAPES>(s);
+		return list_cases<CaseList::VA_SHAPES>();
 	case CaseList::FLOAT_VOICE:
-		return list_cases<CaseList::FLOAT_VOICE>(s);
+		return list_cases<CaseList::FLOAT_VOICE>();
 	case CaseList::FLOAT_WARP:
-		return list_cases<CaseList::FLOAT_WARP>(s);
+		return list_cases<CaseList::FLOAT_WARP>();
 	case CaseList::FLOAT_POOL:
-		return list_cases<CaseList::FLOAT_POOL>(s);
+		return list_cases<CaseList::FLOAT_POOL>();
 	case CaseList::FLOAT_POOL_WARP:
-		return list_cases<CaseList::FLOAT_POOL_WARP>(s);
+		return list_cases<CaseList::FLOAT_POOL_WARP>();
 	case CaseList::FLOAT_FILTERS:
-		return list_cases<CaseList::FLOAT_FILTERS>(s);
+		return list_cases<CaseList::FLOAT_FILTERS>();
 	case CaseList::KERNELS:
 		break;
 	}
-	return list_cases<CaseList::KERNELS>(s);
+	return list_cases<CaseList::KERNELS>();
 #endif
 }
 

@@ -326,6 +326,12 @@ set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain d
                                                            reverb dx7 fx_chains fft_forward fft_inverse mod_matrix
                                                            va_shapes pitch_shift float_filters float_voice float_warp float_pool float_pool_warp)
 
+# A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
+# names contain DELUGE_DSP_BENCH_SKIP (empty: none); the calibration loop always. The rest are not built, so a list too
+# large for one image runs as two.
+set(DELUGE_DSP_BENCH_ONLY "" CACHE STRING "Build only the bench cases whose names contain this")
+set(DELUGE_DSP_BENCH_SKIP "" CACHE STRING "Skip the bench cases whose names contain this")
+
 # The streaming benchmark (src/deluge/bench/stream_bench.h). Off by default; enable with -DDELUGE_STREAM_BENCH=ON. A device
 # image built with it loads the first song after boot, plays it, loads the second while playing, and prints where each
 # streaming chunk's service time went over RTT; tools/stream_bench.py runs it. Paths are as on the card.

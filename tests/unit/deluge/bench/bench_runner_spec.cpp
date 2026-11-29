@@ -935,6 +935,48 @@ std::vector<int32_t> chain3_reference(std::size_t n, uint32_t& low, int32_t& hig
 	return second;
 }
 
+/// The cases these specs time directly: their own, as the lists' own their statics.
+struct SpecCases {
+	AmplitudeCase amplitude;
+	AntialiasedTanhCase antialiased_tanh;
+	BandLimitedTableCase band_limited_table;
+	Chain3FusedCase chain3_fused;
+	Chain3PassesCase chain3_passes;
+	CrudeAmplitudeCase crude_amplitude;
+	CrudeSawCase crude_saw;
+	CrudeSquareCase crude_square;
+	CrudeTriangleCase crude_triangle;
+	DelayFeedbackChainAnalogCase delay_feedback_chain_analog;
+	DelayFeedbackChainDigitalCase delay_feedback_chain_digital;
+	DelayFeedbackChainDigitalOutOfPlaceCase delay_feedback_chain_digital_out_of_place;
+	DelayFeedbackLegacyAnalogCase delay_feedback_legacy_analog;
+	DelayFeedbackPassesAnalogCase delay_feedback_passes_analog;
+	DelayFeedbackPassesDigitalCase delay_feedback_passes_digital;
+	DryWetBlendCase dry_wet_blend;
+	DuckEnvelopeCase duck_envelope;
+	MonoGainCase mono_gain;
+	MonoVecGainCase mono_vec_gain;
+	OnePoleAllPassCase one_pole_ap;
+	OnePoleLowPassCase one_pole_lp;
+	OnePoleX2Case one_pole_x2;
+	OnePoleX4Case one_pole_x4;
+	PulseCase pulse;
+	ShiftTrackerCase shift_tracker;
+	ShiftTrackerX4Case shift_tracker_x4;
+	ShiftTrackerX8Case shift_tracker_x8;
+	StereoAntialiasedTanhCase stereo_antialiased_tanh;
+	StereoGainCase stereo_gain;
+	SyncedPulseCase synced_pulse;
+	Tanh3Case tanh3;
+	WavetableCase wavetable;
+};
+
+/// The one SpecCases the specs share.
+SpecCases& spec_cases() {
+	static SpecCases cases;
+	return cases;
+}
+
 } // namespace
 
 // clang-format off
@@ -1321,11 +1363,11 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("fills the inputs from the same seed at every setup", _ {
-			CaseSet& set = case_set();
-			set.amplitude.setup(32);
+			AmplitudeCase amplitude;
+			amplitude.setup(32);
 			const std::vector<int32_t> first_a{raw_input_a().begin(), raw_input_a().end()};
 			const std::vector<int32_t> first_b{raw_input_b().begin(), raw_input_b().end()};
-			set.amplitude.setup(128);
+			amplitude.setup(128);
 			expect(std::vector<int32_t>{raw_input_a().begin(), raw_input_a().end()}).to_equal(first_a);
 			expect(std::vector<int32_t>{raw_input_b().begin(), raw_input_b().end()}).to_equal(first_b);
 			expect(first_a).not_().to_equal(first_b);
@@ -1333,22 +1375,22 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the calibration loop's known iteration count", _ {
-			CaseSet& set = case_set();
+			CalibrationLoop calibration_loop;
 			for (const std::size_t n : kSizes) {
-				render(set.calibration_loop, n, 1);
-				expect(set.calibration_loop.last_iterations())
+				render(calibration_loop, n, 1);
+				expect(calibration_loop.last_iterations())
 				    .to_equal(static_cast<uint32_t>(CalibrationLoop::kIterationsPerSample * n));
 				// Each iteration multiplies the product by the factor twice, each multiply consuming the last one's result.
 				uint32_t product = 1;
 				for (std::size_t i = 0; i < CalibrationLoop::kIterationsPerSample * n * 2; ++i) {
 					product *= CalibrationLoop::kProductFactor;
 				}
-				expect(set.calibration_loop.last_product()).to_equal(product);
+				expect(calibration_loop.last_product()).to_equal(product);
 			}
 		});
 
 		it("mixes the raw wave into the mix at the VCA's ramp", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			// Amplitude: vqdmulh of the raw sample by the first lane's halved amplitude, (value + increment) >> 1, plus
 			// the mix, wrapping.
 			render(set.amplitude, kMaxBlock, 1);
@@ -1364,7 +1406,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs each oscillator free at its configured increment", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const auto advanced = [n](deluge::dsp::UQ<32> increment, std::size_t blocks) {
 					return deluge::dsp::advanced(deluge::dsp::UQ<32>{}, increment, n * blocks).raw();
@@ -1385,7 +1427,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("advances the synced pulse's master by each block and crosses over within every timed run", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				render(set.synced_pulse, n, 3);
 				expect(set.synced_pulse.master_phase().raw())
@@ -1396,7 +1438,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		it("restarts the synced pulse at a sync reset within a run", _ {
 			// Free-running, the pulse's half-rate phase advances by n times its increment each block, and is stored
 			// back doubled. A reset at a crossover moves it off that track.
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				uint32_t free_running = 0;
@@ -1411,7 +1453,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("configures each gain as documented", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			set.mono_gain.setup(32);
 			expect(set.mono_gain.component().coefficients().gain.raw()).to_equal(MonoGainCase::kGain.raw());
 			set.mono_vec_gain.setup(32);
@@ -1421,7 +1463,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("keeps the stereo frames at full scale through a whole in-place run at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				set.stereo_gain.setup(n);
@@ -1438,7 +1480,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("removes input_a's slow part from silence, as the delay's blocker does, at every block size", _ {
 			using Tracker = ShiftTrackerCase::Tracker;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.shift_tracker.setup(n);
 				expect(set.shift_tracker.component().coefficients().mode).to_equal(Tracker::Mode::REMOVE);
@@ -1463,7 +1505,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("low- and all-passes input_a from silence, as the one-pole class does, at every block size", _ {
 			using Mode = dsp::fixed::OnePole::Mode;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.one_pole_lp.setup(n);
 				set.one_pole_ap.setup(n);
@@ -1499,7 +1541,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates input_a from the centre, as the anti-aliased tanh stepped by hand does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.antialiased_tanh.setup(n);
 				expect(set.antialiased_tanh.component().coefficients().drive).to_equal(3u);
@@ -1520,7 +1562,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates input_a as tanh<3> does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.tanh3.setup(n);
 				render(set.tanh3, n, 2);
@@ -1531,7 +1573,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("blends input_a (dry) with input_b (wet) at a half, as the filters' fade does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.dry_wet_blend.setup(n);
 				expect(set.dry_wet_blend.component().coefficients().level.raw()).to_equal(int32_t{1 << 30});
@@ -1548,7 +1590,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("low-passes each lane of the lanes input from silence, op-major, as the mono pole does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			const auto check = [&]<std::size_t N>(LanesOnePoleCase<N>& c) {
 				for (const std::size_t n : kSizes) {
 					c.setup(n);
@@ -1581,7 +1623,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("removes each lane's slow part from silence, op-major, as the delay's blocker does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			const auto check = [&]<std::size_t N>(LanesShiftTrackerCase<N>& c) {
 				for (const std::size_t n : kSizes) {
 					c.setup(n);
@@ -1609,7 +1651,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates both lanes from the centre, as the anti-aliased tanh stepped by hand does, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.stereo_antialiased_tanh.setup(n);
 				const auto& stereo = set.stereo_antialiased_tanh.component();
@@ -1634,7 +1676,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("places the duck mid-release, and keeps it there, curved, for a whole run at every block size", _ {
 			using Stage = dsp::fixed::DuckEnvelope::Stage;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			expect(kSamplesPerRun).to_equal(std::size_t{8'704});
 			for (const std::size_t n : kSizes) {
 				set.duck_envelope.setup(n);
@@ -1651,7 +1693,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("shapes and high-passes the delay's feedback in place, as the delay renders it, in passes and as one chain, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				for (const bool analog : {true, false}) {
 					const DelayFeedbackReference expected = delay_feedback_reference(n, analog, 2, Placement::IN_PLACE);
@@ -1699,7 +1741,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the digital chain out of place too, each block from the lanes input, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const DelayFeedbackReference expected = delay_feedback_reference(n, false, 2, Placement::OUT_OF_PLACE);
 				render(set.delay_feedback_chain_digital_out_of_place, n, 2);
@@ -1712,7 +1754,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the delay's analog feedback as it shipped, in place, bit for bit the chain's output, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				const DelayFeedbackReference expected = delay_feedback_reference(n, true, blocks, Placement::IN_PLACE);
@@ -1862,7 +1904,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs tanh<3>, the low-pass and the high-pass as three passes and as one chain, alike, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				uint32_t low = 0;
 				int32_t high = 0;
