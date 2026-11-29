@@ -123,8 +123,9 @@ private:
 	Clip* getSelectedOrActiveClip();
 	Clip* getSelectedClip();
 	Clip* getActiveClip(ModelStack* modelStack);
-	[[nodiscard]] const size_t getTrackCount() const;
-	Output* getTrackFromIndex(uint32_t trackIndex, uint32_t maxTrack);
+	using Tracks = std::array<Output*, kNumMIDIFollowChannelTrackTypes>;
+	size_t getTracks(Tracks& tracks) const;
+	bool anyTrackChannelMatches(MIDICable& cable, int32_t channel);
 
 	// get model stack with auto param for midi follow cc-param control
 	ModelStackWithAutoParam* getModelStackWithParamForSong(ModelStackWithThreeMainThings* modelStackWithThreeMainThings,
