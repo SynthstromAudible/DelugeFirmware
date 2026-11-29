@@ -115,6 +115,7 @@
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
 #include "instruments/classic/state_access.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "processing/engines/render_domain.h"
 
@@ -606,11 +607,11 @@ void killAllVoices(bool deletingSong) {
 	// But if there's no currentSong, that's fine - it's already been deleted, and this has already been called for it
 	// before then.
 	if (currentSong != nullptr) {
-		for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
-			if (output->type == OutputType::AUDIO) {
-				static_cast<AudioOutput*>(output)->cutAllSound();
+		deluge::model::for_each_output(*currentSong, [](Output& output) {
+			if (output.type == OutputType::AUDIO) {
+				static_cast<AudioOutput&>(output).cutAllSound();
 			}
-		}
+		});
 	}
 }
 
@@ -1918,9 +1919,7 @@ void updateReverbParams() {
 		deluge::model::ReverbCandidate best{
 		    .amount = currentSong->paramManager.getUnpatchedParamSet()->getValue(
 		        deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
-		for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-			best = thisOutput->reverbCandidate(best);
-		}
+		deluge::model::for_each_output(*currentSong, [&](Output& output) { best = output.reverbCandidate(best); });
 
 		deluge::effects::ReturnDuck duck{};
 		if (best.found) {

@@ -49,6 +49,7 @@
 #include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
+#include "model/topology/render_walk.h"
 #include "playback/mode/arrangement.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
@@ -2602,19 +2603,18 @@ void Session::doTickForward(int32_t posIncrement) {
 	}
 
 	// Do arps too (hmmm, could we want to do this in considerLaunchEvent() instead, just like the incrementing?)
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
+	deluge::model::for_each_output(*currentSong, [&](Output& output) {
 		int32_t posForArp;
-		if (thisOutput->getActiveClip() && currentSong->isClipActive(thisOutput->getActiveClip())) {
-			posForArp = thisOutput->getActiveClip()->lastProcessedPos;
+		if (output.getActiveClip() && currentSong->isClipActive(output.getActiveClip())) {
+			posForArp = output.getActiveClip()->lastProcessedPos;
 		}
 		else {
 			posForArp = playbackHandler.lastSwungTickActioned;
 		}
 
-		int32_t ticksTilNextArpEvent = thisOutput->doTickForwardForArp(modelStack, posForArp);
+		int32_t ticksTilNextArpEvent = output.doTickForwardForArp(modelStack, posForArp);
 		playbackHandler.swungTicksTilNextEvent = std::min(ticksTilNextArpEvent, playbackHandler.swungTicksTilNextEvent);
-	}
+	});
 
 	/*
 	for (Instrument* thisInstrument = currentSong->firstInstrument; thisInstrument; thisInstrument =
