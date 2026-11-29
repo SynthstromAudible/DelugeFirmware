@@ -93,7 +93,9 @@ std::string topology_shadow_failure(const char* prefix);
 
 /// @brief Prints how the render's output walks went (`<prefix>-TOPOLOGY-WALK snapshot= lists= changed_mid_walk=`).
 /// @param prefix The scenario's report prefix.
-/// @return Why it fails (a snapshot walk changed the lists, or no walk took the snapshot), or empty.
+/// @brief Also prints the render's instance reads (`<prefix>-TOPOLOGY-INSTANCES snapshot= lists= mismatches=`).
+/// @return Why it fails (a snapshot walk changed the lists, no walk took the snapshot, or an instance read from the
+///         snapshot disagreed with the lists), or empty.
 std::string render_walk_failure(const char* prefix);
 
 /// @brief Prints the arrangement instances the render wrote itself and the take instances that found no room

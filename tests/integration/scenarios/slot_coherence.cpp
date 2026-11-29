@@ -39,6 +39,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "modulation/params/param_set.h"
@@ -532,8 +533,15 @@ std::string render_walk_failure(const char* prefix) {
 	std::printf("%s-TOPOLOGY-WALK snapshot=%u lists=%u changed_mid_walk=%u\n", prefix,
 	            static_cast<unsigned>(counts.snapshot), static_cast<unsigned>(counts.lists),
 	            static_cast<unsigned>(counts.changed_mid_walk));
+	const model::InstanceReadCounts reads = model::instance_read_counts();
+	std::printf("%s-TOPOLOGY-INSTANCES snapshot=%u lists=%u mismatches=%u\n", prefix,
+	            static_cast<unsigned>(reads.snapshot), static_cast<unsigned>(reads.lists),
+	            static_cast<unsigned>(reads.mismatches));
 	if (counts.changed_mid_walk != 0) {
 		return "a walk over the snapshot changed the lists it stands for";
+	}
+	if (reads.mismatches != 0) {
+		return "the render read arrangement instances from the snapshot that its outputs' lists do not hold";
 	}
 	if (counts.snapshot == 0 && counts.lists != 0) {
 		return "no walk took the published snapshot";
