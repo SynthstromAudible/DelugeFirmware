@@ -10,6 +10,8 @@
 # which refuses to raise a count or add a counted file; --allow-growth overrides it, for a growth justified in review.
 #
 # <path> raw=<n> [view=<n>] boundary=<n>
+src/deluge/bench/analog_drum_cases.cpp raw=0 boundary=1
+src/deluge/bench/analog_drums.h raw=0 boundary=5
 src/deluge/bench/cases.cpp raw=0 boundary=7
 src/deluge/bench/cases.h raw=0 boundary=21
 src/deluge/bench/delay_cases.cpp raw=0 boundary=2
@@ -82,6 +84,8 @@ src/dsp/fixed/dynamics/duck_gain.h raw=0 boundary=2
 src/dsp/fixed/dynamics/hit_strength.h raw=0 boundary=4
 src/dsp/fixed/dynamics/rms_feedback_compressor.h raw=0 boundary=2
 src/dsp/fixed/envelope/curve.h raw=0 boundary=14
+src/dsp/fixed/envelope/expo_decay.h raw=0 boundary=1
+src/dsp/fixed/envelope/strike.h raw=0 boundary=1
 src/dsp/fixed/fft/radix.h raw=0 boundary=15
 src/dsp/fixed/fft/real_dft.cpp raw=0 boundary=6
 src/dsp/fixed/filter/filter_modes.h raw=0 boundary=2
@@ -115,6 +119,7 @@ src/dsp/fixed/sample_read/mixed_in.h raw=0 boundary=2
 src/dsp/fixed/sample_read/native_quads.h raw=15 boundary=3
 src/dsp/fixed/sample_read/quad_mix.h raw=14 boundary=17
 src/dsp/fixed/sample_read/read_head.h raw=0 boundary=25
+src/dsp/fixed/shaping/analog_drum_overdrive.h raw=0 boundary=2
 src/dsp/fixed/shaping/antialiased_tanh.h raw=0 boundary=6
 src/dsp/fixed/shaping/bit_depth.h raw=0 boundary=6
 src/dsp/fixed/shaping/sample_rate_reducer.h raw=0 boundary=16

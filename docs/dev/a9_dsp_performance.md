@@ -1171,6 +1171,278 @@ it plays), three interleaved runs of each image, cycles per voice block from `ST
 
 The steady ranges are apart. The Sound's patching (`sound_patch`, the matrix evaluator) moved by +39 cycles a block
 in the same images with its code unchanged: the evaluator moved from a 16-byte-aligned address to a 4-byte-aligned one.
+## Physical-modelling slice
+
+The `physical` list (`DELUGE_DSP_BENCH_CASES=physical`) times `fp::ModalBank` and `fp::String`
+(see [the architecture doc](dsp_next_component_architecture.md#physical-modelling-floatphysical-floatdelay)), every case
+under flush-to-zero over 128-sample blocks, configured once at setup from the voicing layer at 44.1 kHz:
+
+- `fp_modal_{16,32,64}_mono`: one resonator of M modes at 110 Hz (structure 0.4, brightness 0.6, damping 0.6, spread
+  0.7), from the noise input.
+- `fp_modal_64_poly4`: four 64-mode resonators, lanes as voices, at 110·(1 + l/4) Hz; per channel-sample.
+- `fp_modal_64_bank4`: `Bank<ModalBank<16>, 4, mix::Sum>`, one 64-mode resonator with lanes as modes; per input sample.
+- `fp_modal_64_configure`: one block's `modal_voicing<64>` and `configure` with no render, the structure moving every
+  block: the per-block cost, read apart from the per-sample one.
+- `fp_string_{plain,dispersion}_{mono,poly4}_{contiguous,interleaved}`: the string at 110 Hz (Mono) or 110, 147, 196
+  and 262 Hz (Poly4), structure 0.25 (PLAIN) or 0.9 (DISPERSION, noise modulation on), in each line layout.
+- `fp_string_low_poly4`: four strings at 15, 18, 21 and 24 Hz, all in the reduced-rate range.
+- `fp_reciprocal_{hw,portable}_poly4`: 1/x over four lanes, NEON's estimate with two Newton steps (the library's
+  `reciprocal`) against a bit-trick seed with three, written in the bench only.
+
+**Measured** on 2026-11-10 (763cb0d74, the bench's case state in SDRAM, as in [Bench placement](#bench-placement)),
+medians of three runs of one image, n = 128, cycles per sample (per channel-sample for Poly, per input sample for the
+bank); the runs agree to within 0.8 cycles but for `fp_modal_64_mono` (8.7) and `fp_modal_64_bank4` (3.5). The same
+list with the case state in SRAM read within 0.8% on every case.
+
+- **The contiguous layout stays.** It is faster than the interleaved one on every string case: 9% in Mono PLAIN
+  (368.1 against 406.4), 15% in Poly4 PLAIN (241.6 against 282.6), 14% in Mono DISPERSION and 13% in Poly4
+  DISPERSION. `CONTIGUOUS` remains the default; `INTERLEAVED` is still in `delay_line.h`, its specs and these cases,
+  to be removed.
+- **Lanes as modes win for one voice.** One 64-mode resonator costs 2,466 cycles a sample in `Mono`, 1,500 in
+  `Bank<ModalBank<16>, 4>` (1.64x) and 1,330 a voice in `Poly<ModalBank<64>, 4>` (1.85x). `Mono` runs the VFP: 2,429
+  instructions a sample, 23 of them NEON.
+- **The reduced-rate strings cost what the full-rate ones do** (242.2 against 241.6 in Poly4 PLAIN).
+- **`modal_voicing<64>` and `configure`** cost 81.6 a sample over a 128-sample block, about 10,400 cycles a block.
+- **NEON's reciprocal estimate with two Newton steps** costs 9.2 a lane, the bit-trick seed with three 12.5.
+
+| Case | cycles per sample (n = 128) |
+|---|---:|
+| `fp_modal_16_mono` | 630.67 |
+| `fp_modal_32_mono` | 1,247.36 |
+| `fp_modal_64_mono` | 2,466.14 |
+| `fp_modal_64_poly4` | 1,329.50 |
+| `fp_modal_64_bank4` | 1,499.89 |
+| `fp_modal_64_configure` | 81.56 |
+| `fp_string_plain_mono_contiguous` | 368.09 |
+| `fp_string_plain_mono_interleaved` | 406.44 |
+| `fp_string_plain_poly4_contiguous` | 241.56 |
+| `fp_string_plain_poly4_interleaved` | 282.64 |
+| `fp_string_dispersion_mono_contiguous` | 518.19 |
+| `fp_string_dispersion_mono_interleaved` | 599.68 |
+| `fp_string_dispersion_poly4_contiguous` | 354.05 |
+| `fp_string_dispersion_poly4_interleaved` | 405.46 |
+| `fp_string_low_poly4` | 242.16 |
+| `fp_reciprocal_hw_poly4` | 9.23 |
+| `fp_reciprocal_portable_poly4` | 12.48 |
+
+Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.92, `delay_feedback_chain_digital` 12.38.
+
+**Stack.** Measured with `-fstack-usage` at the device's flags (clang, `-O2 -funsafe-math-optimizations`): the
+deepest frame of `Poly<ModalBank<64>, 4>::render_block` is 1,168 bytes (14,600 before it stepped in place),
+`Mono<ModalBank<64>>` 2,352 bytes (its 1.3 KB Block and 1 KB state copy), `Poly<String, 4>` 880 bytes. The program stack
+is 32 KB.
+
+## Macro primitives slice
+
+The `macro` list (`DELUGE_DSP_BENCH_CASES=macro`, `src/deluge/bench/macro_cases.{h,cpp}`) times the Macro engine's
+primitives (see [the architecture doc](dsp_next_component_architecture.md#macro-primitives-floatosc-floatshaping-floatfilter-floatenvelope-floatmath)),
+every case under flush-to-zero over 128-sample blocks, configured once at setup at 110·(1 + l/4) Hz for lane l at
+44.1 kHz:
+
+- `fp_event_{saw,slope,shape,shape_sync,phase_sync,saw_notch}_{mono,poly4}`: `EventOscillator` in each mode, pw 0.3,
+  waveshape 0.6, the master an octave under.
+- `fp_fm_pair_{mono,poly4}`: `FmPair` at ratio 1:2.5, amount 2, feedback 0.3.
+- `fp_quadrature_sine_poly4`: `QuadratureSine`, both outputs.
+- `fp_harmonic24_{mono,poly4}`: `HarmonicBank<24>`, amplitudes 1/h; `fp_harmonic24_stride4`: the same voice as
+  `Bank<HarmonicBankStride4<6>, 4, mix::Sum>`, per output sample. Read against `fp_harmonic24_mono`, it says which
+  placement wins when one voice sounds; against `fp_harmonic24_poly4`, when four do.
+- `fp_grainlet_poly4`, `fp_z_poly4`: formants at 800 Hz and 1.2 kHz.
+- `fp_table_shaper_folder_poly4`: `TableShaper` into `Folder` (FOLD), the waveshaping chain.
+- `fp_terrain_poly4`: `Terrain` at index 2.5 on two noise streams.
+- `fp_lpg_vactrol_{mono,poly4}`: a LEVEL `Vactrol` on the noise's magnitude into a `LowPassGate` on the noise.
+- `fp_svf_low_high_poly4`: `SvfLowHigh` at Q 8, both outputs.
+- `fp_rsqrt_{hw,portable}_poly4`: 1/√x over four lanes, NEON's estimate with two Newton steps (the library's `rsqrt`)
+  against the bit-trick seed with three, written in the bench only.
+
+**Measured** on 2026-11-10 (763cb0d74, the bench's case state in SDRAM), medians of three runs of one image, n = 128,
+cycles per sample (per channel-sample for Poly; per output sample for the stride bank); the runs agree to within 0.2
+cycles. The second column is an image of the same commit with the case state in SRAM and the list's streams in SDRAM.
+Mono cases and the controls read the same in both; Poly4 cases moved by up to 6%, and `fp_event_saw_poly4` by 36%:
+the A9's 1 KB store-to-load alias ([Bench placement](#bench-placement)), which a voice's state will meet as arbitrarily in
+the app.
+
+| Case | cycles per sample (n = 128) | state in SRAM |
+|---|---:|---:|
+| `fp_event_saw_mono` | 121.40 | same |
+| `fp_event_saw_poly4` | 53.08 | 38.91 |
+| `fp_event_slope_mono` | 295.17 | same |
+| `fp_event_slope_poly4` | 150.64 | 145.78 |
+| `fp_event_shape_mono` | 346.89 | same |
+| `fp_event_shape_poly4` | 168.87 | 159.98 |
+| `fp_event_shape_sync_mono` | 466.93 | same |
+| `fp_event_shape_sync_poly4` | 266.53 | 251.37 |
+| `fp_event_phase_sync_mono` | 492.24 | same |
+| `fp_event_phase_sync_poly4` | 269.71 | same |
+| `fp_event_saw_notch_mono` | 298.37 | same |
+| `fp_event_saw_notch_poly4` | 169.95 | 173.40 |
+| `fp_fm_pair_mono` | 267.24 | same |
+| `fp_fm_pair_poly4` | 102.89 | 98.16 |
+| `fp_quadrature_sine_poly4` | 16.97 | same |
+| `fp_harmonic24_mono` | 591.77 | same |
+| `fp_harmonic24_poly4` | 263.55 | 271.37 |
+| `fp_harmonic24_stride4` | 514.42 | same |
+| `fp_grainlet_poly4` | 375.93 | 369.29 |
+| `fp_z_poly4` | 510.68 | 493.26 |
+| `fp_table_shaper_folder_poly4` | 119.12 | same |
+| `fp_terrain_poly4` | 390.30 | same |
+| `fp_lpg_vactrol_mono` | 257.91 | same |
+| `fp_lpg_vactrol_poly4` | 102.90 | same |
+| `fp_svf_low_high_poly4` | 31.86 | same |
+| `fp_rsqrt_hw_poly4` | 11.23 | same |
+| `fp_rsqrt_portable_poly4` | 16.24 | same |
+
+Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.94, `delay_feedback_chain_digital` 12.36.
+
+- **For one voice, the harmonic bank across lanes is faster, though not by much:** 514 cycles a sample as
+  `Bank<HarmonicBankStride4<6>, 4>` against 592 in `Mono` (13%); four voices in `Poly` cost 264 each.
+- **Mono runs the VFP.** Every Mono case costs 1.75 to 2.6 times its Poly4 case per channel-sample
+  (`fp_harmonic24_mono`: 435 instructions a sample, none NEON).
+- **NEON's rsqrt estimate with two Newton steps** costs 11.2 a lane, the bit-trick seed with three 16.2.
+- **The cost notes stay open.** `fp_terrain_poly4` (390 a voice) evaluates every terrain each sample, and no case
+  times one terrain alone to set against it; `fp_svf_low_high_poly4` configures at setup only, so its two `tan_pi`
+  per configure are outside the timed blocks. Each needs a case of its own.
+
+## Layered-drum slice
+
+The `layered_drum` list (`DELUGE_DSP_BENCH_CASES=layered_drum`, `src/deluge/bench/layered_drum_cases.{h,cpp}`) times
+the layered drum's kernels (see
+[the architecture doc](dsp_next_component_architecture.md#layered-drum-kernels-floatphysical-floatosc-floatmod-floatfilter-floatshaping)),
+every case under flush-to-zero over 128-sample blocks, configured once at setup through the layered-drum voicing at
+44.1 kHz,
+lane l a step apart:
+
+- `fp_feedback_comb_{mono,poly4}`, `fp_saturating_loop_{mono,poly4}`, `fp_bore_{mono,poly4}`: the resonators at
+  DECAY 0.8, BODY 0.5, TUNE 0.6 + l/10, on the noise at −20 dB, over one SDRAM line buffer the cases share in turn.
+- `fp_tzfm_{sine,saw}_{mono,poly4}`: `TzfmOscillator` at 110·(1 + l/4) Hz, FM depth A = 0.4, its modulator the noise.
+- `fp_random_slope_poly4`: `RandomSlope` at MOD RATE 0.5 + l/10 on the noise.
+- `fp_chamberlin_svf_{mono,poly4}`: `ChamberlinSvf` swept by the noise's magnitude, the LP filter in Mono and the HP,
+  LP, BP and LP filters' gains in Poly.
+- `fp_layered_drum_part_stage_poly4`: `Folder` PARABOLIC into `BitCrush` into `ClipDrive`, FOLD/BIT/DRIVE at 0.3 + l/10.
+- `fp_envelope_offset_poly4`: `Envelope` running the layered drum's AD amp EG, each lane re-gated every block by
+  `gate_on_at` at its own offset.
+
+**Measured** on 2026-11-10 (4457970a6, the envelope's gates counted down only in a block where one is pending),
+medians of three runs of one image, n = 128, cycles per sample (per channel-sample for Poly); the runs agree to within
+1.0 cycle (`fp_tzfm_saw_mono`), the rest within 0.13. Instructions and NEON instructions per sample beside each.
+
+| Case | cycles per sample (n = 128) | instructions | NEON |
+|---|---:|---:|---:|
+| `fp_feedback_comb_mono` | 117.61 | 92.5 | 0.0 |
+| `fp_feedback_comb_poly4` | 91.42 | 35.7 | 21.1 |
+| `fp_saturating_loop_mono` | 271.82 | 159.6 | 6.0 |
+| `fp_saturating_loop_poly4` | 155.27 | 55.8 | 38.0 |
+| `fp_bore_mono` | 333.74 | 301.3 | 0.0 |
+| `fp_bore_poly4` | 340.28 | 123.0 | 76.3 |
+| `fp_tzfm_sine_mono` | 124.19 | 66.5 | 0.0 |
+| `fp_tzfm_sine_poly4` | 64.20 | 24.2 | 17.1 |
+| `fp_tzfm_saw_mono` | 283.16 | 141.6 | 14.0 |
+| `fp_tzfm_saw_poly4` | 130.23 | 38.4 | 29.3 |
+| `fp_random_slope_poly4` | 34.56 | 16.4 | 10.8 |
+| `fp_chamberlin_svf_mono` | 74.26 | 28.2 | 2.1 |
+| `fp_chamberlin_svf_poly4` | 39.42 | 16.7 | 9.7 |
+| `fp_layered_drum_part_stage_poly4` | 106.17 | 40.5 | 27.1 |
+| `fp_envelope_offset_poly4` | 55.40 | 30.6 | 12.3 |
+
+Controls: `calibration_loop` 32.02.
+
+- **`Bore` gains nothing from four lanes:** 340 cycles a lane-sample in `Poly` against 334 in `Mono`. Its four rails
+  are read by gathers lane by lane and written by a scalar loop each (`delay::write`), so the pack only adds the
+  shuffling; `Poly` stalls on data 20.7 cycles a sample to `Mono`'s 1.3. A send resonator is `Mono` anyway; per voice,
+  the interleaved layout, which writes by one scatter, is the one to try.
+- **The saw costs 2.2 times the sine** (283 to 124 in `Mono`, 130 to 64 in `Poly4`): its band is chosen per sample by
+  ten compares, and its two gathers read a table, where the sine is a polynomial.
+- **The string against the tube:** comb and loop together cost 389 a sample in `Mono`, more than the tube's 334, and
+  247 in `Poly4`, where the tube's 340 gains nothing.
+
+### The envelope's offset gates
+
+> **Superseded.** These figures are the one-pole envelope's, before the envelope of timed segments. That envelope
+> takes the gates as run boundaries (`run_length` stops at a pending gate, `prepare_run` fires it), so its step is
+> unchanged by them and a voice that never gates by offset pays nothing per sample. The figures below are kept for
+> the record; `fp_envelope_offset_poly4` and the `float_voice` list are to be re-measured on the rig.
+
+Adding `gate_on_at` and `gate_off_at` to `fp::Envelope` first cost every envelope about 20 cycles a sample, used or
+not: each step counted two countdowns down, two VFP compares apiece. Counting them only in a block where one is
+pending (`Envelope::prepare` sets a flag; `Vca` forwards it) recovers most of it. The `float_voice` list on 763cb0d74
+(before the gates), with the gates counted every sample, and gated (4457970a6), medians of three runs each, cycles per
+sample:
+
+| Case | before | every sample | gated |
+|---|---:|---:|---:|
+| `fp_envelope_mono` | 26.52 | 50.53 | 32.08 |
+| `fp_envelope_poly4` | 27.30 | 47.62 | 29.00 |
+| `fp_envelope_sustain_poly4` | 23.52 | 43.67 | 24.63 |
+| `fp_voice_blep_mono` | 95.98 | 129.08 | 117.14 |
+| `fp_voice_blep_poly2` | 65.59 | 118.51 | 94.10 |
+| `fp_voice_blep_poly4` | 55.08 | 77.80 | 60.19 |
+| `fp_voice_blep_linked2` | 96.23 | 124.83 | 110.46 |
+| `fp_voice_blep_sustain_mono` | 95.53 | 128.58 | 116.75 |
+| `fp_voice_blep_sustain_poly4` | 50.82 | 73.13 | 55.35 |
+| `fp_voice_table_poly4` | 63.14 | 81.59 | 69.91 |
+| `fp_voice_ladder_mono` | 279.80 | 301.71 | 275.90 |
+| `fp_voice_ladder_poly4` | 141.21 | 168.54 | 151.57 |
+
+The envelope alone is within 1 to 6 cycles of before. A voice is not: up to 28 cycles more (`fp_voice_blep_poly2`),
+more than its envelope's own share (the Mono ladder voice is 4 cycles faster). It is not placement: a pre-gate
+envelope built into this commit's image, the same case layout, measures within 0.25 cycles of 763cb0d74 (bar
+`fp_voice_ladder_poly4`, 1.2), so the residue is the gated envelope. Nor is it the countdowns' work: a host probe
+counts no pass through them. It is code generation: the Mono BLEP voice runs 1.1 more instructions a sample but stalls
+19 cycles more, the poly2 voice runs 16 more a channel-sample. Open, in TODO.md.
+
+## Analog-drum slice
+
+The `analog_drum` list (`DELUGE_DSP_BENCH_CASES=analog_drum`, `src/deluge/bench/analog_drum_cases.{h,cpp}`) times the
+analog drum kernels (see [the architecture doc](dsp_next_component_architecture.md#analog-drum-kernels-fixed)) over
+128-sample blocks, each configured once at setup through the analog-drum voicing at 44.1 kHz with MI's word, as the
+voicing ships, at the middle knobs. No kernel is lane-packable, so every case is `Mono` or an assembled drum; the triggered cases
+retrigger every eight blocks on the block's first sample.
+
+- `fixed_strike`: the bass drum's delayed negative pulse with the pedestal, retriggered.
+- `fixed_chamberlin_svf_band1`: the bass drum's resonator (BAND, punch) on full-scale noise.
+- `fixed_chamberlin_svf_high2_punch`: the hat's coloration (HIGH, two passes) with full punch, on the same noise.
+- `fixed_square_cluster6`: the hat's six squares.
+- `fixed_leaky_integrator`: the bass drum's tone filter on the noise.
+- `fixed_expo_decay`: the FM drum's amplitude envelope, retriggered.
+- `analog_bass_drum`, `analog_snare_drum`, `analog_hat`, `analog_fm_drum`: the four drums assembled from the kernels
+  (`bench/analog_drums.h`); the snare and FM drum read the noise. At the middle knobs the FM drum's noise and overdrive
+  are off; `analog_fm_drum_overdrive` (fourth knob 16384) and `analog_fm_drum_noise` (49152) time those paths.
+
+**Not yet measured.** The image builds (`DELUGE_DSP_BENCH_CASES=analog_drum`), and the list runs under the bench runner's
+spec on host and ARM/qemu; no rig was attached when the list was written. Run `tools/dsp_bench.py` on the A9 rig and
+record the medians of three runs here, with the commit and date.
+
+## vmla
+
+ARMv7's `vmla.f32` (NEON q and d forms, and the VFP scalar form) multiplies and then adds, rounding after each, so it
+gives the same result as `a + b·c` written out.
+
+**The compiler already emits it.** LLVM's ARM backend treats VMLA as two roundings, not a fused operation, so the fp
+pragmas (`contract(off)`) do not stop it: it forms `vmla.f32` from a multiply and an add where its Cortex-A9 cost
+model expects a gain, and avoids it at the VMLx hazards. A `DELUGE_DSP_BENCH_CASES=physical` image (2026-11-10) has 81,
+37 of them on q registers, among them `Poly<String, 4>::render_block` and `Poly<ModalBank<64>, 4>::render_block`.
+
+**Parity holds, under qemu and on the A9.** `tests/unit/dsp/arm/vmla_parity_spec.cpp` runs the three forms (inline
+asm, so the compiler cannot substitute) against `a + b·c` under the device's FPSCR (round to nearest, flush-to-zero,
+default NaN): every combination of ±0, ±denormal, ±1, ±max, ±inf, NaN and products at the overflow and flush edges,
+then 4·10^6 seeded random triples per form (1.6·10^7 lane triples for q), half of them chosen so the sum cancels. The
+spec's reference compiles to `vmul` + `vadd` at its tree's flags; no mismatch under qemu. The same check ran on the
+rig from the bench hook (2026-11-10, a throwaway build), its reference written as `vmul.f32` and `vadd.f32` in asm,
+since at the device's flags the compiler made `a + b·c` itself a `vmla`: no mismatch in 28,012,288 comparisons. So the
+compiler's `vmla` keeps device output equal, bit for bit, to the host's.
+
+**Not forced.** `mul_add`'s unfused path stays `a + (b * c)`, which the compiler turns into `vmla` where it judges it
+pays; forcing `vmla` everywhere through inline asm would overrule that choice and hide the operation from the
+scheduler, and is not measured.
+
+## Bench placement
+
+The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
+an image links all of it whichever list it runs, and on-chip SRAM no longer had room once the physical and Macro lists
+were added. A case's state is in the caches by the time it is timed, after its warm-up blocks, and the physical and
+`float_voice` lists and every control read the same as before. Where a Poly kernel keeps state in memory beside
+2 KB streams, its figure depends on where the state sits against the streams (the Macro list's Poly4 cases moved by up
+to 36%), through the 1 KB alias of [`SharedBlocks`](../../src/deluge/bench/cases.cpp). Return the set to SRAM when
+SRAM frees up, and compare figures across that change only through the controls.
 
 ## Open questions
 

@@ -19,6 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack.h"
+#include "dsp/core/stereo_of.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/core/vector_step.h"
@@ -146,6 +147,11 @@ concept plain_value = std::default_initializable<T> && std::is_trivially_copyabl
 /// @brief Whether K declares a per-block `Context` that is a plain value.
 template <typename K>
 concept declares_context = requires { typename K::Context; } && plain_value<typename K::Context>;
+
+/// @brief Whether K declares `Memory`: a plain-value view (pointers and lengths) of storage its owner holds, which
+/// its step takes last, by const reference. A kernel declaring it declares no Context.
+template <typename K>
+concept declares_memory = requires { typename K::Memory; } && plain_value<typename K::Memory>;
 
 /// @brief What a wrapper passes its loops for a kernel that declares no Context: never handed to the kernel.
 struct NoContext {};
@@ -298,24 +304,44 @@ concept loop_state_well_formed =
     !declares_loop_state<K> || (loop_state_names_member<K> && plain_value<typename loop_state_of<K>::type>);
 
 /// @brief Whether moded K's `step<first mode>` is callable with Coefficients, Block and loop-state lvalues followed by
-/// @p X, returning `step_type`.
-template <typename K, typename... X>
-concept moded_steps_with = has_modes<K>
-                           && requires(const typename K::Coefficients& c, const typename kernel_block<K>::type& b,
-                                       typename loop_state_of<K>::type& s, X... x) {
-	                              {
-		                              K::template step<first_mode_v<typename K::Modes>>(c, b, s, x...)
-	                              } -> std::same_as<typename K::step_type>;
-                              };
+/// @p X, returning @p R.
+template <typename K, typename R, typename... X>
+concept moded_steps_returning =
+    has_modes<K>
+    && requires(const K::Coefficients& c, const kernel_block<K>::type& b, loop_state_of<K>::type& s, X... x) {
+	       { K::template step<first_mode_v<typename K::Modes>>(c, b, s, x...) } -> std::same_as<R>;
+       };
 
 /// @brief Whether K, which has no modes, has a non-template `step` callable with Coefficients, Block and loop-state
-/// lvalues followed by @p X, returning `step_type`.
+/// lvalues followed by @p X, returning @p R.
+template <typename K, typename R, typename... X>
+concept unmoded_steps_returning =
+    !has_modes<K>
+    && requires(const K::Coefficients& c, const kernel_block<K>::type& b, loop_state_of<K>::type& s, X... x) {
+	       { K::step(c, b, s, x...) } -> std::same_as<R>;
+       };
+
+/// @brief Whether K's `step` (at its first mode, when moded) takes @p X and returns @p R.
+template <typename K, typename R, typename... X>
+concept steps_returning = moded_steps_returning<K, R, X...> || unmoded_steps_returning<K, R, X...>;
+
+/// @brief Whether K's step returns a StereoOf its step type: a stereo-output kernel's two outputs.
+template <typename K, typename... X>
+concept steps_stereo_with = steps_returning<K, StereoOf<typename K::step_type>, X...>;
+
+/// @brief Whether moded K's `step<first mode>` is callable with Coefficients, Block and loop-state lvalues followed by
+/// @p X, returning `step_type` (or, for a stereo-output kernel, StereoOf<step_type>).
+template <typename K, typename... X>
+concept moded_steps_with = has_modes<K>
+                           && (moded_steps_returning<K, typename K::step_type, X...>
+                               || moded_steps_returning<K, StereoOf<typename K::step_type>, X...>);
+
+/// @brief Whether K, which has no modes, has a non-template `step` callable with Coefficients, Block and loop-state
+/// lvalues followed by @p X, returning `step_type` (or StereoOf<step_type>).
 template <typename K, typename... X>
 concept unmoded_steps_with = !has_modes<K>
-                             && requires(const typename K::Coefficients& c, const typename kernel_block<K>::type& b,
-                                         typename loop_state_of<K>::type& s, X... x) {
-	                                { K::step(c, b, s, x...) } -> std::same_as<typename K::step_type>;
-                                };
+                             && (unmoded_steps_returning<K, typename K::step_type, X...>
+                                 || unmoded_steps_returning<K, StereoOf<typename K::step_type>, X...>);
 
 /// @brief Whether K's `step` is callable with Coefficients, Block and loop-state lvalues followed by @p X, returning
 /// `step_type`. A moded kernel is checked at its first mode; a kernel without modes at its non-template `step`.
@@ -326,7 +352,16 @@ concept steps_with = moded_steps_with<K, X...> || unmoded_steps_with<K, X...>;
 /// step form, so that a kernel with a Context provides each form with the context appended.
 template <typename K, typename... X>
 concept steps_with_context =
-    (!declares_context<K> && steps_with<K, X...>) || (declares_context<K> && steps_with<K, X..., typename K::Context&>);
+    (!declares_context<K> && !declares_memory<K> && steps_with<K, X...>)
+    || (declares_context<K> && !declares_memory<K> && steps_with<K, X..., typename K::Context&>)
+    || (declares_memory<K> && !declares_context<K> && steps_with<K, X..., const typename K::Memory&>);
+
+/// @brief @ref steps_stereo_with with K's Context or Memory appended, as @ref steps_with_context appends them.
+template <typename K, typename... X>
+concept steps_stereo_with_context =
+    (!declares_context<K> && !declares_memory<K> && steps_stereo_with<K, X...>)
+    || (declares_context<K> && !declares_memory<K> && steps_stereo_with<K, X..., typename K::Context&>)
+    || (declares_memory<K> && !declares_context<K> && steps_stereo_with<K, X..., const typename K::Memory&>);
 
 /// @brief Whether K provides the generator step: step(c, b, s), with K's Context appended when it declares one.
 template <typename K>
@@ -490,10 +525,49 @@ concept runs_well_formed =
 template <typename K>
 using kernel_block_t = typename detail::kernel_block<K>::type;
 
+/// @brief K's per-block values over V: K's `BlockT<V>` when it declares one, else @ref kernel_block_t<K> for every V.
+/// @details A float kernel whose per-block values differ per lane (a modal bank's per-mode filter terms) writes its
+/// Block over V as it writes its Coefficients and State, with `using Block = BlockT<f32>;` and a `prepare` templated
+/// over V returning `BlockT<V>`. Poly and Bank hold `kernel_block_over_t<K, Pack<f32, N>>`; Mono holds the f32 one.
+template <typename K, typename V>
+struct kernel_block_over {
+	using type = kernel_block_t<K>; ///< One Block for every lane.
+};
+
+/// @brief Resolves to K::BlockT<V> when K declares it.
+template <typename K, typename V>
+requires requires { typename K::template BlockT<V>; }
+struct kernel_block_over<K, V> {
+	using type = K::template BlockT<V>; ///< One Block over V.
+};
+
+/// @brief See @ref kernel_block_over.
+template <typename K, typename V>
+using kernel_block_over_t = kernel_block_over<K, V>::type;
+
 /// @brief K declares a per-block context: a plain value its owner passes to each block, which every step of every
 /// lane draws on in turn (see the **Context** paragraph above).
 template <typename K>
 concept has_context = detail::declares_context<K>;
+
+/// @brief K declares `Memory`: a plain-value view of storage its owner holds and hands over with the wrapper's
+/// `set_memory`, outside the render. The step takes it as its last argument, by const reference; the wrapper never
+/// reads, writes or frees what it points at. Under Poly one Memory serves every lane and the kernel defines the layout
+/// (a region per lane, or interleaved), locating its lane's share with @ref lane_index.
+template <typename K>
+concept has_memory = detail::declares_memory<K>;
+
+/// @brief K's Memory reports whether it points at storage: `bool valid() const`. While it does not, Mono and Poly
+/// render silence and leave the state as it is, so a kernel rendered before its owner hands the memory over is quiet
+/// rather than reading through a null pointer.
+template <typename K>
+concept memory_reports_validity = has_memory<K> && requires(const K::Memory& m) {
+	{ m.valid() } -> std::same_as<bool>;
+};
+
+/// @brief K's Memory (only for a K that @ref has_memory).
+template <has_memory K>
+using kernel_memory_t = K::Memory;
 
 /// @brief K's Context (only for a K that @ref has_context).
 template <has_context K>
@@ -656,6 +730,15 @@ concept control_kernel =
 /// @brief A kernel of any form; a class satisfies at most one of the five form concepts.
 template <typename K>
 concept kernel = generator_kernel<K> || processor_kernel<K> || mixer_kernel<K> || staged_kernel<K> || control_kernel<K>;
+
+/// @brief A float generator, processor or mixer kernel whose step returns two outputs, StereoOf<f32> (StereoOf<V>
+/// written over V): left and right, or out and aux. Its `value_type` and `step_type` stay f32; Mono, Poly and Bank
+/// render it into two buffers (see their stereo `render_block`s), and Chain does not take it.
+template <typename K>
+concept stereo_output_kernel =
+    (generator_kernel<K> || processor_kernel<K> || mixer_kernel<K>) && std::same_as<typename K::step_type, f32>
+    && (detail::steps_stereo_with_context<K> || detail::steps_stereo_with_context<K, f32>
+        || detail::steps_stereo_with_context<K, f32, f32>);
 
 /// @brief Whether K has modes (K::Modes is a ModeList and Coefficients has a `mode` member).
 /// @details The `mode` member has the list's mode type; the wrapper dispatches on it once per block with
@@ -826,10 +909,11 @@ enum class NoMode : uint8_t { NONE };
 /// @param c K's coefficients.
 /// @param s K's state, which `prepare` may update.
 /// @param n The block's length in samples (frames for a stereo kernel); may be 0.
-/// @return The block's values, which every step of the block receives.
+/// @return The block's values, which every step of the block receives: kernel_block_t<K>, or K's BlockT over the
+/// coefficients' value type for a kernel declaring one (@ref kernel_block_over_t).
 template <kernel K, typename C = K::Coefficients, typename S = K::State>
-[[gnu::always_inline]] inline kernel_block_t<K> prepare_block([[maybe_unused]] const C& c, [[maybe_unused]] S& s,
-                                                              [[maybe_unused]] std::size_t n) {
+[[gnu::always_inline]] inline auto prepare_block([[maybe_unused]] const C& c, [[maybe_unused]] S& s,
+                                                 [[maybe_unused]] std::size_t n) {
 	if constexpr (detail::declares_prepare<K>) {
 		return K::prepare(c, s, n);
 	}
@@ -858,6 +942,19 @@ template <kernel K, typename C = K::Coefficients, typename S = K::State>
                                                [[maybe_unused]] std::size_t m) {
 	if constexpr (runs_kernel<K>) {
 		K::prepare_run(c, s, m);
+	}
+}
+
+/// @brief K's per-block values for a block of @p n samples, written into @p out: K's `prepare_into(c, s, n, out)` when
+/// it declares one (a kernel whose Block is large fills it where its wrapper keeps it, rather than returning a copy),
+/// else @ref prepare_block assigned to @p out.
+template <kernel K, typename C, typename S, typename B>
+[[gnu::always_inline]] inline void prepare_block_into(const C& c, S& s, std::size_t n, B& out) {
+	if constexpr (requires { K::prepare_into(c, s, n, out); }) {
+		K::prepare_into(c, s, n, out);
+	}
+	else {
+		out = prepare_block<K>(c, s, n);
 	}
 }
 
@@ -898,8 +995,9 @@ template <kernel K>
 /// @param s K's loop state (@ref loop_state).
 /// @param x The step's inputs: none, one or two step values, then an ActiveLanes for the counted partial step.
 /// @return The step's output: one `K::step_type`, or one Pack of them under Poly and Bank.
-template <kernel K, auto M, typename C = K::Coefficients, typename S = loop_state_t<K>, typename... X>
-[[gnu::always_inline]] inline auto step_at(const C& c, const kernel_block_t<K>& block, S& s, X&&... x) {
+template <kernel K, auto M, typename C = K::Coefficients, typename S = loop_state_t<K>, typename B = kernel_block_t<K>,
+          typename... X>
+[[gnu::always_inline]] inline auto step_at(const C& c, const B& block, S& s, X&&... x) {
 	if constexpr (moded_kernel<K>) {
 		return K::template step<M>(c, block, s, std::forward<X>(x)...);
 	}
@@ -909,18 +1007,18 @@ template <kernel K, auto M, typename C = K::Coefficients, typename S = loop_stat
 }
 
 /// @brief One `step` of K at mode @p M as a wrapper's loop calls it: @ref step_at with K's context appended after the
-/// inputs when K @ref has_context, and @p context ignored otherwise.
+/// inputs when K @ref has_context, or K's Memory appended when K @ref has_memory (the wrapper passes its Memory as
+/// @p context then), and @p context ignored otherwise.
 /// @param c K's coefficients.
 /// @param block K's per-block values, from @ref prepare_block.
 /// @param s K's loop state (@ref loop_state).
 /// @param context The block-local context (a detail::NoContext for a kernel without one).
 /// @param x The step's inputs, then an ActiveLanes for the counted partial step.
-/// @return The step's output: one `K::step_type`.
+/// @return The step's output: one `K::step_type`, or StereoOf one for a @ref stereo_output_kernel.
 template <kernel K, auto M, typename Context, typename... X>
-[[gnu::always_inline]] inline typename K::step_type step_with(const typename K::Coefficients& c,
-                                                              const kernel_block_t<K>& block, loop_state_t<K>& s,
-                                                              [[maybe_unused]] Context& context, X&&... x) {
-	if constexpr (has_context<K>) {
+[[gnu::always_inline]] inline auto step_with(const typename K::Coefficients& c, const kernel_block_t<K>& block,
+                                             loop_state_t<K>& s, [[maybe_unused]] Context& context, X&&... x) {
+	if constexpr (has_context<K> || has_memory<K>) {
 		return step_at<K, M>(c, block, s, std::forward<X>(x)..., context);
 	}
 	else {

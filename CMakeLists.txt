@@ -318,13 +318,17 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # sample reader's resampled read and the live pitch shifter), "float_filters" (the float filters in Mono, Poly, Linked
 # and Bank), "float_voice" (the float oscillators, envelope and a whole voice in Mono, Poly and Linked),
 # "float_warp" (one warped oscillator at 1x and 2x and the half-band decimator), "float_pool" (the float voice through
-# the voice pool at each bank shape and churning) or "float_pool_warp" (the warp voice through the voice pool).
+# the voice pool at each bank shape and churning), "float_pool_warp" (the warp voice through the voice pool), "physical"
+# (the modal bank and the string in their placements, their voicing, and the reciprocal two ways), "macro" (the Macro
+# engine's primitives), "layered_drum" (the layered drum's kernels) or "analog_drum" (the analog drum kernels and the
+# four drums built from them).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool or float_pool_warp")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, physical, macro, layered_drum or analog_drum")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
                                                            reverb dx7 fx_chains fft_forward fft_inverse mod_matrix
-                                                           va_shapes pitch_shift float_filters float_voice float_warp float_pool float_pool_warp)
+                                                           va_shapes pitch_shift float_filters float_voice float_warp float_pool float_pool_warp
+                                                           physical macro layered_drum analog_drum)
 
 # A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
 # names contain DELUGE_DSP_BENCH_SKIP (empty: none); the calibration loop always. The rest are not built, so a list too

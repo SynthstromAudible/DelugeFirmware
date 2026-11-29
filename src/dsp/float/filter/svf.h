@@ -33,6 +33,22 @@
 /// value type so Poly steps a copy per lane.
 namespace deluge::dsp::fp {
 
+/// @brief One sample of the trapezoidal SVF over V, as fp::Svf steps it: v3 = x − ic2; v1 = a1·ic1 + a2·v3;
+/// v2 = ic2 + a2·ic1 + a3·v3; ic1 ← 2·v1 − ic1; ic2 ← 2·v2 − ic2. Shared by every kernel built on SVF sections (the
+/// modal bank's modes), so that they round as fp::Svf does.
+/// @return v1, the band-pass; @p v2_out receives v2, the low-pass.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V svf_tick(V a1, V a2, V a3, V& ic1, V& ic2, V x, V& v2_out) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const V v3 = x - ic2;
+	const V v1 = mul_add(a1 * ic1, a2, v3);
+	const V v2 = mul_add(mul_add(ic2, a2, ic1), a3, v3);
+	ic1 = (v1 + v1) - ic1;
+	ic2 = (v2 + v2) - ic2;
+	v2_out = v2;
+	return v1;
+}
+
 /// @brief The trapezoidal SVF: g = tan(π·fc/fs), k = 1/Q, a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2.
 /// Per sample: v3 = x − ic2; v1 = a1·ic1 + a2·v3; v2 = ic2 + a2·ic1 + a3·v3; ic1 ← 2·v1 − ic1; ic2 ← 2·v2 − ic2.
 /// @details LOW_PASS returns v2, BAND_PASS v1, HIGH_PASS x − k·v1 − v2, NOTCH x − k·v1. Every mode moves the state
@@ -103,11 +119,8 @@ struct Svf {
 	[[nodiscard]] [[gnu::always_inline]] static V step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/, StateT<V>& s,
 	                                                   std::type_identity_t<V> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const V v3 = x - s.ic2;
-		const V v1 = mul_add(c.a1 * s.ic1, c.a2, v3);
-		const V v2 = mul_add(mul_add(s.ic2, c.a2, s.ic1), c.a3, v3);
-		s.ic1 = (v1 + v1) - s.ic1;
-		s.ic2 = (v2 + v2) - s.ic2;
+		V v2{};
+		const V v1 = svf_tick(c.a1, c.a2, c.a3, s.ic1, s.ic2, x, v2);
 		if constexpr (M == Mode::LOW_PASS) {
 			return v2;
 		}

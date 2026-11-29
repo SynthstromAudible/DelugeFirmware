@@ -539,6 +539,101 @@ const std::vector<std::string_view> kFloatFilterCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The physical list's names, in order.
+const std::vector<std::string_view> kPhysicalCaseNames{
+    "calibration_loop",
+    "fp_modal_16_mono",
+    "fp_modal_32_mono",
+    "fp_modal_64_mono",
+    "fp_modal_64_poly4",
+    "fp_modal_64_bank4",
+    "fp_modal_64_configure",
+    "fp_string_plain_mono_contiguous",
+    "fp_string_plain_mono_interleaved",
+    "fp_string_plain_poly4_contiguous",
+    "fp_string_plain_poly4_interleaved",
+    "fp_string_dispersion_mono_contiguous",
+    "fp_string_dispersion_mono_interleaved",
+    "fp_string_dispersion_poly4_contiguous",
+    "fp_string_dispersion_poly4_interleaved",
+    "fp_string_low_poly4",
+    "fp_reciprocal_hw_poly4",
+    "fp_reciprocal_portable_poly4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The Macro primitives list's names, in order.
+const std::vector<std::string_view> kMacroCaseNames{
+    "calibration_loop",
+    "fp_event_saw_mono",
+    "fp_event_saw_poly4",
+    "fp_event_slope_mono",
+    "fp_event_slope_poly4",
+    "fp_event_shape_mono",
+    "fp_event_shape_poly4",
+    "fp_event_shape_sync_mono",
+    "fp_event_shape_sync_poly4",
+    "fp_event_phase_sync_mono",
+    "fp_event_phase_sync_poly4",
+    "fp_event_saw_notch_mono",
+    "fp_event_saw_notch_poly4",
+    "fp_fm_pair_mono",
+    "fp_fm_pair_poly4",
+    "fp_quadrature_sine_poly4",
+    "fp_harmonic24_mono",
+    "fp_harmonic24_poly4",
+    "fp_harmonic24_stride4",
+    "fp_grainlet_poly4",
+    "fp_z_poly4",
+    "fp_table_shaper_folder_poly4",
+    "fp_terrain_poly4",
+    "fp_lpg_vactrol_mono",
+    "fp_lpg_vactrol_poly4",
+    "fp_svf_low_high_poly4",
+    "fp_rsqrt_hw_poly4",
+    "fp_rsqrt_portable_poly4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The layered-drum list's names, in order.
+const std::vector<std::string_view> kLayeredDrumCaseNames{
+    "calibration_loop",
+    "fp_feedback_comb_mono",
+    "fp_feedback_comb_poly4",
+    "fp_saturating_loop_mono",
+    "fp_saturating_loop_poly4",
+    "fp_bore_mono",
+    "fp_bore_poly4",
+    "fp_tzfm_sine_mono",
+    "fp_tzfm_sine_poly4",
+    "fp_tzfm_saw_mono",
+    "fp_tzfm_saw_poly4",
+    "fp_random_slope_poly4",
+    "fp_chamberlin_svf_mono",
+    "fp_chamberlin_svf_poly4",
+    "fp_layered_drum_part_stage_poly4",
+    "fp_envelope_offset_poly4",
+};
+
+/// The analog-drum list's names, in order.
+const std::vector<std::string_view> kAnalogDrumCaseNames{
+    "calibration_loop",
+    "fixed_strike",
+    "fixed_chamberlin_svf_band1",
+    "fixed_chamberlin_svf_high2_punch",
+    "fixed_square_cluster6",
+    "fixed_leaky_integrator",
+    "fixed_expo_decay",
+    "analog_bass_drum",
+    "analog_snare_drum",
+    "analog_hat",
+    "analog_fm_drum",
+    "analog_fm_drum_overdrive",
+    "analog_fm_drum_noise",
+};
+
 /// The float voice list's names, in order.
 const std::vector<std::string_view> kFloatVoiceCaseNames{
     "calibration_loop",
@@ -1250,7 +1345,11 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
 		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
-		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
+		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1338,7 +1437,11 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
 		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
-		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
+		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};

@@ -112,6 +112,34 @@ public:
 protected:
 	using PackedCoefficients = K::template CoefficientsT<Pack<f32, N>>;
 	using PackedState = K::template StateT<Pack<f32, N>>;
+	using PackedBlock = kernel_block_over_t<K, Pack<f32, N>>; ///< K's per-block values over the lanes.
+
+	/// @brief Whether a block steps the packed coefficients and state where they are kept, with the Block in member
+	/// scratch: for a K declaring `kStateInPlace`, or one whose packed coefficients, state and Block pass 2 KB, far too
+	/// large for registers, where a copy only adds its load and store and its stack (a 64-mode bank's are 13 KB, 14.6
+	/// KB of stack copied). The float voices (1.1–1.3 KB at four lanes) and the string (0.7 KB) stay on the copies.
+	static constexpr bool kStepsInPlace =
+	    state_in_place_v<K> || (sizeof(PackedCoefficients) + sizeof(PackedState) + sizeof(PackedBlock) > 2048);
+
+	/// @brief One block's working set: prepares the Block for @p n samples, then calls
+	/// `body(const PackedCoefficients&, PackedState&, const PackedBlock&)`. A small K's coefficients and state are
+	/// local copies (kept in registers through the loop, the state written back after), a large K's the members
+	/// themselves (@ref kStepsInPlace).
+	template <class Body>
+	[[gnu::always_inline]] void with_block(std::size_t n, Body body) {
+		if constexpr (kStepsInPlace) {
+			kernel_ops::prepare_block_into<K>(coefficients_, state_, n, block_);
+			body(static_cast<const PackedCoefficients&>(coefficients_), state_,
+			     static_cast<const PackedBlock&>(block_));
+		}
+		else {
+			const PackedCoefficients c = coefficients_;
+			PackedState s = state_;
+			const PackedBlock block = kernel_ops::prepare_block<K>(c, s, n);
+			body(c, s, block);
+			state_ = s;
+		}
+	}
 
 	/// @brief Every lane's coefficients; their mode is the mode every lane runs.
 	[[nodiscard]] const PackedCoefficients& coefficients() const { return coefficients_; }
@@ -121,6 +149,11 @@ protected:
 	[[nodiscard]] PackedState& kept_state() { return state_; }
 	/// @brief Stores @p s as every lane's state.
 	void set_packed_state(const PackedState& s) { state_ = s; }
+	/// @brief Lane @p lane's coefficient fields to K's `Coefficients{}`; the shared members (the mode) are untouched.
+	void clear_lane_coefficients(std::size_t lane) {
+		assert(lane < N);
+		set_lane(coefficients_, lane, typename K::Coefficients{});
+	}
 	/// @brief Lane @p lane of @p s to K's reset state, through the one reset rule (detail::reset_state), so a reset
 	/// quirk runs on the lane as on a Mono.
 	static void reset_lane(PackedState& s, std::size_t lane) {
@@ -132,6 +165,8 @@ protected:
 private:
 	PackedCoefficients coefficients_{}; ///< Every lane's coefficients; the shared mode.
 	PackedState state_{};               ///< Every lane's state.
+	/// The Block of a K that steps in place, kept here rather than on the stack; unused otherwise.
+	[[no_unique_address]] std::conditional_t<kStepsInPlace, PackedBlock, EmptyBlock> block_{};
 	/// @brief The last configured lane's scalar coefficients, with the mode set_mode set: their members that are not
 	/// fields are every lane's. Their fields are not read.
 	K::Coefficients shared_{};

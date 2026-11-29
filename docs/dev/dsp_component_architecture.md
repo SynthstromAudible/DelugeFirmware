@@ -1431,12 +1431,66 @@ l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
   steps nothing but still runs `prepare` with n = 0.
 - **Parking.** A fresh `Poly` has every lane parked; `configure` un-parks a lane. `park(lane)` resets the lane's state
   and holds it at `State{}` after every block, feeds it zero and leaves its output unwritten, until it is `configure`d
-  again. Lanes share nothing, so a parked lane perturbs no other, and a held state never decays into denormals. The
+  again. Its coefficients' fields are cleared to `Coefficients{}`, so per-block work over every lane (a modal bank's
+  mode-loop bound) costs nothing for it. Lanes share nothing, so a parked lane perturbs no other, and a held state never decays into denormals. The
   parked lanes are a bit mask, read once per block.
 - **The transpose.** `render_block(std::array<fp::Signal, N> in, std::array<fp::Buffer, N> out)` takes one span per
   lane. Frames go in and out N at a time: N packs load one lane's N samples each, an N×N transpose turns them into
   one pack per frame, the kernel steps each, and a transpose back stores each lane's samples. The last n mod N frames
   go lane by lane. Every unparked lane's spans have the block's length; a parked lane's may be empty.
+- **Large kernels in place.** A block normally runs on local copies of the packed coefficients and state, which the
+  loop keeps in registers. When they and the Block pass 2 KB at the lane count (`kStepsInPlace`; a 64-mode modal
+  bank's are 13 KB at four lanes), `Poly` and `Bank` step the members in place instead and keep the Block as member
+  scratch, filled through the kernel's optional `prepare_into(c, s, n, Block&)`: the copies only cost stack (14.6 KB of
+  frame on the A9 for `Poly<ModalBank<64>, 4>` before, 1.2 KB after). The float voices (1.1–1.3 KB) stay on copies.
+- **Three forms.** A processor renders `(in, out)`; a generator `(out)`, its parked lanes stepped with the rest and
+  reset after the block; a mixer `(a, b, out)`, each of its two inputs transposed as a processor's one is and fed
+  zero on a parked lane. The step takes the inputs in that order, so a kernel with an excitation and a noise input
+  (the string) runs under `Poly` without a `Context`, which `poly_kernel` still excludes.
+
+### Stereo-output kernels (`core/stereo_of.h`)
+
+A float kernel whose `step` returns `StereoOf<V>` — `{left, right}`, or out and aux — is a `stereo_output_kernel`. Its
+`value_type` and `step_type` stay `f32`; only the step's return changes, so a generator, processor or mixer can each
+have two outputs. The wrappers give it two-buffer `render_block`s and keep its one-output ones out of reach:
+
+- `Mono<K>`: `(left, right)`, `(in, left, right)`, `(a, b, left, right)`; one scalar loop writing both channels.
+- `Poly<K, N>`: the same shapes with one span per lane in each argument; each channel's N frames transpose out as one
+  output's do, so a lane equals its `Mono` bit for bit in both.
+- `Bank<K, N, mix::Sum>`: `(in, left, right)`, each channel summed over the lanes in lane order, as `Sum` sums one
+  output. The per-lane gains a stereo mix might want are the kernel's: a modal bank carries a left and a right gain
+  per mode in its coefficients, so the bank needs no weighted stereo mix.
+
+`Chain` does not take a stereo-output part (a static_assert says so): a part's two outputs have no next part to feed.
+
+### Memory a kernel is pointed at (`has_memory`)
+
+`ModFx` (above) carries its ring pointer in its State, which works for one copy under `Mono`. Under `Poly` only the
+fields and the mode reach a lane, so a pointer in the State has no path in. A kernel that steps over owner-held
+storage declares `using Memory = …;` instead: a trivially-copyable view, pointers and lengths. Then:
+
+- Its step takes `const Memory&` as its **last** argument, after the inputs. A kernel with a Memory declares no
+  `Context`.
+- `Mono<K>::set_memory(memory)` and `Poly<K, N>::set_memory(memory)` hand it over, and `memory()` reads it back; it is
+  a default-constructed `Memory{}` until set. The owner sets it outside the render, in its audio-excluded section, as
+  `ModFx`'s component hands over its ring. The wrapper copies the view once per block and never reads, writes or
+  frees what it points at.
+- Under `Poly` one `Memory` serves all N lanes and **the kernel defines the layout**: contiguous regions per lane, or
+  interleaved. The kernel knows N from V and finds its lane's share with `lane_index<V>()`; the wrapper is
+  layout-agnostic. A lane over its region equals a `Mono` over a buffer of its own, bit for bit
+  (`tests/unit/dsp/kernel_memory_spec.cpp`).
+- A Memory may declare `bool valid() const` (`memory_reports_validity`). While it is false — before the owner hands
+  the memory over — `Mono` and `Poly` render silence and leave the state alone, so nothing reads through a null
+  pointer. `fp::String`'s Memory declares it.
+- `Bank` and `Chain` do not take such kernels yet (static_asserts say so).
+
+### A Block over V (`kernel_block_over_t`)
+
+A `Block` is one value for every lane: a `Smoother`'s ramp length is the block's, whatever the lane. A kernel whose
+per-block values differ per lane — a modal bank's per-mode filter terms, derived from each lane's coefficients —
+writes its Block over V as it writes its Coefficients and State: `template <class V> struct BlockT`, `using Block =
+BlockT<f32>;`, and a `prepare` templated over V returning `BlockT<V>`. `Poly` and `Bank` then hold
+`kernel_block_over_t<K, Pack<f32, N>>`, and `Mono` the f32 one. `Chain` does not take such a part yet.
 
 On the A9 four lanes buy the 2x the 64-bit NEON datapath suggests: Poly at four lanes runs `OnePole` 2.27x and `Svf`
 2.10x faster than `Mono` per channel-sample, and at two lanes 1.53x and 1.59x; `Smoother`, configured every block,
@@ -1469,14 +1523,20 @@ or, for a kernel with runs, a scalar copy stepped at the lanes' split: a Mono ta
 
 | `Mix` | Output | `render_block` |
 |---|---|---|
-| `mix::Sum` | the lanes summed in lane order | `(in, out)` |
-| `mix::Weighted` | each lane times its gain (`set_gain(lane, gain)`, 1 until set), summed in lane order | `(in, out)` |
+| `mix::Sum` | the lanes summed in lane order | `(in, out)`; a generator `(out)` |
+| `mix::Weighted` | each lane times its gain (`set_gain(lane, gain)`, 1 until set), summed in lane order | `(in, out)`; a generator `(out)` |
 | `mix::StereoPair` | even lanes to left, odd lanes to right: N = 4 left = lane 0 + lane 2, right = lane 1 + lane 3; N = 2 left = lane 0, right = lane 1 | `(in, left, right)` |
 
 The mix adds unfused, in lane order, so the output is the sum of the `Mono` outputs in that order. It takes N samples at
 a time: their N packs transpose into one pack per lane, which add as packs in lane order and store as one vector; the
 last n mod N samples mix one at a time. The bench times `Bank<Svf, 4, Sum>` at 34.02 cycles per input sample, 1.3
 `Mono` `Svf`s' work, 3.08x less than four `Mono`s.
+
+A generator K has no input to broadcast: `render_block(out)` steps each lane's copy on its own and mixes the lanes as
+`Sum` or `Weighted` mix a processor's. That is how one voice's partials sit across the lanes:
+`Bank<HarmonicBankStride4<6>, 4, mix::Sum>` is one 24-harmonic additive voice, lane l carrying every fourth harmonic
+(`deinterleave_harmonics<6>`). The alternative, a stride-4 layout inside one copy, would make a lane not a scalar copy
+and lose the lane = `Mono` check; the generator form adds one overload and breaks nothing in `bank_spec`.
 
 A bank is for copies that each carry their own state. Reads that share one line are `Taps`, below.
 
@@ -1495,9 +1555,9 @@ delay). Nothing is implemented. The design is one `StereoSample` kernel template
 
 A voice is a generator, a filter and an amplifier, written once over the value type and run one voice per NEON lane:
 `Poly<Chain<oscillator, filter, fp::Vca<fp::Envelope>>, N>`, the filter `fp::Svf` or `fp::Ladder`. `Poly` runs generators (a source has no input signal to
-transpose); `Bank` takes processors only. The parts follow the rules above: plain-value `Coefficients` and `State`
-naming their V members in `fields`, a `step` that opens with the fp pragma, and every lane bit for bit a
-scalar copy stepped at the lanes' run split (a `Mono` alone takes its own runs). The bench figures are in
+transpose) and mixers; `Bank` takes processors and generators. The parts follow the rules above: plain-value
+`Coefficients` and `State` naming their V members in `fields`, a `step` that opens with the fp pragma, and every lane
+bit for bit a scalar copy stepped at the lanes' run split (a `Mono` alone takes its own runs). The bench figures are in
 [a9_dsp_performance.md](a9_dsp_performance.md#float-voice-slice).
 
 ### Oscillators
@@ -1632,6 +1692,279 @@ A part's event is reached through `part_event<I, Event>`: `Event(get<I>(c), get<
 For the voice, `poly.on<part_event<2, &Vca<fp::Envelope>::gate_on>>(lane)` starts voice `lane`'s envelope. `Copies`
 keeps the shared members of the coefficients that are not fields (every part's mode among them) from the last
 `configure`, so an event on one lane sees the coefficients as `Mono` does.
+
+## Voicing and the engine boundary
+
+A voicing (`float/physical/voicing`, `float/physical/layered_drum_voicing`, `fixed/voicing/analog_drum_voicing`) turns
+a model's knobs into its kernels' settings, once per block. It does two different jobs, and they belong at different
+layers:
+
+- **Physical conversions** are kernel maths: a decay in seconds to a Q or a loss per step, a 48 kHz constant to the
+  running rate, the line length a delay needs at fs. They are pure and have no product opinion, so they belong in L0,
+  beside the kernel whose settings they fill (a `Settings` built from seconds, Hz and fs).
+- **Knob semantics** are an instrument's design: what a knob in [0, 1] means (the c(x) curve, TUNE's tempo-sync region,
+  MI's 16-bit setter arithmetic) and which knob drives which kernel. They belong to the L1 engine that owns those
+  parameters, as the dual-source and FM engines own theirs: the voice hands an engine already-modulated controls and
+  the engine turns them into its kernels' settings (`synth_l1_engine_architecture.md`). They do not belong in the UI or
+  in the L3 instrument, which own a parameter's identity and editing, not what it does to a kernel.
+
+The voicings live in the DSP library (`src/dsp`) because their kernels precede any engine that plays them: they let the bench run at
+realistic settings and the reference specs check the kernels against the MI originals. The same holds for the drums
+assembled in `src/deluge/bench/analog_drums.h`, which are engines in all but name. When an engine for a model lands,
+its knob semantics and assembly move into it, and the physical conversions stay here on the kernels' settings.
+
+## Physical modelling (`float/physical/`, `float/delay/`)
+
+Two kernels adapted from Mutable Instruments' code (MIT): a modal resonator bank
+and a Karplus-Strong string with dispersion, with a voicing layer that turns MI's knobs into their physical settings.
+MI's code is the source of the algorithms and the knob curves; the kernels follow this document's rules, and a
+host-only spec (`tests/unit/dsp/mi_physical_reference_spec.cpp`) holds them to the MI original's character, not its bits.
+
+### `ModalBank<M>` (`float/physical/modal_bank.h`)
+
+M band-pass modes per copy, each fp::Svf's section (through `svf_tick`, so it rounds as `Svf` does) at its own
+frequency and Q, its band-pass added into left and right through its own two gains, in mode order. A processor with a
+stereo output (`StereoOf<V>`).
+
+- **Placements.** `Mono<ModalBank<64>>` is one 64-mode resonator. `Poly<ModalBank<64>, 4>` is four, lanes as voices.
+  `Bank<ModalBank<16>, 4, mix::Sum>` is one 64-mode resonator with lanes as modes, mode i in lane i mod 4
+  (`voicing::deinterleave_modes`); the Bank sums each channel over the lanes, and needs no per-lane gain because each
+  mode's gains are its own coefficients.
+- **Per-mode stereo.** MI's odd/even outputs are one setting of the gains (spread 1); spread 0 centres every mode.
+- **Per block.** `coefficients` only clamps; `prepare` derives the SVF terms over V into its `BlockT<V>`, with
+  `fast_tan_pi` and NEON's estimate-based `reciprocal`, for the modes below the lanes' highest active count, which
+  bounds the mode loop. A mode past a lane's own count is held at rest in that lane.
+- **Gains** ramp per sample to each block's target; a mode at rest (both integrators zero) takes its target at once,
+  so an impulse into a fresh or reset bank is heard whole and nothing clicks.
+
+### `String<L>` (`float/physical/string.h`)
+
+One string per copy: Hermite read, the stiffness allpass and curved bridge (`DISPERSION` mode), the excitation, a
+3-tap FIR damping filter and a Q-0.5 low-pass in the loop, and a linear pickup tap. A mixer (excitation, dispersion
+noise) with a stereo output (out, aux) and owner-held `Memory` (its two lines).
+
+- **Owner-held lines.** The engine allocates the string and stiffness lines (MI's: 2048 and 1024 samples) and hands
+  them over with `set_memory`; one Memory serves every Poly lane, laid out by the template's
+  `fp::delay::Layout` (`CONTIGUOUS`, each lane's line followed by 3 guard samples so a Hermite read is one vector load
+  per lane, or `INTERLEAVED`). Each lane counts what it has written and reads older taps as 0, so unzeroed memory and a
+  parked lane's old note are never heard.
+- **Reduced-rate low notes.** A period longer than the line steps the loop at `src_ratio` < 1; each lane commits its
+  step by mask where its phase wraps, so lanes at different rates share one pack.
+- **One mode per Poly.** PLAIN and DISPERSION are modes, and a Poly runs one mode on every lane. DISPERSION at zero
+  dispersion sounds as PLAIN to the bit, so a Poly whose voices differ in structure voices every one with
+  `StringKnobs::every_voice_disperses`.
+- **Per block / per sample.** Everything that divides is computed in `coefficients` (scalar); the period, the pickup
+  delay, the compensation and the FIR's gain and brightness ramp per sample.
+
+### Delay lines (`float/delay/delay_line.h`)
+
+stmlib's `DelayLine` conventions over V: `write`, `step_back`, `read`, `read_linear`, `read_hermite` and the Schroeder
+`allpass`, indices held as integers in floats so a lane equals the scalar line bit for bit, in either layout.
+
+### Voicing (`float/physical/voicing.{h,cpp}`)
+
+Scalar, per block, the sample rate an argument. `modal_voicing<M>` is MI's `Resonator::ComputeFilters` and its
+amplitudes (Q scaled by fs/48000 so decays in seconds match MI's at any rate), placed by `spread`; `string_voicing` is
+MI's `String` block-rate curves and part.cc's structure → dispersion. MI's tables are regenerated from their formulas
+by `voicing::build_tables()`, called once at boot as `build_saw_bands` is.
+
+## Macro primitives (`float/osc/`, `float/shaping/`, `float/filter/`, `float/envelope/`, `float/math/`)
+
+The atomic kernels the Macro engine's MI-style models are built from (families A, B, C and I): each one inseparable
+state and its arithmetic, written over V. How a model wires them (parallel paths, OUT and AUX, blends, oversampling,
+the per-model knob curves) is the model layer's job, designed with the engine. Each is heavily based on Mutable
+Instruments' code (MIT) and carries that attribution.
+
+| Kernel | Form | MI source |
+|---|---|---|
+| `EventOscillator` (SAW, SLOPE, SHAPE, SHAPE_SYNC, PHASE, PHASE_SYNC, SAW_NOTCH) | generator | Oscillator, VariableShapeOscillator, VariableSawOscillator |
+| `FmPair` | generator (the carrier) | fm_engine.cc's modulator and carrier, their feedbacks |
+| `SinePm` | processor (input: PM in cycles) | SinePM |
+| `QuadratureSine` | generator, stereo {x, y} | FastSineOscillator |
+| `HarmonicBank<K>`, `HarmonicBankStride4<P>` | generator | HarmonicOscillator |
+| `Grainlet`, `ZOscillator` | generator | GrainletOscillator, ZOscillator |
+| `TableShaper`, `Folder` (FOLD, FOLD_2) | processor | waveshaping_engine.cc, over `macro_curves` |
+| `Terrain` | mixer (x, y) | wave_terrain_engine.cc's terrains 0–4 |
+| `SvfLowHigh` | processor, stereo {lp, hp} | (VA-VCF's two-stage filter needs it) |
+| `Vactrol` (PING, LEVEL) | processor | LPGEnvelope |
+| `LowPassGate` | mixer (audio, s) | LowPassGate |
+| `Decay`, `GrainEnvelope` | control | DecayEnvelope, swarm's GrainEnvelope |
+| `Decimator<R, M, V>` | helper, not a kernel | 4x_downsampler.h, the 2× halving |
+
+**The atomic-kernel rule.** A kernel returns two values only when one inseparable state makes them (an SVF's LP and
+HP, the magic circle's x and y, a grain's amplitude and pitch), and holds several oscillators only when a feedback
+loop closes within one sample (the FM pair). Everything else composes above.
+
+**Ramps.** MI's code interpolates its parameters across each 12-sample block; here every setting ramps per sample
+across our block (`float/math/param_ramp.h`). The current value is a State field, the per-sample step a Block field
+computed in `prepare` as `ramp_step(target, value, ramp_inverse(n))`; sample i reads value + i·step (`ramp_next`),
+and an event within a sample reads `ramp_subsample(value, step, t)`. A block's targets are reached at its end, so a
+setting lags up to one block; a ramp can settle a few ulps short of its target, which the specs allow for.
+
+**Triggers carry a sample offset.** An event such as `Vactrol::trigger(state, offset)` arms a per-lane countdown
+(`float/math/countdown.h`, an integer held in a float, −1 idle); the step asks `Countdown::fires`, branch-free, and
+the trigger lands on exactly that sample of the next block, or a later one when the offset runs past it (offsets
+are held to 2^24, where the count is still exact). A countdown holds one trigger: of two pending, the earlier is kept,
+so the first of two triggers in a block lands on time. Control kernels (`Decay`, `GrainEnvelope`) take the offset
+into their block arithmetic instead, keeping the earlier pending one the same way.
+
+**Events by mask.** An oscillator's discontinuities (the wrap, the pw edge, a sync reset) are evaluated in MI's
+order with masks (`float/math/events.h`: `both`, `either`, `event_time`), so the lanes of a pack stay in lockstep;
+each is corrected by a polyBLEP placed at its time (`float/math/blep.h`, `osc/reset_blep.h`).
+
+**Division and roots.** `Pack<f32, N>` has no division: per-sample reciprocals use `reciprocal` and reciprocal square
+roots `rsqrt` (`core/pack_f32.h`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
+VRECPE/VRECPS and VRSQRTE/VRSQRTS (`core/recip_estimate.h`, held to the instructions by
+`tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp`), so a host and every lane take the device's value.
+Sines are `sine_unit` (`float/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
+
+**Harmonic bank placements.** Lanes as voices: `Poly<HarmonicBank<24>, 4>`. Lanes as harmonics, for one voice:
+`Bank<HarmonicBankStride4<6>, 4, mix::Sum>` configured by `deinterleave_harmonics<6>`, lane l carrying harmonics
+first + l + 4j by the stride-4 recurrence c(k + 4) = 2·cos 4θ·c(k) − c(k − 4); `Bank` takes generators for it (above).
+The two sum in different orders, so each has its own record; they agree within 2e-5.
+
+**Tables.** MI's waveshaper and wavefolder curves are regenerated from `lookup_tables.py`'s formulas once, off the
+audio tier, by `build_macro_curves()` (`float/shaping/macro_curves.{h,cpp}`, SDRAM, libm-free); the fold curves
+equal MI's tables exactly.
+
+**Checks.** Each kernel's spec holds lane = Mono bit for bit (Poly at 2 and 4, blocks of 128 and 7), NaN and clamp
+behaviour, digest records (`tests/unit/dsp/float_kernel_records.h`), and its fused and unsafe-math twins. Character is
+checked against vendored MI code (`tests/unit/dsp/reference_mi_macro.h`): sample by sample from a matched start where the
+arithmetic allows (event orderings, phase output, grain oscillators, the gate), by harmonic levels and alias floor
+otherwise. Those spectral checks and the 10^7-sample tail checks run on the host only (`DSP_SPEC_ON_QEMU`).
+
+**What the model layer will need** (recorded, not designed here): parallel paths and taps (one primitive's output
+feeding two places, OUT and AUX selection or blends); oversampled sub-chains (a primitive stepped R times per output
+sample into a `Decimator`, probably an `Oversampled<K, R>` wrapper); per-model voicing (MI's `NoteToFrequency`,
+`ComputeDetuning`, `Tame`, the per-model curves, the LPG's short_decay and decay_tail with a block size of 1, its
+bypass); and the 6-op models driving `fixed/dx7`.
+
+## Layered-drum kernels (`float/physical/`, `float/osc/`, `float/mod/`, `float/filter/`, `float/shaping/`)
+
+A layered drum's sound-making techniques as atomic kernels: building blocks for any Deluge voice, not a drum engine
+of their own. Character lives where it shapes the sound (the string's saturating loop and inverted centre tap, the
+tube's low-passed junction and two-pole far end, true FM through zero, the random slope's jump, the parabolic fold, BIT
+and the hard-clip DRIVE).
+
+| Kernel | Form | Its part in the drum |
+|---|---|---|
+| `FeedbackComb<L>` | processor, owner-held line | the string's input comb, y = x + g·y[n − D] |
+| `SaturatingLoop<L>` | processor, owner-held line | the string's loop through `cubic_clip`, its inverted tap at D/2 |
+| `Bore<L>` | processor, four owner-held lines | the tube: two waveguide sections, a low-passed Kelly–Lochbaum junction, a two-pole far end |
+| `TzfmOscillator` (SINE, SAW) | processor (input: the modulator m) | the FM carrier: true FM through zero, the saw from `saw_bands`, falling |
+| `RandomSlope` | processor (input: noise) | the random modulator, its target taken mid-ramp |
+| `ChamberlinSvf` (LOW, BAND, HIGH) | mixer (audio, cutoff) | the noise sources' filter, swept per sample |
+| `Folder` PARABOLIC, `BitCrush`, `ClipDrive` | processor | the part stage: FOLD, BIT, DRIVE |
+| `detail::cubic_clip` | helper | clamp to ±1, then x − x³/8: both resonators' saturator |
+
+The exp sweep and the amp EG are `fp::Envelope` programs (below), the smoothing after them `fp::OnePole`, the sine
+modulator `TzfmOscillator` SINE at zero input, negated: no new kernel for any of them.
+
+**Lines.** The resonators read their lines linearly (Hermite would change the loop's loss and so
+its decay). Each lane counts the samples written to its lines and reads a tap older than that as 0, each tap on its
+own (`delay::read_linear_written`), so a parked lane never replays its old note and a fractional delay's first pass
+keeps the tap it has written. Delays are held to the Settings' `line_length` per block and to the Memory's own line
+per sample. `Bore`'s far pole is held to 0.995: rounding p² in a float splits a double pole at 0.9999 outside the unit
+circle.
+
+**Glides.** The voice glides its resonator delays (τ 160 ms) and string gains (τ 10 ms) by re-aiming each block a
+per-sample step of (target − value)/τ. The kernels do the same with `min(1/τ, 1/n)` as the per-sample fraction, so a
+glide shorter than the block reaches its target at the block's end rather than passing it. The FM layer's settings
+ramp per block as the Macro kernels' do (`ramp_step`, `ramp_next`). `fp::String` moved onto `ramp_step` and
+`ramp_next` too, its records unchanged (its step reads each ramp after advancing it, MI's order).
+
+**Envelope offset gates and the restart level.** `Envelope::gate_on_at(c, s, offset)` and `gate_off_at` arm a
+countdown each (of two pending, the earlier fires). A pending gate ends a run, so it costs the step nothing: `prepare`
+fires a gate due before the block's first sample, `run_length` stops a run where one is due, and `prepare_run` counts
+the gates down and fires a due one at the run's end, from the level the run's map leaves (replayed for that lane), as a
+stage end enters the next stage there. A gate-on and a gate-off due together fire on, then off. `gate_on` and
+`gate_off` keep their meaning. A program's `restart` (kOff by default) is the level a gate-on enters segment 0 from:
+the drum's sweep restarts at 1, its EGs at 0. A note ending while a gate is pending keeps the pending gate. The drum's
+one-pole shapes are timed segments: a one-pole from F toward aim, ending at T, is the envelope's curve of
+k = log2((F − aim)/(T − aim)) octaves over τ·ln((F − aim)/(T − aim)) samples, whose asymptote is aim. So the dB-linear
+fall c(1 − t/T) is a curve of 8/ln 2 octaves over T, landing on exactly 0, and the EXP attack c(x) one of −8/ln 2.
+The start level F is the program's restart or the stage before's target, so every drum program sets `restart`.
+
+**Closed forms, no tables.** The voicing (`float/physical/layered_drum_voicing.{h,cpp}`) is closed forms throughout:
+c(x) = (e^{8x} − 1)/(e^8 − 1), the period from TUNE, the bore's r, g, ω and far gain (the far end is the
+impulse-invariant critically damped two-pole, −0.9577·(ω/fs)²·p), the envelopes' lengths, the noise filters' corners,
+and the BIT curve ⌊6.6·((1 − x)/x)^p⌋ with p = 1 + 0.28(1 − x). Every rate-dependent constant is given at 48 kHz (the
+resonators) or 24 kHz (the voices) and converted through seconds. The string rings at fs/D and the tube at about
+1.99·fs/D; the voicing leaves D uncorrected.
+
+**Checks.** Each kernel's spec holds lane = Mono bit for bit, NaN and clamp behaviour, a reused lane starting silent,
+digest records and the fused and unsafe-math twins.
+
+**What the layer above will need** (recorded, not designed here): a layered-drum voice selecting its modulator per
+block; `TzfmOscillator` or noise into `ChamberlinSvf` by SOURCE (cutoff = PITCH + 1.1·A³·m); `Folder` PARABOLIC →
+`BitCrush` → `ClipDrive`; × the amp (EG through a one-pole) × level; sends to a resonator, per voice under `Poly` or one
+`Mono` send resonator, its input clipped to ±1 (the string: × 0.708 → `FeedbackComb` → × 1.2 → `SaturatingLoop`); the
+output stage (two Schroeder all-pass diffusers, the final clip, the limiter); tempo-synced periods with a `Memory`
+long enough for them.
+
+## Analog drum kernels (`fixed/`)
+
+Mutable Instruments' four drums (bass drum, snare, hat, FM drum: the 808 done in 16-bit integers) as atomic
+`fixed::` kernels plus their voicing. No drum is a kernel: each is assembled from the kernels in the layer above,
+once, in `src/deluge/bench/analog_drums.h`, which the bench and the reference specs share. Files built from MI's code
+carry its MIT notice under the GPL header.
+
+| Kernel | Form | MI's part |
+|---|---|---|
+| `Strike` (`envelope/strike.h`) | generator | `Excitation`: a delayed pulse, geometric decay, a pedestal while pending |
+| `ChamberlinSvf<P>` (`filter/chamberlin_svf.h`), LOW/BAND/HIGH | processor | `Svf`: Chamberlin, clamped integrators, punch; P = 2 is the hat's two passes, summed |
+| `SquareCluster<N>` (`osc/square_cluster.h`) | generator | the hat's six phase-MSB squares |
+| `Clip<N>` (`shaping/clip.h`), UNIPOLAR/BIPOLAR | processor | the hat VCA's one-sided clip; `CLIP` |
+| `Multiply<N>` (`vca/multiply.h`) | mixer | signal × envelope (hat VCA, snare noise, FM AM) |
+| `LeakyIntegrator` (`filter/leaky_integrator.h`) | processor | the bass drum's tone filter, forward Euler |
+| `ExpoDecay` (`envelope/expo_decay.h`) | generator | the FM drum's envelopes, on MI's `lut_env_expo` (`tables/expo_decay_curve.h`) |
+| `analog_drum_overdrive` (`shaping/analog_drum_overdrive.h`) | function | the FM drum's tanh(5x)/tanh(5) table |
+
+Reused as they are: `DryWetBlend` for the FM drum's noise and overdrive blends, `fixed::sine` (four phases a call)
+for its sine. Noise is never a kernel's: the snare and FM drum take it as an input.
+
+**Formats.** The resonator path (BD, SD, HH) is Q27 with MI's full scale at 1.0: MI drives its resonators with
+pulses up to 8.4 × full scale. Each assembled drum converts to Q31 once, after MI's final clip. The FM drum never
+leaves full scale and is Q31 throughout.
+
+**Physical units.** Settings take seconds, Hz and levels; MI's 48 kHz sample counts and per-sample ratios are
+converted in the voicing (`voicing/analog_drum_voicing.{h,cpp}`), whose functions copy MI's setter arithmetic on its
+16-bit knob words (and the FM drum's morph maps and integer bilinear interpolation) before converting. The voicing
+keeps each Strike pulse's area in time (its level scaled by ((1 − r)·fs)/((1 − r₄₈)·48000), exactly 1 at 48 kHz), since a
+pulse that decays within a sample would strike a resonator up to 5 % harder at 44.1 kHz.
+
+**MI's word.** MI's drums truncate every product to a 16-bit word, and that changes how they decay (a slow
+envelope's tail falls linearly; a resonant ring decays 2–20 % apart from an exact one and ends in a dead band). The
+kernels compute precisely by default and take `truncate_bits` (12: MI's 2^-15 grid at Q27) to floor their state,
+products and coefficients to MI's grid; the voicing sets it (9 on the hat's VCA, whose level folds MI's ≫ 4 and
+≫ 14 in). The FM assembly computes its pitch in MI's word (1/128 semitone, each term floored).
+
+**Triggers.** `trigger_at(offset)` arms on its sample of the next block; two may wait at once, so a flam inside a block
+keeps both hits. A Strike retrigger keeps the decaying magnitude, as MI's does. `Strike::pending` (MI's `!done()`
+after the step) lets the bass drum run its resonator 17 semitones up for the attack's 4 ms: the assembly picks the
+coefficients per sample, and the SVF knows nothing of it. An owner that would rather split its block where the gate
+ends asks `samples_until_fire`, which follows both waiting triggers.
+
+**The FM drum's grid** is an assembly property: the pitch updates on samples ≡ 3 (mod 4) from the voice's start, that
+sample and the next three sharing an increment, across blocks. A group wholly inside a block with no trigger
+evaluates its four sines in one `fixed::sine` call. A Deluge voice may align groups to its block start instead.
+
+**How close to the MI original** (`tests/unit/dsp/analog_drums_reference_spec.cpp`, host only). Tier 1: the precise
+kernels are within 2 LSB of MI's equations in exact arithmetic, kernel by kernel, and within 8 LSB assembled. Tier 2,
+MI's voicing against the MI original itself at 48 kHz over its knob grid: ring pitch within 1 %, decay (−20 and −30 dB
+energy points) within 2 %, octave-band spectrum within 1 dB; the FM drum's decay at −20 and −40 dB within 2 %. Known deviations:
+
+- At 44.1 kHz the precise drums keep their 48 kHz pitch and decay; with MI's word, decays drift 2.5–5 %, since a
+  per-sample truncation is bound to the rate.
+- At 44.1 kHz the FM drum keeps its envelope (−40 dB within 2 %, but 4 % at full FM and full overdrive on the shortest
+  decay), not its band spectrum: its overdrive, strong FM and noise alias, and fold differently at each rate (up to
+  ~9 dB in an octave band), as the hat's naive squares do.
+- Below −30 dB the truncated resonators' dead band (a stuck offset of tens of LSB) differs from MI's.
+- MI's `Excitation` overflows (state × decay in uint32) when three hat hits land within a few ms; the kernel does
+  not.
+- In the FM drum's chaotic corner (high pitch with strong FM or full overdrive, 8 of 131 grid cases) MI's own
+  spectrum moves by more than 1 dB for a one-word knob change; the drum is not held to it there.
+- stmlib's `Mix` weights its dry side by (65535 − t)/65536; `DryWetBlend` is the exact a(1 − t) + bt.
 
 ## Layer 3: oscillator components
 
@@ -2003,6 +2336,10 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   `AsBlock`.
 - **Vector-aware `sample_*` concepts**, so SIMD components satisfy the composite
   concepts.
+- **The voicing split.** When an L1 engine plays the modal resonator, the string, the
+  layered drum or the analog drums, the knob semantics of its voicing and the
+  assembly in `bench/analog_drums.h` move into that engine; the physical
+  conversions stay beside the kernels (see "Voicing and the engine boundary").
 - **Audible steps** (separate, ear-validated, re-baselined): VCA-arithmetic
   unification, analytic-wave options, band-limiting and sync improvements,
   full phase relocation into the engine, per-voice

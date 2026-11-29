@@ -17,6 +17,13 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   set(DELUGE_DSP_SPEC_ASM ${CMAKE_CURRENT_LIST_DIR}/reference_neon_fm_kernel.s)
 endif()
 
+# DELUGE_DSP_SPEC_DEFINITIONS: on the A9 (under qemu, far slower than the host) DSP_SPEC_ON_QEMU, behind which a spec
+# keeps its long tail and character checks to the host; its lane, NaN and record checks run on both.
+set(DELUGE_DSP_SPEC_DEFINITIONS)
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
+  set(DELUGE_DSP_SPEC_DEFINITIONS DSP_SPEC_ON_QEMU)
+endif()
+
 # deluge_dsp_spec_flags(<driver>): on the A9 the DX7 specs also run the asm (DELUGE_DX7_ASM_PIN).
 function(deluge_dsp_spec_flags driver)
   if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")

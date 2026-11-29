@@ -1,4 +1,5 @@
 #include "bench/cases.h"
+#include "board_config.h" // PLACE_SDRAM_BSS
 
 #include "dsp/fixed/bandlimited/saw.h"
 #include "dsp/fixed/bandlimited/square.h"
@@ -1146,6 +1147,141 @@ std::span<const Case> float_pool_warp_list() {
 	return float_pool_warp.cases();
 }
 
+/// @brief The physical-modelling list.
+std::span<const Case> physical_list() {
+	static const auto physical = [] {
+		CaseArray<20> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_modal_16_mono, ModalMonoCase<16>{});
+		DELUGE_BENCH_CASE(list, fp_modal_32_mono, ModalMonoCase<32>{});
+		DELUGE_BENCH_CASE(list, fp_modal_64_mono, ModalMonoCase<64>{});
+		DELUGE_BENCH_CASE(list, fp_modal_64_poly4, ModalPolyCase{});
+		DELUGE_BENCH_CASE(list, fp_modal_64_bank4, ModalBankCase{});
+		DELUGE_BENCH_CASE(list, fp_modal_64_configure, ModalConfigureCase{});
+		DELUGE_BENCH_CASE(list, fp_string_plain_mono_contiguous,
+		                  StringMonoCase<dsp::fp::delay::Layout::CONTIGUOUS, false>{});
+		DELUGE_BENCH_CASE(list, fp_string_plain_mono_interleaved,
+		                  StringMonoCase<dsp::fp::delay::Layout::INTERLEAVED, false>{});
+		DELUGE_BENCH_CASE(list, fp_string_plain_poly4_contiguous,
+		                  StringPolyCase<dsp::fp::delay::Layout::CONTIGUOUS, false>{});
+		DELUGE_BENCH_CASE(list, fp_string_plain_poly4_interleaved,
+		                  StringPolyCase<dsp::fp::delay::Layout::INTERLEAVED, false>{});
+		DELUGE_BENCH_CASE(list, fp_string_dispersion_mono_contiguous,
+		                  StringMonoCase<dsp::fp::delay::Layout::CONTIGUOUS, true>{});
+		DELUGE_BENCH_CASE(list, fp_string_dispersion_mono_interleaved,
+		                  StringMonoCase<dsp::fp::delay::Layout::INTERLEAVED, true>{});
+		DELUGE_BENCH_CASE(list, fp_string_dispersion_poly4_contiguous,
+		                  StringPolyCase<dsp::fp::delay::Layout::CONTIGUOUS, true>{});
+		DELUGE_BENCH_CASE(list, fp_string_dispersion_poly4_interleaved,
+		                  StringPolyCase<dsp::fp::delay::Layout::INTERLEAVED, true>{});
+		DELUGE_BENCH_CASE(list, fp_string_low_poly4, StringPolyCase<dsp::fp::delay::Layout::CONTIGUOUS, false, true>{});
+		DELUGE_BENCH_CASE(list, fp_reciprocal_hw_poly4, ReciprocalCase<true>{});
+		DELUGE_BENCH_CASE(list, fp_reciprocal_portable_poly4, ReciprocalCase<false>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return physical.cases();
+}
+
+/// @brief The Macro primitives list.
+std::span<const Case> macro_list() {
+	static const auto macro = [] {
+		CaseArray<30> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_event_saw_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SAW>>{});
+		DELUGE_BENCH_CASE(list, fp_event_saw_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SAW>>{});
+		DELUGE_BENCH_CASE(list, fp_event_slope_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SLOPE>>{});
+		DELUGE_BENCH_CASE(list, fp_event_slope_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SLOPE>>{});
+		DELUGE_BENCH_CASE(list, fp_event_shape_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SHAPE>>{});
+		DELUGE_BENCH_CASE(list, fp_event_shape_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SHAPE>>{});
+		DELUGE_BENCH_CASE(list, fp_event_shape_sync_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SHAPE_SYNC>>{});
+		DELUGE_BENCH_CASE(list, fp_event_shape_sync_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SHAPE_SYNC>>{});
+		DELUGE_BENCH_CASE(list, fp_event_phase_sync_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::PHASE_SYNC>>{});
+		DELUGE_BENCH_CASE(list, fp_event_phase_sync_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::PHASE_SYNC>>{});
+		DELUGE_BENCH_CASE(list, fp_event_saw_notch_mono,
+		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SAW_NOTCH>>{});
+		DELUGE_BENCH_CASE(list, fp_event_saw_notch_poly4,
+		                  MacroPolyCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SAW_NOTCH>>{});
+		DELUGE_BENCH_CASE(list, fp_fm_pair_mono, MacroMonoCase<macro_settings::Fm>{});
+		DELUGE_BENCH_CASE(list, fp_fm_pair_poly4, MacroPolyCase<macro_settings::Fm>{});
+		DELUGE_BENCH_CASE(list, fp_quadrature_sine_poly4, MacroPolyCase<macro_settings::Quadrature>{});
+		DELUGE_BENCH_CASE(list, fp_harmonic24_mono, MacroMonoCase<macro_settings::Harmonic>{});
+		DELUGE_BENCH_CASE(list, fp_harmonic24_poly4, MacroPolyCase<macro_settings::Harmonic>{});
+		DELUGE_BENCH_CASE(list, fp_harmonic24_stride4, HarmonicStrideCase{});
+		DELUGE_BENCH_CASE(list, fp_grainlet_poly4, MacroPolyCase<macro_settings::GrainletOsc>{});
+		DELUGE_BENCH_CASE(list, fp_z_poly4, MacroPolyCase<macro_settings::ZOsc>{});
+		DELUGE_BENCH_CASE(list, fp_table_shaper_folder_poly4, ShaperFolderCase{});
+		DELUGE_BENCH_CASE(list, fp_terrain_poly4, TerrainCase{});
+		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_mono, LpgVactrolCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_poly4, LpgVactrolCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_svf_low_high_poly4, SvfLowHighCase{});
+		DELUGE_BENCH_CASE(list, fp_rsqrt_hw_poly4, RsqrtCase<true>{});
+		DELUGE_BENCH_CASE(list, fp_rsqrt_portable_poly4, RsqrtCase<false>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return macro.cases();
+}
+
+/// @brief The layered-drum kernels list.
+std::span<const Case> layered_drum_list() {
+	static const auto layered_drum = [] {
+		CaseArray<16> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_feedback_comb_mono, LayeredDrumResonatorCase<layered_drum_settings::Comb, 1>{});
+		DELUGE_BENCH_CASE(list, fp_feedback_comb_poly4, LayeredDrumResonatorCase<layered_drum_settings::Comb, 4>{});
+		DELUGE_BENCH_CASE(list, fp_saturating_loop_mono, LayeredDrumResonatorCase<layered_drum_settings::Loop, 1>{});
+		DELUGE_BENCH_CASE(list, fp_saturating_loop_poly4, LayeredDrumResonatorCase<layered_drum_settings::Loop, 4>{});
+		DELUGE_BENCH_CASE(list, fp_bore_mono, LayeredDrumResonatorCase<layered_drum_settings::Tube, 1>{});
+		DELUGE_BENCH_CASE(list, fp_bore_poly4, LayeredDrumResonatorCase<layered_drum_settings::Tube, 4>{});
+		DELUGE_BENCH_CASE(list, fp_tzfm_sine_mono, TzfmCase<dsp::fp::TzfmOscillator::Mode::SINE, 1>{});
+		DELUGE_BENCH_CASE(list, fp_tzfm_sine_poly4, TzfmCase<dsp::fp::TzfmOscillator::Mode::SINE, 4>{});
+		DELUGE_BENCH_CASE(list, fp_tzfm_saw_mono, TzfmCase<dsp::fp::TzfmOscillator::Mode::SAW, 1>{});
+		DELUGE_BENCH_CASE(list, fp_tzfm_saw_poly4, TzfmCase<dsp::fp::TzfmOscillator::Mode::SAW, 4>{});
+		DELUGE_BENCH_CASE(list, fp_random_slope_poly4, RandomSlopeCase{});
+		DELUGE_BENCH_CASE(list, fp_chamberlin_svf_mono, ChamberlinCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_chamberlin_svf_poly4, ChamberlinCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_layered_drum_part_stage_poly4, PartStageCase{});
+		DELUGE_BENCH_CASE(list, fp_envelope_offset_poly4, EnvelopeOffsetCase{});
+		return list;
+	}();
+	return layered_drum.cases();
+}
+
+/// @brief The analog-drum kernels list.
+std::span<const Case> analog_drum_list() {
+	static const auto analog_drum = [] {
+		CaseArray<13> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fixed_strike, StrikeCase{});
+		DELUGE_BENCH_CASE(list, fixed_chamberlin_svf_band1, AnalogDrumSvfCase<1>{});
+		DELUGE_BENCH_CASE(list, fixed_chamberlin_svf_high2_punch, AnalogDrumSvfCase<2>{});
+		DELUGE_BENCH_CASE(list, fixed_square_cluster6, SquareClusterCase{});
+		DELUGE_BENCH_CASE(list, fixed_leaky_integrator, LeakyIntegratorCase{});
+		DELUGE_BENCH_CASE(list, fixed_expo_decay, ExpoDecayCase{});
+		DELUGE_BENCH_CASE(list, analog_bass_drum, AnalogDrumCase<analog_drum::BassDrum>{});
+		DELUGE_BENCH_CASE(list, analog_snare_drum, AnalogDrumCase<analog_drum::SnareDrum>{});
+		DELUGE_BENCH_CASE(list, analog_hat, AnalogDrumCase<analog_drum::Hat>{});
+		DELUGE_BENCH_CASE(list, analog_fm_drum, AnalogDrumCase<analog_drum::FmDrum>{});
+		DELUGE_BENCH_CASE(list, analog_fm_drum_overdrive, AnalogDrumCase<analog_drum::FmDrum, 16384>{});
+		DELUGE_BENCH_CASE(list, analog_fm_drum_noise, AnalogDrumCase<analog_drum::FmDrum, 49152>{});
+		return list;
+	}();
+	return analog_drum.cases();
+}
+
 /// @brief The cases of @p L.
 template <CaseList L>
 std::span<const Case> list_cases() {
@@ -1160,6 +1296,18 @@ std::span<const Case> list_cases() {
 	}
 	else if constexpr (L == CaseList::FLOAT_VOICE) {
 		return float_voice_list();
+	}
+	else if constexpr (L == CaseList::PHYSICAL) {
+		return physical_list();
+	}
+	else if constexpr (L == CaseList::MACRO) {
+		return macro_list();
+	}
+	else if constexpr (L == CaseList::LAYERED_DRUM) {
+		return layered_drum_list();
+	}
+	else if constexpr (L == CaseList::ANALOG_DRUM) {
+		return analog_drum_list();
 	}
 	else if constexpr (L == CaseList::FLOAT_FILTERS) {
 		return float_filters_list();
@@ -1268,6 +1416,14 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::FLOAT_POOL_WARP>();
 	case CaseList::FLOAT_FILTERS:
 		return list_cases<CaseList::FLOAT_FILTERS>();
+	case CaseList::PHYSICAL:
+		return list_cases<CaseList::PHYSICAL>();
+	case CaseList::MACRO:
+		return list_cases<CaseList::MACRO>();
+	case CaseList::LAYERED_DRUM:
+		return list_cases<CaseList::LAYERED_DRUM>();
+	case CaseList::ANALOG_DRUM:
+		return list_cases<CaseList::ANALOG_DRUM>();
 	case CaseList::KERNELS:
 		break;
 	}

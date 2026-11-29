@@ -64,10 +64,14 @@ struct Segment {
 	                                          &Segment::fall,   &Segment::follow, &Segment::resume};
 };
 
-/// @brief A program: its segments (the first is entered by a gate-on) and the segment a gate-off enters.
+/// @brief A program: its segments (the first is entered by a gate-on), the segment a gate-off enters, and the level a
+/// gate-on restarts from.
 struct Program {
 	std::array<Segment<f32>, kMaxSegments> segments{}; ///< The stages.
 	f32 release = kOff;                                ///< The segment a gate-off enters, or kOff to ignore it.
+	/// The level a gate-on enters segment 0 from (a sweep that restarts at 1), or kOff (any negative) to start from the
+	/// level there is, so a retrigger never jumps.
+	f32 restart = kOff;
 };
 
 /// @brief Each stage's curve, in octaves; main's classic shape.
@@ -243,8 +247,10 @@ struct Envelope {
 	struct CoefficientsT {
 		std::array<Segment<V>, kMaxSegments> segments{}; ///< The stages.
 		V release{kOff};                                 ///< The segment a gate-off enters, or kOff.
+		V restart{kOff};                                 ///< The level a gate-on enters from, or kOff.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
-		static constexpr auto fields = std::tuple{&CoefficientsT::segments, &CoefficientsT::release};
+		static constexpr auto fields =
+		    std::tuple{&CoefficientsT::segments, &CoefficientsT::release, &CoefficientsT::restart};
 	};
 	using Coefficients = CoefficientsT<f32>;
 
@@ -275,6 +281,8 @@ struct Envelope {
 		V fades{};          ///< 1 in a fade.
 		V index{kOff};      ///< The stage's segment, kFading, or kOff at rest (where a gap may still be closing).
 		V at{std::bit_cast<f32>(kNowhere)}; ///< The bits of that segment's number, or kNowhere at rest or in a fade.
+		V gate{kIdle};                      ///< The samples to a pending gate-on (@ref gate_on_at), or kIdle.
+		V release_gate{kIdle};              ///< The samples to a pending gate-off (@ref gate_off_at), or kIdle.
 		// NOLINTNEXTLINE(readability-identifier-naming): `step_fields` is the name poly_kernel reads.
 		static constexpr auto step_fields = std::tuple{&StateT::v, &StateT::a, &StateT::b, &StateT::c};
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
@@ -285,7 +293,7 @@ struct Envelope {
 		                                          &StateT::decrement, &StateT::rate,   &StateT::most,
 		                                          &StateT::gap_left,  &StateT::slew,   &StateT::slew_inverse,
 		                                          &StateT::under,     &StateT::fades,  &StateT::index,
-		                                          &StateT::at};
+		                                          &StateT::at,        &StateT::gate,   &StateT::release_gate};
 	};
 	using State = StateT<f32>;
 
@@ -306,22 +314,29 @@ struct Envelope {
 			g.next = an_index(g.next);
 		}
 		c.release = an_index(settings.program.release);
+		c.restart = settings.program.restart >= 0.f ? settings.program.restart : kOff;
 		return c;
 	}
 
-	/// @brief Starts segment 0 from the level there is: a retrigger never jumps.
+	/// @brief Starts segment 0: from the program's restart level, or (kOff) from the level there is, so a retrigger
+	/// never jumps.
 	static void gate_on(const Coefficients& c, State& s) {
-		s.gap_left = 0.f;
-		enter(c, s, 0, 0.f, s.v, 0.f);
+		if (c.restart >= 0.f) {
+			s.v = c.restart;
+		}
+		start(c, s, 0, s.v);
 	}
 	/// @brief Enters the release segment from the level there is. A program without one ignores it, as does an envelope
 	/// at rest, in a fade, or already in its release.
-	static void gate_off(const Coefficients& c, State& s) {
-		if (c.release >= 0.f && s.index >= 0.f && s.index != c.release && !(s.fades > 0.f)) {
-			s.gap_left = 0.f;
-			enter(c, s, 0, c.release, s.v, 0.f);
-		}
-	}
+	static void gate_off(const Coefficients& c, State& s) { release(c, s, 0, s.v); }
+
+	/// @brief A gate-on @p offset samples into the next block (later ones carry over, up to 2^24): as @ref gate_on,
+	/// between samples @p offset - 1 and @p offset. Of this and a pending one, the earlier is kept, so it fires once.
+	/// @details A pending gate ends a run, so it costs the step nothing: the stage it enters starts where a run does.
+	static void gate_on_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.gate, offset); }
+	/// @brief A gate-off @p offset samples into the next block: as @ref gate_off, where @ref gate_on_at fires (its own
+	/// countdown). A gate-on and a gate-off due together fire on, then off: a note of no length enters its release.
+	static void gate_off_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.release_gate, offset); }
 
 	/// @brief Fades to 0 along a raised cosine in @p length samples, from any stage; a fade already running keeps the
 	/// shorter of what is left of it and @p length, and an envelope at rest ignores it.
@@ -342,10 +357,16 @@ struct Envelope {
 		s.most = length < kFadePieces ? 1.f : trunc_nonnegative(length * (1.f / kFadePieces));
 	}
 
-	/// @brief Takes up each lane's running stage's settings where they changed.
+	/// @brief Takes up each lane's running stage's settings where they changed, then fires the gates due before the
+	/// block's first sample.
 	template <class V>
 	[[gnu::noinline]] static EmptyBlock prepare(const CoefficientsT<V>& c, StateT<V>& s, std::size_t /*n*/) {
 		follow_settings(c, s);
+		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
+			if (detail::lane(s.gate, l) == 0.f || detail::lane(s.release_gate, l) == 0.f) [[unlikely]] {
+				fire_due(c, s, l, detail::lane(s.v, l));
+			}
+		}
 		return {};
 	}
 
@@ -356,7 +377,10 @@ struct Envelope {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V left = ((V{1.f} - s.hi) - s.lo) * s.length;
 		const V most = min(s.most, select(s.gap_left > V{0.f}, s.gap_left, V{kForever}));
-		const f32 samples = detail::least(min(left, most));
+		// A pending gate is a run's end; one is never due at a run's start, where it has fired
+		const V gates = min(select(s.gate > V{0.f}, s.gate, V{kForever}),
+		                    select(s.release_gate > V{0.f}, s.release_gate, V{kForever}));
+		const f32 samples = detail::least(min(left, min(most, gates)));
 		return samples < static_cast<f32>(n) ? static_cast<std::size_t>(samples) : n;
 	}
 
@@ -395,6 +419,9 @@ struct Envelope {
 		if (any(ended)) [[unlikely]] {
 			go_on(c, s, ended);
 		}
+		if (any(max(s.gate, s.release_gate) >= V{0.f})) [[unlikely]] {
+			count_gates(c, s, m);
+		}
 	}
 
 	/// @brief One sample over V: f32 for one copy, Pack<f32, N> for one per lane.
@@ -408,6 +435,84 @@ struct Envelope {
 	}
 
 private:
+	/// A countdown with no gate pending.
+	static constexpr f32 kIdle = -1.f;
+
+	/// Arms @p countdown for @p offset samples on, keeping a pending one that is due sooner.
+	static void arm(f32& countdown, uint32_t offset) {
+		const auto samples = static_cast<f32>(std::min<uint32_t>(offset, 1U << 24));
+		if (countdown < 0.f || samples < countdown) {
+			countdown = samples;
+		}
+	}
+
+	/// Lane @p l enters segment 0 from @p from: a gate-on's, at the level there is or the restart's.
+	template <class V>
+	static void start(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 from) {
+		detail::set_lane_of(s.gap_left, l, 0.f);
+		enter(c, s, l, 0.f, from, 0.f);
+	}
+	/// Lane @p l enters its release from @p from, when its program has one and it is in a stage that is not it.
+	template <class V>
+	static void release(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 from) {
+		const f32 r = detail::lane(c.release, l);
+		const f32 index = detail::lane(s.index, l);
+		if (r >= 0.f && index >= 0.f && index != r && !(detail::lane(s.fades, l) > 0.f)) {
+			detail::set_lane_of(s.gap_left, l, 0.f);
+			enter(c, s, l, r, from, 0.f);
+		}
+	}
+	/// Lane @p l 's gates due now, from the level @p level: on (from the restart level when the program has one), then
+	/// off; each fired gate goes idle. The step's map is untouched, so a run already set keeps it.
+	template <class V>
+	[[gnu::noinline]] static void fire_due(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 level) {
+		const bool on = detail::lane(s.gate, l) == 0.f;
+		const bool off = detail::lane(s.release_gate, l) == 0.f;
+		if (on) {
+			detail::set_lane_of(s.gate, l, kIdle);
+			const f32 restart = detail::lane(c.restart, l);
+			level = restart >= 0.f ? restart : level;
+			start(c, s, l, level);
+		}
+		if (off) {
+			detail::set_lane_of(s.release_gate, l, kIdle);
+			release(c, s, l, level);
+		}
+		if (on || off) {
+			detail::set_lane_of(s.v, l, level); // the level the next run starts from, until it anchors its own
+		}
+	}
+	/// The pending gates counted down by a run of @p m samples; a gate due at its end fires there, from the level the
+	/// run's map leaves (replayed as the step steps it).
+	template <class V>
+	[[gnu::noinline]] static void count_gates(const CoefficientsT<V>& c, StateT<V>& s, std::size_t m) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const auto samples = static_cast<f32>(m);
+		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
+			bool due = false;
+			for (V* countdown : {&s.gate, &s.release_gate}) {
+				if (const f32 left = detail::lane(*countdown, l); left >= 0.f) {
+					detail::set_lane_of(*countdown, l, left - samples);
+					due = due || left - samples == 0.f;
+				}
+			}
+			if (due) {
+				f32 v = detail::lane(s.v, l);
+				f32 b = detail::lane(s.b, l);
+				const f32 a = detail::lane(s.a, l);
+				const f32 gain = detail::lane(s.c, l);
+				for (std::size_t i = 0; i < m; ++i) {
+					b = b + gain;
+					v = b + (v * a);
+				}
+				// fire_due writes the level to v: put the run's own start back, which its loop steps from
+				const f32 run_start = detail::lane(s.v, l);
+				fire_due(c, s, l, v);
+				detail::set_lane_of(s.v, l, run_start);
+			}
+		}
+	}
+
 	/// The most a curve bends, in octaves: past it nothing of the stage but its first sample is heard, and 2^curve
 	/// leaves a float's range.
 	static constexpr f32 kMostOctaves = 24.f;

@@ -143,13 +143,17 @@ struct packed_state<K, N> {
 /// State. The loop steps each lane's loop state only: a copy of it, or, when K declares `kStateInPlace`, the member
 /// itself. A kernel declaring either trait is stepped lane by lane, never op-major.
 ///
+/// **Not taken:** a stereo-output kernel (Linked's lanes are one frame's channels, each one output), a kernel with
+/// Memory (no set_memory) and one whose Block is written over V (one Block per lane here).
+///
 /// **Inlining.** As in @ref Mono: the app inlines only the cheapest calls, so `render`, `render_block`, the loop
 /// and the per-frame lane step are `[[gnu::always_inline]]`. The loop runs on local copies of the coefficients and
 /// every lane's loop state (@ref loop_state_t: the whole State unless K declares `kLoopState`), taken after `prepare`
 /// and written back after the block, so that they stay in registers even though the output may alias the component. The
 /// States and Blocks are arrays in a struct, whose copy constructs nothing.
 template <kernel K, std::size_t N, class F = Frame<typename K::value_type, N>>
-requires(N >= 1 && !staged_kernel<K> && !control_kernel<K>)
+requires(N >= 1 && !staged_kernel<K> && !control_kernel<K> && !stereo_output_kernel<K> && !has_memory<K>
+         && !requires { typename K::template BlockT<f32>; })
 class Linked {
 	using Coefficients = typename K::Coefficients; ///< K's coefficients, computed on configure, shared by every lane.
 	using State = typename K::State;               ///< K's state, one per lane, carried from block to block.

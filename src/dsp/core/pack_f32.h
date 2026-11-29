@@ -18,6 +18,7 @@
 #pragma once
 
 #include "dsp/core/pack.h"
+#include "dsp/core/recip_estimate.h"
 #include "dsp/core/sample.h"
 
 #include <array>
@@ -110,6 +111,62 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 	return base[static_cast<std::size_t>(index)];
 }
 
+/// @brief 1/@p x as NEON takes it: the hardware estimate (VRECPE) refined by two Newton steps (VRECPS), e ← e·(2 −
+/// x·e).
+/// @details Within 2 ulp of 1/x for normal |x| below 2^125; ±0 gives ±inf, ±inf and |x| ≥ 2^126 give ±0, NaN the
+/// default NaN. On NEON the instructions themselves, on one lane; elsewhere @ref recip_estimate and @ref recip_step,
+/// their exact emulations, so a host, the device and every lane of a pack take the same reciprocal. Pack<f32, N> has no
+/// division, so a kernel written over V divides with this.
+[[nodiscard]] [[gnu::always_inline]] inline f32 reciprocal(f32 x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+#ifdef __ARM_NEON
+	const float32x2_t v = vdup_n_f32(x);
+	float32x2_t e = vrecpe_f32(v);
+	e = vmul_f32(e, vrecps_f32(v, e));
+	e = vmul_f32(e, vrecps_f32(v, e));
+	return vget_lane_f32(e, 0);
+#else
+	f32 e = recip_estimate(x);
+	e = e * recip_step(x, e);
+	e = e * recip_step(x, e);
+	return e;
+#endif
+}
+
+/// @brief 1/√@p x as NEON takes it: the hardware estimate (VRSQRTE) refined by two Newton steps (VRSQRTS),
+/// e ← e·(3 − x·e·e)/2.
+/// @details Within 3 ulp of 1/√x for normal positive x in [2^−60, 2^60]; ±0 gives ±inf, +inf gives +0, negative x and
+/// NaN the default NaN. On NEON the instructions themselves, on one lane; elsewhere @ref rsqrt_estimate and @ref
+/// rsqrt_step, their exact emulations, so a host, the device and every lane of a pack take the same value.
+[[nodiscard]] [[gnu::always_inline]] inline f32 rsqrt(f32 x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+#ifdef __ARM_NEON
+	const float32x2_t v = vdup_n_f32(x);
+	float32x2_t e = vrsqrte_f32(v);
+	e = vmul_f32(e, vrsqrts_f32(vmul_f32(v, e), e));
+	e = vmul_f32(e, vrsqrts_f32(vmul_f32(v, e), e));
+	return vget_lane_f32(e, 0);
+#else
+	f32 e = rsqrt_estimate(x);
+	e = e * rsqrt_step(x * e, e);
+	e = e * rsqrt_step(x * e, e);
+	return e;
+#endif
+}
+
+/// @brief Stores @p value at @p base[@p index]: the scalar form of a pack's scatter.
+/// @pre As @ref gather's.
+[[gnu::always_inline]] inline void scatter(f32* base, f32 index, f32 value) {
+	assert(index >= 0.f && index == std::floor(index));
+	base[static_cast<std::size_t>(index)] = value;
+}
+
+/// @brief @p x: the scalar form of a pack's largest lane.
+[[nodiscard]] [[gnu::always_inline]] inline f32 max_lane(f32 x) {
+	assert(!std::isnan(x));
+	return x;
+}
+
 /// @brief @p x: the scalar form of a mask's any.
 [[nodiscard]] [[gnu::always_inline]] inline bool any(bool x) {
 	return x;
@@ -139,6 +196,9 @@ struct Mask {
 
 	/// @brief The lanes where both @p a and @p b hold. No float arithmetic: an AND of the lanes' bits.
 	[[nodiscard]] [[gnu::always_inline]] friend Mask operator&(Mask a, Mask b) { return {a.bits & b.bits}; }
+
+	/// @brief The lanes where either @p a or @p b holds. No float arithmetic: an OR of the lanes' bits.
+	[[nodiscard]] [[gnu::always_inline]] friend Mask operator|(Mask a, Mask b) { return {a.bits | b.bits}; }
 };
 
 /// @brief N f32 lanes on one NEON register.
@@ -234,6 +294,94 @@ struct Pack<f32, N> {
 		}
 		return load(out.data());
 	}
+	/// @brief Lane i is stored to `base[index.get(i)]`, lane 0 first. No float arithmetic: N scalar stores, so where
+	/// two lanes share an index the higher lane's value is the one left.
+	/// @pre As @ref gather's.
+	[[gnu::always_inline]] friend void scatter(f32* base, Pack index, Pack value) {
+		for (std::size_t i = 0; i < N; ++i) {
+			assert(index.v[i] >= 0.f && index.v[i] == std::floor(index.v[i]));
+			base[static_cast<std::size_t>(index.v[i])] = value.v[i];
+		}
+	}
+	/// @brief The largest lane, as a chain of the scalar max from lane 0. No rounding; NaN-free lanes assumed
+	/// (asserted).
+	[[nodiscard]] [[gnu::always_inline]] friend f32 max_lane(Pack a) {
+		f32 m = a.v[0];
+		for (std::size_t i = 0; i < N; ++i) {
+			assert(!std::isnan(a.v[i]));
+			m = m < a.v[i] ? a.v[i] : m;
+		}
+		return m;
+	}
+	/// @brief Each lane's reciprocal, as the scalar @ref reciprocal takes it: VRECPE and two VRECPS steps on NEON,
+	/// their emulation lane by lane elsewhere.
+	[[nodiscard]] [[gnu::always_inline]] friend Pack reciprocal(Pack x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+#ifdef __ARM_NEON
+		if constexpr (N == 4) {
+			const auto in = std::bit_cast<float32x4_t>(x.v);
+			float32x4_t e = vrecpeq_f32(in);
+			e = vmulq_f32(e, vrecpsq_f32(in, e));
+			e = vmulq_f32(e, vrecpsq_f32(in, e));
+			return Pack{std::bit_cast<Lanes>(e)};
+		}
+		else {
+			const auto in = std::bit_cast<float32x2_t>(x.v);
+			float32x2_t e = vrecpe_f32(in);
+			e = vmul_f32(e, vrecps_f32(in, e));
+			e = vmul_f32(e, vrecps_f32(in, e));
+			return Pack{std::bit_cast<Lanes>(e)};
+		}
+#else
+		Pack e;
+		for (std::size_t i = 0; i < N; ++i) {
+			e.v[i] = recip_estimate(x.v[i]);
+		}
+		for (int round = 0; round < 2; ++round) {
+			Pack step;
+			for (std::size_t i = 0; i < N; ++i) {
+				step.v[i] = recip_step(x.v[i], e.v[i]);
+			}
+			e = e * step;
+		}
+		return e;
+#endif
+	}
+	/// @brief Each lane's reciprocal square root, as the scalar @ref rsqrt takes it: VRSQRTE and two VRSQRTS steps on
+	/// NEON, their emulation lane by lane elsewhere.
+	[[nodiscard]] [[gnu::always_inline]] friend Pack rsqrt(Pack x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+#ifdef __ARM_NEON
+		if constexpr (N == 4) {
+			const auto in = std::bit_cast<float32x4_t>(x.v);
+			float32x4_t e = vrsqrteq_f32(in);
+			e = vmulq_f32(e, vrsqrtsq_f32(vmulq_f32(in, e), e));
+			e = vmulq_f32(e, vrsqrtsq_f32(vmulq_f32(in, e), e));
+			return Pack{std::bit_cast<Lanes>(e)};
+		}
+		else {
+			const auto in = std::bit_cast<float32x2_t>(x.v);
+			float32x2_t e = vrsqrte_f32(in);
+			e = vmul_f32(e, vrsqrts_f32(vmul_f32(in, e), e));
+			e = vmul_f32(e, vrsqrts_f32(vmul_f32(in, e), e));
+			return Pack{std::bit_cast<Lanes>(e)};
+		}
+#else
+		Pack e;
+		for (std::size_t i = 0; i < N; ++i) {
+			e.v[i] = rsqrt_estimate(x.v[i]);
+		}
+		for (int round = 0; round < 2; ++round) {
+			const Pack xe = x * e;
+			Pack step;
+			for (std::size_t i = 0; i < N; ++i) {
+				step.v[i] = rsqrt_step(xe.v[i], e.v[i]);
+			}
+			e = e * step;
+		}
+		return e;
+#endif
+	}
 	/// @brief The lanes' sum, lane 0 first, then each next lane added in order.
 	[[nodiscard]] [[gnu::always_inline]] friend f32 sum(Pack a) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -244,6 +392,22 @@ struct Pack<f32, N> {
 		return s;
 	}
 };
+
+/// @brief The lanes' indices as floats: Pack{0, 1, …, N−1}, or 0 for a scalar's one lane. A kernel written over V
+/// locates its lane's share of owner-held memory with it.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V lane_index() {
+	if constexpr (std::same_as<V, f32>) {
+		return 0.f;
+	}
+	else {
+		V r;
+		for (std::size_t i = 0; i < sizeof(typename V::Lanes) / sizeof(f32); ++i) {
+			r.set(i, static_cast<f32>(i));
+		}
+		return r;
+	}
+}
 
 /// @brief Whether any lane of @p m holds. No float arithmetic: an OR of the lanes' bits.
 /// @details On NEON the lanes reduce in the vector domain (a pairwise maximum of the unsigned lanes) so that one lane

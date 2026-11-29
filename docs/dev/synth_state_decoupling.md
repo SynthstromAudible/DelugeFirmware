@@ -119,7 +119,7 @@ deluge::synth::
       RingModEngine        = 2 Sources + multiply
       FMEngine             = 2 carriers + 2 modulators + feedback graph
       DX7Engine            = self-contained 6-op (promotes from a Source)
-      PlaitsEngine, …      ← third-party engines drop in here (typed params)
+      third-party engines  ← drop in here (typed params)
     EngineRegistry             dispatches Engines (replaces SynthMode/OscType switch)
     Voice : composes Engine(s) + VCA/filter/envelopes/LFOs/unison/MPE        L2
     VoicePool                  L2; owns allocation; app supplies cull POLICY via hooks
@@ -212,7 +212,7 @@ Subtractive: `render_basic_source`, `guides`, `envelopes`, `filterSet`).
    `synth_l1_engine_architecture.md` "Mapping the current Deluge."
 4. **Introduce the `EngineRegistry`** (the next engine-tier slice). Replace the `SynthMode`/`OscType` dispatch with
    engine selection — the L1 plug point. A closed registry over the coordinators (Subtractive/RingMod/FM) first,
-   with the contract left open to a future self-contained whole-voice engine (DX7/Plaits); runtime registration when
+   with the contract left open to a future self-contained whole-voice engine (DX7, an MI-style macro oscillator); runtime registration when
    foreign engines become a goal.
 5. **Move the Engine tier to `synth/`** behind `scripts/check_layers.py`'s transitive `synth-boundary` rule. Co-lands with step 1's typed-param bridge
    where the engines feed their owned Sources (`synth_source_ownership.md` Stage A) so no `LOCAL_*`/`model/` leak

@@ -11,6 +11,7 @@
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/vca/vca.h"
 
 #include <algorithm>
@@ -118,6 +119,35 @@ f32 expect_sum_equals_monos(auto& self, SettingsFor settings_for, const std::vec
 template <std::size_t N>
 void bank_specs(auto& self) {
 	// clang-format off
+	it("a generator Bank equals the sum of its Monos, in lane order", _ {
+		fp::FlushToZero ftz;
+		for (const std::size_t n : {kBlock * 2, kBlock - 1}) {
+			Bank<fp::BlepOscillator, N, mix::Sum> bank;
+			std::array<Mono<fp::BlepOscillator>, N> mono{};
+			std::array<std::vector<f32>, N> ref{};
+			for (std::size_t l = 0; l < N; ++l) {
+				const fp::BlepOscillator::Settings settings{.frequency = 0.011f + (0.037f * static_cast<f32>(l))};
+				bank.configure(l, settings);
+				mono[l].configure(settings);
+				ref[l].resize(n);
+				mono[l].render_block(fp::Buffer{ref[l]});
+			}
+			std::vector<f32> out(n);
+			bank.render_block(fp::Buffer{out});
+			for (std::size_t i = 0; i < n; ++i) {
+				f32 want = ref[0][i];
+				for (std::size_t l = 1; l < N; ++l) {
+					want = want + ref[l][i];
+				}
+				expect(std::bit_cast<uint32_t>(out[i])).to_equal(std::bit_cast<uint32_t>(want));
+			}
+			for (std::size_t l = 0; l < N; ++l) {
+				const auto bs = bank.state(l);
+				const auto ms = mono[l].state();
+				expect(std::bit_cast<std::array<uint8_t, sizeof(bs)>>(bs)).to_equal(std::bit_cast<std::array<uint8_t, sizeof(ms)>>(ms));
+			}
+		}
+	});
 	it("sums the lanes in lane order, in groups of N and in a tail", _ {
 		fp::FlushToZero ftz;
 		for (const std::size_t n : {kBlock * 2, kBlock - 1}) {

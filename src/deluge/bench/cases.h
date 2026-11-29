@@ -26,6 +26,10 @@
 ///
 /// **Rates.** Phase increments are UQ0.32 cycles per sample at 44.1 kHz: `frequency · 2^32 / 44100`.
 
+#include "bench/analog_drum_cases.h"
+#include "bench/layered_drum_cases.h"
+#include "bench/macro_cases.h"
+#include "bench/physical_cases.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "dsp/core/bank.h"
@@ -2656,6 +2660,24 @@ enum class CaseList : uint8_t {
 	/// pressure, then the feedback chain's two cases from the chain list, as in the delay list. Its own list, so the
 	/// BLEP pool is not linked beside the warp pool.
 	FLOAT_POOL_WARP,
+	/// The calibration loop, the modal bank at 16, 32 and 64 modes in Mono, at 64 in Poly at 4 lanes (lanes as voices)
+	/// and as a Bank of four 16-mode lanes (lanes as modes), its per-block voicing and configure, the string in both
+	/// modes and both line layouts in Mono and Poly at 4, the reduced-rate string, and the reciprocal two ways, then
+	/// the feedback chain's two cases from the chain list, as in the delay list.
+	PHYSICAL,
+	/// The calibration loop, the Macro engine's primitives: the event oscillator in six modes, the FM pair, the
+	/// quadrature sine, the harmonic bank in both placements, the grainlet and Z oscillators, the shaper and folder,
+	/// the terrain, the vactrol and low-pass gate, the low/high SVF, and rsqrt two ways, in Mono and Poly at 4, then
+	/// the feedback chain's two cases from the chain list, as in the delay list.
+	MACRO,
+	/// The calibration loop, the layered drum's kernels: the input comb, the saturating loop and the bore in Mono and
+	/// Poly at 4, the through-zero FM carrier (sine, saw) in Mono and Poly at 4, the random slope, the Chamberlin
+	/// filter, the part stage (fold, BIT, drive) and the envelope's offset gates in Poly at 4.
+	LAYERED_DRUM,
+	/// The calibration loop, the analog drum kernels in Mono (Strike, the Chamberlin SVF in its two placements, the six
+	/// squares, the leaky integrator, the expo decay), then the four drums assembled from them, the FM drum also
+	/// overdriven and with noise.
+	ANALOG_DRUM,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2701,6 +2723,14 @@ inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WARP;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL_WARP;
+#elif defined(DELUGE_DSP_BENCH_PHYSICAL)
+inline constexpr CaseList kBenchCaseList = CaseList::PHYSICAL;
+#elif defined(DELUGE_DSP_BENCH_MACRO)
+inline constexpr CaseList kBenchCaseList = CaseList::MACRO;
+#elif defined(DELUGE_DSP_BENCH_LAYERED_DRUM)
+inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
+#elif defined(DELUGE_DSP_BENCH_ANALOG_DRUM)
+inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

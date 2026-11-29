@@ -266,6 +266,41 @@ void expect_vca_lanes_equal_scalars(auto& self) {
 	expect(audible).to_be_true();
 }
 
+using Env = Mono<fp::Envelope>;
+
+/// A Mono envelope configured with @p program, at rest.
+[[nodiscard]] Env make(const fp::Program& program) {
+	Env env;
+	env.configure({.program = program});
+	return env;
+}
+
+/// The next @p n samples of @p env in blocks of @p block, as an engine renders it.
+[[nodiscard]] std::vector<f32> run_blocks(Env& env, std::size_t n, std::size_t block = 128) {
+	std::vector<f32> out(n);
+	for (std::size_t i = 0; i < n; i += block) {
+		env.render_block(fp::Buffer{out}.subspan(i, std::min(block, n - i)));
+	}
+	return out;
+}
+
+/// The most @p y[i] and @p ref[i - k] differ from @p k on: runs split elsewhere differ by the curve's rounding alone.
+[[nodiscard]] double worst_from(std::span<const f32> y, std::span<const f32> ref, std::size_t k) {
+	double worst = 0.0;
+	for (std::size_t i = k; i < y.size() && i - k < ref.size(); ++i) {
+		worst = std::max(worst, std::fabs(static_cast<double>(y[i]) - static_cast<double>(ref[i - k])));
+	}
+	return worst;
+}
+
+/// A sweep: from 1 (its restart level) to exactly 0 in @p time samples along a curve steep at the start.
+[[nodiscard]] fp::Program sweep(f32 time) {
+	fp::Program p;
+	p.segments[0] = fp::detail::segment(0.f, time, 8.f, fp::kOff);
+	p.restart = 1.f;
+	return p;
+}
+
 } // namespace
 
 // clang-format off
@@ -1024,6 +1059,167 @@ describe float_envelope_spec_body("fp::Envelope", ${
 		expect(record(fp::four_segment({0.8f, 0.3f, 0.6f, 0.1f}, {50.f, 40.f, 30.f, 60.f})))
 		    .to_equal(records::kEnvFourSegment);
 		expect(record(fp::ar(700.f, 900.f, 0.8f, {}))).to_equal(records::kEnvAr);
+	});
+
+	context("gates with an offset and a restart level", _ {
+		const fp::Program adsr = fp::adsr(20.f, 40.f, 0.5f, 60.f, {});
+		it("gate_on at offset k starts the attack on sample k", _ {
+			for (const uint32_t k : {0U, 5U, 127U, 128U, 200U}) {
+				Env late = make(adsr);
+				late.on<&fp::Envelope::gate_on_at>(k);
+				const auto y = run_blocks(late, 600);
+				Env now = make(adsr);
+				now.on<&fp::Envelope::gate_on>();
+				const auto ref = run_blocks(now, 600 - k);
+				// At rest before k, then the immediate gate's output from k
+				expect(std::ranges::all_of(std::span{y}.first(k), [](f32 v) { return v == 0.f; })).to_be_true();
+				expect(y[k]).to_be_greater_than(0.f);
+				to_be_at_most(expect(worst_from(y, ref, k)), kTolerance);
+			}
+		});
+		it("gate_off at offset k enters the release on sample k", _ {
+			Env late = make(adsr);
+			late.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(late, 512));
+			Env now = late;
+			late.on<&fp::Envelope::gate_off_at>(37U);
+			const auto y = run_blocks(late, 256);
+			const auto held = run_blocks(now, 37);
+			now.on<&fp::Envelope::gate_off>();
+			const auto rel = run_blocks(now, 256 - 37);
+			to_be_at_most(expect(worst_from(std::span{y}.first(37), held, 0)), kTolerance);
+			to_be_at_most(expect(worst_from(y, rel, 37)), kTolerance);
+			expect(y[60]).to_be_less_than(0.45f);
+		});
+		it("of two pending gate_ons the earlier fires, once", _ {
+			Env two = make(adsr);
+			two.on<&fp::Envelope::gate_on_at>(50U);
+			two.on<&fp::Envelope::gate_on_at>(5U);
+			two.on<&fp::Envelope::gate_on_at>(90U);
+			Env one = make(adsr);
+			one.on<&fp::Envelope::gate_on_at>(5U);
+			expect(std::ranges::equal(run_blocks(two, 400), run_blocks(one, 400))).to_be_true();
+		});
+		it("of two pending gate_ons on a restarting program, the earlier restarts it, once", _ {
+			Env two = make(sweep(100.f));
+			two.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(two, 150));
+			Env one = two;
+			two.on<&fp::Envelope::gate_on_at>(60U);
+			two.on<&fp::Envelope::gate_on_at>(9U);
+			one.on<&fp::Envelope::gate_on_at>(9U);
+			const auto a = run_blocks(two, 400);
+			expect(std::ranges::equal(a, run_blocks(one, 400))).to_be_true();
+			Env fresh = make(sweep(100.f));
+			fresh.on<&fp::Envelope::gate_on>();
+			to_be_at_most(expect(worst_from(a, run_blocks(fresh, 391), 9)), kTolerance);
+		});
+		it("keeps a pending gate_on when the note before it ends", _ {
+			Env env = make(fp::ad(2.f, 3.f, {}));
+			env.on<&fp::Envelope::gate_on>();
+			env.on<&fp::Envelope::gate_on_at>(100U); // the AD lands on 0 and rests well before sample 100
+			const auto y = run_blocks(env, 128);
+			expect(y[99]).to_equal(0.f);
+			expect(y[100]).to_be_greater_than(0.f);
+		});
+		it("a gate_on and a gate_off due together enter the release", _ {
+			Env env = make(adsr);
+			env.on<&fp::Envelope::gate_on_at>(10U);
+			env.on<&fp::Envelope::gate_off_at>(10U);
+			const auto y = run_blocks(env, 200);
+			expect(y[9]).to_equal(0.f);
+			expect(std::ranges::all_of(std::span{y}.subspan(10, 59), [](f32 v) { return v == 0.f; })).to_be_true();
+			expect(y.back()).to_equal(0.f);
+		});
+		it("restart 1 jumps to 1 on the gate", _ {
+			Env mid = make(sweep(100.f));
+			mid.on<&fp::Envelope::gate_on>();
+			const auto first = run_blocks(mid, 400);
+			const auto at =
+			    static_cast<std::size_t>(std::ranges::find_if(first, [](f32 v) { return v < 0.3f; }) - first.begin());
+			Env mid2 = make(sweep(100.f));
+			mid2.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(mid2, at + 1));
+			expect(mid2.state().v).to_be_greater_than(0.f);
+			expect(mid2.state().v).to_be_less_than(0.3f);
+			mid2.on<&fp::Envelope::gate_on_at>(3U);
+			const auto y = run_blocks(mid2, 200);
+			Env fresh = make(sweep(100.f));
+			fresh.on<&fp::Envelope::gate_on>();
+			to_be_at_most(expect(worst_from(y, run_blocks(fresh, 197), 3)), kTolerance);
+			expect(y[3]).to_be_greater_than(0.9f);
+		});
+		it("kOff restart never jumps", _ {
+			Env env = make(fp::adsr(100.f, 200.f, 0.5f, 300.f, {}));
+			env.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(env, 1500));
+			env.on<&fp::Envelope::gate_off>();
+			const auto rel = run_blocks(env, 100);
+			Env now = env;
+			env.on<&fp::Envelope::gate_on_at>(10U);
+			const auto y = run_blocks(env, 20);
+			// From the release's level: the attack an immediate gate_on there takes, no jump to 0 or to 1
+			const auto held = run_blocks(now, 10);
+			now.on<&fp::Envelope::gate_on>();
+			const auto attack = run_blocks(now, 10);
+			to_be_at_most(expect(worst_from(std::span{y}.first(10), held, 0)), kTolerance);
+			to_be_at_most(expect(worst_from(y, attack, 10)), kTolerance);
+			expect(y[10]).to_be_greater_than(y[9]);
+			expect(y[10] - y[9]).to_be_less_than(0.05f);
+			expect(std::fabs(y[0] - rel.back())).to_be_less_than(0.02f);
+		});
+		it("a sweep lands on exactly 0 at its length and holds", _ {
+			Env env = make(sweep(50.f));
+			env.on<&fp::Envelope::gate_on>();
+			const auto y = run_blocks(env, 4000);
+			const auto zero = static_cast<std::size_t>(std::ranges::find(y, 0.f) - y.begin());
+			to_be_at_least(expect(zero), 49);
+			to_be_at_most(expect(zero), 51);
+			expect(std::ranges::all_of(std::span{y}.first(zero), [](f32 v) { return v > 0.f; })).to_be_true();
+			expect(std::ranges::all_of(std::span{y}.subspan(zero), [](f32 v) { return v == 0.f; })).to_be_true();
+		});
+		it("runs lanes with different offsets, each its Mono's", _ {
+			constexpr std::array<uint32_t, 4> kOn{0U, 7U, 130U, 63U};
+			constexpr std::array<uint32_t, 4> kOffAt{40U, 0U, 10U, 300U};
+			Poly<fp::Envelope, 4> poly;
+			std::array<Env, 4> mono{};
+			for (std::size_t l = 0; l < 4; ++l) {
+				const fp::Program p = l % 2 == 0 ? fp::adsr(9.f, 20.f, 0.6f, 12.f, {}) : sweep(30.f);
+				poly.configure(l, {.program = p});
+				mono[l].configure({.program = p});
+			}
+			std::array<std::vector<f32>, 4> out{};
+			std::array<std::vector<f32>, 4> ref{};
+			for (std::size_t b = 0; b < 6; ++b) {
+				for (std::size_t l = 0; l < 4; ++l) {
+					if (b == 0) {
+						poly.on<&fp::Envelope::gate_on_at>(l, kOn[l]);
+						mono[l].on<&fp::Envelope::gate_on_at>(kOn[l]);
+					}
+					if (b == 2) {
+						poly.on<&fp::Envelope::gate_off_at>(l, kOffAt[l]);
+						mono[l].on<&fp::Envelope::gate_off_at>(kOffAt[l]);
+					}
+				}
+				std::array<std::vector<f32>, 4> block{};
+				std::array<fp::Buffer, 4> spans{};
+				for (std::size_t l = 0; l < 4; ++l) {
+					block[l].resize(64);
+					spans[l] = fp::Buffer{block[l]};
+				}
+				poly.render_block(spans);
+				for (std::size_t l = 0; l < 4; ++l) {
+					out[l].insert(out[l].end(), block[l].begin(), block[l].end());
+					const auto m = run_blocks(mono[l], 64, 64);
+					ref[l].insert(ref[l].end(), m.begin(), m.end());
+				}
+			}
+			for (std::size_t l = 0; l < 4; ++l) {
+				// The lanes split their runs at the least of theirs, a Mono at its own: the curve's rounding apart
+				to_be_at_most(expect(worst_from(out[l], ref[l], 0)), kTolerance);
+				expect(std::ranges::any_of(out[l], [](f32 v) { return v != 0.f; })).to_be_true();
+			}
+		});
 	});
 });
 // clang-format on

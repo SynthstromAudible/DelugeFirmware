@@ -1,5 +1,5 @@
-// The Mutable loop after Emilie Gillet's Clouds reverb (Copyright 2014 Emilie Gillet, MIT License); the Digital loop
-// after Jon Dattorro, "Effect Design, Part 1: Reverberator and Other Filters" (JAES, 1997).
+// The Mutable loop after Emilie Gillet's Mutable Instruments reverb (Copyright 2014 Emilie Gillet, MIT License); the
+// Digital loop after Jon Dattorro, "Effect Design, Part 1: Reverberator and Other Filters" (JAES, 1997).
 
 /*
  * Copyright © 2026 Synthstrom Audible Limited

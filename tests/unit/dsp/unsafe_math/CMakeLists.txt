@@ -11,7 +11,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/../dsp_specs.cmake)
 deluge_specs_driver(dsp_unsafe_math_specs TREES host arm ubsan NEON
   SOURCES ${DELUGE_DSP_SPEC_ASM}
   LIBRARIES deluge_dsp_fixed_unsafe_math deluge_dsp_float_unsafe_math deluge_test_dsp_closure etl::etl
-  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES})
+  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
+  DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_unsafe_math_specs)
   deluge_dsp_spec_flags(dsp_unsafe_math_specs)
   target_compile_options(dsp_unsafe_math_specs PRIVATE

@@ -84,6 +84,46 @@ namespace deluge::dsp::fp::detail {
 	return upper ? cosine / sine : sine / cosine;
 }
 
+/// The lowest frequency @ref fast_tan_pi takes; lower ones, zero, negatives and NaN clamp to it.
+inline constexpr f32 kFastTanPiLowest = 1e-6F;
+/// The highest frequency @ref fast_tan_pi takes; higher ones and +inf clamp to it.
+inline constexpr f32 kFastTanPiHighest = 0.49F;
+
+/// @brief tan(x)/x as a polynomial in x² on [0, π/4]: the core of @ref fast_tan_pi.
+/// @details c0 + c1·x² + c2·x⁴ + c3·x⁶ + c4·x⁸, a relative minimax fit of tan(x)/x on [0, π/4] (Lawson's iteratively
+/// reweighted least squares on 4000 Chebyshev nodes), maximum relative error 3.2e-6 in exact arithmetic; so
+/// x·P(x²), odd and of degree 9, approximates tan(x) to the same relative error.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V tan_over_x(V x2) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	constexpr f32 kC0 = 1.0000031657676938F;
+	constexpr f32 kC1 = 0.3330798837690163F;
+	constexpr f32 kC2 = 0.13651677250255173F;
+	constexpr f32 kC3 = 0.04039937398994954F;
+	constexpr f32 kC4 = 0.043819957860700094F;
+	return mul_add(V{kC0}, x2, mul_add(V{kC1}, x2, mul_add(V{kC2}, x2, mul_add(V{kC3}, x2, V{kC4}))));
+}
+
+/// @brief tan(π·@p fc) in float over V (f32 or Pack<f32, N>), for the per-block coefficients of many filters at once:
+/// within 1e-5 relative of @ref tan_pi on [1e-5, 0.49] (measured in tests/unit/dsp/float_math_spec.cpp).
+/// @details @p fc is clamped to [@ref kFastTanPiLowest, @ref kFastTanPiHighest] first, NaN taking the lower bound. Up
+/// to 0.25, x·P(x²) at x = π·fc (@ref tan_over_x); above, the reciprocal of the same at y = π·(0.5 − fc), where
+/// 0.5 − fc is exact, so neither branch leaves [0, π/4] and the quotient keeps its relative accuracy. Both branches
+/// are evaluated and each lane selects its own; the reciprocal is @ref reciprocal, NEON's estimate refined, so every
+/// lane equals the scalar bit for bit. No division and no library call.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V fast_tan_pi(V fc) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	constexpr f32 kPi = std::numbers::pi_v<f32>;
+	const V low = select(fc >= V{kFastTanPiLowest}, fc, V{kFastTanPiLowest}); // NaN fails the comparison
+	const V f = min(low, V{kFastTanPiHighest});
+	const V x = V{kPi} * f;
+	const V below = x * tan_over_x(x * x);
+	const V y = V{kPi} * (V{0.5F} - f);
+	const V above = reciprocal(y * tan_over_x(y * y));
+	return select(f > V{0.25F}, above, below);
+}
+
 /// The soft clip's knee: inputs at or beyond ±kSoftClipLimit give ±1.
 inline constexpr f32 kSoftClipLimit = 1.875F;
 
@@ -113,6 +153,23 @@ template <class V>
 	    static_cast<f32>(1.0 / (static_cast<double>(kSoftClipLimit) * static_cast<double>(kSoftClipLimit)));
 	const V t = V{1.F} - (x * x) * V{kInvL2};
 	return select(abs(x) < V{kSoftClipLimit}, t * t, V{0.F});
+}
+
+/// @brief @p x where it is finite, else 0: a NaN or an infinity in an input heard as silence, so a feedback loop or a
+/// filter's state never latches it. (|x| <= the largest float is false for NaN and for ±infinity.)
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V finite_or_zero(V x) {
+	return select(abs(x) <= V{3.40282347e+38F}, x, V{0.F});
+}
+
+/// @brief The layered drum's saturator: x clamped to ±1, then x − x³/8. Odd, monotone, 0.875 at ±1 and beyond.
+/// @details Both resonators' loops and the output stage use it. Its curve differs from @ref soft_clip's (a cubic with a
+/// corner at ±1, where soft_clip is a quintic reaching 1 smoothly at ±1.875). Written once over V.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V cubic_clip(V x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const V c = min(max(x, V{-1.F}), V{1.F});
+	return c - (((c * c) * V{0.125F}) * c);
 }
 
 } // namespace deluge::dsp::fp::detail

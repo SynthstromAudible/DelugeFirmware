@@ -17,9 +17,9 @@ Engines are loaded by the Deluge instrument, never by the host: what the host lo
 | Tier | What it is | Here | To come |
 |---|---|---|---|
 | L0 kernels (the DSP library) | DSP building blocks | band-limited tables, oscillators, sinc interpolator, DX7 operator graph, filters | — |
-| Sources | one generator in one slot of one unison part | VA, wavetable, supersaw, sample, live input | Karplus-Strong, Plaits models, granular from a sample, additive |
-| Dual-source engines | the relationship between the two slots, plus noise | Subtractive (mix, A→B sync), RingMod (multiply, A→B sync) | AM, phase modulation A→B, exciter→resonator (Rings, a Clouds-style granular slot B) |
-| Whole-voice engines | one generator is the voice | FM (two modulators into two carriers, with feedback), DX7 (a DX7 voice per unison part) | Plaits as the voice, physical models (a piano: exciter and strings per voice) |
+| Sources | one generator in one slot of one unison part | VA, wavetable, supersaw, sample, live input | Karplus-Strong, MI-style macro-oscillator models, granular from a sample, additive |
+| Dual-source engines | the relationship between the two slots, plus noise | Subtractive (mix, A→B sync), RingMod (multiply, A→B sync) | AM, phase modulation A→B, exciter→resonator (a modal resonator, a granular slot B) |
+| Whole-voice engines | one generator is the voice | FM (two modulators into two carriers, with feedback), DX7 (a DX7 voice per unison part) | an MI-style macro oscillator as the voice, physical models (a piano: exciter and strings per voice) |
 | Per-sound stages | run once per sound, after its voices (the instrument tier) | the sound FX chain | a physical model's soundboard and sympathetic resonance |
 
 Hard sync, ring-mod pairing and the FM operator graph are relationships between generators, so they live in the
@@ -154,7 +154,7 @@ when every part's sources ended. It derives each engine's controls from its para
 
 ## Adding to it
 
-- **A source** (Karplus-Strong, a Plaits model): a class deriving `Source` and a row in `source_table.h` (a held row
+- **A source** (Karplus-Strong, an MI-style macro-oscillator model): a class deriving `Source` and a row in `source_table.h` (a held row
   with its `build`, or a ported row with its port's hooks). The slot, the voice and the engines are unchanged.
 - **An engine**: a class deriving `Engine` (or `SlotEngine` to reuse the slot lifecycle), a row in `engine_table.h`
   and its word in the instrument's `words.h`, with its control struct if it needs one; `tests/unit/dsp/synth_engine_spec.cpp` drives an engine
