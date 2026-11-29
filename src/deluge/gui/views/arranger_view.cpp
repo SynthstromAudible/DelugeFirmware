@@ -1450,6 +1450,9 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 				// To the right is allowed
 				else {
 					clipInstance = createClipInstance(output, y, squareStart);
+					if (clipInstance == nullptr) {
+						return; // Out of memory: createClipInstance() has shown the error
+					}
 				}
 			}
 		}
@@ -1473,6 +1476,10 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 	// Or, if no ClipInstance anywhere to the left, make a new one
 	else {
 		clipInstance = createClipInstance(output, y, squareStart);
+	}
+
+	if (clipInstance == nullptr) {
+		return; // Out of memory: createClipInstance() has shown the error
 	}
 
 	recordEditPadPress(output, clipInstance, x, y, xScroll);
@@ -2168,6 +2175,19 @@ itsInvalid:
 		}
 	}
 
+	// Unless the order of elements and the Output both stay, the ClipInstance is taken out of its old place before it
+	// goes into the new one: make sure that insert cannot fail first.
+	const bool movesInArray = newOutputToDragInto != pressedClipInstanceOutput
+	                          || (prevClipInstance != clipInstance && nextClipInstance != clipInstance);
+	if (movesInArray) {
+		if (!newOutputToDragInto->clipInstances.reserveExtra(1)) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			goto itsInvalid;
+		}
+		// The reserve may have moved the array this instance is in
+		clipInstance = &pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
+	}
+
 	pressedClipInstanceIsInValidPosition = true;
 
 	int32_t length = clipInstance->length;
@@ -2179,8 +2199,7 @@ itsInvalid:
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
 
 	// If order of elements hasn't changed and Output hasn't either...
-	if (newOutputToDragInto == pressedClipInstanceOutput
-	    && (prevClipInstance == clipInstance || nextClipInstance == clipInstance)) {
+	if (!movesInArray) {
 		deluge::edits::Context editCtx{*currentSong, currentSong->project};
 		deluge::edits::EditClipInstance instEdit{newOutputToDragInto,  clipInstance,       newStartPos,
 		                                         clipInstance->length, clipInstance->clip, action};
@@ -2196,8 +2215,8 @@ itsInvalid:
 		pressedClipInstanceOutput->clipInstances.erase(pressedClipInstanceOutput->clipInstances.begin()
 		                                               + pressedClipInstanceIndex);
 
+		// Cannot fail: the room was reserved above, and erasing gives none back
 		pressedClipInstanceIndex = newOutputToDragInto->clipInstances.insertSorted(newStartPos).value_or(-1);
-		// TODO: error check
 		clipInstance = &newOutputToDragInto->clipInstances[pressedClipInstanceIndex];
 		clipInstance->clip = clip;
 		clipInstance->length = length;
