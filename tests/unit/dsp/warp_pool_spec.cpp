@@ -1,0 +1,138 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The warp voice through fp::VoicePool against each part alone: the warp source and SVF (no runs) bit for bit in any
+// packing; with the envelope amplifier within the pool's bound.
+
+#include "dsp/core/flush_to_zero.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/tri_bands.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
+
+#include "pool_harness.h"
+
+#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <tuple>
+#include <vector>
+
+#include "support/spec_main.h"
+
+using namespace deluge::synth::fp;
+namespace dsp = deluge::dsp;
+namespace warp = deluge::dsp::fp::warp;
+
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+
+namespace {
+
+using dsp::f32;
+constexpr std::size_t kBlock = 64;
+using DryChain = std::tuple<WarpStage, SvfStage>;
+using DryPool = VoicePool<DryChain, 8, kBlock>;
+using Pool = VoicePool<WarpVoiceChain, 8, kBlock>;
+constexpr f32 kBound = 0x1p-18f; ///< voice_pool_chain_spec's bound.
+
+[[nodiscard]] WarpSound sound() {
+	WarpSound s;
+	s.osc[0] = {.shape = warp::Shape::SAW,
+	            .slots = {WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC},
+	                      WarpSlotSound{.mode = warp::Mode::FOLD}}};
+	s.osc[1] = {.shape = warp::Shape::TRIANGLE,
+	            .slots = {WarpSlotSound{.mode = warp::Mode::RING, .modulator = Modulator::NOISE}, WarpSlotSound{}}};
+	return s;
+}
+const WarpStage::Shared kWarpShared = warp_shared_for(sound());
+
+[[nodiscard]] WarpPartControls part_controls(const NoteOn& on) {
+	const f32 above = on.note - 30.f;
+	WarpPartControls c;
+	c.osc = {warp::OscSettings{.frequency = above * 0.0004f}, warp::OscSettings{.frequency = above * 0.0002f}};
+	c.slots = {{{warp::SlotSettings{.depth = 0.5f, .wet = 0.8f}, warp::SlotSettings{.depth = 0.3f}},
+	            {warp::SlotSettings{.depth = 0.4f, .wet = 0.6f}, warp::SlotSettings{}}}};
+	c.level1 = 0.7f;
+	c.level2 = 0.4f;
+	return c;
+}
+void dry_controls(const DryPool::Part& part, DryPool::Blocks& blocks) {
+	std::get<0>(blocks) = WarpStage::block(kWarpShared, part_controls(part.on));
+	std::get<1>(blocks) = SvfStage::block({.cutoff = 0.05f + ((part.on.note - 40.f) * 0.002f), .q = 1.2f});
+}
+void voice_controls(const Pool::Part& part, Pool::Blocks& blocks) {
+	std::get<0>(blocks) = WarpStage::block(kWarpShared, part_controls(part.on));
+	std::get<1>(blocks) = SvfStage::block({.cutoff = 0.05f + ((part.on.note - 40.f) * 0.002f), .q = 1.2f});
+	std::get<2>(blocks).gain = part.on.velocity * 0.8f;
+}
+
+struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
+	DryHarness()
+	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kWarpShared, SvfStage::Shared{}}, dry_controls} {}
+};
+struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
+	VoiceHarness()
+	    : pool_harness::Harness<Pool, kBlock>{
+	          Pool::Shared{kWarpShared, SvfStage::Shared{},
+	                       AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(
+	                                            {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}),
+	                                        .fade_samples = static_cast<f32>(kBlock)}},
+	          voice_controls} {}
+};
+
+/// Grows to five parts one every other block, then a two-part unison voice, then fills to eight and steals.
+template <class H>
+void grow_and_steal(H& h) {
+	uint32_t order = 1;
+	for (int b = 0; b < 10; ++b) {
+		if (b % 2 == 0) {
+			std::ignore = h.pool.note_on({.note = 45.f + static_cast<f32>(4 * b), .velocity = 0.7f}, order++);
+		}
+		h.block();
+	}
+	std::ignore = h.pool.note_on({.note = 62.f, .unison_count = 2}, order++);
+	h.block();
+	for (int v = 0; v < 3; ++v) {
+		std::ignore = h.pool.note_on({.note = 50.f + static_cast<f32>(v)}, order++);
+		h.block();
+	}
+	h.block();
+}
+
+} // namespace
+
+// clang-format off
+describe warp_pool_spec_body("warp voice through the pool", ${
+	dsp::fp::FlushToZero ftz;
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	it("without the envelope, is every part's solo bit for bit in every packing", _ {
+		DryHarness h;
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{0});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("with the envelope, keeps every part within the pool's bound", _ {
+		VoiceHarness h;
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{0});
+		expect(h.worst).to_be_less_than(kBound);
+	});
+});
+// clang-format on
+DELUGE_SPEC(warp_pool_spec, warp_pool_spec_body)
