@@ -169,6 +169,19 @@ its own per-type blocks, voice and controls), with its own voice deriving contro
 indices, no legacy format, per-block ramps) and sources built from the DSP library's `float/` backend. The tiers, the source
 lifecycle, the slots, the engine families and the declared hooks carry over. See `TODO.md`.
 
+**The voice pool** (`fp::VoicePool`, `src/synth/pool/`) holds a float sound's voice parts, one mono lane each (a voice
+× unison part), in banks shaped from the live part count: a Poly4 bank for every four parts and one bank for the rest
+(1 → Mono, 2 → Poly2, 3 → Poly4 with a lane parked). A chain is a tuple of stages, each declaring the contract in
+`stage.h`: a sound-level `Shared`; per-lane `CoefficientsT` (built at note on), `BlockT` (written by the pool every
+block, the only per-block configure) and `StateT`, all declaring `fields`; a whole-block `render_block`; and the
+optional release, fade and finished hooks. A bank is the pool's own struct of every stage's parts over one V, rendered
+stage by stage over the block. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
+only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every pooled
+part to its solo Mono render bit for bit, across growth, unison spread, release, steals and culls. A steal or cull fades
+whole voices over one block (released voices first, then the oldest) and retires them at the next edge. The pool's
+cost is per bank, from the chain's measured cycles per bank width (`CostTable`), with the marginal cost and saving of a
+change in parts for the host's voice budget.
+
 ## Tests
 
 - **Golden masters** (`golden-synth`, `golden-synth-arm`): byte-identical on x86 and ARM. The

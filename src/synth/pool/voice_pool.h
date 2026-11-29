@@ -22,6 +22,7 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <concepts>
@@ -200,6 +201,21 @@ public:
 	[[nodiscard]] Shapes shapes() const { return shapes_; }
 	/// @return The live parts.
 	[[nodiscard]] std::size_t live_parts() const { return live_count_; }
+
+	/// @return Cycles per sample of the banks the last render used.
+	[[nodiscard]] dsp::f32 cost() const { return cost_of(shapes_, costs_); }
+	/// @return What @p parts parts more than are committed would add, per sample.
+	[[nodiscard]] dsp::f32 marginal_cost(std::size_t parts) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::size_t now = committed_parts();
+		return cost_of(shapes_for(now + parts), costs_) - cost_of(shapes_for(now), costs_);
+	}
+	/// @return What @p parts parts fewer than are committed would save, per sample.
+	[[nodiscard]] dsp::f32 saving(std::size_t parts) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::size_t now = committed_parts();
+		return cost_of(shapes_for(now), costs_) - cost_of(shapes_for(now - std::min(parts, now)), costs_);
+	}
 
 private:
 	static constexpr int16_t kEmpty = -1;
