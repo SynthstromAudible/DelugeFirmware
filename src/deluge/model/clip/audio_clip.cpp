@@ -18,6 +18,7 @@
 #include "model/clip/audio_clip.h"
 #include "clip.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_selection.h"
@@ -56,6 +57,7 @@
 #include "synth/sources/sample/sample_stretcher.h"
 #include "util/notify.h"
 #include <new>
+#include <utility>
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);
@@ -890,9 +892,13 @@ void AudioClip::unassignVoiceSample(bool wontBeUsedAgain) {
 	if (voiceSample) {
 		// Forget it first. This also runs on the interaction tier, where a render block can come in between any two of
 		// these steps: it must find no voice sample, not one that is half torn down or already back in the pool (which
-		// it would render through, and then hand back a second time).
-		VoiceSample* departing = voiceSample;
-		voiceSample = nullptr;
+		// it would render through, and then hand back a second time). The section orders the clear before the teardown:
+		// a plain store could be sunk past the inlined teardown below.
+		VoiceSample* departing = nullptr;
+		{
+			AudioExcludedSection section;
+			departing = std::exchange(voiceSample, nullptr);
+		}
 		departing->beenUnassigned(wontBeUsedAgain);
 		AudioEngine::voiceSampleUnassigned(departing);
 	}
