@@ -66,6 +66,7 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/halfband.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -75,6 +76,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"
 #include "dsp/float/vca/vca.h"
+#include "dsp/float/warp/warp_osc.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -86,6 +88,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <type_traits>
 
 namespace deluge::bench {
 
@@ -2453,6 +2456,63 @@ private:
 	std::size_t block_ = 0;
 };
 
+/// @brief A float_warp case's configuration: a saw; the slots' modes, the depth and feedback; the rate.
+struct FloatWarpSettings {
+	dsp::fp::warp::Rate rate = dsp::fp::warp::Rate::X2;                                           ///< The render rate.
+	std::array<dsp::fp::warp::Mode, 2> modes{dsp::fp::warp::Mode::OFF, dsp::fp::warp::Mode::OFF}; ///< The slots.
+	bool feedback = false; ///< Slot 0 FM_PHASE with feedback.
+	dsp::f32 depth = 0.6f; ///< Every slot's depth.
+};
+
+/// @brief One warped oscillator (fp::warp::Osc) over N voices, with its decimator at 2x.
+/// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), the slots at `depth`, the modulator a
+/// fixed triangle at twice lane 0's pitch and a hard sync's master a phasor at lane 0's pitch, both filled at setup and
+/// repeated every block; the phasors and the decimator carry from block to block from rest at setup, under
+/// flush-to-zero. Cycles are per voice-sample at the output rate (`kLanes = N`).
+/// @tparam N 1 for the scalar stage, 4 for Pack<f32, 4>.
+template <std::size_t N>
+class FloatWarpCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The voices per block.
+	/// @brief The signal type: f32 or Pack<f32, N>.
+	using V = std::conditional_t<N == 1, dsp::f32, dsp::Pack<dsp::f32, N>>;
+
+	/// @brief A case of @p settings.
+	explicit FloatWarpCase(FloatWarpSettings settings) : settings_{settings} {}
+	/// @brief Builds both band sets, configures every lane and fills the modulator and master blocks.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block at the render rate, then decimates it at 2x.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatWarpSettings settings_;
+	dsp::fp::warp::Osc<V> osc_;
+	dsp::fp::HalfbandDecimator<V> decimator_;
+	FloatBenchFlush flush_;
+};
+
+/// @brief fp::HalfbandDecimator over N voices alone: a fixed 2x block in, one output block out.
+/// @details **Timed state:** the history carries from block to block from rest at setup. Cycles are per voice-sample
+/// at the output rate (`kLanes = N`).
+/// @tparam N The lane count: 2 or 4.
+template <std::size_t N>
+class FloatHalfbandCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The voices per block.
+	/// @brief Resets the history and fills the 2x input block.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Decimates one block.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	dsp::fp::HalfbandDecimator<dsp::Pack<dsp::f32, N>> decimator_;
+	FloatBenchFlush flush_;
+};
+
 /// @brief Every case, by name.
 struct CaseSet {
 	CalibrationLoop calibration_loop;                             ///< `calibration_loop`
@@ -2631,15 +2691,36 @@ struct CaseSet {
 	FloatSourcePolyCase<FloatBlepVoiceSettings, 4> fp_voice_blep_poly4;             ///< `fp_voice_blep_poly4`
 	FloatSourceMonoCase<FloatBlepVoiceSustainSettings> fp_voice_blep_sustain_mono;  ///< `fp_voice_blep_sustain_mono`
 	FloatSourcePolyCase<FloatBlepVoiceSustainSettings, 4>
-	    fp_voice_blep_sustain_poly4;                                              ///< `fp_voice_blep_sustain_poly4`
-	FloatSourceLinkedCase<FloatBlepVoiceSettings, 2> fp_voice_blep_linked2;       ///< `fp_voice_blep_linked2`
-	FloatSourcePolyCase<FloatTableVoiceSettings, 4> fp_voice_table_poly4;         ///< `fp_voice_table_poly4`
-	FloatMonoCase<FloatLadderCleanSettings> fp_ladder_clean_mono;                 ///< `fp_ladder_clean_mono`
-	FloatPolyCase<FloatLadderCleanSettings, 4> fp_ladder_clean_poly4;             ///< `fp_ladder_clean_poly4`
-	FloatMonoCase<FloatLadderDriveSettings> fp_ladder_drive_mono;                 ///< `fp_ladder_drive_mono`
-	FloatPolyCase<FloatLadderDriveSettings, 4> fp_ladder_drive_poly4;             ///< `fp_ladder_drive_poly4`
-	FloatSourceMonoCase<FloatLadderVoiceSettings> fp_voice_ladder_mono;           ///< `fp_voice_ladder_mono`
-	FloatSourcePolyCase<FloatLadderVoiceSettings, 4> fp_voice_ladder_poly4;       ///< `fp_voice_ladder_poly4`
+	    fp_voice_blep_sustain_poly4;                                          ///< `fp_voice_blep_sustain_poly4`
+	FloatSourceLinkedCase<FloatBlepVoiceSettings, 2> fp_voice_blep_linked2;   ///< `fp_voice_blep_linked2`
+	FloatSourcePolyCase<FloatTableVoiceSettings, 4> fp_voice_table_poly4;     ///< `fp_voice_table_poly4`
+	FloatMonoCase<FloatLadderCleanSettings> fp_ladder_clean_mono;             ///< `fp_ladder_clean_mono`
+	FloatPolyCase<FloatLadderCleanSettings, 4> fp_ladder_clean_poly4;         ///< `fp_ladder_clean_poly4`
+	FloatMonoCase<FloatLadderDriveSettings> fp_ladder_drive_mono;             ///< `fp_ladder_drive_mono`
+	FloatPolyCase<FloatLadderDriveSettings, 4> fp_ladder_drive_poly4;         ///< `fp_ladder_drive_poly4`
+	FloatSourceMonoCase<FloatLadderVoiceSettings> fp_voice_ladder_mono;       ///< `fp_voice_ladder_mono`
+	FloatSourcePolyCase<FloatLadderVoiceSettings, 4> fp_voice_ladder_poly4;   ///< `fp_voice_ladder_poly4`
+	FloatWarpCase<4> fp_warp_dry_x1_poly4{{.rate = dsp::fp::warp::Rate::X1}}; ///< `fp_warp_dry_x1_poly4`
+	FloatWarpCase<4> fp_warp_dry_x2_poly4{{}};                                ///< `fp_warp_dry_x2_poly4`
+	FloatWarpCase<4> fp_warp_pm_poly4{
+	    {.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_pm_poly4`
+	FloatWarpCase<4> fp_warp_pm_feedback_poly4{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF},
+	                                            .feedback = true}}; ///< `fp_warp_pm_feedback_poly4`
+	FloatWarpCase<4> fp_warp_fm_linear_poly4{
+	    {.modes = {dsp::fp::warp::Mode::FM_LINEAR, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_fm_linear_poly4`
+	FloatWarpCase<4> fp_warp_sync_hard_poly4{
+	    {.modes = {dsp::fp::warp::Mode::SYNC_HARD, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_sync_hard_poly4`
+	FloatWarpCase<4> fp_warp_squeeze_poly4{
+	    {.modes = {dsp::fp::warp::Mode::PW_SQUEEZE, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_squeeze_poly4`
+	FloatWarpCase<4> fp_warp_harmonic_poly4{
+	    {.modes = {dsp::fp::warp::Mode::PW_HARMONIC, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_harmonic_poly4`
+	FloatWarpCase<4> fp_warp_fold_poly4{
+	    {.modes = {dsp::fp::warp::Mode::FOLD, dsp::fp::warp::Mode::OFF}}}; ///< `fp_warp_fold_poly4`
+	FloatWarpCase<4> fp_warp_two_slots_poly4{
+	    {.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::PW_SQUEEZE}}}; ///< `fp_warp_two_slots_poly4`
+	FloatWarpCase<1> fp_warp_pm_mono{
+	    {.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}};    ///< `fp_warp_pm_mono`
+	FloatHalfbandCase<4> fp_halfband_poly4;                                       ///< `fp_halfband_poly4`
 	ReverbCase reverb_freeverb{ReverbKind::FREEVERB};                             ///< `reverb_freeverb`
 	ReverbCase reverb_mutable{ReverbKind::MUTABLE};                               ///< `reverb_mutable`
 	ReverbCase reverb_digital{ReverbKind::DIGITAL};                               ///< `reverb_digital`
@@ -2753,6 +2834,10 @@ enum class CaseList : uint8_t {
 	/// Mono, Poly at 2 and 4 lanes and Linked at 2, then the feedback chain's two cases from the chain list, as in the
 	/// delay list.
 	FLOAT_VOICE,
+	/// The calibration loop, the float table saw for reference, one warped oscillator over four voices with no slots at
+	/// 1x and 2x, each of seven modes and two slots at 2x with its decimator, the phase-mod case on one voice, the
+	/// decimator alone, then the feedback chain's two cases from the chain list, as in the delay list.
+	FLOAT_WARP,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2792,6 +2877,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::PITCH_SHIFT;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_FILTERS;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_VOICE)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_VOICE;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_WARP)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WARP;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

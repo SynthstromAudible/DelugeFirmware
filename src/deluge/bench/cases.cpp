@@ -959,10 +959,36 @@ std::span<const Case> float_voice_list(CaseSet& s) {
 	return float_voice;
 }
 
+/// @brief The float warp list.
+std::span<const Case> float_warp_list(CaseSet& s) {
+	static const std::array float_warp{
+	    make_case("calibration_loop", s.calibration_loop),
+	    make_case("fp_table_saw_poly4", s.fp_table_saw_poly4),
+	    make_case("fp_warp_dry_x1_poly4", s.fp_warp_dry_x1_poly4),
+	    make_case("fp_warp_dry_x2_poly4", s.fp_warp_dry_x2_poly4),
+	    make_case("fp_warp_pm_poly4", s.fp_warp_pm_poly4),
+	    make_case("fp_warp_pm_feedback_poly4", s.fp_warp_pm_feedback_poly4),
+	    make_case("fp_warp_fm_linear_poly4", s.fp_warp_fm_linear_poly4),
+	    make_case("fp_warp_sync_hard_poly4", s.fp_warp_sync_hard_poly4),
+	    make_case("fp_warp_squeeze_poly4", s.fp_warp_squeeze_poly4),
+	    make_case("fp_warp_harmonic_poly4", s.fp_warp_harmonic_poly4),
+	    make_case("fp_warp_fold_poly4", s.fp_warp_fold_poly4),
+	    make_case("fp_warp_two_slots_poly4", s.fp_warp_two_slots_poly4),
+	    make_case("fp_warp_pm_mono", s.fp_warp_pm_mono),
+	    make_case("fp_halfband_poly4", s.fp_halfband_poly4),
+	    make_case("delay_feedback_chain_analog", s.delay_feedback_chain_analog),
+	    make_case("delay_feedback_chain_digital", s.delay_feedback_chain_digital),
+	};
+	return float_warp;
+}
+
 /// @brief The cases of @p L.
 template <CaseList L>
 std::span<const Case> list_cases(CaseSet& s) {
-	if constexpr (L == CaseList::FLOAT_VOICE) {
+	if constexpr (L == CaseList::FLOAT_WARP) {
+		return float_warp_list(s);
+	}
+	else if constexpr (L == CaseList::FLOAT_VOICE) {
 		return float_voice_list(s);
 	}
 	else if constexpr (L == CaseList::FLOAT_FILTERS) {
@@ -1065,6 +1091,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::VA_SHAPES>(s);
 	case CaseList::FLOAT_VOICE:
 		return list_cases<CaseList::FLOAT_VOICE>(s);
+	case CaseList::FLOAT_WARP:
+		return list_cases<CaseList::FLOAT_WARP>(s);
 	case CaseList::FLOAT_FILTERS:
 		return list_cases<CaseList::FLOAT_FILTERS>(s);
 	case CaseList::KERNELS:

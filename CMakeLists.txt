@@ -316,13 +316,14 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # real FFT at every size the firmware transforms), "mod_matrix" (today's q31 Patcher on the mod-matrix workload),
 # "va_shapes" (the virtual-analog shapes as a voice renders them, free-running and hard-synced), "pitch_shift" (the
 # sample reader's resampled read and the live pitch shifter), "float_filters" (the float filters in Mono, Poly, Linked
-# and Bank) or "float_voice" (the float oscillators, envelope and a whole voice in Mono, Poly and Linked).
+# and Bank), "float_voice" (the float oscillators, envelope and a whole voice in Mono, Poly and Linked) or
+# "float_warp" (one warped oscillator at 1x and 2x and the half-band decimator).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters or float_voice")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice or float_warp")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
                                                            reverb dx7 fx_chains fft_forward fft_inverse mod_matrix
-                                                           va_shapes pitch_shift float_filters float_voice)
+                                                           va_shapes pitch_shift float_filters float_voice float_warp)
 
 # The streaming benchmark (src/deluge/bench/stream_bench.h). Off by default; enable with -DDELUGE_STREAM_BENCH=ON. A device
 # image built with it loads the first song after boot, plays it, loads the second while playing, and prints where each
