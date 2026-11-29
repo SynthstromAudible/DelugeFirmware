@@ -1,23 +1,29 @@
 #pragma once
 
-#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include <cstdint>
 
 namespace deluge::edits {
 
-/// @brief Set the song-global swing amount.
+/// @brief Sets the song-global swing amount.
 ///
-/// apply() records the before→after into a coalescing SWING_CHANGE Action (via ActionLogger::recordSwingChange) and
-/// writes the new value into the DOM groove. Song-global, so no address. The caller owns the clamp, the
-/// changed-guard, and the display.
-class SetSwing final : public Edit {
+/// Its inverse is a SetSwing of the amount it replaced. Successive swing edits in one open step merge, so the step
+/// keeps the first edit's inverse and undo returns to the swing before the knob was first turned. Song-global, so no
+/// address. The caller owns the clamp, the changed-guard, the step and the display.
+class SetSwing final : public ReversibleEdit {
 public:
-	explicit SetSwing(int8_t newSwing) : newSwing_(newSwing) {}
+	/// @param swing The swing amount to set, -49..49.
+	explicit SetSwing(int8_t swing) : swing_(swing) {}
 
-	Error apply(Context& ctx) override;
+	/// @return A SetSwing of the amount replaced.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return MergeKey::SWING: turns in one step merge, the step keeping the first turn's inverse.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::SWING; }
 
 private:
-	int8_t newSwing_;
+	int8_t swing_;
 };
 
 } // namespace deluge::edits

@@ -119,6 +119,11 @@ int32_t stagedSnapshotsLeft(Song& song);
 /// @return False when out of memory: those collections are read in the model until a later walk publishes them.
 bool publishSongLanes(Song& song);
 
+/// @brief [interaction] Publishes the open operation's lanes and topology now, where its model is whole again before
+///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
+///        outermost operation still publishes whatever changes after.
+void publishOperationNow();
+
 /// @brief [interaction] A whole operation on the model -- an Edit applied, an undo or redo -- whose lanes the outermost
 ///        one publishes when it ends: between its steps a collection's storage may be mid-change.
 class LaneOperation {

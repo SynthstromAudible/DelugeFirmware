@@ -23,6 +23,7 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_clip_length.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
@@ -42,6 +43,7 @@
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_length.h"
@@ -88,17 +90,21 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/structural_edit_probe.h"
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
@@ -171,9 +177,28 @@ Error apply_checked(deluge::edits::Context& ctx, deluge::edits::Edit& edit) {
 }
 
 /// An undo or redo, then the topology checked.
+/// The undo probes' counts before the next revert: each revert must leave them where they were.
+int32_t g_publishes_mid_revert = 0;
+int32_t g_stale_at_reversion_done = 0;
+
+/// An undo or redo, then the topology checked, and that the undo published once its walk was whole and before the
+/// playback mode re-read the song.
 void revert_checked(TimeType time, bool update_visually, bool do_navigation) {
 	actionLogger.revert(time, update_visually, do_navigation);
-	check_topology(time == BEFORE ? "an undo" : "a redo");
+	const char* const what = time == BEFORE ? "an undo" : "a redo";
+	check_topology(what);
+	namespace probe = deluge::model::revert_probe;
+	if (probe::publishes_mid_revert() != g_publishes_mid_revert) {
+		std::fprintf(io.err, "REVERT FAIL after %s: it published part-way through its walk\n", what);
+		failures++;
+	}
+	if (probe::stale_at_reversion_done() != g_stale_at_reversion_done) {
+		std::fprintf(io.err, "REVERT FAIL after %s: its topology was stale when the playback mode re-read the song\n",
+		             what);
+		failures++;
+	}
+	g_publishes_mid_revert = probe::publishes_mid_revert();
+	g_stale_at_reversion_done = probe::stale_at_reversion_done();
 }
 
 // Same native load as param_record_diff. `xml` must be writable and outlive all uses.
@@ -1125,25 +1150,138 @@ void clipMultiplyTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-// Set the song-global swing amount via SetSwing, undo/redo. Every song has a groove, so this always runs.
+/// The marks the mixed step's records push and pop; an undo or redo out of order pops the wrong one.
+std::vector<int> g_marks;
+
+class PopMark;
+
+/// Pushes a mark; its inverse pops it.
+class PushMark final : public deluge::edits::ReversibleEdit {
+public:
+	explicit PushMark(int value) : value_(value) {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	int value_;
+};
+
+/// Pops a mark, failing unless it is the top one; its inverse pushes it again.
+class PopMark final : public deluge::edits::ReversibleEdit {
+public:
+	explicit PopMark(int value) : value_(value) {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& /*ctx*/) override {
+		if (g_marks.empty() || g_marks.back() != value_) {
+			return std::unexpected(Error::BUG);
+		}
+		g_marks.pop_back();
+		return deluge::edits::make_inverse<PushMark>(value_);
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	int value_;
+};
+
+std::expected<deluge::edits::Inverse, Error> PushMark::apply(deluge::edits::Context& /*ctx*/) {
+	g_marks.push_back(value_);
+	return deluge::edits::make_inverse<PopMark>(value_);
+}
+
+/// A legacy record of a pushed mark: undo pops it, failing unless it is the top one; redo pushes it again.
+class LegacyMark final : public Consequence {
+public:
+	explicit LegacyMark(int value) : value_(value) {}
+	Error revert(TimeType time, ModelStack* /*model_stack*/) override {
+		if (time == AFTER) {
+			g_marks.push_back(value_);
+			return Error::NONE;
+		}
+		if (g_marks.empty() || g_marks.back() != value_) {
+			return Error::BUG;
+		}
+		g_marks.pop_back();
+		return Error::NONE;
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	int value_;
+};
+
+/// One step mixing reversible edits and a legacy record undoes and redoes in exact reverse order.
+void mixed_step_target() {
+	std::fprintf(io.out, "# target mixed-step\n");
+	g_marks.clear();
+	actionLogger.deleteAllLogs();
+	Action* step = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "mixed-step: a step opened");
+	if (step == nullptr) {
+		return;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	PushMark first{1};
+	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "mixed-step: first edit applies");
+	g_marks.push_back(2);
+	void* memory = deluge::memory::alloc_sdram(sizeof(LegacyMark));
+	check(memory != nullptr, "mixed-step: room for the legacy record");
+	if (memory == nullptr) {
+		return;
+	}
+	step->addConsequence(new (memory) LegacyMark(2));
+	PushMark third{3};
+	check(deluge::edits::apply(ctx, third, step) == Error::NONE, "mixed-step: third edit applies");
+	step->openForAdditions = false;
+	check(g_marks == std::vector<int>{1, 2, 3}, "mixed-step: all three marks pushed");
+
+	revert_checked(BEFORE, false, false);
+	check(g_marks.empty(), "mixed-step: undo pops all three, newest first");
+	revert_checked(AFTER, false, false);
+	check(g_marks == std::vector<int>{1, 2, 3}, "mixed-step: redo pushes all three, oldest first");
+	g_marks.clear();
+}
+
+/// @return How many records @p step holds, and how many of them are ConsequenceEdits.
+std::pair<int, int> count_records(const Action* step) {
+	std::pair<int, int> counts{};
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		counts.first++;
+		counts.second += c->type == Consequence::CONSEQUENCE_EDIT ? 1 : 0;
+	}
+	return counts;
+}
+
+// Set the song-global swing amount via SetSwing, undo/redo; two turns in one step make one record, and undo returns to
+// the swing before the first. Every song has a groove, so this always runs.
 void swingTarget(Song* song) {
 	std::fprintf(io.out, "# target swing\n");
-	int8_t before = song->project.groove.swing_amount;
-	int8_t target = (before == 20) ? 21 : 20; // any value != current, within -49..49
+	const int8_t before = song->project.groove.swing_amount;
+	const int8_t first = (before == 20) ? 21 : 20; // any value != current, within -49..49
+	const int8_t second = static_cast<int8_t>(first + 1);
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetSwing edit{target};
-	check(apply_checked(ctx, edit) == Error::NONE, "swing: apply succeeds");
+	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
+	                                                .addition = ActionAddition::ALLOWED};
+	deluge::edits::SetSwing first_turn{first};
+	check(deluge::edits::apply(ctx, first_turn, kSwingStep) == Error::NONE, "swing: first turn applies");
+	check_topology("an apply");
+	deluge::edits::SetSwing second_turn{second};
+	check(deluge::edits::apply(ctx, second_turn, kSwingStep) == Error::NONE, "swing: second turn applies");
+	check_topology("an apply");
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == target, "swing: value set");
+	check(song->project.groove.swing_amount == second, "swing: value set");
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1},
+	      "swing: two turns in one step make one edit record");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "swing: two turns make one step");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == before, "swing: undo restores");
+	check(song->project.groove.swing_amount == before, "swing: undo restores the swing before the first turn");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == target, "swing: redo re-applies");
+	check(song->project.groove.swing_amount == second, "swing: redo re-applies the last turn");
 }
 
 // Set a clip's loop length via SetClipLength (mutation-only Edit; the harness supplies the Action the way the
@@ -1451,7 +1589,11 @@ void audioClipSetSampleTarget(Song* song) {
 	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
 }
 
-// Set the song tempo via SetTempo (the grab-from-clip structural path), undo/redo. Song-global, always runs.
+constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,
+                                                .addition = ActionAddition::NOT_ALLOWED};
+
+// Set the song tempo via SetTempo (the grab-from-clip structural path), undo/redo; the step holds one edit record.
+// Song-global, always runs.
 void tempoTarget(Song* song) {
 	std::fprintf(io.out, "# target tempo\n");
 	uint64_t before = song->project.transport.samples_per_timer_tick_big;
@@ -1462,15 +1604,201 @@ void tempoTarget(Song* song) {
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetTempo edit{target};
-	check(apply_checked(ctx, edit) == Error::NONE, "tempo: apply succeeds");
+	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "tempo: apply succeeds");
+	check_topology("an apply");
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: value changed");
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo: the step holds one edit record");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big == before, "tempo: undo restores");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: redo re-applies");
+}
+
+// Undoing a tempo of 1000 BPM or more back below it, while playing, resets the play position.
+void fast_tempo_target(Song* song) {
+	std::fprintf(io.out, "# target fast-tempo\n");
+	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	const float bpm_before = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+	if (!(bpm_before < 1000)) {
+		std::fprintf(io.out, "# fast-tempo: the song is already at 1000 BPM or more\n");
+		return;
+	}
+	const double target = song->getTimePerTimerTickFloat() * bpm_before / 1500.0;
+
+	actionLogger.deleteAllLogs();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo edit{target};
+	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "fast-tempo: apply succeeds");
+	check(playbackHandler.calculateBPM(song->getTimePerTimerTickFloat()) >= 1000, "fast-tempo: at 1000 BPM or more");
+
+	// Playback from a clip view plays the current clip's mode, so there must be one.
+	if (song->live.clips.session_clips.empty()) {
+		std::fprintf(io.out, "# fast-tempo: no session clip to play from\n");
+		revert_checked(BEFORE, false, false);
+		return;
+	}
+	Clip* const current_before = getCurrentClip();
+	song->setCurrentClip(song->live.clips.session_clips[0]);
+	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	const int64_t started_at = playbackHandler.lastSwungTickActioned;
+	playbackHandler.lastSwungTickActioned = started_at + 96; // the play position has moved on
+	revert_checked(BEFORE, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == before, "fast-tempo: undo restores");
+	check(playbackHandler.lastSwungTickActioned == started_at, "fast-tempo: undo below 1000 BPM resets the play pos");
+	if (playbackHandler.playbackState) {
+		playbackHandler.endPlayback();
+	}
+	song->setCurrentClip(current_before);
+}
+
+// Past the undo budget the oldest whole steps drop: with room for three and a half tempo steps, ten leave three.
+void budget_target(Song* song) {
+	std::fprintf(io.out, "# target budget\n");
+	actionLogger.deleteAllLogs();
+	/// Puts the budget back however the leg ends.
+	struct BudgetReset {
+		BudgetReset() = default;
+		BudgetReset(const BudgetReset&) = delete;
+		BudgetReset& operator=(const BudgetReset&) = delete;
+		~BudgetReset() { actionLogger.reset_budget_for_test(); }
+	} const budget_reset;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	constexpr int kSteps = 10;
+	std::array<uint64_t, kSteps + 1> tempos{song->project.transport.samples_per_timer_tick_big};
+	for (int i = 1; i <= kSteps; i++) {
+		// Alternately double and halve the samples per tick: every edit changes the tempo.
+		const double ticks = static_cast<double>(tempos[i - 1] >> 32);
+		deluge::edits::SetTempo edit{(i % 2 == 1) ? (ticks * 2.0) + 1.0 : ticks / 2.0};
+		check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
+		tempos[i] = song->project.transport.samples_per_timer_tick_big;
+		if (i == 1) {
+			const std::size_t step_bytes = actionLogger.firstAction[BEFORE]->memory_bytes();
+			actionLogger.set_budget_for_test((step_bytes * 7) / 2);
+		}
+	}
+	const std::size_t budget = (actionLogger.firstAction[BEFORE]->memory_bytes() * 7) / 2;
+	check(actionLogger.undo_memory_bytes() <= budget, "budget: undo holds no more than the budget");
+	for (int i = kSteps; i > kSteps - 3; i--) {
+		check(actionLogger.revert(BEFORE, false, false), "budget: one of the three kept steps undoes");
+		check(song->project.transport.samples_per_timer_tick_big == tempos[i - 1],
+		      "budget: the undo restores that step's before-tempo");
+	}
+	check(!actionLogger.revert(BEFORE, false, false), "budget: the older steps were dropped");
+	check(song->project.transport.samples_per_timer_tick_big == tempos[kSteps - 3], "budget: nothing more undone");
+	check_topology("the budget's undos");
+
+	// The redo list, past the budget with no undo step left to drop, goes whole.
+	check(actionLogger.firstAction[AFTER] != nullptr, "budget: the undone steps are redoable");
+	actionLogger.set_budget_for_test(1);
+	actionLogger.enforce_budget();
+	check(actionLogger.firstAction[AFTER] == nullptr, "budget: a redo list past the budget is dropped");
+
+	// The newest undo step is never dropped, however small the budget.
+	deluge::edits::SetTempo again{static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32) + 2.0};
+	check(deluge::edits::apply(ctx, again, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "budget: the newest step stays, alone");
+	actionLogger.deleteAllLogs();
+}
+
+// A record that cannot be made breaks the whole history, the open step with it: no step is kept half-recorded.
+void whole_steps_target(Song* song) {
+	std::fprintf(io.out, "# target whole-steps\n");
+	actionLogger.deleteAllLogs();
+	Action* step = actionLogger.getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "whole-steps: a step opened");
+	if (step == nullptr) {
+		return;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const double ticks = static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32);
+	deluge::edits::SetTempo first{(ticks * 2.0) + 1.0};
+	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "whole-steps: the first edit applies");
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceEdit));
+	deluge::edits::SetTempo second{ticks + 3.0};
+	check(deluge::edits::apply(ctx, second, step) == Error::NONE, "whole-steps: the second edit applies");
+	check(!deluge::memory::allocationFailurePending(), "whole-steps: the second edit's record failed");
+	const uint64_t after = song->project.transport.samples_per_timer_tick_big;
+	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the half-recorded step is gone, with the history");
+	check(actionLogger.firstAction[BEFORE] == nullptr && actionLogger.firstAction[AFTER] == nullptr,
+	      "whole-steps: no history is left");
+	check(song->project.transport.samples_per_timer_tick_big == after, "whole-steps: the tempo is the second edit's");
+	check_topology("the whole-steps undo");
+
+	// A legacy record that cannot be made breaks the history the same way.
+	if (song->live.clips.session_clips.empty()) {
+		return;
+	}
+	Clip* clip = song->live.clips.session_clips[0];
+	Action* legacy_step = actionLogger.getNewAction(ActionType::CLIP_LENGTH_INCREASE, ActionAddition::NOT_ALLOWED);
+	check(legacy_step != nullptr, "whole-steps: a legacy step opened");
+	if (legacy_step == nullptr) {
+		return;
+	}
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceClipLength));
+	legacy_step->recordClipLengthChange(clip, clip->loopLength());
+	check(!deluge::memory::allocationFailurePending(), "whole-steps: the legacy record failed");
+	check(actionLogger.history_broken(), "whole-steps: a failed legacy record breaks the history");
+	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the broken history has nothing to undo");
+}
+
+// The tempo knob's legacy record joining a grab-tempo step keeps the step's one edit record: undo returns to the tempo
+// before the grab, redo to the knob's.
+void tempo_join_target(Song* song) {
+	std::fprintf(io.out, "# target tempo-join\n");
+	actionLogger.deleteAllLogs();
+	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo grab{static_cast<double>(before >> 32) * 2.0 + 1.0};
+	check(deluge::edits::apply(ctx, grab, kTempoStep) == Error::NONE, "tempo-join: the grab applies");
+	const uint64_t knob = song->project.transport.samples_per_timer_tick_big + (uint64_t{5} << 32);
+	song->setTimePerTimerTick(knob, true); // the knob's path: it records a legacy tempo change
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo-join: one edit record, joined");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "tempo-join: one step");
+	revert_checked(BEFORE, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == before, "tempo-join: undo restores the tempo");
+	revert_checked(AFTER, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == knob, "tempo-join: redo restores the knob's tempo");
+	actionLogger.deleteAllLogs();
+}
+
+// A failed record's mark: cleared when the history goes some other way, honoured by the partial undo, and no empty
+// step left by an edit that fails.
+void history_marks_target(Song* song) {
+	std::fprintf(io.out, "# target history-marks\n");
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
+	                                                .addition = ActionAddition::ALLOWED};
+	const int8_t swing = song->project.groove.swing_amount;
+
+	// Dropping the history some other way clears the mark: the next step is not dropped with it.
+	actionLogger.deleteAllLogs();
+	actionLogger.note_record_failed();
+	actionLogger.deleteAllLogs();
+	deluge::edits::SetSwing turn{static_cast<int8_t>(swing == 10 ? 11 : 10)};
+	check(deluge::edits::apply(ctx, turn, kSwingStep) == Error::NONE, "history-marks: a swing edit applies");
+	actionLogger.settle();
+	check(actionLogger.firstAction[BEFORE] != nullptr, "history-marks: deleting the logs cleared the mark");
+
+	// The partial undo drops a broken history and reports no undo.
+	actionLogger.note_record_failed();
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStack* stack = setupModelStackWithSong(memory, song);
+	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo undid nothing");
+	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the broken history is gone");
+	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo of no history");
+	song->project.groove.swing_amount = swing;
+
+	// An edit that fails leaves no step behind.
+	g_marks.clear();
+	PopMark pop{99};
+	check(deluge::edits::apply(ctx, pop, kSwingStep) == Error::BUG, "history-marks: a failing edit fails");
+	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the failed edit left no step");
+	actionLogger.deleteAllLogs();
 }
 
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
@@ -2432,12 +2760,18 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	clipShiftTarget(song);
 	clipClearTarget(song);
 	clipMultiplyTarget(song);
+	mixed_step_target();
 	swingTarget(song);
 	clipLengthTarget(song);
 	audioClipMarkerTarget(song);
 	audioClipResizeTarget(song);
 	audioClipSetSampleTarget(song);
 	tempoTarget(song);
+	fast_tempo_target(song);
+	budget_target(song);
+	whole_steps_target(song);
+	tempo_join_target(song);
+	history_marks_target(song);
 	pasteTarget(song);
 	kitAddTarget(song);
 	kitRemoveTarget(song);

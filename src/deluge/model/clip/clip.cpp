@@ -497,6 +497,9 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 						auto* cons = new (consMemory) ConsequenceOutputExistence(output, ExistenceChangeType::CREATE);
 						action->addConsequence(cons);
 					}
+					else {
+						actionLogger.note_record_failed();
+					}
 				}
 			}
 		}
@@ -506,6 +509,9 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 				if (consMemory != nullptr) {
 					auto* cons = new (consMemory) ConsequenceClipBeginLinearRecord(this);
 					action->addConsequence(cons);
+				}
+				else {
+					actionLogger.note_record_failed();
 				}
 			}
 		}

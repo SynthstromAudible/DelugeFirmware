@@ -26,6 +26,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/revert_probe.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
@@ -435,6 +436,9 @@ void LanePublication::publishDirty(bool settle) {
 	if (currentSong == nullptr || g_publishing || !mayPublish()) {
 		return;
 	}
+#ifdef DELUGE_HOST
+	deluge::model::revert_probe::note_publish();
+#endif
 	walkDirty(settle);
 	if (settle) {
 		// A job's end: the arrangement takes' next repeats are staged from what it published
@@ -553,12 +557,16 @@ LaneOperation::~LaneOperation() {
 		return;
 	}
 	if (--g_operations == 0) {
-		try {
-			LanePublication::publishDirty(false);
-			deluge::bridge::refresh_topology_if_dirty();
-		} catch (...) {
-			// Out of memory building a snapshot: the lanes stay marked for the next publish point
-		}
+		publishOperationNow();
+	}
+}
+
+void publishOperationNow() {
+	try {
+		LanePublication::publishDirty(false);
+		deluge::bridge::refresh_topology_if_dirty();
+	} catch (...) {
+		// Out of memory building a snapshot: the lanes stay marked for the next publish point
 	}
 }
 

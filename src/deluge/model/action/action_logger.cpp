@@ -38,11 +38,13 @@
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_performance_view_press.h"
-#include "model/consequence/consequence_swing_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/revert_probe.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -205,6 +207,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 
 		newAction->view = getRootUI();
 		newAction->currentClip = getCurrentClip();
+		enforce_budget(); // the previous step is closed now
 	}
 
 	updateAction(newAction);
@@ -279,28 +282,6 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 	action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
 }
 
-void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
-
-	Action* action = getNewAction(ActionType::SWING_CHANGE, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	// See if there's a previous one we can update
-	if (action->firstConsequence) {
-		ConsequenceSwingChange* consequence = (ConsequenceSwingChange*)action->firstConsequence;
-		consequence->swing[AFTER] = swingAfter;
-	}
-	else {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceSwingChange));
-
-		if (consMemory) {
-			ConsequenceSwingChange* newConsequence = new (consMemory) ConsequenceSwingChange(swingBefore, swingAfter);
-			action->addConsequence(newConsequence);
-		}
-	}
-}
-
 void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {
 
 	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
@@ -308,11 +289,12 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 		return;
 	}
 
-	// See if there's a previous one we can update
-	if (action->firstConsequence) {
-		ConsequenceTempoChange* consequence = (ConsequenceTempoChange*)action->firstConsequence;
-		consequence->timePerBig[AFTER] = timePerBigAfter;
+	// A step this joins keeps its oldest tempo: a legacy record's before-value is kept and its after-value updated,
+	// and an edit's inverse already restores the tempo before it (its redo is the tempo undo replaces)
+	if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::TEMPO_CHANGE) {
+		static_cast<ConsequenceTempoChange*>(action->firstConsequence)->timePerBig[AFTER] = timePerBigAfter;
 	}
+	else if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CONSEQUENCE_EDIT) {}
 	else {
 
 		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceTempoChange));
@@ -321,6 +303,9 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 			ConsequenceTempoChange* newConsequence =
 			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
 			action->addConsequence(newConsequence);
+		}
+		else {
+			note_record_failed();
 		}
 	}
 }
@@ -343,6 +328,9 @@ Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDi
 		    new (consMemory) ConsequencePerformanceViewPress(fxPressBefore, fxPressAfter, xDisplay);
 		action->addConsequence(newConsequence);
 	}
+	else {
+		note_record_failed();
+	}
 	return action;
 }
 
@@ -358,6 +346,7 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		deluge::modulation::releaseWorkingCopies();
 	}
 
+	settle(); // a history a failed record broke has nothing to undo
 	deleteLastActionIfEmpty();
 
 	if (firstAction[time]) {
@@ -624,7 +613,15 @@ currentClipSwitchedOver:
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
-	Error error = action->revert(time, modelStack);
+	Error error = Error::NONE;
+	{
+#ifdef DELUGE_HOST
+		deluge::model::revert_probe::Walk walk;
+#endif
+		error = action->revert(time, modelStack);
+	}
+	// The walk is whole: its lanes and topology go to the render once, now, before the playback mode re-reads them
+	deluge::modulation::publishOperationNow();
 
 	// Some "animations", we prefer to do after we've reverted the action
 	if (whichAnimation == Animation::ENTER_KEYBOARD_VIEW) {
@@ -779,6 +776,11 @@ currentClipSwitchedOver:
 		}
 	}
 
+#ifdef DELUGE_HOST
+	deluge::model::revert_probe::note_reversion_done(deluge::model::published_topology() != nullptr
+	                                                 && deluge::model::published_generation()
+	                                                        == deluge::model::topology_generation());
+#endif
 	if (playbackHandler.isEitherClockActive()) {
 		currentPlaybackMode->reversionDone(); // Re-gets automation and stuff
 	}
@@ -795,6 +797,7 @@ void ActionLogger::closeAction(ActionType actionType) {
 	if (firstAction[BEFORE] && firstAction[BEFORE]->type == actionType) {
 		firstAction[BEFORE]->openForAdditions = false;
 	}
+	enforce_budget();
 }
 
 void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
@@ -807,6 +810,48 @@ void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
 void ActionLogger::deleteAllLogs() {
 	deleteLog(BEFORE);
 	deleteLog(AFTER);
+	history_broken_ = false; // nothing is left that a failed record broke
+}
+
+void ActionLogger::drop_newest_step_if_empty() {
+	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->firstConsequence == nullptr) {
+		deleteLastAction();
+	}
+}
+
+void ActionLogger::settle() {
+	if (history_broken_) {
+		deleteAllLogs();
+	}
+}
+
+std::size_t ActionLogger::undo_memory_bytes() const noexcept {
+	std::size_t bytes = 0;
+	for (const Action* list : firstAction) {
+		for (const Action* step = list; step != nullptr; step = step->nextAction) {
+			bytes += step->memory_bytes();
+		}
+	}
+	return bytes;
+}
+
+void ActionLogger::enforce_budget() {
+	std::size_t total = undo_memory_bytes();
+	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr && firstAction[BEFORE]->nextAction != nullptr) {
+		Action** link = &firstAction[BEFORE]->nextAction;
+		while ((*link)->nextAction != nullptr) {
+			link = &(*link)->nextAction;
+		}
+		Action* oldest = *link;
+		*link = nullptr;
+		total -= oldest->memory_bytes();
+		oldest->prepareForDestruction(BEFORE, currentSong);
+		oldest->~Action();
+		delugeDealloc(oldest);
+	}
+	if (total > budget_bytes_) {
+		deleteLog(AFTER);
+	}
 }
 
 void ActionLogger::deleteLog(int32_t time) {
@@ -906,6 +951,10 @@ void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 // whether whole Action was reverted, which is the only case where visual updating / rendering, and also the calling of
 // expectEvent(), would have taken place
 bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
+	settle(); // a history a failed record broke has nothing to undo
+	if (firstAction[BEFORE] == nullptr) {
+		return false;
+	}
 
 	bool revertedWholeAction = false;
 
@@ -948,9 +997,8 @@ bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
 
 		// Or if only one Consequence (per NoteRow), revert whole Action
 		else {
-			revert(BEFORE, true, false);
+			revertedWholeAction = revert(BEFORE, true, false);
 			D_PRINTLN("did secret undo, whole Action");
-			revertedWholeAction = true;
 		}
 
 		deleteLog(AFTER);

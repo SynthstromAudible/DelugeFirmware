@@ -138,6 +138,24 @@ block was compared, or on a long run of stale blocks. The golden harness fails a
 `edit_undo_redo` checks, after every apply, undo and redo, that the published snapshot equals one rebuilt from the
 runtime.
 
+### Undo
+
+An Edit that undoes by model data is a `ReversibleEdit` (`src/deluge/model/edits/reversible_edit.h`): its `apply`
+returns its inverse, another `ReversibleEdit`, made from the state it replaced. The dispatch records that inverse in
+the undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
+redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns,
+which redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the
+step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`.
+
+An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
+re-reads the song, and never part-way through the walk.
+
+Every record reports its bytes. When a step closes and undo and redo together hold more than
+`ActionLogger::kUndoBudgetBytes`, the oldest whole undo steps are dropped, never the newest; if that is not enough,
+the redo list goes too. A deletion's record counts only itself, not the detached clip or output it keeps alive. A record that cannot be made marks the history broken, and the whole history is
+dropped at the next point where no gesture holds a step (the next undo or redo, or the end of the job), since a step
+missing a record would undo into a state that never existed.
+
 ## Open
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);

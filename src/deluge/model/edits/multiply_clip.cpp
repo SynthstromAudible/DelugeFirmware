@@ -21,6 +21,9 @@ Error MultiplyClip::apply(Context& ctx) {
 			auto* consequence = new (consMemory) ConsequenceInstrumentClipMultiply();
 			action_->addConsequence(consequence);
 		}
+		else {
+			actionLogger.note_record_failed();
+		}
 	}
 
 	auto* clip = static_cast<InstrumentClip*>(engineStack_->getTimelineCounter());

@@ -35,6 +35,10 @@ public:
 	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::paramStackExact); a lane
 	/// that no longer resolves is left alone.
 	Error revert(TimeType time, ModelStack* modelStackWithSong) override;
+	/// @return Its own bytes and its node copies' storage.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + state.nodes.capacity() * sizeof(ParamNode);
+	}
 
 	deluge::project::ParamAddress address;
 	AutoParamState state;

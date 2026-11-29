@@ -67,6 +67,7 @@
 #include "libdeluge/signals.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/memory_report.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/favourite/favourite_manager.h"
@@ -756,6 +757,8 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		deluge::modulation::publishDirtyLanes(true);
 		// The topology the jobs (and the render, since the last job) changed, into the model
 		deluge::bridge::refresh_topology_if_dirty();
+		// No gesture holds an undo step between jobs: a history a failed record broke is dropped here
+		actionLogger.settle();
 		return next;
 	} catch (...) {
 		// appLoop.service() already catches a throwing job's own body, so this is something else --

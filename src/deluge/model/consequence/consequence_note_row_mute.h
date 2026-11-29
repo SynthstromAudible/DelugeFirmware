@@ -23,6 +23,8 @@ class ConsequenceNoteRowMute final : public Consequence {
 public:
 	ConsequenceNoteRowMute(InstrumentClip* newClip, int32_t newNoteRowId);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	int32_t noteRowId;
 	InstrumentClip* clip;

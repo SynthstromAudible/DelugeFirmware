@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -32,6 +33,8 @@ public:
 		CLIP_BEGIN_LINEAR_RECORD = 2,
 		PARAM_CHANGE = 3,
 		NOTE_ARRAY_CHANGE = 4,
+		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
+		TEMPO_CHANGE = 6,     ///< A ConsequenceTempoChange
 	};
 
 	Consequence();
@@ -39,6 +42,8 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	/// @return The bytes this record holds, itself included, for the undo budget.
+	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.
 	///
 	/// deluge::gui::Reversion asks every consequence this BEFORE reverting and loads what comes back, so revert()

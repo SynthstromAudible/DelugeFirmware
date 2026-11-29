@@ -38,6 +38,9 @@ Error ShiftClip::apply(Context& /*ctx*/) {
 			    new (consMemory) ConsequenceClipHorizontalShift(shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
 			action->addConsequence(consequence);
 		}
+		else {
+			actionLogger.note_record_failed();
+		}
 	}
 	return Error::NONE;
 }

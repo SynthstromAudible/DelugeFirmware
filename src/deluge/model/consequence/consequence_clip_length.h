@@ -27,6 +27,8 @@ class ConsequenceClipLength final : public Consequence {
 public:
 	ConsequenceClipLength(Clip* newClip, int32_t oldLength);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	Clip* clip;
 	int32_t lengthToRevertTo;

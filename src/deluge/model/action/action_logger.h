@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/performance_view.h"
 #include "model/action/action.h"
+#include <cstddef>
 #include <cstdint>
 
 class ParamCollection;
@@ -41,13 +42,47 @@ public:
 	                     ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED);
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	void recordSwingChange(int8_t swingBefore, int8_t swingAfter);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
 	Action* recordPerformanceViewPress(FXColumnPress fxPressBefore[kDisplayWidth],
 	                                   FXColumnPress fxPressAfter[kDisplayWidth], int32_t xDisplay);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	void deleteAllLogs();
+	/// @brief [interaction] Drops the newest undo step if it holds no record: one opened for an edit that failed.
+	void drop_newest_step_if_empty();
+
+	/// @brief [interaction] A record the open step needed could not be made. A step missing a record would undo into
+	///        a state that never existed, so the history is dropped at the next safe point (settle()). Not at once: the
+	///        gesture recording may still hold its step.
+	void note_record_failed() noexcept { history_broken_ = true; }
+
+	/// @return Whether a failed record broke the history, which settle() then drops.
+	[[nodiscard]] bool history_broken() const noexcept { return history_broken_; }
+
+	/// @brief [interaction] Drops the history if a failed record broke it. Where no gesture holds a step: the end of a
+	///        job, and the start of an undo or redo.
+	void settle();
+
+	/// The bytes undo and redo may hold together before the oldest steps are dropped: at least 4 MiB, and eight times
+	/// the largest history the undo gates build, so ordinary editing never meets it. It counts what each record holds
+	/// for itself, not a detached clip or output a deletion's record keeps alive (that is the song's memory, held a
+	/// while longer), nor the allocator's per-block overhead.
+	static constexpr std::size_t kUndoBudgetBytes = std::size_t{4} * 1024 * 1024;
+
+	/// @return The bytes both lists hold, every step's records included.
+	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
+
+	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
+	///        newest (it may be open); then, if they still do, the whole redo list. Called where a step closes: when
+	///        getNewAction() opens the next one, and on closeAction(). It walks every record, so not per record.
+	void enforce_budget();
+
+#ifdef DELUGE_HOST
+	/// @brief Host-only: sets the budget enforce_budget() keeps to.
+	void set_budget_for_test(std::size_t bytes) noexcept { budget_bytes_ = bytes; }
+	/// @brief Host-only: puts the budget back to kUndoBudgetBytes.
+	void reset_budget_for_test() noexcept { budget_bytes_ = kUndoBudgetBytes; }
+#endif
 	void deleteLog(int32_t time);
 	bool revert(TimeType time, bool updateVisually = true, bool doNavigation = true);
 	void updateAction(Action* newAction);
@@ -66,6 +101,9 @@ private:
 	void revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time);
 	void deleteLastActionIfEmpty();
 	void deleteLastAction();
+
+	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
+	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
 };
 
 extern ActionLogger actionLogger;

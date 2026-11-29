@@ -2259,9 +2259,11 @@ void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
 void PlaybackHandler::commandEditSwingAmount(int8_t offset) {
 	int32_t newSwingAmount = std::clamp(currentSong->project.groove.swing_amount + offset, -49, 49);
 	if (newSwingAmount != currentSong->project.groove.swing_amount) {
-		deluge::edits::Context swingCtx{*currentSong, currentSong->project};
-		deluge::edits::SetSwing swingEdit{static_cast<int8_t>(newSwingAmount)};
-		deluge::edits::apply(swingCtx, swingEdit);
+		// Successive turns join one step, which keeps the first turn's swing for undo to return to.
+		deluge::edits::Context swing_ctx{*currentSong, currentSong->project};
+		deluge::edits::SetSwing swing_edit{static_cast<int8_t>(newSwingAmount)};
+		(void)deluge::edits::apply(swing_ctx, swing_edit,
+		                           {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::ALLOWED});
 	}
 	commandDisplaySwingAmount();
 }
@@ -2725,11 +2727,10 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 
 	double timePerTick = (double)loopLengthSamples / clip->loopLength();
 
-	// SetTempo opens the TEMPO_CHANGE Action, applies the tempo (setTempoFromNumSamples with logging off), and
-	// records the ConsequenceTempoChange itself.
-	deluge::edits::Context tempoCtx{*currentSong, currentSong->project};
-	deluge::edits::SetTempo tempoEdit{timePerTick};
-	deluge::edits::apply(tempoCtx, tempoEdit);
+	deluge::edits::Context tempo_ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo tempo_edit{timePerTick};
+	(void)deluge::edits::apply(tempo_ctx, tempo_edit,
+	                           {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
 
 	commandDisplayTempo();
 }
@@ -2763,6 +2764,9 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 			ConsequenceTempoChange* newConsequence = new (consMemory)
 			    ConsequenceTempoChange(timePerBigBefore, currentSong->project.transport.samples_per_timer_tick_big);
 			action->addConsequence(newConsequence);
+		}
+		else {
+			actionLogger.note_record_failed();
 		}
 	}
 
@@ -2847,6 +2851,9 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 			if (consMemory) {
 				ConsequenceBeginPlayback* newConsequence = new (consMemory) ConsequenceBeginPlayback();
 				action->addConsequence(newConsequence);
+			}
+			else {
+				actionLogger.note_record_failed();
 			}
 		}
 

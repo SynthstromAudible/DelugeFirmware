@@ -1,0 +1,34 @@
+#pragma once
+
+#include "model/consequence/consequence.h"
+#include "model/edits/reversible_edit.h"
+#include <optional>
+
+/// @brief One ReversibleEdit's inverse, held in an Action's Consequence list beside the legacy records.
+///
+/// It sits in the same LIFO list, so a step mixing these and legacy Consequences undoes and redoes in exact reverse
+/// order. Its revert applies the inverse and keeps the inverse that apply returns, which points the other way.
+class ConsequenceEdit final : public Consequence {
+public:
+	/// @param inverse The Edit that undoes the step's edit; not empty.
+	explicit ConsequenceEdit(deluge::edits::Inverse inverse);
+
+	/// @brief Applies the held inverse to the song @p model_stack names, and keeps the inverse it returns.
+	///
+	/// The adapter between the legacy walk and an Edit: the only place a ReversibleEdit's context is read from a
+	/// ModelStack. @p time is unused, since the held inverse already points the right way.
+	/// @return The inverse's error, with the inverse kept; Error::INSUFFICIENT_RAM when no inverse is held or none
+	///         could be made for the next revert (the mutation is done, and this record is spent).
+	Error revert(TimeType time, ModelStack* model_stack) override;
+
+	/// @return Its own bytes and the held inverse's.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + (inverse_ ? inverse_->memory_bytes() : 0);
+	}
+
+	/// @return The held inverse's merge key, or nullopt.
+	[[nodiscard]] std::optional<deluge::edits::MergeKey> merge_key() const noexcept;
+
+private:
+	deluge::edits::Inverse inverse_;
+};

@@ -23,4 +23,6 @@ class ConsequenceBeginPlayback final : public Consequence {
 public:
 	ConsequenceBeginPlayback();
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 };
