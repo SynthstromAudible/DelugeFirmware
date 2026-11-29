@@ -28,6 +28,10 @@ public:
 	ConsequenceNoteArrayChange(InstrumentClip* newClip, int32_t newNoteRowId, NoteVector* newNoteVector,
 	                           bool stealData);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes and its backed-up notes' storage.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + backedUpNoteVector.capacity() * sizeof(Note);
+	}
 
 	InstrumentClip* clip;
 	int32_t noteRowId;

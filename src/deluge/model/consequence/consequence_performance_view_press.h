@@ -25,6 +25,7 @@ public:
 	ConsequencePerformanceViewPress(FXColumnPress fxPressBefore[kDisplayWidth],
 	                                FXColumnPress fxPressAfter[kDisplayWidth], int32_t xDisplay);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	int32_t xDisplayChanged = kNoSelection;
 	FXColumnPress fxPress[2]{};

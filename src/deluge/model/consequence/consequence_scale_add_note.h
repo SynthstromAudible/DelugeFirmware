@@ -24,6 +24,7 @@ class ConsequenceScaleAddNote final : public Consequence {
 public:
 	ConsequenceScaleAddNote(int32_t newNoteWithinOctave);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	uint8_t noteWithinOctave;
 };

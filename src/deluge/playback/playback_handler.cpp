@@ -2762,6 +2762,9 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 			    ConsequenceTempoChange(timePerBigBefore, currentSong->project.transport.samples_per_timer_tick_big);
 			action->addConsequence(newConsequence);
 		}
+		else {
+			actionLogger.note_record_failed();
+		}
 	}
 
 	commandDisplayTempo();
@@ -2845,6 +2848,9 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 			if (consMemory) {
 				ConsequenceBeginPlayback* newConsequence = new (consMemory) ConsequenceBeginPlayback();
 				action->addConsequence(newConsequence);
+			}
+			else {
+				actionLogger.note_record_failed();
 			}
 		}
 

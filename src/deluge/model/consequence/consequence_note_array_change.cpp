@@ -17,6 +17,7 @@
 
 #include "model/consequence/consequence_note_array_change.h"
 #include "definitions_cxx.hpp"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "util/exceptions.h"
@@ -37,7 +38,8 @@ ConsequenceNoteArrayChange::ConsequenceNoteArrayChange(InstrumentClip* newClip, 
 		try {
 			backedUpNoteVector = *newNoteVector;
 		} catch (deluge::exception&) {
-			// OOM while recording undo: leave the backup empty (best-effort undo, no crash).
+			// No room for the backup: a step holding this record would undo into a state that never existed
+			actionLogger.note_record_failed();
 		}
 	}
 }

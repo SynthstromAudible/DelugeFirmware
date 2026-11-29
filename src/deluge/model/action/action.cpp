@@ -112,6 +112,14 @@ void Action::deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool 
 	}
 }
 
+std::size_t Action::memory_bytes() const noexcept {
+	std::size_t bytes = sizeof(Action) + (static_cast<std::size_t>(numClipStates) * sizeof(ActionClipState));
+	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
+		bytes += consequence->memory_bytes();
+	}
+	return bytes;
+}
+
 void Action::addConsequence(Consequence* consequence) {
 	consequence->next = firstConsequence;
 	firstConsequence = consequence;
@@ -226,6 +234,9 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, Mod
 		ConsequenceParamChange* newCons = new (consMemory) ConsequenceParamChange(address, modelStack, stealData);
 		addConsequence(newCons);
 	}
+	else {
+		actionLogger.note_record_failed();
+	}
 }
 
 bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {
@@ -264,6 +275,7 @@ Error Action::recordNoteArrayChangeDefinitely(InstrumentClip* clip, int32_t note
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteArrayChange));
 
 	if (!consMemory) {
+		actionLogger.note_record_failed();
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -288,6 +300,9 @@ void Action::recordNoteExistenceChange(InstrumentClip* clip, int32_t noteRowId, 
 		    new (consMemory) ConsequenceNoteExistence(clip, noteRowId, note, type);
 		addConsequence(newConsequence);
 	}
+	else {
+		actionLogger.note_record_failed();
+	}
 }
 
 void Action::recordClipInstanceExistenceChange(Output* output, ClipInstance* clipInstance, ExistenceChangeType type) {
@@ -298,6 +313,9 @@ void Action::recordClipInstanceExistenceChange(Output* output, ClipInstance* cli
 		ConsequenceClipInstanceExistence* newConsequence =
 		    new (consMemory) ConsequenceClipInstanceExistence(output, clipInstance, type);
 		addConsequence(newConsequence);
+	}
+	else {
+		actionLogger.note_record_failed();
 	}
 }
 
@@ -319,11 +337,15 @@ void Action::recordClipLengthChange(Clip* clip, int32_t oldLength) {
 		ConsequenceClipLength* consequenceClipLength = new (consMemory) ConsequenceClipLength(clip, oldLength);
 		addConsequence(consequenceClipLength);
 	}
+	else {
+		actionLogger.note_record_failed();
+	}
 }
 
 bool Action::recordClipExistenceChange(Song* song, ClipArray* clipArray, Clip* clip, ExistenceChangeType type) {
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipExistence));
 	if (!consMemory) {
+		actionLogger.note_record_failed();
 		return false;
 	}
 
@@ -350,6 +372,9 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	if (consMemory) {
 		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(clip);
 		addConsequence(cons);
+	}
+	else {
+		actionLogger.note_record_failed();
 	}
 }
 

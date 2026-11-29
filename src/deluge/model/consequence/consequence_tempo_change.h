@@ -24,6 +24,7 @@ class ConsequenceTempoChange final : public Consequence {
 public:
 	ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	uint64_t timePerBig[2]{};
 };

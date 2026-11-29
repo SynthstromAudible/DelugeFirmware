@@ -17,6 +17,7 @@
 
 #include "model/consequence/consequence_param_change.h"
 #include "definitions_cxx.hpp"
+#include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
@@ -45,7 +46,8 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
 		try {
 			state.nodes = modelStack->doc()->nodes;
 		} catch (deluge::exception&) {
-			// OOM while recording undo: leave the snapshot's nodes empty (best-effort undo, no crash).
+			// No room for the snapshot: a step holding this record would undo into a state that never existed
+			actionLogger.note_record_failed();
 		}
 	}
 }

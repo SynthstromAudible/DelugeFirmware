@@ -26,6 +26,7 @@ class ConsequenceNoteRowLength final : public Consequence {
 public:
 	ConsequenceNoteRowLength(int32_t newNoteRowId, int32_t newLength);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	void performChange(ModelStackWithNoteRow* modelStack, Action* actionToRecordTo, int32_t oldPos,
 	                   bool hadIndependentPlayPosBefore);
 	int32_t backedUpLength;

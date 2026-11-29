@@ -25,6 +25,7 @@ public:
 	ConsequenceNoteRowHorizontalShift(int32_t newNoteRowId, int32_t newAmount, bool newShiftAutomation,
 	                                  bool newShiftSequenceAndMPE);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	int32_t noteRowId;
 	int32_t amount;

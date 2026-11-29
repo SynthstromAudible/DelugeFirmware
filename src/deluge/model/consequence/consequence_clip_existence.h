@@ -29,6 +29,8 @@ public:
 	ConsequenceClipExistence(Clip* newClip, ClipArray* newClipArray, ExistenceChangeType newType);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song) override;
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes: the detached clip was allocated already, and the record only delays its retire.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	Clip* clip;
 	ClipArray* clipArray;

@@ -1079,6 +1079,9 @@ void InstrumentClip::toggleNoteRowMute(ModelStackWithNoteRow* modelStack) {
 			    new (consMemory) ConsequenceNoteRowMute(this, modelStack->noteRowId);
 			action->addConsequence(newConsequence);
 		}
+		else {
+			actionLogger.note_record_failed();
+		}
 	}
 
 	modelStack->getNoteRow()->toggleMute(modelStack,
@@ -1258,6 +1261,9 @@ ModelStackWithNoteRow* InstrumentClip::getOrCreateNoteRowForYNote(int32_t yNote,
 						ConsequenceScaleAddNote* newConsequence =
 						    new (consMemory) ConsequenceScaleAddNote((yNote + 120) % 12);
 						action->addConsequence(newConsequence);
+					}
+					else {
+						actionLogger.note_record_failed();
 					}
 
 					action->modeNotes[AFTER] = modelStack->song->project.scale.key.modeNotes;

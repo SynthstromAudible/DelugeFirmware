@@ -74,8 +74,9 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// The edit runs in the same frame as the legacy apply(): inside a LaneOperation, after commitRecording. When
 /// @p step already holds an inverse with the edit's merge key, the new inverse is dropped, so the step keeps the
 /// oldest state and undo returns to it. An inverse that cannot be recorded (none was made, or there is no room for
-/// its record) wipes the undo history, @p step with it: a step missing a record would undo into a state that never
-/// existed.
+/// its record) breaks the undo history, @p step with it, which is dropped at the next safe point: a step missing a
+/// record would undo into a state that never existed. A recorded inverse counts against the undo budget, which may
+/// drop older steps, never the newest.
 ///
 /// This form records into a step the caller already holds open, beside its own records. A take being recorded can
 /// open a step of its own when its values are committed, so a gesture that records only this edit opens its step

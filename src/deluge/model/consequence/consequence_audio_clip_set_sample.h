@@ -26,6 +26,10 @@ class ConsequenceAudioClipSetSample final : public Consequence {
 public:
 	ConsequenceAudioClipSetSample(AudioClip* newClip);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes and its two strings' heap storage.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + filePathToRevertTo.capacity() + nameToRevertTo.capacity();
+	}
 	/// @copydoc Consequence::filePathNeededForRevert
 	[[nodiscard]] const std::string* filePathNeededForRevert() const override { return &filePathToRevertTo; }
 

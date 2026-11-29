@@ -19,6 +19,7 @@
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_instance_change.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -44,6 +45,9 @@ void ClipInstance::change(Action* action, Output* output, int32_t newPos, int32_
 			ConsequenceClipInstanceChange* newConsequence =
 			    new (consMemory) ConsequenceClipInstanceChange(output, this, newPos, newLength, newClip);
 			action->addConsequence(newConsequence);
+		}
+		else {
+			actionLogger.note_record_failed();
 		}
 	}
 

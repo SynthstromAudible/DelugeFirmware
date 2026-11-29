@@ -207,6 +207,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 
 		newAction->view = getRootUI();
 		newAction->currentClip = getCurrentClip();
+		enforce_budget(); // the previous step is closed now
 	}
 
 	updateAction(newAction);
@@ -302,6 +303,9 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
 			action->addConsequence(newConsequence);
 		}
+		else {
+			note_record_failed();
+		}
 	}
 }
 
@@ -323,6 +327,9 @@ Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDi
 		    new (consMemory) ConsequencePerformanceViewPress(fxPressBefore, fxPressAfter, xDisplay);
 		action->addConsequence(newConsequence);
 	}
+	else {
+		note_record_failed();
+	}
 	return action;
 }
 
@@ -338,6 +345,7 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		deluge::modulation::releaseWorkingCopies();
 	}
 
+	settle(); // a history a failed record broke has nothing to undo
 	deleteLastActionIfEmpty();
 
 	if (firstAction[time]) {
@@ -788,6 +796,7 @@ void ActionLogger::closeAction(ActionType actionType) {
 	if (firstAction[BEFORE] && firstAction[BEFORE]->type == actionType) {
 		firstAction[BEFORE]->openForAdditions = false;
 	}
+	enforce_budget();
 }
 
 void ActionLogger::closeActionUnlessCreatedJustNow(ActionType actionType) {
@@ -804,6 +813,42 @@ void ActionLogger::deleteAllLogs() {
 
 void ActionLogger::discard_history() {
 	deleteAllLogs();
+	history_broken_ = false;
+}
+
+void ActionLogger::settle() {
+	if (history_broken_) {
+		discard_history();
+	}
+}
+
+std::size_t ActionLogger::undo_memory_bytes() const noexcept {
+	std::size_t bytes = 0;
+	for (const Action* list : firstAction) {
+		for (const Action* step = list; step != nullptr; step = step->nextAction) {
+			bytes += step->memory_bytes();
+		}
+	}
+	return bytes;
+}
+
+void ActionLogger::enforce_budget() {
+	std::size_t total = undo_memory_bytes();
+	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr && firstAction[BEFORE]->nextAction != nullptr) {
+		Action** link = &firstAction[BEFORE]->nextAction;
+		while ((*link)->nextAction != nullptr) {
+			link = &(*link)->nextAction;
+		}
+		Action* oldest = *link;
+		*link = nullptr;
+		total -= oldest->memory_bytes();
+		oldest->prepareForDestruction(BEFORE, currentSong);
+		oldest->~Action();
+		delugeDealloc(oldest);
+	}
+	if (total > budget_bytes_) {
+		deleteLog(AFTER);
+	}
 }
 
 void ActionLogger::deleteLog(int32_t time) {

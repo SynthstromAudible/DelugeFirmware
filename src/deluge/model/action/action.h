@@ -24,6 +24,7 @@
 #include "model/scale/note_set.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
 #include "util/container/enum_to_string_map.hpp"
+#include <cstddef>
 #include <cstdint>
 
 class Consequence;
@@ -76,6 +77,8 @@ public:
 	bool recordClipExistenceChange(Song* song, ClipArray* clipArray, Clip* clip, ExistenceChangeType type);
 	void recordAudioClipSampleChange(AudioClip* clip);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
+	/// @return The bytes this step holds: itself, its clip states and its records, for the undo budget.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept;
 
 	ActionType type;
 	bool openForAdditions;

@@ -90,6 +90,7 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/structural_edit_probe.h"
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -1202,6 +1203,7 @@ public:
 		g_marks.pop_back();
 		return Error::NONE;
 	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
 	int value_;
@@ -1651,6 +1653,80 @@ void fast_tempo_target(Song* song) {
 		playbackHandler.endPlayback();
 	}
 	song->setCurrentClip(nullptr);
+}
+
+// Past the undo budget the oldest whole steps drop: with room for three and a half tempo steps, ten leave three.
+void budget_target(Song* song) {
+	std::fprintf(io.out, "# target budget\n");
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	constexpr int kSteps = 10;
+	std::array<uint64_t, kSteps + 1> tempos{song->project.transport.samples_per_timer_tick_big};
+	for (int i = 1; i <= kSteps; i++) {
+		// Alternately double and halve the samples per tick: every edit changes the tempo.
+		const double ticks = static_cast<double>(tempos[i - 1] >> 32);
+		deluge::edits::SetTempo edit{(i % 2 == 1) ? (ticks * 2.0) + 1.0 : ticks / 2.0};
+		check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "budget: a tempo edit applies");
+		tempos[i] = song->project.transport.samples_per_timer_tick_big;
+		if (i == 1) {
+			const std::size_t step_bytes = actionLogger.firstAction[BEFORE]->memory_bytes();
+			actionLogger.set_budget_for_test((step_bytes * 7) / 2);
+		}
+	}
+	const std::size_t budget = (actionLogger.firstAction[BEFORE]->memory_bytes() * 7) / 2;
+	check(actionLogger.undo_memory_bytes() <= budget, "budget: undo holds no more than the budget");
+	for (int i = kSteps; i > kSteps - 3; i--) {
+		check(actionLogger.revert(BEFORE, false, false), "budget: one of the three kept steps undoes");
+		check(song->project.transport.samples_per_timer_tick_big == tempos[i - 1],
+		      "budget: the undo restores that step's before-tempo");
+	}
+	check(!actionLogger.revert(BEFORE, false, false), "budget: the older steps were dropped");
+	check(song->project.transport.samples_per_timer_tick_big == tempos[kSteps - 3], "budget: nothing more undone");
+	check_topology("the budget's undos");
+	actionLogger.reset_budget_for_test();
+}
+
+// A record that cannot be made breaks the whole history, the open step with it: no step is kept half-recorded.
+void whole_steps_target(Song* song) {
+	std::fprintf(io.out, "# target whole-steps\n");
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	Action* step = actionLogger.getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "whole-steps: a step opened");
+	if (step == nullptr) {
+		return;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const double ticks = static_cast<double>(song->project.transport.samples_per_timer_tick_big >> 32);
+	deluge::edits::SetTempo first{(ticks * 2.0) + 1.0};
+	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "whole-steps: the first edit applies");
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceEdit));
+	deluge::edits::SetTempo second{ticks + 3.0};
+	check(deluge::edits::apply(ctx, second, step) == Error::NONE, "whole-steps: the second edit applies");
+	check(!deluge::memory::allocationFailurePending(), "whole-steps: the second edit's record failed");
+	const uint64_t after = song->project.transport.samples_per_timer_tick_big;
+	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the half-recorded step is gone, with the history");
+	check(actionLogger.firstAction[BEFORE] == nullptr && actionLogger.firstAction[AFTER] == nullptr,
+	      "whole-steps: no history is left");
+	check(song->project.transport.samples_per_timer_tick_big == after, "whole-steps: the tempo is the second edit's");
+	check_topology("the whole-steps undo");
+
+	// A legacy record that cannot be made breaks the history the same way.
+	if (song->live.clips.session_clips.empty()) {
+		return;
+	}
+	Clip* clip = song->live.clips.session_clips[0];
+	Action* legacy_step = actionLogger.getNewAction(ActionType::CLIP_LENGTH_INCREASE, ActionAddition::NOT_ALLOWED);
+	check(legacy_step != nullptr, "whole-steps: a legacy step opened");
+	if (legacy_step == nullptr) {
+		return;
+	}
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceClipLength));
+	legacy_step->recordClipLengthChange(clip, clip->loopLength());
+	check(!deluge::memory::allocationFailurePending(), "whole-steps: the legacy record failed");
+	check(actionLogger.history_broken(), "whole-steps: a failed legacy record breaks the history");
+	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the broken history has nothing to undo");
 }
 
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
@@ -2620,6 +2696,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	audioClipSetSampleTarget(song);
 	tempoTarget(song);
 	fast_tempo_target(song);
+	budget_target(song);
+	whole_steps_target(song);
 	pasteTarget(song);
 	kitAddTarget(song);
 	kitRemoveTarget(song);

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/performance_view.h"
 #include "model/action/action.h"
+#include <cstddef>
 #include <cstdint>
 
 class ParamCollection;
@@ -47,9 +48,39 @@ public:
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	void deleteAllLogs();
-	/// @brief Drops the whole undo and redo history, the open step included: a record it needed could not be made,
-	///        and a step missing a record would undo into a state that never existed.
+	/// @brief Drops the whole undo and redo history, the open step included.
 	void discard_history();
+
+	/// @brief [interaction] A record the open step needed could not be made. A step missing a record would undo into
+	///        a state that never existed, so the history is dropped at the next safe point (settle()). Not at once: the
+	///        gesture recording may still hold its step.
+	void note_record_failed() noexcept { history_broken_ = true; }
+
+	/// @return Whether a failed record broke the history, which settle() then drops.
+	[[nodiscard]] bool history_broken() const noexcept { return history_broken_; }
+
+	/// @brief [interaction] Drops the history if a failed record broke it. Where no gesture holds a step: the end of a
+	///        job, and the start of an undo or redo.
+	void settle();
+
+	/// The bytes undo and redo may hold together before the oldest steps are dropped: the larger of 4 MiB and eight
+	/// times the largest total the undo gates reach, rounded up to a MiB. Those gates (edit-undo-redo, clear-song-undo,
+	/// clip-lifetime over the song corpus) reach 16176 bytes at most, with 6568 the largest single step, so 4 MiB.
+	static constexpr std::size_t kUndoBudgetBytes = std::size_t{4} * 1024 * 1024;
+
+	/// @return The bytes both lists hold, every step's records included.
+	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
+
+	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
+	///        newest (it may be open); then, if they still do, the whole redo list.
+	void enforce_budget();
+
+#ifdef DELUGE_HOST
+	/// @brief Host-only: sets the budget enforce_budget() keeps to.
+	void set_budget_for_test(std::size_t bytes) noexcept { budget_bytes_ = bytes; }
+	/// @brief Host-only: puts the budget back to kUndoBudgetBytes.
+	void reset_budget_for_test() noexcept { budget_bytes_ = kUndoBudgetBytes; }
+#endif
 	void deleteLog(int32_t time);
 	bool revert(TimeType time, bool updateVisually = true, bool doNavigation = true);
 	void updateAction(Action* newAction);
@@ -68,6 +99,9 @@ private:
 	void revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time);
 	void deleteLastActionIfEmpty();
 	void deleteLastAction();
+
+	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.
+	bool history_broken_{false};                 ///< A failed record broke the history: settle() drops it.
 };
 
 extern ActionLogger actionLogger;

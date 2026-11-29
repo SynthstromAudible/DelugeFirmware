@@ -21,6 +21,11 @@ public:
 	///         could be made for the next revert (the mutation is done, and this record is spent).
 	Error revert(TimeType time, ModelStack* model_stack) override;
 
+	/// @return Its own bytes and the held inverse's.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + (inverse_ ? inverse_->memory_bytes() : 0);
+	}
+
 	/// @return The held inverse's merge key, or nullopt.
 	[[nodiscard]] std::optional<deluge::edits::MergeKey> merge_key() const noexcept;
 

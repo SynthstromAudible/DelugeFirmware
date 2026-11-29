@@ -24,6 +24,7 @@ class ConsequenceArrangerParamsTimeInserted final : public Consequence {
 public:
 	ConsequenceArrangerParamsTimeInserted(int32_t newPos, int32_t newLength);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	int32_t pos;
 	int32_t length;
 };

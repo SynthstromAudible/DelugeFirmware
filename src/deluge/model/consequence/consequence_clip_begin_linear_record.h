@@ -26,6 +26,7 @@ public:
 	ConsequenceClipBeginLinearRecord(Clip* newClip);
 
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	Clip* clip;
 };

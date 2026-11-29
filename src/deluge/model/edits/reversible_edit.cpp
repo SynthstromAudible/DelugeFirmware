@@ -43,15 +43,16 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 		return Error::NONE; // the step's oldest state is the one undo restores
 	}
 	if (!*inverse) {
-		actionLogger.discard_history();
+		actionLogger.note_record_failed();
 		return Error::NONE;
 	}
 	void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceEdit));
 	if (memory == nullptr) {
-		actionLogger.discard_history();
+		actionLogger.note_record_failed();
 		return Error::NONE;
 	}
 	step->addConsequence(new (memory) ConsequenceEdit(std::move(*inverse)));
+	actionLogger.enforce_budget();
 	return Error::NONE;
 }
 

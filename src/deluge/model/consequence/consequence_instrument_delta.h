@@ -28,6 +28,10 @@ public:
 	/// @param edit  The edit.
 	ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @return Its own bytes and its lane's node storage.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + edit_.lane.nodes.capacity() * sizeof(deluge::project::ParamNode);
+	}
 
 private:
 	deluge::project::ParamAddress owner_;

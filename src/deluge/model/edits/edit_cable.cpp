@@ -50,6 +50,9 @@ void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit 
 	if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceInstrumentDelta)); memory != nullptr) {
 		action->addConsequence(new (memory) ConsequenceInstrumentDelta(*owner, std::move(edit)));
 	}
+	else {
+		actionLogger.note_record_failed();
+	}
 }
 
 ModelStackWithAutoParam* cableDepthForEdit(ModelStackWithThreeMainThings* modelStack, PatchSource source,
