@@ -620,9 +620,21 @@ void Clip::beginInstance(Song* song, int32_t arrangementRecordPos) {
 			// clips to AudioEngine::retire(), which only the interaction tier may call. Believed unreachable: it needs
 			// the output's last instance to start at or after the record position, and arrangement recording clears
 			// the instances from that position on before it begins a new one.
+			const int32_t numInstancesBefore = std::ssize(output->clipInstances);
 			song->deletingClipInstanceForClip(output, clipInstance->clip, nullptr, false); // Calls audio routine...
 			clipInstanceI--;
-			goto setupClipInstance;
+			// For an arrangement-only clip that deletes the clip and its instances with it, and may free the array,
+			// so the pointer taken above is not used again: the slot is reused if it is still there, and otherwise a
+			// new instance goes in at its sorted position.
+			if (std::ssize(output->clipInstances) == numInstancesBefore) {
+				clipInstance = &output->clipInstances[clipInstanceI];
+				goto setupClipInstance;
+			}
+			if (auto inserted = output->clipInstances.insertSorted(arrangementRecordPos)) {
+				clipInstance = &output->clipInstances[*inserted];
+				goto setupClipInstance;
+			}
+			return;
 		}
 		else {
 			if (clipInstance->length > maxLength) {
