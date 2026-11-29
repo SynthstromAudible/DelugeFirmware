@@ -259,7 +259,7 @@ public:
 		/// `getRootUI() == &performanceView` (`View::buttonAction`'s SAVE and LOAD arms) -- the fifth term of the
 		/// SAVE/LOAD guard, which lets KEYBOARD+SAVE through only in performance view.
 		bool root_is_performance = false;
-		/// `loadSongUI.isLoadingSong()` (`Buttons::buttonAction`). Suppresses the tempo popup while
+		/// `songLoader.isLoadingSong()` (`Buttons::buttonAction`). Suppresses the tempo popup while
 		/// a song is loading.
 		bool loading_song = false;
 		/// `currentUI == &sessionView || currentUI == &arrangerView` (`Buttons::buttonAction`).

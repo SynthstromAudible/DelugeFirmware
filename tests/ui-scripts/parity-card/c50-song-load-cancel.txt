@@ -1,0 +1,16 @@
+# BACK straight after SELECT on a song cancels the load while it stages; the browser stays, and closes with BACK.
+# card: content/sweep-bare.img
+100   snapshot boot
+5000  button Load down
+5020  button Load up
+6500  snapshot browser
+7000  encoder Select +1
+8500  snapshot next
+9000  button SelectEnc down
+9020  button SelectEnc up
+9040  button Back down
+9060  button Back up
+10500 snapshot cancelled
+11000 button Back down
+11020 button Back up
+12500 snapshot closed

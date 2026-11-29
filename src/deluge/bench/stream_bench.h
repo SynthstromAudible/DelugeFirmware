@@ -54,7 +54,7 @@ namespace deluge::bench {
 /// Adds the benchmark's job to the app loop.
 void registerStreamBench();
 
-/// Notes that one run of the song load's phase @p phase (LoadSongUI::LoadPhase) took @p us µs, and what its sample
+/// Notes that one run of the song load's phase @p phase (SongLoader::LoadPhase) took @p us µs, and what its sample
 /// walk found, if it walked: holders bound, settled empty, and still in flight. A run of 50 ms or more prints
 /// `STREAM-BENCH-LOADSTEP phase=<name> ms=<n> bound=<n> empty=<n> in_flight=<n>`.
 void noteLoadStep(int phase, uint64_t us, int32_t bound, int32_t empty, int32_t in_flight);

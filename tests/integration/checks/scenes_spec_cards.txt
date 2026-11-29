@@ -11,3 +11,8 @@ listing_missing_folder_spec none
 file_catalogue_trio_spec tests/fixtures/scenes_spec/file_catalogue_trio
 sample_preview_spec tests/fixtures/scenes_spec/browser_scene
 dx_cartridge_spec tests/fixtures/scenes_spec/dx_cartridge
+song_browser_differential_spec tests/fixtures/card-song-browsers.card
+file_browse_spec tests/fixtures/card-song-browsers.card
+song_ports_spec tests/fixtures/card-song-browsers.card
+save_scene_spec tests/fixtures/card-song-browsers.card
+song_load_scene_spec tests/fixtures/card-song-browsers.card

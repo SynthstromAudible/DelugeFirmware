@@ -1409,6 +1409,7 @@ doNewRead:
 				// read that deferred and does not redo the ones before it.
 				//
 				// Left active on purpose: graphicsRoutine() drives it.
+				target.suspended = true;
 				pendingPrediction_ = target;
 				return true;
 			}
@@ -1435,9 +1436,10 @@ notFound:
 			}
 			// The caller that undoes the typed character does so on a false return -- but a prediction
 			// that SUSPENDED already returned true to it and will never return again, so the undo
-			// happens here instead. Only that caller sets this; the other three ignore the result and
+			// happens here instead, and only then: one that never suspended returns false below and its
+			// caller undoes once. Only that caller sets this; the other three ignore the result and
 			// must not have their edit position moved.
-			if (target.editPosOnFailure.has_value()) {
+			if (target.suspended && target.editPosOnFailure.has_value()) {
 				enteredTextEditPos = *target.editPosOnFailure;
 			}
 			return false;

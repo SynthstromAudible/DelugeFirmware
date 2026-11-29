@@ -64,6 +64,17 @@ namespace deluge::storage {
 /// per-browser `shouldInterpretNoteNamesForThisBrowser` flag (`gui/ui/browser/browser.h`), which is the only
 /// instance state the listing ever read -- and the only reason these were instance members at all.
 /// Passing it makes them static, and makes the dependency visible at the call.
+/// @brief Sees every file name a catalogue read passes, before the read culls its window: what a name survey needs
+///        (`ui::scenes::browser::NameFamily`), which a window of the folder cannot answer.
+class NameSink {
+public:
+	virtual ~NameSink() = default;
+	/// @brief A read is starting over: forget what it passed before.
+	virtual void restart() = 0;
+	/// @brief One file the read passed (a listed extension; folders are not passed).
+	virtual void observe(std::string_view file_name) = 0;
+};
+
 class FileCatalogue {
 public:
 	/// @brief Fill the catalogue from `currentDir`, replacing whatever was in it.
@@ -75,10 +86,11 @@ public:
 	/// @param newMaxNumFileItems           Entry count at which `getNewFileItem` starts culling.
 	/// @param newCatalogSearchDirection    One of the `CATALOG_SEARCH_*` values.
 	/// @param interpretNoteNames           Sort/search note names as notes rather than letters.
+	/// @param names                        Shown every file the read passes, or null.
 	static Error readFileItemsForFolder(char const* filePrefixHere, bool allowFolders,
 	                                    char const** allowedFileExtensionsHere, char const* filenameToStartAt,
 	                                    int32_t newMaxNumFileItems, int32_t newCatalogSearchDirection,
-	                                    bool interpretNoteNames);
+	                                    bool interpretNoteNames, NameSink* names = nullptr);
 
 	/// @brief Create the folder at @p path on the card, with any folders above it that are missing.
 	/// @param path The folder, from the card's root.

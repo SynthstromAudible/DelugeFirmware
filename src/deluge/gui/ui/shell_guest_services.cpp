@@ -26,7 +26,7 @@
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_instrument_preset_ui.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -137,7 +137,7 @@ void setViewStates(GuestServices& services) {
 	controlView.current_ui_is_clip_minder = currentUIIsClipMinderScreen();
 	controlView.root_is_performance = getRootUI() == &performanceView;
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
-	controlView.loading_song = loadSongUI.isLoadingSong();
+	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =
 	    getCurrentUI() == static_cast<UI*>(&sessionView) || getCurrentUI() == static_cast<UI*>(&arrangerView);
 	// `ui_mode` is left at `UiMode::None` for the same reason and with a stronger one behind it:

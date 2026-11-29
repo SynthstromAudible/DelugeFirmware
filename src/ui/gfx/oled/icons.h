@@ -69,6 +69,8 @@ extern const Icon arrowRight;
 extern const Icon browserFolder;
 /// @note Legacy icon `OLED::waveIcon`, `SampleBrowser`'s `fileIcon`.
 extern const Icon browserWave;
+/// @note Legacy icon `OLED::songIcon`, the song browsers' `fileIcon`, as the browser blits it: its first 8 columns.
+extern const Icon browserSong;
 /// @note Legacy icon `OLED::midiIcon`, `LoadMidiDeviceDefinitionUI`'s `fileIcon`.
 extern const Icon browserMidi;
 /// @note Legacy icon `OLED::midiIconPt2`, its `fileIconPt2` -- one column, see icons.cpp.

@@ -676,14 +676,17 @@ struct FakeSessionMacros final : SessionMacros {
 	void activate(uint8_t y, MacroPress press) override { activations.emplace_back(y, press); }
 };
 
-/// @brief CardActions that records every release asked of it, and refuses the paths a spec lists as in use.
+/// @brief CardActions that records every release and deletion asked of it, and refuses the paths a spec lists as in
+/// use.
 struct RecordingCardActions final : CardActions {
 	std::vector<std::string> released;         ///< every path asked, in order
 	std::set<std::string, std::less<>> in_use; ///< the paths it refuses, as a song using them
+	std::vector<std::string> removed;          ///< every deletion asked, in order
 	[[nodiscard]] bool release_sample_file(std::string_view path) override {
 		released.emplace_back(path);
 		return !in_use.contains(path);
 	}
+	void remove_file(std::string_view path) override { removed.emplace_back(path); }
 };
 
 /// @brief A favourites bank in memory, recording what the browser asks of it.

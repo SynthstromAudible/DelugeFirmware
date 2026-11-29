@@ -1,4 +1,4 @@
-"""The song-load channel gate: a song saved and loaded back through the real LoadSongUI, its bytes through the channels.
+"""The song-load channel gate: a song saved and loaded back through the real song loader, its bytes through the channels.
 
 A load that brings back the right song says nothing about how its bytes arrived. This gate pins the whole-file staging
 read the song load depends on: it must be served by the channels, after boot, and a gate that only checks what came

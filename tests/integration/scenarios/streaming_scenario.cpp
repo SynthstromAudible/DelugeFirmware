@@ -18,8 +18,7 @@
 #include "scenarios/streaming_scenario.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
@@ -27,6 +26,7 @@
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
+#include "storage/storage_manager.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -58,20 +58,15 @@ bool deluge_scenario_begin_song_load(const char* full_path) {
 	}
 	g_song_load_path = full_path;
 	currentSong->setSongFullPath(full_path);
-	return openUI(&loadSongUI);
+	return true;
 }
 
 bool deluge_scenario_song_listing_in_progress() {
-	// The listing runs on the browser's tick surface, and nothing else in this headless harness ticks the browser:
-	// the app's graphics pump is held off by the pad output queue. So each poll is also the tick.
-	if (LoadSongUI::isListingInProgress()) {
-		loadSongUI.graphicsRoutine();
-	}
-	return LoadSongUI::isListingInProgress();
+	// The loader takes a path, so there is no listing to wait for.
+	return false;
 }
 
 void deluge_scenario_start_song_load(const char* full_path) {
-	// Called directly: nothing on the opened() chain blocks -- favourites are read through their channel.
 	g_song_load_begin_result = deluge_scenario_begin_song_load(full_path);
 	g_song_load_begin_finished = true;
 }
@@ -85,21 +80,17 @@ bool deluge_scenario_song_load_begin_ok() {
 }
 
 bool deluge_scenario_commit_song_load() {
-	// A song that is not on the card leaves the browser on its nearest neighbour, and loading that would stand
-	// another song in for the one asked for.
-	const FileItem* item = Browser::getCurrentFileItem();
-	if (item == nullptr || item->isFolder
-	    || strcasecmp((Browser::currentDir + "/" + item->getFilenameWithExtension()).c_str(), g_song_load_path.c_str())
-	           != 0) {
+	// A song that is not on the card is refused here, so the caller reports it rather than playing the old song.
+	if (!StorageManager::fileExists(g_song_load_path.c_str()).value_or(false)) {
 		return false;
 	}
 	// beginLoad() starts the load and returns straight away; the caller polls deluge_scenario_song_load_in_progress().
-	loadSongUI.beginLoad();
+	songLoader.beginLoad(g_song_load_path);
 	return true;
 }
 
 bool deluge_scenario_song_load_in_progress() {
-	return loadSongUI.isLoadingSong();
+	return songLoader.isLoadingSong();
 }
 
 void deluge_scenario_start_playback() {
@@ -120,13 +111,12 @@ uint32_t deluge_scenario_debug_ui_mode() {
 }
 
 uint32_t deluge_scenario_debug_load_state() {
-	// bit 0: isLoadingSong() itself (the OR of the two conditions below).
-	// bit 1: getCurrentUI() == &loadSongUI (the UI object hasn't transitioned away yet).
+	// bit 0: isLoadingSong(); bit 1: the loader is still staging, before anything is torn down.
 	uint32_t bits = 0;
-	if (loadSongUI.isLoadingSong()) {
+	if (songLoader.isLoadingSong()) {
 		bits |= 1u;
 	}
-	if (getCurrentUI() == &loadSongUI) {
+	if (songLoader.state() == SongLoader::State::Staging) {
 		bits |= 2u;
 	}
 	return bits;

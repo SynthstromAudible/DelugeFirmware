@@ -87,6 +87,12 @@ enum class DescriptorId : uint16_t {
 	/// opened by the song menu's SONG MACROS over the song view, whose macro configuration it holds: "SONG MACROS",
 	/// {EXIT}.
 	SongMacros,
+	/// `context_menu::overwriteFile` (`gui/context_menu/overwrite_file.cpp`), opened by the save browser when the
+	/// name is taken: "OVERWRITE?", {OK}. OK, or the keyboard's Enter, saves again over it.
+	OverwriteFile,
+	/// `context_menu::saveSongOrInstrument` (`gui/context_menu/save_song_or_instrument.cpp`), the save browser's long
+	/// press: "OPTIONS", {COLLECT MEDIA, CREATE FOLDER, DELETE}, each shown only while available.
+	SaveOptions,
 	Count,
 };
 

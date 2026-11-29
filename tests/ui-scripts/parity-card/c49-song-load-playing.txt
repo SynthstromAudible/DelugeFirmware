@@ -1,0 +1,23 @@
+# Loading a song while one plays: LOAD held through the load shows "Loading complete", its release arms the swap, the
+# select encoder sets the loops remaining, and the new song takes over at the launch.
+# card: content/sweep-bare.img
+100   snapshot boot
+3000  button Play down
+3020  button Play up
+4000  snapshot playing
+5000  button Load down
+5020  button Load up
+6500  snapshot browser
+7000  encoder Select +1
+8500  snapshot next
+9000  button Load down
+10000 snapshot staging
+13000 snapshot loaded-held
+13500 button Load up
+14500 snapshot armed
+15000 encoder Select +2
+16000 snapshot loops
+24000 snapshot swapped
+24500 button Play down
+24520 button Play up
+25500 snapshot stopped

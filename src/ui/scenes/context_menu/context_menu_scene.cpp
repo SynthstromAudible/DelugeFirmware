@@ -29,6 +29,8 @@
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/views/oled/context_menu.h"
@@ -71,6 +73,9 @@ namespace {
 /// `ResetSettings::getOptions()`: a single `STRING_FOR_OK`. **Not a NO/YES pair** -- legacy's
 /// "are you sure" confirmation is one option you either press select on or back out of.
 constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
+/// The save options, in `save::SaveOption`'s order.
+constexpr std::array kSaveOptions{String::STRING_FOR_COLLECT_MEDIA, String::STRING_FOR_CREATE_FOLDER,
+                                  String::STRING_FOR_DELETE};
 
 /// The session modes' one option, EXIT (`MidiLearnMode::getOptions`, `ConfigureSongMacros::getOptions`).
 constexpr std::array kExitOptions{String::STRING_FOR_CONFIGURE_SONG_MACROS_EXIT};
@@ -380,8 +385,55 @@ bool sample_load_busy(const menu::MenuContext& ctx) {
 /// `DeleteFile::acceptCurrentOption`: the browser's file is deleted by the host, which removes it from the browser's
 /// list once the card has. The menu closes at once.
 AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
-	browser::browser_scene().request_operation(browser::BrowserChoice::Op::DeleteFile);
+	// The browser beneath asked: the save or song browser when one is up, the file browser otherwise.
+	if (save::save_scene().is_open()) {
+		save::save_scene().delete_selected();
+	}
+	else if (song_load::song_load_scene().is_open()) {
+		song_load::song_load_scene().delete_selected();
+	}
+	else {
+		browser::browser_scene().request_operation(browser::BrowserChoice::Op::DeleteFile);
+	}
 	return AfterAccept::Close;
+}
+
+/// `OverwriteFile::acceptCurrentOption`: the save browser saves again over the taken name. The menu stays up; the
+/// save's end takes it down, with the browser on success. A refused save closes it now.
+AfterAccept accept_overwrite(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
+	return save::save_scene().overwrite_confirmed() ? AfterAccept::StayOpen : AfterAccept::Close;
+}
+
+/// `OverwriteFile::padAction`: the keyboard's Enter (the home row's two right columns) confirms as OK does; any
+/// other pad closes the menu, as the base class's does.
+Result overwrite_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event, const UiContext& /*ctx*/) {
+	Result r;
+	r.handled = true;
+	if (event.velocity == 0) {
+		return r;
+	}
+	if (event.y == deluge::ui::widgets::grid::kTextKeyboardHomeRow && event.x >= 14 && event.x < 16) {
+		(void)save::save_scene().overwrite_confirmed(); // a refused save still takes the press, the menu left up
+		return r;
+	}
+	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	return r;
+}
+
+/// `SaveSongOrInstrument::acceptCurrentOption`, by the arm the option names.
+AfterAccept accept_save_option(const menu::MenuContext& /*ctx*/, uint8_t option) {
+	return save::save_scene().option_chosen(static_cast<save::SaveOption>(option)) ? AfterAccept::Close
+	                                                                               : AfterAccept::StayOpen;
+}
+
+/// `SaveSongOrInstrument::isCurrentOptionAvailable`.
+std::size_t save_options_now(const menu::MenuContext& /*ctx*/, std::span<uint8_t> out) {
+	return save::save_scene().options_now(out);
+}
+
+/// `SaveSongOrInstrument::padAction`: the save browser beneath takes the pad.
+Result save_options_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event, const UiContext& ctx) {
+	return save::save_scene().handle(event, ctx);
 }
 
 /// `ClearSong::acceptCurrentOption`: the song is replaced, and the menu is not closed by the accept: the replacement
@@ -539,6 +591,17 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .on_back = exit_macros,
      .session_beneath = true,
      .greyout = {.cols = 0x01, .rows = 0}},
+    {.title = String::STRING_FOR_OVERWRITE_QMARK,
+     .options = kConfirmOptions,
+     .accept = accept_overwrite,
+     .pad = overwrite_pad,
+     .leds = kForSavingLeds},
+    {.title = String::STRING_FOR_OPTIONS,
+     .options = kSaveOptions,
+     .accept = accept_save_option,
+     .options_now = save_options_now,
+     .pad = save_options_pad,
+     .leds = kForSavingLeds},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});

@@ -11,9 +11,9 @@ Drives the real startup fail-safe. What the checks cover
     SF-GIVEUP   with the channel holding the machine's first request far past the stall bound, the machine gives up:
                 exactly one refused operation, no canary written, no interaction-tier I/O, finished within its bound.
 
-The fail-safe's happy path ends in openUI(&loadSongUI), and this harness has no UI stack, so the scenario drives the
-song-missing path instead: the canary creation, the existence checks and the cleanup unlink, then a return before the
-UI. Which tier those run on does not depend on which branch reached them.
+The fail-safe's happy path ends in a song load (songLoader.beginLoad), and this harness has no UI stack, so the
+scenario drives the song-missing path instead: the canary creation, the existence checks and the cleanup unlink, then a
+return before the UI. Which tier those run on does not depend on which branch reached them.
 
 The registry entry requires each marker and the result line; this module adds SF-CHANNEL's non-zero count.
 

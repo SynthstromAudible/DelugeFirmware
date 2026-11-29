@@ -20,6 +20,9 @@
 
 #include "ui/scenes/registry.h"
 
+#include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/song_load/song_load_scene.h"
+
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -86,6 +89,10 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		// (`Scene::is_root()`), which is what makes `services::GlobalControls`'
 		// `View::buttonAction` group reachable at all (`GlobalControls::handle`).
 		table[static_cast<size_t>(audio_clip::kAudioClipSceneKind)] = &audio_clip::audio_clip_scene();
+		// `FirstApp + 10`: the save browser.
+		table[static_cast<size_t>(save::kSaveSceneKind)] = &save::save_scene();
+		// `FirstApp + 11`: the song browser.
+		table[static_cast<size_t>(song_load::kSongLoadSceneKind)] = &song_load::song_load_scene();
 		// `SceneKind::Screensaver` -- one of the SHELL's own kinds, not `FirstApp + N`, because
 		// `shell::Screensaver` pushes it by name (`Screensaver::tick`). The shell overwrites
 		// the `Popup`/`Console`/`Working`/`Loading`/`Notification` slots with its own instances but deliberately

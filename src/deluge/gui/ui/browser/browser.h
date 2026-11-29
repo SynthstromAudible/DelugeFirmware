@@ -422,6 +422,9 @@ protected:
 		/// on false; the two backspace paths and the horizontal-encoder path ignore it, and a
 		/// resumption that undid unconditionally would corrupt all three.
 		std::optional<int32_t> editPosOnFailure;
+		/// Whether the prediction has deferred a read. Until it does, its caller hears `false` on failure and undoes
+		/// the character itself; once it has, the caller heard `true`, and the failure arm owns the undo.
+		bool suspended{};
 	};
 
 	struct PredictionState {

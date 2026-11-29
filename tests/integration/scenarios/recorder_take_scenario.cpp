@@ -34,9 +34,8 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -118,7 +117,7 @@ enum class Stage : uint8_t {
 	NulledWait,     ///< ...the take is dropped all the same.
 	ReplacedRun,    ///< output_replaced_mid_take: the clip's synth is replaced under a running take.
 	ReplacedEnding, ///< ...BACK ends the take, which must attach to nothing.
-	NextListing,    ///< next_song_mid_take: the load browser lists SONGS, as a song loaded from it leaves it.
+	NextListing,    ///< next_song_mid_take: NEXT_SONG set up, the folder holding the song it moves on to.
 	NextRun,        ///< ...with the song playing, MIDI NEXT_SONG arrives while a take runs.
 	NextEnding,     ///< ...BACK ends the take, which must attach to its sound in the song it was recorded in.
 	NextLoad,       ///< ...then the next song loads.
@@ -630,38 +629,18 @@ void stepReplacedEnding() {
 	if (g_recordingPath.empty() || leases > 0) {
 		g_report.fail("REPLACED a take whose sound was replaced under it was attached to something");
 	}
-	// next_song_mid_take needs a song to move on to, and the load browser's listing that NEXT_SONG walks: a song
-	// loaded from the browser leaves it behind, so the leg opens the browser on that song and leaves it the same way.
+	// next_song_mid_take needs a song to move on to in the current song's folder, which NEXT_SONG walks.
 	if (auto file = deluge::io::File::open(kNextSongPath, DELUGE_FILE_WRITE_CREATE); file.has_value()) {
 		const std::string_view text{kNextSongText};
 		(void)file->write(std::as_bytes(std::span{text.data(), text.size()}));
 	}
 	currentSong->setSongFullPath(kNextSongPath);
-	(void)openUI(&loadSongUI);
-	startSettleWait("NEXT the load browser's listing");
 	g_stage = Stage::NextListing;
 }
 
 void stepNextListing() {
-	const bool listing = Browser::isListingInProgress();
-	if (listing) {
-		loadSongUI.graphicsRoutine();
-	}
-	if (!settled(!listing)) {
-		return;
-	}
-	for (int32_t t = 0; currentUIMode == UI_MODE_VERTICAL_SCROLL && t < kDisplayHeight * 4; t++) {
-		(void)loadSongUI.timerCallback();
-	}
-	FileItem* const item = Browser::getCurrentFileItem();
-	const bool listed = item != nullptr && !item->isFolder;
 	nullifyUIs();
 	currentUIMode = UI_MODE_NONE;
-	if (!listed) {
-		g_report.fail("NEXT the load browser did not list a song for NEXT_SONG to move on to, so nothing was tested");
-		g_stage = Stage::Report;
-		return;
-	}
 	auto& command = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)];
 	command.cable = nullptr;
 	command.channelOrZone = 0;
@@ -692,7 +671,7 @@ void stepNextListing() {
 /// The take must run on past its NEXT_SONG: a song load closes every UI, the recorder's included.
 void stepNextRun() {
 	notePath();
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!guestTop(kRecorderSceneKind) || !inputTake()) {
 		printf("RT-NEXT-RUN read=%d loadSeen=%d recorderOnTop=%d steps=%d\n", g_nextRead ? 1 : 0, g_loadSeen ? 1 : 0,
 		       guestTop(kRecorderSceneKind) ? 1 : 0, g_nextRead ? g_steps : g_wait.ticks());
@@ -731,7 +710,7 @@ void stepNextRun() {
 
 /// The take ends as BACK asks, in the song it was recorded in, and attaches there.
 void stepNextEnding() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!waitOver()) {
 		return;
 	}
@@ -750,13 +729,13 @@ void stepNextEnding() {
 
 /// Once the take is over, the NEXT_SONG it held back loads the next song.
 void stepNextLoad() {
-	g_loadSeen = g_loadSeen || loadSongUI.loadInFlight();
+	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	const bool songChanged = currentSong != g_songBefore;
-	if (!settled(songChanged && !loadSongUI.loadInFlight())) {
+	if (!settled(songChanged && !songLoader.loadInFlight())) {
 		return;
 	}
 	printf("RT-NEXT songChanged=%d loadSeen=%d loadInFlight=%d steps=%d\n", songChanged ? 1 : 0, g_loadSeen ? 1 : 0,
-	       loadSongUI.loadInFlight() ? 1 : 0, g_wait.ticks());
+	       songLoader.loadInFlight() ? 1 : 0, g_wait.ticks());
 	g_stage = Stage::Report;
 }
 

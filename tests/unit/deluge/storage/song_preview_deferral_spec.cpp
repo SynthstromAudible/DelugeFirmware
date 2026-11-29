@@ -25,8 +25,8 @@
 #include "support/spec_main.h"
 
 namespace {
-/// The shape of `LoadSongUI::PreviewTarget`, kept local because that type is private to a UI class
-/// this binary does not link. Only the two fields the deferral machinery moves around matter here.
+/// A preview target: the song's path, and whether the decode lands in the scroll store. Only the two fields the
+/// deferral machinery moves around matter here.
 struct Target {
 	std::string path;
 	bool toStore;
@@ -130,65 +130,58 @@ describe song_preview_deferral_group("song preview deferral", ${
 		expect(load.pending()).to_be_false();
 	});
 
-	// ── The parked scroll direction ─────────────────────────────────────────────
+	// ── The preview port's request ──────────────────────────────────────────────
 
-	/// Every abandonment of a song preview drops the parked scroll direction with it, because
-	/// `cancelPreview()` is the only door and it does both.
+	/// Every new request drops what the one before it owed, because `request()` is the only door and it does both.
 	///
-	/// The invariant, stated: `currentFileChanged()` parks a direction on EVERY cursor move onto a song,
-	/// and `finishPreviewRender()` is the only thing that consumes one. A cancel is the one way a parked
-	/// direction can outlive the render that was going to consume it -- so a cancel that forgot to drop
-	/// it leaves a horizontal scroll owed to a preview that will never arrive, which then fires on top
-	/// of the NEXT visit's scroll-in and abandons it half-drawn. There is one `LoadSongUI`, so "next
-	/// visit" is a real thing.
+	/// The invariant, stated: the song preview port (`HostSongPreview`, `gui/ui/shell_host/song_browser_ports.cpp`)
+	/// holds one read and one answer, and `take()` hands the answer to whichever song the browser shows now. A request
+	/// that left the previous answer, or the previous read's stall clock, behind would hand the browser the song the
+	/// cursor has LEFT -- artwork that flashes the wrong song on a fast scroll -- or give up on the new read on the old
+	/// one's clock. An empty path is the stop, and it must leave nothing being read.
 	///
-	/// **This is a source-text pin, and that is a deliberate trade rather than laziness.** The
-	/// behavioural version needs the whole `LoadSongUI` translation unit compiled against a mocked
-	/// browser, display, PadLEDs and storage channels -- an order of magnitude more mock surface than
-	/// `mock_slicer_env.cpp`, for a property that is structural rather than dynamic. What is pinned is
+	/// **This is a source-text pin, and that is a deliberate trade rather than laziness.** The behavioural version needs
+	/// the host port's translation unit, which names the display, the prefix channel and the scenes' bind layer, built
+	/// into a binary that links none of them, for a property that is structural rather than dynamic. The behaviour is
+	/// the song-preview-ab gate's (a newer request superseding an older one is its card-swap leg). What is pinned is
 	/// exactly the structure the invariant rests on:
 	///
-	///   1. `previewLoad_.cancel()` appears ONCE in the whole UI, inside `cancelPreview()`. A seventh
-	///      cancel site that reached for the primitive directly, rather than for `cancelPreview()`,
-	///      would leave the direction parked -- and that is the only shape the bug can take.
-	///   2. `cancelPreview()`'s body drops the direction.
-	///   3. Six call sites exist. A count, and therefore a tripwire: adding a seventh is fine (it goes
-	///      through `cancelPreview()` like the rest), but it fails here first, which is what makes
-	///      whoever adds it read this. Bump it deliberately; never lower it to make a run go green.
-	///
-	/// What it does NOT pin: an early return somewhere that skips `finishPreviewRender()` without
-	/// cancelling. Nothing structural forbids that, and the real fix would be folding the direction into
-	/// `previewLoad_`'s target -- per-attempt state living inside the attempt. Not done here.
-	it("every preview cancel drops the parked scroll direction", _ {
-		const std::string header = readSource(self, DELUGE_REPO_ROOT "/src/deluge/gui/ui/load/load_song_ui.h");
-		const std::string source = readSource(self, DELUGE_REPO_ROOT "/src/deluge/gui/ui/load/load_song_ui.cpp");
+	///   1. `request()` drops the held answer and restarts the stall clock, each once.
+	///   2. Its empty-path arm stops the read before it returns.
+	///   3. The answer is written in two places only, the failure and the finish, so nothing else can leave one for
+	///      `take()` to hand out. A count, and therefore a tripwire: bump it deliberately; never lower it to make a run go
+	///      green.
+	it("every preview request drops what the one before it owed", _ {
+		const std::string source =
+		    readSource(self, DELUGE_REPO_ROOT "/src/deluge/gui/ui/shell_host/song_browser_ports.cpp");
 
-		// 1. One `cancel()` on the primitive, in the header, and none anywhere else.
-		expect(countOf(header, "previewLoad_.cancel()")).to_equal(1);
-		expect(countOf(source, "previewLoad_.cancel()")).to_equal(0);
-
-		// 2. And it is inside cancelPreview(), whose body also drops the direction. Sliced from the
-		//    function's opening brace to the first closing brace indented one tab (where an in-class member's body
-		//    closes) -- enough for a one-purpose inline body, and it fails loudly rather than silently if the shape changes.
-		const size_t body = header.find("void cancelPreview() {");
+		// 1. The request's body: from its signature to the first closing brace indented one tab (where an in-class
+		//    member's body closes). It fails loudly rather than silently if the shape changes.
+		const size_t body = source.find("void request(std::string_view path) override {");
 		expect(body).not_().to_equal(std::string::npos);
 		if (body == std::string::npos) {
 			return;
 		}
-		const size_t bodyEnd = header.find("\n\t}", body);
+		const size_t bodyEnd = source.find("\n\t}", body);
 		expect(bodyEnd).not_().to_equal(std::string::npos);
 		if (bodyEnd == std::string::npos) {
 			return;
 		}
-		const std::string cancelBody = header.substr(body, bodyEnd - body);
-		expect(countOf(cancelBody, "previewLoad_.cancel()")).to_equal(1);
-		expect(countOf(cancelBody, "pendingScrollDirection_ = 0")).to_equal(1);
+		const std::string requestBody = source.substr(body, bodyEnd - body);
+		expect(countOf(requestBody, "result_.reset()")).to_equal(1);
+		expect(countOf(requestBody, "wait_.reset()")).to_equal(1);
 
-		// 3. The six sites, as a tripwire. See this test's doc.
-		expect(countOf(source, "cancelPreview()")).to_equal(6);
+		// 2. The stop: an empty path clears the read in flight and returns.
+		const size_t stop = requestBody.find("if (path_.empty()) {");
+		expect(stop).not_().to_equal(std::string::npos);
+		if (stop == std::string::npos) {
+			return;
+		}
+		const std::string stopArm = requestBody.substr(stop, requestBody.find("return;", stop) - stop);
+		expect(countOf(stopArm, "pending_ = false")).to_equal(1);
 
-		// And the only OTHER place the direction is written to zero is the render that consumes it.
-		expect(countOf(source, "pendingScrollDirection_ = 0")).to_equal(1);
+		// 3. Where an answer is written, as a tripwire. See this test's doc.
+		expect(countOf(source, "result_ = ")).to_equal(2);
 	});
 });
 

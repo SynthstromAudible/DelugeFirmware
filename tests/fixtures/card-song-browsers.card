@@ -1,0 +1,13 @@
+# The fixture card with three songs and a folder holding one more, for the song load and save browsers' specs, and a
+# folder of slot names with letter variations (SLOTS) for the select encoder's SHIFT step.
+base tests/fixtures/card
+copy SONGS/SONG001.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SONGS/SONG002.XML from=tests/fixtures/songs/two_kits_two_audio_one_id.XML
+copy SONGS/MY_SONG.XML from=tests/fixtures/songs/two_synths_one_id.XML
+dir SONGS/LIVE
+copy SONGS/LIVE/SET1.XML from=tests/fixtures/songs/two_synths_one_id.XML
+dir SLOTS
+copy SLOTS/SONG003.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SLOTS/SONG003A.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SLOTS/SONG003B.XML from=tests/fixtures/songs/two_synths_one_id.XML
+copy SLOTS/SONG004.XML from=tests/fixtures/songs/two_synths_one_id.XML

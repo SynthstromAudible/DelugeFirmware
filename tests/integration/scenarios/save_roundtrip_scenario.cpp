@@ -16,8 +16,9 @@
  */
 
 /// @file
-/// @brief Host-only C ABI for the save round-trip gate: save a song through the REAL `SaveSongUI`
-///        gesture, load it back, save it again, and require the two written files to be identical.
+/// @brief Host-only C ABI for the save round-trip gate: save a song through the REAL song saver,
+///        as the song save browser's ENTER starts it, load it back, save it again, and require the two written files to
+///        be identical.
 ///
 /// ## Why a round trip rather than a golden
 ///
@@ -35,9 +36,10 @@
 ///
 /// ## The seam is asserted by OUTCOME
 ///
-/// Whether the overwrite context menu opened is read from the UI itself, not from a dispatch count.
-/// A count proves only that an op was queued -- this gate exists to prove the save actually
-/// happened and the prompt actually appeared.
+/// Whether the overwrite prompt is due is read from the saver's own answer (its Exists event, on
+/// which the song save browser asks to overwrite), not from a dispatch count. A count proves only
+/// that an op was queued -- this gate exists to prove the save actually happened and the prompt
+/// was actually called for.
 ///
 /// @note Runs as a STEP MACHINE, because saving is staged across ticks: the gesture only STARTS
 ///       the save, whose card steps go through the channels and complete on later ticks, so every
@@ -49,15 +51,15 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/context_menu/overwrite_file.h"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_song_ui.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "model/song/song.h"
+#include "storage/document_format.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include <cstdio>
 #include <cstdlib>
@@ -76,42 +78,55 @@
 
 DELUGE_SCENARIO_DECLARE(save_roundtrip);
 
-/// Reaches `SaveUI::enterKeyPress()`, which is protected: the gate must drive the REAL gesture, not
-/// the save machinery underneath it, or it would miss whatever the gesture itself does. Mirrors
-/// `BrowserListingAbProbe`'s friendship in `gui/ui/browser/browser.h`.
+/// Drives the song save as the song save browser does: ENTER hands the saver a request for the typed name, an
+/// Exists answer is what puts the browser's overwrite prompt up, and the prompt's OK saves again allowed to
+/// overwrite. The saver's events are heard here, as the browser hears them.
 class SaveRoundtripProbe {
 public:
-	/// Put the save browser on a folder, exactly as reaching the save screen does.
-	///
-	/// The gesture below reads getCurrentFileItem(), so the listing is not optional -- setting
-	/// currentDir alone leaves fileItems empty and the gesture runs off the end.
+	/// Put the save on a folder, with nothing typed yet.
 	static bool openOn(const char* dir) {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		// openUI() rather than beginListing() alone: a finished save ENDS in close(), which pops the UI
-		// stack, so the save UI has to actually be on it or the success path underflows. That is why
-		// Fixture sets a root UI first.
-		if (!openUI(&saveSongUI)) {
-			return false;
-		}
-		for (int32_t t = 0; Browser::isListingInProgress() && t < 200; t++) {
-			saveSongUI.graphicsRoutine();
-		}
-		return !Browser::isListingInProgress();
+		dir_ = dir;
+		name_.clear();
+		return true;
 	}
-	/// Tick the browser just opened while its listing runs, and say whether it still is. Nothing else in the
-	/// headless harness ticks a browser, and the listing runs on the browser's tick surface.
-	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
-		}
-		return Browser::isListingInProgress();
-	}
+	/// The save needs no listing: always false.
+	static bool listingInProgress() { return false; }
 	/// The name the user has typed, which is what the save is aimed at.
-	static void typeName(const char* name) { Browser::enteredText = name; }
-	/// The shipped entry an ENTER press reaches.
-	static void pressEnter() { saveSongUI.enterKeyPress(); }
-	static bool overwritePromptOpen() { return getCurrentUI() == &deluge::gui::context_menu::overwriteFile; }
+	static void typeName(const char* name) { name_ = name; }
+	/// What an ENTER press starts.
+	static void pressEnter() { save(false); }
+	/// Whether the last save answered that its name is taken, and no save has landed since.
+	static bool overwritePromptOpen() { return promptOpen_; }
+	/// The overwrite prompt's OK: the same save, allowed to overwrite.
+	static void confirmOverwrite() { save(true); }
+	static const std::string& dir() { return dir_; }
+	static const std::string& name() { return name_; }
+
+private:
+	static void save(bool mayOverwrite) {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = mayOverwrite,
+		        .collectingSamples = false,
+		        .filePath =
+		            dir_ + "/" + name_ + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name_,
+		        .dirPath = dir_,
+		    },
+		    &heard);
+	}
+	static void heard(SongSaveEvent event, const deluge::storage::SaveRequest& /*request*/) {
+		if (event == SongSaveEvent::Exists) {
+			promptOpen_ = true;
+		}
+		else if (event == SongSaveEvent::Saved) {
+			promptOpen_ = false;
+		}
+	}
+	static inline std::string dir_;
+	static inline std::string name_;
+	static inline bool promptOpen_{};
 };
 
 namespace {
@@ -134,7 +149,6 @@ enum class Stage : uint8_t {
 	SaveFirstWait,
 	SaveFirstCheck,
 	LoadBack,
-	LoadBackListing,
 	LoadBackWait,
 	Reopen,
 	SaveSecond,
@@ -165,14 +179,14 @@ Wait g_wait{g_report, "the free save finishing", kMaxSaveWaitTicks};
 
 /// Whether the save machinery has gone quiet.
 ///
-/// A song save has not finished when `enterKeyPress()` returns. It serialises, writes and finishes
+/// A song save has not finished when `beginSave()` returns. It serialises, writes and finishes
 /// across ticks, and collects samples on a second machine beside that. Reading back on the very next
 /// tick would pass only if the save happened to finish inside the keypress.
 bool saveMachineryIdle() {
 	// Three machines: the sample collection, the staged document write the song save
 	// runs on a machine of its own, and the staged-save machine the base class runs. Miss any one of
 	// them and this reads the card while the save is still going.
-	return !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 }
 
 uint32_t crc32(const void* data, size_t len) {
@@ -318,8 +332,7 @@ void runTick() {
 		// Start from a known-absent target so the first save is genuinely the "free name" case.
 		(void)deluge::io::mkdir(kSaveDir);
 		(void)deluge::io::unlink(kSavePath);
-		// the save pushes the overwrite context menu with openUI(), which needs a root UI
-		// beneath it -- this harness boots without one (see openOn()'s note).
+		// The save's popups and the load back draw over a root UI, and this harness boots without one.
 		changeRootUI(&arrangerView);
 		(void)SaveRoundtripProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
@@ -371,43 +384,19 @@ void runTick() {
 	}
 	case Stage::LoadBack: {
 		currentSong->setSongFullPath(kSavePath);
-		(void)openUI(&loadSongUI);
-		g_wait = Wait{g_report, "the load browser's listing", kMaxSaveWaitTicks};
-		g_stage = Stage::LoadBackListing;
-		break;
-	}
-	case Stage::LoadBackListing: {
-		// The browser's own listing lands first, as a LOAD press waits for it. Loading over a listing still
-		// suspended would leave its machine active, and the Reopen stage's save browser would resume it as its
-		// own.
-		const WaitState listed = g_wait.poll(!Browser::isListingInProgress());
-		if (listed == WaitState::Pending) {
-			loadSongUI.graphicsRoutine();
-			break;
-		}
-		if (listed == WaitState::Expired) {
-			g_stage = Stage::Report;
-			break;
-		}
-		loadSongUI.beginLoad();
+		songLoader.beginLoad(kSavePath);
 		g_stage = Stage::LoadBackWait;
 		break;
 	}
 	case Stage::LoadBackWait: {
-		if (!loadSongUI.isLoadingSong()) {
+		if (!songLoader.isLoadingSong()) {
 			g_stage = Stage::Reopen;
 		}
 		break;
 	}
 	case Stage::Reopen: {
-		// Re-open the save browser: a successful save ENDS in close(), which pops it off the UI
-		// stack, so a second save has to reach the save screen again exactly as the user would.
-		// Driving the popped browser instead makes close() search a stack it is no longer on and
-		// index off the end of it.
+		// The save browser again, as the user reaches it for a second save; the name is typed on the next tick.
 		(void)SaveRoundtripProbe::openOn(kSaveDir);
-		// Typing happens on the NEXT tick, not this one. The listing this open starts is async, and
-		// when it settles it picks a brand-new unused name -- which would silently overwrite a name typed
-		// here and aim the second save at a free slot instead of the existing file.
 		g_stage = Stage::SaveSecond;
 		break;
 	}
@@ -439,8 +428,8 @@ void runTick() {
 	case Stage::SaveSecondCheck: {
 		if (!SaveRoundtripProbe::overwritePromptOpen()) {
 			std::vector<uint8_t> probe;
-			printf("SR-DIAG dir=%s entered=%s targetExists=%d\n", Browser::currentDir.c_str(),
-			       Browser::enteredText.c_str(), readWholeFile(kSavePath, probe) ? 1 : 0);
+			printf("SR-DIAG dir=%s entered=%s targetExists=%d\n", SaveRoundtripProbe::dir().c_str(),
+			       SaveRoundtripProbe::name().c_str(), readWholeFile(kSavePath, probe) ? 1 : 0);
 			g_report.fail("SEAM occupied prompted=0 -- an existing file did not prompt");
 			g_stage = Stage::Report; // nothing to confirm; skip the confirmation case
 			break;
@@ -450,7 +439,7 @@ void runTick() {
 		break;
 	}
 	case Stage::Confirm: {
-		(void)deluge::gui::context_menu::overwriteFile.acceptCurrentOption();
+		SaveRoundtripProbe::confirmOverwrite();
 		g_wait = Wait{g_report, "the confirmed overwrite finishing", kMaxSaveWaitTicks};
 		g_stage = Stage::ConfirmWait;
 		break;

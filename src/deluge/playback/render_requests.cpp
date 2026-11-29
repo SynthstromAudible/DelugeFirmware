@@ -20,7 +20,7 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -126,7 +126,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	// Not cleared outright: a note-on a preempted MIDI handler sent to the incoming song keeps its clip, so its
 	// note-off still reaches it.
 	midiFollow.forgetClipsNotOfCurrentSong();
-	loadSongUI.deletedPartsOfOldSong = false;
+	songLoader.deletedPartsOfOldSong = false;
 	// A song just made current may be a blank one asking for its first preset.
 	deluge::gui::instrumentLoad.songMadeCurrent();
 	// More loading might need to happen now, or still be happening. The mode is also what moves a load waiting on an
@@ -282,7 +282,7 @@ int32_t interactionOwnedWrites(InteractionOwned what) {
 RenderBlockInteractionWatch::RenderBlockInteractionWatch() : watching_{g_watching.load(std::memory_order_acquire)} {
 	if (watching_) {
 		uiMode_ = currentUIMode;
-		loadSongFlag_ = loadSongUI.deletedPartsOfOldSong;
+		loadSongFlag_ = songLoader.deletedPartsOfOldSong;
 	}
 }
 
@@ -293,7 +293,7 @@ RenderBlockInteractionWatch::~RenderBlockInteractionWatch() {
 	if (currentUIMode != uiMode_) {
 		countRenderWrite(InteractionOwned::UiMode);
 	}
-	if (loadSongUI.deletedPartsOfOldSong != loadSongFlag_) {
+	if (songLoader.deletedPartsOfOldSong != loadSongFlag_) {
 		countRenderWrite(InteractionOwned::LoadSongFlag);
 	}
 }

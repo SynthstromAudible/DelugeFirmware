@@ -5,7 +5,7 @@
 
 #include "board_controls.hpp"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -910,11 +910,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::gui::ui::root_knobs::turn(0, 5);
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
 
-		setRootUILowLevel(&loadSongUI); // the load UI is current: `isLoadingSong`
+		songLoader.setBrowserUp([] { return true; }); // the song load browser is up: `isLoadingSong`
 		const std::optional<int32_t> before = panOn(f, f.clip->id());
 		deluge::gui::ui::root_knobs::turn(0, 5);
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
 		expect(panOn(f, f.clip->id())).not_().to_equal(before);
+		songLoader.setBrowserUp(nullptr);
 		nullifyUIs();
 		view.releaseActiveModControllable();
 		deluge::ui::scenes::spec::make_current(nullptr);

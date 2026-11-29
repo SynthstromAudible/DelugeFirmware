@@ -137,7 +137,7 @@ struct Case {
 ///   own directory and the bare-name alternate candidate stringifies to EXACTLY the nominal path.
 ///   That is the only shape in which "which candidate won" cannot be decided by comparing strings:
 ///   `resolveFileSize` decides by SLOT and calls it an alternate hit, so `loadedFromAlternatePath`
-///   is filled and `save_song_ui.cpp` copies the file into a saved song's folder. A backing that
+///   is filled and the song saver copies the file into a saved song's folder. A backing that
 ///   compared the winning path against the nominal one calls the same hit "regular", leaves that
 ///   field empty, and the sample is silently left behind on a collect-media save. It sits after
 ///   `only_alt` because it needs the promoted status for the alternate candidates to exist at all.
@@ -226,7 +226,7 @@ static_assert(std::string_view{kCases[kSelfdirIndex].path} == kSelfdirAlternate,
 /// alternate-dir status, so it has to sit after `only_alt` in the list; move it above and the status
 /// is still unresolved, only the regular path is proposed, both backings report an empty alternate,
 /// and the comparison still matches with the property gone. An empty value here is what
-/// `save_song_ui.cpp` gates the collect-media copy on: the sample is silently left out of a saved
+/// the song saver gates the collect-media copy on: the sample is silently left out of a saved
 /// song's folder.
 std::string g_selfdirAlternatePath{};
 /// In-process assertion failures.

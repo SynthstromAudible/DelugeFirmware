@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/overwrite_file.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/song_browser_seams.h"
+#include "gui/ui/save/save_ui.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
+#include "io/midi/midi_device_manager.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
 #include "model/project_bridge/song_serialization.h"
@@ -50,78 +51,59 @@
 using namespace deluge;
 using namespace gui;
 
-PLACE_SDRAM_BSS SaveSongUI saveSongUI{};
+PLACE_SDRAM_DATA SongSaver songSaver{};
 
-SaveSongUI::SaveSongUI() {
-	filePrefix = "SONG";
-	title = "Save song";
-}
+namespace {
+/// The TEMP + four-digit name space. Exhausting it fails the save; it does not keep asking.
+constexpr int32_t kMaxTempNameAttempts = 10000;
+} // namespace
 
-bool SaveSongUI::opened() {
-	outputTypeToLoad = OutputType::NONE;
+void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener listener) {
+	listener_ = listener;
+	lastError_ = Error::NONE;
+	display->displayLoadingAnimationText("Saving");
 
-	// Grab screenshot of song, for saving, before qwerty drawn
-	memcpy(PadLEDs::imageStore, PadLEDs::image, sizeof(PadLEDs::image));
-
-	bool success = SaveUI::opened(); // Clears enteredText
-	if (!success) {                  // In this case, an error will have already displayed.
-doReturnFalse:
-		renderingNeededRegardlessOfUI(); // Because unlike many UIs we've already gone and drawn the QWERTY interface on
-		                                 // the pads.
-		return false;
-	}
-
-	Error error;
-
-	std::string searchFilename;
-	searchFilename = currentSong->project.metadata.name;
-	if (!searchFilename.empty()) {
-		searchFilename.append(currentSong->project.metadata.file_extension);
-		error = Error::NONE;
-		if (error != Error::NONE) {
-			display->displayError(error);
-			goto doReturnFalse;
+	if (auto seam = deluge::gui::load::seams::song_browser_calls().save_song) {
+		existsRequest_ = request;
+		switch (seam(request.filePath, request.mayOverwrite, request.collectingSamples)) {
+		case deluge::gui::load::seams::SongSaveAnswer::Saved:
+			display->removeWorkingAnimation();
+			endSave(SongSaveEvent::Writing);
+			endSave(SongSaveEvent::Saved);
+			break;
+		case deluge::gui::load::seams::SongSaveAnswer::Exists:
+			resolveExists(std::expected<bool, deluge::io::Status>(true));
+			break;
+		case deluge::gui::load::seams::SongSaveAnswer::Failed:
+			display->removeLoadingAnimation();
+			display->displayError(Error::WRITE_FAIL);
+			lastError_ = Error::WRITE_FAIL;
+			endSave(SongSaveEvent::Refused);
+			break;
 		}
+		return;
 	}
-	currentFolderIsEmpty = false;
 
-	currentDir = currentSong->project.metadata.dir_path;
-
-	// TODO: create folder if doesn't exist.
-
-	// The listing (and the LED-blink tail in onBrowserOpened()) happens async: dispatch it and
-	// return optimistically. Failure goes through the base Browser::onListingFailed()
-	// (displayError + close()) once the listing completes.
-	beginListingOrRetryLater(
-	    {.action = ListingAction::Open, .direction = 0, .filenameToStartAt = searchFilename, .defaultDir = "SONGS"});
-
-	return true;
+	// The target name is checked on a later tick, by runExistsPhase(). Nothing is planned and no
+	// sample is copied until the answer says the name may be written: the collection copies media into
+	// the new song's folder BEFORE the document is written, so learning at the write that the name was
+	// taken would be too late.
+	existsRequest_ = request;
+	collectStallBound_.reset();
+	collectPhase_ = CollectPhase::EXISTS;
+	deluge::runtime::appLoop.request(SaveUI::saveJob);
 }
 
-void SaveSongUI::onBrowserOpened() {
-	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
-	indicator_leds::setLedState(IndicatorLED::KIT, false);
-	indicator_leds::setLedState(IndicatorLED::MIDI, false);
-
-	indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, false);
-	indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, false);
-	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
-
-	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW);
-
-	focusRegained();
-	// do this after focus regained, otherwise the first scroll starts
-	// from the beginning instead of showing the incremented number
-	enteredTextEditPos = 0; // enteredText.getLength();
+void SongSaver::endSave(SongSaveEvent event) {
+	// By value: a listener may start another save, which reuses the member.
+	const deluge::storage::SaveRequest request = existsRequest_;
+	if (listener_ != nullptr) {
+		listener_(event, request);
+	}
 }
 
-void SaveSongUI::focusRegained() {
-	collectingSamples = false;
-	return SaveUI::focusRegained();
-}
-
-bool SaveSongUI::planTransfers(std::vector<PlannedTransfer>& into, bool collectingSamples,
-                               const std::string& songAlternatePath, int32_t alternateDirLength) {
+bool SongSaver::planTransfers(std::vector<PlannedTransfer>& into, bool collectingSamples,
+                              const std::string& songAlternatePath, int32_t alternateDirLength) {
 	for (AudioFile* audioFile : audioFileManager.audioFiles) {
 		if (!audioFile->isProjectReferenced()) {
 			continue;
@@ -151,8 +133,8 @@ bool SaveSongUI::planTransfers(std::vector<PlannedTransfer>& into, bool collecti
 			// Saving under the same name and folder, collecting, and it already came from the alternate
 			// location: there is nothing to do.
 			if (collectingSamples && !audioFile->loadedFromAlternatePath.empty()
-			    && deluge::string::caselessEquals(currentDir, currentSong->project.metadata.dir_path)
-			    && deluge::string::caselessEquals(enteredText, currentSong->project.metadata.name)) {
+			    && deluge::string::caselessEquals(existsRequest_.dirPath, currentSong->project.metadata.dir_path)
+			    && deluge::string::caselessEquals(existsRequest_.enteredText, currentSong->project.metadata.name)) {
 				if (entry.renameTemp) {
 					into.push_back(std::move(entry)); // the move above still has to happen
 				}
@@ -258,33 +240,7 @@ bool SaveSongUI::planTransfers(std::vector<PlannedTransfer>& into, bool collecti
 	return true;
 }
 
-bool SaveSongUI::beginUnstagedSave(const deluge::storage::SaveRequest& request) {
-	if (currentSong->hasAnyPendingNextOverdubs()) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING));
-		return false;
-	}
-	display->displayLoadingAnimationText("Saving");
-
-	// The target name is checked on a later tick, by runExistsPhase(). Nothing is planned and no
-	// sample is copied until the answer says the name may be written: the collection copies media into
-	// the new song's folder BEFORE the document is written, so learning at the write that the name was
-	// taken would be too late.
-	existsRequest_ = request;
-	collectStallBound_.reset();
-	collectPhase_ = CollectPhase::EXISTS;
-	deluge::runtime::appLoop.request(saveJob);
-	return true;
-}
-
-std::string SaveSongUI::getSaveFilePath() {
-	std::string path = currentDir;
-	path.append("/");
-	path.append(enteredText);
-	path.append(deluge::storage::extensionOf(deluge::storage::kSongSaveFormat));
-	return path;
-}
-
-void SaveSongUI::runExistsPhase() {
+void SongSaver::runExistsPhase() {
 	using deluge::storage::bytes::ByteIo;
 
 	const char* path = existsRequest_.filePath.c_str();
@@ -335,14 +291,15 @@ void SaveSongUI::runExistsPhase() {
 	}
 }
 
-void SaveSongUI::abandonExists() {
+void SongSaver::abandonExists() {
 	collectPhase_ = CollectPhase::NONE;
 	display->removeLoadingAnimation();
 	display->displayError(Error::SD_CARD);
-	endUnstagedDispatch(existsRequest_, false);
+	lastError_ = Error::SD_CARD;
+	endSave(SongSaveEvent::Refused);
 }
 
-void SaveSongUI::resolveExists(const std::expected<bool, deluge::io::Status>& presence) {
+void SongSaver::resolveExists(const std::expected<bool, deluge::io::Status>& presence) {
 	collectStallBound_.reset();
 	// By value: the dispatch ends below, and ending it may start another save that reuses the member.
 	const deluge::storage::SaveRequest request = existsRequest_;
@@ -354,20 +311,12 @@ void SaveSongUI::resolveExists(const std::expected<bool, deluge::io::Status>& pr
 		collectPhase_ = CollectPhase::NONE;
 		display->removeLoadingAnimation();
 		display->displayError(Error::SD_CARD);
-		endUnstagedDispatch(request, false);
+		lastError_ = Error::SD_CARD;
+		endSave(SongSaveEvent::Refused);
 		return;
 	case deluge::storage::SaveAction::Occupied:
 		collectPhase_ = CollectPhase::NONE;
-		context_menu::overwriteFile.currentSaveUI = this;
-		if (!context_menu::overwriteFile.setupAndCheckAvailability()) { // Always available.
-			display->removeLoadingAnimation();
-			display->displayError(Error::UNSPECIFIED);
-			endUnstagedDispatch(request, false);
-			return;
-		}
-		display->removeWorkingAnimation();
-		openUI(&context_menu::overwriteFile);
-		endUnstagedDispatch(request, true);
+		endSave(SongSaveEvent::Exists);
 		return;
 	case deluge::storage::SaveAction::Write:
 		break;
@@ -391,7 +340,8 @@ void SaveSongUI::resolveExists(const std::expected<bool, deluge::io::Status>& pr
 		collectPhase_ = CollectPhase::NONE;
 		display->removeLoadingAnimation();
 		display->displayError(error);
-		endUnstagedDispatch(request, false);
+		lastError_ = error;
+		endSave(SongSaveEvent::Refused);
 		return;
 	}
 
@@ -406,10 +356,10 @@ void SaveSongUI::resolveExists(const std::expected<bool, deluge::io::Status>& pr
 	renameSucceeded_ = true;
 	collectPhase_ = CollectPhase::TRANSFER;
 	// "Dealt with": the collection has started, and finishes on later ticks.
-	endUnstagedDispatch(request, true);
+	endSave(SongSaveEvent::Writing);
 }
 
-void SaveSongUI::collectRoutine() {
+void SongSaver::collectRoutine() {
 	switch (collectPhase_) {
 	case CollectPhase::NONE:
 		return;
@@ -434,17 +384,17 @@ void SaveSongUI::collectRoutine() {
 	}
 }
 
-bool SaveSongUI::deferCollection() {
+bool SongSaver::deferCollection() {
 	// Measures only a span in which the byte channel finished nothing: a copy moves a chunk at a time, so a large
 	// sample's copy keeps restarting the span for as long as it runs, and a wedged channel still ends the collection.
 	if (collectStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	waitUntil(collectStallBound_.deadlineUs());
+	SaveUI::waitUntil(collectStallBound_.deadlineUs());
 	return true;
 }
 
-void SaveSongUI::abandonCollection() {
+void SongSaver::abandonCollection() {
 	// NOTHING is applied. Every decided path stays decided and unwritten, so what is in memory still
 	// matches what is on the card -- which is the whole reason the decisions were kept apart from the
 	// transfers.
@@ -452,9 +402,11 @@ void SaveSongUI::abandonCollection() {
 	transfers_.clear();
 	display->removeLoadingAnimation();
 	display->displayError(Error::UNSPECIFIED);
+	lastError_ = Error::UNSPECIFIED;
+	endSave(SongSaveEvent::Failed);
 }
 
-void SaveSongUI::runTransferPhase() {
+void SongSaver::runTransferPhase() {
 	using deluge::storage::bytes::ByteIo;
 
 	if (transferCursor_ >= transfers_.size()) {
@@ -562,7 +514,7 @@ void SaveSongUI::runTransferPhase() {
 	collectStallBound_.reset();
 }
 
-bool SaveSongUI::transferOneSynchronously() {
+bool SongSaver::transferOneSynchronously() {
 	PlannedTransfer& entry = transfers_[transferCursor_];
 
 	if (entry.renameTemp) {
@@ -614,7 +566,7 @@ bool SaveSongUI::transferOneSynchronously() {
 	return true;
 }
 
-void SaveSongUI::applyTransfers() {
+void SongSaver::applyTransfers() {
 	for (PlannedTransfer& entry : transfers_) {
 		const bool changesPath = !entry.newFilePath.empty();
 		const bool changesAlternate = !entry.newAlternatePath.empty() || entry.clearAlternatePath;
@@ -650,26 +602,21 @@ void SaveSongUI::applyTransfers() {
 	}
 }
 
-namespace {
-/// The TEMP + four-digit name space. Exhausting it fails the save; it does not keep asking.
-constexpr int32_t kMaxTempNameAttempts = 10000;
-} // namespace
-
-bool SaveSongUI::docInline() {
+bool SongSaver::docInline() {
 	return !deluge::boot::finished();
 }
 
-bool SaveSongUI::deferDocument() {
+bool SongSaver::deferDocument() {
 	// Every document step waits on the byte channel. Only a span in which it finished nothing counts, so a step
 	// refused behind someone else's long operation waits for it, and a wedged channel still ends the save.
 	if (docStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	waitUntil(docStallBound_.deadlineUs());
+	SaveUI::waitUntil(docStallBound_.deadlineUs());
 	return true;
 }
 
-void SaveSongUI::abandonDocument(Error error) {
+void SongSaver::abandonDocument(Error error) {
 	// Nothing destructive has run unless UNLINK completed, and UNLINK runs only after the temp file
 	// has been written AND verified -- so on the overwrite path the user's existing song is still
 	// there. That ordering is the whole reason the temp dance survives this conversion.
@@ -677,9 +624,11 @@ void SaveSongUI::abandonDocument(Error error) {
 	docPhase_ = DocPhase::NONE;
 	display->removeLoadingAnimation();
 	display->displayError(error);
+	lastError_ = error;
+	endSave(SongSaveEvent::Failed);
 }
 
-void SaveSongUI::docRoutine() {
+void SongSaver::docRoutine() {
 	switch (docPhase_) {
 	case DocPhase::NONE:
 		return;
@@ -707,7 +656,7 @@ void SaveSongUI::docRoutine() {
 	}
 }
 
-void SaveSongUI::runSerializePhase() {
+void SongSaver::runSerializePhase() {
 	// No card contact whatsoever. This is the half of a save that needs no storage at all.
 	const uint32_t capacityBefore = activeSongWriter().bufferCapacity();
 	if (!serializeSongToBuffer()) {
@@ -732,7 +681,7 @@ void SaveSongUI::runSerializePhase() {
 	}
 }
 
-void SaveSongUI::runTempNamePhase() {
+void SongSaver::runTempNamePhase() {
 	using deluge::storage::bytes::ByteIo;
 
 	if (docTempNumber_ >= kMaxTempNameAttempts) {
@@ -786,7 +735,7 @@ void SaveSongUI::runTempNamePhase() {
 	}
 }
 
-void SaveSongUI::runWritePhase() {
+void SongSaver::runWritePhase() {
 	if (docInline()) {
 		(void)runOneDocStep();
 		return;
@@ -812,7 +761,7 @@ void SaveSongUI::runWritePhase() {
 		docWriteIssued_ = true;
 		docStallBound_.reset();
 		// Only its answer ends this wait, re-checked in case its wake is lost: see the PENDING branch below.
-		waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 
@@ -824,7 +773,7 @@ void SaveSongUI::runWritePhase() {
 		// Waited out however long the card takes, and not counted against the stall bound: the write is copying
 		// from the staged document and cannot be cancelled, so giving up would only release the serialiser under it.
 		// Its answer brings the job back, re-checked in case that wake is lost.
-		waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 	if (collected == DELUGE_CHANNEL_UNKNOWN) {
@@ -835,7 +784,7 @@ void SaveSongUI::runWritePhase() {
 			abandonDocument(Error::WRITE_FAIL);
 			return;
 		}
-		deluge::runtime::appLoop.request(saveJob);
+		deluge::runtime::appLoop.request(SaveUI::saveJob);
 		return;
 	}
 	docWriteIssued_ = false;
@@ -852,7 +801,7 @@ void SaveSongUI::runWritePhase() {
 	docReadBack_.begin(songReadBackExpectation());
 }
 
-void SaveSongUI::runVerifyPhase() {
+void SongSaver::runVerifyPhase() {
 	using deluge::storage::ReadBackTick;
 
 	if (docInline()) {
@@ -887,7 +836,7 @@ void SaveSongUI::runVerifyPhase() {
 	}
 }
 
-void SaveSongUI::runUnlinkPhase() {
+void SongSaver::runUnlinkPhase() {
 	using deluge::storage::bytes::ByteIo;
 
 	if (docInline()) {
@@ -923,7 +872,7 @@ void SaveSongUI::runUnlinkPhase() {
 	}
 }
 
-void SaveSongUI::runRenamePhase() {
+void SongSaver::runRenamePhase() {
 	using deluge::storage::bytes::ByteIo;
 
 	if (docInline()) {
@@ -959,7 +908,7 @@ void SaveSongUI::runRenamePhase() {
 	}
 }
 
-void SaveSongUI::runDocFinishPhase() {
+void SongSaver::runDocFinishPhase() {
 	// Hand the shared serialiser back BEFORE anything else: it is global, and the two settings
 	// writes below reach code that writes files through it.
 	releaseSongWriter();
@@ -970,7 +919,7 @@ void SaveSongUI::runDocFinishPhase() {
 
 	display->removeWorkingAnimation();
 
-	// `anyErrorMovingTempFiles_` is not surfaced as a popup; nothing displays it, as upstream.
+	// `anyErrorMovingTempFiles_` is not surfaced as a popup: nothing displays it, as on `main`.
 	// The name and folder the save was STARTED with, not whatever the browser holds now: the save spans
 	// many ticks, and reading the live values would record something typed while it ran.
 	deluge::project::Metadata& metadata = currentSong->project.metadata;
@@ -993,10 +942,10 @@ void SaveSongUI::runDocFinishPhase() {
 	// While we're at it, save MIDI devices if there's anything new to save.
 	MIDIDeviceManager::writeDevicesToFile();
 
-	close();
+	endSave(SongSaveEvent::Saved);
 }
 
-bool SaveSongUI::runOneDocStep() {
+bool SongSaver::runOneDocStep() {
 	// Only ever before boot finishes, where blocking is legal: after boot every phase goes through a
 	// channel, and both channels are always there.
 	++documentInlineServedOps_;
@@ -1008,7 +957,7 @@ bool SaveSongUI::runOneDocStep() {
 	return true;
 }
 
-bool SaveSongUI::docStepSynchronously() {
+bool SongSaver::docStepSynchronously() {
 	switch (docPhase_) {
 	case DocPhase::TEMPNAME: {
 		switch (deluge::storage::save_action(StorageManager::fileExists(docWritePath_.c_str()), false)) {
@@ -1070,7 +1019,7 @@ bool SaveSongUI::docStepSynchronously() {
 	return false;
 }
 
-deluge::storage::ReadBackExpectation SaveSongUI::songReadBackExpectation() const {
+deluge::storage::ReadBackExpectation SongSaver::songReadBackExpectation() const {
 	// JSON has no closing string to compare: JsonSerializer::closeFileAfterWriting passed NULL for it.
 	return {.staged = stagedDocument_,
 	        .length = stagedLength_,
@@ -1079,11 +1028,11 @@ deluge::storage::ReadBackExpectation SaveSongUI::songReadBackExpectation() const
 	        .tail = deluge::storage::kSongSaveFormat == deluge::storage::DocumentFormat::JSON ? nullptr : kSongTailXml};
 }
 
-FileWriter& SaveSongUI::activeSongWriter() {
+FileWriter& SongSaver::activeSongWriter() {
 	return fileWriterFor(deluge::storage::kSongSaveFormat);
 }
 
-bool SaveSongUI::serializeSongToBuffer() {
+bool SongSaver::serializeSongToBuffer() {
 	FileWriter& writer = activeSongWriter();
 
 	// No prologue and no closing tag here. Song::writeToFile() calls the serializer's reset() itself,
@@ -1107,7 +1056,7 @@ bool SaveSongUI::serializeSongToBuffer() {
 	return true;
 }
 
-void SaveSongUI::releaseSongWriter() {
+void SongSaver::releaseSongWriter() {
 	stagedDocument_ = nullptr;
 	stagedLength_ = 0;
 	// The two halves come from different bases: XMLSerializer inherits Serializer AND FileWriter, and
@@ -1116,7 +1065,7 @@ void SaveSongUI::releaseSongWriter() {
 	serializerFor(deluge::storage::kSongSaveFormat).reset();
 }
 
-bool SaveSongUI::finishSaveAfterCollection() {
+bool SongSaver::finishSaveAfterCollection() {
 	// The card work runs inside the document machine, whose steps each choose their own arm; what
 	// is left here is bookkeeping, which runs legally wherever it is called from.
 	docPhase_ = DocPhase::SERIALIZE;

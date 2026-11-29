@@ -20,7 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"

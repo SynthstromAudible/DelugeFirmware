@@ -219,6 +219,8 @@ public:
 	/// @brief True: `AudioRecorder` overrides neither `renderMainPads` nor `renderSidebar`, so the view beneath keeps
 	///        every pad and `Shell::tick` greys it with `greyout_mask`. The scene's only grid output is its blink.
 	bool is_grid_overlay() const override { return true; }
+	/// The recorder is a plain `UI`: the root's animation stops for the take.
+	bool stops_root_animation() const override { return true; }
 	/// @brief `AudioRecorder::opened`'s `setupShortcutBlink(currentSourceIndex, 4, 0)` and `blinkShortcut()`: the
 	///        source's recorder shortcut pad flashes on every cycle of the sound editor's blink counter while a take
 	///        is armed.

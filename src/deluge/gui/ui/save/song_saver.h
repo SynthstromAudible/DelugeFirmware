@@ -17,35 +17,61 @@
 
 #pragma once
 
-#include "gui/ui/save/save_ui.h"
+/// @file
+/// @brief `SongSaver` -- saving the song: checking the name, collecting its media, and writing, verifying and swapping
+///        its document.
+///
+/// Given a request (the file, its folder and name, whether it may overwrite and whether it collects media), the saver
+/// checks the name on a later tick, plans and performs the media transfers a tick at a time, then builds the document
+/// in memory and stores it in one write. It never draws a browser: what a browser does about each step is a
+/// `SongSaveEvent` handed to the listener the request came with. It shows the "Saving" animation and the save's own
+/// errors, as the load shows "Loading".
+
+#include "definitions_cxx.hpp"
 #include "io/file.hpp"
+#include "io/stall_bound.h"
 #include "storage/readback_check.h"
 #include "storage/save_dispatch.h"
+#include "storage/storage_manager.h"
 #include "util/boot.h"
-#include <expected>
 
-class AudioFile;
+#include <expected>
 #include <string>
 #include <vector>
 
-class ContextMenu;
+class AudioFile;
 
-class SaveSongUI final : public SaveUI {
-	/// The sample-collect gate drives the real ENTER gesture and turns collect-media on.
+/// @brief What the song save tells its listener.
+enum class SongSaveEvent : uint8_t {
+	Refused, ///< Ended before anything was written: the card did not answer, or the media could not be planned.
+	Exists,  ///< The name is taken and the request may not overwrite it: nothing was written.
+	Writing, ///< The name may be written: the media and the document are on their way. The dispatch is over.
+	Saved,   ///< The document landed and was verified; the song is now named as saved.
+	Failed,  ///< The media or the document failed after Writing; the error is shown.
+};
+
+class SongSaver {
+	/// The sample-collect gate drives the real save and turns collect-media on.
 	friend class SampleCollectProbe;
-	/// The sample-load tree gate saves its fixture song through the same gesture, with collect-media on.
+	/// The sample-load tree gate saves its fixture song, with collect-media on.
 	friend class SampleLoadTreeProbe;
 
 public:
-	SaveSongUI();
-	bool opened() override;
-	/// @brief The file a save under the entered name writes: songs save in kSongSaveFormat, whatever the selected
-	/// file was saved in.
-	[[nodiscard]] std::string getSaveFilePath() override;
-	void focusRegained() override;
-	// void selectEncoderAction(int8_t offset);
-	/// @brief Start a song save: check the target name on a later tick, then plan and collect.
-	[[nodiscard]] bool beginUnstagedSave(const deluge::storage::SaveRequest& request) override;
+	/// @brief Told each event of a save, with the request it came from. Must be a free function or a captureless
+	///        lambda.
+	using Listener = void (*)(SongSaveEvent event, const deluge::storage::SaveRequest& request);
+
+	/// @brief Start a song save: shows "Saving", then checks the target name on a later tick and plans and collects.
+	///        The caller checks the song may be saved (no overdubs pending) and that no other save is in flight.
+	/// @param request The file, folder, name and flags.
+	/// @param listener Told each event; may be null.
+	void beginSave(const deluge::storage::SaveRequest& request, Listener listener);
+
+	/// @return Whether a song save is in flight, from @ref beginSave until it is Refused, Exists, Saved or Failed.
+	[[nodiscard]] bool inFlight() const { return collectPhase_ != CollectPhase::NONE || docPhase_ != DocPhase::NONE; }
+
+	/// @return The error the last Refused or Failed save showed.
+	[[nodiscard]] Error lastError() const { return lastError_; }
 
 	/// @brief What one AudioFile needs done, decided but not yet performed.
 	///
@@ -279,7 +305,7 @@ private:
 	/// as members rather than on a call stack.
 	std::string pendingFilePath_;
 	bool pendingFileAlreadyExisted_{};
-	/// The dispatch this song save is resolving. Held from beginUnstagedSave() until the existence
+	/// The dispatch this song save is resolving. Held from beginSave() until the existence
 	/// answer ends it, because the answer arrives on a later tick than the request.
 	deluge::storage::SaveRequest existsRequest_{};
 	bool anyErrorMovingTempFiles_{};
@@ -288,15 +314,11 @@ private:
 	static inline int32_t transferInlineServedOps_{};
 	static inline int32_t channelTransferTicks_{};
 
-public:
-	bool collectingSamples{};
-	[[nodiscard]] bool collectingSamplesForDispatch() const override { return collectingSamples; }
-	// ui
-	UIType getUIType() override { return UIType::SAVE_SONG; }
+	/// @brief End the save at @p event: tell the listener once.
+	void endSave(SongSaveEvent event);
 
-protected:
-	void onBrowserOpened() override;
-	// int32_t arrivedInNewFolder(int32_t direction);
+	Listener listener_ = nullptr;
+	Error lastError_ = Error::NONE;
 };
 
-extern SaveSongUI saveSongUI;
+extern SongSaver songSaver;

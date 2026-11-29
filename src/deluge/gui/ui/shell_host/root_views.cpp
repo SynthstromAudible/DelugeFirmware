@@ -1,7 +1,6 @@
-#include "gui/ui/load/load_song_ui.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -99,10 +98,10 @@ void dispatchRootViewOpens() {
 		}
 		break;
 	case HostRootViews::Open::SAVER:
-		(void)openUI(&saveSongUI);
+		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
 		break;
 	case HostRootViews::Open::LOADER:
-		(void)openUI(&loadSongUI);
+		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
 		break;
 	case HostRootViews::Open::CLEAR_SONG:
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);

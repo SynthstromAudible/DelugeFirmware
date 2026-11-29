@@ -21,8 +21,8 @@
 ///
 /// ## What it drives, and what it deliberately does not
 ///
-/// The fail-safe's happy path ends in `openUI(&loadSongUI)`, and this harness has no UI stack and no
-/// root UI, so `openUI` would index off the end of an array. The scenario therefore drives the
+/// The fail-safe's happy path ends in `songLoader.beginLoad()`, a song load that takes every UI down and
+/// brings a root UI back, and this harness has no UI stack and no root UI. The scenario therefore drives the
 /// **song-missing** path: startup mode `LASTOPENED` with no startup song recorded and no
 /// `SONGS/DEFAULT.XML`, which reaches the canary creation, all the existence checks and the cleanup
 /// unlink, and then returns without touching the UI.

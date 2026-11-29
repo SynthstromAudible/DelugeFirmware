@@ -16,9 +16,9 @@
  */
 
 /// @file
-/// @brief Host-only C ABI for the song-preview gate: draw every fixture song's artwork through the
-///        REAL `LoadSongUI` over the prefix channel, and hold each song's rendered image and decode
-///        outcome to the same file decoded synchronously, inline.
+/// @brief Host-only C ABI for the song-preview gate: read every fixture song's artwork through the
+///        REAL song preview port (`deluge::gui::shell_host::song_preview()`) over the prefix channel,
+///        and hold each song's pads and error to the same file decoded synchronously, inline.
 ///
 /// The channel has no switch, so there is one build and one run: the reference that a second,
 /// file-backed build would otherwise provide is decoded in-process instead (`SP-REFERENCE`, beside
@@ -26,19 +26,21 @@
 ///
 /// ## What is compared, and why pixels alone are not enough
 ///
-/// Each `SP-CASE` line carries a CRC of the rendered pad image AND the `SongPreviewOutcome` the
-/// decode reported, plus the `Error` it put on screen. The outcome is not decoration: an unreadable
-/// song, a song with no artwork, and a preview that falls past the read window all draw an
-/// IDENTICAL blank screen, so a gate that compared only images would pass while one backing shows
-/// the user an error popup and the other shows nothing at all.
+/// Each `SP-CASE` line carries a CRC of the pads the port answered AND whether it answered pads or
+/// an error, plus the `Error` it put on screen. The answer is not decoration: an unreadable song, a
+/// song with no artwork, and a preview that falls past the read window all draw an IDENTICAL blank
+/// screen, so a gate that compared only images would pass while one backing shows the user an error
+/// popup and the other shows nothing at all. The reference's `SongPreviewOutcome` is finer than the
+/// port's answer -- no artwork and a preview past the window both answer dark pads -- so each case
+/// holds the port to the answer its reference outcome implies.
 ///
 /// ## The re-ask is under test, not simulated
 ///
-/// Every case calls `LoadSongUI::drawSongPreview()` ONCE -- the shipped entry a cursor move
-/// reaches -- and from then on drives only `LoadSongUI::graphicsRoutine()`, the per-tick surface,
-/// with no further input of any kind. Nothing here runs a retry loop of its own. If the browser
-/// ever stops re-asking for a preview whose bytes have not arrived, the async leg simply never
-/// lands and every one of its cases fails.
+/// Every case calls the port's `request()` ONCE -- what a cursor move onto a song asks -- and from
+/// then on drives only its `take()`, which the browser calls on each render, with no further input
+/// of any kind. Nothing here runs a retry loop of its own. If the port ever stops re-asking for a
+/// preview whose bytes have not arrived, the async leg simply never lands and every one of its cases
+/// fails.
 ///
 /// ## Deferrals are asserted PER CASE
 ///
@@ -62,10 +64,11 @@
 #include "gui/ui/browser/dx_cartridge_bank.h"             // dxCartridgeBank, the bank the DX stage reads back
 #include "gui/ui/browser/dx_cartridge_read.h"             // dxCartridgeRead, the read the DX stage waits on
 #include "gui/ui/load/load_instrument_preset_ui.h"        // presetAcquisitionsRun(), the acquire stage's inert counter
-#include "gui/ui/load/load_song_ui.h"
-#include "gui/ui/save/save_song_ui.h"   // the real caller, driven end to end below
-#include "gui/ui/shell_host_ui.h"       // shellHostUI, the menu the DX stage drives
-#include "gui/ui/ui.h"                  // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
+#include "gui/ui/load/load_ui.h"                          // the legacy load browser the listing stages drive
+#include "gui/ui/save/save_ui.h"                          // the legacy save browser the new-name stages drive
+#include "gui/ui/shell_host/shell_host.h"                 // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host_ui.h"                         // shellHostUI, the menu the DX stage drives
+#include "gui/ui/ui.h"                                    // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
 #include "gui/views/arranger_view.h"    // beginNewInstrumentAcquisition(), the acquire stage's REAL gesture entry point
 #include "gui/views/session_view.h"     // the `sessionView` global driving SessionView's three gestures
 #include "gui/views/view.h"             // the `view` global driving View's two acquisition gestures
@@ -121,79 +124,141 @@ DELUGE_SCENARIO_DECLARE(song_preview_ab);
 
 using deluge::storage::SongPreviewOutcome;
 
-/// Drives the real `LoadSongUI` preview path, including its private members.
+/// Drives the song browser's preview read: `deluge::gui::shell_host::song_preview()`, the port the load browser asks
+/// for each song's pads through.
 ///
-/// A `friend` of `LoadSongUI` (declared there), for the reason `slicer_preview_spec.cpp` drives the real
-/// `SliceCore`: a gate that restated the caller instead of calling it would not have caught the defect
-/// this exists for. Everything below goes through `drawSongPreview()` and `graphicsRoutine()` -- the
-/// two surfaces the browser itself uses -- and reads only what no out-of-process observer can see.
+/// Everything below goes through `request()` and `take()` -- the two calls the browser itself makes -- and nothing here
+/// retries a read of its own: `take()` is what re-asks the channel, so a port that stopped re-asking would leave every
+/// async case unanswered.
 class SongPreviewAbProbe {
 public:
-	/// Put the browser in the state a completed song listing leaves it in, with `filename` selected.
-	///
-	/// `drawSongPreview()` reads `getCurrentFileItem()` and builds `currentDir + "/" + filename`, so
-	/// this is the whole of what a cursor move supplies. Rebuilt per case rather than mutated, so a
-	/// case cannot inherit a stale entry from the one before it.
-	static void select(const char* dir, const char* filename) {
-		Browser::currentDir = dir;
-		// adopt(), not a raw push_back: standing a listing up by hand is legitimate for a fixture, and
-		// this is the one named way to do it. The items are the only thing replaced -- the read
-		// parameters stay as they were.
-		FileItem item;
-		item.filename = filename;
-		item.isFolder = false;
-		item.filenameIncludesExtension = true;
-		deluge::vector<FileItem> items;
-		items.push_back(item);
-		Browser::listing.adopt(dir, std::move(items));
-		// Protected in `Browser`; reachable here because this class is a friend of `LoadSongUI`, which
-		// inherits it. Without it `getCurrentFileItem()` returns null and every case takes the
-		// nothing-to-preview branch.
-		LoadSongUI::fileIndexSelected = 0;
+	/// What the port answered. No artwork and a preview past the read window both answer dark pads, so this is the
+	/// finest outcome the browser is told.
+	enum class Seen : uint8_t { Pads, Error };
+
+	/// Name the song a case previews, as a cursor move onto it does. Rebuilt per case, so a case cannot inherit the one
+	/// before it.
+	static void select(const char* dir, const char* filename) { path_ = std::string{dir} + "/" + filename; }
+
+	/// The ONE user-driven action of a case: the preview of the selected song is asked for. Nothing after this asks
+	/// again.
+	static void draw() {
+		asked_ = true;
+		answered_ = false;
+		deluge::gui::shell_host::song_preview().request(path_);
 	}
 
-	/// The ONE user-driven action of a case: the browser is told to preview the current selection,
-	/// exactly as a cursor move tells it. Nothing after this calls it again.
-	///
-	/// `toStore = true` -- the value a cursor move passes, and the one this gate can actually read
-	/// back. The render lands in `PadLEDs::imageStore`, the scroll store, which nothing else in a
-	/// headless run writes. `PadLEDs::image` is NOT usable here: the app's own render pass repaints it
-	/// from the current UI between steps, so a preview drawn there is overwritten before it can be
-	/// fingerprinted -- and by a different amount on each leg, because the file backing renders one
-	/// step earlier than the prefix backing does. (Found by running it: every `image` fingerprint came
-	/// back as one constant, identical for songs with visibly different artwork.)
-	static void draw() { (void)loadSongUI.drawSongPreview(/*toStore=*/true); }
+	/// The per-tick surface, and the only thing driven once a case has started: the browser's `take()`. Its answer is
+	/// written into `PadLEDs::imageStore`, which nothing else in a headless run writes, so the case fingerprints the
+	/// pads the port answered -- dark for an error, as the browser draws one.
+	static void tick() {
+		if (!asked_ || answered_) {
+			return;
+		}
+		const auto answer = deluge::gui::shell_host::song_preview().take();
+		if (!answer.has_value()) {
+			return;
+		}
+		answered_ = true;
+		store(*answer);
+	}
 
-	/// The per-tick surface, and the only thing driven once a case has started.
-	static void tick() { loadSongUI.graphicsRoutine(); }
+	/// Whether the preview asked for has not been answered yet.
+	static bool pending() { return asked_ && !answered_; }
 
-	/// Whether a preview deferred and is waiting to be asked for again.
-	static bool pending() { return loadSongUI.previewLoad_.pending(); }
+	/// Whether a later `take()` answers anything for a read already answered. Spends that take.
+	static bool answersAgain() { return deluge::gui::shell_host::song_preview().take().has_value(); }
 
-	/// Whether an op is dispatched and has not reported back.
-	static bool inFlight() { return loadSongUI.previewLoad_.in_flight(); }
-
-	/// What the last finished render produced. The half of the comparison no image can carry.
+	/// What the last answer was. The half of the comparison no image can carry.
 	/// @{
-	static SongPreviewOutcome outcome() { return loadSongUI.lastPreviewOutcome_; }
-	static Error error() { return loadSongUI.lastPreviewError_; }
+	static Seen seen() { return seen_; }
+	static Error error() { return error_; }
 	/// @}
 
-	/// Park a scroll-in direction, as a cursor move onto a song does before it asks for the preview.
-	static void parkScrollIn(int32_t direction) { loadSongUI.pendingScrollDirection_ = direction; }
-	/// The scroll-in direction still owed, or 0 once a render has released it.
-	static int32_t parkedScrollIn() { return loadSongUI.pendingScrollDirection_; }
-
-	/// Set up the vertical scroll-in out of `PadLEDs::imageStore` that opening the browser starts, as
-	/// `onBrowserOpened` does once the listing has asked for the first song's preview.
-	static void beginOpenScrollIn() {
-		PadLEDs::vertical::setupScroll(1, false);
-		loadSongUI.scrollingIntoSlot = true;
-		currentUIMode = UI_MODE_VERTICAL_SCROLL;
+	/// The answer the port must give for a song whose reference decode reported @p outcome.
+	static Seen seenOf(SongPreviewOutcome outcome) {
+		return outcome == SongPreviewOutcome::Error ? Seen::Error : Seen::Pads;
 	}
-	/// One firing of the scroll's timer.
-	static void scrollTimer() { (void)loadSongUI.timerCallback(); }
+	static const char* seenName(Seen seen) { return seen == Seen::Error ? "error" : "pads"; }
+
+private:
+	static void store(const std::expected<deluge::ui::scenes::bind::PreviewPads, int16_t>& answer) {
+		if (!answer.has_value()) {
+			seen_ = Seen::Error;
+			error_ = static_cast<Error>(answer.error());
+			for (int32_t y = 0; y < kDisplayHeight; y++) {
+				for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
+					PadLEDs::imageStore[y][x] = RGB{};
+				}
+			}
+			return;
+		}
+		seen_ = Seen::Pads;
+		error_ = Error::NONE;
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
+				const auto& pad = (*answer)[y][x];
+				PadLEDs::imageStore[y][x] = RGB{.r = pad.r, .g = pad.g, .b = pad.b};
+			}
+		}
+	}
+
+	static inline std::string path_;
+	static inline bool asked_{};
+	static inline bool answered_{};
+	static inline Seen seen_{Seen::Pads};
+	static inline Error error_{Error::NONE};
 };
+
+/// A legacy load browser on songs, for the listing stages: the `LoadUI` whose listings, typing prediction, by-path
+/// opens and reloads they drive, opened on the current song's folder as the song browsers open. It draws no preview --
+/// the preview cases read the port above.
+class ListingLoadBrowser final : public LoadUI {
+public:
+	ListingLoadBrowser() {
+		qwertyAlwaysVisible = false;
+		filePrefix = "SONG";
+		title = "Load song";
+	}
+	bool opened() override {
+		qwertyAlwaysVisible = false;
+		outputTypeToLoad = OutputType::NONE;
+		currentDir = currentSong->project.metadata.dir_path;
+		if (const Error error = beginSlotSession(false, true); error != Error::NONE) {
+			display->displayError(error);
+			return false;
+		}
+		std::string searchFilename = currentSong->project.metadata.name;
+		if (!searchFilename.empty()) {
+			searchFilename.append(currentSong->project.metadata.file_extension);
+		}
+		beginListingOrRetryLater({.action = ListingAction::Open,
+		                          .direction = 0,
+		                          .filenameToStartAt = searchFilename,
+		                          .defaultDir = "SONGS"});
+		return true;
+	}
+	UIType getUIType() override { return UIType::LOAD_SONG; }
+
+protected:
+	void enterKeyPress() override {}
+};
+
+/// A legacy save browser on songs, for the new-name stages: `mayDefaultToBrandNewNameOnEntry` is set only by
+/// `SaveUI`'s constructor, and without it a listing never reaches `pickBrandNewName` at all.
+class ListingSaveBrowser final : public SaveUI {
+public:
+	ListingSaveBrowser() {
+		filePrefix = "SONG";
+		title = "Save song";
+	}
+	UIType getUIType() override { return UIType::SAVE_SONG; }
+};
+
+namespace {
+ListingLoadBrowser g_loadBrowser;
+ListingSaveBrowser g_saveBrowser;
+} // namespace
 
 /// Reaches Browser's listing internals. Declared a friend by `Browser`; defined here because this
 /// is the only gate that drives them.
@@ -218,15 +283,15 @@ public:
 		// restores the filter rather than leaving XML set behind it), and the extension match would
 		// dereference it.
 		Browser::allowedFileExtensions = allowedFileExtensionsXML;
-		(void)loadSongUI.beginListing({.action = Browser::ListingAction::Open,
-		                               .direction = 0,
-		                               .filenameToStartAt = filenameToStartAt,
-		                               .defaultDir = defaultDir,
-		                               .folderOrPath = ""});
+		(void)g_loadBrowser.beginListing({.action = Browser::ListingAction::Open,
+		                                  .direction = 0,
+		                                  .filenameToStartAt = filenameToStartAt,
+		                                  .defaultDir = defaultDir,
+		                                  .folderOrPath = ""});
 	}
 	/// Start the SAVE browser's listing of `dir`, to be driven by @ref tickSave.
 	///
-	/// saveSongUI, not loadSongUI: `mayDefaultToBrandNewNameOnEntry` is set only by SaveUI's
+	/// The save browser, not the load browser: `mayDefaultToBrandNewNameOnEntry` is set only by SaveUI's
 	/// constructor, and without it a listing never reaches `pickBrandNewName` at all.
 	///
 	/// `filenameToStartAt` is the song being saved over, as the save browser opens on the current song's name; empty
@@ -235,14 +300,14 @@ public:
 		Browser::currentDir = dir;
 		Browser::allowedFileExtensions = allowedFileExtensionsXML; // what opened() sets; see beginOpenListing
 		Browser::enteredText.clear();                              // the pickBrandNewName precondition
-		(void)saveSongUI.beginListing({.action = Browser::ListingAction::Open,
-		                               .direction = 0,
-		                               .filenameToStartAt = filenameToStartAt,
-		                               .defaultDir = "",
-		                               .folderOrPath = ""});
+		(void)g_saveBrowser.beginListing({.action = Browser::ListingAction::Open,
+		                                  .direction = 0,
+		                                  .filenameToStartAt = filenameToStartAt,
+		                                  .defaultDir = "",
+		                                  .folderOrPath = ""});
 	}
-	static void tick() { loadSongUI.graphicsRoutine(); }
-	static void tickSave() { saveSongUI.graphicsRoutine(); }
+	static void tick() { g_loadBrowser.graphicsRoutine(); }
+	static void tickSave() { g_saveBrowser.graphicsRoutine(); }
 	static bool inProgress() { return Browser::isListingInProgress(); }
 	/// Whether the finished listing matched its search string EXACTLY. For a ByPath listing this IS
 	/// the existence answer: whether the named file is actually there.
@@ -256,7 +321,7 @@ public:
 		Browser::currentDir = dir;
 		Browser::enteredText = prefix;
 		Browser::enteredTextEditPos = static_cast<int32_t>(strlen(prefix));
-		(void)loadSongUI.predictExtendedText(undoPos);
+		(void)g_loadBrowser.predictExtendedText(undoPos);
 	}
 	/// Whether a prediction is still running. One that suspended stays active until the tick finishes it.
 	static bool predicting() { return Browser::prediction_.active; }
@@ -608,7 +673,7 @@ constexpr const char* kSwapReplacementFilename = "SWAPB.XML";
 /// prefix read is one open, one size and one read.
 constexpr int32_t kPublishTicks = 64;
 
-/// Ticks one case may spend waiting before it is called wedged. Each is one graphicsRoutine() call
+/// Ticks one case may spend waiting before it is called wedged. Each is one take() call
 /// plus a dispatch round trip, so this is generous: the file backing lands on tick 1, a healthy
 /// prefix read within a few.
 constexpr int32_t kMaxCaseTicks = 2000;
@@ -755,11 +820,16 @@ const char* outcomeName(SongPreviewOutcome outcome) {
 	return "?";
 }
 
-/// Print one preview's whole outcome as a single stable line: the browser's half of the comparison
+/// The port's answer, as the case lines print it.
+const char* seenName() {
+	return SongPreviewAbProbe::seenName(SongPreviewAbProbe::seen());
+}
+
+/// Print one preview's whole answer as a single stable line: the browser's half of the comparison
 /// with `SP-REFERENCE`.
 void printCaseLine(const char* tag, const char* label, const char* path, uint32_t crc) {
-	printf("%s %-9s | path=\"%s\" | outcome=%s | error=%d | crc=%08X\n", tag, label, path,
-	       outcomeName(SongPreviewAbProbe::outcome()), static_cast<int>(SongPreviewAbProbe::error()), crc);
+	printf("%s %-9s | path=\"%s\" | outcome=%s | error=%d | crc=%08X\n", tag, label, path, seenName(),
+	       static_cast<int>(SongPreviewAbProbe::error()), crc);
 }
 
 // ── The in-process reference ────────────────────────────────────────────────
@@ -789,7 +859,7 @@ void runReferenceDecode(void*) {
 	Error error = Error::NONE;
 	g_reference.outcome =
 	    deluge::storage::decodeSongPreviewFromFile(g_reference.path.c_str(), g_referenceImage, &error);
-	// What LoadSongUI::reportPreviewOutcome() records: an error only behind an Error outcome.
+	// What the port answers: an error only behind an Error outcome.
 	g_reference.error = (g_reference.outcome == SongPreviewOutcome::Error) ? error : Error::NONE;
 	g_reference.crc = crc32(&g_referenceImage[0][0], kImageBytes);
 	g_reference.done = true;
@@ -825,11 +895,11 @@ void checkAgainstReference(const char* label, uint32_t crc, bool expectTruncated
 		}
 		return;
 	}
-	if (SongPreviewAbProbe::outcome() != g_reference.outcome || SongPreviewAbProbe::error() != g_reference.error
-	    || crc != g_reference.crc) {
+	if (SongPreviewAbProbe::seen() != SongPreviewAbProbe::seenOf(g_reference.outcome)
+	    || SongPreviewAbProbe::error() != g_reference.error || crc != g_reference.crc) {
 		g_report.fail("[%s]: the browser and the file read disagree: outcome=%s/%s error=%d/%d "
 		              "crc=%08X/%08X (browser/file)",
-		              label, outcomeName(SongPreviewAbProbe::outcome()), outcomeName(g_reference.outcome),
+		              label, seenName(), outcomeName(g_reference.outcome),
 		              static_cast<int>(SongPreviewAbProbe::error()), static_cast<int>(g_reference.error), crc,
 		              g_reference.crc);
 	}
@@ -837,11 +907,12 @@ void checkAgainstReference(const char* label, uint32_t crc, bool expectTruncated
 
 /// The absolute half of a case's check: what BOTH backings must independently produce.
 void checkCase(const char* label, const Case& expected, uint32_t crc) {
-	if (SongPreviewAbProbe::outcome() != expected.outcome) {
-		g_report.fail("[%s]: outcome=%s, expected %s -- the two backings must report the SAME "
+	if (SongPreviewAbProbe::seen() != SongPreviewAbProbe::seenOf(expected.outcome)) {
+		g_report.fail("[%s]: outcome=%s, expected %s (%s) -- the two backings must report the SAME "
 		              "outcome, and an unreadable song, a song with no artwork and a preview past the read window "
 		              "all draw the same blank pads, so nothing else can tell them apart",
-		              label, outcomeName(SongPreviewAbProbe::outcome()), outcomeName(expected.outcome));
+		              label, seenName(), SongPreviewAbProbe::seenName(SongPreviewAbProbe::seenOf(expected.outcome)),
+		              outcomeName(expected.outcome));
 	}
 	if (SongPreviewAbProbe::error() != expected.error) {
 		g_report.fail("[%s]: error=%d, expected %d -- the two backings must put the SAME thing "
@@ -867,9 +938,9 @@ void checkRendered(const char* label, uint32_t crc) {
 	}
 }
 
-/// Has the case in progress finished -- nothing queued for a re-ask, and no op outstanding?
+/// Has the case in progress finished -- has the port answered it?
 bool caseSettled() {
-	return !SongPreviewAbProbe::pending() && !SongPreviewAbProbe::inFlight();
+	return !SongPreviewAbProbe::pending();
 }
 
 /// Start one case: select the song and make the ONE user-driven call.
@@ -900,7 +971,7 @@ CaseDrive driveCase(const char* label, uint64_t windowUs = 0) {
 		g_caseDeferrals++;
 	}
 	// The per-tick surface, and the ONLY thing driven from here on. Nothing in this file retries a
-	// deferred preview itself: if `graphicsRoutine()` stops re-asking, the async leg never lands.
+	// deferred preview itself: if `take()` stops re-asking, the async leg never lands.
 	SongPreviewAbProbe::tick();
 	if (windowUs == 0) {
 		switch (g_caseWait.poll(caseSettled())) {
@@ -918,7 +989,7 @@ CaseDrive driveCase(const char* label, uint64_t windowUs = 0) {
 		return CaseDrive::Settled;
 	}
 	if (stallWindowPassed(windowUs)) {
-		g_report.fail("[%s]: still waiting after %d graphicsRoutine() tick(s) with no further "
+		g_report.fail("[%s]: still waiting after %d take() tick(s) with no further "
 		              "input -- a deferred preview nothing asks for again is blank, errorless and silent",
 		              label, g_caseTicks);
 		return CaseDrive::Wedged;
@@ -1000,7 +1071,7 @@ void runWindowTick() {
 	const uint32_t crc = imageCrc();
 	// Its own tag rather than SP-CASE: the one song the browser must not draw as its reference does, so each
 	// half is held to its own absolute expectation instead.
-	printf("SP-WINDOW outcome=%s | error=%d | crc=%08X | deferrals=%d\n", outcomeName(SongPreviewAbProbe::outcome()),
+	printf("SP-WINDOW outcome=%s | error=%d | crc=%08X | deferrals=%d\n", seenName(),
 	       static_cast<int>(SongPreviewAbProbe::error()), crc, g_caseDeferrals);
 	checkRendered(kWindowLabel, crc);
 
@@ -1134,10 +1205,12 @@ void runCorpusTick() {
 	checkRendered(filename.c_str(), crc);
 	checkAgainstReference(filename.c_str(), crc);
 	g_deferralsByCorpusCase[g_corpusIndex] = g_caseDeferrals;
-	if (SongPreviewAbProbe::outcome() == SongPreviewOutcome::Rendered) {
+	if (SongPreviewAbProbe::seen() == SongPreviewAbProbe::Seen::Pads && crc != blankImageCrc()) {
 		g_corpusRendered++;
 	}
-	if (SongPreviewAbProbe::outcome() == SongPreviewOutcome::Truncated) {
+	// The reference rendered artwork the port answered dark: the port's window ran out before the preview.
+	if (g_reference.outcome == SongPreviewOutcome::Rendered && g_reference.crc != blankImageCrc()
+	    && crc == blankImageCrc()) {
 		// A real song whose preview falls outside the read window is not a fixture decision, it is the
 		// window being too small -- which is what `kSongPreviewWindow` was measured to avoid and what
 		// `song_preview_window_spec.cpp` asserts over the same corpus.
@@ -1227,7 +1300,7 @@ void runSwapTick() {
 
 	case SwapStep::RehearseWait:
 	case SwapStep::Settle:
-		// Deliberately NOT calling graphicsRoutine(): the point of these steps is that nothing
+		// Deliberately NOT calling take(): the point of these steps is that nothing
 		// collects, so the reader's result is left sitting in the channel.
 		g_swapWaited++;
 		if (g_swapWaited >= kPublishTicks) {
@@ -2827,7 +2900,7 @@ constexpr uint64_t kListingStallWindowUs = Browser::kDirectoryStallUs + kStallMa
 /// How long the DX stall case waits for the cartridge load to give up: its bound and a margin.
 constexpr uint64_t kDxStallWindowUs = deluge::gui::ui::DxCartridgeRead::kStallUs + kStallMarginUs;
 /// How long the preview stall case waits for the preview to give up: its bound and a margin.
-constexpr uint64_t kPreviewStallWindowUs = LoadSongUI::kPreviewStallUs + kStallMarginUs;
+constexpr uint64_t kPreviewStallWindowUs = deluge::gui::shell_host::kSongPreviewStallUs + kStallMarginUs;
 static_assert(uint64_t{kStallHoldMs} * 1000 > kListingStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs
                   && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
               "every hold must outlast the wait for the give-up it holds for");
@@ -2937,7 +3010,7 @@ bool beginReloadTurn(int8_t offset) {
 	g_reloadBefore = takeListingSnapshot();
 	markCounters();
 	g_reloadsRunBefore = Browser::reloadsRun();
-	loadSongUI.selectEncoderAction(offset);
+	g_loadBrowser.selectEncoderAction(offset);
 	const bool began = BrowserListingAbProbe::inProgress();
 	printf("SP-PROBE reload turn=%d offset=%d from=%s entered=%s mode=%d began=%d\n", g_reloadTurns,
 	       static_cast<int>(offset), g_reloadBefore.entered.c_str(), Browser::enteredText.c_str(),
@@ -2952,7 +3025,7 @@ bool beginReloadTurn(int8_t offset) {
 /// Report a reload that has landed, against the song it must have landed on.
 void reportReload(const char* kase, const std::string& want) {
 	const int32_t run = Browser::reloadsRun() - g_reloadsRunBefore;
-	const bool open = getCurrentUI() == &loadSongUI;
+	const bool open = getCurrentUI() == &g_loadBrowser;
 	printf("SP-RELOAD case=%s from=%s entered=%s want=%s run=%d kept=%d opens=%d requests=%d open=%d turns=%d\n", kase,
 	       g_reloadBefore.entered.c_str(), Browser::enteredText.c_str(), want.c_str(), run,
 	       g_reloadKeptWhilePending ? 1 : 0, runOpens(), runRequests(), open ? 1 : 0, g_reloadTurns);
@@ -2972,7 +3045,7 @@ void runByPathTick() {
 		changeRootUI(&arrangerView);
 		deluge_file_directory_set_latency_ms(kDirectoryHoldMs);
 		restartByPathWait();
-		if (!openUI(&loadSongUI)) {
+		if (!openUI(&g_loadBrowser)) {
 			g_report.fail("BYPATH the load browser did not open");
 			finishByPathStage();
 			return;
@@ -2988,7 +3061,7 @@ void runByPathTick() {
 		if (g_byPathStep == ByPathStep::Finished) {
 			return;
 		}
-		if (getCurrentUI() != &loadSongUI) {
+		if (getCurrentUI() != &g_loadBrowser) {
 			g_report.fail("BYPATH the load browser's own listing failed (error %d) and closed it",
 			              static_cast<int>(Browser::lastListingFailure()));
 			finishByPathStage();
@@ -3000,7 +3073,7 @@ void runByPathTick() {
 	case ByPathStep::Present:
 		markCounters();
 		restartByPathWait();
-		(void)loadSongUI.setFileByFullPath(OutputType::NONE, kByPathPresent);
+		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathPresent);
 		g_byPathStep = ByPathStep::PresentWait;
 		return;
 
@@ -3009,7 +3082,7 @@ void runByPathTick() {
 			return;
 		}
 		const bool exact = BrowserListingAbProbe::foundExactMatch();
-		const bool open = getCurrentUI() == &loadSongUI;
+		const bool open = getCurrentUI() == &g_loadBrowser;
 		printf("SP-BYPATH present exact=%d entered=%s open=%d opens=%d requests=%d\n", exact ? 1 : 0,
 		       Browser::enteredText.c_str(), open ? 1 : 0, runOpens(), runRequests());
 		checkResumed("bypath(present)");
@@ -3030,7 +3103,7 @@ void runByPathTick() {
 		restartByPathWait();
 		g_listingFailuresBefore = Browser::listingFailures();
 		g_byPathBefore = takeListingSnapshot();
-		(void)loadSongUI.setFileByFullPath(OutputType::NONE, kByPathAbsent);
+		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathAbsent);
 		g_byPathStep = ByPathStep::AbsentWait;
 		return;
 
@@ -3040,7 +3113,7 @@ void runByPathTick() {
 		}
 		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
 		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &loadSongUI;
+		const bool open = getCurrentUI() == &g_loadBrowser;
 		const bool restored = sameListing(takeListingSnapshot(), g_byPathBefore);
 		printf("SP-BYPATH absent failed=%d error=%d open=%d restored=%d opens=%d requests=%d\n", failed,
 		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, runOpens(), runRequests());
@@ -3076,7 +3149,7 @@ void runByPathTick() {
 			return; // still inside the window: turn again next tick
 		}
 		// A second turn while the reload is out. Refused, so the reload still lands one past the file it left.
-		loadSongUI.selectEncoderAction(+1);
+		g_loadBrowser.selectEncoderAction(+1);
 		g_byPathStep = ByPathStep::ReloadForwardWait;
 		return;
 
@@ -3087,7 +3160,7 @@ void runByPathTick() {
 		char want[16];
 		snprintf(want, sizeof(want), "SONG%03d", static_cast<int>(songNumber(g_reloadBefore.entered) + 1));
 		reportReload("fwd", want);
-		if (getCurrentUI() != &loadSongUI) {
+		if (getCurrentUI() != &g_loadBrowser) {
 			finishByPathStage();
 			return;
 		}
@@ -3097,7 +3170,7 @@ void runByPathTick() {
 
 	case ByPathStep::ReloadWrapSeek:
 		restartByPathWait();
-		(void)loadSongUI.setFileByFullPath(OutputType::NONE, kReloadFirst);
+		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kReloadFirst);
 		g_byPathStep = ByPathStep::ReloadWrapSeekWait;
 		return;
 
@@ -3136,7 +3209,7 @@ void runByPathTick() {
 			return;
 		}
 		reportReload("wrap", kReloadLastName);
-		if (getCurrentUI() != &loadSongUI) {
+		if (getCurrentUI() != &g_loadBrowser) {
 			finishByPathStage();
 			return;
 		}
@@ -3165,7 +3238,7 @@ void runByPathTick() {
 			return;
 		}
 		reportReload("wrapdown", kReloadFirstName);
-		if (getCurrentUI() != &loadSongUI) {
+		if (getCurrentUI() != &g_loadBrowser) {
 			finishByPathStage();
 			return;
 		}
@@ -3203,7 +3276,7 @@ void runByPathTick() {
 		deluge_file_directory_set_latency_ms(kDirectoryHoldMs);
 		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
 		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &loadSongUI;
+		const bool open = getCurrentUI() == &g_loadBrowser;
 		const bool restored = sameListing(takeListingSnapshot(), g_reloadBefore);
 		printf("SP-RELOAD-STALL failed=%d error=%d open=%d restored=%d entered=%s ticks=%d\n", failed,
 		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, Browser::enteredText.c_str(), g_byPathTicks);
@@ -3228,7 +3301,7 @@ void runByPathTick() {
 		g_stallStartUs = deluge::runtime::nowUs();
 		g_listingFailuresBefore = Browser::listingFailures();
 		g_byPathBefore = takeListingSnapshot();
-		(void)loadSongUI.setFileByFullPath(OutputType::NONE, kByPathPresent);
+		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathPresent);
 		g_byPathStep = ByPathStep::StallInsideWait;
 		return;
 
@@ -3247,7 +3320,7 @@ void runByPathTick() {
 		}
 		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
 		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &loadSongUI;
+		const bool open = getCurrentUI() == &g_loadBrowser;
 		const bool restored = sameListing(takeListingSnapshot(), g_byPathBefore);
 		printf("SP-LISTING-STALL inside failed=%d error=%d open=%d restored=%d ticks=%d\n", failed,
 		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, g_byPathTicks);
@@ -3263,13 +3336,13 @@ void runByPathTick() {
 	case ByPathStep::StallEntry:
 		// SP-LISTING-STALL, entry. The browser closed and opened again with the hold still on: the listing that opens
 		// it has nothing to fall back to, so it must give up with the card error and close the browser.
-		if (getCurrentUI() == &loadSongUI) {
-			loadSongUI.close();
+		if (getCurrentUI() == &g_loadBrowser) {
+			g_loadBrowser.close();
 		}
 		g_byPathTicks = 0;
 		g_stallStartUs = deluge::runtime::nowUs();
 		g_listingFailuresBefore = Browser::listingFailures();
-		if (!openUI(&loadSongUI)) {
+		if (!openUI(&g_loadBrowser)) {
 			g_report.fail("LISTING-STALL entry: the load browser did not open");
 			finishByPathStage();
 			return;
@@ -3292,7 +3365,7 @@ void runByPathTick() {
 		}
 		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
 		const Error error = Browser::lastListingFailure();
-		const bool closed = getCurrentUI() != &loadSongUI;
+		const bool closed = getCurrentUI() != &g_loadBrowser;
 		printf("SP-LISTING-STALL entry failed=%d error=%d closed=%d ticks=%d\n", failed, static_cast<int>(error),
 		       closed ? 1 : 0, g_byPathTicks);
 		if (failed != 1 || error != Error::SD_CARD || !closed) {
@@ -3554,9 +3627,9 @@ void runDxTick() {
 
 // ── Stage: a preview whose read never answers ───────────────────────────────
 //
-// SP-PREVIEW-STALL. A song's prefix read held far past the preview's bound, with a scroll-in parked as a
-// cursor move parks one: the browser must give up with the card error, draw blank, and release the scroll-in, rather
-// than leave the pads scrolled out. After the DX stage, which leaves prefix reads alone or held; before the by-path
+// SP-PREVIEW-STALL. A song's prefix read held far past the preview's bound: the port must give up with the card error,
+// answer it, and owe nothing afterwards -- a read given up on that answered later would paint a stale song over
+// whatever the browser shows next. After the DX stage, which leaves prefix reads alone or held; before the by-path
 // stage, which uses only the directory channel.
 
 enum class PreviewStallStep : uint8_t { Start, Wait, Finished };
@@ -3566,7 +3639,6 @@ void runPreviewStallTick() {
 	switch (g_previewStallStep) {
 	case PreviewStallStep::Start:
 		deluge_file_prefix_set_latency_ms(kStallHoldMs);
-		SongPreviewAbProbe::parkScrollIn(1);
 		g_stallStartUs = deluge::runtime::nowUs();
 		startCase(kSongsDir, kCases[0].filename);
 		g_previewStallStep = PreviewStallStep::Wait;
@@ -3578,7 +3650,6 @@ void runPreviewStallTick() {
 			return;
 		}
 		if (drive == CaseDrive::Wedged) {
-			currentUIMode = UI_MODE_NONE;
 			deluge_file_prefix_set_latency_ms(0);
 			g_caseStarted = false;
 			g_caseSettled = false;
@@ -3587,19 +3658,16 @@ void runPreviewStallTick() {
 		}
 		const uint32_t crc = imageCrc();
 		const bool blank = crc == blankImageCrc();
-		const int32_t scroll = SongPreviewAbProbe::parkedScrollIn();
-		printf("SP-PREVIEW-STALL outcome=%s error=%d blank=%d scroll=%d ticks=%d\n",
-		       outcomeName(SongPreviewAbProbe::outcome()), static_cast<int>(SongPreviewAbProbe::error()), blank ? 1 : 0,
-		       scroll, g_caseTicks);
-		if (SongPreviewAbProbe::outcome() != SongPreviewOutcome::Error || SongPreviewAbProbe::error() != Error::SD_CARD
-		    || !blank || scroll != 0) {
+		const bool after = SongPreviewAbProbe::answersAgain();
+		printf("SP-PREVIEW-STALL outcome=%s error=%d blank=%d after=%d ticks=%d\n", seenName(),
+		       static_cast<int>(SongPreviewAbProbe::error()), blank ? 1 : 0, after ? 1 : 0, g_caseTicks);
+		if (SongPreviewAbProbe::seen() != SongPreviewAbProbe::Seen::Error
+		    || SongPreviewAbProbe::error() != Error::SD_CARD || !blank || after) {
 			g_report.fail("PREVIEW-STALL a preview whose read never answered did not give up: outcome=%s error=%d "
-			              "blank=%d scroll=%d, wanted error/%d, a blank image and the scroll-in released",
-			              outcomeName(SongPreviewAbProbe::outcome()), static_cast<int>(SongPreviewAbProbe::error()),
-			              blank ? 1 : 0, scroll, static_cast<int>(Error::SD_CARD));
+			              "blank=%d after=%d, wanted error/%d, a blank image and nothing answered after it",
+			              seenName(), static_cast<int>(SongPreviewAbProbe::error()), blank ? 1 : 0, after ? 1 : 0,
+			              static_cast<int>(Error::SD_CARD));
 		}
-		// The released scroll-in set the UI mode, and the stages after this one gate on UI_MODE_NONE.
-		currentUIMode = UI_MODE_NONE;
 		deluge_file_prefix_set_latency_ms(0);
 		g_caseStarted = false;
 		g_caseSettled = false;
@@ -3612,26 +3680,25 @@ void runPreviewStallTick() {
 	}
 }
 
-// ── Stage: the scroll-in that opens the browser ─────────────────────────────
+// ── Stage: the preview the opening browser waits on ─────────────────────────
 //
-// SP-OPEN-SCROLL. Opening the browser asks for the first song's preview and starts a vertical scroll-in out of
-// `PadLEDs::imageStore`; the scroll's timer fires before the preview's read has answered. The scroll must not take a
-// row from the store until the preview has filled it: once it finishes, the pads must hold the whole preview, the
-// first row brought in (the bottom one) included. After the acquire stage and before the DX stage, whose held reads
-// would leave the prefix channel busy.
+// SP-OPEN-SCROLL. Opening the browser asks for the first song's preview, and the browser's scroll-in brings in only
+// what the port has answered. On the port's side: the take made in the same tick as the request answers nothing (the
+// read has not run), so nothing dark can be taken for the song; and once the read lands, the answer carries every row
+// of the preview, the bottom one -- the scroll's first -- included. After the acquire stage and before the DX stage,
+// whose held reads would leave the prefix channel busy.
 
 enum class OpenScrollStep : uint8_t { Start, Wait, Finished };
 OpenScrollStep g_openScrollStep = OpenScrollStep::Start;
-/// Whether the preview was still owed when the scroll's timer first fired: without it the stage proves nothing.
+/// Whether the preview was still owed at the first take: without it the stage proves nothing.
 bool g_openScrollPendingAtTimer = false;
 
 void runOpenScrollTick() {
 	switch (g_openScrollStep) {
 	case OpenScrollStep::Start:
 		startCase(kSongsDir, kCases[0].filename);
-		SongPreviewAbProbe::beginOpenScrollIn();
+		SongPreviewAbProbe::tick();
 		g_openScrollPendingAtTimer = SongPreviewAbProbe::pending();
-		SongPreviewAbProbe::scrollTimer();
 		g_openScrollStep = OpenScrollStep::Wait;
 		return;
 
@@ -3641,29 +3708,29 @@ void runOpenScrollTick() {
 			return;
 		}
 		if (drive == CaseDrive::Wedged) {
-			currentUIMode = UI_MODE_NONE;
 			g_caseStarted = false;
 			g_caseSettled = false;
 			g_openScrollStep = OpenScrollStep::Finished;
 			return;
 		}
-		// The rest of the scroll, in this one tick: the app's render pass may repaint the live image between ticks.
-		int32_t timers = 0;
-		while (currentUIMode == UI_MODE_VERTICAL_SCROLL && timers < 2 * kDisplayHeight) {
-			SongPreviewAbProbe::scrollTimer();
-			timers++;
+		const bool finished = !SongPreviewAbProbe::pending();
+		// Every row of the answer written: none still carries the poison startCase() laid down.
+		const RGB poison{.r = 0xA5, .g = 0x5A, .b = 0xC3};
+		bool whole = true;
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
+				const RGB& pad = PadLEDs::imageStore[y][x];
+				whole = whole && !(pad.r == poison.r && pad.g == poison.g && pad.b == poison.b);
+			}
 		}
-		const bool finished = currentUIMode == UI_MODE_NONE;
-		const bool whole = memcmp(&PadLEDs::image[0][0], &PadLEDs::imageStore[0][0], kImageBytes) == 0;
 		const bool rendered = imageCrc() == uniformImageCrc(kCases[0].pad);
 		printf("SP-OPEN-SCROLL pendingAtTimer=%d finished=%d whole=%d rendered=%d timers=%d\n",
-		       g_openScrollPendingAtTimer ? 1 : 0, finished ? 1 : 0, whole ? 1 : 0, rendered ? 1 : 0, timers);
+		       g_openScrollPendingAtTimer ? 1 : 0, finished ? 1 : 0, whole ? 1 : 0, rendered ? 1 : 0, g_caseTicks);
 		if (!g_openScrollPendingAtTimer || !finished || !whole || !rendered) {
-			g_report.fail("OPEN-SCROLL the browser's opening scroll-in did not bring in the whole preview: "
+			g_report.fail("OPEN-SCROLL the opening browser's preview did not arrive whole: "
 			              "pendingAtTimer=%d finished=%d whole=%d rendered=%d, wanted all 1",
 			              g_openScrollPendingAtTimer ? 1 : 0, finished ? 1 : 0, whole ? 1 : 0, rendered ? 1 : 0);
 		}
-		currentUIMode = UI_MODE_NONE;
 		g_caseStarted = false;
 		g_caseSettled = false;
 		g_openScrollStep = OpenScrollStep::Finished;

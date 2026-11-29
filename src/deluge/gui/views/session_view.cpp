@@ -27,7 +27,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -974,7 +974,7 @@ midiLearnMelodicInstrumentAction:
 				// A song load releases held pads before it takes the UIs down; the tap must not enter a clip then.
 				if (performActionOnPadRelease && xDisplay == selectedClipPressXDisplay
 				    && AudioEngine::audioSampleTimer - selectedClipTimePressed < kShortPressTime
-				    && !loadSongUI.isLoadingSong()) {
+				    && !songLoader.isLoadingSong()) {
 
 					// Not allowed if recording arrangement
 					if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
@@ -4090,7 +4090,7 @@ ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
 	// be refactored
 
 	if (currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
-	    || loadSongUI.isLoadingSong()) {
+	    || songLoader.isLoadingSong()) {
 		return ActionResult::DEALT_WITH;
 	}
 

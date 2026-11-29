@@ -37,7 +37,7 @@
 #include "effects/reverb.h"
 #include "effects/sidechain.h"
 #include "extern.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"

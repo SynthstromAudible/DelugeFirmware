@@ -39,7 +39,7 @@
 
 #include "gui/context_menu/delete_file.h"
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/save/save_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "hid/button.h"
@@ -68,6 +68,34 @@
 
 DELUGE_SCENARIO_DECLARE(path_operations);
 
+/// A legacy save browser on the song's own folder, as the save browsers the delete menu still opens over list theirs:
+/// the browser the delete stages open the real delete menu in, and the `Browser` instance the folder creation runs on.
+class PathOperationsSaveBrowser final : public SaveUI {
+public:
+	PathOperationsSaveBrowser() {
+		filePrefix = "SONG";
+		title = "Save song";
+	}
+	bool opened() override {
+		if (!SaveUI::opened()) {
+			return false;
+		}
+		currentFolderIsEmpty = false;
+		currentDir = currentSong->project.metadata.dir_path;
+		beginListingOrRetryLater({.action = ListingAction::Open, .direction = 0, .defaultDir = "SONGS"});
+		return true;
+	}
+	UIType getUIType() override { return UIType::SAVE_SONG; }
+	/// The browser's own name for the selected file, as scrolling to it sets it.
+	void nameFromSelection() { (void)setEnteredTextFromCurrentFilename(); }
+	/// SHIFT+SAVE's delete menu on the selected file.
+	void openDeleteMenu() { goIntoDeleteFileContextMenu(); }
+};
+
+namespace {
+PathOperationsSaveBrowser g_saveBrowser;
+} // namespace
+
 /// Reaches `Browser`'s protected state for the delete stages. Declared a friend by `Browser`.
 class PathOperationsBrowserProbe {
 public:
@@ -82,7 +110,7 @@ public:
 	static bool openSaveBrowserOn(const char* dir) {
 		changeRootUI(&arrangerView);
 		currentSong->project.metadata.dir_path = dir;
-		return openUI(&saveSongUI);
+		return openUI(&g_saveBrowser);
 	}
 	/// Tick the browser while its listing runs, and say whether it still is. Nothing else in the headless harness ticks
 	/// a browser, and the listing runs on the browser's tick.
@@ -106,7 +134,7 @@ public:
 		for (int32_t i = 0; i < Browser::listing.size(); i++) {
 			if (deluge::string::caselessEquals(Browser::listing.items()[i].displayName(), name)) {
 				Browser::fileIndexSelected = i;
-				(void)saveSongUI.setEnteredTextFromCurrentFilename();
+				g_saveBrowser.nameFromSelection();
 				return true;
 			}
 		}
@@ -114,7 +142,7 @@ public:
 	}
 	/// Open the real delete menu on the selected file, through the gesture's own entry.
 	static bool openDeleteMenu() {
-		saveSongUI.goIntoDeleteFileContextMenu();
+		g_saveBrowser.openDeleteMenu();
 		return getCurrentUI() == &deluge::gui::context_menu::deleteFile;
 	}
 	/// Accept the delete menu, as the select button does.
@@ -536,9 +564,9 @@ void runTick() {
 
 	case Stage::Nested:
 		// Through the REAL entry point. Its three segments are all absent, so this exercises the walk.
-		// `saveSongUI` is used only because the method needs a `Browser` instance and this one already
-		// exists -- the folder creation is the same code whichever browser calls it.
-		(void)saveSongUI.createFoldersRecursiveIfNotExists(kNestedPath);
+		// The delete stages' save browser is used only because the method needs a `Browser` instance -- the folder
+		// creation is the same code whichever browser calls it.
+		(void)g_saveBrowser.createFoldersRecursiveIfNotExists(kNestedPath);
 		g_wait = Wait{g_report, "the nested folders created", kMaxNestedTicks};
 		g_stage = Stage::NestedCheck;
 		break;
@@ -555,7 +583,7 @@ void runTick() {
 		g_nestedCreated = directoryExists(kNestedPath) ? 1 : 0;
 		// Called a second time on a path that now exists: "make sure this is there" must be success,
 		// not EXISTS. Every caller of this relies on that, since the folders usually already exist.
-		(void)saveSongUI.createFoldersRecursiveIfNotExists(kNestedPath);
+		(void)g_saveBrowser.createFoldersRecursiveIfNotExists(kNestedPath);
 		g_nestedIdempotent = directoryExists(kNestedPath) ? 1 : 0;
 		g_stage = Stage::DeleteOpen;
 		break;
@@ -769,8 +797,8 @@ void runTick() {
 		if (getCurrentUI() == &deluge::gui::context_menu::deleteFile) {
 			deluge::gui::context_menu::deleteFile.close();
 		}
-		if (getCurrentUI() == &saveSongUI) {
-			saveSongUI.close();
+		if (getCurrentUI() == &g_saveBrowser) {
+			g_saveBrowser.close();
 		}
 		currentSong->project.metadata.dir_path = g_songDirBefore;
 		g_stage = Stage::Report;

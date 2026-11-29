@@ -26,10 +26,9 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
-#include "gui/ui/load/load_song_ui.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -241,7 +240,7 @@ doEndMidiLearnPressSession:
 							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING));
 						}
 						else {
-							openUI(&saveSongUI);
+							(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
 						}
 					}
 					else {
@@ -284,14 +283,7 @@ doEndMidiLearnPressSession:
 					currentUIMode = UI_MODE_NONE;
 
 					if ((int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed) < kShortPressTime) {
-						bool success = openUI(&loadSongUI);
-
-						// Need to redraw everything if no success, because the LoadSongUI does some drawing before even
-						// determining whether it can start successfully
-						if (!success) {
-							//((ViewScreen*)getCurrentUI())->renderAllRows();
-							// beginSession();
-						}
+						(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
 					}
 					else {
 						indicator_leds::setLedState(IndicatorLED::LOAD, false);

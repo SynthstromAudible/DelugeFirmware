@@ -43,11 +43,10 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/context_menu/overwrite_file.h"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_song_ui.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -61,6 +60,7 @@
 #include "model/song/song.h"
 #include "storage/byte_channel.h"
 #include "storage/flash_storage.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
 #include <cstdio>
@@ -78,37 +78,52 @@
 
 DELUGE_SCENARIO_DECLARE(song_save_channel);
 
-/// Reaches the protected ENTER gesture. A save made by calling into the save machinery directly would not be
-/// the save a user makes, and this gate exists to test the one they make.
+/// Drives the song save as the song save browser does: ENTER hands the saver a request for the typed name, an Exists
+/// answer is what puts the browser's overwrite prompt up, and the prompt's OK saves again allowed to overwrite. The
+/// saver's events are heard here, as the browser hears them.
 class SongSaveChannelProbe {
 public:
+	/// Put the save on a folder, with nothing typed yet.
 	static bool openOn(const char* dir) {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		if (!openUI(&saveSongUI)) {
-			return false;
-		}
-		for (int32_t t = 0; Browser::isListingInProgress() && t < 200; t++) {
-			saveSongUI.graphicsRoutine();
-		}
-		return !Browser::isListingInProgress();
+		dir_ = dir;
+		name_.clear();
+		return true;
 	}
-	/// Tick the browser just opened while its listing runs, and say whether it still is. Nothing else in the
-	/// headless harness ticks a browser, and the listing runs on the browser's tick surface.
-	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
+	static void typeName(const char* name) { name_ = name; }
+	/// What an ENTER press starts.
+	static void pressEnter() { save(false); }
+	/// The overwrite prompt's BACK: nothing is saved, and the prompt is gone.
+	static void dismissOverwrite() { promptOpen_ = false; }
+	/// Whether the last save answered that its name is taken, and no save has landed since.
+	static bool overwritePromptOpen() { return promptOpen_; }
+	/// The overwrite prompt's OK: the same save, allowed to overwrite.
+	static void confirmOverwrite() { save(true); }
+
+private:
+	static void save(bool mayOverwrite) {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = mayOverwrite,
+		        .collectingSamples = false,
+		        .filePath =
+		            dir_ + "/" + name_ + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name_,
+		        .dirPath = dir_,
+		    },
+		    &heard);
+	}
+	static void heard(SongSaveEvent event, const deluge::storage::SaveRequest& /*request*/) {
+		if (event == SongSaveEvent::Exists) {
+			promptOpen_ = true;
 		}
-		return Browser::isListingInProgress();
+		else if (event == SongSaveEvent::Saved) {
+			promptOpen_ = false;
+		}
 	}
-	static void typeName(const char* name) { Browser::enteredText = name; }
-	static void pressEnter() { saveSongUI.enterKeyPress(); }
-	static void pressBack() {
-		(void)saveSongUI.buttonAction(deluge::hid::button::BACK, true);
-		(void)saveSongUI.buttonAction(deluge::hid::button::BACK, false);
-	}
-	static bool overwritePromptOpen() { return getCurrentUI() == &deluge::gui::context_menu::overwriteFile; }
-	static void confirmOverwrite() { (void)deluge::gui::context_menu::overwriteFile.acceptCurrentOption(); }
+	static inline std::string dir_;
+	static inline std::string name_;
+	static inline bool promptOpen_{};
 };
 
 namespace {
@@ -145,7 +160,7 @@ constexpr const char* kSettingsPath = "SETTINGS/CommunityFeatures.XML";
 /// idle.
 constexpr int32_t kSettingsTicks = 200;
 /// How long the byte channel holds the document write in the held leg, in virtual milliseconds. The save's own stall
-/// bound is `SaveSongUI::documentStallLimitUs()`; the check measures how long the save actually spent on the held
+/// bound is `SongSaver::documentStallLimitUs()`; the check measures how long the save actually spent on the held
 /// write and requires more than that, rather than assuming it. Applied to document writes only
 /// (`deluge_file_bytes_set_write_from_latency_ms`), so the existence checks before it and the read-back, unlink and
 /// rename after it run at the card's own pace.
@@ -214,8 +229,6 @@ int32_t g_heldTicksBefore = 0;
 int32_t g_heldTicks = 0;
 uint32_t g_crcReference = 0;
 size_t g_bytesReference = 0;
-/// Whether the load a wait stage is driving has started, or is still waiting on the load browser's own listing.
-bool g_loadBegun = false;
 /// The startup-song mode before the upgrade leg set LASTOPENED, put back after it.
 StartupSongMode g_startupModeBefore = StartupSongMode::BLANK;
 
@@ -306,7 +319,7 @@ void inflateSong() {
 /// base class drives. Reading the card while any is still running asks a question the save has not
 /// answered yet.
 bool saveMachineryIdle() {
-	return !saveSongUI.collectInFlight() && !saveSongUI.docInFlight() && !SaveUI::saveInFlight();
+	return !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 }
 
 /// Start loading the saved document back through the real loader.
@@ -320,26 +333,13 @@ bool saveMachineryIdle() {
 /// spun here could never see one finish, however long it waited.
 bool beginSavedSongLoad(const char* path) {
 	currentSong->setSongFullPath(path);
-	g_loadBegun = false;
-	return openUI(&loadSongUI);
+	songLoader.beginLoad(path);
+	return true;
 }
 
-/// Drive the load beginSavedSongLoad() opened, one tick at a time.
-///
-/// The load browser's own listing lands first, as a LOAD press waits for it: loading over a listing still suspended
-/// would leave its machine active for the next browser to resume as its own. Only then does the load start, once.
-/// @return Whether the load is still running.
+/// @return Whether the load beginSavedSongLoad() started is still running.
 bool savedSongLoadRunning() {
-	if (!g_loadBegun) {
-		if (Browser::isListingInProgress()) {
-			loadSongUI.graphicsRoutine();
-			return true;
-		}
-		loadSongUI.beginLoad();
-		g_loadBegun = true;
-		return true;
-	}
-	return loadSongUI.isLoadingSong();
+	return songLoader.isLoadingSong();
 }
 
 void runTick() {
@@ -361,17 +361,14 @@ void runTick() {
 		break;
 	}
 	case Stage::Fixture: {
-		// the save pushes the overwrite context menu with openUI(), which needs a root UI
-		// beneath it -- this harness boots without one.
+		// The save's popups and the loads back draw over a root UI, and this harness boots without one.
 		changeRootUI(&arrangerView);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;
 	}
 	case Stage::FixtureWait: {
-		if (!SongSaveChannelProbe::listingInProgress()) {
-			g_stage = Stage::SaveFirst;
-		}
+		g_stage = Stage::SaveFirst;
 		break;
 	}
 	case Stage::SaveFirst: {
@@ -382,28 +379,28 @@ void runTick() {
 		break;
 	}
 	case Stage::SaveFirstBack: {
-		// SS-BACKMIDSAVE / SS-EXITMIDSAVE. Leave the save screen while the save is still running, both ways a
-		// user can: a BACK press, and the long-press exit the BACK timer fires. A song save spans many ticks
-		// with the UI live; this guards against leaving closing the save screen mid-save, which would leave the
-		// save's own close() running against a UI stack it is no longer on and reading uiNavigationHierarchy[-1]
-		// out of bounds.
-		const bool inFlight = saveSongUI.collectInFlight() || saveSongUI.docInFlight() || SaveUI::saveInFlight();
-		SongSaveChannelProbe::pressBack();
-		const bool backBlocked = getCurrentUI() == &saveSongUI;
+		// SS-BACKMIDSAVE / SS-EXITMIDSAVE. A song save spans many ticks with the UI live, and the save browser takes
+		// no input -- BACK and the long-press exit included -- for as long as its save port says the save runs
+		// (the browser's own refusal is its scene spec's). The machine side, here: mid-save the port must still
+		// report the save in flight (back), and must refuse a second save rather than start one over it (exit).
+		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || SaveUI::saveInFlight();
+		auto& port = deluge::gui::shell_host::song_save();
+		const bool backBlocked = port.in_flight();
 		printf("SS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);
 		if (!inFlight) {
 			g_report.fail("BACKMIDSAVE the save had already finished; nothing was pressed mid-save, so this proves "
 			              "nothing");
 		}
 		else if (!backBlocked) {
-			g_report.fail("BACKMIDSAVE BACK closed the save screen while the save was still running");
+			g_report.fail("BACKMIDSAVE the save port said the save was over while it was still running");
 		}
 		if (backBlocked) {
-			(void)saveSongUI.exitUI();
-			const bool exitBlocked = getCurrentUI() == &saveSongUI;
+			const auto second = port.save({.dir = kSaveDir, .name = "SSTEST09"});
+			const bool exitBlocked =
+			    !second.has_value() && second.error() == deluge::ui::scenes::bind::SaveRefusal::InFlight;
 			printf("SS-EXITMIDSAVE exit=%d\n", (int)exitBlocked);
 			if (!exitBlocked) {
-				g_report.fail("EXITMIDSAVE a long-press exit closed the save screen while the save was running");
+				g_report.fail("EXITMIDSAVE the save port started a second save while the first was running");
 			}
 		}
 		else {
@@ -431,7 +428,7 @@ void runTick() {
 		// SS-GREW first. If the fixture did not outgrow the buffer, every other check here is running
 		// over a path that never grows the staged buffer, and saying so first is what stops a green run being
 		// mistaken for a meaningful one.
-		const int32_t doublings = SaveSongUI::stagedDocumentGrowths();
+		const int32_t doublings = SongSaver::stagedDocumentGrowths();
 		printf("SS-GREW doublings=%d\n", doublings);
 		if (doublings < 2) {
 			g_report.fail("GREW the song did not outgrow the staging buffer twice; the growth path was"
@@ -452,7 +449,7 @@ void runTick() {
 		// after having already written the file. So the file being here says nothing; only the save
 		// reaching its end does. Reporting the real count rather than a fixed string is the
 		// difference between a check and a decoration.
-		const int32_t completed = SaveSongUI::documentSavesCompleted();
+		const int32_t completed = SongSaver::documentSavesCompleted();
 		printf("SS-VERIFIED completedSaves=%d\n", completed);
 		if (completed != 1) {
 			g_report.fail("VERIFIED the save wrote a file but never completed; its read-back check"
@@ -487,12 +484,9 @@ void runTick() {
 		break;
 	}
 	case Stage::Reopen: {
-		// A successful save ENDS in close(), which pops the browser off the UI stack, so a second
-		// save has to reach the save screen again exactly as the user would.
+		// The save browser again, as the user reaches it for a second save; the name is typed on the next tick.
 		changeRootUI(&arrangerView);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
-		// Typing happens on the NEXT tick: the listing this open starts is async, and when it settles
-		// it picks a brand-new unused name, which would silently aim the second save at a free slot.
 		g_stage = Stage::SaveSecond;
 		break;
 	}
@@ -637,15 +631,15 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldSave: {
-		g_heldCompletedBefore = SaveSongUI::documentSavesCompleted();
-		g_heldWriteServedBefore = SaveSongUI::documentWriteChannelServedOps();
+		g_heldCompletedBefore = SongSaver::documentSavesCompleted();
+		g_heldWriteServedBefore = SongSaver::documentWriteChannelServedOps();
 		g_heldWriteUs = 0;
 		g_heldStartUs = 0;
 		SongSaveChannelProbe::typeName(kHeldName);
 		// Only the document write is held: the steps before it may be given up on past the stall bound, and would
 		// be. The save runs its steps on its own job, as soon as the channel answers, so the hold is set before the
 		// save starts rather than when the write is observed about to issue -- no scenario tick falls in between.
-		g_heldTicksBefore = SaveSongUI::channelDocumentTicks();
+		g_heldTicksBefore = SongSaver::channelDocumentTicks();
 		deluge_file_bytes_set_write_from_latency_ms(kHeldLatencyMs);
 		SongSaveChannelProbe::pressEnter();
 		g_wait = Wait{g_report, "the held save finishing", kMaxWaitTicks};
@@ -655,13 +649,13 @@ void runTick() {
 	case Stage::HeldWait: {
 		// The held save names a free target, so the document machine's first channel step is the write: the hold is
 		// timed from the machine's start, not from Enter, which the existence check and collection come between.
-		if (g_heldStartUs == 0 && saveSongUI.docInFlight()) {
+		if (g_heldStartUs == 0 && songSaver.docInFlight()) {
 			g_heldStartUs = deluge_clock_now();
 		}
 		if (g_heldStartUs != 0 && g_heldWriteUs == 0
-		    && SaveSongUI::documentWriteChannelServedOps() > g_heldWriteServedBefore) {
+		    && SongSaver::documentWriteChannelServedOps() > g_heldWriteServedBefore) {
 			g_heldWriteUs = deluge_clock_now() - g_heldStartUs;
-			g_heldTicks = SaveSongUI::channelDocumentTicks() - g_heldTicksBefore;
+			g_heldTicks = SongSaver::channelDocumentTicks() - g_heldTicksBefore;
 			deluge_file_bytes_set_write_from_latency_ms(0);
 		}
 		switch (g_wait.poll(saveMachineryIdle())) {
@@ -680,12 +674,12 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldCheck: {
-		const int32_t completed = SaveSongUI::documentSavesCompleted() - g_heldCompletedBefore;
+		const int32_t completed = SongSaver::documentSavesCompleted() - g_heldCompletedBefore;
 		std::vector<uint8_t> bytes;
 		const bool present = readWholeFile(kHeldPath, bytes);
 		const uint32_t crc = present ? crc32(bytes.data(), bytes.size()) : 0;
 		const auto heldUs = static_cast<long long>(g_heldWriteUs);
-		const auto bound = static_cast<long long>(saveSongUI.documentStallLimitUs());
+		const auto bound = static_cast<long long>(songSaver.documentStallLimitUs());
 		printf("SS-HELD completed=%d present=%d bytes=%zu crc=%08X heldUs=%lld heldTicks=%d boundUs=%lld ticks=%d\n",
 		       (int)completed, (int)present, bytes.size(), crc, heldUs, (int)g_heldTicks, bound, g_wait.ticks());
 		if (heldUs <= bound) {
@@ -758,7 +752,7 @@ void runTick() {
 		printf("SS-UPGRADE prompted=%d kept=%d saved=%d path=%s\n", (int)prompted, (int)kept, (int)saved, path.c_str());
 		if (prompted) {
 			g_report.fail("UPGRADE saving over a song loaded from XML asked to overwrite");
-			SongSaveChannelProbe::pressBack();
+			SongSaveChannelProbe::dismissOverwrite();
 		}
 		if (!kept) {
 			g_report.fail("UPGRADE the XML song is gone or changed");
@@ -802,9 +796,9 @@ void runTick() {
 		// them: either number alone reads as a success on a build where half the steps quietly took
 		// the other arm.
 		printf("SS-SUMMARY served=%d inlineServed=%d channelTicks=%d steps=%d writeServed=%d\n",
-		       (int)SaveSongUI::documentChannelServedOps(), (int)SaveSongUI::documentInlineServedOps(),
-		       (int)SaveSongUI::channelDocumentTicks(), (int)SaveSongUI::documentSteps(),
-		       (int)SaveSongUI::documentWriteChannelServedOps());
+		       (int)SongSaver::documentChannelServedOps(), (int)SongSaver::documentInlineServedOps(),
+		       (int)SongSaver::channelDocumentTicks(), (int)SongSaver::documentSteps(),
+		       (int)SongSaver::documentWriteChannelServedOps());
 		g_report.printResult();
 		fflush(stdout);
 		g_summaryPrinted = true;

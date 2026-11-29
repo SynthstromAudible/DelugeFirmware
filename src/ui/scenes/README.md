@@ -22,6 +22,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `menu/` | the `Node` data model (`node.h`), `MenuContext` (`context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
 | `bind/` | `deluge_ui_scenes_bind`, its own library: what a node edits (`bind::Target`), read from the model's records and the engines' descriptors; the ports (`bind/ports/`, collected in `bind::Ports`) a scene reads and writes the host through; writes leave as requests |
 | `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each holds its present step beside it: `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp`, `recorder/present.cpp` and `context_menu/present_window.cpp` |
+| `song_load/`, `save/` | the song load and save browsers, which the views' LOAD and SAVE open over the root; both browse through `browser/core/` (`FileBrowse`, and `FavouritesRow` beside the sample browser's) and hand the song's work to the `SongLoad`, `SongSave` and `SongPreview` ports |
 | `overlay/` | the param popup, the count-in digit and the screensaver drawing |
 | `slicing/`, `audio_clip/`, `timeline/` | the slicer (its present members in `slicing/present.cpp`), the audio clip view (the first root scene; its present members in `audio_clip/present.cpp`), and the scroll/zoom state clip views share |
 | `services/` | `ModKnobs`, `GlobalControls`, `MidiLearn` and what they share (knob pushes, source names, view state, the waveform read and paint, the peak retry, favourites) |
@@ -38,6 +39,8 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 7` | `overlay::CountInScene` |
 | `FirstApp + 8` | `slicing::SlicerScene` |
 | `FirstApp + 9` | `audio_clip::AudioClipScene` (root) |
+| `FirstApp + 10` | `save::SaveScene` |
+| `FirstApp + 11` | `song_load::SongLoadScene` |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local
@@ -116,7 +119,7 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
   (`scenes-no-engine-pointers`). `currentSong` is never named (`scenes-currentSong`): the song
   arrives through `MenuContext` or `Services`.
 * **No legacy UI.** No root-UI global or UI-stack call (`scenes-no-root-ui`: `getRootUI(`,
-  `openUI(`, `sessionView`, `renameClipUI`, `loadSongUI`, …), no `display->` (`scenes-no-display`), no legacy output
+  `openUI(`, `sessionView`, `renameClipUI`, …), no `display->` (`scenes-no-display`), no legacy output
   driver (`scenes-no-legacy-hid-drivers`: `uiNeedsRendering(`, `PadLEDs::`, `indicator_leds::`,
   `uiTimerManager.`), no legacy waveform renderer or navigator (`scenes-no-legacy-waveform`), no stem-export process
   call (`scenes-no-stem-export-process`). Where a ported item has to run a root-UI behaviour it names it for the host

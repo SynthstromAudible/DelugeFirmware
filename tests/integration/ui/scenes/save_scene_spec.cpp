@@ -1,0 +1,179 @@
+/// @file
+/// @brief The save browser's arms the song-browser differential does not reach: the options' COLLECT MEDIA and CREATE
+///        FOLDER, the delete reaching the card, and a save refused while another runs. On
+///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
+
+#include "support/fake_song_ports.h"
+
+#include "gui/l10n/strings.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/save/save_scene.h"
+#include "ui/shell/input_lowering.h"
+
+#include "cppspec.hpp"
+#include "fakes.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+#include "support/spec_main.h"
+
+namespace {
+
+namespace bind = deluge::ui::scenes::bind;
+namespace sv = deluge::ui::scenes::save;
+using deluge::ui::scenes::spec::FakeSongSave;
+
+/// @brief The save browser opened over fakes, as the host opens it.
+struct Opened {
+	FakeSongSave save;
+	bind::test::RecordingCardActions cards;
+	/// @param name The song's name; empty for a song never saved.
+	explicit Opened(std::string name = "SONG001") {
+		save.name = std::move(name);
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.song_save = &save;
+		ctx.ports.card_actions = &cards;
+		sv::save_scene().open(ctx);
+		(void)sv::save_scene().on_enter(deluge::ui::shell::SceneId{sv::kSaveSceneKind, 0});
+		(void)sv::save_scene().after_render(); // the opening listing, run inline, lands
+	}
+	~Opened() { sv::save_scene().on_exit(); }
+	Opened(const Opened&) = delete;
+	Opened& operator=(const Opened&) = delete;
+};
+
+/// @brief Shift+SAVE delivered to @p scene directly, so the popup it asks for can be read off its result.
+template <class SceneT>
+deluge::ui::shell::Result shift_save(SceneT& scene) {
+	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), true, false, 0, lowering.profile(),
+	                                       &lowering};
+	return scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
+	                                               .on = true,
+	                                               .button = deluge::ui::shell::ButtonId::Save},
+	                    ctx);
+}
+
+/// @return The popup string @p r asks the shell to show, or -1.
+int popup_of(const deluge::ui::shell::Result& r) {
+	for (const deluge::ui::shell::Action& a : r.actions) {
+		if (a.kind == deluge::ui::shell::Action::Kind::Popup) {
+			return a.popup_string;
+		}
+	}
+	return -1;
+}
+
+} // namespace
+
+// clang-format off
+describe save_scene("the save browser", $ {
+	it("offers the song's next free name, and saves it collecting media from the options", _ {
+		Opened o;
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG001A"});
+		std::array<uint8_t, 3> options{};
+		expect(sv::save_scene().options_now(options)).to_equal(std::size_t{2}); // COLLECT MEDIA, CREATE FOLDER
+		expect(static_cast<int>(options[0])).to_equal(static_cast<int>(sv::SaveOption::CollectMedia));
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_false();
+		expect(o.save.requests.size()).to_equal(std::size_t{1});
+		const bind::SaveRequest& r = o.save.requests[0];
+		expect(r.dir).to_equal(std::string{"SONGS"});
+		expect(r.name).to_equal(std::string{"SONG001A"});
+		expect(r.may_overwrite).to_be_false();
+		expect(r.collect_media).to_be_true();
+		expect(static_cast<int>(sv::save_scene().state())).to_equal(static_cast<int>(sv::SaveScene::State::Saving));
+	});
+
+	it("offers a song never saved the slot after the folder's highest, its digits kept", _ {
+		Opened o{""};
+		// SONG001 and SONG002 are the folder's slots; MY_SONG is not one.
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG003"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
+	});
+
+	it("makes a folder of the typed name and goes into it", _ {
+		Opened o;
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		expect(o.save.folders_made.size()).to_equal(std::size_t{1});
+		expect(o.save.folders_made[0]).to_equal(std::string{"SONGS/SONG001A"});
+	});
+
+	it("asks the card to delete the selected file, and offers DELETE only on a file", _ {
+		Opened o;
+		// The opening lands on no entry: the offered name is a new file. Nothing to delete.
+		expect(sv::save_scene().file_index()).to_equal(-1);
+		sv::save_scene().delete_selected();
+		expect(o.cards.removed.empty()).to_be_true();
+		// A turn selects an entry; turning on past the folder lands on a file.
+		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), lowering.shift(),
+		                                       lowering.sticky(), 0,                   lowering.profile(),
+		                                       &lowering};
+		const auto turn = [&] {
+			(void)sv::save_scene().handle(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+			                               .encoder = deluge::ui::widgets::core::EncoderRole::Select,
+			                               .delta = 1},
+			    ctx);
+		};
+		turn();
+		if (sv::save_scene().entered_text() == "LIVE") {
+			turn();
+		}
+		std::array<uint8_t, 3> options{};
+		const std::size_t n = sv::save_scene().options_now(options);
+		expect(static_cast<int>(options[n - 1])).to_equal(static_cast<int>(sv::SaveOption::Delete));
+		sv::save_scene().delete_selected();
+		expect(o.cards.removed.size()).to_equal(std::size_t{1});
+		expect(o.cards.removed[0].starts_with("SONGS/")).to_be_true();
+	});
+
+	it("refuses Shift+SAVE on a folder with a popup, and offers nothing for deletion", _ {
+		Opened o;
+		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), lowering.shift(),
+		                                       lowering.sticky(), 0,                   lowering.profile(),
+		                                       &lowering};
+		for (int i = 0; i < 5 && sv::save_scene().entered_text() != "LIVE"; ++i) {
+			(void)sv::save_scene().handle(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+			                               .encoder = deluge::ui::widgets::core::EncoderRole::Select,
+			                               .delta = 1},
+			    ctx);
+		}
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"LIVE"});
+		const deluge::ui::shell::Result r = shift_save(sv::save_scene());
+		expect(popup_of(r)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		expect(o.cards.removed.empty()).to_be_true();
+	});
+
+	it("offers a song whose file is not in its folder the next free slot, as one never saved", _ {
+		Opened o{"ROCK"};
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG003"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
+	});
+
+	it("closes the options at once when COLLECT MEDIA's save is refused", _ {
+		Opened o;
+		o.save.overdubs = true; // the port shows OVERDUBS PENDING and refuses
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_true();
+		expect(o.save.requests.empty()).to_be_true();
+		expect(static_cast<int>(sv::save_scene().state())).to_equal(static_cast<int>(sv::SaveScene::State::Browsing));
+	});
+
+	it("starts no second save while one runs", _ {
+		Opened o;
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_false();
+		// Refused: the OVERWRITE menu closes rather than waiting on a save that never started.
+		expect(sv::save_scene().overwrite_confirmed()).to_be_false();
+		expect(o.save.requests.size()).to_equal(std::size_t{1});
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(save_scene_spec, save_scene)

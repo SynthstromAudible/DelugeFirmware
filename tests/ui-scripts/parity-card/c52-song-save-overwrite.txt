@@ -1,0 +1,27 @@
+# Overwriting: save the song, open the save browser again and step back onto the saved name; SELECT asks to overwrite,
+# BACK declines, and SELECT then OK overwrites.
+# card: content/sweep-bare.img
+100   snapshot boot
+5000  button Save down
+5020  button Save up
+6500  snapshot save-browser
+7000  button SelectEnc down
+7020  button SelectEnc up
+10000 snapshot saved
+10500 button Save down
+10520 button Save up
+12000 snapshot save-again
+12500 encoder Select -1
+13500 snapshot on-existing
+14000 button SelectEnc down
+14020 button SelectEnc up
+15500 snapshot overwrite-menu
+16000 button Back down
+16020 button Back up
+17000 snapshot overwrite-back
+17500 button SelectEnc down
+17520 button SelectEnc up
+19000 snapshot overwrite-menu-2
+19500 button SelectEnc down
+19520 button SelectEnc up
+22500 snapshot overwritten

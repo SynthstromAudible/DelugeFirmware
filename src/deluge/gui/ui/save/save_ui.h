@@ -58,6 +58,8 @@ public:
 	[[nodiscard]] virtual std::string getSaveFilePath();
 
 protected:
+	/// The song save's machine runs under this class's save job and waits the way its own machine does.
+	friend class SongSaver;
 	/// @brief Note that the machine being run ends this run waiting: on the channel's DELUGE_WAKE_STORAGE, and at the
 	///        latest at @p deadlineUs (a stall bound's deadline, or a write-from's re-check).
 	static void waitUntil(uint64_t deadlineUs);

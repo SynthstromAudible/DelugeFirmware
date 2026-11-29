@@ -15,6 +15,9 @@ public:
 	///        sample browser's Shift+SAVE, before it offers to delete the file.
 	/// @return False when the song uses the file, which may then not be deleted.
 	[[nodiscard]] virtual bool release_sample_file(std::string_view path) = 0;
+	/// @brief Delete the file @p path from the card, as the delete menu's OK does: the host shows `main`'s popup and,
+	///        once the card has removed it, tells the browser that asked (`file_deleted`).
+	virtual void remove_file(std::string_view path) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

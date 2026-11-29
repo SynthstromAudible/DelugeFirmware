@@ -44,7 +44,7 @@
 #include "extern.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -456,7 +456,7 @@ bool writeFixtureSong() {
 	return true;
 }
 
-/// SAVEKIT's save: the song save's serialisation, into memory as SaveSongUI::serializeSongToBuffer() does it. Saving
+/// SAVEKIT's save: the song save's serialisation, into memory as SongSaver::serializeSongToBuffer() does it. Saving
 /// a song (not a kit) is what reaches Kit::writeDataToFile()'s destroy of a drum no note row has. Returns the bytes.
 int32_t serializeSong() {
 	FileWriter& writer = fileWriterFor(deluge::storage::kSongSaveFormat);
@@ -873,11 +873,9 @@ void deleteLeg() {
 		break;
 	case Leg::SongLoad:
 	case Leg::SongSwap:
-		// The load browser on the fixture song, as song_load_channel_scenario.cpp opens it. The load itself begins
-		// once its listing has landed (Stage::Listing).
-		g_step = "openLoadSongUI";
+		// The fixture song, as the song browser names it. The load itself begins in Stage::Listing.
+		g_step = "nameSong";
 		currentSong->setSongFullPath(kSongPath.c_str());
-		(void)openUI(&loadSongUI);
 		break;
 	case Leg::Epoch0:
 		break;
@@ -1055,18 +1053,18 @@ void restoreHandlers() {
 }
 
 /// Whether the running song leg's clear or load is over. A clear is over once its UI-mode gate is released and the new
-/// song's own preset request has landed; a load once LoadSongUI says its load has run to completion.
+/// song's own preset request has landed; a load once the song loader says its load has run to completion.
 bool songLegOver() {
 	if (isClearLeg(g_leg)) {
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
 		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
 		       && !deluge::gui::instrumentLoad.inFlight();
 	}
-	return !loadSongUI.loadInFlight();
+	return !songLoader.loadInFlight();
 }
 
 /// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. A UI
-/// timer fires (the play-enable flash, which walks the current song's session clips -- the timer LoadSongUI unsets
+/// timer fires (the play-enable flash, which walks the current song's session clips -- the timer the song loader unsets
 /// before it deletes the old song), then a MIDI note arrives on the DIN port and is let go of. A regression guard for
 /// "the clear or load left currentSong null or pointing at the old song" -- it runs after the operation returns. It is
 /// not evidence about the wait inside it: that no interaction task runs while currentSong is null holds by
@@ -1161,7 +1159,7 @@ void runTick() {
 		}
 		else {
 			// view=1: the view's active timeline counter is the old song's synth clip, which the armed swap leaves in
-			// place until the old song is gone (LoadSongUI::runBeginSegment() says so).
+			// place until the old song is gone (SongLoader::runBeginSegment() says so).
 			printf("CL-PROBE leg=%s playing=%d ticks=%d voices=%d view=%d\n", legName(g_leg), playing ? 1 : 0, ticks,
 			       voices, viewNames(g_victim) ? 1 : 0);
 		}
@@ -1215,7 +1213,7 @@ void runTick() {
 			printDrumDangling();
 		}
 		if (isLoadLeg(g_leg)) {
-			g_wait = Wait{g_report, "the load browser's listing", kMaxAwaitSteps};
+			g_wait = Wait{g_report, "the load's start", kMaxAwaitSteps};
 		}
 		else if (isClearLeg(g_leg)) {
 			g_wait = Wait{g_report, "the clear or load", kMaxAwaitSteps};
@@ -1223,17 +1221,12 @@ void runTick() {
 		g_stage = isLoadLeg(g_leg) ? Stage::Listing : isClearLeg(g_leg) ? Stage::Await : Stage::After;
 		break;
 	case Stage::Listing: {
-		// The load browser's own listing lands first, as a LOAD press waits for it. Nothing else ticks a browser in
-		// the headless harness.
+		// The loader takes the path, so the load begins on the first step, after one render block on a playing leg.
 		g_step = "listing";
 		if (legPlays(g_leg)) {
 			renderBlocks(1);
 		}
-		const bool listing = Browser::isListingInProgress();
-		if (listing) {
-			loadSongUI.graphicsRoutine();
-		}
-		switch (g_wait.poll(!listing)) {
+		switch (g_wait.poll(true)) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Expired:
@@ -1241,7 +1234,7 @@ void runTick() {
 			break;
 		case WaitState::Met:
 			g_step = "beginLoad";
-			loadSongUI.beginLoad();
+			songLoader.beginLoad(kSongPath);
 			g_wait = Wait{g_report, "the clear or load", kMaxAwaitSteps};
 			g_stage = Stage::Await;
 			break;
@@ -1250,7 +1243,7 @@ void runTick() {
 	}
 	case Stage::Await: {
 		// The clear or load runs on its own, a tick at a time; an armed swap launches in the render, at the end of the
-		// longest clip's loop, and LoadSongUI then destroys the old song (runFinishSegment()).
+		// longest clip's loop, and the song loader then destroys the old song (runFinishSegment()).
 		g_step = "await";
 		renderBlocks(isLoadLeg(g_leg) && legPlays(g_leg) ? kSwapBlocksPerStep : 1);
 		if (g_wait.poll(songLegOver()) == WaitState::Pending) {

@@ -10,7 +10,7 @@ namespace deluge::ui::shell {
 ///        else. Input is locked while it is up -- by the shell's song-swap protocol
 ///        (`Shell::song_loading`), not by this scene -- so it never has to refuse anything itself.
 ///
-/// Ports the *presentation* half of legacy's `gui/ui/load/load_song_ui.*`: the working animation
+/// Ports the *presentation* half of legacy `LoadSongUI`'s: the working animation
 /// and the input lock, not the file browser it also draws (out of scope here; the shell only shows
 /// this scene for the duration between "loading started" and "loading finished").
 class LoadingScene final : public Scene {

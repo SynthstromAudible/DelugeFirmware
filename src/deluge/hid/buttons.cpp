@@ -17,7 +17,7 @@
 
 #include "hid/buttons.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -130,7 +130,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 	}
 
 	// With every UI taken down by a load, the only UI behaviour a button still has is the one the load answers.
-	result = uiStackEmpty() ? loadSongUI.loadButtonAction(b, on) : getCurrentUI()->buttonAction(b, on);
+	result = uiStackEmpty() ? songLoader.loadButtonAction(b, on) : getCurrentUI()->buttonAction(b, on);
 
 	if (result == ActionResult::DEALT_WITH) {
 		goto dealtWith;
@@ -210,7 +210,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 				UI* currentUI = getCurrentUI();
 				bool isOLEDSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
 				// only display tempo pop-up if we're using 7SEG or we're not currently in Song / Arranger View
-				if (!loadSongUI.isLoadingSong() && !isOLEDSessionView) {
+				if (!songLoader.isLoadingSong() && !isOLEDSessionView) {
 					playbackHandler.commandDisplayTempo();
 				}
 			}
