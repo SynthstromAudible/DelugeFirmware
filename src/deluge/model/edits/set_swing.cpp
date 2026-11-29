@@ -1,15 +1,13 @@
 #include "model/edits/set_swing.h"
 
-#include "model/action/action_logger.h"
 #include "project/song.h"
 
 namespace deluge::edits {
 
-Error SetSwing::apply(Context& ctx) {
-	int8_t before = ctx.model.groove.swing_amount;
-	actionLogger.recordSwingChange(before, newSwing_);
-	ctx.model.groove.swing_amount = newSwing_;
-	return Error::NONE;
+std::expected<Inverse, Error> SetSwing::apply(Context& ctx) {
+	Inverse inverse = make_inverse<SetSwing>(ctx.model.groove.swing_amount);
+	ctx.model.groove.swing_amount = swing_;
+	return inverse;
 }
 
 } // namespace deluge::edits

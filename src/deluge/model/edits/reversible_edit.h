@@ -2,6 +2,7 @@
 
 #include "memory/heaps.h"
 #include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include <utility>
 
 class Action;
+enum class ActionAddition;
 
 namespace deluge::edits {
 
@@ -74,10 +76,25 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// oldest state and undo returns to it. An inverse that cannot be recorded (none was made, or there is no room for
 /// its record) wipes the undo history, @p step with it: a step missing a record would undo into a state that never
 /// existed.
+///
+/// This form records into a step the caller already holds open, beside its own records. A take being recorded can
+/// open a step of its own when its values are committed, so a gesture that records only this edit opens its step
+/// through the StepOpening form, after the commit.
 /// @param ctx  The song and project model to mutate.
 /// @param edit The Edit to apply.
 /// @param step The open undo step to record into, or null when none is open (the edit is then not undoable).
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step);
+
+/// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
+struct StepOpening {
+	ActionType type;         ///< The step's type.
+	ActionAddition addition; ///< Whether the edit may join the newest step of that type.
+};
+
+/// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.
+/// @param opening The step to open, or join (no step opens outside a root view: the edit is then not undoable).
+/// @return The edit's error, with nothing changed; or Error::NONE.
+[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening);
 
 } // namespace deluge::edits

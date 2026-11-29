@@ -43,6 +43,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/set_swing.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -386,9 +387,10 @@ bool setupUndoLeg() {
 		// is what the undo has to put back.
 		g_unSwingBefore = currentSong->project.groove.swing_amount;
 		const int8_t after = static_cast<int8_t>(g_unSwingBefore + 8);
-		actionLogger.recordSwingChange(g_unSwingBefore, after);
-		currentSong->project.groove.swing_amount = after;
-		return true;
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetSwing edit{after};
+		return deluge::edits::apply(ctx, edit, {.type = ActionType::SWING_CHANGE, .addition = ActionAddition::ALLOWED})
+		       == Error::NONE;
 	}
 	case UnLeg::Refuse:
 		return setupSampleChange(kUndoSampleA, kUndoSampleB, 2);

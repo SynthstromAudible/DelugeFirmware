@@ -38,7 +38,6 @@
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_performance_view_press.h"
-#include "model/consequence/consequence_swing_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
@@ -277,28 +276,6 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 	}
 
 	action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
-}
-
-void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
-
-	Action* action = getNewAction(ActionType::SWING_CHANGE, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
-	// See if there's a previous one we can update
-	if (action->firstConsequence) {
-		ConsequenceSwingChange* consequence = (ConsequenceSwingChange*)action->firstConsequence;
-		consequence->swing[AFTER] = swingAfter;
-	}
-	else {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceSwingChange));
-
-		if (consMemory) {
-			ConsequenceSwingChange* newConsequence = new (consMemory) ConsequenceSwingChange(swingBefore, swingAfter);
-			action->addConsequence(newConsequence);
-		}
-	}
 }
 
 void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {

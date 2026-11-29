@@ -30,11 +30,8 @@ bool holds_merge_key(const Action& step, MergeKey key) {
 	return false;
 }
 
-} // namespace
-
-Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
-	deluge::modulation::LaneOperation operation;   // its lanes published for the render once it is whole
-	deluge::modulation::commitRecording(ctx.song); // an Edit sees, and lands after, every value recorded
+/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
+Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	std::expected<Inverse, Error> inverse = edit.apply(ctx);
 	if (!inverse) {
 		return inverse.error();
@@ -56,6 +53,20 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 	}
 	step->addConsequence(new (memory) ConsequenceEdit(std::move(*inverse)));
 	return Error::NONE;
+}
+
+} // namespace
+
+Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
+	deluge::modulation::LaneOperation operation;   // its lanes published for the render once it is whole
+	deluge::modulation::commitRecording(ctx.song); // an Edit sees, and lands after, every value recorded
+	return apply_and_record(ctx, edit, step);
+}
+
+Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening) {
+	deluge::modulation::LaneOperation operation;
+	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
+	return apply_and_record(ctx, edit, actionLogger.getNewAction(opening.type, opening.addition));
 }
 
 } // namespace deluge::edits

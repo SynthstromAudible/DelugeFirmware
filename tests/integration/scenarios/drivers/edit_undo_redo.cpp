@@ -99,6 +99,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "model/project_bridge/topology_bridge.h"
@@ -1219,25 +1220,47 @@ void mixed_step_target() {
 	g_marks.clear();
 }
 
-// Set the song-global swing amount via SetSwing, undo/redo. Every song has a groove, so this always runs.
+/// @return How many records @p step holds, and how many of them are ConsequenceEdits.
+std::pair<int, int> count_records(const Action* step) {
+	std::pair<int, int> counts{};
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		counts.first++;
+		counts.second += c->type == Consequence::CONSEQUENCE_EDIT ? 1 : 0;
+	}
+	return counts;
+}
+
+// Set the song-global swing amount via SetSwing, undo/redo; two turns in one step make one record, and undo returns to
+// the swing before the first. Every song has a groove, so this always runs.
 void swingTarget(Song* song) {
 	std::fprintf(io.out, "# target swing\n");
-	int8_t before = song->project.groove.swing_amount;
-	int8_t target = (before == 20) ? 21 : 20; // any value != current, within -49..49
+	const int8_t before = song->project.groove.swing_amount;
+	const int8_t first = (before == 20) ? 21 : 20; // any value != current, within -49..49
+	const int8_t second = static_cast<int8_t>(first + 1);
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetSwing edit{target};
-	check(apply_checked(ctx, edit) == Error::NONE, "swing: apply succeeds");
+	constexpr deluge::edits::StepOpening kSwingStep{.type = ActionType::SWING_CHANGE,
+	                                                .addition = ActionAddition::ALLOWED};
+	deluge::edits::SetSwing first_turn{first};
+	check(deluge::edits::apply(ctx, first_turn, kSwingStep) == Error::NONE, "swing: first turn applies");
+	check_topology("an apply");
+	deluge::edits::SetSwing second_turn{second};
+	check(deluge::edits::apply(ctx, second_turn, kSwingStep) == Error::NONE, "swing: second turn applies");
+	check_topology("an apply");
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == target, "swing: value set");
+	check(song->project.groove.swing_amount == second, "swing: value set");
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1},
+	      "swing: two turns in one step make one edit record");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "swing: two turns make one step");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == before, "swing: undo restores");
+	check(song->project.groove.swing_amount == before, "swing: undo restores the swing before the first turn");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(song->project.groove.swing_amount == target, "swing: redo re-applies");
+	check(song->project.groove.swing_amount == second, "swing: redo re-applies the last turn");
 }
 
 // Set a clip's loop length via SetClipLength (mutation-only Edit; the harness supplies the Action the way the
@@ -1545,7 +1568,11 @@ void audioClipSetSampleTarget(Song* song) {
 	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
 }
 
-// Set the song tempo via SetTempo (the grab-from-clip structural path), undo/redo. Song-global, always runs.
+constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,
+                                                .addition = ActionAddition::NOT_ALLOWED};
+
+// Set the song tempo via SetTempo (the grab-from-clip structural path), undo/redo; the step holds one edit record.
+// Song-global, always runs.
 void tempoTarget(Song* song) {
 	std::fprintf(io.out, "# target tempo\n");
 	uint64_t before = song->project.transport.samples_per_timer_tick_big;
@@ -1556,15 +1583,54 @@ void tempoTarget(Song* song) {
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetTempo edit{target};
-	check(apply_checked(ctx, edit) == Error::NONE, "tempo: apply succeeds");
+	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "tempo: apply succeeds");
+	check_topology("an apply");
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: value changed");
+	check(count_records(actionLogger.firstAction[BEFORE]) == std::pair{1, 1}, "tempo: the step holds one edit record");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big == before, "tempo: undo restores");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(song->project.transport.samples_per_timer_tick_big != before, "tempo: redo re-applies");
+}
+
+// Undoing a tempo of 1000 BPM or more back below it, while playing, resets the play position.
+void fast_tempo_target(Song* song) {
+	std::fprintf(io.out, "# target fast-tempo\n");
+	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	const float bpm_before = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
+	if (!(bpm_before < 1000)) {
+		std::fprintf(io.out, "# fast-tempo: the song is already at 1000 BPM or more\n");
+		return;
+	}
+	const double target = song->getTimePerTimerTickFloat() * bpm_before / 1500.0;
+
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo edit{target};
+	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "fast-tempo: apply succeeds");
+	check(playbackHandler.calculateBPM(song->getTimePerTimerTickFloat()) >= 1000, "fast-tempo: at 1000 BPM or more");
+
+	// Playback from a clip view plays the current clip's mode, so there must be one.
+	if (song->live.clips.session_clips.empty()) {
+		std::fprintf(io.out, "# fast-tempo: no session clip to play from\n");
+		revert_checked(BEFORE, false, false);
+		return;
+	}
+	song->setCurrentClip(song->live.clips.session_clips[0]);
+	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	const int64_t started_at = playbackHandler.lastSwungTickActioned;
+	playbackHandler.lastSwungTickActioned = started_at + 96; // the play position has moved on
+	revert_checked(BEFORE, false, false);
+	check(song->project.transport.samples_per_timer_tick_big == before, "fast-tempo: undo restores");
+	check(playbackHandler.lastSwungTickActioned == started_at, "fast-tempo: undo below 1000 BPM resets the play pos");
+	if (playbackHandler.playbackState) {
+		playbackHandler.endPlayback();
+	}
+	song->setCurrentClip(nullptr);
 }
 
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
@@ -2533,6 +2599,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	audioClipResizeTarget(song);
 	audioClipSetSampleTarget(song);
 	tempoTarget(song);
+	fast_tempo_target(song);
 	pasteTarget(song);
 	kitAddTarget(song);
 	kitRemoveTarget(song);
