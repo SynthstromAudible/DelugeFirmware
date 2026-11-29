@@ -257,7 +257,7 @@ void rebuildMappingIndex(::Song& song) {
 }
 
 void refreshMappingIndex() {
-	if (!mappingIndexStale() || currentSong == nullptr) {
+	if (!mappingIndexStale() || !songIsLoaded()) {
 		return; // with no song, the marks wait for the next one
 	}
 	bridge::applyPendingMappingOps(*currentSong);

@@ -715,11 +715,14 @@ void LoadSongUI::runBeginSegment() {
 	deletedPartsOfOldSong = true;
 
 	// If not currently playing, don't load both songs at once (this avoids any RAM overfilling, fragmentation etc.)
+	// The old song's place is taken by an empty stand-in until the swap, so the jobs that run while the new song is
+	// read find a song, with nothing of the old one in it.
+	bool standInBuilt = true;
 	if (!playbackHandler.isEitherClockActive()) {
 		// Otherwise, a timer might get called and try to access Clips that we may have deleted below (really?)
 		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 
-		deleteOldSongBeforeLoadingNew();
+		standInBuilt = deleteOldSongBeforeLoadingNew();
 	}
 	else {
 		// The view keeps the playing song's mod controllable, so the knobs go on adjusting the song that is still
@@ -734,7 +737,8 @@ void LoadSongUI::runBeginSegment() {
 #if DELUGE_STREAM_BENCH
 	const uint64_t constructStart = deluge::runtime::nowUs();
 #endif
-	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
+	// With no memory for the stand-in nothing was deleted and the old song is still current: fail as for the new song.
+	void* songMemory = standInBuilt ? deluge::memory::alloc_fast(sizeof(Song)) : nullptr;
 	if (!songMemory) {
 ramError:
 		error = Error::INSUFFICIENT_RAM;
@@ -760,9 +764,16 @@ fail:
 			preLoadedSong = nullptr;
 		}
 
-		// If we already deleted the old song, make a new blank one. This will take us back to InstrumentClipView.
-		if (!currentSong) {
+		// If we already deleted the old song, make a new blank one in place of its stand-in. This will take us back to
+		// InstrumentClipView.
+		if (currentSong == nullptr || currentSong->standIn) {
+			Song* const standIn = currentSong;
 			setupBlankSong();
+			if (standIn != nullptr) {
+				// Handed to the render, which lets go of it before it is freed.
+				AudioEngine::retire(standIn);
+				AudioEngine::awaitRetired();
+			}
 			audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 		}
 		// Otherwise the old song survived (a load during playback deletes it only once the swap is done), but its UIs

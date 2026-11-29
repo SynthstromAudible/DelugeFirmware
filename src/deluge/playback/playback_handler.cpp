@@ -359,7 +359,7 @@ void PlaybackHandler::recordButtonPressed() {
 
 void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency, bool allowCountIn,
                                                       bool restartingPlayback, bool restartingPlaybackAtBeginning) {
-	if (!currentSong) {
+	if (!songIsLoaded()) {
 		return;
 	}
 
@@ -1525,7 +1525,8 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	AudioEngine::logAction("PlaybackHandler::doSongSwap start");
 
-	if (currentSong) {
+	// (not the stand-in of a load or clear that let the old song go first: it has no tempo to keep or notes to stop)
+	if (currentSong && !currentSong->standIn) {
 
 		// If playing...
 		if (isEitherClockActive()) {
@@ -1668,7 +1669,7 @@ void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
 }
 
 void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternalClock, bool fromContinueCommand) {
-	if (!currentSong) {
+	if (!songIsLoaded()) {
 		return;
 	}
 
@@ -2384,6 +2385,9 @@ void PlaybackHandler::commandEditTempoFine(int8_t offset) {
 }
 
 void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+	if (!songIsLoaded()) {
+		return; // a load or clear is between songs: there is no tempo or swing to show or change
+	}
 
 	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
 		if (display->hasPopupOfType(PopupType::SWING)) {

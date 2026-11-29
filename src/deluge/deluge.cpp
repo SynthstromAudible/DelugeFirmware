@@ -768,7 +768,38 @@ extern "C" void setNumeric(char* text) {
 extern "C" void setNumericNumber(int32_t number) {
 }
 
-void deleteOldSongBeforeLoadingNew() {
+namespace {
+/// @brief Build the empty song that stands in as currentSong between a stopped load or clear letting the old song go
+///        and making its successor current, so that currentSong is never null once the first song exists.
+///
+/// It has its song-level params and its defaults, and nothing else: no clips and no outputs, and it asks nothing of
+/// the card. Whatever still names something in the old song finds nothing of it here.
+/// @return The song, or nullptr if there is no memory for it.
+Song* buildStandInSong() {
+	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
+	if (songMemory == nullptr) {
+		return nullptr;
+	}
+	Song* song = new (songMemory) Song();
+	if (song->paramManager.setupUnpatched() != Error::NONE) {
+		song->~Song();
+		delugeDealloc(songMemory);
+		return nullptr;
+	}
+	deluge::model::initGlobalParams(&song->paramManager);
+	song->setupDefault();
+	song->standIn = true;
+	return song;
+}
+} // namespace
+
+bool deleteOldSongBeforeLoadingNew() {
+	// Before anything is torn down: with no memory for it the old song stays, and the caller fails as it would have
+	// failed to build the new one.
+	Song* standIn = buildStandInSong();
+	if (standIn == nullptr) {
+		return false;
+	}
 
 	currentSong->stopAllAuditioning();
 
@@ -785,11 +816,17 @@ void deleteOldSongBeforeLoadingNew() {
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song
-	// is built in the memory it gave back. The wait runs no other interaction task, so none sees currentSong null.
+	// is built in the memory it gave back. The stand-in is current meanwhile, and until the caller's swap: the new song
+	// is built over many jobs, and the others that run between them must find a song.
 	Song* toDelete = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
-	currentSong = nullptr;
+	(void)deluge::modulation::publishSongLanes(*standIn);
+	currentSong = standIn;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	// MIDI follow remembers the clip each held note went to, for its note-off. The swap forgets the outgoing song's;
+	// here the song is freed long before the swap.
+	midiFollow.forgetClipsNotOfCurrentSong();
 	AudioEngine::retire(toDelete);
 	AudioEngine::awaitRetired();
+	return true;
 }

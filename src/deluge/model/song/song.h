@@ -110,6 +110,10 @@ public:
 	/// Returns whether the preset replaced the default synth, which is then freed.
 	bool completeBlankPreset(const deluge::storage::AcquireResult& acquired);
 
+	/// Whether this is the empty song a stopped load or clear makes current while the song it let go is freed and its
+	/// successor built (deleteOldSongBeforeLoadingNew()): no clips, no outputs, and nothing asked of the card.
+	bool standIn = false;
+
 	/// @name The blank song's first preset
 	/// @{
 	/// Whether this song still wants the first SYNTHS preset in place of its default synth. Cleared by
@@ -560,4 +564,11 @@ private:
 };
 
 extern Song* currentSong;
+
+/// @brief Whether there is a song to play and edit: one is current, and it is not the empty stand-in a stopped load or
+///        clear leaves current while the next song is built (Song::standIn). What tested currentSong for null to mean
+///        "no song is loaded" asks this instead.
+[[nodiscard]] inline bool songIsLoaded() {
+	return currentSong != nullptr && !currentSong->standIn;
+}
 extern Song* preLoadedSong;

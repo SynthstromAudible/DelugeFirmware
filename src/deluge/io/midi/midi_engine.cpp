@@ -588,7 +588,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8
 
 	if (statusType == 0x0F && cable.receiveClock) {
 		if (channel == 0x02) {
-			if (currentSong) {
+			if (songIsLoaded()) {
 				playbackHandler.positionPointerReceived(data1, data2);
 			}
 		}
@@ -612,7 +612,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8
 	else {
 
 		// All these messages, we should only interpret if there's definitely a song loaded
-		if (currentSong) {
+		if (songIsLoaded()) {
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 

@@ -168,7 +168,7 @@ bool interpretEncoders() {
 			PadLEDs::changeRefreshTime(saturatedDelta);
 		}
 		else if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-			if (currentSong) {
+			if (songIsLoaded()) {
 				currentSong->changeThresholdRecordingMode(saturatedDelta);
 			}
 		}

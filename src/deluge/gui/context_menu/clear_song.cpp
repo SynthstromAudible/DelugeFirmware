@@ -32,7 +32,7 @@
 #include "storage/audio/audio_file_manager.h"
 
 extern void setUIForLoadedSong(Song* song);
-extern void deleteOldSongBeforeLoadingNew();
+extern bool deleteOldSongBeforeLoadingNew();
 namespace deluge::gui::context_menu {
 PLACE_SDRAM_BSS ClearSong clearSong{};
 
@@ -58,17 +58,17 @@ void runAccept() {
 	playbackHandler.dropHeldNextSong();
 
 	nullifyUIs();
-	if (!playbackHandler.isEitherClockActive()) {
-		deleteOldSongBeforeLoadingNew();
-	}
-	else {
+	// Stopped, the old song goes first and an empty stand-in is current until the swap. With the clock running, or
+	// with no memory for the stand-in, the old song stays until the swap.
+	if (playbackHandler.isEitherClockActive() || !deleteOldSongBeforeLoadingNew()) {
 		AudioEngine::songSwapAboutToHappen();
 	}
 
 	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
 	if (songMemory == nullptr) {
-		// The old Song may already be gone (deleteOldSongBeforeLoadingNew) and the UIs are nullified, so unlike most
-		// freezes there's nothing to resume into. Hang after the freeze screen, as ensureAtLeastOneSessionClip() does
+		// The old Song may already be gone (deleteOldSongBeforeLoadingNew), its empty stand-in current, and the UIs are
+		// nullified, so unlike most freezes there's nothing to resume into. Hang after the freeze screen, as
+		// ensureAtLeastOneSessionClip() does
 		FREEZE_WITH_ERROR("E458");
 		while (1) {}
 	}
@@ -83,9 +83,8 @@ void runAccept() {
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap below hands it to the render
 
 	playbackHandler.doSongSwap(playbackHandler.isEitherClockActive());
-	// Only with the clock running: stopped, deleteOldSongBeforeLoadingNew() above already retired the old song and
-	// waited for it to be freed, and left currentSong null. Handed to the render, which lets go of it before it is
-	// freed.
+	// The old song if it stayed for the swap; stopped, the stand-in deleteOldSongBeforeLoadingNew() left current in its
+	// place. Handed to the render, which lets go of it before it is freed.
 	if (toDelete) {
 		AudioEngine::retire(toDelete);
 		// Wait until it is freed: the call below destroys temp-recorded Samples the old song's audio clips still hold.

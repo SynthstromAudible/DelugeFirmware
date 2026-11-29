@@ -30,7 +30,9 @@
 #include <optional>
 #include <span>
 
-extern void deleteOldSongBeforeLoadingNew();
+/// @brief [interaction] Let the current song go and free it, leaving an empty stand-in song current.
+/// @return false, having changed nothing, if there is no memory for the stand-in.
+extern bool deleteOldSongBeforeLoadingNew();
 
 namespace deluge::serialization {
 class Value;
