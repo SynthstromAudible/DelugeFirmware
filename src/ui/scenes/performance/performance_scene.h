@@ -76,6 +76,20 @@ private:
 	void release_pad(uint8_t x, bool render = true);
 	bool set_param(uint8_t x, int32_t knob_pos, bool render);
 	void select_turn(int8_t detents);
+	deluge::ui::shell::Result button(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx);
+	void walk_editing_mode();
+	void reset_view();
+	void param_editor_pad(uint8_t x, uint8_t y, bool on);
+	void reset_column(uint8_t x);
+	void update_change_status();
+	/// @}
+
+	/// @name The layout file (`scenes/performance/performance_layout.cpp`).
+	/// @{
+	void poll_layout();
+	void apply_layout(const deluge::ui::scenes::bind::PerformanceLayout& read);
+	void save_layout();
+	void load_layout();
 	void backup_presses();
 	[[nodiscard]] bool restore_latched(uint8_t x) const;
 	void restore_latched_press(uint8_t x);
@@ -85,10 +99,12 @@ private:
 	/// @}
 
 	[[nodiscard]] std::string_view fx_value_text(const FxDisplay& fx) const;
+	[[nodiscard]] bool param_assigned(deluge::plugin::ParamId param) const;
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;
 	const deluge::project::Song* model_ = nullptr;
 	PerformanceState state_{};
+	bool layout_pending_ = false;
 	mutable std::array<char, 12> fx_value_{};
 };
 

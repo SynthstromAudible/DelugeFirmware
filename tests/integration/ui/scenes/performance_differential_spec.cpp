@@ -148,8 +148,10 @@ std::vector<LedgerCase> cases() {
 	                             .pad(2, 0)
 	                             .turn(EncoderRole::Select, 1)
 	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
-	                             .s},
-	               9});
+	                             .s,
+	                .mask = sidebar_open()},
+	               9,
+	               true});
 	out.push_back(
 	    {{.name = "mode_back", .steps = Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Back).s}, 9});
 	out.push_back(

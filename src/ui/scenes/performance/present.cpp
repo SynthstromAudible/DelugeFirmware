@@ -70,7 +70,7 @@ deluge::ui::views::grid::PerformancePads PerformanceScene::present_pads() const 
 		const ColumnLayout& layout = state_.layout[x];
 		const ColumnPress& press = state_.press[x];
 		for (size_t y = 0; y < kRows; y++) {
-			if (!layout.param) {
+			if (!layout.param && state_.mode != EditingMode::Param) {
 				continue; // black
 			}
 			// `renderRow`: the column's colour while a latched press sets its value, its tail otherwise; the lit row
@@ -79,6 +79,16 @@ deluge::ui::views::grid::PerformancePads PerformanceScene::present_pads() const 
 			if (state_.mode != EditingMode::Param && press.current_knob_pos
 			    && *press.current_knob_pos == layout.row_values[y] && press.row == static_cast<int8_t>(y)) {
 				pixel = kLitRow;
+			}
+			if (state_.mode == EditingMode::Param) {
+				// The param editor: each shortcut pad lit while a column has its param, grey otherwise; the columns
+				// holding the picked param in their colour.
+				if (const SongParam* p = shortcut_at(static_cast<int32_t>(x), static_cast<int32_t>(y))) {
+					pixel = param_assigned(p->param) ? kLitRow : deluge::gui::colours::grey;
+				}
+				if (state_.first_press.active && layout.param == state_.first_press.param) {
+					pixel = layout.colour;
+				}
 			}
 			out.colour[x][y] = pixel;
 		}

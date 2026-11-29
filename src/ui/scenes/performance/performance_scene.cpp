@@ -7,36 +7,76 @@
 namespace deluge::ui::scenes::performance {
 
 using deluge::ui::shell::ButtonId;
+using deluge::ui::shell::Result;
 using deluge::ui::widgets::core::LedId;
 using deluge::ui::widgets::core::LedState;
 
+namespace {
+
+namespace gp = deluge::host::chains::param;
+namespace colours = deluge::gui::colours;
+
+/// `PerformanceView`'s song params: each one's shortcut pad and colours.
+constexpr std::array<SongParam, 20> kSongParams{{
+    {gp::kLpfFrequency, 8, 7, colours::red, colours::red.forTail()},
+    {gp::kLpfResonance, 8, 6, colours::red, colours::red.forTail()},
+    {gp::kLpfMorph, 8, 4, colours::red, colours::red.forTail()},
+    {gp::kHpfFrequency, 9, 7, colours::pastel::orange, colours::pastel::orangeTail},
+    {gp::kHpfResonance, 9, 6, colours::pastel::orange, colours::pastel::orangeTail},
+    {gp::kHpfMorph, 9, 4, colours::pastel::orange, colours::pastel::orangeTail},
+    {gp::kBass, 10, 6, colours::pastel::yellow, colours::pastel::yellow.forTail()},
+    {gp::kTreble, 11, 6, colours::pastel::yellow, colours::pastel::yellow.forTail()},
+    {gp::kBassFreq, 10, 7, colours::pastel::yellow, colours::pastel::yellow.forTail()},
+    {gp::kTrebleFreq, 11, 7, colours::pastel::yellow, colours::pastel::yellow.forTail()},
+    {gp::kReverbAmount, 13, 3, colours::pastel::green, colours::pastel::green.forTail()},
+    {gp::kDelayFeedback, 14, 3, colours::pastel::blue, colours::pastel::blue.forTail()},
+    {gp::kDelayRate, 14, 0, colours::pastel::blue, colours::pastel::blue.forTail()},
+    {gp::kModFXRate, 12, 7, colours::pastel::pink, colours::pastel::pinkTail},
+    {gp::kModFXDepth, 12, 6, colours::pastel::pink, colours::pastel::pinkTail},
+    {gp::kModFXFeedback, 12, 5, colours::pastel::pink, colours::pastel::pinkTail},
+    {gp::kModFXOffset, 12, 4, colours::pastel::pink, colours::pastel::pinkTail},
+    {gp::kSampleRateReduction, 6, 5, colours::magenta, colours::magenta.forTail()},
+    {gp::kBitcrushAmount, 6, 6, colours::magenta, colours::magenta.forTail()},
+    {gp::kStutterRate, 5, 7, colours::blue, colours::blue.forTail()},
+}};
+
+/// `defaultLayoutForPerformance`'s params, column by column.
+constexpr std::array<deluge::plugin::ParamId, kColumns> kDefaultColumns{
+    gp::kLpfFrequency, gp::kLpfResonance,  gp::kHpfFrequency,  gp::kHpfResonance,        gp::kBass,
+    gp::kTreble,       gp::kReverbAmount,  gp::kDelayFeedback, gp::kDelayRate,           gp::kModFXRate,
+    gp::kModFXDepth,   gp::kModFXFeedback, gp::kModFXOffset,   gp::kSampleRateReduction, gp::kBitcrushAmount,
+    gp::kStutterRate};
+
+} // namespace
+
+std::span<const SongParam> song_params() {
+	return kSongParams;
+}
+
+const SongParam* shortcut_at(int32_t x, int32_t y) {
+	for (const SongParam& p : kSongParams) {
+		if (p.x == x && p.y == y) {
+			return &p;
+		}
+	}
+	return nullptr;
+}
+
 std::array<ColumnLayout, kColumns> default_layout() {
-	namespace gp = deluge::host::chains::param;
-	namespace colours = deluge::gui::colours;
-	const auto column = [](deluge::plugin::ParamId param, RGB colour, RGB tail) {
-		return ColumnLayout{.param = param,
-		                    .row_values = param == gp::kDelayFeedback ? kDelayRowValues : kRowValues,
-		                    .colour = colour,
-		                    .tail = tail};
-	};
-	return {
-	    column(gp::kLpfFrequency, colours::red, colours::red.forTail()),
-	    column(gp::kLpfResonance, colours::red, colours::red.forTail()),
-	    column(gp::kHpfFrequency, colours::pastel::orange, colours::pastel::orangeTail),
-	    column(gp::kHpfResonance, colours::pastel::orange, colours::pastel::orangeTail),
-	    column(gp::kBass, colours::pastel::yellow, colours::pastel::yellow.forTail()),
-	    column(gp::kTreble, colours::pastel::yellow, colours::pastel::yellow.forTail()),
-	    column(gp::kReverbAmount, colours::pastel::green, colours::pastel::green.forTail()),
-	    column(gp::kDelayFeedback, colours::pastel::blue, colours::pastel::blue.forTail()),
-	    column(gp::kDelayRate, colours::pastel::blue, colours::pastel::blue.forTail()),
-	    column(gp::kModFXRate, colours::pastel::pink, colours::pastel::pinkTail),
-	    column(gp::kModFXDepth, colours::pastel::pink, colours::pastel::pinkTail),
-	    column(gp::kModFXFeedback, colours::pastel::pink, colours::pastel::pinkTail),
-	    column(gp::kModFXOffset, colours::pastel::pink, colours::pastel::pinkTail),
-	    column(gp::kSampleRateReduction, colours::magenta, colours::magenta.forTail()),
-	    column(gp::kBitcrushAmount, colours::magenta, colours::magenta.forTail()),
-	    column(gp::kStutterRate, colours::blue, colours::blue.forTail()),
-	};
+	std::array<ColumnLayout, kColumns> out{};
+	for (size_t x = 0; x < kColumns; x++) {
+		for (const SongParam& p : kSongParams) {
+			if (p.param == kDefaultColumns[x]) {
+				out[x] = ColumnLayout{.param = p.param,
+				                      .shortcut_x = p.x,
+				                      .shortcut_y = p.y,
+				                      .row_values = p.param == gp::kDelayFeedback ? kDelayRowValues : kRowValues,
+				                      .colour = p.colour,
+				                      .tail = p.tail};
+			}
+		}
+	}
+	return out;
 }
 
 PerformanceScene& performance_scene() {
@@ -48,11 +88,19 @@ void PerformanceScene::open(std::optional<deluge::project::ClipAddress> /*clip*/
 	model_ = model;
 	state_ = PerformanceState{};
 	state_.layout = default_layout();
+	state_.saved.layout = state_.layout;
+	// The card's layout file, read once; until it arrives the columns are the default's.
+	layout_pending_ = ports_ != nullptr && ports_->performance_layouts != nullptr;
+	if (layout_pending_) {
+		ports_->performance_layouts->request_read();
+	}
 	// `loadDefaultLayout`: a quantized stutter's column takes one row per stutter length.
 	if (ports_ != nullptr && ports_->performance != nullptr) {
-		for (ColumnLayout& column : state_.layout) {
+		for (size_t x = 0; x < kColumns; x++) {
+			ColumnLayout& column = state_.layout[x];
 			if (column.param && ports_->performance->quantized_stutter(*column.param)) {
 				column.row_values = kQuantizedStutterRowValues;
+				state_.saved.layout[x].row_values = kQuantizedStutterRowValues;
 			}
 		}
 	}
@@ -66,6 +114,7 @@ void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
                                    deluge::ui::widgets::oled::OledFrame& frame) {
 	// The OLED renders first in a tick: the columns follow the song before either surface presents them. An undo
 	// reaches the song without a fact this scene is told of, and repaints; reading the song here is what catches it.
+	poll_layout();
 	rederive_presses();
 	deluge::ui::views::oled::performance_display(frame, present_display());
 }
@@ -103,6 +152,18 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		return pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::Button:
+		return button(event, ctx);
+	case UiEvent::Kind::Encoder:
+		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select && state_.mode == EditingMode::Value
+		    && state_.last_press.active) {
+			select_turn(event.delta);
+			Result r;
+			r.handled = true;
+			(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
+			return r;
+		}
+		return {};
 	default:
 		return {};
 	}

@@ -60,6 +60,10 @@ extern bool shiftCurrentlyStuck;
 } // namespace Buttons
 /// @}
 
+/// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
+/// redraw.
+extern int32_t numUIsOpen;
+
 namespace deluge::ui::test::performance {
 
 namespace diff = deluge::ui::test::differential;
@@ -212,6 +216,17 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		const int32_t before = numUIsOpen;
+		feed_hooks(s);
+		// A step that opens or closes a UI (the editing modes open the view over itself) is followed on the device by
+		// the render loop's redraw of the screen (`renderUIsForOled`), which nothing runs here: it runs now.
+		if (numUIsOpen != before && getCurrentUI() == &performanceView) {
+			deluge::hid::display::OLED::clearMainImage();
+			performanceView.renderOLED(deluge::hid::display::OLED::main);
+		}
+	}
+
+	void feed_hooks(const diff::Step& s) {
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
