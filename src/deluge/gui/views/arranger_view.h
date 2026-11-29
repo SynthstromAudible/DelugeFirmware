@@ -187,7 +187,7 @@ private:
 	void outputActivated(Output* output);
 	void outputDeactivated(Output* output);
 	void transitionToClipView(ClipInstance* clipInstance);
-	void deleteClipInstance(Output* output, int32_t clipInstanceIndex, ClipInstance* clipInstance, Action* action,
+	void deleteClipInstance(Output* output, ClipInstance* clipInstance, Action* action,
 	                        bool clearingWholeArrangement = false);
 	void clearArrangement();
 	void interactWithClipInstance(Output* output, int32_t yDisplay, ClipInstance* clipInstance);

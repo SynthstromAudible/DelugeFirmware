@@ -1,0 +1,116 @@
+# The arranger's instance gestures on the boot synth's row (the top row), each followed by a snapshot, then every one undone and
+# redone, then the arrangement cleared and the clear undone.
+# card: content/bare.img
+#
+# 1 The song view, then the arranger (SESSION twice).
+# 2 An instance made by a press on an empty square (x2); lengthened (its head held, x6 pressed); shortened (its head
+#   held, x3 pressed). Not covered here: a drag and a clip change with the head held (SELECT, the horizontal encoder)
+#   move nothing in delugemu on either image; edit_undo_redo covers MoveInstance and SetInstanceClip.
+# 3 Time inserted and deleted (SHIFT held, the horizontal encoder turned right, then left).
+# 4 A second instance made (x12) and deleted by a short press on its head.
+# 5 BACK undoes, eight times; SHIFT+BACK redoes, eight times.
+# 6 The arrangement cleared (the horizontal encoder's button held, BACK pressed), then BACK undoes the clear.
+100     button Session down
+220     button Session up
+600     button Session down
+720     button Session up
+1200    snapshot arranger
+1500    pad 2 7 down
+1620    pad 2 7 up
+2000    snapshot created
+2300    pad 2 7 down
+2550    pad 6 7 down
+2670    pad 6 7 up
+2800    pad 2 7 up
+3100    snapshot lengthened
+3400    pad 2 7 down
+3650    pad 3 7 down
+3770    pad 3 7 up
+3900    pad 2 7 up
+4200    snapshot shortened
+6950    button Shift down
+7200    encoder Horizontal +1
+7450    button Shift up
+7750    snapshot time_inserted
+8050    button Shift down
+8300    encoder Horizontal -1
+8550    button Shift up
+8850    snapshot time_deleted
+9150    pad 12 7 down
+9270    pad 12 7 up
+9570    snapshot second_created
+9870    pad 12 7 down
+9930    pad 12 7 up
+10230   snapshot second_deleted
+10530   button Back down
+10650   button Back up
+10950   snapshot undo1
+11250   button Back down
+11370   button Back up
+11670   snapshot undo2
+11970   button Back down
+12090   button Back up
+12390   snapshot undo3
+12690   button Back down
+12810   button Back up
+13110   snapshot undo4
+13410   button Back down
+13530   button Back up
+13830   snapshot undo5
+14130   button Back down
+14250   button Back up
+14550   snapshot undo6
+14850   button Back down
+14970   button Back up
+15270   snapshot undo7
+15570   button Back down
+15690   button Back up
+15990   snapshot undo8
+16290   button Shift down
+16410   button Back down
+16530   button Back up
+16650   button Shift up
+16950   snapshot redo1
+17250   button Shift down
+17370   button Back down
+17490   button Back up
+17610   button Shift up
+17910   snapshot redo2
+18210   button Shift down
+18330   button Back down
+18450   button Back up
+18570   button Shift up
+18870   snapshot redo3
+19170   button Shift down
+19290   button Back down
+19410   button Back up
+19530   button Shift up
+19830   snapshot redo4
+20130   button Shift down
+20250   button Back down
+20370   button Back up
+20490   button Shift up
+20790   snapshot redo5
+21090   button Shift down
+21210   button Back down
+21330   button Back up
+21450   button Shift up
+21750   snapshot redo6
+22050   button Shift down
+22170   button Back down
+22290   button Back up
+22410   button Shift up
+22710   snapshot redo7
+23010   button Shift down
+23130   button Back down
+23250   button Back up
+23370   button Shift up
+23670   snapshot redo8
+23970   button XEnc down
+24220   button Back down
+24340   button Back up
+24590   button XEnc up
+24890   snapshot cleared
+25190   button Back down
+25310   button Back up
+25610   snapshot clear_undone

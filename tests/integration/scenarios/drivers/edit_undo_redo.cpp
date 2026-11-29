@@ -31,7 +31,6 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
-#include "model/edits/edit_clip_instance.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_address_for.h"
 #include "model/edits/multiply_clip.h"
@@ -1935,6 +1934,47 @@ void instance_edits_target(Song* song) {
 	check_topology("the instance edits' end");
 }
 
+/// Removing an instance with its arrangement-only clip, undone: the clip is back before the instance, which returns
+/// under its id playing it; redone: both go again.
+void instance_with_clip_target(Song* song) {
+	Output* output = nullptr;
+	ClipInstance* instance = nullptr;
+	for (Output* o = song->live.media.first_output; o != nullptr && instance == nullptr; o = o->next) {
+		for (ClipInstance& candidate : o->clipInstances) {
+			if (o->id() && candidate.clip != nullptr && candidate.clip->isArrangementOnlyClip()) {
+				output = o;
+				instance = &candidate;
+				break;
+			}
+		}
+	}
+	if (instance == nullptr) {
+		std::fprintf(io.out, "# no-arrangement-only-instance\n");
+		return;
+	}
+	std::fprintf(io.out, "# target instance-with-clip\n");
+	actionLogger.deleteAllLogs();
+	Clip* clip = instance->clip;
+	const deluge::project::InstanceId id = deluge::edits::ensure_instance_id(song->project.topology, *instance);
+	const std::pair<int32_t, int32_t> fields{instance->pos, instance->length};
+	Action* step = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "instance-with-clip: a step opened");
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::remove_instance_and_its_clip(ctx, *output, *instance, step);
+	check_topology("removing an instance with its clip");
+	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip->id()) == nullptr,
+	      "instance-with-clip: the instance and its clip are gone");
+	revert_checked(BEFORE, false, false);
+	const std::optional<int32_t> back = deluge::edits::instance_index(*output, id);
+	check(back && output->clipInstances[*back].clip == clip && instance_at(*output, id) == fields
+	          && song->clipForId(clip->id()) == clip,
+	      "instance-with-clip: undo brings the clip back and the instance, same id, playing it");
+	revert_checked(AFTER, false, false);
+	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip->id()) == nullptr,
+	      "instance-with-clip: redo removes both again");
+	actionLogger.deleteAllLogs();
+}
+
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
 // shared Action; the copy buffer is view state, so we build a minimal CopiedNoteRow here.
 void pasteTarget(Song* song) {
@@ -2114,8 +2154,8 @@ void kitRemoveTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-// Change an arrangement clip-instance's length via EditClipInstance, undo/redo (reuses
-// ConsequenceClipInstanceChange). Skips songs with no arrangement clip instances.
+// Change a song's own arrangement instance's length via ResizeInstance, undo/redo, by its id. Skips songs with no
+// arrangement instances.
 void arrangementTarget(Song* song) {
 	Output* output = nullptr;
 	ClipInstance* inst = nullptr;
@@ -2136,11 +2176,14 @@ void arrangementTarget(Song* song) {
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "arrangement: harness opened an Action");
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::EditClipInstance edit{output, inst, inst->pos, newLength, inst->clip, action};
-	check(apply_checked(ctx, edit) == Error::NONE, "arrangement: apply succeeds");
+	const deluge::project::InstanceId id = deluge::edits::ensure_instance_id(currentSong->project.topology, *inst);
+	deluge::edits::ResizeInstance edit{deluge::project::TrackId{output->id().value_or(0)}, id, newLength};
+	check(deluge::edits::apply(ctx, edit,
+	                           {.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "arrangement: apply succeeds");
+	check_topology("an apply");
 	checkLanesPublished(__LINE__);
 	check(inst->length == newLength, "arrangement: length changed");
 	revert_checked(BEFORE, false, false);
@@ -2903,6 +2946,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	tempoTarget(song);
 	fast_tempo_target(song);
 	instance_edits_target(song);
+	instance_with_clip_target(song);
 	budget_target(song);
 	whole_steps_target(song);
 	tempo_join_target(song);

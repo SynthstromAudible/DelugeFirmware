@@ -28,6 +28,12 @@ namespace deluge::edits {
 /// @return The instance's id.
 [[nodiscard]] project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance& instance);
 
+/// @brief [interaction] Removes @p instance from @p output's arrangement, then its clip if that is an
+///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
+///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
+/// @param step The undo step to record into, or null for none.
+void remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
+
 /// @brief What an instance is made of: its clip, where it starts and how long it plays.
 struct InstanceFields {
 	std::optional<project::ClipId> clip; ///< The clip it plays; nullopt for an instance with none.

@@ -6,6 +6,7 @@
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
 
@@ -30,6 +31,14 @@ project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance
 		instance.id = topology.mint_instance();
 	}
 	return *instance.id;
+}
+
+void remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step) {
+	deluge::modulation::LaneOperation operation; // one structural change: published once both are gone
+	Clip* clip = instance.clip;
+	RemoveInstance edit{project::TrackId{output.id().value_or(0)}, ensure_instance_id(ctx.model.topology, instance)};
+	(void)apply(ctx, edit, step);
+	ctx.song.deletingClipInstanceForClip(&output, clip, step, true);
 }
 
 namespace {
