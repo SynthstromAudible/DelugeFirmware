@@ -39,7 +39,10 @@ clip.
 `c32-midi-linked` runs on the fixture card plus one MIDI device definition, `MIDI_DEVICES/DEFINITION/BLOFELD.XML`. It
 turns the boot clip's track into a MIDI track, links that definition from DEVICE DEFINITION > LINKED (the file's name
 then shows two rows under LINKED), and walks SETTINGS > MIDI > DEVICES > DIN PORTS > MPE to the zone page, which has no
-title.
+title, and on to the upper zone's member-channel page.
+
+`c58-cv-gate-selection` walks SETTINGS > CV to the second output's page and back, then SETTINGS > GATE to the minimum
+off-time row, its page, and back to the selector.
 
 `c33-kit-affect-entire` covers AFFECT ENTIRE in a kit row's menu: the clip's toggle on an item that does not use it (the
 root list, the kit's own root) and the fast-blinking hold on one that does (the row's LPF frequency), with a turn under

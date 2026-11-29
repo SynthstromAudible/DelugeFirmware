@@ -1,0 +1,42 @@
+# The CV and gate output selectors. From the song view, SETTINGS > CV: the two outputs, a turn to CV OUTPUT 2 and its
+# page; then GATE: a turn to the minimum off-time row past the four outputs, SELECT on it opens that page, and BACK
+# returns to the selector with the cursor still on that row.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Session down
+320   button Session up
+1000  button Shift down
+1100  button SelectEnc down
+1120  button SelectEnc up
+1200  button Shift up
+1900  snapshot settings
+2200  encoder Select +1
+2900  snapshot cv-row
+3200  button SelectEnc down
+3220  button SelectEnc up
+3900  snapshot cv
+4200  encoder Select +1
+4900  snapshot cv-output-2
+5200  button SelectEnc down
+5220  button SelectEnc up
+5900  snapshot cv-output-2-page
+6200  button Back down
+6220  button Back up
+6900  snapshot cv-back
+7200  button Back down
+7220  button Back up
+7900  snapshot settings-again
+8200  encoder Select +1
+8900  snapshot gate-row
+9200  button SelectEnc down
+9220  button SelectEnc up
+9900  snapshot gate
+10200 encoder Select +4
+10900 snapshot gate-off-time-row
+11200 button SelectEnc down
+11220 button SelectEnc up
+11900 snapshot gate-off-time
+12200 button Back down
+12220 button Back up
+12900 snapshot gate-back
+13200 quit
