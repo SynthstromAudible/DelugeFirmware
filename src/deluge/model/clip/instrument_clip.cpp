@@ -1051,10 +1051,32 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineC
 }
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
+	int32_t numRows = noteRows.getNumElements();
 
-	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
+	// A SoundDrum has at most one NoteRow in a Clip, so if the row where we last found it still has it, it's the one.
+	// Kits look up every sounding drum's row on every render, so this saves walking the rows each time. Not for other
+	// drums: a song from before V2.0 can have two rows on the same gate channel's GateDrum, and many rows can have no
+	// drum at all. For those, the first row is the one to find
+	bool useHint = (drum != nullptr && drum->type == DrumType::SOUND);
+	if (useHint) {
+		int32_t hint = drum->noteRowIndexHint;
+		if (hint >= 0 && hint < numRows) {
+			NoteRow* hintedNoteRow = noteRows.getElement(hint);
+			if (hintedNoteRow->drum == drum) {
+				if (getIndex) {
+					*getIndex = hint;
+				}
+				return hintedNoteRow;
+			}
+		}
+	}
+
+	for (int32_t i = 0; i < numRows; i++) {
 		NoteRow* thisNoteRow = noteRows.getElement(i);
 		if (thisNoteRow->drum == drum) {
+			if (useHint) {
+				drum->noteRowIndexHint = i;
+			}
 			if (getIndex) {
 				*getIndex = i;
 			}

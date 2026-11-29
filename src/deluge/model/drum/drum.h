@@ -59,6 +59,10 @@ public:
 
 	int8_t lastExpressionInputsReceived[2][kNumExpressionDimensions];
 
+	// Where InstrumentClip::getNoteRowForDrum() last found this drum's NoteRow. Only a hint: it's checked before use,
+	// so it can be stale or from another Clip.
+	int16_t noteRowIndexHint{-1};
+
 	Drum* next;
 
 	LearnedMIDI midiInput;
