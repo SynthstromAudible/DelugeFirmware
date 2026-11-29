@@ -4,6 +4,7 @@
 /// @brief Scripted song-browser ports for the scene specs: each records what it was asked and answers what the
 ///        example sets.
 
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
@@ -122,6 +123,90 @@ struct FakePresetSave final : bind::PresetSave {
 
 private:
 	std::optional<bind::SaveOutcome> landed_;
+};
+
+/// @brief A preset loader that records each request and ends a load only when the example says (`land`).
+struct FakePresetLoad final : bind::PresetLoad {
+	bind::PresetLoadRow bound_row = bind::PresetLoadRow::Synth;
+	bind::PresetOpening opens{.dir = "SYNTHS", .search_name = "SYNT000.XML"};
+	bool type_changes = true;       ///< what `can_change_type` answers for another type
+	bool cv_changes = true;         ///< what `change_to_cv` answers
+	bool shows_audition = false;    ///< what `root_shows_audition` answers
+	std::optional<int16_t> error;   ///< what `current_error` answers
+	std::vector<std::string> calls; ///< every request, as `name(target)`, in order
+	std::vector<bind::LoadTarget> targets;
+	std::optional<bind::PresetLoadOutcome> running; ///< the load out, until `land`
+	uint32_t next_ticket = 1;
+	bool committing = false;
+
+	[[nodiscard]] bind::PresetLoadRow row() const override { return bound_row; }
+	void begin() override { calls.emplace_back("begin"); }
+	[[nodiscard]] bind::PresetOpening opening(bind::PresetType /*type*/) const override { return opens; }
+	void arrived(bool has_selection) override { calls.emplace_back(has_selection ? "arrived" : "arrived(none)"); }
+	[[nodiscard]] bool can_change_type(bind::PresetType type) const override {
+		return type != current_type_ && type_changes;
+	}
+	void set_type(bind::PresetType type) override {
+		current_type_ = type;
+		calls.emplace_back("type");
+	}
+	bool change_to_cv() override {
+		calls.emplace_back("cv");
+		return cv_changes;
+	}
+	uint32_t scroll_load(const bind::LoadTarget& target) override {
+		record("load", target);
+		running = bind::PresetLoadOutcome{.end = bind::LoadEnd::Loaded};
+		return next_ticket++;
+	}
+	void commit(const bind::LoadTarget& target) override {
+		record("commit", target);
+		running = bind::PresetLoadOutcome{.end = bind::LoadEnd::Committed};
+		committing = true;
+	}
+	void clone(const bind::LoadTarget& target) override {
+		record("clone", target);
+		running = bind::PresetLoadOutcome{.end = bind::LoadEnd::Cloned};
+		committing = true;
+	}
+	bool cancel(uint32_t /*ticket*/) override {
+		calls.emplace_back("cancel");
+		return std::exchange(running, std::nullopt).has_value();
+	}
+	void cancel_loads() override {
+		calls.emplace_back("cancel_loads");
+		running.reset();
+		committing = false;
+	}
+	void revert(const bind::LoadTarget& at) override { record("revert", at); }
+	[[nodiscard]] bool in_flight() const override { return running.has_value(); }
+	[[nodiscard]] bool commit_in_flight() const override { return committing; }
+	[[nodiscard]] std::optional<bind::PresetLoadOutcome> take_outcome() override {
+		return std::exchange(landed_, std::nullopt);
+	}
+	[[nodiscard]] std::optional<int16_t> current_error() const override { return error; }
+	[[nodiscard]] bool root_shows_audition() const override { return shows_audition; }
+	void audition(uint8_t y, int32_t velocity) override {
+		calls.emplace_back(std::string{"audition("} + std::to_string(y) + (velocity > 0 ? ",down)" : ",up)"));
+	}
+	void vertical(int32_t offset) override { calls.emplace_back("vertical(" + std::to_string(offset) + ")"); }
+
+	/// @brief The load out ends, with @p with_error when given.
+	void land(std::optional<int16_t> with_error = std::nullopt) {
+		if (running.has_value()) {
+			running->error = with_error;
+		}
+		landed_ = std::exchange(running, std::nullopt);
+		committing = false;
+	}
+
+private:
+	void record(const char* what, const bind::LoadTarget& target) {
+		calls.push_back(std::string{what} + "(" + target.name + ")");
+		targets.push_back(target);
+	}
+	bind::PresetType current_type_ = bind::PresetType::Synth;
+	std::optional<bind::PresetLoadOutcome> landed_;
 };
 
 struct FakeSongPreview final : bind::SongPreview {
