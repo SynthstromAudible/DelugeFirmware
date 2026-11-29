@@ -38,7 +38,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -112,13 +112,9 @@ GuestServices& guestServices() {
 	return services;
 }
 
-/// @brief Is the performance view the root: legacy's, or the scene at the bottom of the guest's stack (its root host).
+/// @brief Is the performance view the root.
 bool rootIsPerformance() {
-	if (getRootUI() == &performanceView) {
-		return true;
-	}
-	const std::span<deluge::ui::shell::Scene* const> scenes = deluge::gui::ui::shellRuntime().shell().stack().scenes();
-	return !scenes.empty() && scenes.front()->kind() == deluge::ui::scenes::performance::kPerformanceSceneKind;
+	return getRootUI() == &performanceView;
 }
 
 /// @brief Give the knobs their `ViewState` block, read from the legacy views now.

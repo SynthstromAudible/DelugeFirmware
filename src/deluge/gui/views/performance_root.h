@@ -29,10 +29,15 @@ namespace deluge::ui::scenes::performance {
 class PerformanceScene;
 }
 
-/// @brief The performance view's scene as a root view. Until it replaces `performanceView`, only the specs root it.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceSceneView;
+/// @brief The performance view, which legacy code roots (`changeRootUI(&performanceView)`) and compares against.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceView;
 
-/// @brief An outside write to @p param at @p knob_pos while the scene is the root: its `showing_param`, the shell asked
-///        to redraw (the display may have changed outside any event).
-/// @return Whether the view shows the param itself.
-bool performanceSceneShowsParam(deluge::plugin::ParamId param, int32_t knob_pos);
+/// @brief An outside write to the song's @p param at @p knob_pos (a gold knob, a learned or MIDI-follow knob) while
+///        the performance view is the root: the scene's `showing_param`, the shell asked to redraw (the display may
+///        have changed outside any event). Nothing, and false, under any other root.
+/// @return Whether the view shows the param itself (the caller then shows no popup of its own).
+bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos);
+
+/// @brief The performance view is opened by KEYBOARD going down now, in the session, arranger or automation view: its
+///        release after the hold time goes back (the peek; legacy's `timeKeyboardShortcutPress`).
+void performanceViewOpenedByKeyboard();

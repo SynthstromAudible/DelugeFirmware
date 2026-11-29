@@ -27,7 +27,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/performance_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -37,7 +36,6 @@
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/consequence/consequence_performance_view_press.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
@@ -98,26 +96,12 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 	return param->paramCollection->paramValueToKnobPos(value, param);
 }
 
-/// @brief Whether @p a holds only legacy's column-press records: a step the scene never makes, since it files no press
-///        record; legacy makes one for a press that leaves its param's value where it was. Told by
-///        the record's size, the only thing the type exposes without RTTI.
-inline bool press_records_only(const Action& a) {
-	if (a.firstConsequence == nullptr) {
-		return false;
-	}
-	for (const Consequence* c = a.firstConsequence; c != nullptr; c = c->next) {
-		if (c->memory_bytes() != sizeof(ConsequencePerformanceViewPress)) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/// @brief How many steps the undo log holds, leaving out those holding only legacy's column-press records.
+/// @brief How many steps the undo log holds. (Legacy's frozen frames left out the steps holding only its column-press
+///        records, which the scene never makes: D228.)
 inline int32_t undo_steps() {
 	int32_t n = 0;
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
-		n += press_records_only(*a) ? 0 : 1;
+		n++;
 	}
 	return n;
 }
@@ -194,95 +178,6 @@ struct Rig {
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief Legacy's `PerformanceView`, driven through its own hooks with legacy's held-button state set first.
-class LegacySide final : public diff::Side {
-public:
-	/// @param enter_view Runs the view's entry for a case: its default layout, its modes off, its pads released.
-	LegacySide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : enter_view_(enter_view), popups_(popups) {}
-
-	void enter() override {
-		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
-		currentUIMode = UI_MODE_NONE;
-		enter_view_();
-		// The view draws its OLED on events (a press draws the FX display there directly), and its whole screen when
-		// it opens: the entry draws it once, as `opened` does, and each frame reads what the last event left.
-		deluge::hid::display::OLED::clearMainImage();
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
-		popups_.clear();
-		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
-		AudioEngine::audioSampleTimer = base_samples_;
-	}
-
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		const int32_t before = numUIsOpen;
-		feed_hooks(s);
-		// A step that opens or closes a UI (the editing modes open the view over itself) is followed on the device by
-		// the render loop's redraw of the screen (`renderUIsForOled`), which nothing runs here: it runs now.
-		if (numUIsOpen != before && getCurrentUI() == &performanceView) {
-			deluge::hid::display::OLED::clearMainImage();
-			performanceView.renderOLED(deluge::hid::display::OLED::main);
-		}
-	}
-
-	void feed_hooks(const diff::Step& s) {
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			(void)performanceView.buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)performanceView.padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				performanceView.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)performanceView.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)performanceView.verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame out;
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		// The view draws nothing without an occupancy mask to fill.
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
-		popups_.clear();
-		return out;
-	}
-
-private:
-	static constexpr uint32_t kSamplesPerMs = 44;
-	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture& popups_;
-	uint32_t base_samples_ = 0;
-};
-
 /// @brief A layout file the card does not have: every case opens on the default layout, as legacy's side does; a write
 ///        is kept, not sent to the card.
 struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
@@ -297,7 +192,7 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	}
 };
 
-/// @brief `PerformanceScene` hosted as legacy's root view (`performanceSceneView`, `gui/views/performance_root.h`) on
+/// @brief `PerformanceScene` hosted as legacy's root view (`performanceView`, `gui/views/performance_root.h`) on
 /// the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
@@ -343,9 +238,9 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&performanceSceneView);
-		(void)performanceSceneView.opened();
-		(void)performanceSceneView.timerCallback();
+		setRootUILowLevel(&performanceView);
+		(void)performanceView.opened();
+		(void)performanceView.timerCallback();
 		popups_.clear();
 	}
 
@@ -354,21 +249,21 @@ public:
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
-			(void)performanceSceneView.buttonAction(legacy_button(s.button), s.down);
+			(void)performanceView.buttonAction(legacy_button(s.button), s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)performanceSceneView.padAction(s.x, s.y, s.down ? 64 : 0);
+			(void)performanceView.padAction(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
 			if (s.encoder == widgets::core::EncoderRole::Select) {
-				performanceSceneView.selectEncoderAction(s.detents);
+				performanceView.selectEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)performanceSceneView.horizontalEncoderAction(s.detents);
+				(void)performanceView.horizontalEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)performanceSceneView.verticalEncoderAction(s.detents);
+				(void)performanceView.verticalEncoderAction(s.detents);
 			}
 			break;
 		}
@@ -377,7 +272,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The guest's timer: the shell draws and sends its frame.
-		(void)performanceSceneView.timerCallback();
+		(void)performanceView.timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -388,16 +283,16 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)performanceSceneView.timerCallback();
+			(void)performanceView.timerCallback();
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
-		performanceSceneView.renderOLED(deluge::hid::display::OLED::main);
+		performanceView.renderOLED(deluge::hid::display::OLED::main);
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)performanceSceneView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)performanceSceneView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 				const RGB c =

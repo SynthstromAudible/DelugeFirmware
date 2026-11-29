@@ -21,7 +21,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -957,9 +957,10 @@ void MidiFollow::showWrittenParam(Clip* clip, const deluge::project::ParamAddres
 		// for the same clip active in automation view
 		editingParamInAutomationOrPerformanceView = automationView.possiblyRefreshAutomationEditorGrid(clip, kind, id);
 	}
-	else if (rootIsPerformanceView()) {
-		editingParamInAutomationOrPerformanceView =
-		    performanceView.possiblyRefreshPerformanceViewDisplay(kind, id, newKnobPos);
+	else if (rootUI == &performanceView) {
+		const std::optional<deluge::project::ParamTarget> target =
+		    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
+		editingParamInAutomationOrPerformanceView = target && performanceViewShowsParam(target->id, newKnobPos);
 	}
 
 	// don't display popup if you're currently editing the same param

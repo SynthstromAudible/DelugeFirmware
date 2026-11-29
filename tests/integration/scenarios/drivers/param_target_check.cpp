@@ -29,7 +29,6 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/views/automation_view.h"
-#include "gui/views/performance_view.h"
 #include "host/chains/params.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
@@ -54,6 +53,7 @@
 #include "support/main_numbering.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "util/misc.h"
 
 #include <algorithm>
@@ -595,7 +595,7 @@ void checkPerformanceTables(Checker& check) {
 	auto target = [](const std::optional<deluge::plugin::ParamId>& param) -> std::optional<ParamTarget> {
 		return param ? std::optional{deluge::project::engine_target(param->value)} : std::nullopt;
 	};
-	auto list = [&](const char* name, std::span<const ParamsForPerformance> rows, Table table) {
+	auto list = [&](const char* name, const auto& rows, Table table) {
 		std::vector<param_target_tables_reference::Cell> cells = recorded(table);
 		if (cells.size() != rows.size()) {
 			check.fail(name, static_cast<int>(cells.size()), static_cast<int>(rows.size()), 0);
@@ -605,11 +605,26 @@ void checkPerformanceTables(Checker& check) {
 			checkCell(check, name, OwnerPlugin::GLOBAL_EFFECTABLE, target(rows[i].param), cells[i]);
 		}
 	};
-	list("performance params", performanceSongParams(), Table::PERFORMANCE_SONG);
-	list("performance default layout", performanceDefaultLayout(), Table::PERFORMANCE_LAYOUT);
+	// The performance view's scene holds the tables now (`ui/scenes/performance/performance_state.h`).
+	namespace perf = deluge::ui::scenes::performance;
+	struct Row {
+		std::optional<deluge::plugin::ParamId> param;
+	};
+	std::vector<Row> songRows;
+	for (const perf::SongParam& p : perf::song_params()) {
+		songRows.push_back({p.param});
+	}
+	std::vector<Row> layoutRows;
+	for (const perf::ColumnLayout& c : perf::default_layout()) {
+		layoutRows.push_back({c.param});
+	}
+	list("performance params", songRows, Table::PERFORMANCE_SONG);
+	list("performance default layout", layoutRows, Table::PERFORMANCE_LAYOUT);
 	for (int32_t x = 0; x < kDisplayWidth; ++x) {
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
-			checkCell(check, "performance shortcut", OwnerPlugin::GLOBAL_EFFECTABLE, target(performanceShortcut(x, y)),
+			const perf::SongParam* shortcut = perf::shortcut_at(x, y);
+			checkCell(check, "performance shortcut", OwnerPlugin::GLOBAL_EFFECTABLE,
+			          target(shortcut != nullptr ? std::optional{shortcut->param} : std::nullopt),
 			          recordedCell(Table::PERFORMANCE_SHORTCUTS, x * kDisplayHeight + y));
 		}
 	}

@@ -16,8 +16,7 @@
 ///     is what takes a filed request out of the outbox. That is the consumer half's *seam*, not its
 ///     body.
 ///   * **Covered in `menu_action_open_perform`:** that `OpenPerformanceView` is
-///     *performed* -- the two `performanceView` bools, the conditional `resetPerformanceView`, and
-///     the `openUI`.
+///     *performed* -- the menu closed, the view's mode set, and its conditional reset (D230).
 ///   * **Covered in `menu_action_stem_export`:** the whole of `StartStemExport`'s
 ///     `getRootUI()` fan-out, driven by name through `stemExportTypeForRootUI()`, plus the arm end
 ///     to end down the one branch that starts nothing, plus the close.
@@ -74,7 +73,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -93,6 +92,7 @@
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
@@ -379,38 +379,53 @@ MenuActionRequest press_child(Rig& r, const Node& parent, const Node& child) {
 	return scene().take_action();
 }
 
-/// @brief The spec's transcription of main's `EditingMode::readCurrentValue`, the mapping the host's
-///        `UiFacts::performance_editing_mode()` must answer.
-///
-/// Written here rather than read from the host, so the host's answer is compared with a second copy of the rule. The
-/// "maps the performance view's two bools" example checks this copy against main's answers in the reference table.
+/// @brief The performance view's editing mode as `EditingMode::readCurrentValue`'s answer: the scene's own, read by
+///        name, so the host's `UiFacts::performance_editing_mode()` is compared with a second reading of it.
 PerformanceEditingMode mode_from_view() {
-	if (!performanceView.defaultEditingMode) {
-		return PerformanceEditingMode::DISABLED;
-	}
-	if (!performanceView.editingParam) {
+	switch (deluge::ui::scenes::performance::performance_scene().state().mode) {
+	case deluge::ui::scenes::performance::EditingMode::Value:
 		return PerformanceEditingMode::VALUE;
+	case deluge::ui::scenes::performance::EditingMode::Param:
+		return PerformanceEditingMode::PARAM;
+	case deluge::ui::scenes::performance::EditingMode::Off:
+		break;
 	}
-	return PerformanceEditingMode::PARAM;
+	return PerformanceEditingMode::DISABLED;
 }
 
-/// @brief Put `performanceView`'s two bools at the pair main's `EditingMode::selectButtonPress` leaves for @p mode
-///        (DISABLED: both false), which is what `PerformEditorItem` then reads.
+/// @brief The performance view's scene at a boot's first visit, then in @p mode (DISABLED: its editing modes off),
+///        which is what `PerformEditorItem` then reads.
 void set_view_mode(PerformanceEditingMode mode) {
-	performanceView.defaultEditingMode = mode != PerformanceEditingMode::DISABLED;
-	performanceView.editingParam = mode == PerformanceEditingMode::PARAM;
+	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	scene.set_ports(&deluge::gui::shell_host::host_ports());
+	scene.reset();
+	scene.open(std::nullopt, currentSong != nullptr ? &currentSong->project : nullptr);
+	if (mode != PerformanceEditingMode::DISABLED) {
+		scene.set_editing_mode(mode == PerformanceEditingMode::VALUE
+		                           ? deluge::ui::scenes::performance::EditingMode::Value
+		                           : deluge::ui::scenes::performance::EditingMode::Param);
+	}
 }
 
-/// @brief Save and restore the two `performanceView` bools around an example that moves them.
+/// @brief The performance view's scene put in @p mode where it stands (its columns and presses kept).
+void set_view_mode_keeping_root(PerformanceEditingMode mode) {
+	if (mode != PerformanceEditingMode::DISABLED) {
+		deluge::ui::scenes::performance::performance_scene().set_editing_mode(
+		    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
+		                                          : deluge::ui::scenes::performance::EditingMode::Param);
+	}
+}
+
+/// @brief Put the performance view's scene back to a boot's state after an example that moves it, and the firmware
+///        shell's stack and root host with it (an example that roots the view opens its scene there).
 struct PerformViewGuard {
-	bool saved_default = performanceView.defaultEditingMode;
-	bool saved_param = performanceView.editingParam;
 	PerformViewGuard(const PerformViewGuard&) = delete;
 	PerformViewGuard& operator=(const PerformViewGuard&) = delete;
 	PerformViewGuard() = default;
 	~PerformViewGuard() {
-		performanceView.defaultEditingMode = saved_default;
-		performanceView.editingParam = saved_param;
+		deluge::ui::scenes::performance::performance_scene().reset();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 	}
 };
 
@@ -432,26 +447,23 @@ struct UiStackGuard {
 	~UiStackGuard() { nullifyUIs(); }
 };
 
-/// @brief Put `performanceView`'s two bools at the opposite of what a press for @p mode must leave
-///        them at, and arm the reset marker.
-///
-/// Opposite on BOTH bools, so neither assertion below can pass on a value that was already there:
-/// `defaultEditingMode` starts false and every branch sets it true; `editingParam` starts at
-/// `!(mode == PARAM)`, which is what the branch for @p mode must move it away from.
-void seed_view_away_from(PerformanceEditingMode mode) {
-	performanceView.defaultEditingMode = false;
-	performanceView.editingParam = (mode != PerformanceEditingMode::PARAM);
-	// The reset marker. `resetPerformanceView` opens with `resetPadPressInfo()` (in
-	// `PerformanceView::resetPerformanceView`), which is `initPadPress(firstPadPress)` + `initPadPress(lastPadPress)`
-	// (`PerformanceView::resetPadPressInfo`), and `PerformanceView::initPadPress` clears `isActive`. `lastPadPress` is
-	// the half of that pair the header makes public (`performance_view.h`).
-	//
-	// Nothing else on the dispatcher's path writes it: the only other writers in the whole view are
-	// `padPressAction` (which sets `lastPadPress.isActive`), `padReleaseAction`'s `initPadPress`
-	// calls and `restorePreviousHoldPress`, none of which
-	// `openUI` -> `opened()` -> `focusRegained()` can reach. So `isActive` going false
-	// means `resetPerformanceView` ran, and nothing else does.
-	performanceView.lastPadPress.isActive = true;
+/// @brief The performance view rooted with its first column latched (a short tap through its root view), its editing
+///        modes off -- the marker the VALUE reset releases and the PARAM mode keeps -- and then legacy's root put back
+///        to nothing, so the menu's rig opens over no view.
+void seed_view_away_from(PerformanceEditingMode /*mode*/) {
+	set_view_mode(PerformanceEditingMode::DISABLED);
+	setRootUILowLevel(&performanceView);
+	(void)performanceView.opened();
+	(void)performanceView.padAction(0, 4, 64);
+	(void)performanceView.timerCallback();
+	(void)performanceView.padAction(0, 4, 0);
+	(void)performanceView.timerCallback();
+	nullifyUIs();
+}
+
+/// @brief Whether the view's first column is still latched: the reset marker.
+bool column_latched() {
+	return deluge::ui::scenes::performance::performance_scene().state().press[0].latched;
 }
 
 /// @brief Open `perform_editor`, walk the cursor onto @p mode and press select, through the real
@@ -461,7 +473,7 @@ void seed_view_away_from(PerformanceEditingMode mode) {
 /// is the only thing allowed to read it.
 void press_perform_mode(Rig& r, PerformanceEditingMode mode) {
 	// The cursor starts at DISABLED, so the walk below is `mode` detents from 0: `PerformEditorItem::on_focus` seeds it
-	// from the view, and the caller's `seed_view_away_from` leaves `defaultEditingMode` false, which is DISABLED.
+	// from the view, and the caller's `seed_view_away_from` leaves its editing modes off, which is DISABLED.
 	(void)r.open(nodes::perform_editor);
 	r.shell.tick(5);
 	for (int32_t i = 0; i < static_cast<int32_t>(mode); i++) {
@@ -727,64 +739,28 @@ spec::AudioSongFixture seat_audio_clip_with_sample() {
 
 // --- the `PerformanceView` gestures that move its editing mode --------------------------
 
-/// @brief A `RootUI` that claims nothing, seated UNDER `performanceView` so the two `buttonAction`
-///        arms that `close()` have somewhere to close *to*.
+/// @brief Save and restore the song and button state the view's gestures are reached through:
 ///
-/// `closeUI` walks down from `numUIsOpen - 1` while `u >= 1` and then reads `uiNavigationHierarchy[u - 1]` (main's
-/// `closeUI` in `origin/main:src/deluge/gui/ui/ui.cpp`, the loop and then the read of the entry below), so closing the
-/// only open UI indexes `[-1]` there -- the fact `UiStackGuard`'s note above records for `closeUI`; ours returns early
-/// at `u < 1`. Seating this at index 0 with `openUI(&performanceView)` on top makes `close()` an in-bounds close onto
-/// an object with no behaviour of its own; `focusRegained` is the only method `closeUI` calls on it and `UI` leaves it
-/// empty. `midi_learn_spec.cpp`'s `StubRootUI` is the same object, built for the same reason.
-class PerformExitStubUI final : public RootUI {
-public:
-	ActionResult buttonAction(deluge::hid::Button, bool) override { return ActionResult::DEALT_WITH; }
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-PerformExitStubUI& perform_exit_stub() {
-	static PerformExitStubUI instance;
-	return instance;
-}
-
-/// @brief Save and restore everything OUTSIDE the two bools that this group's gestures move.
-///
-/// `PerformViewGuard` above owns the two bools; this owns the rest of the state the view's gestures
-/// are reached through. Each field is named with the site that needs it:
-///
-///   * `currentUIMode` -- the CLIP_VIEW arm tests it (`PerformanceView::buttonAction` in `performance_view.cpp`), and
-///     `close()` and `changeRootUI` both unset `TimerName::UI_SPECIFIC` on the way past.
-///   * `lastClipInstanceEnteredStartPos` -- picks which root a KEYBOARD exit changes to (in the KEYBOARD release arm),
-///     and is what lets the CLIP_VIEW arm skip `transitionToViewForClip()` (the `== -1` test there).
-///   * `sessionLayout` -- the grid arm of `padAction`.
-///   * `affectEntire` -- `PerformanceView::focusRegained` writes it unconditionally, and
-///     `openUI` runs that.
-///   * `timeKeyboardShortcutPress` -- the KEYBOARD *release* arm's own gate (`PerformanceView::buttonAction`).
-///   * `AudioEngine::audioSampleTimer` -- the other half of that gate's arithmetic.
-///   * shift -- `Buttons::isShiftButtonPressed()` chooses between the KEYBOARD arm's two halves
-///     (`PerformanceView::buttonAction`). Pressed with `commandToggleShift(true)` and released with
-///     `Buttons::clearShiftSticky()`, which clears `shiftCurrentlyPressed` outright -- `commandToggleShift(false)`
-///     would instead run the sticky-shift arithmetic (in `hid/buttons.cpp`) and can leave shift *stuck on* for the next
-///     example.
+///   * `currentUIMode` -- the CLIP arm tests it (`PerformanceRoot::clip_may_leave`).
+///   * `lastClipInstanceEnteredStartPos` -- picks which root a KEYBOARD exit changes to, and is what lets the CLIP
+///     arm skip `transitionToViewForClip()`.
+///   * `sessionLayout` -- the sidebar's grid-mode pads.
+///   * `affectEntire` -- the view's focus writes it unconditionally.
+///   * `AudioEngine::audioSampleTimer` -- the shell's clock, which the KEYBOARD peek's hold time is measured on.
+///   * shift -- held through the root view's own feed, and released by it.
 struct PerformGestureGuard {
 	uint32_t saved_ui_mode = currentUIMode;
 	int32_t saved_entered_pos = currentSong->persistentView.lastClipInstanceEnteredStartPos;
 	SessionLayoutType saved_layout = currentSong->persistentView.sessionLayout;
 	bool saved_affect_entire = currentSong->persistentView.affectEntire;
-	uint32_t saved_shortcut_press = performanceView.timeKeyboardShortcutPress;
 	uint32_t saved_sample_timer = AudioEngine::audioSampleTimer;
-	bool saved_shift = Buttons::isShiftButtonPressed();
 
 	PerformGestureGuard(const PerformGestureGuard&) = delete;
 	PerformGestureGuard& operator=(const PerformGestureGuard&) = delete;
 	PerformGestureGuard() = default;
 	~PerformGestureGuard() {
-		if (!saved_shift) {
-			Buttons::clearShiftSticky();
-		}
+		Buttons::clearShiftSticky();
 		AudioEngine::audioSampleTimer = saved_sample_timer;
-		performanceView.timeKeyboardShortcutPress = saved_shortcut_press;
 		currentSong->persistentView.affectEntire = saved_affect_entire;
 		currentSong->persistentView.sessionLayout = saved_layout;
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = saved_entered_pos;
@@ -792,17 +768,24 @@ struct PerformGestureGuard {
 	}
 };
 
-/// @brief Seat the stub root, open the real `performanceView` on top of it, and put the two bools at
-///        @p default_mode / @p editing_param.
+/// @brief Root the performance view through its root view, in @p mode.
 ///
 /// Every example asserts the fact answers that seed before its gesture, so no green after the gesture is a residue of
 /// the example before.
-void enter_perform_view(bool default_mode, bool editing_param) {
+void enter_perform_view(PerformanceEditingMode mode) {
 	currentUIMode = UI_MODE_NONE;
-	setRootUILowLevel(&perform_exit_stub());
-	(void)openUI(&performanceView);
-	performanceView.defaultEditingMode = default_mode;
-	performanceView.editingParam = editing_param;
+	set_view_mode(PerformanceEditingMode::DISABLED);
+	setRootUILowLevel(&performanceView);
+	(void)performanceView.opened();
+	(void)performanceView.timerCallback();
+	set_view_mode_keeping_root(mode);
+}
+
+/// @brief A button through the root view's own hook, and the guest's tick that takes it (and applies a transition
+///        it asked for).
+void perform_button(deluge::hid::Button b, bool on) {
+	(void)performanceView.buttonAction(b, on);
+	(void)performanceView.timerCallback();
 }
 
 /// @brief The host's `UiFacts::performance_editing_mode()` and `readCurrentValue`'s answer for the view as it
@@ -1089,23 +1072,28 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 		expect(port_names).to_equal(frozen != nullptr ? *frozen : std::vector<std::string>{});
 	});
 
-	it("maps the performance view's two bools onto a mode exactly as main's readCurrentValue does", _ {
+	it("maps the performance view's modes onto EditingMode's exactly as main's readCurrentValue does", _ {
 		select_language();
 		PerformViewGuard guard;
-
-		// All three reachable states of the pair, and the unreachable one: `{false, true}` is unreachable in main --
-		// `readCurrentValue` tests `defaultEditingMode` first -- and maps to DISABLED under the same rule, so it is
-		// asked rather than skipped.
-		const std::array<std::pair<bool, bool>, 4> states{{{false, false}, {true, false}, {true, true}, {false, true}}};
-		for (const auto& [default_mode, editing_param] : states) {
-			performanceView.defaultEditingMode = default_mode;
-			performanceView.editingParam = editing_param;
-
-			const std::string path = "perform/" + std::to_string(int(default_mode)) + "," + std::to_string(int(editing_param));
+		// Main's view held two bools; the reference rows name each pair. The scene's three modes are the three reachable
+		// pairs, and the unreachable one (`{false, true}`, which `readCurrentValue` answers DISABLED as it tests
+		// `defaultEditingMode` first) is asked against DISABLED, which the scene cannot otherwise be.
+		struct Case {
+			const char* pair;
+			PerformanceEditingMode mode;
+		};
+		const std::array<Case, 4> cases{{{"0,0", PerformanceEditingMode::DISABLED},
+		                                 {"1,0", PerformanceEditingMode::VALUE},
+		                                 {"1,1", PerformanceEditingMode::PARAM},
+		                                 {"0,1", PerformanceEditingMode::DISABLED}}};
+		for (const Case& c : cases) {
+			set_view_mode(c.mode);
+			const std::string path = std::string{"perform/"} + c.pair;
 			expect(path + " " + std::to_string(static_cast<int>(mode_from_view())))
 			    .to_equal(path + " " + table().value(path, "mode"));
 		}
 	});
+
 
 	it("seeds its cursor from the performance view's mode, as beginSession does", _ {
 		select_language();
@@ -1489,55 +1477,32 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 });
 
 describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerformanceView", $ {
-	// The first arm with a body, and the only group in this file that asserts a legacy
-	// EFFECT rather than a filed request. It is the real dispatcher over the real `performanceView`
-	// in the binary that links both, driven by a real select press on `nodes::perform_editor`.
+	// D230: the performance view's editing-mode route closes the menu and gives the mode to the view, the root beneath
+	// it (main opens the view a second time over the menu). The real dispatcher over the real scene, driven by a real
+	// select press on `nodes::perform_editor`.
 	//
 	// What each example must distinguish, and how:
 	//
-	//   * **the two bools** -- seeded at the opposite of the answer first (`seed_view_away_from`),
-	//     so neither assertion can pass on a value that was already there;
-	//   * **the reset** -- `performanceView.lastPadPress.isActive`, which only
-	//     `resetPerformanceView` clears on this path (see `seed_view_away_from`'s note). This is the
-	//     assertion the `!editingParam` guard is pinned by, and it is pinned in BOTH directions:
-	//     VALUE must clear it and PARAM must leave it standing, so inverting the guard reddens both
-	//     examples on the line that names the reset rather than on the line that names the open;
-	//   * **the open** -- `isUIOpen(&performanceView)`, and NOT `getCurrentUI()`, which names only the top of the stack
-	//     (`emptyStackUI` on an empty one, `gui/ui/ui.cpp`; main's answers `lastUIBeforeNullifying`,
-	//     `origin/main:src/deluge/gui/ui/ui.cpp`) and so cannot say whether the view is open anywhere in the stack.
+	//   * **the mode** -- seeded off (`seed_view_away_from`), so the assertion cannot pass on a value already there;
+	//   * **the reset** -- the view's first column, latched by a tap before the menu opens. VALUE's reset releases it
+	//     and PARAM keeps it ("cause that would reset param assignments to FX columns"), so the guard is pinned in both
+	//     directions;
 	//
-	// Every example has a control leg that asserts the request really is sitting in the outbox, so no
-	// subject's green can come from a press that filed nothing. What separates control from subject
-	// is stated per example rather than as one claim, because it is not the same in all three:
-	//
-	//   * examples 1 and 2 -- EXACTLY ONE CALL, `dispatchShellActions()`. Same rig, same seed, same
-	//     press, same ticks;
-	//   * example 3 -- **one difference in kind, spread over three statements.** The control ticks
-	//     the SHELL and the subject ticks the GUEST, at both of the two tick points; and the subject
-	//     additionally drains once after its settle tick, asserting the outbox empty. That extra
-	//     drain is not a leg the control has: it is there to say the settle tick files nothing on its
-	//     own, and it is inert with respect to the assertions below because the press it would have
-	//     to eat has not happened yet. "Shell tick vs guest tick" is the one thing being varied;
-	//     three statements is what varying it honestly costs.
+	// Every example has a control leg that asserts the request really is sitting in the outbox, so no subject's green
+	// can come from a press that filed nothing.
 
-	it("VALUE: writes the two bools, resets the view, and opens it", _ {
+	it("VALUE: gives the view value editing, and resets its presses", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 
 		{
-			// Same rig, same press, same seed -- minus the dispatch.
 			Rig control;
 			seed_view_away_from(PerformanceEditingMode::VALUE);
 			press_perform_mode(control, PerformanceEditingMode::VALUE);
 
-			// Nothing happened, which is what makes the subject's assertions about the dispatch.
-			expect(performanceView.defaultEditingMode).to_be_false();
-			expect(performanceView.editingParam).to_be_true();
-			expect(performanceView.lastPadPress.isActive).to_be_true();
-			expect(isUIOpen(&performanceView)).to_be_false();
-			// ...and the press really did file, so "nothing happened" is about the missing call and
-			// not about a press that never reached the item.
+			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
+			expect(column_latched()).to_be_true();
 			const MenuActionRequest filed = scene().take_action();
 			expect(filed.action).to_equal(MenuAction::OpenPerformanceView);
 			expect(static_cast<int>(filed.arg)).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
@@ -1548,24 +1513,12 @@ describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerforma
 		press_perform_mode(r, PerformanceEditingMode::VALUE);
 		deluge::gui::ui::dispatchShellActions();
 
-		// `EditingMode::selectButtonPress`
-		// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) -- the VALUE branch.
-		expect(performanceView.defaultEditingMode).to_be_true();
-		expect(performanceView.editingParam).to_be_false();
-		// `EditingMode::selectButtonPress` -- `!editingParam`, so the reset runs.
-		expect(performanceView.lastPadPress.isActive).to_be_false();
-		// `EditingMode::selectButtonPress` -- `openUI(&performanceView)`.
-		expect(isUIOpen(&performanceView)).to_be_true();
-		// And the outbox is empty, so the effects above came from this one request rather than from
-		// a second delivery of it.
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
+		expect(column_latched()).to_be_false();
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 
-	it("PARAM: writes both bools and opens the view, and does NOT reset it", _ {
-		// Main's own reason, at `EditingMode::selectButtonPress`
-		// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`): resetting in param-editing
-		// mode "would reset param assignments to FX columns". This is the half of the guard that an implementation
-		// which simply always resets would still pass the VALUE example with.
+	it("PARAM: gives the view param editing, and does NOT reset it", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
@@ -1575,10 +1528,8 @@ describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerforma
 			seed_view_away_from(PerformanceEditingMode::PARAM);
 			press_perform_mode(control, PerformanceEditingMode::PARAM);
 
-			expect(performanceView.defaultEditingMode).to_be_false();
-			expect(performanceView.editingParam).to_be_false();
-			expect(performanceView.lastPadPress.isActive).to_be_true();
-			expect(isUIOpen(&performanceView)).to_be_false();
+			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
+			expect(column_latched()).to_be_true();
 			const MenuActionRequest filed = scene().take_action();
 			expect(filed.action).to_equal(MenuAction::OpenPerformanceView);
 			expect(static_cast<int>(filed.arg)).to_equal(static_cast<int>(PerformanceEditingMode::PARAM));
@@ -1589,47 +1540,29 @@ describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerforma
 		press_perform_mode(r, PerformanceEditingMode::PARAM);
 		deluge::gui::ui::dispatchShellActions();
 
-		// `EditingMode::selectButtonPress`
-		// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) -- the PARAM branch.
-		expect(performanceView.defaultEditingMode).to_be_true();
-		expect(performanceView.editingParam).to_be_true();
-		// `EditingMode::selectButtonPress` -- `editingParam`, so the reset is SKIPPED and the marker stands.
-		expect(performanceView.lastPadPress.isActive).to_be_true();
-		// `EditingMode::selectButtonPress` -- the open happens either way; only the reset is conditional.
-		expect(isUIOpen(&performanceView)).to_be_true();
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::PARAM));
+		expect(column_latched()).to_be_true();
+		expect(deluge::ui::scenes::performance::performance_scene().state().layout[0].param.has_value()).to_be_true();
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 
-	it("reaches the view through the guest's own tick, with nothing calling the dispatcher by name", _ {
-		// The composition example, with an effect to see at the end of it: a real
-		// `ShellHostUI` over the real `scene_registry()`, a real select press through the guest's own
-		// `buttonAction`, and the guest's own `timerCallback()` -- which is the only thing here that
-		// could open anything. `dispatchShellActions` is never named.
+	it("closes the menu over the view through the guest's own tick, and the view has the mode", _ {
+		// The composition example: the performance view rooted, the real guest opened over it, a real select press
+		// through the guest's own `buttonAction`, and the guest's own `timerCallback()`. `dispatchShellActions` is never
+		// named. The control ticks the SHELL (routes the press, does not poll); the subject ticks the GUEST.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
-
-		// The two legs vary ONE THING -- shell tick vs guest tick, `GuestRig`'s own comment's
-		// arrangement: the control ticks the SHELL (routes the press, runs `MenuScene::after_render`,
-		// does not poll), the subject ticks the GUEST. It takes three statements rather than one,
-		// and this is the whole list: both tick points differ, and the subject alone drains after its
-		// settle tick to say that tick files nothing. That drain cannot affect what follows -- the
-		// press it would have to eat is two lines later.
-		// `GuestRig` has no encoder helper, so the cursor is placed by the view's mode instead of walked:
-		// `PerformEditorItem::on_focus` seeds it from `UiFacts::performance_editing_mode()`,
-		// which is `EditingMode::beginSession` -> `readCurrentValue`.
-		// VALUE rather than DISABLED, because DISABLED is the arm that files nothing.
 		{
 			GuestRig control;
 			set_view_mode(PerformanceEditingMode::VALUE);
 			expect(control.open(nodes::perform_editor)).to_be_true();
 			control.ui.shell().tick(5);
-			seed_view_away_from(PerformanceEditingMode::VALUE);
+			set_view_mode(PerformanceEditingMode::DISABLED);
 			control.press_enter();
 			control.ui.shell().tick(20);
 
-			expect(performanceView.defaultEditingMode).to_be_false();
-			expect(isUIOpen(&performanceView)).to_be_false();
+			expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::DISABLED));
 			expect(scene().take_action().action).to_equal(MenuAction::OpenPerformanceView);
 		}
 
@@ -1638,14 +1571,13 @@ describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerforma
 		expect(r.open(nodes::perform_editor)).to_be_true();
 		(void)r.ui.timerCallback(); // settle the first frame -- a render files nothing on its own
 		expect(scene().take_action().engaged()).to_be_false();
-		seed_view_away_from(PerformanceEditingMode::VALUE);
+		set_view_mode(PerformanceEditingMode::DISABLED);
 		r.press_enter();
 		(void)r.ui.timerCallback();
+		(void)r.ui.timerCallback();
 
-		expect(performanceView.defaultEditingMode).to_be_true();
-		expect(performanceView.editingParam).to_be_false();
-		expect(performanceView.lastPadPress.isActive).to_be_false();
-		expect(isUIOpen(&performanceView)).to_be_true();
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
+		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 });
@@ -2052,17 +1984,11 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		expect(scene().take_action().engaged()).to_be_false();
 	});
 
-	it("an arm that opens a UI leaves the guest's timer unarmed, because it is no longer the guest's", _ {
-		// **A hazard only this example can see.** Three arms end in `openUI(...)`, so when they return `getCurrentUI()`
-		// is no longer `ShellHostUI` -- and main's `NO_NAVIGATION` semantics correctly leave the menu on the shell
-		// stack, so `timerCallback`'s `depth() == 0` close does not fire and `rearmTimer` runs.
-		// `TimerName::UI_SPECIFIC` is dispatched to `getCurrentUI()->timerCallback()` (`UITimerManager::routine` in
-		// `gui/ui_timer_manager.cpp`), so re-arming there hands this guest's tick to the UI that was just opened over
-		// it. For `performanceView` that is not inert: `PerformanceView::timerCallback` forwards into
-		// `sessionView`/`arrangerView` (`gui/views/performance_view.cpp`).
-		//
-		// The guard is in `ShellHostUI::rearmTimer`, and this
-		// example is what reddens without it -- measured, not assumed.
+	it("the performance view's mode arm closes the guest, so its timer is armed for nothing beneath", _ {
+		// D230: `OpenPerformanceView` closes the menu (`closePortedMenu`) and gives the mode to the view beneath. The
+		// guest's own tick then finds its stack at the root and closes, so `rearmTimer` hands no tick to the UI below.
+		// (No arm now ends in a legacy `openUI`: the song's MIDI learn window and macros menu are scenes on the guest's
+		// stack, and the guard in `ShellHostUI::rearmTimer` is defence in depth.)
 		select_language();
 		PerformViewGuard perform_guard;
 		UiStackGuard ui_guard;
@@ -2099,225 +2025,179 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		// (`ui/scenes/menu/nodes/actions.cpp`), and DISABLED is the arm that files nothing.
 		set_view_mode(PerformanceEditingMode::VALUE);
 		expect(open_global_guest_on_ui_stack(nodes::perform_editor, song)).to_be_true();
-
 		(void)shellHostUI.timerCallback();                 // settle the first frame...
 		expect(scene().take_action().engaged()).to_be_false(); // ...which files nothing on its own
+		set_view_mode(PerformanceEditingMode::DISABLED);
 
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC); // `buttonAction` armed it via `armTickSoon`
 		(void)shellHostUI.timerCallback();
 
-		// The arm really opened the view -- so this is about the re-arm and not about a press that
-		// never landed.
-		expect(isUIOpen(&performanceView)).to_be_true();
-		// ...and the view, not the guest, is who `TimerName::UI_SPECIFIC` would now be delivered to.
-		// This is the guard's exact predicate, asserted rather than assumed.
-		expect(getCurrentUI()).to_equal(&performanceView);
-
-		expect(uiTimerManager.isTimerSet(TimerName::UI_SPECIFIC)).to_be_false();
-
-		// And the outbox is empty, so the effects above came from this one request.
+		// The arm really ran -- the view has the mode -- and the guest is gone.
+		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
+		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(getCurrentUI()).to_equal(&sessionView);
 		expect(scene().take_action().engaged()).to_be_false();
 	});
+
 });
 
-describe menu_action_perform_fact("UiFacts::performance_editing_mode over the real performanceView", $ {
-	// What `PerformEditorItem` reads (`menu/nodes/actions.cpp`), answered by the host from `performanceView`'s two
-	// bools (`HostUiFacts::performance_editing_mode`, `gui/ui/shell_host/ui_facts.cpp`). The first example pins the
-	// mapping on every pair of the bools. The rest drive the view's own gestures, with no menu and no `Shell`, and
-	// check the fact follows each: `PerformanceView::buttonAction`'s BACK arm, its shift+KEYBOARD exit and cycle, and
-	// the four callers of the private `PerformanceView::releaseViewOnExit` (`buttonAction`'s CLIP_VIEW arm, its
-	// KEYBOARD press and release exits, and `padAction`'s grid-mode pad).
+describe menu_action_perform_fact("UiFacts::performance_editing_mode over the performance view", $ {
+	// What `PerformEditorItem` reads (`menu/nodes/actions.cpp`), answered by the host from the performance view's
+	// scene (`HostUiFacts::performance_editing_mode`, `gui/ui/shell_host/ui_facts.cpp`). The first example pins the
+	// mapping on every mode. The rest drive the view's own gestures through its root view and the guest's tick, and
+	// check the fact follows each: BACK out of an editing mode, shift+KEYBOARD's walk, and the four exits that let the
+	// view's presses and modes go (CLIP, KEYBOARD pressed, KEYBOARD released after the hold time, a sidebar grid-mode
+	// pad).
 	//
-	// Every gesture example asserts the two bools by name and compares `fact_and_view()` against a literal mode, so an
-	// answer with VALUE and PARAM swapped reddens.
-	//
-	// **`getCurrentUI()`.** This group opens real UIs, and `UiStackGuard`'s `nullifyUIs()` leaves the stack empty,
-	// where `getCurrentUI()` answers `emptyStackUI`. It reads `isUIOpen`/`getRootUI` rather than `getCurrentUI`
-	// wherever it asserts about the stack.
+	// Every gesture example compares `fact_and_view()` against a literal mode, so an answer with VALUE and PARAM swapped
+	// reddens.
 
-	it("answers each pair of the view's bools as main's readCurrentValue does", _ {
+	it("answers each of the view's modes as main's readCurrentValue does", _ {
 		select_language();
 		PerformViewGuard guard;
-		// `{false, true}` is unreachable in main; `readCurrentValue` tests `defaultEditingMode` first, so it is
-		// DISABLED, and it is asked rather than skipped.
-		struct Case {
-			bool default_mode;
-			bool editing_param;
-			PerformanceEditingMode mode;
-		};
-		const std::array<Case, 4> cases{{{false, false, PerformanceEditingMode::DISABLED},
-		                                 {true, false, PerformanceEditingMode::VALUE},
-		                                 {true, true, PerformanceEditingMode::PARAM},
-		                                 {false, true, PerformanceEditingMode::DISABLED}}};
-		for (const Case& c : cases) {
-			performanceView.defaultEditingMode = c.default_mode;
-			performanceView.editingParam = c.editing_param;
-			expect(fact_and_view()).to_equal(both_at(c.mode));
+		for (const auto mode :
+		     {PerformanceEditingMode::DISABLED, PerformanceEditingMode::VALUE, PerformanceEditingMode::PARAM}) {
+			set_view_mode(mode);
+			expect(fact_and_view()).to_equal(both_at(mode));
 		}
 	});
 
 	it("BACK out of editing mode moves the fact to DISABLED", _ {
-		// `buttonAction`'s `b == BACK && defaultEditingMode` arm, reached only when
-		// `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON` is not latched (that arm is tested first).
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/true);
+		enter_perform_view(PerformanceEditingMode::PARAM);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		(void)performanceView.buttonAction(deluge::hid::button::BACK, true);
+		perform_button(deluge::hid::button::BACK, true);
+		perform_button(deluge::hid::button::BACK, false);
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
+		expect(getRootUI() == &performanceView).to_equal(true);
 	});
 
 	it("shift+KEYBOARD out of param editing moves the fact to DISABLED", _ {
-		// The exit half of `buttonAction`'s KEYBOARD arm, guarded by `defaultEditingMode && editingParam`.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/true);
+		enter_perform_view(PerformanceEditingMode::PARAM);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		Buttons::commandToggleShift(true);
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::SHIFT, true);
+		perform_button(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::KEYBOARD, false);
+		perform_button(deluge::hid::button::SHIFT, false);
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
+		expect(getRootUI() == &performanceView).to_equal(true);
 	});
 
 	it("shift+KEYBOARD into editing mode moves the fact to VALUE", _ {
-		// The cycle half with `defaultEditingMode` false: `editingParam` is left alone and `defaultEditingMode` is set,
-		// which `readCurrentValue` answers VALUE. The half of the cycle that ENTERS.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/false, /*editing_param=*/false);
+		enter_perform_view(PerformanceEditingMode::DISABLED);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 
-		Buttons::commandToggleShift(true);
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::SHIFT, true);
+		perform_button(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::KEYBOARD, false);
+		perform_button(deluge::hid::button::SHIFT, false);
 
-		expect(performanceView.defaultEditingMode).to_be_true();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 	});
 
 	it("shift+KEYBOARD again, already in value editing, moves the fact to PARAM", _ {
-		// The same arm the other way: already in editing mode, `editingParam` is set before `defaultEditingMode`, and
-		// the pair is PARAM. VALUE and PARAM from one arm is what makes a swapped answer visible: it reddens exactly one
-		// of these two examples.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/false);
+		enter_perform_view(PerformanceEditingMode::VALUE);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 
-		Buttons::commandToggleShift(true);
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::SHIFT, true);
+		perform_button(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::KEYBOARD, false);
+		perform_button(deluge::hid::button::SHIFT, false);
 
-		expect(performanceView.defaultEditingMode).to_be_true();
-		expect(performanceView.editingParam).to_be_true();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 	});
 
-	// The four callers of `releaseViewOnExit`. The helper is private, so each example reaches it through the gesture
-	// that calls it.
-
-	it("CLIP_VIEW out of editing mode moves the fact, through releaseViewOnExit", _ {
-		// `lastClipInstanceEnteredStartPos` is set non-negative so the CLIP_VIEW arm skips
-		// `sessionView.transitionToViewForClip()` -- the arm's own guard, not a stub: main takes that branch whenever
-		// performance view was entered from the arranger.
+	it("CLIP out of editing mode moves the fact, the view's presses and modes let go", _ {
+		// `lastClipInstanceEnteredStartPos` non-negative: the song came from the arranger, so CLIP opens no clip.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/true);
+		enter_perform_view(PerformanceEditingMode::PARAM);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		(void)performanceView.buttonAction(deluge::hid::button::CLIP_VIEW, true);
+		perform_button(deluge::hid::button::CLIP_VIEW, true);
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 	});
 
-	it("KEYBOARD without shift moves the fact, through releaseViewOnExit", _ {
-		// The `else` of the KEYBOARD arm's `Buttons::isShiftButtonPressed()`. `lastClipInstanceEnteredStartPos == -1`
-		// picks `changeRootUI(&sessionView)` of its three exits, the one it takes from a session-view entry.
+	it("KEYBOARD without shift moves the fact, and goes back to the session", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/true);
+		enter_perform_view(PerformanceEditingMode::PARAM);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::hid::button::KEYBOARD, true);
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
-		// ...and it really was the exit branch, not the cycle branch.
 		expect(getRootUI()).to_equal(&sessionView);
 	});
 
-	it("releasing KEYBOARD after the hold time moves the fact, through releaseViewOnExit", _ {
-		// The "performance view was only peeked" release, gated on `timeKeyboardShortcutPress != 0` and on the elapsed
-		// time clearing `FlashStorage::holdTime`. Both are set here rather than waited for.
+	it("releasing KEYBOARD after the hold time moves the fact, and goes back to the session", _ {
+		// The peek: the view opened by a KEYBOARD press, released once the hold time has passed.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/true, /*editing_param=*/false);
+		enter_perform_view(PerformanceEditingMode::VALUE);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
-		performanceView.timeKeyboardShortcutPress = 1;
-		AudioEngine::audioSampleTimer = 1 + static_cast<uint32_t>(FlashStorage::holdTime);
+		performanceViewOpenedByKeyboard();
+		AudioEngine::audioSampleTimer += 2u * static_cast<uint32_t>(FlashStorage::holdTime);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, false);
+		perform_button(deluge::hid::button::KEYBOARD, false);
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(getRootUI()).to_equal(&sessionView);
 	});
 
-	it("a grid mode pad leaves the fact at DISABLED, through releaseViewOnExit", _ {
-		// `padAction`'s grid-mode arm is guarded by `!defaultEditingMode`, so the view is already DISABLED when the
-		// helper runs; the exit must leave it there.
+	it("a grid mode pad leaves the fact at DISABLED, and goes to the session", _ {
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
 
-		enter_perform_view(/*default_mode=*/false, /*editing_param=*/false);
+		enter_perform_view(PerformanceEditingMode::DISABLED);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1; // the session-view half
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid; // the grid half
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 
 		// `kDisplayWidth + 1` is the second sidebar column, `GridMode::GREEN` one of its two mode pads.
 		(void)performanceView.padAction(kDisplayWidth + 1, GridMode::GREEN, 1);
+		(void)performanceView.timerCallback();
 
-		expect(performanceView.defaultEditingMode).to_be_false();
-		expect(performanceView.editingParam).to_be_false();
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(getRootUI()).to_equal(&sessionView);
 	});

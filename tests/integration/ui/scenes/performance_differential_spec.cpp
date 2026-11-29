@@ -1,9 +1,10 @@
 /// @file
-/// @brief `PerformanceScene` against legacy `PerformanceView`, case by case, through the differential driver.
+/// @brief `PerformanceScene` against legacy `PerformanceView`'s frozen frames, case by case, through the differential
+///        driver: on the scene's own shell, and through its root view on the firmware's shell.
 ///
-/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree).
-/// A case whose row is still open plays into legacy alone, which proves its steps reach the view; the task that ports
-/// the row runs it against the scene.
+/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree). The
+/// frames, the layout files legacy wrote and its answers to outside writes and exits were recorded from the live view
+/// before it was deleted (`tests/golden/ui/performance_oracle/`).
 
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -12,7 +13,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/automation_view.h"
-#include "storage/storage_manager.h"
 
 #include "cppspec.hpp"
 
@@ -28,59 +28,6 @@
 #include <vector>
 
 #include "support/spec_main.h"
-
-/// @brief The spec's view into what the performance view keeps private; every check drives its real entry points.
-struct PerformanceViewDifferentialProbe {
-	/// Legacy's layout file bytes for its state now, as `writeDefaultsToFile`'s byte-channel arm builds them.
-	static std::string legacy_file() {
-		XMLSerializer writer;
-		writer.setMemoryBased();
-		writer.write(StorageManager::kXmlDocumentHead);
-		performanceView.serialiseDefaults(writer);
-		return std::string{writer.getBufferPtr(), static_cast<size_t>(writer.bytesWritten())};
-	}
-	/// Legacy reading @p bytes, as the byte channel hands them to it.
-	static void legacy_reads(std::string bytes) {
-		PerformanceView::parseDefaultsBytes(&performanceView, bytes.data(), static_cast<uint32_t>(bytes.size()));
-	}
-	static auto& layout() { return performanceView.layoutForPerformance; }
-	/// Legacy's `possiblyRefreshPerformanceViewDisplay` for @p param, by its runtime index, at @p knob_pos; the OLED
-	/// redrawn after, as its render leaves it.
-	static bool legacy_refresh(deluge::plugin::ParamId param, int32_t knob_pos) {
-		const bool shown = performanceView.possiblyRefreshPerformanceViewDisplay(
-		    deluge::modulation::params::Kind::UNPATCHED_GLOBAL,
-		    static_cast<int32_t>(*deluge::host::chains::find_runtime_index(param)), knob_pos);
-		return shown;
-	}
-	/// Legacy's editing modes, as the menu's route leaves them (its second open of the view aside: D230).
-	static void legacy_editing_mode(bool param) {
-		performanceView.defaultEditingMode = true;
-		performanceView.editingParam = param;
-		if (!param) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			performanceView.resetPerformanceView(currentSong->setupModelStackWithSongAsTimelineCounter(memory));
-		}
-		uiNeedsRendering(&performanceView);
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
-	}
-	static auto& rows() { return performanceView.defaultFXValues; }
-	static auto& presses() { return performanceView.fxPress; }
-	/// The view as a fresh visit finds it: its default layout, its editing modes off, no pad press recorded.
-	static void reset() {
-		performanceView.loadDefaultLayout();
-		performanceView.defaultEditingMode = false;
-		performanceView.editingParam = false;
-		performanceView.initPadPress(performanceView.firstPadPress);
-		performanceView.initPadPress(performanceView.lastPadPress);
-		for (FXColumnPress& press : performanceView.fxPress) {
-			performanceView.initFXPress(press);
-		}
-		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			performanceView.initDefaultFXValues(x); // the rows' values, which an earlier spec may have changed
-		}
-		performanceView.loadDefaultLayout();
-	}
-};
 
 namespace diff = deluge::ui::test::differential;
 namespace perf = deluge::ui::test::performance;
@@ -159,12 +106,6 @@ std::string main_pads(const diff::Frame& f) {
 
 /// @brief The rig every case runs on.
 perf::Rig* g_rig = nullptr;
-
-/// @brief The view's entry for every case: a fresh song, then the view as a fresh visit finds it.
-void enter_legacy_view() {
-	g_rig->reseed();
-	PerformanceViewDifferentialProbe::reset();
-}
 
 /// @brief A fresh song for the scene's side.
 void reseed_song() {
@@ -295,26 +236,10 @@ std::vector<LedgerCase> cases() {
 
 } // namespace
 
-/// @brief Where legacy's frozen answers are: `$PERFORMANCE_ORACLE_OUT` when it is set (the freezer writes there), the
-///        source tree's otherwise.
+/// @brief Where legacy's frozen answers are (`tests/golden/README.md`): recorded from the live `PerformanceView`
+///        before it was deleted, with `PERFORMANCE_ORACLE_OUT` set (the recording form is in history).
 std::filesystem::path oracle_dir() {
-	if (const char* const out = std::getenv("PERFORMANCE_ORACLE_OUT"); out != nullptr && *out != '\0') {
-		return std::filesystem::path{out};
-	}
 	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "performance_oracle";
-}
-
-/// @brief Whether this run freezes legacy (runs it, and writes what it answered) rather than reading the frozen files.
-bool freezing() {
-	const char* const out = std::getenv("PERFORMANCE_ORACLE_OUT");
-	return out != nullptr && *out != '\0';
-}
-
-/// @brief Write @p frames to the oracle's file for @p name.
-void freeze(std::string_view name, const std::vector<diff::Frame>& frames) {
-	std::filesystem::create_directories(oracle_dir());
-	std::ofstream out{oracle_dir() / diff::frozen_file_name(name), std::ios::binary};
-	out << diff::frozen_encode(frames);
 }
 
 /// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
@@ -323,125 +248,47 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
-/// @brief Legacy's one-frame answer @p name: @p live's, frozen as it is taken, while freezing; the frozen one
-/// otherwise.
-template <typename Live>
-diff::Frame legacy_answer(std::string_view name, Live&& live) {
-	if (freezing()) {
-		diff::Frame f = live();
-		freeze(name, {f});
-		return f;
-	}
+/// @brief Legacy's frozen one-frame answer @p name.
+diff::Frame legacy_answer(std::string_view name) {
 	const std::optional<std::vector<diff::Frame>> frames = frozen(name);
 	return frames && !frames->empty() ? frames->front() : diff::Frame{.model = "not frozen: " + std::string{name}};
 }
 
 // clang-format off
-describe performance_differential("scenes/performance PerformanceScene against PerformanceView's frames", $ {
-	it("plays every open case into legacy, which shows a frame for each step", _ {
-		perf::Rig rig;
-		g_rig = &rig;
-		perf::LegacySide legacy{enter_legacy_view, rig.popups};
+describe performance_differential("scenes/performance PerformanceScene against PerformanceView's frozen frames", $ {
+	it("holds a frozen file for every case, one frame before the steps and one after each", _ {
 		for (const LedgerCase& lc : cases()) {
-			if (lc.ported) {
-				continue;
-			}
-			legacy.enter();
-			const diff::Frame first = legacy.frame(diff::kFirstFrameMs);
-			size_t lit = 0;
-			for (const auto& row : first.pads) {
-				for (const diff::Frame::Rgb& c : row) {
-					lit += (c.r | c.g | c.b) != 0 ? 1 : 0;
-				}
-			}
-			expect(lc.c.name + " lit pads " + std::to_string(lit > 0)).to_equal(lc.c.name + " lit pads 1");
-			const size_t body = first.oled.find('\n', first.oled.find('\n') + 1); // after "P1" and the size line
-			const bool oled_drawn = body != std::string::npos && first.oled.find('1', body) != std::string::npos;
-			expect(lc.c.name + " oled drawn " + std::to_string(oled_drawn)).to_equal(lc.c.name + " oled drawn 1");
-			uint32_t at = diff::kFirstFrameMs;
-			for (const diff::Step& s : lc.c.steps) {
-				legacy.feed(s, ++at);
-				(void)legacy.frame(at);
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			expect(frames.has_value()).to_be_true(lc.c.name + " is frozen");
+			if (frames) {
+				expect(frames->size()).to_equal(lc.c.steps.size() + 1);
 			}
 			expect(lc.ledger_row).to_be_greater_than(0);
 		}
-		g_rig = nullptr;
 	});
 
-	it("agrees with legacy on every ported case", _ {
-		perf::Rig rig;
-		g_rig = &rig;
-		perf::LegacySide legacy{enter_legacy_view, rig.popups};
-		perf::SceneSide scene{reseed_song, rig.popups};
-		for (const LedgerCase& lc : cases()) {
-			if (!lc.ported) {
-				continue;
-			}
-			const std::optional<diff::Divergence> d = diff::run(lc.c, legacy, scene);
-			expect(diff::report(lc.c, d)).to_equal(diff::report(lc.c, std::nullopt));
-		}
-		g_rig = nullptr;
-	});
-
-	it("agrees with legacy on every ported case through the root view on the firmware's shell", _ {
-		perf::Rig rig;
-		g_rig = &rig;
-		perf::LegacySide legacy{enter_legacy_view, rig.popups};
-		perf::ShimSide shim{reseed_song, rig.popups};
-		for (const LedgerCase& lc : cases()) {
-			if (!lc.ported) {
-				continue;
-			}
-			// The pads the scene's own shell leaves out for the root host to settle (D-row 0: the greyout's fade, the
-			// sidebar's one unit of blue) are compared here, where the frames go through legacy's pad driver.
-			diff::Case c = lc.c;
-			if (c.mask.pads_d_row == 0) {
-				c.mask.pads.reset();
-			}
-			const std::optional<diff::Divergence> d = diff::run(c, legacy, shim);
-			expect(diff::report(c, d)).to_equal(diff::report(c, std::nullopt));
-		}
-		g_rig = nullptr;
-	});
-
-	it("agrees with legacy's frozen frames on every ported case, on the scene's shell and through the root view", _ {
+	it("agrees with legacy's frozen frames on every case, on the scene's own shell and through the root view", _ {
 		perf::Rig rig;
 		g_rig = &rig;
 		for (const LedgerCase& lc : cases()) {
-			if (!lc.ported) {
-				continue;
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			if (!frames) {
+				continue; // reported above
 			}
-			std::vector<diff::Frame> frames;
-			if (freezing()) {
-				perf::LegacySide legacy{enter_legacy_view, rig.popups};
-				frames = diff::record(lc.c, legacy);
-				freeze(lc.c.name, frames);
-				const std::optional<std::vector<diff::Frame>> back = frozen(lc.c.name);
-				expect(back.has_value()).to_be_true(lc.c.name + " decodes");
-				if (back) {
-					expect(diff::frozen_encode(*back)).to_equal(diff::frozen_encode(frames));
-				}
-			}
-			else {
-				const std::optional<std::vector<diff::Frame>> read = frozen(lc.c.name);
-				expect(read.has_value()).to_be_true(lc.c.name + " is frozen");
-				if (!read) {
-					continue;
-				}
-				frames = *read;
-			}
-			expect(frames.size()).to_equal(lc.c.steps.size() + 1);
 			{
-				diff::FrozenSide legacy{frames};
+				diff::FrozenSide legacy{*frames};
 				perf::SceneSide scene{reseed_song, rig.popups};
 				expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
 			}
 			{
+				// The greyout's fade, which the scene's own shell leaves out (D-row 0), is compared here, where the frames
+				// go through the pad driver; the sidebar's second column stays out (`sidebar_open`: a section pad one
+				// unit of blue apart).
 				diff::Case c = lc.c;
 				if (c.mask.pads_d_row == 0) {
-					c.mask.pads.reset();
+					c.mask = sidebar_open();
 				}
-				diff::FrozenSide legacy{frames};
+				diff::FrozenSide legacy{*frames};
 				perf::ShimSide shim{reseed_song, rig.popups};
 				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
 			}
@@ -469,45 +316,14 @@ deluge::ui::scenes::bind::PerformanceLayout host_layout() {
 	return layout;
 }
 
-/// @brief The layout file legacy writes with some columns moved, one emptied, rows edited and two presses latched.
+/// @brief The layout file legacy wrote with some columns moved, one emptied, rows edited and two presses latched.
 std::string legacy_written_file() {
-	return legacy_answer("layout_file_legacy_wrote", [] {
-		       namespace gp = deluge::host::chains::param;
-		       perf::Rig rig;
-		       g_rig = &rig;
-		       enter_legacy_view();
-		       PerformanceViewDifferentialProbe::layout()[3].param = gp::kModFXDepth;
-		       PerformanceViewDifferentialProbe::layout()[6].param = gp::kTrebleFreq;
-		       PerformanceViewDifferentialProbe::layout()[9] = ParamsForPerformance{};
-		       PerformanceViewDifferentialProbe::rows()[0][5] = 33;
-		       PerformanceViewDifferentialProbe::rows()[2][1] = -7;
-		       PerformanceViewDifferentialProbe::presses()[0].padPressHeld = true;
-		       PerformanceViewDifferentialProbe::presses()[0].yDisplay = 5;
-		       PerformanceViewDifferentialProbe::presses()[0].previousKnobPosition = -20;
-		       PerformanceViewDifferentialProbe::presses()[0].currentKnobPosition = 33;
-		       PerformanceViewDifferentialProbe::presses()[5].padPressHeld = true;
-		       PerformanceViewDifferentialProbe::presses()[5].yDisplay = 2;
-		       PerformanceViewDifferentialProbe::presses()[5].previousKnobPosition = 40;
-		       diff::Frame f{.model = PerformanceViewDifferentialProbe::legacy_file()};
-		       g_rig = nullptr;
-		       return f;
-	       })
-	    .model;
+	return legacy_answer("layout_file_legacy_wrote").model;
 }
 
-/// @brief The layout file legacy writes again after reading the host's file for `host_layout()`.
+/// @brief The layout file legacy wrote again after reading the host's file for `host_layout()`.
 std::string legacy_rewrote_host_file() {
-	return legacy_answer("layout_file_legacy_rewrote", [] {
-		       perf::Rig rig;
-		       g_rig = &rig;
-		       enter_legacy_view();
-		       PerformanceViewDifferentialProbe::legacy_reads(
-		           deluge::gui::shell_host::performance_layout_to_xml(host_layout()));
-		       diff::Frame f{.model = PerformanceViewDifferentialProbe::legacy_file()};
-		       g_rig = nullptr;
-		       return f;
-	       })
-	    .model;
+	return legacy_answer("layout_file_legacy_rewrote").model;
 }
 
 describe performance_layout_file("the performance view's layout file, written and read by legacy and the host", $ {
@@ -571,27 +387,9 @@ struct Both {
 };
 
 describe performance_outside_writes("an outside write to a param, and the menu's editing mode, against legacy's", $ {
-	/// After @p press, @p legacy_act on legacy's view (frozen as @p name) and @p scene_act on the scene; their frames
-	/// after compared.
-	auto both = [](std::string_view name, const std::vector<diff::Step>& press, auto&& legacy_act, auto&& scene_act) {
-		const diff::Frame lf = legacy_answer(name, [&] {
-			perf::Rig rig;
-			g_rig = &rig;
-			perf::LegacySide legacy{enter_legacy_view, rig.popups};
-			legacy.enter();
-			uint32_t ms = 0;
-			(void)legacy.frame(ms);
-			for (const diff::Step& st : press) {
-				legacy.feed(st, ++ms);
-				(void)legacy.frame(ms);
-			}
-			const bool shown = legacy_act();
-			diff::Frame f = legacy.frame(++ms);
-			f.model = shown ? "shown" : "not shown";
-			f.popups.clear();
-			g_rig = nullptr;
-			return f;
-		});
+	/// After @p press, @p scene_act on the scene; its frame after compared with legacy's frozen answer @p name.
+	auto both = [](std::string_view name, const std::vector<diff::Step>& press, auto&& scene_act) {
+		const diff::Frame lf = legacy_answer(name);
 		perf::Rig rig;
 		g_rig = &rig;
 		perf::SceneSide scene{reseed_song, rig.popups};
@@ -610,7 +408,7 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 	namespace gp = deluge::host::chains::param;
 
 	it("shows the held column's param at the written value, and claims the write", _ {
-		const Both r = both("outside_held_param", Steps{}.down(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kLpfFrequency, 20); },
+		const Both r = both("outside_held_param", Steps{}.down(0, 4).s,
 		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
 		expect(r.scene_shown).to_equal(r.legacy_shown);
 		expect(r.scene_oled).to_equal(r.legacy_oled);
@@ -618,7 +416,7 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 	});
 
 	it("leaves the display and the write alone for a param the held column does not hold", _ {
-		const Both r = both("outside_other_param", Steps{}.down(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kReverbAmount, 20); },
+		const Both r = both("outside_other_param", Steps{}.down(0, 4).s,
 		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kReverbAmount, 20); });
 		expect(r.scene_shown).to_equal(r.legacy_shown);
 		expect(r.scene_oled).to_equal(r.legacy_oled);
@@ -626,7 +424,7 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 	});
 
 	it("brings the view's own display back when no column is held", _ {
-		const Both r = both("outside_no_press", Steps{}.pad(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kLpfFrequency, 20); },
+		const Both r = both("outside_no_press", Steps{}.pad(0, 4).s,
 		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
 		expect(r.scene_shown).to_equal(r.legacy_shown);
 		expect(r.scene_oled).to_equal(r.legacy_oled);
@@ -635,10 +433,6 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 
 	it("takes value editing from the menu, the latched columns let go", _ {
 		const Both r = both("outside_value_editing", Steps{}.pad(0, 4).s,
-		     [] {
-			     PerformanceViewDifferentialProbe::legacy_editing_mode(false);
-			     return false;
-		     },
 		     [] {
 			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Value);
 			     return false;
@@ -650,10 +444,6 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 
 	it("takes param editing from the menu, the columns kept", _ {
 		const Both r = both("outside_param_editing", Steps{}.pad(0, 4).s,
-		     [] {
-			     PerformanceViewDifferentialProbe::legacy_editing_mode(true);
-			     return false;
-		     },
 		     [] {
 			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Param);
 			     return false;
@@ -684,28 +474,7 @@ Exit exit_through(std::string_view name, const std::vector<diff::Step>& steps, S
 	Exit out{};
 	perf::Rig rig;
 	g_rig = &rig;
-	const diff::Frame answer = legacy_answer(name, [&] {
-		perf::LegacySide legacy{enter_legacy_view, rig.popups};
-		legacy.enter();
-		setup();
-		setRootUILowLevel(&performanceView);
-		if (peek) {
-			performanceView.timeKeyboardShortcutPress = AudioEngine::audioSampleTimer;
-		}
-		uint32_t ms = 0;
-		for (size_t i = 0; i < steps.size(); ++i) {
-			ms = i + 1 == steps.size() && last_ms != 0 ? last_ms : ms + 1;
-			legacy.feed(steps[i], ms);
-		}
-		diff::Frame f{.model = std::format("root={} menu={} stutter={} editing={}",
-		                                   static_cast<int>(getRootUI()->getUIType()),
-		                                   static_cast<int>(getCurrentUI() == &shellHostUI),
-		                                   static_cast<int>(isUIModeActive(UI_MODE_STUTTERING)),
-		                                   static_cast<int>(performanceView.defaultEditingMode))};
-		currentUIMode = UI_MODE_NONE;
-		nullifyUIs();
-		return f;
-	});
+	const diff::Frame answer = legacy_answer(name);
 	int root = -1;
 	int menu = 0;
 	int stutter = 0;

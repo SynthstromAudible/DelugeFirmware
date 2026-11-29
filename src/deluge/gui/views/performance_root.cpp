@@ -24,6 +24,7 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
@@ -50,15 +51,22 @@ void performanceFocusRegained() {
 
 } // namespace
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceSceneView{
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceView{
     &deluge::ui::scenes::performance::performance_scene, deluge::ui::scenes::performance::kPerformanceSceneKind,
     deluge::gui::ui::RootViewTraits{
         .type = UIType::PERFORMANCE, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true},
     &performanceFocusRegained};
 
-bool performanceSceneShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
+bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
+	if (getRootUI() != &performanceView) {
+		return false;
+	}
 	const bool shown = deluge::ui::scenes::performance::performance_scene().showing_param(param, knob_pos);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 	return shown;
+}
+
+void performanceViewOpenedByKeyboard() {
+	deluge::ui::scenes::performance::performance_scene().keyboard_peek_from(deluge::gui::ui::shellRuntime().nowMs());
 }

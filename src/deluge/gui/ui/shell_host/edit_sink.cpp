@@ -4,7 +4,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
@@ -289,7 +289,7 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
 	RootUI* root_ui = getRootUI();
 	const bool on_automation = root_ui == &automationView;
-	if (currentSong == nullptr || (!on_automation && !::rootIsPerformanceView())) {
+	if (currentSong == nullptr || (!on_automation && root_ui != &performanceView)) {
 		return;
 	}
 	const bool of_song = address.owner.kind == project::OwnerId::Kind::SONG;
@@ -311,7 +311,7 @@ void HostEditSink::learned_written(const project::ParamAddress& address, int32_t
 		automationView.possiblyRefreshAutomationEditorGrid(of_song ? nullptr : clip, lane->kind, lane->id);
 	}
 	else {
-		performanceView.possiblyRefreshPerformanceViewDisplay(lane->kind, lane->id, knob_pos);
+		(void)performanceViewShowsParam(address.id, knob_pos);
 	}
 }
 

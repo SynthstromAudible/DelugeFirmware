@@ -32,6 +32,7 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/views/automation/editor_layout/note.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
@@ -1185,7 +1186,7 @@ void AutomationView::handleKeyboardButtonAction(bool on) {
 			initPadSelection();
 		}
 		if (onArrangerView) {
-			performanceView.timeKeyboardShortcutPress = AudioEngine::audioSampleTimer;
+			performanceViewOpenedByKeyboard();
 			changeRootUI(&performanceView);
 		}
 		else {

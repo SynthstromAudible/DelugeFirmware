@@ -30,7 +30,7 @@
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"

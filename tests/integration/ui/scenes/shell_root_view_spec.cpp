@@ -17,7 +17,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/performance_view.h"
 #include "host/chains/params.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -248,8 +247,8 @@ struct PerformancePorts {
 /// @brief Seat the performance view's scene as legacy's root and open it.
 bool open_performance_root(Rig& r) {
 	r.seed(Sentinel{});
-	setRootUILowLevel(&performanceSceneView);
-	return performanceSceneView.opened();
+	setRootUILowLevel(&performanceView);
+	return performanceView.opened();
 }
 
 // clang-format off
@@ -262,13 +261,13 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		expect(open_performance_root(r)).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kPerformanceSceneKind);
-		expect(shellRuntime().rootHost() == &performanceSceneView).to_equal(true);
+		expect(shellRuntime().rootHost() == &performanceView).to_equal(true);
 		expect(open_menu_over(r)).to_be_true();
 		expect(stack().root()->kind()).to_equal(kPerformanceSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
-		expect(getCurrentUI() == &performanceSceneView).to_equal(true);
+		expect(getCurrentUI() == &performanceView).to_equal(true);
 	});
 
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
@@ -290,11 +289,11 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		LateLayouts layouts;
 		PerformancePorts ports{layouts};
 		expect(open_performance_root(r)).to_be_true();
-		expect(performanceSceneView.getUIModControllableContext() == UIModControllableContext::SONG).to_equal(true);
-		expect(performanceSceneView.toClipMinder() == nullptr).to_equal(true);
+		expect(performanceView.getUIModControllableContext() == UIModControllableContext::SONG).to_equal(true);
+		expect(performanceView.toClipMinder() == nullptr).to_equal(true);
 		expect(rootUIIsClipMinderScreen()).to_be_false();
-		expect(performanceSceneView.getUIType() == UIType::PERFORMANCE).to_equal(true);
-		expect(rootIsPerformanceView()).to_be_true();
+		expect(performanceView.getUIType() == UIType::PERFORMANCE).to_equal(true);
+		expect(getRootUI() == &performanceView).to_equal(true);
 		expect(r.f.song->persistentView.affectEntire).to_be_true();
 	});
 
@@ -308,13 +307,13 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		}
 		PerformancePorts ports{layouts};
 		expect(open_performance_root(r)).to_be_true();
-		(void)performanceSceneView.timerCallback();
+		(void)performanceView.timerCallback();
 		expect(layouts.requests).to_equal(1);
 		expect(performance_scene().state().layout[0].param.value_or(deluge::plugin::ParamId{}).value)
 		    .to_equal(default_layout()[0].param.value_or(deluge::plugin::ParamId{}).value);
 		layouts.arrived = true;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		(void)performanceSceneView.timerCallback();
+		(void)performanceView.timerCallback();
 		expect(performance_scene().state().layout[0].param.value_or(deluge::plugin::ParamId{}).value)
 		    .to_equal(gp::kReverbAmount.value);
 	});
@@ -325,14 +324,14 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		LateLayouts layouts; // never arrives: the default layout's columns
 		PerformancePorts ports{layouts};
 		expect(open_performance_root(r)).to_be_true();
-		(void)performanceSceneView.timerCallback();
-		(void)performanceSceneView.padAction(0, 4, 64);
-		(void)performanceSceneView.timerCallback();
-		(void)performanceSceneView.padAction(0, 4, 0);
-		(void)performanceSceneView.timerCallback();
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 64);
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 0);
+		(void)performanceView.timerCallback();
 		expect(performance_scene().state().press[0].latched).to_be_true();
-		expect(performanceSceneView.opened()).to_be_true();
-		(void)performanceSceneView.timerCallback();
+		expect(performanceView.opened()).to_be_true();
+		(void)performanceView.timerCallback();
 		expect(layouts.requests).to_equal(1);
 		expect(performance_scene().state().press[0].latched).to_be_true();
 	});

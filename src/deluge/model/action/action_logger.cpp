@@ -37,7 +37,6 @@
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_param_change.h"
-#include "model/consequence/consequence_performance_view_press.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
@@ -308,30 +307,6 @@ void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePer
 			note_record_failed();
 		}
 	}
-}
-
-/// Record Performance View Hold Press
-Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDisplayWidth],
-                                                 FXColumnPress fxPressAfter[kDisplayWidth], int32_t xDisplay) {
-
-	// The held-pad state must undo together with the parameter value changed by the pad.
-	Action* action = getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED);
-
-	if (!action) {
-		return nullptr;
-	}
-
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequencePerformanceViewPress));
-
-	if (consMemory) {
-		ConsequencePerformanceViewPress* newConsequence =
-		    new (consMemory) ConsequencePerformanceViewPress(fxPressBefore, fxPressAfter, xDisplay);
-		action->addConsequence(newConsequence);
-	}
-	else {
-		note_record_failed();
-	}
-	return action;
 }
 
 // Returns whether anything was reverted.

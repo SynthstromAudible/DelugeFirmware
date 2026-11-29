@@ -216,6 +216,12 @@ public:
 		return state_;
 	}
 
+	/// @brief Forget the read: the next `request_read` reads the card again.
+	void forget() {
+		state_ = LayoutRead::Pending;
+		requested_ = false;
+	}
+
 	bool write(const PerformanceLayout& layout) override {
 		layout_ = layout;
 		state_ = LayoutRead::Ready;
@@ -303,11 +309,19 @@ private:
 	PerformanceLayout pending_write_{};
 };
 
+HostPerformanceLayouts& host_performance_layouts() {
+	static HostPerformanceLayouts host;
+	return host;
+}
+
 } // namespace
 
 deluge::ui::scenes::bind::PerformanceLayouts& performance_layouts() {
-	static HostPerformanceLayouts host;
-	return host;
+	return host_performance_layouts();
+}
+
+void forgetPerformanceLayoutRead() {
+	host_performance_layouts().forget();
 }
 
 } // namespace deluge::gui::shell_host

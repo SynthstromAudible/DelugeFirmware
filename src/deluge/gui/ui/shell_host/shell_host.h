@@ -159,6 +159,9 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
 /// @brief The performance view's layout file (`shell_host/performance_layouts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceLayouts& performance_layouts();
+/// @brief Forget the layout file's read, as a boot has not made it: the next request reads the card again (the
+///        settings channel's scenario reads it a second time through its real entry point).
+void forgetPerformanceLayoutRead();
 /// @brief The session or arranger under the performance view (`shell_host/performance_root.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceRoot& performance_root();
 /// @brief Apply the transition the performance view asked for this turn, after the scene's turn.

@@ -36,7 +36,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/button.h"
@@ -671,7 +671,7 @@ doActualSimpleChange:
 	}
 	else if (b == KEYBOARD) {
 		if (on && (currentUIMode == UI_MODE_NONE)) {
-			performanceView.timeKeyboardShortcutPress = AudioEngine::audioSampleTimer;
+			performanceViewOpenedByKeyboard();
 			changeRootUI(&performanceView);
 		}
 	}
