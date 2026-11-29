@@ -23,6 +23,7 @@
 #include <cassert>
 #include <cstddef>
 #include <span>
+#include <tuple>
 
 /// @file
 /// @brief fp::HalfbandDecimator: 2× to 1× through a 47-tap half-band FIR.
@@ -39,13 +40,71 @@ inline constexpr std::array<f32, 12> kHalfbandTaps{
 /// @brief The filter's length in input samples.
 inline constexpr std::size_t kHalfbandLength = (4 * kHalfbandTaps.size()) - 1;
 
-/// @brief One output for every two inputs, low-passed at a quarter of the input rate.
+/// @brief The inputs before a window's newest: its other kHalfbandLength − 1.
+inline constexpr std::size_t kHalfbandHistory = kHalfbandLength - 1;
+
+/// @brief A decimator's carried state: the last kHalfbandHistory inputs. HalfbandStateT{} is silence.
+template <class V>
+struct HalfbandStateT {
+	std::array<V, kHalfbandHistory> history{}; ///< Oldest first.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{&HalfbandStateT::history};
+};
+
+namespace detail {
+/// One output from the kHalfbandLength inputs at @p x, oldest first.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V halfband_window(const V* x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	static_assert(kHalfbandTaps.size() % 3 == 0);
+	constexpr std::size_t kCentre = kHalfbandLength / 2;
+	V a = x[kCentre] * V{0.5f};
+	V b{0.f};
+	V c{0.f};
+	for (std::size_t k = 0; k < kHalfbandTaps.size(); k += 3) {
+		a = mul_add(a, x[kCentre - ((2 * k) + 1)] + x[kCentre + ((2 * k) + 1)], V{kHalfbandTaps[k]});
+		b = mul_add(b, x[kCentre - ((2 * k) + 3)] + x[kCentre + ((2 * k) + 3)], V{kHalfbandTaps[k + 1]});
+		c = mul_add(c, x[kCentre - ((2 * k) + 5)] + x[kCentre + ((2 * k) + 5)], V{kHalfbandTaps[k + 2]});
+	}
+	return (a + b) + c;
+}
+} // namespace detail
+
+/// @brief @p in decimated into @p out, @p state carried: one output for every two inputs, low-passed at a quarter of
+/// the input rate. @p stitched is scratch of at least 2 · kHalfbandHistory.
 /// @details **Windows in place.** Each output reads its kHalfbandLength inputs where they lie: in the block, or for a
 /// block's first outputs, whose windows reach back into the block before, in a stitched copy of the previous block's
 /// last inputs and this block's first. Nothing is written per input; the history is copied once per block.
 /// **Three sums.** The taps split round-robin across three partial sums, added at the end, so no output waits on one
 /// long multiply-add chain. The order is fixed, so each lane's result is the scalar's bit for bit, and a signal
 /// decimated in blocks of any sizes gives the same output as in one block.
+/// @pre `in.size() == 2 * out.size()`.
+template <class V>
+void halfband_decimate(HalfbandStateT<V>& state, std::span<V> stitched, std::span<const V> in, std::span<V> out) {
+	assert(in.size() == 2 * out.size());
+	assert(stitched.size() >= 2 * kHalfbandHistory);
+	// Output m's window is inputs 2m + 1 − kHalfbandHistory … 2m + 1 of this block; it reaches before the block while
+	// 2m + 1 < kHalfbandHistory, and those windows read the stitched copy, offset by kHalfbandHistory.
+	const std::size_t head = std::min(in.size(), kHalfbandHistory);
+	std::copy(state.history.begin(), state.history.end(), stitched.begin());
+	std::copy_n(in.begin(), head, stitched.begin() + kHalfbandHistory);
+	const std::size_t stitched_outputs = std::min(out.size(), kHalfbandHistory / 2);
+	for (std::size_t m = 0; m < stitched_outputs; ++m) {
+		out[m] = detail::halfband_window(stitched.data() + (2 * m) + 1);
+	}
+	for (std::size_t m = stitched_outputs; m < out.size(); ++m) {
+		out[m] = detail::halfband_window(in.data() + (2 * m) + 1 - kHalfbandHistory);
+	}
+	// The history is the last kHalfbandHistory inputs: from the block, or for a short block, the stitched copy's tail.
+	if (in.size() >= kHalfbandHistory) {
+		std::copy(in.end() - kHalfbandHistory, in.end(), state.history.begin());
+	}
+	else {
+		std::copy_n(stitched.begin() + in.size(), kHalfbandHistory, state.history.begin());
+	}
+}
+
+/// @brief halfband_decimate over its own state and scratch.
 /// @tparam V f32, or Pack<f32, N> for one stream per lane.
 template <class V>
 class HalfbandDecimator {
@@ -54,54 +113,17 @@ public:
 	static constexpr std::size_t kInputDelay = kHalfbandLength / 2;
 
 	/// @brief Silence in the history.
-	void reset() { history_.fill(V{0.f}); }
+	void reset() { state_ = HalfbandStateT<V>{}; }
 
 	/// @brief @p in decimated into @p out.
 	/// @pre `in.size() == 2 * out.size()`.
 	void decimate(std::span<const V> in, std::span<V> out) {
-		assert(in.size() == 2 * out.size());
-		// Output m's window is inputs 2m + 1 − kHistory … 2m + 1 of this block; it reaches before the block while
-		// 2m + 1 < kHistory, and those windows read the stitched copy, offset by kHistory.
-		const std::size_t head = std::min(in.size(), kHistory);
-		std::copy(history_.begin(), history_.end(), stitched_.begin());
-		std::copy_n(in.begin(), head, stitched_.begin() + kHistory);
-		const std::size_t stitched_outputs = std::min(out.size(), kHistory / 2);
-		for (std::size_t m = 0; m < stitched_outputs; ++m) {
-			out[m] = window(stitched_.data() + (2 * m) + 1);
-		}
-		for (std::size_t m = stitched_outputs; m < out.size(); ++m) {
-			out[m] = window(in.data() + (2 * m) + 1 - kHistory);
-		}
-		// The history is the last kHistory inputs: from the block, or for a short block, the stitched copy's tail.
-		if (in.size() >= kHistory) {
-			std::copy(in.end() - kHistory, in.end(), history_.begin());
-		}
-		else {
-			std::copy_n(stitched_.begin() + in.size(), kHistory, history_.begin());
-		}
+		halfband_decimate(state_, std::span<V>{stitched_}, in, out);
 	}
 
 private:
-	/// The inputs before a window's newest: its other kHalfbandLength − 1.
-	static constexpr std::size_t kHistory = kHalfbandLength - 1;
-
-	/// One output from the kHalfbandLength inputs at @p x, oldest first.
-	[[nodiscard]] [[gnu::always_inline]] static V window(const V* x) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		static_assert(kHalfbandTaps.size() % 3 == 0);
-		V a = x[kInputDelay] * V{0.5f};
-		V b{0.f};
-		V c{0.f};
-		for (std::size_t k = 0; k < kHalfbandTaps.size(); k += 3) {
-			a = mul_add(a, x[kInputDelay - ((2 * k) + 1)] + x[kInputDelay + ((2 * k) + 1)], V{kHalfbandTaps[k]});
-			b = mul_add(b, x[kInputDelay - ((2 * k) + 3)] + x[kInputDelay + ((2 * k) + 3)], V{kHalfbandTaps[k + 1]});
-			c = mul_add(c, x[kInputDelay - ((2 * k) + 5)] + x[kInputDelay + ((2 * k) + 5)], V{kHalfbandTaps[k + 2]});
-		}
-		return (a + b) + c;
-	}
-
-	std::array<V, kHistory> history_{};
-	std::array<V, 2 * kHistory> stitched_{};
+	HalfbandStateT<V> state_{};
+	std::array<V, 2 * kHalfbandHistory> stitched_{};
 };
 
 } // namespace deluge::dsp::fp

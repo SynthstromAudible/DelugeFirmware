@@ -20,6 +20,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/warp/warp_osc.h"
 
 #include <cppspec.hpp>
 #include <cstdint>
@@ -56,6 +57,26 @@ describe lane_fields_spec_body("lane fields", ${
 			expect(other.level).to_equal(0.f);
 			expect(other.phase).to_equal(uint32_t{0});
 		}
+	});
+	it("moves a warp oscillator's block values and state, arrays and u32 phases included", _ {
+		using P4 = Pack<f32, 4>;
+		fp::warp::OscBlockT<P4> block{};
+		fp::warp::OscBlockT<f32> lane{};
+		lane.inc = 0x12345678U;
+		lane.slot[1].k_whole = 7U;
+		lane.slot[1].depth = 0.25f;
+		set_lane(block, 3, lane);
+		const auto back = get_lane<fp::warp::OscBlockT<f32>>(block, 3);
+		expect(back.inc).to_equal(uint32_t{0x12345678U});
+		expect(back.slot[1].k_whole).to_equal(uint32_t{7U});
+		expect(back.slot[1].depth).to_equal(0.25f);
+		fp::warp::OscStateT<P4> state{};
+		fp::warp::OscStateT<f32> s{};
+		s.master_previous[0] = 0xdeadbeefU;
+		s.feedback2 = -0.5f;
+		set_lane(state, 1, s);
+		expect(get_lane<fp::warp::OscStateT<f32>>(state, 1).master_previous[0]).to_equal(uint32_t{0xdeadbeefU});
+		expect(get_lane<fp::warp::OscStateT<f32>>(state, 1).feedback2).to_equal(-0.5f);
 	});
 });
 // clang-format on
