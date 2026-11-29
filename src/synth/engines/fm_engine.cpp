@@ -150,8 +150,10 @@ void FMEngine::calculate_phase_increments(const EngineNote& note) {
 		}
 
 		const int32_t transposed_note_code = note_code_with_master_transpose + config.engine.modulators[m].transpose;
-		const int32_t note_within_octave = (transposed_note_code + 120 - 4) % 12;
-		const int32_t octave = (transposed_note_code + 120 - 4) / 12;
+		// Unsigned, like the carriers: with large negative transposes the sum is negative, and a signed % would give a
+		// negative table index
+		const int32_t note_within_octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) % 12;
+		const int32_t octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) / 12 - 10;
 		const int32_t shift_right_amount = 20 - octave;
 
 		if (shift_right_amount < 0) {
