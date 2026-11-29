@@ -577,6 +577,22 @@ const std::vector<std::string_view> kFloatWarpCaseNames{
     "fp_warp_pm_mono",       "fp_halfband_poly4",         "delay_feedback_chain_analog", "delay_feedback_chain_digital",
 };
 
+/// The float pool list's names, in order.
+const std::vector<std::string_view> kFloatPoolCaseNames{
+    "calibration_loop",
+    "fp_voice_blep_sustain_mono",
+    "fp_voice_blep_sustain_poly4",
+    "fp_pool_blep_1",
+    "fp_pool_blep_2",
+    "fp_pool_blep_3",
+    "fp_pool_blep_4",
+    "fp_pool_blep_5",
+    "fp_pool_blep_8",
+    "fp_pool_blep_churn",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The effect chain list's names, in order.
 const std::vector<std::string_view> kFxChainCaseNames{
     "calibration_loop",
@@ -1179,7 +1195,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
-		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1265,7 +1282,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
-		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};
