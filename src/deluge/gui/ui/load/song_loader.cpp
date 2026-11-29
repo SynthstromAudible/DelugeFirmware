@@ -16,7 +16,6 @@
  */
 
 #include "gui/ui/load/song_loader.h"
-#include "gui/ui/load/song_browser_seams.h"
 #include "model/fx/chain_params.h"
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -255,13 +254,6 @@ void SongLoader::beginLoad(std::string_view path, void (*onComplete)(SongLoadOut
 	display->displayLoadingAnimationText("Loading");
 
 	loadPhase_ = LoadPhase::STAGE;
-
-	if (auto seam = deluge::gui::load::seams::song_browser_calls().begin_load) {
-		if (const std::optional<Error> failed = seam(stagingPath_); failed.has_value()) {
-			failStage(*failed);
-		}
-		return;
-	}
 
 	// Attempt it once here rather than waiting for the next loadRoutine() pass. Boot loads the startup
 	// song before the jobs are running, so a beginLoad() that only parked would never be

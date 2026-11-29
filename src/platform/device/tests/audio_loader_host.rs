@@ -578,7 +578,7 @@ fn the_regular_path_winning_reports_no_alternate_location() {
 ///
 /// The winner must be classified by slot, not by string equality: the slot-1 hit is an alternate.
 /// Reporting it as regular would leave `Sample::loadedFromAlternatePath` empty, and
-/// `save_song_ui.cpp` would skip copying the sample into the saved song folder.
+/// the song saver (`gui/ui/save/song_saver.cpp`) would skip copying the sample into the saved song folder.
 #[test]
 fn a_bare_name_candidate_equal_to_the_nominal_path_is_still_an_alternate() {
     // `proposeLoadCandidates` for `SAMPLES/ALT/A.wav` with alternate directory `SAMPLES/ALT`:

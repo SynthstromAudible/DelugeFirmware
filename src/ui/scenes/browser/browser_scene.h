@@ -12,11 +12,9 @@
 /// `Descriptor`, and `SceneId::arg` selects one, exactly as `rename::Target` and `context_menu::Descriptor` turned
 /// their own legacy hierarchies into tables.
 ///
-/// The **load/save family** (`gui/ui/load/load_song_ui`, `load_instrument_preset_ui`,
-/// `load_pattern_ui`, and all of `gui/ui/save/`) is deliberately **out of scope**: those are opened
-/// from root UIs rather than from menu items, and they carry a second axis this scene has none of
-/// (`SlotBrowser`'s brand-new-name machinery, `mayDefaultToBrandNewNameOnEntry`,
-/// `getUnusedSlot`). They are not ported; they need their own descriptors or their own scene.
+/// The **load/save family** is out of scope: those browsers open from root UIs rather than from menu items, and carry
+/// a second axis this scene has none of (brand-new names, slots). The song's are their own scenes
+/// (`scenes/song_load/`, `scenes/save/`) on the shared browse core.
 ///
 /// **Ports.** `Browser::renderOLED`, `Browser::backButtonAction`, `Browser::mainButtonAction` and the enter-key
 /// bodies of the three browsers (`SampleBrowser::enterKeyPress`, `LoadMidiDeviceDefinitionUI::enterKeyPress`,

@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief Host-only C ABI for the song-load channel gate: save a song carrying a distinctive value,
-///        load it back through the REAL `LoadSongUI`, and require both that the value returns and
+///        load it back through the REAL song loader, and require both that the value returns and
 ///        that the read went through the storage channel.
 ///
 /// ## Why this gate exists at all
@@ -48,11 +48,10 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/load_song_ui.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
@@ -67,7 +66,9 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/document_format.h"
 #include "storage/flash_storage.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include <cstdio>
 #include <string>
@@ -82,36 +83,38 @@
 
 DELUGE_SCENARIO_DECLARE(song_load_channel);
 
-/// Reaches `SaveUI::enterKeyPress()`, which is protected: the gate drives the REAL gesture rather
-/// than the save machinery underneath it. Mirrors `SaveRoundtripProbe` in the save round-trip scenario.
+/// Drives the song save and load as the song browsers do: the save browser's ENTER hands the saver a request for the
+/// typed name, and the load browser's ENTER hands the loader the song's path with the completion it gives a load.
+/// Reads the loader's phase as a friend.
 class SongLoadChannelProbe {
 public:
-	/// Put the save browser on a folder, exactly as reaching the save screen does.
+	/// Put the save on a folder, with nothing typed yet.
 	static bool openOn(const char* dir) {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		// openUI() rather than beginListing() alone: a finished save ENDS in close(), which pops the UI
-		// stack, so the save UI has to actually be on it or the success path underflows.
-		if (!openUI(&saveSongUI)) {
-			return false;
-		}
-		for (int32_t t = 0; Browser::isListingInProgress() && t < 200; t++) {
-			saveSongUI.graphicsRoutine();
-		}
-		return !Browser::isListingInProgress();
+		dir_ = dir;
+		name_.clear();
+		return true;
 	}
-	/// Tick the browser just opened while its listing runs, and say whether it still is. Nothing else in the
-	/// headless harness ticks a browser, and the listing runs on the browser's tick surface.
-	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
-		}
-		return Browser::isListingInProgress();
+	/// The save needs no listing: always false.
+	static bool listingInProgress() { return false; }
+	static void typeName(const char* name) { name_ = name; }
+	/// What the save browser's ENTER starts, for the typed name.
+	static void pressEnter() {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = false,
+		        .collectingSamples = false,
+		        .filePath =
+		            dir_ + "/" + name_ + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name_,
+		        .dirPath = dir_,
+		    },
+		    nullptr);
 	}
-	static void typeName(const char* name) { Browser::enteredText = name; }
-	static void pressEnter() { saveSongUI.enterKeyPress(); }
-	/// The load browser's ENTER on a song: the gesture whose completion writes "last opened".
-	static void pressLoadEnter() { loadSongUI.enterKeyPress(); }
+	/// The load browser's ENTER on the song at @p path: the gesture whose completion writes "last opened".
+	static void pressLoadEnter(const char* path) { songLoader.beginLoad(path, recordLastOpened); }
+	/// The load browser's BACK while its load stages: the load is asked to cancel.
+	static void pressLoadBack() { (void)songLoader.cancelLoad(); }
 
 	/// Whether the song load is staging with its whole-file read outstanding: the byte channel holds the buffer.
 	static bool stagingReadOutstanding() {
@@ -123,6 +126,10 @@ public:
 		       && songLoader.loadPhase_ != SongLoader::LoadPhase::STAGE;
 	}
 	static int32_t phase() { return static_cast<int32_t>(songLoader.loadPhase_); }
+
+private:
+	static inline std::string dir_;
+	static inline std::string name_;
 };
 
 namespace {
@@ -157,7 +164,6 @@ enum class Stage : uint8_t {
 	SaveCheck,
 	Decoy,
 	LoadBack,
-	LoadBackListing,
 	CancelStart,
 	CancelWait,
 	CancelAfter,
@@ -187,8 +193,6 @@ constexpr int32_t kMaxSaveTicks = 20000;
 /// The waits of the stage running (the save's file landing, the staging read being issued) and, kept apart because
 /// SL-LOADED reports their sum, those of the load back: its browser's listing, its scroll-in, and the load itself.
 Wait g_wait{g_report, "the save's file landing", kMaxSaveTicks};
-Wait g_listingWait{g_report, "the load browser's listing", kMaxLoadTicks};
-Wait g_scrollWait{g_report, "the load browser scrolling in", kMaxLoadTicks};
 Wait g_loadWait{g_report, "the load finishing", kMaxLoadTicks};
 
 /// How long the byte channel holds each operation in the cancel-in-STAGE leg, so the staging read is still
@@ -202,8 +206,9 @@ constexpr int32_t kAfterTicks = 1000;
 /// reads to the step.
 constexpr int32_t kSettingsTicks = 1000;
 
-/// cancel_in_stage: the song before the load, and the staging buffers parked when BACK was pressed.
+/// cancel_in_stage: the song and the UI in front before the load, and the staging buffers parked when BACK was pressed.
 Song* g_songBefore = nullptr;
+UI* g_uiBefore = nullptr;
 int32_t g_orphansBefore = 0;
 int32_t g_cancelTicks = 0;
 /// cancel_after_begin: whether a cancel was tried past STAGE, and how it answered.
@@ -260,10 +265,9 @@ void runTick() {
 	}
 	case Stage::SaveWait: {
 		// Wait for the save to FINISH, not merely for its file to appear. A song save writes its file,
-		// then reads it back, then finishes -- and the finish closes the save screen. Moving on at the
-		// first sight of the file started the load while that close() was still to come, and it then
-		// indexed off the end of a UI stack the load had already rearranged. The bound stays: a save
-		// that never lands must end the run with a report, not a timeout.
+		// then reads it back, then finishes, and a load begun before that finish would run beside the
+		// save still in flight. The bound stays: a save that never lands must end the run with a report,
+		// not a timeout.
 		const bool saveIdle = !songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight();
 		switch (g_wait.poll(saveIdle && fileExists(kSavePath))) {
 		case WaitState::Pending:
@@ -293,40 +297,6 @@ void runTick() {
 	}
 	case Stage::LoadBack: {
 		currentSong->setSongFullPath(kSavePath);
-		g_listingWait = Wait{g_report, "the load browser's listing", kMaxLoadTicks};
-		g_scrollWait = Wait{g_report, "the load browser scrolling in", kMaxLoadTicks};
-		(void)openUI(&loadSongUI);
-		g_stage = Stage::LoadBackListing;
-		break;
-	}
-	case Stage::LoadBackListing: {
-		// The browser's own listing lands first, as a LOAD press waits for it. Loading over a listing still
-		// suspended would leave its machine active for the next browser to resume as its own.
-		const WaitState listed = g_listingWait.poll(!Browser::isListingInProgress());
-		if (listed == WaitState::Pending) {
-			loadSongUI.graphicsRoutine();
-			break;
-		}
-		if (listed == WaitState::Expired) {
-			g_stage = Stage::Report;
-			break;
-		}
-		// The browser's scroll-in runs on the UI timer, which nothing fires in the harness; BACK is a browser gesture
-		// only once it has finished. The scroll holds for the first song's preview, which the graphics routine asks
-		// for again until its bytes land, as each frame does on the device.
-		loadSongUI.graphicsRoutine();
-		for (int32_t t = 0; currentUIMode == UI_MODE_VERTICAL_SCROLL && t < kDisplayHeight * 4; t++) {
-			(void)loadSongUI.timerCallback();
-		}
-		// Still waiting to scroll in, or mid-scroll: ask again next tick.
-		const WaitState scrolled = g_scrollWait.poll(currentUIMode == UI_MODE_NONE);
-		if (scrolled == WaitState::Pending) {
-			break;
-		}
-		if (scrolled == WaitState::Expired) {
-			g_stage = Stage::Report;
-			break;
-		}
 		g_stage = Stage::CancelStart;
 		break;
 	}
@@ -334,6 +304,7 @@ void runTick() {
 		// cancel_in_stage: the song plays while the load stages, with the byte channel holding its read.
 		playbackHandler.setupPlaybackUsingInternalClock(0, false);
 		g_songBefore = currentSong;
+		g_uiBefore = getCurrentUI();
 		g_orphansBefore = StorageManager::orphanedStagingCount();
 		// With LASTOPENED, a finished load records the song in the settings file. Start without one, so a write
 		// for a load that never happened shows up as the file appearing.
@@ -342,7 +313,7 @@ void runTick() {
 		(void)deluge::io::unlink(kSettingsPath);
 		deluge_file_bytes_set_latency_ms(kHoldMs);
 		// The real ENTER, so the load carries the completion that gesture gives it.
-		SongLoadChannelProbe::pressLoadEnter();
+		SongLoadChannelProbe::pressLoadEnter(kSavePath);
 		g_wait = Wait{g_report, "the load issuing its staging read", kMaxLoadTicks};
 		g_stage = Stage::CancelWait;
 		break;
@@ -365,10 +336,10 @@ void runTick() {
 			g_stage = Stage::Report;
 			break;
 		}
-		(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
-		(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
+		SongLoadChannelProbe::pressLoadBack();
 		const bool dropped = !songLoader.loadInFlight();
-		const bool browserStayed = getCurrentUI() == &loadSongUI && currentUIMode == UI_MODE_NONE;
+		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
+		const bool browserStayed = getCurrentUI() == g_uiBefore && currentUIMode == UI_MODE_NONE;
 		const bool songKept = currentSong == g_songBefore
 		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
@@ -397,7 +368,7 @@ void runTick() {
 		const bool songKept = currentSong == g_songBefore
 		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
-		const bool browserStayed = getCurrentUI() == &loadSongUI;
+		const bool browserStayed = getCurrentUI() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
 		const deluge::gui::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",
@@ -427,7 +398,7 @@ void runTick() {
 		// SL-NEXT: a next song a MIDI NEXT_SONG left held behind a take or a slice must not outlive the song the user
 		// replaces; `main` loads a NEXT_SONG at once, so one never fires after a manual load.
 		playbackHandler.nextSongPending_ = true;
-		SongLoadChannelProbe::pressLoadEnter();
+		SongLoadChannelProbe::pressLoadEnter(kSavePath);
 		g_loadWait = Wait{g_report, "the load finishing", kMaxLoadTicks};
 		g_stage = Stage::LoadBackWait;
 		break;
@@ -443,9 +414,8 @@ void runTick() {
 				g_report.fail("REFUSED a cancel past STAGE was not refused, or stopped the load");
 			}
 		}
-		// loadInFlight(), NOT isLoadingSong(): the latter is true merely because the load UI is
-		// showing, so with the browser open it would never go false and this gate would hang rather
-		// than report.
+		// loadInFlight(), NOT isLoadingSong(): the latter is also true while the song browser is up, so
+		// with a browser open it would never go false and this gate would hang rather than report.
 		const WaitState finished = g_loadWait.poll(!songLoader.loadInFlight());
 		if (finished == WaitState::Pending) {
 			break;
@@ -484,8 +454,7 @@ void runTick() {
 			printf("SL-LOADED skipped -- the setup never produced a song to load\n");
 		}
 		else {
-			printf("SL-LOADED magnitude=%d wanted=%d ticks=%d\n", observed, g_expectedMagnitude,
-			       g_listingWait.ticks() + g_scrollWait.ticks() + g_loadWait.ticks());
+			printf("SL-LOADED magnitude=%d wanted=%d ticks=%d\n", observed, g_expectedMagnitude, g_loadWait.ticks());
 		}
 		if (!g_setupFailed && observed != g_expectedMagnitude) {
 			g_report.fail("LOADED the song did not come back off the card -- a value stamped over in "

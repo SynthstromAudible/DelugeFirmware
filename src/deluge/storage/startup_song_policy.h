@@ -38,7 +38,7 @@ enum class StartupPhase : uint8_t {
 	WriteCanary,           ///< Create the canary, and WAIT for it to land.
 	CheckSong,             ///< Is the song we mean to load actually there?
 	CheckFallbackTemplate, ///< The song is gone: is the template there instead?
-	BeginLoad,             ///< Hand off to `LoadSongUI`. The completion owns the cleanup.
+	BeginLoad,             ///< Hand off to `SongLoader`. The completion owns the cleanup.
 	UnlinkCanary,          ///< Remove the canary, then finish. This was not a crash.
 	Done,                  ///< Finished, one way or another. The routine does nothing from here.
 };

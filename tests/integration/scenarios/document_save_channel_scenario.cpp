@@ -45,8 +45,8 @@
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/save/save_instrument_preset_ui.h"
 #include "gui/ui/save/save_kit_row_ui.h"
-#include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "hid/button.h"
@@ -60,6 +60,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/byte_channel.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include <cstdio>
 #include <cstring>
@@ -114,13 +115,20 @@ public:
 	///         perfectly well "did not open".
 	static bool openKitRow() { return openUI(&saveKitRowUI); }
 	static void pressEnterKitRow() { saveKitRowUI.enterKeyPress(); }
-	/// Open the song save screen on SONGS, the way SongSaveChannelProbe does.
-	static bool openSongSave() {
-		Browser::currentDir = "SONGS";
-		Browser::enteredText.clear();
-		return openUI(&saveSongUI);
+	/// Save the song as @p name in SONGS, as the song save browser's ENTER does.
+	static void pressEnterSong(const char* name) {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = false,
+		        .collectingSamples = false,
+		        .filePath = std::string("SONGS/") + name
+		                    + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name,
+		        .dirPath = "SONGS",
+		    },
+		    nullptr);
 	}
-	static void pressEnterSong() { saveSongUI.enterKeyPress(); }
 	/// Dispatch a preset save the way the overwrite prompt and the save-song-or-instrument menu do: straight
 	/// into dispatchSave(), which is the guard under test. The save screen's own buttons are already refused
 	/// while any save runs.
@@ -196,7 +204,6 @@ enum class Stage : uint8_t {
 	KitSaveWait,
 	KitCheck,
 	SongGuardOpen,
-	SongGuardOpenWait,
 	SongGuardSave,
 	SongGuardDispatch,
 	SongGuardWait,
@@ -652,18 +659,7 @@ void runTick() {
 		(void)deluge::io::unlink(kSongGuardPath);
 		(void)deluge::io::unlink(kSongGuardPresetPath);
 		changeRootUI(&arrangerView);
-		if (!DocumentSaveChannelProbe::openSongSave()) {
-			g_report.fail("GUARD-SONG the song save screen did not open");
-			g_stage = Stage::Report;
-			break;
-		}
-		g_stage = Stage::SongGuardOpenWait;
-		break;
-	}
-	case Stage::SongGuardOpenWait: {
-		if (!DocumentSaveChannelProbe::listingInProgress()) {
-			g_stage = Stage::SongGuardSave;
-		}
+		g_stage = Stage::SongGuardSave;
 		break;
 	}
 	case Stage::SongGuardSave: {
@@ -671,8 +667,7 @@ void runTick() {
 		g_songGuardTried = false;
 		g_songGuardRefused = false;
 		deluge_file_bytes_set_latency_ms(kSongGuardLatencyMs);
-		DocumentSaveChannelProbe::typeName(kSongGuardName);
-		DocumentSaveChannelProbe::pressEnterSong();
+		DocumentSaveChannelProbe::pressEnterSong(kSongGuardName);
 		g_wait = Wait{g_report, "the song save reaching its collection or document machine", kMaxWaitTicks};
 		g_stage = Stage::SongGuardDispatch;
 		break;

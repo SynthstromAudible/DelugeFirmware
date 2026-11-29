@@ -35,15 +35,16 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "model/song/song.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/document_format.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
 #include <cstdio>
@@ -58,32 +59,40 @@
 
 DELUGE_SCENARIO_DECLARE(sample_collect);
 
-/// Reaches the protected ENTER gesture, and `collectingSamples`, which is what makes this a
+/// Drives the song save as the save browser's ENTER does, with `collectingSamples` set, which is what makes this a
 /// collect-media save rather than an ordinary one.
 class SampleCollectProbe {
 public:
+	/// Put the save on a folder, with nothing typed and no media collection asked for.
 	static bool openOn(const char* dir) {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		if (!openUI(&saveSongUI)) {
-			return false;
-		}
-		for (int32_t t = 0; Browser::isListingInProgress() && t < 200; t++) {
-			saveSongUI.graphicsRoutine();
-		}
-		return !Browser::isListingInProgress();
+		dir_ = dir;
+		name_.clear();
+		collecting_ = false;
+		return true;
 	}
-	/// Tick the browser just opened while its listing runs, and say whether it still is. Nothing else in the
-	/// headless harness ticks a browser, and the listing runs on the browser's tick surface.
-	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
-		}
-		return Browser::isListingInProgress();
+	/// The save needs no listing: always false.
+	static bool listingInProgress() { return false; }
+	static void typeName(const char* name) { name_ = name; }
+	static void collectMedia() { collecting_ = true; }
+	/// What the save browser's ENTER starts, for the typed name.
+	static void pressEnter() {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = false,
+		        .collectingSamples = collecting_,
+		        .filePath =
+		            dir_ + "/" + name_ + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name_,
+		        .dirPath = dir_,
+		    },
+		    nullptr);
 	}
-	static void typeName(const char* name) { Browser::enteredText = name; }
-	static void collectMedia() { saveSongUI.collectingSamples = true; }
-	static void pressEnter() { saveSongUI.enterKeyPress(); }
+
+private:
+	static inline std::string dir_;
+	static inline std::string name_;
+	static inline bool collecting_{};
 };
 
 namespace {

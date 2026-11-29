@@ -78,6 +78,9 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] deluge::ui::scenes::bind::SongSave& song_save();
 /// @brief The host's SongPreview: a song file's preview pads, read through the prefix channel.
 [[nodiscard]] deluge::ui::scenes::bind::SongPreview& song_preview();
+/// @brief How long a song preview's read may go unanswered before it gives up with `Error::SD_CARD`: the channel stall
+///        bound scaled to a reader re-asked about every 15 ms.
+inline constexpr uint64_t kSongPreviewStallUs = 9'000'000;
 
 /// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
 ///        queue for `runPendingSongActions`. Must not run inside a shell's tick.

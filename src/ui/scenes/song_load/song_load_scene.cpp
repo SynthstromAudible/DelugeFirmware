@@ -1,8 +1,10 @@
 #include "ui/scenes/song_load/song_load_scene.h"
 
+#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/views/grid/pad_image.h"
@@ -115,6 +117,10 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	browse_.set_catalogue(ctx_.ports.catalogue);
 	browse_.begin({.kinds = bind::FileKinds::XML});
 	browse_.open(std::move(dir), std::move(name), std::string{kDefaultDir});
+	// `LoadSongUI::opened`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
+	if (bind::Indicators* i = ctx_.ports.indicators) {
+		i->clear_tick_squares();
+	}
 	// The root's pads slide down out of view as the browser opens (`setupScroll(1, ...)`).
 	state_ = State::Opening;
 	vertical_due_ = true;
@@ -228,6 +234,21 @@ Result SongLoadScene::favourite_press(uint8_t position) {
 	return r;
 }
 
+void SongLoadScene::delete_selected() {
+	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	if (ctx_.ports.card_actions == nullptr || !item.has_value() || item->folder) {
+		return; // only a file is deleted
+	}
+	ctx_.ports.card_actions->remove_file(browse_.selected_path());
+}
+
+void SongLoadScene::file_deleted(std::string_view path) {
+	if (!is_open()) {
+		return;
+	}
+	(void)browse_.selected_file_deleted(path);
+}
+
 Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 	shift_ = ctx.shift;
 	const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
@@ -260,6 +281,31 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			keys_visible_ = keys_always_visible_;
 			keyboard_led_touched_ = true;
 			return repaint_all();
+		case ButtonId::Save: {
+			// `Browser::buttonAction`'s Shift+SAVE: a file is offered for deletion, a folder is refused.
+			if (!ctx.shift) {
+				return Result::unhandled();
+			}
+			const std::optional<bind::CatalogueEntry> item = browse_.selected();
+			if (scrolling() || !item.has_value()) {
+				return handled();
+			}
+			Result r = handled();
+			if (item->folder) {
+				(void)r.actions.push_back(
+				    Action{.kind = Action::Kind::Popup,
+				           .surface = SurfaceRole::Main,
+				           .popup_string = static_cast<uint16_t>(
+				               deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
+				return r;
+			}
+			context_menu::context_menu_scene().open(ctx_);
+			(void)r.actions.push_back(Action{
+			    .kind = Action::Kind::Push,
+			    .id = SceneId{context_menu::kContextMenuSceneKind,
+			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+			return r;
+		}
 		case ButtonId::Load:
 		case ButtonId::SelectEnc:
 			// On the press, with no scroll running: the load waits on the release to arm.
@@ -496,6 +542,8 @@ void SongLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		return;
 	}
 	if (keys_visible_ || keys_drawn_) {
+		// The keys take the main pads; the sidebar keeps the preview's, as `QwertyUI::drawKeys` leaves it.
+		deluge::ui::views::grid::grid_image(f, preview_);
 		resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);
 		favourites_.render(f, keys_visible_);
 		keys_drawn_ = true;

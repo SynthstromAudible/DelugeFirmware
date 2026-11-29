@@ -41,11 +41,10 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
@@ -78,7 +77,9 @@
 #include "storage/audio/sample_build.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/byte_channel.h"
+#include "storage/document_format.h"
 #include "storage/multi_range/multi_range.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
 #include <algorithm>
@@ -101,25 +102,40 @@
 
 DELUGE_SCENARIO_DECLARE(sample_load_tree);
 
-/// Reaches the protected ENTER gesture and `collectingSamples`, so the fixture song is saved the way a user saves it.
+/// Drives the song save as the save browser's ENTER does, with `collectingSamples` set, so the fixture song is saved
+/// the way a user saves it.
 class SampleLoadTreeProbe {
 public:
+	/// Put the save on a folder, with nothing typed and no media collection asked for.
 	static bool openSongSave(const char* dir) {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		return openUI(&saveSongUI);
+		dir_ = dir;
+		name_.clear();
+		collecting_ = false;
+		return true;
 	}
-	/// Tick the browser just opened while its listing runs, and say whether it still is. Nothing else in the headless
-	/// harness ticks a browser.
-	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
-		}
-		return Browser::isListingInProgress();
+	/// The save needs no listing: always false.
+	static bool listingInProgress() { return false; }
+	static void typeName(const char* name) { name_ = name; }
+	static void collectMedia() { collecting_ = true; }
+	/// What the save browser's ENTER starts, for the typed name.
+	static void pressEnter() {
+		songSaver.beginSave(
+		    {
+		        .consumer = deluge::storage::SaveConsumer::EnterKey,
+		        .mayOverwrite = false,
+		        .collectingSamples = collecting_,
+		        .filePath =
+		            dir_ + "/" + name_ + std::string{deluge::storage::extensionOf(deluge::storage::kSongSaveFormat)},
+		        .enteredText = name_,
+		        .dirPath = dir_,
+		    },
+		    nullptr);
 	}
-	static void typeName(const char* name) { Browser::enteredText = name; }
-	static void collectMedia() { saveSongUI.collectingSamples = true; }
-	static void pressEnter() { saveSongUI.enterKeyPress(); }
+
+private:
+	static inline std::string dir_;
+	static inline std::string name_;
+	static inline bool collecting_{};
 };
 
 namespace {
@@ -304,7 +320,7 @@ void traceSink(const char* line) {
 		return;
 	}
 	printf("%s %s %s\n", g_tracePrefix, g_traceLabel, line);
-	// LoadSongUI traces "crucial end" right after the crucial-only pass, before any later pass can bind anything.
+	// The song loader traces "crucial end" right after the crucial-only pass, before any later pass can bind anything.
 	if (std::strcmp(line, "crucial end") == 0) {
 		snapshotCrucial();
 	}
@@ -1964,24 +1980,9 @@ void runTick() {
 		break;
 	case Stage::LoadOpen:
 		currentSong->setSongFullPath(kSongPath);
-		(void)openUI(&loadSongUI);
-		g_wait = Wait{g_report, "the load browser's listing finishing", kMaxWaitTicks};
 		g_stage = Stage::LoadListing;
 		break;
 	case Stage::LoadListing: {
-		const bool listing = Browser::isListingInProgress();
-		if (listing) {
-			loadSongUI.graphicsRoutine();
-		}
-		switch (g_wait.poll(!listing)) {
-		case WaitState::Pending:
-			return;
-		case WaitState::Met:
-			break;
-		case WaitState::Expired:
-			g_stage = Stage::Report;
-			return;
-		}
 		openTrace("song");
 		songLoader.beginLoad(kSongPath);
 		g_wait = Wait{g_report, "the song load finishing", kMaxWaitTicks};
@@ -2085,24 +2086,9 @@ void runTick() {
 		break;
 	case Stage::CrucialLoadOpen:
 		currentSong->setSongFullPath(kCrucialSongPath);
-		(void)openUI(&loadSongUI);
-		g_wait = Wait{g_report, "the load browser's listing finishing", kMaxWaitTicks};
 		g_stage = Stage::CrucialListing;
 		break;
 	case Stage::CrucialListing: {
-		const bool listing = Browser::isListingInProgress();
-		if (listing) {
-			loadSongUI.graphicsRoutine();
-		}
-		switch (g_wait.poll(!listing)) {
-		case WaitState::Pending:
-			return;
-		case WaitState::Met:
-			break;
-		case WaitState::Expired:
-			g_stage = Stage::Report;
-			return;
-		}
 		g_crucialClockAtLoad = playbackHandler.isEitherClockActive();
 		openTrace("crucial", "LTC");
 		// Each load is held, so the rest pass is still walking on the first tick the swap can be armed on: the load

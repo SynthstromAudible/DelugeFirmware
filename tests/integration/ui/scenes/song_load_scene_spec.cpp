@@ -8,12 +8,14 @@
 #include "support/mocks/fake_surfaces.h"
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 #include "ui/shell/shell.h"
 
 #include "cppspec.hpp"
+#include "fakes.h"
 
 #include <cstdint>
 #include <string>
@@ -32,6 +34,7 @@ struct Opened {
 	deluge::ui::scenes::spec::FakeSongLoad load;
 	deluge::ui::scenes::spec::FakeSongPreview preview;
 	deluge::ui::scenes::spec::FakeSongSave song;
+	deluge::ui::scenes::bind::test::RecordingCardActions cards;
 	deluge::ui::shell::SceneRegistry reg = deluge::ui::scenes::scene_registry();
 	uitest::FakeSurfaceSet fake{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
 	deluge::ui::shell::Shell shell{fake, deluge::ui::scenes::deluge_profile(), reg, deluge::ui::shell::Services{},
@@ -43,6 +46,7 @@ struct Opened {
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
 		ctx.ports.song_save = &song;
+		ctx.ports.card_actions = &cards;
 		sl::song_load_scene().open(ctx);
 		shell.init(deluge::ui::shell::SceneId{sl::kSongLoadSceneKind, 0});
 		run(400);
@@ -66,6 +70,11 @@ struct Opened {
 		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 255}, now);
 		run(20);
 		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0}, now);
+		run(20);
+	}
+	void hold(ButtonId b, bool on) {
+		const auto [x, y] = deluge::ui::scenes::spec::board_xy(b);
+		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(on ? 255 : 0)}, now);
 		run(20);
 	}
 	void turn(int16_t detents) {
@@ -107,6 +116,23 @@ describe song_load_scene("the song browser", $ {
 		expect(static_cast<int>(sl::song_load_scene().state())).to_equal(static_cast<int>(sl::SongLoadScene::State::Staging));
 		o.press(ButtonId::Back);
 		expect(o.load.cancels).to_equal(1); // asked, and the loader refuses past the stage
+	});
+
+	it("offers the selected song for deletion on Shift+SAVE, and drops it from the list once the card has", _ {
+		Opened o;
+		o.hold(ButtonId::Shift, true);
+		o.press(ButtonId::Save);
+		o.hold(ButtonId::Shift, false);
+		expect(static_cast<int>(o.shell.stack().input_top().kind()))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::context_menu::kContextMenuSceneKind));
+		sl::song_load_scene().delete_selected();
+		expect(o.cards.removed.size()).to_equal(std::size_t{1});
+		if (o.cards.removed.empty()) {
+			return;
+		}
+		expect(o.cards.removed[0]).to_equal(std::string{"SONGS/SONG001.XML"});
+		sl::song_load_scene().file_deleted(o.cards.removed[0]);
+		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"SONG002"});
 	});
 });
 // clang-format on

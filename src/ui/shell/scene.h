@@ -511,6 +511,10 @@ public:
 	virtual bool is_grid_overlay() const { return false; }
 	/// @brief Does this scene cover the grid completely, so scenes beneath need not render?
 	virtual bool occludes_grid() const { return false; }
+	/// @brief Does the root's own animation (its playhead, its flashes) stop while this scene is the input top, though
+	///        the root's pads still show beneath? Legacy's `canSeeViewUnderneath` false on a UI that draws over the
+	///        view: the recorder, the song browsers.
+	[[nodiscard]] virtual bool stops_root_animation() const { return false; }
 	/// @brief Which parts of the pad grid this scene draws itself, rather than leaving to what is
 	///        beneath?
 	///

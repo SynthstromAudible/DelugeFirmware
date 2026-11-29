@@ -177,7 +177,7 @@ describe song_preview_decode_group("song preview decode", ${
 	/// path, the failed open included. Left there, the next thing to write through that global writes
 	/// Cluster::size bytes into a buffer that is smaller than that and by then usually gone. This asserts
 	/// the restore rather than trusting a comment: the caller that arms it is in another translation unit
-	/// (load_song_ui.cpp).
+	/// (gui/ui/shell_host/song_browser_ports.cpp).
 	it("decode song preview leaves the global deserializer where it found it", _ {
 		std::array<Row, kDisplayHeight> image{};
 		FileDeserializer* const before = activeDeserializer;

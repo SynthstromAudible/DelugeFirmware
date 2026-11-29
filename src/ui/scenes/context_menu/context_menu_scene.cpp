@@ -30,6 +30,7 @@
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/views/oled/context_menu.h"
@@ -384,9 +385,12 @@ bool sample_load_busy(const menu::MenuContext& ctx) {
 /// `DeleteFile::acceptCurrentOption`: the browser's file is deleted by the host, which removes it from the browser's
 /// list once the card has. The menu closes at once.
 AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
-	// The browser beneath asked: the save browser when it is up, the file browser otherwise.
+	// The browser beneath asked: the save or song browser when one is up, the file browser otherwise.
 	if (save::save_scene().is_open()) {
 		save::save_scene().delete_selected();
+	}
+	else if (song_load::song_load_scene().is_open()) {
+		song_load::song_load_scene().delete_selected();
 	}
 	else {
 		browser::browser_scene().request_operation(browser::BrowserChoice::Op::DeleteFile);

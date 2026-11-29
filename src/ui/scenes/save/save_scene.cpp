@@ -5,6 +5,7 @@
 #include "project/device_settings.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/views/oled/browser.h"
@@ -83,7 +84,8 @@ const SaveDescriptor& descriptor(SaveTarget target) noexcept {
 void SaveScene::Survey::reset(std::string_view current, std::string_view slot_prefix) {
 	family_.emplace(current, slot_prefix);
 	current_ = current;
-	saw_current_ = false;
+	slot_prefix_ = slot_prefix;
+	restart();
 }
 
 void SaveScene::Survey::restart() {
@@ -91,6 +93,8 @@ void SaveScene::Survey::restart() {
 		family_->restart();
 	}
 	saw_current_ = false;
+	highest_slot_.clear();
+	highest_number_ = 0;
 }
 
 void SaveScene::Survey::observe(std::string_view file_name) {
@@ -98,7 +102,26 @@ void SaveScene::Survey::observe(std::string_view file_name) {
 		return;
 	}
 	family_->observe(file_name);
-	saw_current_ = saw_current_ || caseless_equal(stem_of(file_name), current_);
+	const std::string_view stem = stem_of(file_name);
+	saw_current_ = saw_current_ || caseless_equal(stem, current_);
+	// `Browser::getUnusedSlot` numbers on from the last name sorting before the prefix's own; only a slot name (the
+	// prefix, then digits) counts here, so a folder of other names starts again at 1 rather than at their digits.
+	if (slot_prefix_.empty() || stem.size() <= slot_prefix_.size()
+	    || !caseless_equal(stem.substr(0, slot_prefix_.size()), slot_prefix_)) {
+		return;
+	}
+	uint32_t number = 0;
+	size_t i = slot_prefix_.size();
+	for (; i < stem.size() && stem[i] >= '0' && stem[i] <= '9' && number < 100'000'000; ++i) {
+		number = number * 10 + static_cast<uint32_t>(stem[i] - '0');
+	}
+	if (i == slot_prefix_.size()) {
+		return;
+	}
+	if (highest_slot_.empty() || number > highest_number_) {
+		highest_slot_ = stem;
+		highest_number_ = number;
+	}
 }
 
 // --- entering and leaving -------------------------------------------------------------------------
@@ -134,8 +157,13 @@ bool SaveScene::on_enter(const SceneId& id) {
 	if (dir.empty()) {
 		dir = d().default_dir;
 	}
+	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
+	if (bind::Indicators* i = ctx_.ports.indicators) {
+		i->clear_tick_squares();
+	}
 	opening_ = true;
-	browse_.open(std::move(dir), name + std::string{save.song_extension()}, std::string{d().default_dir});
+	browse_.open(std::move(dir), name.empty() ? std::string{} : name + std::string{save.song_extension()},
+	             std::string{d().default_dir});
 	return true;
 }
 
@@ -156,6 +184,12 @@ void SaveScene::on_exit() {
 
 void SaveScene::offer_new_name() {
 	const std::string name{ctx_.ports.song_save->song_name()};
+	if (name.empty()) {
+		// A song never saved (`pickBrandNewNameIfNoneNominated`): the next free slot.
+		browse_.set_entered_text(browser::next_slot_name(survey_.highest_slot(), d().slot_prefix));
+		browse_.select_none();
+		return;
+	}
 	if (!survey_.saw_current()) {
 		// The song's name is free in this folder: it is offered as it is, a new file.
 		browse_.set_entered_text(name);
@@ -532,15 +566,22 @@ void SaveScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 }
 
 void SaveScene::leds(deluge::ui::widgets::core::LedFrame& f) {
-	// `QwertyUI::opened`'s BACK and `SaveUI::focusRegained`'s SAVE, blinking together; LOAD off.
+	// `QwertyUI::opened`'s BACK, `SaveSongUI::opened`'s SESSION and `SaveUI::focusRegained`'s SAVE, blinking together;
+	// LOAD off, and the view LEDs `SaveSongUI::opened` turns off.
 	if (std::exchange(back_blink_restart_, false)) {
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);
 	}
-	const auto shared = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
-	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back), shared);
-	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Save), shared);
-	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Load),
-	            deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0});
+	using deluge::ui::widgets::core::LedId;
+	using deluge::ui::widgets::core::LedState;
+	const auto shared = LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
+	const LedState off{LedState::Kind::Off, 0, 0};
+	for (const ButtonId b : {ButtonId::Back, ButtonId::Session, ButtonId::Save}) {
+		(void)f.set(static_cast<LedId>(b), shared);
+	}
+	for (const ButtonId b : {ButtonId::Load, ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::CrossScreen,
+	                         ButtonId::Clip, ButtonId::Scale}) {
+		(void)f.set(static_cast<LedId>(b), off);
+	}
 }
 
 SaveScene& save_scene() {

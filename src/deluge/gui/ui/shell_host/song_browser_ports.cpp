@@ -154,10 +154,8 @@ void HostSongSave::heard(SongSaveEvent event, const deluge::storage::SaveRequest
 /// @brief Where a collected song prefix lands on its way to the decoder: sized by the channel's capacity, which a
 ///        collect requires whatever was asked for. In SDRAM: touched once per preview and never by the audio path.
 PLACE_SDRAM_BSS std::array<uint8_t, DELUGE_FILE_PREFIX_CAPACITY> g_previewPrefix;
-
-/// How long a preview read may go unanswered before it gives up: the channel stall bound scaled to a reader re-asked
-/// about every 15 ms.
-constexpr uint64_t kPreviewStallUs = 9'000'000;
+static_assert(deluge::storage::kSongPreviewWindow <= DELUGE_FILE_PREFIX_CAPACITY,
+              "the preview cannot request more than its own buffer holds");
 
 class HostSongPreview final : public deluge::ui::scenes::bind::SongPreview {
 public:
@@ -241,7 +239,7 @@ private:
 
 	std::string path_;
 	bool pending_ = false;
-	deluge::io::StallBound wait_{kPreviewStallUs};
+	deluge::io::StallBound wait_{kSongPreviewStallUs};
 	std::optional<std::expected<PreviewPads, int16_t>> result_;
 };
 

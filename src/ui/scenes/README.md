@@ -116,7 +116,7 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
   (`scenes-no-engine-pointers`). `currentSong` is never named (`scenes-currentSong`): the song
   arrives through `MenuContext` or `Services`.
 * **No legacy UI.** No root-UI global or UI-stack call (`scenes-no-root-ui`: `getRootUI(`,
-  `openUI(`, `sessionView`, `renameClipUI`, `loadSongUI`, …), no `display->` (`scenes-no-display`), no legacy output
+  `openUI(`, `sessionView`, `renameClipUI`, …), no `display->` (`scenes-no-display`), no legacy output
   driver (`scenes-no-legacy-hid-drivers`: `uiNeedsRendering(`, `PadLEDs::`, `indicator_leds::`,
   `uiTimerManager.`), no legacy waveform renderer or navigator (`scenes-no-legacy-waveform`), no stem-export process
   call (`scenes-no-stem-export-process`). Where a ported item has to run a root-UI behaviour it names it for the host

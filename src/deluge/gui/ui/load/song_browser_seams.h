@@ -1,10 +1,10 @@
 #pragma once
 
 /// @file
-/// @brief Test-only recorders inside the legacy song load and save browsers: where each hands off to its machine.
+/// @brief The song saver's test seam: a save answered without writing anything, for specs that check what a caller of
+///        the saver does with each answer (the song-browser ports' outcome mapping, the frozen save cases).
 ///
-/// With nothing installed every call runs as it always does. The song-browser differential installs recorders so a
-/// frozen case loads no song, writes no file and reads no preview, and records what the browser asked for instead.
+/// With nothing installed every save runs as it always does.
 
 #include "definitions_cxx.hpp"
 
@@ -21,15 +21,10 @@ enum class SongSaveAnswer : uint8_t {
 	Failed, ///< the write failed: the browser shows the error and stays
 };
 
-/// @brief The legacy song browsers' hand-offs, one function each; null runs the real one.
+/// @brief The saver's hand-off; null runs the real save.
 struct SongBrowserCalls {
-	/// `SongLoader::beginLoad`: the path it would stage. An error fails the stage with it; nothing leaves the load
-	/// staging, where BACK cancels it.
-	std::optional<Error> (*begin_load)(std::string_view path) = nullptr;
 	/// `SongSaver::beginSave`, after the browser's overdubs check: the request it would run.
 	SongSaveAnswer (*save_song)(std::string_view path, bool may_overwrite, bool collect) = nullptr;
-	/// `LoadSongUI::dispatchPreview`: the song whose preview it would read. An error is shown as a failed read's is.
-	std::optional<Error> (*preview)(std::string_view path) = nullptr;
 };
 
 /// @brief Install @p calls; a default-constructed value restores the real calls.

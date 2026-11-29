@@ -16,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "support/spec_main.h"
 
@@ -29,7 +30,9 @@ using deluge::ui::scenes::spec::FakeSongSave;
 struct Opened {
 	FakeSongSave save;
 	bind::test::RecordingCardActions cards;
-	Opened() {
+	/// @param name The song's name; empty for a song never saved.
+	explicit Opened(std::string name = "SONG001") {
+		save.name = std::move(name);
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
 		ctx.ports.song_save = &save;
@@ -61,6 +64,13 @@ describe save_scene("the save browser", $ {
 		expect(r.may_overwrite).to_be_false();
 		expect(r.collect_media).to_be_true();
 		expect(static_cast<int>(sv::save_scene().state())).to_equal(static_cast<int>(sv::SaveScene::State::Saving));
+	});
+
+	it("offers a song never saved the slot after the folder's highest, its digits kept", _ {
+		Opened o{""};
+		// SONG001 and SONG002 are the folder's slots; MY_SONG is not one.
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG003"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
 	});
 
 	it("makes a folder of the typed name and goes into it", _ {

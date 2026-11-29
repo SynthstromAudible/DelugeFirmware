@@ -1,6 +1,6 @@
 """The save round-trip gate.
 
-Saves a song through the REAL SaveSongUI ENTER gesture, loads it back, overwrites it, and requires the two written files
+Saves a song through the REAL song saver, as the save browser's ENTER starts it, loads it back, overwrites it, and requires the two written files
 to be byte-identical. Also asserts the overwrite seam: a free name must not prompt, an occupied one must, and confirming
 must close the prompt.
 
@@ -18,7 +18,7 @@ What the checks cover, and why each is separate:
                 so it gets measured. SL_EVICT_SDRAM_MB sets the clamp (2 MB by default).
 
 Gate save-roundtrip:
-    a song saved through the real SaveSongUI ENTER gesture must round-trip byte-identically (save, load it back,
+    a song saved through the real song saver (the save browser's ENTER request) must round-trip byte-identically (save, load it back,
     overwrite, compare a CRC of both writes -- a length check would miss a truncation or a reorder), and the overwrite
     seam must prompt exactly when the target name is taken and not otherwise and must close on confirmation. Two further
     checks guard parsing from memory. SL-NOSTREAM is a SOURCE check, deliberately: none of the three StorageManager

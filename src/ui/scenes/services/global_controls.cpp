@@ -198,7 +198,7 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 		popup(result, String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING);
 		return;
 	}
-	// `openUI(&saveSongUI)`: the legacy browser, which the host opens.
+	// The save browser, which the host opens over the root (`openSongBrowser`).
 	open_song_ui(SongOpen::SaveSong);
 }
 
@@ -233,8 +233,7 @@ void GlobalControls::handle_load(bool on, const UiContext& ctx) {
 	if (static_cast<uint32_t>(ctx.now_ms - save_pressed_ms_) >= kShortPressMs) {
 		return; // LED off
 	}
-	// `openUI(&loadSongUI)`: the legacy browser, which the host opens. Legacy's `if (!success)` tail after the open is
-	// an empty block with two commented-out lines.
+	// The song browser, which the host opens over the root (`openSongBrowser`).
 	open_song_ui(SongOpen::LoadSong);
 }
 

@@ -149,7 +149,7 @@ describe tween("gfx::grid tweens", $ {
 		a.set(0, 0, RGB{255, 255, 255});
 		a.set(17, 0, RGB{255, 255, 255});
 		// RGB::greyOut's proportion is on a ~0..6500000 scale (see pad_leds.cpp/session_view.cpp/
-		// load_song_ui.cpp callers), not the 0..65535 scale RGB::blend's index uses -- 65536/2 leaves
+		// song_preview.cpp callers), not the 0..65535 scale RGB::blend's index uses -- 65536/2 leaves
 		// a white pixel completely unchanged under the real formula, so use a value on the real scale.
 		grey_out(a, 6500000 / 2, out);
 		expect(out.at(0, 0).r).to_be_less_than(uint8_t(255));

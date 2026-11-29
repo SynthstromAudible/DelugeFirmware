@@ -277,7 +277,7 @@ public:
 	///
 	/// `loading=true`: reset the whole stack, push the shell's own `LoadingScene`, and take the
 	/// input lock -- the port of `nullifyUIs()` (`nullifyUIs` in `gui/ui/ui.cpp`) plus the input side of
-	/// `gui/ui/load/load_song_ui.*`'s "loading" presentation. `loading=false`: pop the loading
+	/// legacy `LoadSongUI`'s "loading" presentation. `loading=false`: pop the loading
 	/// scene, release the lock, and -- only if `set_song_hooks` was given a real
 	/// `root_for_song` -- `replace_root()` to whatever it returns for the now-loaded song.
 	///

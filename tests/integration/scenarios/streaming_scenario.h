@@ -22,7 +22,7 @@
 ///
 /// Lets the harness drive a REAL song load, REAL playback, and a REAL concurrent output
 /// recording headlessly — the exact application entry points a user's LOAD/PLAY/RECORD
-/// button presses reach (LoadSongUI, PlaybackHandler, AudioRecorder), minus the button/HID
+/// button presses reach (SongLoader, PlaybackHandler, AudioRecorder), minus the button/HID
 /// layer. None of it changes their behaviour; every function is a thin, direct call into
 /// existing production code.
 ///
@@ -31,43 +31,29 @@
 ///       harnesses), never into the ARM device firmware. Called by the Rust host runtime's streaming scenario
 ///       (`scenario.rs`) and by the `stem_export` scenario (`stem_export_scenario.cpp`).
 ///
-/// ## Why two-phase song load
-/// On the Embassy BSP, `Browser::beginListing` (which `openUI(&loadSongUI)` triggers) reads the
-/// directory through the directory channel ASYNCHRONOUSLY. So the harness must poll for the
-/// listing to finish before committing the load, exactly as a real LOAD-button UI flow does
-/// (open browser → listing completes asynchronously → user presses LOAD → the load itself). See
-/// `deluge_scenario_begin_song_load` / `deluge_scenario_song_listing_in_progress` / `deluge_scenario_commit_song_load`
-/// below.
+/// ## Song load
+/// The loader takes a path, so the load needs no browser listing: `deluge_scenario_song_listing_in_progress` always
+/// reports false, and is kept so its callers' listing stage passes straight through.
 
 #include <cstdint>
 
 extern "C" {
 
-/// @brief Point `currentSong` at @p full_path and open the load browser (the headless
+/// @brief Point `currentSong` at @p full_path, ahead of deluge_scenario_commit_song_load() (the headless
 ///        load sequence an offline render uses).
-///
-/// Only BEGINS the directory listing (`Browser::beginListing`), which runs on the
-/// browser's tick surface — poll deluge_scenario_song_listing_in_progress() before calling
-/// deluge_scenario_commit_song_load().
 /// @param full_path Song path (e.g. `"SONGS/Cordae.XML"` — same shape
 ///                   `Song::setSongFullPath` expects).
 /// @return False only if `currentSong` isn't set yet (boot hasn't reached
 ///         `deluge_boot()`'s `setupBlankSong()`).
 bool deluge_scenario_begin_song_load(const char* full_path);
 
-/// @brief Tick the load browser's listing, and say whether it is still in flight.
-///
-/// The listing runs on the browser's tick surface, and in this headless harness nothing else ticks the
-/// browser, so the caller's poll is what drives it. Poll with a yield between calls, so the directory
-/// channel's driver can answer.
-/// @return True while the listing is in progress.
+/// @brief Whether a song listing is in flight: never, since the loader takes a path.
+/// @return False.
 bool deluge_scenario_song_listing_in_progress();
 
 /// @brief Run deluge_scenario_begin_song_load() and latch its result.
 ///
-/// Calls it directly: `openUI(&loadSongUI)`'s `opened()` chain reads the favourites file
-/// through the favourites channel, so nothing in it blocks. The start/done/ok shape is kept
-/// for its callers. Poll
+/// Calls it directly; the start/done/ok shape is kept for its callers. Poll
 /// deluge_scenario_song_load_begin_done() for
 /// completion, then deluge_scenario_song_load_begin_ok() for the result (the same
 /// value deluge_scenario_begin_song_load() itself would have returned).
@@ -85,11 +71,10 @@ bool deluge_scenario_song_load_begin_ok();
 
 /// @brief Commit the load: start `SongLoader::beginLoad()`, which returns straight away.
 ///
-/// Mirrors `LoadSongUI::enterKeyPress()`'s non-folder branch, minus its `LASTOPENED`
-/// settings-file write (irrelevant to the harness). Poll
+/// The song browser's load, minus its `LASTOPENED` settings-file write (irrelevant to the harness). Poll
 /// deluge_scenario_song_load_in_progress() for completion.
-/// @return False, with nothing started, when the browser's listing did not land on the song
-///         deluge_scenario_begin_song_load() named: the song is not on the card.
+/// @return False, with nothing started, when the song deluge_scenario_begin_song_load() named is not on the
+///         card.
 bool deluge_scenario_commit_song_load();
 
 /// @brief Whether a load committed by deluge_scenario_commit_song_load() is still running.
@@ -119,7 +104,7 @@ bool deluge_scenario_start_recording();
 ///        `currentUIMode` global).
 ///
 /// Lets a harness stuck waiting on deluge_scenario_song_load_in_progress() distinguish
-/// which phase of `LoadSongUI::performLoad()` it's parked in (e.g.
+/// which phase of the song load it's parked in (e.g.
 /// `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` vs. `..._UNESSENTIAL_SAMPLES_ARMED`) without a
 /// debugger attach. Not part of the scenario's normal control flow.
 /// @return The current `currentUIMode` bitmask.
@@ -127,11 +112,10 @@ uint32_t deluge_scenario_debug_ui_mode();
 
 /// @brief Debug-only: finer-grained load-state bits than deluge_scenario_debug_ui_mode().
 ///
-/// Distinguishes "still genuinely loading" from "the UI object just hasn't been
-/// reassigned yet" while a harness is stuck waiting for load completion.
-/// @return Bit 0 = `SongLoader::isLoadingSong()` itself; bit 1 =
-///         `getCurrentUI() == &loadSongUI` (whether the UI has transitioned away from the
-///         load screen yet).
+/// Distinguishes "still reading the song in" from "past BEGIN" while a harness is stuck waiting for load
+/// completion.
+/// @return Bit 0 = `SongLoader::isLoadingSong()` itself; bit 1 = the loader is still staging the song, before
+///         any UI is torn down.
 uint32_t deluge_scenario_debug_load_state();
 
 /// @brief Start a full offline `StemExport` run (sets

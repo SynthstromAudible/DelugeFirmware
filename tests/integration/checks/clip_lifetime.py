@@ -61,7 +61,7 @@ after it:
                     deleteOldSongBeforeLoadingNew(), gui/ui/shell_host/song_actions.cpp). CL-CLEARED once it is
                     over.
     CL-SONGLOAD     stopped clock, a synth sounding: a song the scenario wrote through Song::writeToFile() is loaded
-                    through the load browser (LoadSongUI -> deleteOldSongBeforeLoadingNew()). CL-LOADED loaded=1 when
+                    through the song loader (SongLoader -> deleteOldSongBeforeLoadingNew()). CL-LOADED loaded=1 when
                     the song came off the card.
                     Both stopped-clock legs also say pendingAtBuild= (AudioEngine::retiredPending() when the new Song
                     was constructed: the old song must already be freed), pending= (what was still waiting once the
@@ -74,7 +74,7 @@ after it:
                     that window.
     CL-SONGSWAP     the same load with the clock running and a synth sounding: the load arms a swap
                     (Session::armForSongSwap()), the render launches it (doSongSwap()), and
-                    LoadSongUI::runFinishSegment() hands the old song to the render.
+                    SongLoader::runFinishSegment() hands the old song to the render.
     CL-BURST        BURSTSONG's song before the clear: how many outputs, session clips and registered Sounds it holds.
     CL-LETGO        BURSTSONG's letGoMicros: the host wall time of the longest block-top let-go during the clear -- the
                     one that lets go of the whole song, all of it inside one render block. Reported, not required.

@@ -906,7 +906,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		rig.press(ButtonId::Save, false, 10'000 + GlobalControls::kShortPressMs - 1);
 		expect(rig.gc.holding_save()).to_be_false(); // the short release leaves it
-		expect(rig.gc.song_opens(GlobalControls::SongOpen::SaveSong)).to_equal(uint32_t(1)); // `openUI(&saveSongUI)`
+		expect(rig.gc.song_opens(GlobalControls::SongOpen::SaveSong)).to_equal(uint32_t(1)); // the song save browser
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(1));
 		expect(rig.views.calls).to_equal(std::vector<std::string>{"song saver"});
 	});
@@ -977,7 +977,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.holding_load()).to_be_true(); // the hold branch is entered
 		rig.press(ButtonId::Load, false, 16'010);
 		expect(rig.gc.holding_load()).to_be_false();                // the short release leaves it
-		expect(rig.gc.song_opens(GlobalControls::SongOpen::LoadSong)).to_equal(uint32_t(1)); // `openUI(&loadSongUI)`
+		expect(rig.gc.song_opens(GlobalControls::SongOpen::LoadSong)).to_equal(uint32_t(1)); // the song load browser
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(2));
 		expect(rig.views.calls).to_equal(std::vector<std::string>{"clear song", "song loader"});
 	});

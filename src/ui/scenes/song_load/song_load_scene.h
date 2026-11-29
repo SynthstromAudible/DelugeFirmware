@@ -65,6 +65,8 @@ public:
 	bool is_grid_overlay() const override { return true; }
 	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::All; }
 	bool occludes_grid() const override { return false; }
+	/// `LoadSongUI` is a plain `UI`: the playhead stops under the browser.
+	bool stops_root_animation() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
 
 	// --- for specs ----------------------------------------------------------------------------
@@ -75,6 +77,11 @@ public:
 	[[nodiscard]] State state() const { return state_; }
 	[[nodiscard]] bool keys_visible() const { return keys_visible_; }
 	[[nodiscard]] bool is_open() const { return ctx_.ports.song_load != nullptr; }
+	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
+	void delete_selected();
+	/// @brief The card removed @p path: it leaves the list and the neighbour is selected, the preview left as it is
+	///        (`Browser::currentFileDeleted`'s `currentFileChanged(0)`). Ignored while closed.
+	void file_deleted(std::string_view path);
 	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:

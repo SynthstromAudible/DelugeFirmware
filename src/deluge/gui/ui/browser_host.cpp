@@ -22,6 +22,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/song_load/song_load_scene.h"
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/browser/dx_cartridge_read.h"
@@ -646,6 +647,7 @@ void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome outcome) {
 		// Whichever browser is up asked; a closed one ignores it.
 		browser_scene().file_deleted(path);
 		deluge::ui::scenes::save::save_scene().file_deleted(path);
+		deluge::ui::scenes::song_load::song_load_scene().file_deleted(path);
 		break;
 	case FileDeleteOutcome::Missing:
 		// Not on the card: a sample's list entry has no instrument to drop, so nothing changes.

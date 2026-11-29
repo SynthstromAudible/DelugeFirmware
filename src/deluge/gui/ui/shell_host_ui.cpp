@@ -263,10 +263,9 @@ bool ShellHostUI::canSeeViewUnderneath() {
 	// (`origin/main:src/deluge/gui/ui/sound_editor.h`) and `MenuScene::occludes_grid` is false
 	// (`ui/scenes/menu/menu_scene.h`). Mapping it to `oled_transparent(Main)` would have made
 	// it false and frozen the clip view's playhead under an open menu.
-	// The recorder is a plain `UI` in main, whose `canSeeViewUnderneath` is false: the root's animation stops for the
-	// take.
-	if (shell().stack().has_input_scene()
-	    && shell().stack().input_top().kind() == deluge::ui::scenes::recorder::kRecorderSceneKind) {
+	// A scene over the view that legacy has as a plain `UI` (`canSeeViewUnderneath` false) stops the root's
+	// animation while it has the input: the recorder, the song browsers.
+	if (shell().stack().has_input_scene() && shell().stack().input_top().stops_root_animation()) {
 		return false;
 	}
 	return !shell().stack().top().occludes_grid();

@@ -72,9 +72,8 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -131,6 +130,11 @@ extern "C" {
 int32_t deluge_host_midi_script_start(const char* path);
 uint32_t deluge_host_midi_script_released(void);
 }
+
+namespace Buttons {
+/// What `Buttons::buttonAction` records of each button before it dispatches the press (`hid/buttons.cpp`).
+extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
+} // namespace Buttons
 
 namespace {
 
@@ -218,7 +222,7 @@ StaleProbeUI g_probe;
 
 enum class Stage : uint8_t {
 	Loading,       ///< The blank song's preset load.
-	Listing,       ///< The load browser lists SONGS, as a song loaded from it leaves it.
+	Listing,       ///< NEXT_SONG is set up and sent, the folder holding the song it moves on to.
 	InertRun,      ///< inert_while_empty: a probe UI on top, MIDI NEXT_SONG, input and timers during the load.
 	EditorSetup,   ///< retired_song: the loaded song is given a synth clip.
 	EditorRun,     ///< ...the menu on top, NEXT_SONG, and the swap watched.
@@ -447,32 +451,11 @@ void stepLoading() {
 	writeSong(kSongA);
 	writeSong(kSongB);
 	currentSong->setSongFullPath(kSongA);
-	(void)openUI(&loadSongUI);
-	startWait("SETUP the load browser's listing");
 	g_stage = Stage::Listing;
 }
 
-/// The browser's listing is what NEXT_SONG walks. It is left the way a song loaded from the browser leaves it.
+/// NEXT_SONG walks the current song's folder, which now holds the two songs it moves between.
 void stepListing() {
-	const bool listing = Browser::isListingInProgress();
-	if (listing) {
-		loadSongUI.graphicsRoutine();
-	}
-	if (!settled(!listing)) {
-		return;
-	}
-	for (int32_t t = 0; currentUIMode == UI_MODE_VERTICAL_SCROLL && t < kDisplayHeight * 4; t++) {
-		(void)loadSongUI.timerCallback();
-	}
-	FileItem* const item = Browser::getCurrentFileItem();
-	const bool listed = item != nullptr && !item->isFolder;
-	closeUI(&loadSongUI);
-	currentUIMode = UI_MODE_NONE;
-	if (!listed) {
-		g_report.fail("SETUP the load browser did not list a song for NEXT_SONG to move on to, so nothing was tested");
-		g_stage = Stage::Report;
-		return;
-	}
 	auto& command = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)];
 	command.cable = nullptr;
 	command.channelOrZone = 0;
@@ -587,9 +570,12 @@ void stepEditorSetup() {
 		g_stage = Stage::Report;
 		return;
 	}
-	if (!playbackHandler.isEitherClockActive()) {
-		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	// The swap the load arms waits for the clip's loop to come round, and swap_work plays the outgoing song across
+	// that wait: playback starts here, so the wait is the loop less the load, wherever earlier legs left the clock.
+	if (playbackHandler.isEitherClockActive()) {
+		playbackHandler.endPlayback();
 	}
+	playbackHandler.setupPlaybackUsingInternalClock(0, false);
 	// Site 6's open: the clip view's SELECT on a synth clip, which resolves the sound root over the clip.
 	if (!deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
@@ -817,27 +803,19 @@ void stepNoteRun() {
 	else if (!undoEmpty) {
 		g_report.fail("UNDO an undo action recorded against the outgoing song survived the load");
 	}
-	// hold_load_to_launch: the load browser, on the song now current.
-	(void)openUI(&loadSongUI);
-	startWait("HOLD the load browser's listing");
+	// hold_load_to_launch: the load browser's LOAD, on the song now current.
 	g_stage = Stage::HoldStart;
 }
 
-/// LOAD pressed in the browser starts the load, and held, keeps the swap waiting for its release.
+/// LOAD pressed in the browser starts the load, and held, keeps the swap waiting for its release: the load begins
+/// here, and LOAD's release is delivered only once the load waits on it.
 void stepHoldStart() {
-	const bool listing = Browser::isListingInProgress();
-	if (listing) {
-		loadSongUI.graphicsRoutine();
-	}
-	if (!settled(!listing)) {
-		return;
-	}
-	for (int32_t t = 0; currentUIMode == UI_MODE_VERTICAL_SCROLL && t < kDisplayHeight * 4; t++) {
-		(void)loadSongUI.timerCallback();
-	}
 	g_songBefore = currentSong;
 	g_loadSeen = false;
-	(void)Buttons::buttonAction(deluge::hid::button::LOAD, true);
+	// The press the browser takes: `Buttons::buttonAction` records LOAD held before the browser's LOAD begins the load.
+	const auto load = deluge::hid::button::toXY(deluge::hid::button::LOAD);
+	Buttons::buttonStates[load.x][load.y] = true;
+	songLoader.beginLoad(currentSong->getSongFullPath());
 	startWait("HOLD the load held on LOAD, ending once LOAD is released");
 	g_stage = Stage::HoldRelease;
 }

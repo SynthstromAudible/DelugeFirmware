@@ -90,8 +90,11 @@ public:
 	std::optional<uint32_t> next_timer() const override;
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
-	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
+	/// The sidebar too: `SaveUI::opened` clears it, and the browser leaves it dark.
+	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::All; }
 	bool occludes_grid() const override { return false; }
+	/// `SaveSongUI` is a plain `UI`: the playhead stops under the browser.
+	bool stops_root_animation() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b11, 0}; }
 
@@ -132,10 +135,16 @@ private:
 		[[nodiscard]] const browser::NameFamily& family() const { return *family_; }
 		/// @return Whether the read passed the name itself, with any extension.
 		[[nodiscard]] bool saw_current() const { return saw_current_; }
+		/// @return The name, without extension, of the folder's highest slot (`SONG` and digits), or empty when it has
+		///         none: what `next_slot_name` numbers on from.
+		[[nodiscard]] std::string_view highest_slot() const { return highest_slot_; }
 
 	private:
 		std::optional<browser::NameFamily> family_;
 		std::string current_;
+		std::string slot_prefix_;
+		std::string highest_slot_;
+		uint32_t highest_number_ = 0;
 		bool saw_current_ = false;
 	};
 

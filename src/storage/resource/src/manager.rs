@@ -1127,7 +1127,7 @@ impl Manager {
     }
 
     /// Returns whether any queued, leased chunk sits at the least urgent priority (`u32::MAX`);
-    /// `load_song_ui`'s "background load work remains" check.
+    /// the song loader's "background load work remains" check.
     fn loader_has_lowest(&self) -> bool {
         let mut found = false;
         self.for_each_queued(|_, s| {

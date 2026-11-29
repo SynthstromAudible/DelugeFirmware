@@ -24,11 +24,11 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/save/save_instrument_preset_ui.h"
-#include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/shell_action_dispatch.h"
+#include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -455,7 +455,7 @@ void registerJobs() {
 	// channel answers, and at the time the phase it is parked in asks for -- see SongLoader::armNextRun.
 	songLoader.jobId = appLoop.add("song load", [] { songLoader.loadRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// A song is "being loaded" while its browser is up, too.
-	songLoader.setBrowserUp([] { return getCurrentUI() == &loadSongUI; });
+	songLoader.setBrowserUp(&deluge::gui::ui::songLoadBrowserIsUp);
 	// The startup song's load can begin before the job exists.
 	appLoop.request(songLoader.jobId);
 

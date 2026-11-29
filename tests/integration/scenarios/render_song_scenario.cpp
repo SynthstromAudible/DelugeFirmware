@@ -16,7 +16,7 @@
  */
 
 /// @file
-/// @brief Play a song as the device plays it: loaded through the real load browser, rendered in real time on the
+/// @brief Play a song as the device plays it: loaded through the real song loader, rendered in real time on the
 /// audio tier, and reported with the evidence that each of those really happened.
 ///
 /// Configured from the environment, so each gate is a registry entry:
@@ -107,8 +107,7 @@
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "effects/words.h"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
@@ -187,15 +186,20 @@ using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
 
-enum class Stage : uint8_t { Open, Listing, Loading, Play, Playing, Report, Done };
+enum class Stage : uint8_t { Open, Loading, Play, Playing, Report, Done };
 
 /// Ticks each load wait is given before it counts as a failure. A tick is about two virtual milliseconds.
 constexpr int32_t kMaxWaitTicks = 20000;
 
 Stage g_stage = Stage::Open;
 ScenarioReport g_report{"RS"};
-/// The wait of the load's current stage: the browser's listing, then the load.
-Wait g_wait{g_report, "LOADED the load browser's listing", kMaxWaitTicks};
+/// The wait of the load.
+Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
+/// Ticks the scenario spends before the load begins. The rendered output depends on the tick the song's load starts
+/// on, and the PCM baselines (tests/golden/arrangement_take) are of a load begun on the fifth.
+constexpr int32_t kTicksBeforeLoad = 4;
+/// Ticks spent in the open stage so far.
+int32_t g_openTicks = 0;
 int32_t g_ticks = 0;
 
 std::string g_songPath;
@@ -1086,30 +1090,11 @@ std::string expectedName(const std::string& path) {
 void stepOpen() {
 	// Also renames the current song to the file name WITH its extension, while a completed load names the new song
 	// without it: so a load that gives up cannot leave behind a song whose name matches.
-	currentSong->setSongFullPath(g_songPath.c_str());
-	if (!openUI(&loadSongUI)) {
-		g_report.fail("LOADED the load browser would not open");
-		g_stage = Stage::Report;
-		return;
+	if (g_openTicks == 0) {
+		currentSong->setSongFullPath(g_songPath.c_str());
 	}
-	g_wait = Wait{g_report, "LOADED the load browser's listing", kMaxWaitTicks};
-	g_stage = Stage::Listing;
-}
-
-void stepListing() {
-	// Nothing else ticks the browser on this headless harness: each step is its tick.
-	const bool listing = Browser::isListingInProgress();
-	if (listing) {
-		loadSongUI.graphicsRoutine();
-	}
-	switch (g_wait.poll(!listing)) {
-	case WaitState::Pending:
+	if (g_openTicks++ < kTicksBeforeLoad) {
 		return;
-	case WaitState::Expired:
-		g_stage = Stage::Report;
-		return;
-	case WaitState::Met:
-		break;
 	}
 	songLoader.beginLoad(g_songPath);
 	g_wait = Wait{g_report, "LOADED the load", kMaxWaitTicks};
@@ -1150,10 +1135,9 @@ void stepLoading() {
 	printf("RS-SONGPARAMS automated=%d\n",
 	       currentSong->paramManager.getUnpatchedParamSetSummary()->containsAutomation() ? 1 : 0);
 	if (got != want) {
-		printf("RS-LOADED listing_failures=%d last_listing_error=%d\n", static_cast<int>(Browser::listingFailures()),
-		       static_cast<int>(Browser::lastListingFailure()));
-		// Either the load gave up (the name still carries the extension stepOpen gave it), or the browser did not
-		// find the file and loaded the nearest one instead.
+		const std::optional<Error> stageError = songLoader.takeStageFailure();
+		printf("RS-LOADED stage_error=%d\n", stageError.has_value() ? static_cast<int>(*stageError) : 0);
+		// The load gave up: the name still carries the extension stepOpen gave it.
 		g_report.fail("LOADED the song asked for is not the song loaded");
 		g_stage = Stage::Report;
 		return;
@@ -1488,6 +1472,7 @@ void deluge_scenario_render_song_begin(void) {
 	g_stage = Stage::Open;
 	g_report.reset();
 	g_ticks = 0;
+	g_openTicks = 0;
 	g_stops = 0;
 	g_firstStop = -1;
 	g_direnessMax = 0;
@@ -1552,9 +1537,6 @@ void deluge_scenario_render_song_dispatch_step(void) {
 	switch (g_stage) {
 	case Stage::Open:
 		stepOpen();
-		break;
-	case Stage::Listing:
-		stepListing();
 		break;
 	case Stage::Loading:
 		stepLoading();

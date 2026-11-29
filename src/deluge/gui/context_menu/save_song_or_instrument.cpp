@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/delete_file.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/save/save_song_ui.h"
+#include "gui/ui/browser/browser.h"
 #include "hid/display/display.h"
 #include "storage/file_item.h"
 
@@ -43,18 +43,8 @@ std::span<char const*> SaveSongOrInstrument::getOptions() {
 
 bool SaveSongOrInstrument::acceptCurrentOption() {
 	switch (currentOption) {
-	case 0: // Collect media
-		saveSongUI.collectingSamples = true;
-		// collectingSamples is set immediately above, so it is live state: snapshot it rather than
-		// letting the save read it back on a later tick. Returns "accepted"; the completion closes.
-		return saveSongUI.dispatchSave({
-		    .consumer = deluge::storage::SaveConsumer::SaveSongOrInstrumentAccept,
-		    .mayOverwrite = false,
-		    .collectingSamples = true,
-		    .filePath = saveSongUI.getSaveFilePath(),
-		    .enteredText = Browser::enteredText,
-		    .dirPath = Browser::currentDir,
-		});
+	case 0: // Collect media: the song's only, and the song's save browser is a scene with its own options.
+		return false;
 
 	case 1: { // Create folder
 		Browser* browser = (Browser*)getUIUpOneLevel();
@@ -86,8 +76,8 @@ bool SaveSongOrInstrument::isCurrentOptionAvailable() {
 	FileItem* currentFileItem = Browser::getCurrentFileItem();
 
 	switch (currentOption) {
-	case 0: // Collect media
-		return (isUIOpen(&saveSongUI)) && (!currentFileItem || !currentFileItem->isFolder);
+	case 0: // Collect media: the song's only (see acceptCurrentOption).
+		return false;
 
 	case 1: // Create folder
 		return (!QwertyUI::enteredText.empty() && !currentFileItem);

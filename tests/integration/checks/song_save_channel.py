@@ -40,10 +40,10 @@ What this module checks, from SS-SUMMARY, SS-GREW and the mid-save lines:
                 SS-SAVED can see WHICH arm carried which step.
   SS-TICKED     the steps went through the channels after boot. The gate's actual claim.
   SS-GROWTH     the song doubled the buffer at least twice.
-  SS-BACKMIDSAVE / SS-EXITMIDSAVE  a song save spans many ticks with the UI live. Leaving the save screen mid-save --
-                BACK, or the long-press exit -- would close it, and the save's own close() would then index off the
-                end of the UI stack. Both must be refused while the save runs, and both must actually be tried
-                while it IS running, or the check proves nothing.
+  SS-BACKMIDSAVE / SS-EXITMIDSAVE  a song save spans many ticks with the UI live, and the save browser takes no
+                input while its save port says the save runs. Mid-save the port must report the save in flight
+                (back=1) and refuse a second save (exit=1), and both must be read while the save IS running, or the
+                check proves nothing.
 
 What this gate does NOT prove on its own: that the temp-file ordering is load-bearing. Only a neutering does that --
 fail the read-back and the save must fail while SS-INTACT stays green, which is what says the original survives a
@@ -61,10 +61,10 @@ Gate song-save-channel:
     grows the buffer at all; the fixture is inflated to 100 KB and SS-GREW fails if it stops being big enough. SS-PARSES
     loads the result back as a song, because bytes of the right length are not the claim. SS-INTACT requires that
     overwriting an existing song leaves a song behind whichever way the save went, which is the property that justifies
-    writing to a temp name and renaming. SS-BACKMIDSAVE and SS-EXITMIDSAVE press BACK and fire the long-press exit while
-    the save is still running, and require the save screen to stay open: leaving it mid-save would let the save's own
-    close() read below the bottom of the UI stack. Both first require that the save really is still in flight, so a save
-    that finished early fails the check instead of passing it for free. SS-HELD holds the byte channel's document write
+    writing to a temp name and renaming. SS-BACKMIDSAVE and SS-EXITMIDSAVE read the save port while the save is still
+    running: it must report the save in flight, which is what holds the save browser's input, and must refuse a second
+    save. Both first require that the save really is still in flight, so a save that finished early fails the check
+    instead of passing it for free. SS-HELD holds the byte channel's document write
     far past the save's stall bound, fails unless the write really landed past that bound, and requires the save to
     complete anyway, with the same bytes an unheld save of the same song writes: a running write cannot be cancelled, so
     giving up on it only releases the serialiser it is still copying from. SS-UPGRADE saves a song loaded from NAME.XML

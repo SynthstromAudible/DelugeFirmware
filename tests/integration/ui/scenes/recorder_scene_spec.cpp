@@ -819,7 +819,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	});
 
 	it("leaves the song load's animation up when a UI teardown takes a running take's guest down", _ {
-		// `LoadSongUI` shows "Loading" and then takes every UI down: the take that ends with its screen showed no
+		// The song loader shows "Loading" and then takes every UI down: the take that ends with its screen showed no
 		// animation, so the one up is the load's, and it stays until the load takes it down.
 		Guards g;
 		deluge::ui::scenes::spec::PopupCapture shown;
