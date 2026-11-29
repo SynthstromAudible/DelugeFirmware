@@ -34,6 +34,7 @@
 #include <utility>
 
 class Instrument;
+class Output;
 class FileItem;
 class Song;
 
@@ -74,6 +75,12 @@ public:
 	Error createFoldersRecursiveIfNotExists(const char* path);
 	void selectEncoderAction(int8_t offset) override;
 	static FileItem* getCurrentFileItem();
+	/// @brief Clear every listed item's pointer to @p output, which is being deleted.
+	///
+	/// An item for a preset loaded in the song (or hibernating) names its Instrument, and the browser can stay open
+	/// across a deletion of it: a save into a hibernating Instrument's slot deletes that Instrument, and a refused or
+	/// cancelled save leaves the browser up. The listing kept to restore a failed read is cleared too.
+	static void forgetOutput(Output const* output);
 	/// @brief Read one folder's entries into @ref listing.
 	/// @param dirToRead The folder to open. Passed rather than taken from `currentDir`: a read no
 	///        longer moves the browser's navigation, so the two can legitimately differ.

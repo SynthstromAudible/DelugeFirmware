@@ -1759,6 +1759,21 @@ FileItem* Browser::getCurrentFileItem() {
 	return &listing.item(fileIndexSelected);
 }
 
+void Browser::forgetOutput(Output const* output) {
+	auto forget = [output](FileListing& items) {
+		for (int32_t i = 0; i < items.size(); i++) {
+			FileItem& item = items.item(i);
+			if (item.instrument != nullptr && static_cast<Output const*>(item.instrument) == output) {
+				item.instrument = nullptr;
+			}
+		}
+	};
+	forget(listing);
+	if (listingRestore_.has_value()) {
+		forget(listingRestore_->listing);
+	}
+}
+
 // This and its individual contents are frequently overridden by child classes.
 ActionResult Browser::buttonAction(deluge::hid::Button b, bool on) {
 	using namespace deluge::hid::button;

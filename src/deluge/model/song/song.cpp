@@ -3851,6 +3851,7 @@ void Song::deleteOutput(Output* output) {
 	}
 
 	output->deleteBackedUpParamManagers(this);
+	Browser::forgetOutput(output);
 
 	// The destructor runs later (retire, below: no earlier than two render blocks from now), so undo here what it would
 	// otherwise undo late on other objects: detach a sample recorder, give up a monitoring claim on the output this one
