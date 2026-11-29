@@ -1,0 +1,140 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The BLEP voice through fp::VoicePool against each part rendered alone. Without the envelope (no runs) every part is
+// its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part is
+// within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
+
+#include "dsp/core/flush_to_zero.h"
+#include "dsp/float/envelope/envelope.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/voice_pool.h"
+
+#include "pool_harness.h"
+
+#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <tuple>
+#include <vector>
+
+#include "support/spec_main.h"
+
+using namespace deluge::synth::fp;
+namespace dsp = deluge::dsp;
+
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+
+namespace {
+
+using dsp::f32;
+constexpr std::size_t kBlock = 32;
+using Pool = VoicePool<BlepVoiceChain, 16, kBlock>;
+using DryChain = std::tuple<BlepStage, SvfStage>;
+using DryPool = VoicePool<DryChain, 16, kBlock>;
+
+/// How far a pooled part may be from its solo with the envelope: measured 0x1.2p-21 (x86) / 0x1.2p-21 (A9 qemu),
+/// 2026-11-29; a power of two over 4×.
+constexpr f32 kBound = 0x1p-18f;
+
+/// A part's block values from its note, unison part and velocity: what a matrix would give it.
+[[nodiscard]] BlepVoiceControls controls_for(const NoteOn& on) {
+	const f32 above = on.note - 30.f;
+	const auto part = static_cast<f32>(on.unison_part);
+	return {.frequency = (above * 0.0004f) + (part * 0.0003f),
+	        .width = 0.5f,
+	        .cutoff = 0.02f + (above * 0.002f),
+	        .q = 0.9f + (part * 0.4f),
+	        .gain = on.velocity * 0.8f};
+}
+void voice_controls(const Pool::Part& part, Pool::Blocks& blocks) {
+	write_blocks(controls_for(part.on), blocks);
+}
+void dry_controls(const DryPool::Part& part, DryPool::Blocks& blocks) {
+	const BlepVoiceControls c = controls_for(part.on);
+	std::get<0>(blocks) = BlepStage::block({.frequency = c.frequency, .width = c.width});
+	std::get<1>(blocks) = SvfStage::block({.cutoff = c.cutoff, .q = c.q});
+}
+
+/// The voice's sound: an ADSR whose release ends within four blocks, and a one-block steal fade.
+[[nodiscard]] Pool::Shared voice_sound() {
+	return shared_for({.envelope = {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})},
+	                   .fade_samples = static_cast<f32>(kBlock)});
+}
+
+struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
+	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound(), voice_controls} {}
+};
+struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
+	DryHarness() : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{}, dry_controls} {}
+};
+
+/// Grows to six parts one every other block, spreads a three-part voice, then fills the pool and steals: every
+/// packing the pool takes on the way.
+template <class H>
+void grow_spread_steal(H& h) {
+	uint32_t order = 1;
+	for (int b = 0; b < 12; ++b) {
+		if (b % 2 == 0) {
+			std::ignore = h.pool.note_on({.note = 40.f + static_cast<f32>(3 * b), .velocity = 0.7f}, order++);
+		}
+		h.block();
+	}
+	std::ignore = h.pool.note_on({.note = 66.f, .unison_count = 3}, order++);
+	h.block();
+	for (int v = 0; v < 8; ++v) {
+		std::ignore = h.pool.note_on({.note = 50.f + static_cast<f32>(v)}, order++);
+		h.block();
+	}
+}
+
+} // namespace
+
+// clang-format off
+describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
+	dsp::fp::FlushToZero ftz;
+	it("without the envelope, is every part's solo bit for bit in every packing", _ {
+		DryHarness h;
+		grow_spread_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{0});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("with the envelope, is a lone part's solo bit for bit in its Mono bank", _ {
+		VoiceHarness h;
+		const auto voice = h.pool.note_on({.note = 57.f, .velocity = 0.9f}, 1);
+		for (int b = 0; b < 20; ++b) {
+			if (b == 12) { h.release(voice); }
+			h.block();
+		}
+		expect(h.pool.shapes() == shapes_for(0)).to_equal(true); // released, finished and retired
+		expect(h.compared).to_be_greater_than(std::size_t{12 * kBlock});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("with the envelope, keeps every part within the bound of its solo in every packing", _ {
+		VoiceHarness h;
+		grow_spread_steal(h);
+		h.block(); // the note that needed the last steal is admitted
+		std::vector<Pool::VoiceId> held;
+		h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { held.push_back(p.voice); });
+		for (const Pool::VoiceId v : held) { h.release(v); }
+		for (int b = 0; b < 6; ++b) { h.block(); }
+		expect(h.pool.live_parts()).to_equal(std::size_t{0}); // every release ran out and retired
+		expect(h.worst).to_be_less_than(kBound);
+	});
+});
+// clang-format on
+DELUGE_SPEC(voice_pool_chain_spec, voice_pool_chain_spec_body)
