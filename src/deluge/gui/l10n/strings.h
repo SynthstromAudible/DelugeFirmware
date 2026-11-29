@@ -165,7 +165,7 @@ enum class String : size_t {
 	// the preset load browser's LOAD PRESET menu (ui/scenes/context_menu)
 	STRING_FOR_CLONE,
 
-	// gui/context_menu/save_song_or_instrument.cpp
+	// the save browser's OPTIONS menu (ui/scenes/context_menu)
 	STRING_FOR_COLLECT_MEDIA,
 	STRING_FOR_CREATE_FOLDER,
 

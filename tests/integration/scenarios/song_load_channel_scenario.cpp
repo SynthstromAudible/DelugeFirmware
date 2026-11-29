@@ -102,7 +102,6 @@ public:
 	static void pressEnter() {
 		songSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = false,
 		        .collectingSamples = false,
 		        .filePath =

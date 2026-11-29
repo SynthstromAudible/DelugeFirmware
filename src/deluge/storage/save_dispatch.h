@@ -22,21 +22,6 @@
 
 namespace deluge::storage {
 
-/// @brief Which caller's follow-up a completed save runs.
-///
-/// One caller, one value, one completion. Two of these callers consume the save's bool to
-/// decide whether their context menu closes, and they do not want the same tail.
-///
-/// @warning Switch on this enum exhaustively, with no `default:` label. `-Werror=switch` then
-///          catches an unhandled enumerator, which is what stops a new caller silently inheriting
-///          another one's tail.
-enum class SaveConsumer : uint8_t {
-	EnterKey,                  ///< SaveUI::enterKeyPress
-	OverwriteAccept,           ///< OverwriteFile::acceptCurrentOption (consumes the bool)
-	OverwritePad,              ///< OverwriteFile::padAction
-	SaveSongOrInstrumentAccept ///< SaveSongOrInstrument::acceptCurrentOption (consumes the bool)
-};
-
 /// @brief Everything a dispatched save needs, captured at dispatch time.
 ///
 /// @note This is the snapshot. Once dispatched, the op reads ONLY these fields for anything crossing
@@ -44,10 +29,8 @@ enum class SaveConsumer : uint8_t {
 ///       op is yielded. The snapshot rule covers LIFETIME, not CURRENCY: a completion that MUTATES
 ///       state needs a currency check as well as a liveness one.
 struct SaveRequest {
-	SaveConsumer consumer{SaveConsumer::EnterKey};
 	bool mayOverwrite{};
-	/// @brief `collectingSamples` at dispatch. SaveSongOrInstrument sets it immediately before
-	///        dispatching, so it is live state and must not be read again once the save is running.
+	/// @brief `collectingSamples` at dispatch: live state, so it is not read again once the save is running.
 	bool collectingSamples{};
 	std::string filePath;    ///< getCurrentFilePath() at dispatch.
 	std::string enteredText; ///< enteredText at dispatch.

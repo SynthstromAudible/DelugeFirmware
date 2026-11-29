@@ -16,7 +16,6 @@
 class Clip;
 class Instrument;
 class ParamManagerForTimeline;
-class SaveUI;
 class SoundDrum;
 
 namespace deluge::gui::save {
@@ -25,18 +24,19 @@ namespace deluge::gui::save {
 enum class DocumentKind : uint8_t {
 	InstrumentPreset, ///< the instrument's preset: a synth, a kit or a MIDI preset
 	KitRow,           ///< a kit row's sound, as a synth preset
-	Legacy,           ///< a legacy save screen's own document (a pattern, a MIDI device definition)
+	Pattern,          ///< the clip's notes: the whole clip or kit, or the selected drum's row alone
+	MidiDevice,       ///< a MIDI track's device definition; the track is linked to the file once it is written
 };
 
 /// @brief One staged save's document.
 struct DocumentJob {
-	DocumentKind kind = DocumentKind::Legacy;
+	DocumentKind kind = DocumentKind::InstrumentPreset;
 	OutputType output_type = OutputType::NONE; ///< InstrumentPreset, KitRow: the slot's type
-	Instrument* instrument = nullptr;          ///< InstrumentPreset: what is saved
+	Instrument* instrument = nullptr;          ///< InstrumentPreset, MidiDevice: what is saved
 	Clip* clip = nullptr;                      ///< InstrumentPreset: the clip whose settings the preset carries
 	SoundDrum* drum = nullptr;                 ///< KitRow: what is saved
 	ParamManagerForTimeline* params = nullptr; ///< KitRow: the row's params
-	SaveUI* legacy = nullptr;                  ///< Legacy: the screen whose document it is
+	bool selected_drum_only = false;           ///< Pattern: the selected drum's row alone, not the whole clip
 };
 
 /// @brief Build @p job's document in the shared serialiser, which is in memory mode with the prolog written.

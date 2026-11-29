@@ -17,7 +17,6 @@
 
 #include "gui/context_menu/delete_file.h"
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/save_song_or_instrument.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/ui.h"
@@ -31,9 +30,6 @@ PLACE_SDRAM_BSS DeleteFile deleteFile{};
 
 char const* DeleteFile::getTitle() {
 	using enum l10n::String;
-	if (getUIUpOneLevel() == &context_menu::saveSongOrInstrument) {
-		return l10n::get(STRING_FOR_ARE_YOU_SURE_QMARK);
-	}
 	return l10n::get(STRING_FOR_DELETE_QMARK);
 }
 
@@ -45,11 +41,7 @@ std::span<char const*> DeleteFile::getOptions() {
 }
 
 Browser* DeleteFile::browserUnderneath() {
-	UI* ui = getUIUpOneLevel();
-	if (ui == &context_menu::saveSongOrInstrument) {
-		ui = getUIUpOneLevel(2);
-	}
-	return static_cast<Browser*>(ui);
+	return static_cast<Browser*>(getUIUpOneLevel());
 }
 
 bool DeleteFile::acceptCurrentOption() {
@@ -156,9 +148,6 @@ void DeleteFile::applyOutcome(Outcome outcome) {
 
 void DeleteFile::closeMenus() {
 	close();
-	if (getCurrentUI() == &context_menu::saveSongOrInstrument) {
-		context_menu::saveSongOrInstrument.close();
-	}
 }
 
 ActionResult DeleteFile::buttonAction(deluge::hid::Button b, bool on) {

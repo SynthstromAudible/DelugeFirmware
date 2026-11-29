@@ -2027,45 +2027,6 @@ Error Browser::goUpOneDirectoryLevelImpl() {
 	return arrivedInNewFolder(-1, enteredText.c_str());
 }
 
-// Returns the SYNCHRONOUS mkdir outcome, not the async listing that follows it on success.
-// acceptCurrentOption() (save_song_or_instrument.cpp) branches on this return to decide whether to
-// close the context menu: mkdir failure must still be reported synchronously so the menu stays open
-// with the error. A listing failure after a successful mkdir is routed through onListingFailed()
-// instead, after the menu has already closed on the (correct) mkdir success.
-Error Browser::createFolder() {
-	displayText();
-
-	std::string newDirPath;
-
-	newDirPath = currentDir;
-	if (!newDirPath.empty()) {
-		newDirPath.append("/");
-	}
-
-	newDirPath.append(enteredText);
-
-	// Fire-and-forget, like the recursive helper below and for the same reason: the listing this
-	// dispatches into already reports a folder it cannot open, so a card failure is not lost -- it
-	// simply arrives from the listing rather than from here. See the comment above this function,
-	// which already describes a listing failure after a successful mkdir taking that route.
-	if (deluge::storage::bytes::submitMkdirAll(newDirPath.c_str())) {
-		goIntoFolder(enteredText.c_str()); // Dispatches the listing async; always returns Error::NONE.
-		return Error::NONE;
-	}
-	g_inlineCreatePath = newDirPath;
-	// Where blocking is legal only. A refusal creates nothing, and the listing below reports the folder missing.
-	(void)deluge::storage::bytes::runDuringBoot(
-	    [](void*) {
-		    deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Browser);
-		    (void)deluge::io::mkdir(g_inlineCreatePath.c_str());
-	    },
-	    nullptr);
-
-	goIntoFolder(enteredText.c_str()); // Dispatches the listing async; always returns Error::NONE.
-
-	return Error::NONE;
-}
-
 namespace {
 
 /// The segment walk, for the arm that has no channel to do it.

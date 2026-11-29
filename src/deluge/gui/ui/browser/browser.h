@@ -71,7 +71,6 @@ public:
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	void currentFileDeleted();
 	Error goIntoFolder(char const* folderName);
-	Error createFolder();
 	Error createFoldersRecursiveIfNotExists(const char* path);
 	void selectEncoderAction(int8_t offset) override;
 	static FileItem* getCurrentFileItem();

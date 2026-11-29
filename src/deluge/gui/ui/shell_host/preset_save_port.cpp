@@ -10,6 +10,7 @@
 #include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
@@ -39,9 +40,13 @@ public:
 			name_ = job.drum != nullptr ? std::string{job.drum->name()} : std::string{};
 			dir_ = job.drum != nullptr ? job.drum->path : std::string{};
 			return;
-		case deluge::gui::save::DocumentKind::Legacy:
+		case deluge::gui::save::DocumentKind::Pattern:
+			// A pattern has no name of its own: the browser offers the folder's next free slot.
 			name_.clear();
 			dir_.clear();
+			return;
+		case deluge::gui::save::DocumentKind::MidiDevice:
+			bind_definition(job.instrument);
 			return;
 		}
 	}
@@ -55,12 +60,15 @@ public:
 			job_.instrument = getCurrentInstrument();
 			job_.clip = getCurrentClip();
 		}
+		else if (job_.kind == deluge::gui::save::DocumentKind::MidiDevice) {
+			// `SaveMidiDeviceDefinitionUI::serializeForSave`: the instrument current when SAVE is pressed.
+			job_.instrument = getCurrentInstrument();
+		}
 		std::string path = request.dir;
 		path.append("/").append(request.name).append(extension());
 		outcome_.reset();
 		const bool started = documentSaver.beginSave(
 		    deluge::storage::SaveRequest{
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = request.may_overwrite,
 		        .collectingSamples = false,
 		        .filePath = std::move(path),
@@ -83,6 +91,26 @@ public:
 	}
 
 private:
+	/// @brief The linked definition of @p instrument as the name and folder the browser starts on
+	///        (`SaveMidiDeviceDefinitionUI::opened`): the folder before the last slash and the name after it, its
+	///        `.XML` dropped; a stored name with no folder is the name alone, in the default folder.
+	void bind_definition(const Instrument* instrument) {
+		name_.clear();
+		dir_.clear();
+		if (instrument == nullptr || instrument->type != OutputType::MIDI_OUT) {
+			return;
+		}
+		std::string_view file = static_cast<const MIDIInstrument*>(instrument)->deviceDefinitionFileName;
+		if (const size_t slash = file.rfind('/'); slash != std::string_view::npos) {
+			dir_ = file.substr(0, slash);
+			file.remove_prefix(slash + 1);
+		}
+		if (file.size() > 4 && file.ends_with(".XML")) {
+			file.remove_suffix(4);
+		}
+		name_ = file;
+	}
+
 	/// @brief The saver's events, as the save browser reads them.
 	static void heard(DocumentSaveEvent event, const deluge::storage::SaveRequest& request);
 

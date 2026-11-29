@@ -84,7 +84,6 @@ public:
 		outcome_.reset();
 		songSaver.beginSave(
 		    deluge::storage::SaveRequest{
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = request.may_overwrite,
 		        .collectingSamples = request.collect_media,
 		        .filePath = std::move(path),

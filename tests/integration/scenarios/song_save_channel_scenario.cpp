@@ -104,7 +104,6 @@ private:
 	static void save(bool mayOverwrite) {
 		songSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = mayOverwrite,
 		        .collectingSamples = false,
 		        .filePath =

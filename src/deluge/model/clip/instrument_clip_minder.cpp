@@ -23,8 +23,6 @@
 #include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/save/save_midi_device_definition_ui.h"
-#include "gui/ui/save/save_pattern_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
@@ -352,7 +350,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		indicator_leds::setLedState(IndicatorLED::SAVE, false);
 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
-			openUI(&saveMidiDeviceDefinitionUI);
+			(void)deluge::gui::ui::openMidiDeviceSaveBrowser();
 		}
 		else if (b == X_ENC) {
 			// New Tracks have not Drum selected -> abort Drum action
@@ -362,7 +360,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 				return ActionResult::DEALT_WITH;
 			}
 
-			openUI(&savePatternUI);
+			(void)deluge::gui::ui::openPatternSaveBrowser();
 		}
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)

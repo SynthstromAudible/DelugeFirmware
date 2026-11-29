@@ -19,10 +19,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/slot_browser.h"
-#include "gui/ui/save/document_saver.h"
 #include "hid/button.h"
-#include "storage/save_dispatch.h"
 
+#include <string>
+
+/// @brief A slot browser that offers a brand-new name on entry: the listing a save browser shows. Nothing opens it on
+///        the device; the save browsers are `SaveScene`'s rows, and only the listing scenarios derive from it.
 class SaveUI : public SlotBrowser {
 public:
 	SaveUI();
@@ -34,102 +36,12 @@ public:
 		return true;
 	}
 	bool canSeeViewUnderneath() final { return false; }
-	ActionResult timerCallback() override;
-	/// @name Input while a save is running
-	/// A save spans many ticks with the UI live, and each of these could take the save screen away
-	/// mid-save -- after which the save's own close() ran against a UI stack it was no longer on. They
-	/// are refused while any save is in flight, and they are final so no save screen can bypass that.
-	/// @{
 	ActionResult buttonAction(deluge::hid::Button b, bool on) final;
-	ActionResult exitUI() final;
-	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) final;
-	ActionResult verticalEncoderAction(int32_t offset) final;
-	ActionResult horizontalEncoderAction(int32_t offset) final;
-	void selectEncoderAction(int8_t offset) final;
-	/// @}
 
-	/// @brief The file a save under the entered name writes, which is not always the selected file: a song saves as
-	/// JSON whatever the selected song was saved as. Presets save as XML.
+	/// @return The file a save under the entered name would write.
 	[[nodiscard]] virtual std::string getSaveFilePath();
 
 protected:
-	// void displayText(bool blinkImmediately) final;
 	void enterKeyPress() final;
-	/// @brief A save screen's own button handling, reached only when no save is in flight.
-	///
-	/// Override THIS, not buttonAction(): buttonAction() is final so that the in-flight refusal cannot be
-	/// skipped by a screen that handles BACK itself before forwarding.
-	virtual ActionResult saveScreenButtonAction(deluge::hid::Button b, bool on);
 	static bool currentFolderIsEmpty;
-
-	/// The save round-trip gate drives the REAL ENTER gesture rather than the save machinery underneath
-	/// it, so it needs the protected entry. Mirrors BrowserListingAbProbe's friendship in browser.h.
-	friend class SaveRoundtripProbe;
-	/// The song-load channel gate saves a song to load back, and drives the same real gesture for the
-	/// same reason: a save made by calling into the save machinery directly would not be the save a user makes.
-	friend class SongLoadChannelProbe;
-	/// The document-save channel gate drives the same real gesture, for the same reason.
-	friend class DocumentSaveChannelProbe;
-	/// The song-save channel gate drives the same real gesture, for the same reason.
-	friend class SongSaveChannelProbe;
-
-public:
-	/// @brief Start one save.
-	///
-	/// @note Save does NOT coalesce. A second save arriving while one is in flight is REFUSED, not
-	///       queued and not superseded: LatestWins silently drops the middle of three rapid
-	///       requests, which for a repaint is fine and for a save is a lost file.
-	///
-	/// @param request The snapshot; see SaveRequest.
-	/// @return true if the save was started, or ended at once having been dealt with; false only if any
-	///         save was already in flight -- a staged document, or a song save still collecting or writing
-	///         its document -- in which case nothing was written.
-	[[nodiscard]] bool dispatchSave(const deluge::storage::SaveRequest& request);
-
-	/// @brief Runs one save's caller-specific follow-up, on the interaction tier.
-	/// @param request   The snapshot the save ran on.
-	/// @param succeeded Whether the save succeeded or was otherwise dealt with (the overwrite prompt opening).
-	void runSaveCompletion(const deluge::storage::SaveRequest& request, bool succeeded);
-	/// @brief What this screen saves: by default its own document, through the hooks below.
-	[[nodiscard]] virtual deluge::gui::save::DocumentJob documentJob() {
-		return {.kind = deluge::gui::save::DocumentKind::Legacy, .legacy = this};
-	}
-
-	/// @brief Serialise this save's document into @p into.
-	///
-	/// Runs on the INTERACTION tier and must touch no storage whatsoever -- building a document is
-	/// pure computation, and that is the asymmetry that lets a save store its document in one
-	/// operation without the segmentation a load needs.
-	virtual bool serializeForSave(XMLSerializer& into) { return false; }
-
-	/// @brief The closing bytes this save's document must end with, or nullptr for no read-back.
-	///
-	/// Non-null only for saves whose document is verified by checking that it ends with these bytes;
-	/// building the document in memory leaves no file to reopen, so this is how that check runs
-	/// instead. A save that is not verified returns nullptr and gains nothing it did not have.
-	[[nodiscard]] virtual const char* verifyTailForSave() const { return nullptr; }
-
-	/// @brief Run this save's checks BEFORE its document is built, and refuse if they fail.
-	///
-	/// Where a staged save's preconditions live -- a preset may not take a slot another instrument in
-	/// the song already holds.
-	/// @param request The dispatched save.
-	/// @return false to refuse; the save then ends as failed and writes nothing.
-	[[nodiscard]] virtual bool beforeStagedWrite(const deluge::storage::SaveRequest& /*request*/) { return true; }
-
-	/// @brief What this save does once its document is genuinely on the card.
-	///
-	/// Closing the screen, confirming, and giving the saved object its new name. Runs only after a
-	/// completed write -- never after a refused one, and never after the overwrite prompt opens, which
-	/// also ends a staged save "successfully" having written nothing.
-	/// @param request The dispatched save.
-	virtual void afterStagedSave(const deluge::storage::SaveRequest& /*request*/) {}
-
-private:
-	/// @brief Told how this screen's document save ended: asks to overwrite, or runs the completion.
-	static void onDocumentSaveEvent(DocumentSaveEvent event, const deluge::storage::SaveRequest& request);
-	/// The screen whose save is in flight. Saves are single-flight, so one is enough.
-	static inline SaveUI* savingUI_{nullptr};
-	/// The job that screen's save runs.
-	static inline deluge::gui::save::DocumentJob savingJob_{};
 };
