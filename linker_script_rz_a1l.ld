@@ -189,6 +189,50 @@ SECTIONS
 		PROVIDE(__sdram_text_start = .);
 		*(.sdram_text .sdram_text*)
 		*src/deluge/gui/*.obj(.text .text.* .gnu.linkonce.t.*)
+
+		/* Cold code, selected by mangled name because LTO hides object paths.
+		 * Everything here runs only on load/save, at boot or at UI rate, never
+		 * in render or an ISR. LTO keeps one section per function (link flags).
+		 */
+		/* Song/preset/settings serialization: anything named *FromFile/*ToFile
+		 * or taking a (De)Serializer. */
+		*(.text.*FromFile* .text.*ToFile* .text.*Serializer* .text.*Deserializer*)
+		*(.text._ZN14StorageManager* .text._ZN12FlashStorage* .text._ZN22RuntimeFeatureSettings*)
+		*(.text._ZN7smSysex*)
+		*(.text.*fileStringTo* .text.*NameForFile*)
+		/* Boot and object setup. Static constructors run after relocation (see
+		 * resetprg); deluge_main only sets up and then enters the task manager. */
+		*(.text.startup .text.startup.*)
+		*(.text.deluge_main* .text._Z16setupStartupSongv .text._Z14setupBlankSongv .text._ZN4Song12setupDefaultEv)
+		*(.text._ZN4SongC* .text._ZN5SoundC* .text._ZN9EngineMkIC* .text._Z16dx_init_lut_datav)
+		*(.text._ZN16AudioFileManager4initEv* .text._ZN9WaveTable5setupE*)
+		/* UI event handlers and names: button/encoder actions, drum names,
+		 * favourites, stem export start. */
+		*(.text.*uttonAction* .text.*ncoderAction* .text.*getDrumName*)
+		*(.text._ZNK17FavouritesManager18getFilenameForSave* .text._ZN10StemExport22startStemExportProcess*)
+		/* Display drawing and LED animation (deluge::hid::display, PadLEDs,
+		 * indicator_leds). Encoder and button handlers stay internal. */
+		*(.text._ZN6deluge3hid7display* .text._ZNK6deluge3hid7display*)
+		*(.text._ZN7PadLEDs* .text._ZN14indicator_leds*)
+		/* FatFS paths used when opening, browsing or creating files. The read,
+		 * write, seek and FAT-chain functions used while streaming stay internal. */
+		*(.text.mount_volume* .text.check_fs* .text.get_ldnumber* .text.follow_path* .text.create_name*)
+		*(.text.dir_* .text.get_fileinfo* .text.get_eit_entry* .text.ff_wtoupper* .text.ff_uni2oem*)
+		*(.text.f_open .text.f_opendir* .text.f_readdir* .text.f_closedir* .text.f_stat* .text.f_mkdir*)
+		*(.text.f_unlink* .text.f_rename* .text.f_utime*)
+		/* USB open, enumeration, hub, attach/detach and suspend. Transfers, the
+		 * USB task and the interrupt handlers stay internal. */
+		*(.text.R_USB_Open* .text.R_USB_HmidiClassCheck* .text.usb_module_start* .text.usb_hhub_*)
+		*(.text.usb_hstd_enum_* .text.usb_hstd_chk_device_class* .text.usb_hstd_get_config_desc*)
+		*(.text.usb_hstd_get_string_desc* .text.usb_hmidi_get_string_desc* .text.usb_hstd_driver_registration*)
+		*(.text.usb_hstd_attach* .text.usb_hstd_chk_attach* .text.usb_hstd_detach_process* .text.usb_pstd_detach_process*)
+		*(.text.usb_hstd_suspend* .text.usb_hstd_susp_cont* .text.usb_hstd_resu_cont* .text.usb_hstd_mgr_suspend*)
+		*(.text.usb_hstd_mgr_resume* .text.usb_peri_devdefault* .text.usb_peri_configured* .text.hmidi_configured*)
+		*(.text.hmidi_detach*)
+		/* C++ exception unwinding (only runs on a throw), strerror and strstr. */
+		*(.text._Unwind_* .text.___Unwind_* .text.__gnu_unwind_* .text.__gnu_Unwind_* .text.unwind_phase2*)
+		*(.text.__gxx_personality_v0 .text.__cxa_* .text._strerror_r .text.__xpg_strerror_r)
+		*(.text.strstr .text.two_way_*)
 		. = ALIGN(4);
 		PROVIDE(__sdram_text_end = .);
 	} > SDRAM
