@@ -99,6 +99,11 @@ void bind_preset_load_instrument(OutputType type, Instrument* instrument, Instru
 ///        @p clip; @p drum is the row's sound, or null.
 void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
 
+/// @brief The host's PatternLoad: the pattern load browser's reads, through `patternLoader`.
+[[nodiscard]] deluge::ui::scenes::bind::PatternLoad& pattern_load();
+/// @brief Bind the pattern loader to the visit about to open: the clip's row and the paste mode.
+void bind_pattern_load(deluge::ui::scenes::bind::PatternRow row, deluge::ui::scenes::bind::PasteMode mode);
+
 /// @return The menu context the MIDI device definition browser reads the current clip's track through: the one the
 ///         track's menu would open with.
 [[nodiscard]] deluge::ui::scenes::menu::MenuContext midi_device_load_context();

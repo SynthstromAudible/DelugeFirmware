@@ -17,6 +17,7 @@
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/pattern_browser_answers.h"
+#include "support/pattern_card.h"
 #include "support/popup_capture.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
@@ -114,151 +115,18 @@ struct CaseSpec {
 	size_t hold_after = 0;     ///< after this many steps the long-press timer fires once; 0 for never
 };
 
-constexpr std::string_view kMelodic = "PATTERNS/MELODIC";
-constexpr std::string_view kKitPatterns = "PATTERNS/RHYTHMIC/KIT";
-constexpr std::string_view kDrumPatterns = "PATTERNS/RHYTHMIC/DRUM";
-constexpr std::string_view kDefinitions = "MIDI_DEVICES/DEFINITION";
-/// The note the browsed clip holds before any paste, distinct from every pattern's.
-constexpr int32_t kOwnNotePos = 12;
+using fx::add_drum_note;
+using fx::add_note;
+using fx::clear_notes;
+using fx::kDefinitions;
+using fx::kDrumPatterns;
+using fx::kKitPatterns;
+using fx::kMelodic;
+using fx::kOwnNotePos;
+using fx::notes_of;
+using fx::write_card;
 
-// --- notes --------------------------------------------------------------------------------------------
-
-/// @brief Put a note of @p length at @p pos on the clip's row for @p y_note (a melodic clip).
-void add_note(InstrumentClip* clip, int32_t y_note, int32_t pos, int32_t length) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
-	ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(y_note, stack);
-	NoteRow* const row = with_row->getNoteRow();
-	const auto i = row->notes.insertSorted(pos);
-	if (!i.has_value()) {
-		return;
-	}
-	row->notes[*i].setLength(length);
-	row->notes[*i].setVelocity(64);
-}
-
-/// @brief Put a note of @p length at @p pos on @p drum's row.
-void add_drum_note(InstrumentClip* clip, Drum* drum, int32_t pos, int32_t length) {
-	int32_t index = 0;
-	NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
-	const auto i = row->notes.insertSorted(pos);
-	if (!i.has_value()) {
-		return;
-	}
-	row->notes[*i].setLength(length);
-	row->notes[*i].setVelocity(64);
-}
-
-/// @brief Remove every note from @p clip, as the clip's CLEAR gesture does.
-void clear_notes(InstrumentClip* clip) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
-	clip->clear(nullptr, stack, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true);
-}
-
-/// @return Every note of @p clip, `y:pos+len@vel`, in row order.
-std::string notes_of(InstrumentClip* clip) {
-	std::string out;
-	for (NoteRow& row : clip->noteRows) {
-		for (Note& note : row.notes) {
-			out += std::format("{}{}:{}+{}@{}", out.empty() ? "" : " ", row.y(), note.pos, note.getLength(),
-			                   note.getVelocity());
-		}
-	}
-	return out.empty() ? "-" : out;
-}
-
-// --- the card -------------------------------------------------------------------------------------------
-
-/// @brief Write the document @p body serialises as @p path, replacing one there.
-void write_document(const std::string& path, const std::function<void(Serializer&)>& body) {
-	(void)deluge::io::unlink(path);
-	if (StorageManager::createXMLFile(path.c_str(), smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false)
-	    != Error::NONE) {
-		return;
-	}
-	body(GetSerializer());
-	(void)GetSerializer().closeFileAfterWriting(path.c_str(), nullptr, nullptr);
-}
-
-/// @brief Remove every file in @p folder but the fixture card's own `ZBROKEN.XML`: what an earlier case saved, and
-///        what the setup writes again.
-void empty_folder(std::string_view folder) {
-	std::vector<std::string> files;
-	{
-		auto dir = deluge::io::Directory::open(folder);
-		if (!dir.has_value()) {
-			return;
-		}
-		for (;;) {
-			const auto entry = dir->read();
-			if (!entry.has_value() || !entry->has_value()) {
-				break;
-			}
-			const DelugeDirEntry& e = **entry;
-			if (!e.is_directory && std::string_view{e.name} != "ZBROKEN.XML") {
-				files.push_back(std::format("{}/{}", folder, e.name));
-			}
-		}
-	}
-	for (const std::string& f : files) {
-		(void)deluge::io::unlink(f);
-	}
-}
-
-/// @brief Write the patterns and definitions every case browses: three melodic patterns (one in a folder), a kit's
-///        and a drum's, and two device definitions. Anything else a case left in their folders is removed first.
-void write_card() {
-	for (const std::string& folder :
-	     {std::string{kMelodic}, std::format("{}/ZGROOVES", kMelodic), std::string{kKitPatterns},
-	      std::string{kDrumPatterns}, std::string{kDefinitions}}) {
-		empty_folder(folder);
-	}
-	Song* const saved = currentSong;
-	UI* const saved_root = getRootUI();
-	{
-		fx::SongFixture synth = fx::make_synth_song();
-		fx::make_current(synth.song);
-		setRootUILowLevel(&instrumentClipView);
-		const auto pattern = [&](std::string_view dir, std::string_view name, int32_t pos) {
-			clear_notes(synth.clip);
-			add_note(synth.clip, 60, pos, 24);
-			add_note(synth.clip, 64, pos + 48, 12);
-			write_document(std::format("{}/{}.XML", dir, name),
-			               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
-		};
-		pattern(kMelodic, "PAT000", 0);
-		pattern(kMelodic, "PAT001", 24);
-		pattern(std::format("{}/ZGROOVES", kMelodic), "PAT002", 72);
-	}
-	{
-		fx::SongFixture kit = fx::make_kit_song();
-		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
-		fx::make_current(kit.song);
-		setRootUILowLevel(&instrumentClipView);
-		add_drum_note(kit.clip, drum, 0, 6);
-		add_drum_note(kit.clip, drum, 48, 6);
-		kit.clip->affectEntire = true;
-		write_document(std::format("{}/KPAT000.XML", kKitPatterns),
-		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
-		kit.clip->affectEntire = false;
-		write_document(std::format("{}/DPAT000.XML", kDrumPatterns),
-		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, true); });
-	}
-	{
-		fx::SongFixture midi = fx::make_midi_song();
-		fx::make_current(midi.song);
-		auto* const instrument = static_cast<MIDIInstrument*>(midi.instrument);
-		for (std::string_view name : {"DEV000", "DEV001"}) {
-			write_document(std::format("{}/{}.XML", kDefinitions, name),
-			               [&](Serializer& w) { instrument->writeDeviceDefinitionFile(w, false); });
-		}
-	}
-	fx::make_current(saved);
-	if (saved_root != nullptr) {
-		setRootUILowLevel(saved_root);
-	}
-}
+// --- the digest -------------------------------------------------------------------------------------------
 
 /// @return The files and folders @p folder holds, `name:size` (a folder `name/`), sorted.
 std::string folder_digest(const std::string& folder) {
