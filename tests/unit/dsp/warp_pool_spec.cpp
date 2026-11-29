@@ -133,6 +133,11 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.worst).to_be_less_than(kBound);
 	});
+	it("orders its measured bank costs as lanes should", _ {
+		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);
+		expect(kWarpVoiceCosts.poly2).to_be_less_than(kWarpVoiceCosts.poly4);
+		expect(kWarpVoiceCosts.poly4).to_be_less_than(4.f * kWarpVoiceCosts.mono);
+	});
 });
 // clang-format on
 DELUGE_SPEC(warp_pool_spec, warp_pool_spec_body)

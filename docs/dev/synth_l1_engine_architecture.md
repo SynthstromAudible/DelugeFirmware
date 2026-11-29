@@ -190,6 +190,15 @@ its lanes), so a pooled part stays within 2^-18 of its solo render (`voice_pool_
 is exact in any packing. Its bank costs on the A9 are `kBlepVoiceCosts`; the figures are in
 `docs/dev/a9_dsp_performance.md` ("Float voice pool").
 
+**The warp voice** (`src/synth/pool/warp_voice.h`) is the warp engine's voice source as a stage before the same SVF and
+amplifier. Per chunk of 32 output samples it renders the dry oscillators the routing reads first (the other oscillator
+is always read dry, its dry phasor a hard sync's master), then the noise and each slot's ratio sine, then each
+oscillator with its slots (self is FM phase feedback), mixes them at 2× and decimates once per part; with no slot on,
+or under CPU pressure, it renders at 1× (the warps kept). Each slot's dry/wet blends in its domain: a read warp's phase
+displacement, an output warp's samples, the phasor warps against a dry phasor's read. Its scratch is one static buffer
+shared by the lane types. Without the envelope a pooled part is its solo bit for bit; its bank costs are
+`kWarpVoiceCosts` ("Float warp voice through the pool").
+
 ## Tests
 
 - **Golden masters** (`golden-synth`, `golden-synth-arm`): byte-identical on x86 and ARM. The

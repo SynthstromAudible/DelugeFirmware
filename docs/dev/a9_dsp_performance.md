@@ -1108,6 +1108,38 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
   worst 0x1.2p-21 on x86 and on the A9 under qemu. Without the envelope, and for a part alone in a Mono bank, it is
   bit for bit.
 
+## Float warp voice through the pool
+
+`float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
+FM phase from osc 2 and a fold, osc 2 a triangle, both mixed at 2× and decimated once per part; then the pool's SVF
+and envelope amplifier), every part held in sustain, the pool writing every part's block values inside the timed
+region. Cycles per voice-sample, mean ± sd over three runs, 2026-11-29.
+
+| case | n = 32 | n = 64 | n = 128 |
+|---|---|---|---|
+| fp_pool_warp_1 | 805.07 ± 0.73 | 755.14 ± 0.27 | 729.93 ± 0.27 |
+| fp_pool_warp_2 | 566.06 ± 0.26 | 517.51 ± 0.49 | 493.13 ± 0.21 |
+| fp_pool_warp_4 | 490.88 ± 0.39 | 442.02 ± 0.18 | 416.90 ± 0.15 |
+| fp_pool_warp_dire_4 (1× with the warps) | 276.92 ± 0.30 | 230.16 ± 0.18 | 206.74 ± 0.09 |
+
+- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 729.93, Poly2 2 × 493.13 = 986.26, Poly4
+  4 × 416.90 = 1,667.60 cycles per sample. A full Poly4 bank costs 2.3 Mono banks' worth for four parts.
+- **Per block and per sample** (a + b/n over the three sizes): about 3,200 cycles per part per block in every case
+  (four `osc_block`s, each with a double-precision increment, four ratio-sine increments, the SVF's tan), against
+  970 for the BLEP voice; then 392 cycles per voice-sample in Poly4 and 705 in Mono.
+- **Against the BLEP voice:** Poly4 416.90 against 49.00, 8.5×.
+- **Against W0's parts:** W0's figures for the same work sum to about 74.5 (a dry 2× oscillator) + 109.8 (phase
+  modulation at 2×) + 51.9 (the decimator) + up to 51 (the fold) + about 40 (the SVF and amplifier, from the BLEP pool)
+  ≈ 330 per voice-sample, against 392 measured. The rest (the stage's chunking at 32, its mix pass, the scratch round
+  trips) is not yet profiled: it is the first thing to look at before W2.
+- **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 206.74, 50 % less.
+- **The census workload** (as for the BLEP voice): adaptive banks 994.8 cycles per sample on average, against 1,747.6
+  for Poly4 banks only, 43 % less: with a voice this costly, a lone part in a Mono bank matters more.
+- **SRAM:** the stage's scratch is one buffer for every lane type (sized for Pack4, about 13.5 KB), and a 4-part warp
+  pool is 15.2 KB; this list is its own image because the BLEP pool beside it overflowed on-chip SRAM.
+- **Packing:** without the envelope the warp voice is its solo bit for bit in every packing (`warp_pool_spec`); with it,
+  within the pool's 2^-18.
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch
