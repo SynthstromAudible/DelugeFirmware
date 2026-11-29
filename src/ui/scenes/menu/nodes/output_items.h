@@ -82,10 +82,12 @@
 #include "ui/shell/profile.h"
 
 #include "serialization/value.h"
+#include "ui/views/oled/menu_output_source.h"
 
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace deluge::ui::scenes::menu {
@@ -159,9 +161,20 @@ private:
 	uint16_t browser_arg_;
 };
 
+/// @brief The record-source page's words (`views::oled::MenuOutputSource`): the title's fallback digits and the track's
+///        name, kept by `SpecificOutputItem::draw` for as long as the view call.
+struct OutputText {
+	deluge::ui::shell::TextScratch title{};
+	std::string name;
+};
+
 /// @brief `audio_clip::SpecificSourceOutputSelector` -- which track this audio track records from.
 class SpecificOutputItem final : public CustomItem {
 public:
+	/// @brief The page: its node's title, and the track at the cursor -- its type and its name -- when the audio track
+	///        can record from it, else "No track".
+	deluge::ui::views::oled::MenuOutputSource present(const MenuContext& ctx, const MenuState& state,
+	                                                  OutputText& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,

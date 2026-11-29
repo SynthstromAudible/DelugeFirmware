@@ -213,46 +213,20 @@ const Node* gate_selection_chain(const MenuContext& ctx, const MenuState&) {
 // 12-13. Battery and firmware (`CustomItem`s -- see `nodes/settings.h`'s note on
 // why these are not a shared `Kind`)
 
-namespace {
-/// @brief The node currently on screen, so a `CustomItem` -- which is handed no `Node` of its own,
-///        only `MenuState` -- can still draw its own title. Mirrors `PendingCustom::render`
-///        (`nodes/sound_osc.cpp`).
-const Node* focused_of(const MenuState& state) {
-	return state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
+deluge::ui::views::oled::MenuReadout FirmwareVersionItem::present(const MenuContext& ctx, const MenuState& state,
+                                                                  ReadoutText& text) const {
+	// `firmware::Version::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/firmware/version.h`): the build's
+	// own version string, a build-time constant with nothing to format. A context with no UI facts has no version to
+	// show: the readout is empty.
+	return {.title = node_title(state, text.title),
+	        .text = ctx.ports.ui != nullptr ? ctx.ports.ui->firmware_version() : std::string_view{}};
 }
-
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
-}
-
-/// @brief Draw @p text centred at the shared battery/firmware baseline (`kReadoutValueY`), in the
-///        huge font -- `firmware::Version`/`battery::Level::drawPixelsForOled`'s shared
-///        `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)` (`ui/widgets/core/metrics.h`'s
-///        `kReadoutValueY` doc comment has the full derivation).
-void draw_readout(deluge::ui::widgets::oled::OledFrame& f, std::string_view text) {
-	const deluge::ui::gfx::oled::Rect band{f.bounds().x, f.bounds().y + deluge::ui::widgets::core::kReadoutValueY,
-	                                       f.bounds().w, deluge::ui::widgets::oled::text_height_for(f.style.big_font)};
-	deluge::ui::widgets::oled::text(
-	    f, band, text, {.font = f.style.big_font, .align = deluge::ui::widgets::oled::Align::Centre, .shrink = true});
-}
-} // namespace
 
 deluge::ui::widgets::core::Response FirmwareVersionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                               const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-	// `firmware::Version::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/firmware/version.h`): the build's
-	// own version string, a build-time constant with nothing to format.
-	// A context with no UI facts has no version to show: the readout is empty.
-	draw_readout(f, ctx.ports.ui != nullptr ? ctx.ports.ui->firmware_version() : std::string_view{});
-	// The select press leaves the item, same as every other leaf's arm (`menu_scene.cpp`'s
-	// `views::oled::menu_sync_level`, for one) -- `Kind::Custom`'s own dispatch draws nothing else, so
-	// this item claims it itself.
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true;
-	}
+	// The select press leaves the item, same as every other leaf's arm; `menu_readout` reports it.
+	ReadoutText text;
+	state.tick.render_resp = deluge::ui::views::oled::menu_readout(f, present(ctx, state, text));
 	return state.tick.render_resp;
 }
 
@@ -262,10 +236,50 @@ deluge::ui::shell::Result FirmwareVersionItem::handle(const deluge::ui::shell::U
 	return {}; // `firmware::Version` has no `buttonAction` override; nothing to consume here either
 }
 
+deluge::ui::views::oled::MenuReadout BatteryLevelItem::present(const MenuContext& ctx, const MenuState& state,
+                                                               ReadoutText& text) const {
+	const int32_t battery_mv = ctx.ports.ui != nullptr ? ctx.ports.ui->battery_millivolts() : 0;
+
+	// `battery::Level::getBatteryString` (`origin/main:src/deluge/gui/menu_item/battery/level.h`). 2600 mV / 4200 mV
+	// are its own empty/full endpoints.
+	constexpr int32_t kMinMv = 2600;
+	constexpr int32_t kMaxMv = 4200;
+	int32_t percentage = 0;
+	if (battery_mv > kMinMv) {
+		percentage = (battery_mv - kMinMv) * 100 / (kMaxMv - kMinMv);
+		percentage = std::clamp(percentage, 0, 100);
+	}
+
+	char* const buf = text.text.data();
+	char* out = buf;
+	char* const end = buf + text.text.size();
+	const auto append = [&](std::string_view s) {
+		const size_t n = std::min(s.size(), static_cast<size_t>(end - out));
+		std::copy_n(s.data(), n, out);
+		out += n;
+	};
+	const auto append_int = [&](int32_t v) {
+		const std::to_chars_result r = std::to_chars(out, end, v);
+		out = r.ptr;
+	};
+
+	append_int(percentage);
+	append("% (");
+	append_int(battery_mv);
+	append("mV)");
+	// `Level::getBatteryString` (`origin/main:src/deluge/gui/menu_item/battery/level.h`): FULL takes precedence over
+	// CHG -- a battery reading 99%+ is reported full even if the charging heuristic above still thinks it is rising.
+	if (percentage >= 99) {
+		append(" FULL");
+	}
+	else if (charging_) {
+		append(" CHG");
+	}
+	return {.title = node_title(state, text.title), .text = std::string_view{buf, static_cast<size_t>(out - buf)}};
+}
+
 deluge::ui::widgets::core::Response BatteryLevelItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                            const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
 	// A context with no UI facts has no reading: 0 mV, which draws as an empty battery.
 	const int32_t battery_mv = ctx.ports.ui != nullptr ? ctx.ports.ui->battery_millivolts() : 0;
 
@@ -289,43 +303,8 @@ deluge::ui::widgets::core::Response BatteryLevelItem::draw(deluge::ui::widgets::
 		last_check_ms_ = now;
 	}
 
-	// `battery::Level::getBatteryString` (`origin/main:src/deluge/gui/menu_item/battery/level.h`). 2600 mV / 4200 mV
-	// are its own empty/full endpoints.
-	constexpr int32_t kMinMv = 2600;
-	constexpr int32_t kMaxMv = 4200;
-	int32_t percentage = 0;
-	if (battery_mv > kMinMv) {
-		percentage = (battery_mv - kMinMv) * 100 / (kMaxMv - kMinMv);
-		percentage = std::clamp(percentage, 0, 100);
-	}
-
-	char buf[48];
-	char* out = buf;
-	char* const end = buf + sizeof(buf);
-	const auto append = [&](std::string_view s) {
-		const size_t n = std::min(s.size(), static_cast<size_t>(end - out));
-		std::copy_n(s.data(), n, out);
-		out += n;
-	};
-	const auto append_int = [&](int32_t v) {
-		const std::to_chars_result r = std::to_chars(out, end, v);
-		out = r.ptr;
-	};
-
-	append_int(percentage);
-	append("% (");
-	append_int(battery_mv);
-	append("mV)");
-	// `Level::getBatteryString` (`origin/main:src/deluge/gui/menu_item/battery/level.h`): FULL takes precedence over
-	// CHG -- a battery reading 99%+ is reported full even if the charging heuristic above still thinks it is rising.
-	if (percentage >= 99) {
-		append(" FULL");
-	}
-	else if (charging_) {
-		append(" CHG");
-	}
-
-	draw_readout(f, std::string_view{buf, static_cast<size_t>(out - buf)});
+	ReadoutText text;
+	state.tick.render_resp = deluge::ui::views::oled::menu_readout(f, present(ctx, state, text));
 
 	// `battery::Level::beginSession`/`timerCallback` re-render every 500 ms for as long as the item is on screen
 	// (`origin/main:src/deluge/gui/menu_item/battery/level.h`); this port's equivalent asks the frame's own repaint
@@ -333,9 +312,6 @@ deluge::ui::widgets::core::Response BatteryLevelItem::draw(deluge::ui::widgets::
 	// (`menu_scene.cpp`'s `render_grid`, on the shortcut blink).
 	f.gate().request_repaint_after(500, now);
 
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true;
-	}
 	return state.tick.render_resp;
 }
 

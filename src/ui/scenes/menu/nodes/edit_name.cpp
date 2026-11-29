@@ -19,6 +19,7 @@
 /// @brief `EditNameItem`'s three members. See `nodes/edit_name.h`.
 
 #include "ui/scenes/menu/nodes/edit_name.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/profile.h"
@@ -41,10 +42,8 @@ deluge::ui::widgets::core::Response EditNameItem::draw(deluge::ui::widgets::oled
 	// it, so what matters is only that it is never a blank frame: the item's own title, exactly what
 	// `PendingCustom::render` draws. (Legacy never draws this item at all -- `beginSession` opens
 	// the rename UI before `SoundEditor` gets to render anything.)
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;
 }
 

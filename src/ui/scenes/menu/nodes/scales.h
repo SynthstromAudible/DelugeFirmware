@@ -57,7 +57,13 @@
 /// three patch-cable pages use, and the one place in the scene where a write is allowed.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 
+#include "music/preset_scales.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/oled/list.h"
+
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -76,11 +82,21 @@ enum class ScaleSet : uint8_t {
 	Default,
 };
 
+/// @brief The scale list's page (`views::oled::MenuList`): the title's fallback digits and one row per preset scale,
+///        kept by `ActiveScalesItem::draw` for as long as the view call.
+struct ScaleRows {
+	deluge::ui::shell::TextScratch title{};
+	std::array<deluge::ui::widgets::oled::ListRow, deluge::music::NUM_PRESET_SCALES> rows{};
+};
+
 /// @brief One preset-scale checklist.
 class ActiveScalesItem final : public CustomItem {
 public:
 	explicit ActiveScalesItem(ScaleSet set) : set_{set} {}
 
+	/// @brief The page: its node's title and one row per preset scale, its box checked unless the scale is disabled
+	///        (`ActiveScaleMenu::drawPixelsForOled`), the cursor moving five a click under SHIFT.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, ScaleRows& rows) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,

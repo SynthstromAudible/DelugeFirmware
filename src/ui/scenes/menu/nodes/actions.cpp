@@ -19,6 +19,7 @@
 /// @brief The five action items. See `actions.h` and `ui/scenes/menu/action.h`.
 
 #include "ui/scenes/menu/nodes/actions.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -54,15 +55,6 @@ int16_t view_mode_cursor(const MenuContext& ctx) {
 	return static_cast<int16_t>(mode);
 }
 
-/// @brief The node on screen, so an item -- which is handed no `Node` of its own -- can draw its own
-///        title. The same helper `dynamic.cpp` and `nodes/settings.cpp` keep.
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
-}
-
 } // namespace
 
 // ---------------------------------------------------------------------------------------------
@@ -74,13 +66,14 @@ deluge::ui::widgets::core::Response ActionItem::draw(deluge::ui::widgets::oled::
 	// `enter_child` -> `enter_leaf` -> `on_focus` and then the action drain's `ascend()` within the *same* call, so the
 	// item is focused for zero renders -- which is exactly legacy, where `shouldEnterSubmenu() == false` means
 	// `SoundEditor` calls `selectButtonPress()` and never navigates in at all (`SoundEditor::buttonAction` in
-	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`). (`ContextMenuItem::render` in `nodes/context_menu_items.cpp`)
+	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`). (`ContextMenuItem::draw` in `nodes/context_menu_items.cpp`)
 	// *is* drawn for one tick, because its request is a scene push the router applies a tick later.)
 	//
 	// It still has to draw something: a caller that opens this node *as a root* -- `open()` directly,
 	// or a `SceneId::arg` deep link -- lands on it at depth 0, where `ascend()` is a no-op, and then
-	// this is the whole screen. The item's own title, exactly what `PendingCustom::render` draws.
-	draw_title_for(f, state);
+	// this is the whole screen. The item's own title, exactly what `PendingCustom::draw` draws.
+	deluge::ui::shell::TextScratch scratch;
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;
 }
 
@@ -125,15 +118,24 @@ std::array<std::string_view, 3> PerformEditorItem::option_names() {
 	};
 }
 
+deluge::ui::views::oled::MenuEnum PerformEditorItem::present(const MenuState& state, OptionWords& words) const {
+	const std::array<std::string_view, 3> names = option_names();
+	std::copy(names.begin(), names.end(), words.names.begin());
+	return {.title = node_title(state, words.title),
+	        .index = state.list[depth_of(state)].cursor,
+	        .names = std::span<const std::string_view>{words.names.data(), names.size()}};
+}
+
 deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                             const MenuContext& /*ctx*/, MenuState& state) const {
-	draw_title_for(f, state);
-
-	const std::array<std::string_view, 3> names = option_names();
-
 	const size_t d = depth_of(state);
 	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
+	const bool changed = step_option(f, index, 3);
+	state.list[d].cursor = static_cast<int16_t>(index);
+	OptionWords words;
+	state.tick.render_resp =
+	    deluge::ui::views::oled::menu_enum(f, present(state, words), state.list[d], state.scroll[d]);
+	state.tick.render_resp.changed = changed;
 
 	if (!state.tick.render_resp.entered) {
 		return state.tick.render_resp;
@@ -167,7 +169,7 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 deluge::ui::shell::Result PerformEditorItem::handle(const deluge::ui::shell::UiEvent& /*event*/,
                                                     const deluge::ui::shell::UiContext& /*ui_ctx*/,
                                                     const MenuContext& /*ctx*/, MenuState& /*state*/) const {
-	// `option_list` claims the turn and `show_enum` the select during the draw, as every other list page here
+	// `step_option` claims the turn and `menu_enum` the select during the draw, as every other list page here
 	// does. Nothing left to consume.
 	return {};
 }

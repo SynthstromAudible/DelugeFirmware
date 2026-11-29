@@ -19,6 +19,7 @@
 /// @brief `ActiveScalesItem`'s members. See `scales.h`.
 
 #include "ui/scenes/menu/nodes/scales.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -128,46 +129,36 @@ void ActiveScalesItem::set_disabled(const MenuContext& ctx, size_t index, bool v
 	}
 }
 
+deluge::ui::views::oled::MenuList ActiveScalesItem::present(const MenuContext& ctx, const MenuState& state,
+                                                            ScaleRows& rows) const {
+	// `ActiveScaleMenu::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`): each scale's
+	// name with a checked box unless it is disabled.
+	for (size_t i = 0; i < kScaleRows; i++) {
+		rows.rows[i] = {};
+		rows.rows[i].label = std::string_view{deluge::music::scalelikeNames[i]};
+		rows.rows[i].icon = is_disabled(ctx, i) ? &deluge::ui::gfx::oled::icons::uncheckedBox
+		                                        : &deluge::ui::gfx::oled::icons::checkedBox;
+		rows.rows[i].selectable = true;
+	}
+	return {.title = node_title(state, rows.title),
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{rows.rows.data(), kScaleRows},
+	        .accelerate = true};
+}
+
 deluge::ui::widgets::core::Response ActiveScalesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                            const MenuContext& ctx, MenuState& state) const {
-	// `MenuItem::renderOLED` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`) draws the screen title and then
-	// calls `drawPixelsForOled`; `ActiveScaleMenu` overrides only the second, so the title is legacy's too.
-	// (`drawName()` is overridden to nothing, `origin/main:src/deluge/gui/menu_item/active_scales.cpp`, which is the
-	// 7SEG path.)
-	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
-
-	// `drawSubmenuItemsForOled` (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`): one row per scale, the name
-	// clipped short of the box, and a checked or unchecked box at the right. `list` owns the window, the highlight and
-	// the focused row's side scroller -- see `scales.h` for why that is the same renderer and not merely a similar one.
-	deluge::ui::widgets::oled::ListRow rows[kScaleRows];
-	for (size_t i = 0; i < kScaleRows; i++) {
-		// `scalelikeNames` holds `char const*` with static storage (`music/preset_scales.h`),
-		// so the view outlives this frame.
-		rows[i].label = std::string_view{deluge::music::scalelikeNames[i]};
-		rows[i].icon = is_disabled(ctx, i) ? &deluge::ui::gfx::oled::icons::uncheckedBox
-		                                   : &deluge::ui::gfx::oled::icons::checkedBox;
-		rows[i].selectable = true;
-	}
-
+	ScaleRows rows;
 	const size_t d = depth_of(state);
-	state.tick.render_resp = deluge::ui::widgets::oled::list(
-	    f, deluge::ui::widgets::oled::menu_rect(f), state.list[d],
-	    std::span<const deluge::ui::widgets::oled::ListRow>{rows, kScaleRows}, state.scroll[d],
-	    /*allow_motion=*/true, /*accelerate=*/true);
+	state.tick.render_resp =
+	    deluge::ui::views::oled::menu_list(f, present(ctx, state, rows), state.list[d], state.scroll[d]);
 
+	// A press toggles the scale under the cursor: `ActiveScaleMenu::selectButtonPress` flips the flag, which
+	// `commit` writes (`value_changed`), and the item stays open.
 	if (!state.tick.render_resp.entered) {
 		return state.tick.render_resp;
 	}
-
-	// `selectButtonPress` (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`): flip the bit and return
-	// `NO_NAVIGATION`. The flip itself is `commit()`'s -- a render may not write the model -- and clearing `entered` is
-	// how this item says it consumed the press, so `after_render`'s leaf arm does not ascend out of a page legacy stays
-	// on. Same two moves as `PerformEditorItem` (`nodes/actions.cpp`).
 	state.tick.value_changed = true;
-	state.tick.value_node = node;
+	state.tick.value_node = focused_of(state);
 	state.tick.render_resp.entered = false;
 	return state.tick.render_resp;
 }
