@@ -1289,6 +1289,18 @@ void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, Cl
 	view.setActiveModControllableTimelineCounter(clip);
 }
 
+void ArrangerView::clipInstanceInsertedElsewhere(Output* output, int32_t index) {
+	if (output == pressedClipInstanceOutput && pressedClipInstanceIndex >= index) {
+		pressedClipInstanceIndex++;
+	}
+	if (lastInteractedClipInstance != nullptr && output == currentSong->getOutputFromIndex(lastInteractedOutputIndex)) {
+		ClipInstance* clipInstance =
+		    output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos));
+		lastInteractedClipInstance =
+		    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
+	}
+}
+
 void ArrangerView::rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance) {
 	lastInteractedOutputIndex = yDisplay + currentSong->persistentView.arrangementYScroll;
 	lastInteractedPos = clipInstance->pos;

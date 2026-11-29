@@ -40,6 +40,12 @@ struct AcquireResult;
 class ArrangerView final : public TimelineView {
 public:
 	ArrangerView();
+	/// @brief A ClipInstance was inserted at @p index into @p output's clipInstances by something other than the
+	///        arranger itself (arrangement recording beginning).
+	///
+	/// A held pad keeps its ClipInstance by index and by pointer into that array, and the insert shifts the ones
+	/// after it and may move the array: the index is moved along and the pointer found again by its position.
+	void clipInstanceInsertedElsewhere(Output* output, int32_t index);
 	bool opened() override;
 	void focusRegained() override;
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
