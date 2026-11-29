@@ -172,8 +172,8 @@ describe float_oscillators_spec_body("float oscillators", ${
 		});
 		it("holds each band's first sample again as its last", _ {
 			for (std::size_t b = 0; b < fp::kSawBands; ++b) {
-				const f32* band = fp::saw_bands() + (b * (fp::kSawBandSize + 1));
-				expect(std::bit_cast<uint32_t>(band[fp::kSawBandSize])).to_equal(std::bit_cast<uint32_t>(band[0]));
+				const f32* band = fp::saw_bands() + fp::band_offset(b);
+				expect(std::bit_cast<uint32_t>(band[fp::band_size(b)])).to_equal(std::bit_cast<uint32_t>(band[0]));
 			}
 		});
 		it("stays within the linear-interpolation bound of the analytic band-limited saw", _ {
@@ -181,10 +181,10 @@ describe float_oscillators_spec_body("float oscillators", ${
 			const std::size_t band = fp::saw_band_for(kFrequency);
 			const std::size_t top = std::size_t{1} << (fp::kSawBands - 1 - band);
 			// f(x) = -(2/pi) sum sin(2 pi h x)/h has |f''| <= 8 pi sum(h); linear interpolation over a step of
-			// 1/kSawBandSize errs by at most |f''|max / 8 of that step squared.
+			// 1/band_size errs by at most |f''|max / 8 of that step squared.
 			const double sum_h = static_cast<double>(top) * static_cast<double>(top + 1) / 2.0;
-			const double bound = 8.0 * std::numbers::pi * sum_h
-			                     / (8.0 * static_cast<double>(fp::kSawBandSize) * static_cast<double>(fp::kSawBandSize));
+			const auto size = static_cast<double>(fp::band_size(band));
+			const double bound = 8.0 * std::numbers::pi * sum_h / (8.0 * size * size);
 			Mono<fp::TableOscillator> osc;
 			osc.configure({.frequency = kFrequency});
 			std::vector<f32> out(2000);
@@ -231,15 +231,17 @@ describe float_oscillators_spec_body("float oscillators", ${
 		it("holds each band's samples at the independently summed harmonics", _ {
 			for (std::size_t b = 0; b < fp::kSawBands; ++b) {
 				const std::size_t top = std::size_t{1} << (fp::kSawBands - 1 - b);
-				for (const std::size_t i : {1uz, 300uz, 777uz, 1500uz, 2047uz}) {
+				const std::size_t size = fp::band_size(b);
+				for (const std::size_t at : {1uz, 300uz, 777uz, 1500uz, 2047uz}) {
+					const std::size_t i = at * size / fp::kSawBandSize; // the same places in a smaller band
 					double sum = 0.0;
 					for (std::size_t h = 1; h <= top; ++h) {
-						sum += std::sin(2.0 * std::numbers::pi * static_cast<double>((h * i) % fp::kSawBandSize)
-						                / static_cast<double>(fp::kSawBandSize))
+						sum += std::sin(2.0 * std::numbers::pi * static_cast<double>((h * i) % size)
+						                / static_cast<double>(size))
 						       / static_cast<double>(h);
 					}
 					const double want = -2.0 / std::numbers::pi * sum;
-					expect(static_cast<double>(fp::saw_bands()[(b * (fp::kSawBandSize + 1)) + i]))
+					expect(static_cast<double>(fp::saw_bands()[fp::band_offset(b) + i]))
 					    .to_be_within(std::nextafter(1e-6, 0.0))
 					    .of(want);
 				}

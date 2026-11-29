@@ -33,9 +33,9 @@ inline constexpr std::size_t kTriBands = kSawBands;
 namespace detail {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers): written once,
 // by build_tri_bands().
-/// The set's storage: @ref kTriBands bands of `kSawBandSize + 1` samples, in SDRAM on the device (all-zero until
+/// The set's storage: @ref kTriBands bands of `band_size(b) + 1` samples, in SDRAM on the device (all-zero until
 /// build_tri_bands() writes it).
-extern std::array<f32, kTriBands*(kSawBandSize + 1)> tri_band_storage;
+extern std::array<f32, kBandSetSize> tri_band_storage;
 /// Whether build_tri_bands() has filled the storage.
 extern bool tri_bands_built;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables,bugprone-dynamic-static-initializers)
@@ -43,12 +43,12 @@ extern bool tri_bands_built;
 
 /// @brief Fills the triangle bands, as build_saw_bands() fills the saws: once, off the audio tier, with about 4 KB of
 /// stack to spare for the sine table; a second call does nothing.
-/// @details Band b's sample i is `(8/π²) Σ (−1)^((h−1)/2) sin(2π h i / kSawBandSize) / h²` over odd h ≤ 2^(10 − b):
+/// @details Band b's sample i is `(8/π²) Σ (−1)^((h−1)/2) sin(2π h i / band_size(b)) / h²` over odd h ≤ 2^(10 − b):
 /// 0 at i = 0, +1 at a quarter cycle. Each sample is summed in double from the sparsest band to the richest, each band
 /// adding its new harmonics to the band before, then stored as f32; its last sample repeats its first.
 void build_tri_bands();
 
-/// @brief The triangle bands: @ref kTriBands bands of `kSawBandSize + 1` samples, one after another.
+/// @brief The triangle bands: @ref kTriBands bands of `band_size(b) + 1` samples, one after another (band_offset).
 /// @pre build_tri_bands() has run.
 [[nodiscard]] [[gnu::always_inline]] inline const f32* tri_bands() {
 	assert(detail::tri_bands_built);

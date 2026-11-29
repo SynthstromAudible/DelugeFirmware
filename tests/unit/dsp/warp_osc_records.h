@@ -17,8 +17,8 @@
 
 #pragma once
 
-// warp_osc_spec's pinned digests: W0's fp::warp::Osc outputs, recorded 2026-11-29 before its coefficients and state
-// split into OscBlockT / OscStateT. A change here is a change in what the oscillator renders.
+// warp_osc_spec's pinned digests: fp::warp::Osc's outputs, recorded 2026-11-29 with the mipmapped band sizes (2048
+// >> floor(b/2), at least 512). A change here is a change in what the oscillator renders.
 
 #include <array>
 #include <cstdint>
@@ -31,22 +31,22 @@ struct Record {
 };
 
 inline constexpr std::array kOscDigests{
-    Record{"mode1_x1", 0xc3e8f20bU},        Record{"mode1_x2", 0xb4c60986U},
-    Record{"mode2_x1", 0xcb868055U},        Record{"mode2_x2", 0xe89ef597U},
-    Record{"mode3_x1", 0x45486071U},        Record{"mode3_x2", 0xf31103c7U},
-    Record{"mode4_x1", 0x74480b08U},        Record{"mode4_x2", 0xf30ef6f6U},
-    Record{"mode5_x1", 0x5a0286e6U},        Record{"mode5_x2", 0xe1e2c0cbU},
-    Record{"mode6_x1", 0x630845b1U},        Record{"mode6_x2", 0x77329593U},
-    Record{"mode7_x1", 0xf8887c36U},        Record{"mode7_x2", 0xb793f3ceU},
-    Record{"mode8_x1", 0x3017c417U},        Record{"mode8_x2", 0xd6181f97U},
-    Record{"mode9_x1", 0xda9f383cU},        Record{"mode9_x2", 0xbfed077bU},
-    Record{"mode10_x1", 0x1249fdc5U},       Record{"mode10_x2", 0xb8af37c5U},
-    Record{"mode11_x1", 0x44dd567eU},       Record{"mode11_x2", 0x6afd6cacU},
-    Record{"pm_then_squeeze", 0x9e5e9ef7U}, Record{"squeeze_then_pm", 0xd9f8fc53U},
-    Record{"fold_then_drive", 0x975d226aU}, Record{"feedback", 0x68e7abc1U},
-    Record{"shape0", 0xefef4d83U},          Record{"shape1", 0xc90709dfU},
-    Record{"shape2", 0x34d3caa6U},          Record{"shape3", 0xe8bf2252U},
-    Record{"decimated", 0x3e15c5d7U},
+    Record{"mode1_x1", 0x339b9216U},        Record{"mode1_x2", 0x5ea85abaU},
+    Record{"mode2_x1", 0x4b6268f7U},        Record{"mode2_x2", 0x8030f356U},
+    Record{"mode3_x1", 0x7079ed37U},        Record{"mode3_x2", 0x8551ec25U},
+    Record{"mode4_x1", 0xfd9304c9U},        Record{"mode4_x2", 0x9807ee87U},
+    Record{"mode5_x1", 0xbe600124U},        Record{"mode5_x2", 0x3fd1fd16U},
+    Record{"mode6_x1", 0xfdd2f61aU},        Record{"mode6_x2", 0x48c2a378U},
+    Record{"mode7_x1", 0x7d770c23U},        Record{"mode7_x2", 0xb62fb581U},
+    Record{"mode8_x1", 0x7a1ca8dcU},        Record{"mode8_x2", 0xe508c444U},
+    Record{"mode9_x1", 0x3860dee6U},        Record{"mode9_x2", 0x69be285bU},
+    Record{"mode10_x1", 0x770c31c5U},       Record{"mode10_x2", 0x93a8b1c5U},
+    Record{"mode11_x1", 0xf5a31f1cU},       Record{"mode11_x2", 0x183becf0U},
+    Record{"pm_then_squeeze", 0x9614cdd3U}, Record{"squeeze_then_pm", 0x2470d11eU},
+    Record{"fold_then_drive", 0x66a3e6a4U}, Record{"feedback", 0x98153c5bU},
+    Record{"shape0", 0x0763a64fU},          Record{"shape1", 0xf608caa9U},
+    Record{"shape2", 0xad7b72b4U},          Record{"shape3", 0x780a97beU},
+    Record{"decimated", 0xe3561ffdU},
 };
 
 } // namespace warp_records

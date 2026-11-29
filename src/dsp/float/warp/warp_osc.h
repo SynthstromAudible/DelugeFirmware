@@ -223,10 +223,11 @@ struct OscBlockT {
 	U32Of<V> inc{uint32_t{0}};           ///< At the render rate.
 	U32Of<V> pulse_width{uint32_t{0}};   ///< PULSE: the second read's offset.
 	U32Of<V> band{uint32_t{0}};          ///< The table band's offset.
+	U32Of<V> band_bits{uint32_t{11}};    ///< log2 of the band's size.
 	std::array<SlotBlockT<V>, 2> slot{}; ///< Each slot's values.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields =
-	    std::tuple{&OscBlockT::inc, &OscBlockT::pulse_width, &OscBlockT::band, &OscBlockT::slot};
+	    std::tuple{&OscBlockT::inc, &OscBlockT::pulse_width, &OscBlockT::band, &OscBlockT::band_bits, &OscBlockT::slot};
 };
 
 /// @brief An oscillator's carried state over V. OscStateT{} is at rest.
@@ -269,7 +270,8 @@ struct OscStateT {
 	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
 	const f32 limit = modes.rate == Rate::X2 ? 2.f * effective : effective;
 	const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
-	b.band = static_cast<uint32_t>(band * (kSawBandSize + 1));
+	b.band = static_cast<uint32_t>(band_offset(band));
+	b.band_bits = band_bits(band);
 	return b;
 }
 
@@ -368,17 +370,18 @@ struct OscRender {
 	[[nodiscard]] static V read_shape(const C& c, P p) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		if constexpr (Sh == Shape::SAW) {
-			return read_band<V>(saw_bands(), c.band, p);
+			return read_band<V>(saw_bands(), c.band, c.band_bits, p);
 		}
 		else if constexpr (Sh == Shape::TRIANGLE) {
-			return read_band<V>(tri_bands(), c.band, p);
+			return read_band<V>(tri_bands(), c.band, c.band_bits, p);
 		}
 		else if constexpr (Sh == Shape::SINE) {
 			// The saw set's last band is −(2/π)·sin.
-			return read_band<V>(saw_bands(), c.band, p) * V{-std::numbers::pi_v<f32> / 2.f};
+			return read_band<V>(saw_bands(), c.band, c.band_bits, p) * V{-std::numbers::pi_v<f32> / 2.f};
 		}
 		else {
-			return read_band<V>(saw_bands(), c.band, p) - read_band<V>(saw_bands(), c.band, p + c.pulse_width);
+			return read_band<V>(saw_bands(), c.band, c.band_bits, p)
+			       - read_band<V>(saw_bands(), c.band, c.band_bits, p + c.pulse_width);
 		}
 	}
 

@@ -78,6 +78,14 @@ struct U32Pack {
 		return U32Pack{a.v >> shift};
 	}
 	/// @brief Each lane's unsigned @p a < @p b, as a Mask that Pack<f32, N>'s select also reads.
+	/// @brief Each lane of @p a shifted right by the same lane of @p counts (each below 32).
+	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator>>(U32Pack a, U32Pack counts) {
+		return U32Pack{a.v >> counts.v};
+	}
+	/// @brief Each lane of @p a shifted left by the same lane of @p counts (each below 32).
+	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator<<(U32Pack a, U32Pack counts) {
+		return U32Pack{a.v << counts.v};
+	}
 	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<(U32Pack a, U32Pack b) {
 		return {std::bit_cast<Bits>(a.v < b.v)};
 	}
