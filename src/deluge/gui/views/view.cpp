@@ -25,7 +25,7 @@
 #include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/song_browsers.h"
@@ -1870,8 +1870,8 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	    .clip = clip,
 	};
 	// A dropped gesture leaves the clip on the preset it already had; nothing to undo, and the next
-	// encoder tick dispatches again. See dispatchPresetAcquisition()'s doc.
-	(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	// encoder tick dispatches again. See PresetAcquirer::dispatch()'s doc.
+	(void)deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed, with `acquired` set;
@@ -2248,7 +2248,7 @@ bool View::changeOutputType(OutputType newOutputType, ModelStackWithTimelineCoun
 	};
 	// The acquisition may still fail once it runs; the gesture itself was accepted, so report
 	// success here and let the completion surface any error, exactly as goIntoFolder() does.
-	return loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+	return deluge::gui::presetAcquirer.dispatch(request);
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed; MIDI/CV inline.
@@ -2321,7 +2321,7 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
 		// Gated on the clip still being current, exactly as the KeyboardNewInstrument arm is: unlike
 		// the LED/redraw tail beside it, selectLayout() both READS and WRITES per-clip model state
 		// (keyboardState.currentLayout) through getCurrentInstrumentClip(). `clip` already survived
-		// runAcquisitionFollowUp()'s liveness guard; comparing it against what is current NOW is what
+		// PresetAcquirer's follow-up's liveness guard; comparing it against what is current NOW is what
 		// makes the write land on the clip the gesture was made on, rather than on whichever clip the
 		// user moved to while the swap was in flight.
 		if (success && getCurrentInstrumentClip() == clip) {

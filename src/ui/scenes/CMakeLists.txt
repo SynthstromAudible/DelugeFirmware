@@ -91,6 +91,7 @@ add_library(deluge_ui_scenes STATIC
     save/save_scene.cpp
     # the song browser: songs to load, with their preview pads.
     song_load/song_load_scene.cpp
+    preset_load/preset_load_scene.cpp
     # the sample marker editor.
     marker/marker_scene.cpp
     marker/present.cpp

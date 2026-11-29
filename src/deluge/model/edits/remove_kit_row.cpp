@@ -24,7 +24,7 @@ Error RemoveKitRow::apply(Context& ctx) {
 
 	// The drum may still be sounding (an audition pad held through LOAD/KIT and back), and the kit's render only
 	// ever reaches a drum in its renderingDrums: end its note and take it out of that set before removing
-	// it, as the preset-replace path (LoadInstrumentPresetUI::swapKitRow) does. Its voices are ended by the render
+	// it, as the preset-replace path (PresetLoadSession::swapKitRow) does. Its voices are ended by the render
 	// when it lets go of the retired drum, below.
 	// TODO: renderingDrums is the render's set, written here from the interaction tier (swapKitRow does
 	// the same). A cross-tier write, left for the interaction-side voice/render-set commands.

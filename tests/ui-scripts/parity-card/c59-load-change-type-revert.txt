@@ -1,0 +1,15 @@
+# Changing type and backing out: SYNTH opens the synth load browser over the empty boot clip; KIT switches the browser
+# to kits and loads the first one; a turn loads the next; the mute column leaves, putting the clip's synth back.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Synth down
+320   button Synth up
+2000  snapshot browser
+2500  button Kit down
+2520  button Kit up
+4500  snapshot kits
+5000  encoder Select +1
+6500  snapshot turned
+7000  pad 16 0 down
+7020  pad 16 0 up
+9000  snapshot reverted

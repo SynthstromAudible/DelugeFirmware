@@ -305,9 +305,19 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("covers exactly the context menus something opens, and no others", _ {
 		// The five `reset_settings::Reset` menu items (`origin/main:src/deluge/gui/ui/menus.cpp`),
 		// `audio_clip::AudioSourceSelector`, the sample browser's three, the song menus the app opens through
-		// `gui::ui::openSongMenu`, and the save browser's OVERWRITE and OPTIONS -- and nothing else. See the note on
-		// `DescriptorId`.
-		expect(static_cast<int>(DescriptorId::Count)).to_equal(16);
+		// `gui::ui::openSongMenu`, the save browser's OVERWRITE and OPTIONS, and the preset load browser's LOAD PRESET --
+		// and nothing else. See the note on `DescriptorId`.
+		expect(static_cast<int>(DescriptorId::Count)).to_equal(17);
+	});
+
+	it("gives LOAD PRESET main's heading and its one option, CLONE, as a loading menu accepted on LOAD", _ {
+		// `context_menu::LoadInstrumentPreset` (`origin/main:src/deluge/gui/context_menu/load_instrument_preset.cpp`), a `ContextMenuForLoading`.
+		const Descriptor& load = context_menu::descriptor(DescriptorId::LoadPreset);
+		expect(static_cast<int>(load.title)).to_equal(static_cast<int>(String::STRING_FOR_LOAD_PRESET));
+		expect(load.options.size()).to_equal(size_t(1));
+		expect(static_cast<int>(load.options.empty() ? String{} : load.options[0])).to_equal(static_cast<int>(String::STRING_FOR_CLONE));
+		expect(load.leds.size()).to_equal(size_t{2});
+		expect(static_cast<int>(load.accept_button)).to_equal(static_cast<int>(deluge::ui::shell::ButtonId::Load));
 	});
 
 	it("gives the delete-file menu main's heading and option, as a saving menu", _ {

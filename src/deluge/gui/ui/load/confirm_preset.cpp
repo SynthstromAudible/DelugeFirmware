@@ -19,7 +19,7 @@
 
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/confirm_step.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_folder_reader.h"
 #include "model/song/song.h"
 #include "storage/file_item.h"
 #include "util/functions.h" // getThingName, getInstrumentFolder
@@ -30,7 +30,7 @@
 
 namespace deluge::gui {
 
-void ConfirmPreset::arm(LoadInstrumentPresetUI& ui, const deluge::storage::AcquireWalkSpec& spec) {
+void ConfirmPreset::arm(PresetFolderReader& ui, const deluge::storage::AcquireWalkSpec& spec) {
 	ui_ = &ui;
 	dir_ = spec.dirPath;
 	searchName_ = spec.name; // no extension
@@ -76,9 +76,9 @@ bool ConfirmPreset::tick() {
 			return false;
 		}
 		// The extension filter is browser-wide: borrowed for the one call that reads it, and put back.
-		char const** const browserExtensions = LoadInstrumentPresetUI::allowedFileExtensions;
-		LoadInstrumentPresetUI::allowedFileExtensions = allowedFileExtensionsXML;
-		LoadInstrumentPresetUI::ListingRead read{
+		char const** const browserExtensions = PresetFolderReader::allowedFileExtensions;
+		PresetFolderReader::allowedFileExtensions = allowedFileExtensionsXML;
+		PresetFolderReader::ListingRead read{
 		    .dir = dir_,
 		    .outputType = outputType_,
 		    .filePrefix = getThingName(outputType_),
@@ -87,7 +87,7 @@ bool ConfirmPreset::tick() {
 		    .includeSongInstruments = currentSong != nullptr,
 		};
 		const Error error = ui_->readFolder(listing_, read);
-		LoadInstrumentPresetUI::allowedFileExtensions = browserExtensions;
+		PresetFolderReader::allowedFileExtensions = browserExtensions;
 		if (error == Error::LISTING_DEFERRED) {
 			return true;
 		}

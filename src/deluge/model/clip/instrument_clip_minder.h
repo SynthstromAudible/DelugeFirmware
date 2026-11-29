@@ -64,7 +64,7 @@ public:
 	/// Reads getCurrentInstrumentClip() exactly ONCE, here, at dispatch time -- the one legitimate live
 	/// read, matching InstrumentClipMinder::changeOutputType()'s identical `setupModelStackWithCurrentClip()`
 	/// call. The result is snapshotted into `request.clip`/`request.oldInstrument` so the completion
-	/// acts on THIS clip, not on whatever is current when it actually runs; `isRequestInstrumentStillLive()`
+	/// acts on THIS clip, not on whatever is current when it actually runs; `PresetAcquirer::isStillLive()`
 	/// then guards the completion the same way it does for every other clip-bearing consumer.
 	/// @param newOutputType SYNTH or KIT.
 	/// @param is_dx Whether the new Synth should be FM (DX7). Ignored for KIT.

@@ -93,6 +93,10 @@ enum class DescriptorId : uint16_t {
 	/// `context_menu::saveSongOrInstrument` (`gui/context_menu/save_song_or_instrument.cpp`), the save browser's long
 	/// press: "OPTIONS", {COLLECT MEDIA, CREATE FOLDER, DELETE}, each shown only while available.
 	SaveOptions,
+	/// `context_menu::loadInstrumentPreset` (`origin/main:src/deluge/gui/context_menu/load_instrument_preset.cpp`), the
+	/// preset load browser's long press: "LOAD PRESET", {CLONE}. CLONE loads a copy; the menu stays up until it lands,
+	/// which closes the browser with it.
+	LoadPreset,
 	Count,
 };
 

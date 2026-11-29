@@ -1,0 +1,16 @@
+# Cloning a preset: SYNTH opens the synth load browser; a long press of SELECT opens the LOAD PRESET menu; SELECT on
+# CLONE loads a copy under the next free name and closes the browser.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Synth down
+320   button Synth up
+2000  snapshot browser
+2500  encoder Select +1
+4000  snapshot turned
+4500  button SelectEnc down
+5500  snapshot long-press
+5600  button SelectEnc up
+6000  snapshot clone-menu
+6500  button SelectEnc down
+6520  button SelectEnc up
+9000  snapshot cloned

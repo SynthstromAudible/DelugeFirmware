@@ -27,9 +27,10 @@
 #include <string>
 
 class FileItem;
-class LoadInstrumentPresetUI;
 
 namespace deluge::gui {
+
+class PresetFolderReader;
 
 /// @brief The SYNTH/KIT change-type: the preset a clip last had of the new type, or the next one that may be used, or
 ///        any at all.
@@ -44,7 +45,7 @@ public:
 	/// A backstop: termination does not depend on it. Hitting it ends with an error and is counted.
 	static constexpr int32_t kMaxConfirmReads = 64;
 
-	void arm(LoadInstrumentPresetUI& ui, const deluge::storage::AcquireWalkSpec& spec);
+	void arm(PresetFolderReader& ui, const deluge::storage::AcquireWalkSpec& spec);
 	/// @return Whether it is still waiting on a folder open.
 	bool tick();
 	[[nodiscard]] std::expected<FileItem*, Error> result() const { return result_; }
@@ -62,7 +63,7 @@ private:
 	deluge::gui::browser::FileListing listing_;
 	PresetWalk walk_{};
 	bool walking_{};
-	LoadInstrumentPresetUI* ui_{};
+	PresetFolderReader* ui_{};
 	std::string dir_;
 	std::string searchName_; ///< empty once a FromStart has cleared it
 	OutputType outputType_{OutputType::SYNTH};

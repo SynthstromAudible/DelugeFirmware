@@ -26,8 +26,9 @@
 #include "gui/context_menu/context_menu.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -172,7 +173,7 @@ void SessionView::focusRegained() {
 
 	bool doingRender = (currentUIMode != UI_MODE_ANIMATION_FADE);
 	redrawClipsOnScreen(doingRender); // We want this here, not just in opened(), because after coming back from
-	                                  // loadInstrumentPresetUI, need to at least redraw, and also really need to
+	                                  // the preset load browser, need to at least redraw, and also really need to
 	                                  // re-render stuff in case note-tails-being-allowed has changed
 
 	// needs to be set before setActiveModControllableTimelineCounter so that midi follow mode can get
@@ -582,7 +583,7 @@ changeOutputType:
 						return ActionResult::DEALT_WITH;
 					}
 
-					// If load button held, go into LoadInstrumentPresetUI
+					// If load button held, open the preset load browser
 					if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
 
 						// Can't do that for MIDI or CV Clips though
@@ -595,10 +596,9 @@ changeOutputType:
 						currentUIMode = UI_MODE_NONE;
 						selectedClipYDisplay = 255;
 
-						loadInstrumentPresetUI.setupLoadInstrument(newOutputType, instrument, nullptr);
-						openUI(&loadInstrumentPresetUI);
-						// No requestRendering() here, deliberately: openUI() hands the screen to
-						// loadInstrumentPresetUI, which masks this view's rows while it's up, and
+						(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *instrument, nullptr);
+						// No requestRendering() here, deliberately: the open hands the screen to the
+						// preset load browser, which masks this view's rows while it's up, and
 						// selectedClipYDisplay was JUST set to 255 above -- the old unconditional
 						// requestRendering(this, 1 << selectedClipYDisplay, 0) after this whole if/else
 						// would have shifted by 255, undefined behaviour on a 32-bit value, so this
@@ -615,7 +615,7 @@ doActualSimpleChange:
 							ModelStackWithTimelineCounter* modelStack =
 							    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, instrumentClip);
 
-							// The redraw cannot run right here: for Synth/Kit, dispatchPresetAcquisition()
+							// The redraw cannot run right here: for Synth/Kit, PresetAcquirer::dispatch()
 							// only just enqueued the swap, so redrawing now would show the OLD instrument.
 							// completeChangeOutputTypeRows() runs it instead, once the swap (if any) has
 							// actually happened.
@@ -644,8 +644,8 @@ doActualSimpleChange:
 								};
 								// A dropped gesture leaves the clip on its existing Instrument and the row
 								// showing it; the next button press dispatches again. See
-								// dispatchPresetAcquisition()'s doc.
-								(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+								// PresetAcquirer::dispatch()'s doc.
+								(void)deluge::gui::presetAcquirer.dispatch(request);
 							}
 							break;
 						}
@@ -908,8 +908,8 @@ removePendingOverdub:
 						};
 						// A refused gesture creates nothing, which is what the pad already showed, and its press
 						// must not stand in for the one still waiting on its own completion. See
-						// dispatchPresetAcquisition()'s doc.
-						if (!loadInstrumentPresetUI.dispatchPresetAcquisition(request)) {
+						// PresetAcquirer::dispatch()'s doc.
+						if (!deluge::gui::presetAcquirer.dispatch(request)) {
 							newTrackPress_ = pressBefore;
 							newTrackPressX_ = pressXBefore;
 							newTrackPressY_ = pressYBefore;
@@ -1334,8 +1334,8 @@ void SessionView::commandChangeClipPreset(int8_t offset) {
 			    .oldInstrument = (Instrument*)oldOutput,
 			};
 			// A dropped gesture leaves the clip on the preset it already had; nothing to undo, and the
-			// next encoder tick dispatches again. See dispatchPresetAcquisition()'s doc.
-			(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+			// next encoder tick dispatches again. See PresetAcquirer::dispatch()'s doc.
+			(void)deluge::gui::presetAcquirer.dispatch(request);
 			break;
 		}
 		// explicit fallthrough cases
@@ -3887,16 +3887,16 @@ void SessionView::gridClonePad(uint32_t sourceX, uint32_t sourceY, uint32_t targ
 		    .availability = Availability::INSTRUMENT_UNUSED,
 		    .targetSection = targetSection,
 		    .dirPath = getInstrumentFolder(sourceClip->output->type),
-		    // Set purely so `sourceClip` gets a liveness re-check: runAcquisitionFollowUp() gates every
-		    // follow-up on isRequestInstrumentStillLive(oldInstrument), and without this the completion
+		    // Set purely so `sourceClip` gets a liveness re-check: PresetAcquirer's follow-up gates every
+		    // follow-up on PresetAcquirer::isStillLive(oldInstrument), and without this the completion
 		    // could dereference a source clip deleted while the acquisition was in flight. The type test
 		    // above already established this Output is a SYNTH or KIT Instrument.
 		    .oldInstrument = (Instrument*)sourceClip->output,
 		    .sourceClip = sourceClip,
 		};
 		// A dropped gesture copies nothing and shows no "COPIED" -- the target column stays empty, which
-		// is what it already showed. See dispatchPresetAcquisition()'s doc.
-		(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+		// is what it already showed. See PresetAcquirer::dispatch()'s doc.
+		(void)deluge::gui::presetAcquirer.dispatch(request);
 		return;
 	}
 
@@ -3975,8 +3975,8 @@ void SessionView::finishGridNewTrackClip() {
 		    .dirPath = getInstrumentFolder(toCreate),
 		};
 		// A dropped gesture creates nothing; the picker is already closed and the press already ended,
-		// so there is nothing left half-applied. See dispatchPresetAcquisition()'s doc.
-		(void)loadInstrumentPresetUI.dispatchPresetAcquisition(request);
+		// so there is nothing left half-applied. See PresetAcquirer::dispatch()'s doc.
+		(void)deluge::gui::presetAcquirer.dispatch(request);
 		return;
 	}
 

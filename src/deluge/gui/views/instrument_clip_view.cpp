@@ -23,7 +23,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_drum_creator.h"
@@ -985,8 +985,6 @@ ramError:
 
 	Kit* kit = getCurrentKit();
 	if (drumType == DrumType::SOUND) {
-		Browser::outputTypeToLoad = OutputType::SYNTH;
-
 		SoundDrum* drum;
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 			drum = (SoundDrum*)noteRow->drum;
@@ -995,8 +993,8 @@ ramError:
 			drum = nullptr;
 		}
 
-		loadInstrumentPresetUI.setupLoadSynthToKit(kit, getCurrentInstrumentClip(), drum, noteRow, noteRowIndex);
-		openUI(&loadInstrumentPresetUI);
+		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow,
+		                                                noteRowIndex);
 	}
 
 	else {

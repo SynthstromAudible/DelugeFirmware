@@ -33,6 +33,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .song_load = &gui::shell_host::song_load(),
 	    .song_save = &gui::shell_host::song_save(),
 	    .preset_save = &gui::shell_host::preset_save(),
+	    .preset_load = &gui::shell_host::preset_load(),
 	    .song_preview = &gui::shell_host::song_preview(),
 	    .midi_feedback = &gui::shell_host::midi_feedback(),
 	    .transport = &gui::shell_host::transport(),

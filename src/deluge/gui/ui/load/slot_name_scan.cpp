@@ -18,12 +18,12 @@
 #include "gui/ui/load/slot_name_scan.h"
 
 #include "gui/ui/browser/default_name.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
+#include "gui/ui/load/preset_folder_reader.h"
 #include "util/functions.h" // getThingName
 
 namespace deluge::gui {
 
-void SlotNameScan::arm(LoadInstrumentPresetUI& ui, std::string_view dir, OutputType outputType) {
+void SlotNameScan::arm(PresetFolderReader& ui, std::string_view dir, OutputType outputType) {
 	ui_ = &ui;
 	dir_ = dir;
 	outputType_ = outputType;
@@ -39,7 +39,7 @@ bool SlotNameScan::tick() {
 	// Search LEFT of "<thing>:": the colon sorts after every digit, so the listing keeps the numbered
 	// entries and the last of them is the highest.
 	const char* thingName = (outputType_ == OutputType::SYNTH) ? "SYNT" : "KIT";
-	LoadInstrumentPresetUI::ListingRead read{
+	PresetFolderReader::ListingRead read{
 	    .dir = dir_,
 	    .outputType = outputType_,
 	    .filePrefix = getThingName(outputType_),
@@ -49,10 +49,10 @@ bool SlotNameScan::tick() {
 	};
 	// The extension filter is browser-wide, and this scan spans ticks: borrowed for the one call that
 	// reads it and put back, so a browser opened while the scan waits keeps its own.
-	char const** const browserExtensions = LoadInstrumentPresetUI::allowedFileExtensions;
-	LoadInstrumentPresetUI::allowedFileExtensions = allowedFileExtensionsXML;
+	char const** const browserExtensions = PresetFolderReader::allowedFileExtensions;
+	PresetFolderReader::allowedFileExtensions = allowedFileExtensionsXML;
 	const Error error = ui_->readFolder(listing_, read);
-	LoadInstrumentPresetUI::allowedFileExtensions = browserExtensions;
+	PresetFolderReader::allowedFileExtensions = browserExtensions;
 	if (error == Error::LISTING_DEFERRED) {
 		return true; // not ready: this same open is asked for again next tick
 	}

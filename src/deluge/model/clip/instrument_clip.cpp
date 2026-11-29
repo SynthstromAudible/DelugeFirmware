@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/session_view.h"
@@ -36,6 +35,7 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
+#include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/note/note.h"
 #include "model/output.h"
@@ -60,6 +60,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
@@ -3518,7 +3519,7 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 						// We're about to delete this NoteRow, so there is no note to stop -- and no killAllVoices
 						// either: the render only ever reaches a drum in the kit's renderingDrums, so take
 						// it out before removing it, as InstrumentClipView::deleteDrum and
-						// LoadInstrumentPresetUI::swapKitRow do. Its voices are ended by the render when it lets go
+						// PresetLoadSession::swapKitRow do. Its voices are ended by the render when it lets go
 						// of the retired drum, below.
 						kit->renderingDrums.remove(soundDrum);
 						kit->removeDrum(soundDrum);

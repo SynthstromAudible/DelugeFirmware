@@ -94,6 +94,8 @@ public:
 		/// The prefix slot names start with (`Browser::filePrefix`, "SONG"): SHIFT on the select encoder steps whole
 		/// slots past their letter variations. Empty for a browser with no slots. Must outlive the browse.
 		std::string_view slot_prefix{};
+		/// The song's instruments listed beside the folder's files (the preset load browser's).
+		bind::SongInstruments song_instruments = bind::SongInstruments::NONE;
 	};
 
 	/// @brief The catalogue to list through. Null leaves the browser listing nothing.

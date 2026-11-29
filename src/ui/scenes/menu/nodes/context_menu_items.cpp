@@ -53,7 +53,9 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::CancelStemExport) == 10);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::DoneStemExport) == 11);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::MidiLearnMode) == 12);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::SongMacros) == 13);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 16,
+// The save browser's menus (14, 15) and the preset load browser's LOAD PRESET are opened by those browsers.
+static_assert(static_cast<uint16_t>(cm::DescriptorId::LoadPreset) == 16);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 17,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace
