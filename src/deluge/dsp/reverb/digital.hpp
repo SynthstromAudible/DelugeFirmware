@@ -40,7 +40,7 @@ class Digital : public Mutable {
 	constexpr static float kDecayMax = 0.9f;
 
 public:
-	void process(std::span<q31_t> in, std::span<StereoSample> output) override {
+	void process(std::span<q31_t> in, std::span<::StereoSample> output) override {
 		typename FxEngine::Context c;
 
 		typename FxEngine::AllPass ap1(142 * kRatio);

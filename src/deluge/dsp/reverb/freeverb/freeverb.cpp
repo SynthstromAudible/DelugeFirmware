@@ -221,7 +221,7 @@ void Freeverb::update() {
 	combs_.setDamp(damp);
 }
 
-void Freeverb::process(std::span<int32_t> input, std::span<StereoSample> output) {
+void Freeverb::process(std::span<int32_t> input, std::span<::StereoSample> output) {
 	// HPF on reverb input, cos if it has DC offset, the reverb magnifies that, and the sound farts out
 	int32_t reverb_send_post_lpf = reverb_send_post_lpf_;
 	for (int32_t& reverb_sample : input) {
