@@ -22,8 +22,9 @@ in `website/src/data/generated/menu-tree.json`.
 | `menu/` | the `Node` data model (`node.h`), `MenuContext` (`context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
 | `bind/` | `deluge_ui_scenes_bind`, its own library: what a node edits (`bind::Target`), read from the model's records and the engines' descriptors; the ports (`bind/ports/`, collected in `bind::Ports`) a scene reads and writes the host through; writes leave as requests |
 | `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each holds its present step beside it: `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp`, `recorder/present.cpp` and `context_menu/present_window.cpp` |
-| `song_load/`, `save/` | the song load and save browsers, which the views' LOAD and SAVE open over the root, and the save browser's preset rows (synth, kit, MIDI preset, kit row), which the clip view, the sound menu and the kit rows open; both browse through `browser/core/` (`FileBrowse`, and `FavouritesRow` beside the sample browser's) and hand their work to the `SongLoad`, `SongSave`, `SongPreview` and `PresetSave` ports |
+| `song_load/`, `save/` | the song load and save browsers, which the views' LOAD and SAVE open over the root, and the save browser's preset, pattern and MIDI device rows (synth, kit, MIDI preset, kit row; melodic, kit and drum pattern; MIDI device definition), which the clip view, the sound menu and the kit rows open; both browse through `browser/core/` (`FileBrowse`, and `FavouritesRow` beside the sample browser's) and hand their work to the `SongLoad`, `SongSave`, `SongPreview` and `PresetSave` ports |
 | `preset_load/` | the preset load browser (synth, kit, MIDI preset, a synth into a kit row), which the clip view's type keys, the arranger's and session's LOAD with a type, and an auditioned kit row's SYNTH open; it lists the song's instruments beside the card's files through `browser/core/`, loads each entry it lands on through the `PresetLoad` port, leaves the clip's audition column and encoder to the view beneath, and opens LOAD PRESET (CLONE) from the context menu scene |
+| `pattern_load/` | the pattern load browser (melodic, kit, drum), which the clip view's LOAD + X opens with its paste mode; it previews the pattern it opens on and the one PLAY lands on, pastes on Select, and undoes the visit on BACK in its folder or a sidebar pad, through the `PatternLoad` port |
 | `overlay/` | the param popup, the count-in digit and the screensaver drawing |
 | `slicing/`, `audio_clip/`, `timeline/` | the slicer (its present members in `slicing/present.cpp`), the audio clip view (the first root scene; its present members in `audio_clip/present.cpp`), and the scroll/zoom state clip views share |
 | `services/` | `ModKnobs`, `GlobalControls`, `MidiLearn` and what they share (knob pushes, source names, view state, the waveform read and paint, the peak retry, favourites) |
@@ -43,6 +44,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 10` | `save::SaveScene` |
 | `FirstApp + 11` | `song_load::SongLoadScene` |
 | `FirstApp + 12` | `preset_load::PresetLoadScene` |
+| `FirstApp + 13` | `pattern_load::PatternLoadScene` |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local
@@ -1007,7 +1009,6 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 | `main` | gap | what porting it takes |
 |---|---|---|
 | an item's own `MenuItem::checkPermissionToBeginSession` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) | `permission_for` is the base rule (relevance) plus the range rule; the five scene-opener items override it and skip relevance (`FileSelector` opens on any subtractive sound). `MenuScene::on_enter` asks only the range half, so nothing diverges until something asks `permission_for` about one of them | a per-item permission hook consulted ahead of `relevant` |
-| the load/save browsers | the song, preset, pattern and kit-row browsers, and `SlotBrowser`'s brand-new-name machinery; they are reached from root UIs, so the menu walk cannot exercise them | `Descriptor`s or a second scene, a `SlotBrowser` equivalent, and an oracle that is not the menu walk |
 | the catalogue claim over a browsing session | the leaf calls (`predictExtendedText`, `getUnusedSlot`, the save UIs' name search) do not claim | claim-on-open/release-on-close, with the load/save browsers |
 | the remaining root views | `SessionScene`, the instrument clip view, `ArrangerScene`, `KeyboardScene`, `PerformanceScene`, `AutomationScene` | a scene each |
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
