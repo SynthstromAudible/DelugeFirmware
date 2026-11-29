@@ -27,3 +27,4 @@ preset_load_port_spec tests/fixtures/card-preset-load.card
 preset_load_scene_spec tests/fixtures/card-preset-load.card
 pattern_browser_differential_spec tests/fixtures/card-pattern.card
 pattern_load_port_spec tests/fixtures/card-pattern.card
+pattern_load_scene_spec tests/fixtures/card-pattern.card

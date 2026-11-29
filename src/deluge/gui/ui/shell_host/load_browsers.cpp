@@ -14,7 +14,10 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
+
+#include "util/pattern_load_open.h"
 
 #include <utility>
 
@@ -69,6 +72,10 @@ bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentCl
 bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex) {
 	deluge::gui::shell_host::bind_preset_load_kit_row(&kit, &clip, drum, &row, rowIndex);
 	return open_browser();
+}
+
+bool patternLoadOpen() {
+	return deluge::ui::scenes::pattern_load::pattern_load_scene().is_open();
 }
 
 bool openMidiDeviceLoadBrowser() {

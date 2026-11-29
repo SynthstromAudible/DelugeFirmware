@@ -28,6 +28,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
@@ -387,12 +388,15 @@ bool sample_load_busy(const menu::MenuContext& ctx) {
 /// `DeleteFile::acceptCurrentOption`: the browser's file is deleted by the host, which removes it from the browser's
 /// list once the card has. The menu closes at once.
 AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
-	// The browser beneath asked: the save or song browser when one is up, the file browser otherwise.
+	// The browser beneath asked: the save, preset, pattern or song browser when one is up, the file browser otherwise.
 	if (save::save_scene().is_open()) {
 		save::save_scene().delete_selected();
 	}
 	else if (preset_load::preset_load_scene().is_open()) {
 		preset_load::preset_load_scene().delete_selected();
+	}
+	else if (pattern_load::pattern_load_scene().is_open()) {
+		pattern_load::pattern_load_scene().delete_selected();
 	}
 	else if (song_load::song_load_scene().is_open()) {
 		song_load::song_load_scene().delete_selected();

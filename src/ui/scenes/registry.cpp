@@ -20,6 +20,7 @@
 
 #include "ui/scenes/registry.h"
 
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
@@ -96,6 +97,7 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(song_load::kSongLoadSceneKind)] = &song_load::song_load_scene();
 		// `FirstApp + 12`: the preset load browser.
 		table[static_cast<size_t>(preset_load::kPresetLoadSceneKind)] = &preset_load::preset_load_scene();
+		table[static_cast<size_t>(pattern_load::kPatternLoadSceneKind)] = &pattern_load::pattern_load_scene();
 		// `SceneKind::Screensaver` -- one of the SHELL's own kinds, not `FirstApp + N`, because
 		// `shell::Screensaver` pushes it by name (`Screensaver::tick`). The shell overwrites
 		// the `Popup`/`Console`/`Working`/`Loading`/`Notification` slots with its own instances but deliberately

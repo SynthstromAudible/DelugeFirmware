@@ -21,6 +21,8 @@
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
@@ -648,6 +650,8 @@ void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome outcome) {
 		browser_scene().file_deleted(path);
 		deluge::ui::scenes::save::save_scene().file_deleted(path);
 		deluge::ui::scenes::song_load::song_load_scene().file_deleted(path);
+		deluge::ui::scenes::preset_load::preset_load_scene().file_deleted(path);
+		deluge::ui::scenes::pattern_load::pattern_load_scene().file_deleted(path);
 		break;
 	case FileDeleteOutcome::Missing:
 		// Not on the card: a sample's list entry has no instrument to drop, so nothing changes.
