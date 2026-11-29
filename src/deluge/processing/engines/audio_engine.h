@@ -44,6 +44,7 @@ class Instrument;
 class Sound;
 class ParamManagerForTimeline;
 class SampleRecorder;
+class Sample;
 struct SoundVoice;
 class VoiceSample;
 namespace deluge::synth {
@@ -365,6 +366,8 @@ extern int32_t reverbSidechainVolume;
 extern int32_t reverbSidechainShape;
 extern int32_t reverbPan;
 extern SampleRecorder* firstRecorder;
+/// Whether any SampleRecorder still refers to @p sample (it is still recording or finishing writing it).
+bool isSampleBeingRecorded(Sample const* sample);
 extern Metronome metronome;
 extern uint32_t timeLastSideChainHit;
 extern int32_t sizeLastSideChainHit;

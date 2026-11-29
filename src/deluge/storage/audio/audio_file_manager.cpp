@@ -246,18 +246,14 @@ void AudioFileManager::deleteAnyTempRecordedSamplesFromMemory() {
 		AudioFile* audioFile = audioFiles[e];
 
 		if (audioFile->type == AudioFileType::SAMPLE) {
-			// If it's a temp-recorded one
-			if (!((Sample*)audioFile)->tempFilePathForRecording.empty()) {
-
-				// if (ALPHA_OR_BETA_VERSION && audioFile->numReasons) FREEZE_WITH_ERROR("E281"); // It definitely
-				// shouldn't still have any reasons
-				//  No - it could still have a reason - the reason of its SampleRecorder. Scenario where this happened
-				//  was: recording AudioClip (instance) into Arranger when loading a new song, first causes Arranger
-				//  playback to switch to Session playback, which causes finishLinearRecording() on AudioClip, so when
-				//  song-swap does happen, the AudioClip no longer has a recorder, so the recorder doesn't clear stuff,
-				//  and it's still not quite yet finalized the file, so still holds the "reason" to the Sample.
-				//  TODO: although the Sample doesn't store a pointer to the SampleRecorder, we could easily search for
-				//  it - and delete it and its "reason"?
+			// If it's a temp-recorded one - and its SampleRecorder isn't still writing it. A recorder can outlive the
+			// AudioClip it recorded for: recording an AudioClip instance into the arranger while loading a new song
+			// switches to session playback, which finishes the clip's linear recording, so at the song swap the clip
+			// no longer has a recorder but the recorder hasn't finalised the file yet. It keeps a pointer to the
+			// Sample and a reason on it, so the Sample stays until the recorder is done; it no longer belongs to
+			// any Song, so it becomes evictable once the recorder lets go.
+			if (!((Sample*)audioFile)->tempFilePathForRecording.empty()
+			    && !AudioEngine::isSampleBeingRecorded((Sample*)audioFile)) {
 
 				// We know Sample belonged to an AudioClip originally because only those ones can be TEMP
 				highestUsedAudioRecordingNumberNeedsReChecking[util::to_underlying(AudioRecordingFolder::CLIPS)] = true;
