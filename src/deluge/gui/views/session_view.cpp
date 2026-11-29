@@ -5243,6 +5243,6 @@ void SessionView::gridPulseSelectedClip() {
 	// update grid image with new colour for the pulsed clip pad
 	PadLEDs::set(pad, gridSelectedClipRenderedColour);
 
-	// action the colour change / render the pulse on the grid
-	PadLEDs::sendOutMainPadColours();
+	// action the colour change / render the pulse on the grid. Only this pad has changed, so only send its columns
+	PadLEDs::sendOutMainPadColoursForColumn(pad.x);
 }
