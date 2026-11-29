@@ -109,6 +109,7 @@ namespace encoders = deluge::hid::encoders;
 
 Song* currentSong = nullptr;
 Song* preLoadedSong = nullptr;
+std::atomic<bool> preLoadedSongIsComplete{false};
 
 uint32_t timeNextGraphicsTick = 0;
 

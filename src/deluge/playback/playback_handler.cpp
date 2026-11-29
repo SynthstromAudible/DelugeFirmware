@@ -1584,6 +1584,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	deluge::bridge::mark_topology_dirty();
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;
+	preLoadedSongIsComplete.store(false, std::memory_order_release);
 
 	currentSong->sendAllMIDIPGMs();
 	AudioEngine::getReverbParamsFromSong(currentSong);

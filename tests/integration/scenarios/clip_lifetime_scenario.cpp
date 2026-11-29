@@ -219,6 +219,8 @@ bool g_reclaimDone = false;
 /// paths have already built the new song; Song::retiredPendingAtLastConstruction() once the leg's clear or load is
 /// over; and AudioEngine::retireViolations() at the start of the deletion.
 int32_t g_pendingAfterDelete = 0;
+/// SONGSWAP: whether the launch due mid-load has been scheduled (CL-HALFREAD).
+bool g_halfReadProbed = false;
 /// CLEARPLAYING: the temp-recorded Sample its audio clip holds. Compared by value only once the clear has run.
 Sample* g_tempSample = nullptr;
 /// BURSTSONG: AudioEngine::retireDrainMicrosMax() over the clear -- the longest block-top let-go.
@@ -1268,6 +1270,21 @@ void runTick() {
 		// The clear or load runs on its own, a tick at a time; an armed swap launches in the render, at the end of the
 		// longest clip's loop, and the song loader then destroys the old song (runFinishSegment()).
 		g_step = "await";
+		if (g_leg == Leg::SongSwap && !g_halfReadProbed && preLoadedSong != nullptr
+		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED
+		    && currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+			// The new song is published but still being read or getting its essential samples, and a clip launch
+			// the user scheduled before the load falls due now: it must launch in the current song, not swap in the
+			// half-loaded one.
+			g_halfReadProbed = true;
+			Song* const before = currentSong;
+			g_step = "halfReadLaunch";
+			session.scheduleLaunchTiming(playbackHandler.lastSwungTickActioned + 1, 1, 1);
+			renderBlocks(kSwapBlocksPerStep);
+			printf("CL-HALFREAD leg=SONGSWAP swapped=%d\n", currentSong != before ? 1 : 0);
+			fflush(stdout);
+			g_step = "await";
+		}
 		renderBlocks(isLoadLeg(g_leg) && legPlays(g_leg) ? kSwapBlocksPerStep : 1);
 		if (g_wait.poll(songLegOver()) == WaitState::Pending) {
 			break;

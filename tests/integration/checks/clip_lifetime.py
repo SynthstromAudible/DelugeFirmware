@@ -78,6 +78,9 @@ after it:
     CL-SONGSWAP     the same load with the clock running and a synth sounding: the load arms a swap
                     (Session::armForSongSwap()), the render launches it (doSongSwap()), and
                     SongLoader::runFinishSegment() hands the old song to the render.
+    CL-HALFREAD     SONGSWAP, while the new song is published but not yet complete (before the arm): a clip launch
+                    scheduled for the next tick falls due. Required swapped=0: the launch must not swap in the
+                    half-loaded song.
     CL-BURST        BURSTSONG's song before the clear: how many outputs, session clips and registered Sounds it holds.
     CL-LETGO        BURSTSONG's letGoMicros: the host wall time of the longest block-top let-go during the clear -- the
                     one that lets go of the whole song, all of it inside one render block. Reported, not required.
@@ -325,6 +328,8 @@ def _required_failures(lines: list[str]) -> str:
         line = _last_leg(lines, leg)
         if not line or "aborted=1" in line or not has_fields(line, soundsLive=0):
             failed += f"{leg} "
+    if "CL-HALFREAD leg=SONGSWAP swapped=0" not in lines:
+        failed += "SONGSWAP(halfread) "
     # The undo log held a deleted clip of the kit before the save, and the save, pruning a drum, discarded it.
     saves = starting(lines, "CL-SAVE leg=SAVEKIT ")
     before = [line for line in saves if "bytes" not in fields(line)]

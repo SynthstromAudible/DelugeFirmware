@@ -624,6 +624,8 @@ void SongLoader::tickEssential() {
 void SongLoader::runArmSegment() {
 	preLoadedSong->project.metadata.name = stagedName();
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap, armed or now, hands it to the render
+	// Read and its essential samples in: a launch event or a stop may swap it in from here on, and not before.
+	preLoadedSongIsComplete.store(true, std::memory_order_release);
 
 	loadToDelete_ = currentSong;
 
