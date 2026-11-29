@@ -81,6 +81,12 @@ void commit_instance_copies(::Song& song);
 /// @brief [render] or [interaction] The take on @p output has ended: its copy is released at the next commit.
 void end_take_instances(Output& output);
 
+/// @brief [interaction] The take is over: commits every copy, then records the take's undo in its ARRANGEMENT_RECORD
+/// step
+///        (the arrangement-only clips it made, then a removal of each instance it added, so undo and redo keep clips
+///        and instances valid both ways), and forgets the take. A linear take's own undo is in its RECORD step.
+void finish_take(::Song& song);
+
 /// @brief [interaction] The ids of the instances the take on @p output added, committed so far.
 [[nodiscard]] std::span<const project::InstanceId> take_added(const Output& output);
 /// @brief [interaction] Forgets the take on @p output's added ids (its undo recorded).

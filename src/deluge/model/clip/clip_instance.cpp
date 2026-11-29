@@ -21,7 +21,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_clip_instance_change.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/session.h"
 #include "util/functions.h"
@@ -35,25 +34,4 @@ RGB ClipInstance::getColour() {
 	}
 
 	return defaultClipSectionColours[clip->section()];
-}
-
-void ClipInstance::change(Action* action, Output* output, int32_t newPos, int32_t newLength, Clip* newClip) {
-	if (action) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipInstanceChange));
-
-		if (consMemory) {
-			ConsequenceClipInstanceChange* newConsequence =
-			    new (consMemory) ConsequenceClipInstanceChange(output, this, newPos, newLength, newClip);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	}
-
-	AudioExcludedSection section; // the render walks the arrangement's instances
-	pos = newPos;
-	length = newLength;
-	clip = newClip;
-	deluge::bridge::mark_topology_dirty();
 }

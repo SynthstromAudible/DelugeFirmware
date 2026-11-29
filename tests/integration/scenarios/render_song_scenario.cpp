@@ -726,6 +726,10 @@ struct Launch {
 };
 std::vector<Launch> g_launchAt;
 size_t g_launchesDone = 0;
+
+/// RENDER_UNDO_TAKE: `1`; unset by default. After the take, it is undone and redone, the instances and the song's
+/// lanes printed after each (RS-TAKE-UNDONE / RS-TAKE-REDONE, RS-SONGLANE-*).
+bool g_undoTake = false;
 size_t g_knobsDone = 0;
 int32_t g_knobsApplied = 0;
 
@@ -751,6 +755,8 @@ void readArrangeRecord() {
 	g_sourceEditAsked = g_sourceEditAt.has_value();
 	g_launchAt.clear();
 	g_launchesDone = 0;
+	const char* undo = std::getenv("RENDER_UNDO_TAKE");
+	g_undoTake = undo != nullptr && std::strcmp(undo, "1") == 0;
 	for (const char* at = std::getenv("RENDER_LAUNCH"); at != nullptr && *at != '\0';) {
 		const char* comma = std::strchr(at, ',');
 		const std::string item(at, comma != nullptr ? static_cast<size_t>(comma - at) : std::strlen(at));
@@ -994,9 +1000,14 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 
 /// @brief Print every output's arrangement instances from the store, in the output list's order: where each starts,
 /// how long it plays, and its clip (`s<i>` a session clip, `a<i>` an arrangement-only one, `-` none).
-void dumpTakeInstances() {
+void dumpTakeInstances(const char* tag = "RS-TAKE-INSTANCE") {
 	const auto& session_clips = currentSong->live.clips.session_clips;
 	const auto& arranged = currentSong->live.clips.arrangement_only_clips;
+	int32_t total = 0;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		total += static_cast<int32_t>(std::ssize(output->clipInstances));
+	}
+	printf("%s n=%d\n", tag, static_cast<int>(total));
 	int32_t o = 0;
 	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next, o++) {
 		for (const ClipInstance& instance : output->clipInstances) {
@@ -1008,10 +1019,31 @@ void dumpTakeInstances() {
 				       : a != arranged.end()    ? "a" + std::to_string(a - arranged.begin())
 				                                : "?";
 			}
-			printf("RS-TAKE-INSTANCE output=%d pos=%d length=%d clip=%s\n", static_cast<int>(o),
-			       static_cast<int>(instance.pos), static_cast<int>(instance.length), clip.c_str());
+			printf("%s output=%d pos=%d length=%d clip=%s\n", tag, static_cast<int>(o), static_cast<int>(instance.pos),
+			       static_cast<int>(instance.length), clip.c_str());
 		}
 	}
+}
+
+/// @brief Print the song's own lanes from the model (the master's params): each lane's base and nodes.
+void dumpSongLanes(const char* tag) {
+	ParamCollection* set = currentSong->paramManager.getUnpatchedParamSet();
+	int32_t lanes = 0;
+	if (set != nullptr) {
+		set->forEachLane([&](int32_t, const deluge::project::DocAutoParam&) { lanes++; });
+	}
+	printf("%s n=%d\n", tag, static_cast<int>(lanes));
+	if (set == nullptr) {
+		return;
+	}
+	set->forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
+		std::string text;
+		for (const deluge::project::ParamNode& node : lane.nodes) {
+			text += std::to_string(node.pos) + "," + std::to_string(node.value) + (node.interpolated ? ",i " : ",s ");
+		}
+		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index), static_cast<int>(lane.current_value),
+		       text.c_str());
+	});
 }
 
 /// @brief Print every arrangement take's lanes from the model: its length, then each lane's base and nodes (position,
@@ -1214,6 +1246,9 @@ void stepPlay() {
 	g_allocationBase = deluge::memory::audioTierAllocations();
 	deluge_host_capture_start();
 	if (g_arrangeRecord) {
+		if (g_undoTake) {
+			dumpSongLanes("RS-SONGLANE-BEFORE");
+		}
 		beginArrangementRecording();
 	}
 	else {
@@ -1444,6 +1479,17 @@ void report() {
 		}
 		dumpTakes();
 		dumpTakeInstances();
+		if (g_undoTake) {
+			dumpSongLanes("RS-SONGLANE-TAKEN");
+			const bool undone = actionLogger.revert(BEFORE, false, false);
+			printf("RS-TAKE-UNDO undone=%d\n", undone ? 1 : 0);
+			dumpTakeInstances("RS-TAKE-UNDONE");
+			dumpSongLanes("RS-SONGLANE-UNDONE");
+			const bool redone = actionLogger.revert(AFTER, false, false);
+			printf("RS-TAKE-REDO redone=%d\n", redone ? 1 : 0);
+			dumpTakeInstances("RS-TAKE-REDONE");
+			dumpSongLanes("RS-SONGLANE-REDONE");
+		}
 		printf("RS-TAKE-PLAYED checked=%d mismatched=%d\n", g_playedChecked, g_playedMismatched);
 #if ALPHA_OR_BETA_VERSION
 		uint32_t repeats = 0;

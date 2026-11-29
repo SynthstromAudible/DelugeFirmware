@@ -27,7 +27,6 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_clip_existence.h"
-#include "model/consequence/consequence_clip_instance_existence.h"
 #include "model/consequence/consequence_clip_length.h"
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_note_existence.h"
@@ -132,61 +131,21 @@ void Action::addConsequence(Consequence* consequence) {
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
 	Consequence* thisConsequence = firstConsequence;
-
-	// If we're a record-arrangement-from-session Action, there's a trick - we know that whether we're being undone or
-	// redone, this will involve clearing the arrangement to the right of a certain pos. So we'll do that, and we'll
-	// record the Consequences involved in doing so, so that this Action can then be reverted in the opposite direction
-	// next time
-	if (type == ActionType::ARRANGEMENT_RECORD) {
-		firstConsequence = nullptr;
-		currentSong->clearArrangementBeyondPos(posToClearArrangementFrom, this);
-		time = BEFORE;
-	}
-
 	Consequence* newFirstConsequence = nullptr;
-
 	Error error = Error::NONE;
 
 	while (thisConsequence) {
+		// After an error it is too late to stop: keep reversing the order, but call no more reverts
 		if (error == Error::NONE) {
-
-			// Can't quite remember why, but we don't wanna revert param changes for arrangement-record actions
-			if (type == ActionType::ARRANGEMENT_RECORD && thisConsequence->type == Consequence::PARAM_CHANGE) {}
-
-			else {
-				error = thisConsequence->revert(time, modelStack);
-				// If an error occurs, keep swapping the order cos it's too late to stop, but don't keep calling the
-				// things
-			}
+			error = thisConsequence->revert(time, modelStack);
 		}
-
 		Consequence* nextConsequence = thisConsequence->next;
-
-		// Special case for arrangement-record. See big comment above
-		if (type == ActionType::ARRANGEMENT_RECORD) {
-			// Delete the old one
-			thisConsequence->prepareForDestruction(
-			    AFTER,
-			    modelStack->song); // Have to put AFTER. See the effect this will have in
-			                       // ConsequenceCDelete::prepareForDestruction()
-			thisConsequence->~Consequence();
-			delugeDealloc(thisConsequence);
-		}
-
-		// Or, normal case
-		else {
-			// Reverse the order, for next time we revert this, which will be in the other direction
-			thisConsequence->next = newFirstConsequence;
-			newFirstConsequence = thisConsequence;
-		}
-
+		// Reverse the order, for next time we revert this, which will be in the other direction
+		thisConsequence->next = newFirstConsequence;
+		newFirstConsequence = thisConsequence;
 		thisConsequence = nextConsequence;
 	}
-
-	if (type != ActionType::ARRANGEMENT_RECORD) {
-		firstConsequence = newFirstConsequence;
-	}
-
+	firstConsequence = newFirstConsequence;
 	return error;
 }
 
@@ -302,20 +261,6 @@ void Action::recordNoteExistenceChange(InstrumentClip* clip, int32_t noteRowId, 
 	if (consMemory) {
 		ConsequenceNoteExistence* newConsequence =
 		    new (consMemory) ConsequenceNoteExistence(clip, noteRowId, note, type);
-		addConsequence(newConsequence);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
-}
-
-void Action::recordClipInstanceExistenceChange(Output* output, ClipInstance* clipInstance, ExistenceChangeType type) {
-
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipInstanceExistence));
-
-	if (consMemory) {
-		ConsequenceClipInstanceExistence* newConsequence =
-		    new (consMemory) ConsequenceClipInstanceExistence(output, clipInstance, type);
 		addConsequence(newConsequence);
 	}
 	else {

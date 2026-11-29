@@ -2044,13 +2044,13 @@ runtime_s = 20
 name = "arrangement-take-launches"
 template = "scenario"
 kind = "regression"
-gates = "a take recorded while clips launch and stop leaves every output's instances, lanes and output as its baseline"
+gates = "a take recorded while clips launch and stop leaves instances, lanes and output as its baseline, and undoes and redoes"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-SNAPSHOT", "RS-LAUNCH", "RS-TAKE-INSTANCE", "RS-INSTANCE-WRITES"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-SNAPSHOT", "RS-LAUNCH", "RS-TAKE-INSTANCE", "RS-TAKE-UNDO", "RS-TAKE-UNDONE", "RS-TAKE-REDO", "RS-TAKE-REDONE", "RS-SONGLANE-BEFORE", "RS-SONGLANE-TAKEN", "RS-SONGLANE-UNDONE", "RS-SONGLANE-REDONE", "RS-INSTANCE-WRITES"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/arrangement_take_launches.py"
-env = { RENDER_ARRANGE_RECORD = "1", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
+env = { RENDER_ARRANGE_RECORD = "1", RENDER_UNDO_TAKE = "1", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
 baseline = ["tests/golden/arrangement_take_launches"]
 tier = "nightly"
 job = "render"

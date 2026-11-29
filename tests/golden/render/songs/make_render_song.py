@@ -1508,10 +1508,13 @@ TAKE_SHORT_ROW_LPF = _steps(0x7FFFFFFF, [(0x30000000, TAKE_SHORT_ROW_TICKS // 2)
 TAKE_AUDIO = _host(params=f'volume="{_steps(0x00000000, [(0x30000000, 288)])}"')
 
 
-def arrange_take_song(voices: list[tuple[str, str, int]]) -> str:
+def arrange_take_song(
+    voices: list[tuple[str, str, int]], fx: dict | None = None
+) -> str:
     """One synth, a kit and an audio track, each playing a one-bar session clip with automation, for a gate that
     records them into the arrangement (RENDER_ARRANGE_RECORD) and turns their knobs while it does (RENDER_KNOB): each
-    take's clip repeats its source clip's notes and automation at every loop end."""
+    take's clip repeats its source clip's notes and automation at every loop end. With @p fx the master has it, its
+    params automated (MASTER_ARRANGER's ramps): automation a take trims from its start, which its undo restores."""
     name, file, note = voices[0]
     frames = RATE * SAMPLE_SECONDS
     sound = SOUND.format(name=name, file=file, frames=frames)
@@ -1541,8 +1544,15 @@ def arrange_take_song(voices: list[tuple[str, str, int]]) -> str:
     clips = [
         c.replace(f'length="{CLIP_TICKS}"', f'length="{TAKE_TICKS}"') for c in clips
     ]
+    settings = ">"
+    if fx is not None:
+        settings = (
+            f" {fx['attributes']}>\n\t{fx['delay']}\n\t{fx['compressor']}\n"
+            f"\t<songParams {fx['params']}>{fx['param_tags']}</songParams>"
+        )
     return song_xml(
         [],
+        song_settings=settings,
         instruments=sound + kit + track,
         clips=synth_clip + "".join(clips),
     )
@@ -1550,6 +1560,8 @@ def arrange_take_song(voices: list[tuple[str, str, int]]) -> str:
 
 SONGS = {
     "RS_ARRANGE_TAKE": arrange_take_song,
+    # RS_ARRANGE_TAKE with the master's params automated over two bars, for a take's undo to restore what it trimmed.
+    "RS_ARRANGE_TAKE_AUTOMATED": lambda v: arrange_take_song(v, MASTER_ARRANGER),
     "RS_KIT_FX": lambda v: kit_song(v, FX),
     "RS_KIT_DRY": lambda v: kit_song(v, DRY),
     "RS_AUDIO_FX": lambda v: audio_song(v, FX),

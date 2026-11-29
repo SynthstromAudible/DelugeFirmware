@@ -46,6 +46,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
@@ -4720,9 +4721,9 @@ void Song::endInstancesOfActiveClips(int32_t pos, bool detachClipsToo) {
 			deluge::channel::end_take_instance(*clip->output, *clipNow, pos);
 		}
 	}
-	// Into the store now, where the interaction tier reads it next
+	// Into the store now, where the interaction tier reads it next, and the take's undo recorded
 	if (!deluge::memory::onRenderTier()) {
-		deluge::channel::commit_instance_copies(*this);
+		deluge::channel::finish_take(*this);
 	}
 }
 
@@ -4764,24 +4765,21 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 		// the calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra ClipInstances don't
 		// exist at any instant in time, or else it'll look at those to pick the new activeClip, which might not
 		// exist anymore.
+		deluge::edits::Context ctx{*this, project};
 		for (int32_t j = std::ssize(thisOutput->clipInstances) - 1; j >= i; j--) {
-			ClipInstance* clipInstance = &thisOutput->clipInstances[j];
-			if (action) {
-				action->recordClipInstanceExistenceChange(thisOutput, clipInstance, ExistenceChangeType::DELETE);
-			}
-			Clip* clip = clipInstance->clip;
-			thisOutput->clipInstances.erase(thisOutput->clipInstances.begin() + j);
-
-			deletingClipInstanceForClip(thisOutput, clip, action, true);
+			(void)deluge::edits::remove_instance_and_its_clip(ctx, *thisOutput, thisOutput->clipInstances[j], action);
 		}
 
 		// Shorten the previous one if need be
 		int32_t numElements = std::ssize(thisOutput->clipInstances);
 		if (numElements) {
-			ClipInstance* clipInstance = &thisOutput->clipInstances[numElements - 1];
-			int32_t maxLength = pos - clipInstance->pos;
-			if (clipInstance->length > maxLength) {
-				clipInstance->change(action, thisOutput, clipInstance->pos, maxLength, clipInstance->clip);
+			ClipInstance& clipInstance = thisOutput->clipInstances[numElements - 1];
+			int32_t maxLength = pos - clipInstance.pos;
+			if (clipInstance.length > maxLength) {
+				deluge::edits::ResizeInstance resize{deluge::project::TrackId{thisOutput->id().value_or(0)},
+				                                     deluge::edits::ensure_instance_id(project.topology, clipInstance),
+				                                     maxLength};
+				(void)deluge::edits::apply(ctx, resize, action);
 			}
 		}
 	}

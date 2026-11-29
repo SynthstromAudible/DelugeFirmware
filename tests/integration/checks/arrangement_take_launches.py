@@ -36,7 +36,7 @@ def _load_sibling(name: str):
 
 render_song = _load_sibling("render_song")
 
-SONG = "RS_ARRANGE_TAKE"
+SONG = "RS_ARRANGE_TAKE_AUTOMATED"
 BASELINE = Path("tests/golden/arrangement_take_launches") / f"{SONG}.txt"
 
 
@@ -59,8 +59,49 @@ def run(gate):
         gate.fail("RS-LAUNCH — no clip was toggled: the gate launches nothing")
     instances = result.starting("RS-TAKE-INSTANCE ")
     takes = result.starting("RS-TAKE ")
+    undo = [
+        line
+        for prefix in (
+            "RS-TAKE-UNDO ",
+            "RS-TAKE-UNDONE ",
+            "RS-TAKE-REDO ",
+            "RS-TAKE-REDONE ",
+        )
+        for line in result.starting(prefix)
+    ]
+    before = [
+        line.split(" ", 1)[1]
+        for line in result.starting("RS-SONGLANE-BEFORE ")
+        if " n=" not in line
+    ]
+    taken = [
+        line.split(" ", 1)[1]
+        for line in result.starting("RS-SONGLANE-TAKEN ")
+        if " n=" not in line
+    ]
+    undone = [
+        line.split(" ", 1)[1]
+        for line in result.starting("RS-SONGLANE-UNDONE ")
+        if " n=" not in line
+    ]
+    redone = [
+        line.split(" ", 1)[1]
+        for line in result.starting("RS-SONGLANE-REDONE ")
+        if " n=" not in line
+    ]
+    # The take's undo puts back the song's own automation the take trimmed from its start (D-take-undo: the code
+    # before the take's working copy left it trimmed); its redo trims it again.
+    if not golden_update.updating(gate.env):
+        if undone != before:
+            gate.fail(
+                "RS-SONGLANE-UNDONE — undoing the take did not restore the song's lanes it trimmed"
+            )
+        if redone != taken:
+            gate.fail(
+                "RS-SONGLANE-REDONE — redoing the take did not leave the song's lanes as the take did"
+            )
     pcm = pcm_path.read_bytes() if pcm_path.exists() else b""
-    observed = instances + takes + [_pcm_line(pcm)]
+    observed = instances + takes + undo + [_pcm_line(pcm)]
     baseline_path = gate.root / BASELINE
     if golden_update.updating(gate.env):
         if not gate.failures:

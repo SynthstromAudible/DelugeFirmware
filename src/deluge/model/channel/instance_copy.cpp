@@ -29,6 +29,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "playback/render_requests.h"
 #include "project/containers.h"
 #include "project/song.h"
 
@@ -246,10 +247,15 @@ void arm_or_end_instance_copies(::Song& song) {
 		}
 		return;
 	}
+	bool ended = false;
 	for (Table::Slot& slot : g_table.slots()) {
 		if (slot.payload.holds_copy()) {
 			slot.ended.store(true, std::memory_order_relaxed);
+			ended = true;
 		}
+	}
+	if (ended || !g_added.empty()) {
+		finish_take(song); // recording is off: whatever ended the take, its undo is recorded now
 	}
 }
 
@@ -315,6 +321,10 @@ void commit_instance_copies(::Song& song) {
 				std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
 				if (inverse) {
 					applied[i] = add.added();
+					// A pad held in the arranger may be on an instance this one shifted along
+					if (const std::optional<int32_t> at = edits::instance_index(output, *add.added())) {
+						playback::arrangementClipInstanceInserted(&output, *at);
+					}
 					if (entry.undoable) {
 						record(entry.clip, inverse, true);
 					}
@@ -348,8 +358,8 @@ void commit_instance_copies(::Song& song) {
 				    && (ended
 				        || (!entry.open && entry.length == entry.applied_length && entry.clip == entry.applied_clip));
 				const bool gone = entry.removed && i < count;
-				if (whole) {
-					added.ids.push_back(*entry.applied);
+				if (whole && !entry.undoable) {
+					added.ids.push_back(*entry.applied); // a linear take's own undo is in its RECORD step already
 				}
 				if (whole || gone) {
 					continue;
@@ -363,6 +373,49 @@ void commit_instance_copies(::Song& song) {
 			                      [](InstanceCopy&, bool) {});
 		}
 	}
+}
+
+void finish_take(::Song& song) {
+	commit_instance_copies(song);
+	if (g_added.empty()) {
+		return;
+	}
+	// The take's own step: nothing else opens one while the session records into the arrangement
+	Action* step = actionLogger.firstAction[BEFORE];
+	if (step != nullptr && step->type != ActionType::ARRANGEMENT_RECORD) {
+		step = nullptr;
+	}
+	if (step != nullptr) {
+		// Each arrangement-only clip the take made, then each instance it added: undo, walking back, takes the
+		// instances out before their clips go; redo has the clips back before it adds the instances
+		std::vector<Clip*> recorded;
+		for (const Added& added : g_added) {
+			for (const project::InstanceId id : added.ids) {
+				const std::optional<int32_t> at = edits::instance_index(*added.output, id);
+				Clip* clip = at ? added.output->clipInstances[*at].clip : nullptr;
+				if (clip != nullptr && clip->isArrangementOnlyClip()
+				    && std::ranges::find(recorded, clip) == recorded.end()) {
+					(void)step->recordClipExistenceChange(&song, &song.live.clips.arrangement_only_clips, clip,
+					                                      ExistenceChangeType::CREATE);
+					recorded.push_back(clip);
+				}
+			}
+		}
+		for (const Added& added : g_added) {
+			const project::TrackId track{added.output->id().value_or(0)};
+			for (const project::InstanceId id : added.ids) {
+				ConsequenceRecord made =
+				    make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveInstance>(track, id));
+				if (made) {
+					step->add_consequence(std::move(made));
+				}
+				else {
+					actionLogger.note_record_failed();
+				}
+			}
+		}
+	}
+	g_added.clear();
 }
 
 std::span<const project::InstanceId> take_added(const Output& output) {
