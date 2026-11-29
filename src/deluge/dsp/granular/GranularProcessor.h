@@ -70,6 +70,9 @@ private:
 	void setupGrainsIfNeeded(int32_t writeIndex);
 	// parameters
 	uint32_t bufferWriteIndex;
+	// Samples until bufferWriteIndex is next a multiple of _grainRate, when a grain may start. Set per buffer, so
+	// there's no software divide per sample
+	int32_t samplesUntilGrain{0};
 	int32_t _grainSize;
 	int32_t _grainRate;
 	int32_t _grainShift;
