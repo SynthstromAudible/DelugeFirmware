@@ -334,6 +334,7 @@ public:
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		epoch_ms_ += kGapBetweenCasesMs;
+		deluge::ui::scenes::performance::performance_scene().reset();
 		deluge::ui::scenes::performance::performance_scene().open(std::nullopt, &currentSong->project);
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::performance::kPerformanceSceneKind, 0});
 		shell_.tick(epoch_ms_);

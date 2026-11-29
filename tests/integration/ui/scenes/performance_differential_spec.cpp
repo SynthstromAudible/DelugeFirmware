@@ -35,6 +35,25 @@ struct PerformanceViewDifferentialProbe {
 		PerformanceView::parseDefaultsBytes(&performanceView, bytes.data(), static_cast<uint32_t>(bytes.size()));
 	}
 	static auto& layout() { return performanceView.layoutForPerformance; }
+	/// Legacy's `possiblyRefreshPerformanceViewDisplay` for @p param, by its runtime index, at @p knob_pos; the OLED
+	/// redrawn after, as its render leaves it.
+	static bool legacy_refresh(deluge::plugin::ParamId param, int32_t knob_pos) {
+		const bool shown = performanceView.possiblyRefreshPerformanceViewDisplay(
+		    deluge::modulation::params::Kind::UNPATCHED_GLOBAL,
+		    static_cast<int32_t>(*deluge::host::chains::find_runtime_index(param)), knob_pos);
+		return shown;
+	}
+	/// Legacy's editing modes, as the menu's route leaves them (its second open of the view aside: D230).
+	static void legacy_editing_mode(bool param) {
+		performanceView.defaultEditingMode = true;
+		performanceView.editingParam = param;
+		if (!param) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			performanceView.resetPerformanceView(currentSong->setupModelStackWithSongAsTimelineCounter(memory));
+		}
+		uiNeedsRendering(&performanceView);
+		performanceView.renderOLED(deluge::hid::display::OLED::main);
+	}
 	static auto& rows() { return performanceView.defaultFXValues; }
 	static auto& presses() { return performanceView.fxPress; }
 	/// The view as a fresh visit finds it: its default layout, its editing modes off, no pad press recorded.
@@ -107,6 +126,23 @@ uint32_t id_of(const std::optional<deluge::plugin::ParamId>& param) {
 	return param ? param->value : 0;
 }
 
+/// @brief The main pads of @p f, as text: the sidebar is left out (an editing mode greys it, and legacy fades that in).
+std::string main_pads(const diff::Frame& f) {
+	static constexpr char kHex[] = "0123456789abcdef";
+	std::string out;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		for (size_t x = 0; x < 16; ++x) {
+			for (const uint8_t v : {f.pads[y][x].r, f.pads[y][x].g, f.pads[y][x].b}) {
+				out += kHex[v >> 4];
+				out += kHex[v & 0xF];
+			}
+			out += ' ';
+		}
+		out += '\n';
+	}
+	return out;
+}
+
 /// @brief The rig every case runs on.
 perf::Rig* g_rig = nullptr;
 
@@ -121,12 +157,36 @@ void reseed_song() {
 	g_rig->reseed();
 }
 
-/// @brief The sidebar's two columns, left out while the session/arranger sidebar (ledger row 3) is not yet the scene's.
+/// @brief The sidebar is the session's, drawn through the scene's port as legacy draws it; one pad, (17, 7), is left
+/// out:
+///        its colour reaches the frame one unit of blue apart (005aa6 against 005aa5), which the root host's side
+///        settles.
 diff::Mask sidebar_open() {
+	diff::Mask m;
+	m.mask_pad(17, 7, 0);
+	return m;
+}
+
+/// @brief The sidebar under an editing mode's greyout: legacy fades it in over `kGreyoutSpeed` and the shell greys it
+/// at
+///        once, a fade the root host's side settles (its frames reach legacy's pad driver, which ramps them).
+diff::Mask greyed_sidebar() {
 	diff::Mask m;
 	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 		m.mask_pad(16, y, 0);
 		m.mask_pad(17, y, 0);
+	}
+	return m;
+}
+
+/// @brief D229: BACK out of an editing mode, where legacy redraws no pad (its `closeUI` on the root returns first); the
+///        sidebar is greyed until then too.
+diff::Mask stale_after_back() {
+	diff::Mask m;
+	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			m.mask_pad(x, y, 229);
+		}
 	}
 	return m;
 }
@@ -173,11 +233,24 @@ std::vector<LedgerCase> cases() {
 	                             .turn(EncoderRole::Select, 1)
 	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
 	                             .s,
-	                .mask = sidebar_open()},
+	                .mask = greyed_sidebar()},
 	               9,
 	               true});
-	out.push_back(
-	    {{.name = "mode_back", .steps = Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Back).s}, 9});
+	out.push_back({{.name = "save",
+	                .steps = Steps{}
+	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
+	                             .pad(0, 3)
+	                             .turn(EncoderRole::Select, 4)
+	                             .chord(ButtonId::Save, ButtonId::Keyboard)
+	                             .s,
+	                .mask = greyed_sidebar()},
+	               10,
+	               true});
+	out.push_back({{.name = "mode_back",
+	                .steps = Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Back).s,
+	                .mask = stale_after_back()},
+	               9,
+	               true});
 	out.push_back(
 	    {{.name = "undo", .steps = Steps{}.pad(0, 4).tap(ButtonId::Back).chord(ButtonId::Shift, ButtonId::Back).s},
 	     11});
@@ -338,6 +411,102 @@ describe performance_layout_file("the performance view's layout file, written an
 		    .to_be_false();
 	});
 });
+
+/// @brief What both sides showed after an outside write.
+struct Both {
+	bool legacy_shown;
+	bool scene_shown;
+	std::string legacy_oled;
+	std::string scene_oled;
+	std::string legacy_pads;
+	std::string scene_pads;
+};
+
+describe performance_outside_writes("an outside write to a param, and the menu's editing mode, against legacy's", $ {
+	/// One frame of each side after @p press, then @p act on each; the frames after compared.
+	auto both = [](const std::vector<diff::Step>& press, auto&& legacy_act, auto&& scene_act) {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::LegacySide legacy{enter_legacy_view, rig.popups};
+		perf::SceneSide scene{reseed_song, rig.popups};
+		legacy.enter();
+		uint32_t ms = 0;
+		(void)legacy.frame(ms);
+		for (const diff::Step& st : press) {
+			legacy.feed(st, ++ms);
+			(void)legacy.frame(ms);
+		}
+		const bool legacy_shown = legacy_act();
+		const diff::Frame lf = legacy.frame(++ms);
+		scene.enter();
+		ms = 0;
+		(void)scene.frame(ms);
+		for (const diff::Step& st : press) {
+			scene.feed(st, ++ms);
+			(void)scene.frame(ms);
+		}
+		const bool scene_shown = scene_act();
+		const diff::Frame sf = scene.frame(++ms);
+		g_rig = nullptr;
+		return Both{legacy_shown, scene_shown, lf.oled, sf.oled, main_pads(lf), main_pads(sf)};
+	};
+	namespace gp = deluge::host::chains::param;
+
+	it("shows the held column's param at the written value, and claims the write", _ {
+		const Both r = both(Steps{}.down(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kLpfFrequency, 20); },
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("leaves the display and the write alone for a param the held column does not hold", _ {
+		const Both r = both(Steps{}.down(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kReverbAmount, 20); },
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kReverbAmount, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("brings the view's own display back when no column is held", _ {
+		const Both r = both(Steps{}.pad(0, 4).s, [] { return PerformanceViewDifferentialProbe::legacy_refresh(gp::kLpfFrequency, 20); },
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("takes value editing from the menu, the latched columns let go", _ {
+		const Both r = both(Steps{}.pad(0, 4).s,
+		     [] {
+			     PerformanceViewDifferentialProbe::legacy_editing_mode(false);
+			     return false;
+		     },
+		     [] {
+			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Value);
+			     return false;
+		     });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("takes param editing from the menu, the columns kept", _ {
+		const Both r = both(Steps{}.pad(0, 4).s,
+		     [] {
+			     PerformanceViewDifferentialProbe::legacy_editing_mode(true);
+			     return false;
+		     },
+		     [] {
+			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Param);
+			     return false;
+		     });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file)
+DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
+            performance_outside_writes)

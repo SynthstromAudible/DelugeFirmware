@@ -21,6 +21,7 @@
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -78,6 +79,7 @@ struct Ports {
 	SessionMacros* macros{nullptr};               ///< the song's session macros
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
 	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
+	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
 	Catalogue* catalogue{nullptr};                    ///< the card's file listing the browsers show
 	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank

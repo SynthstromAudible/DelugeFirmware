@@ -37,15 +37,36 @@ inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind =
 
 class PerformanceScene final : public deluge::ui::shell::Scene {
 public:
-	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is unused) and the
-	///        default layout until the card's layout file is read.
+	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is kept only for it).
+	/// The
+	///        first visit of a boot starts on the default layout and asks for the card's layout file; later visits find
+	///        the columns, presses and edits as they were left.
 	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
+	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes, which
+	///        here only rebinds.
+	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }
+	/// @brief Nothing: the view does not scroll or zoom (the root host's contract).
+	void navigation_restored() {}
+	/// @brief The view opened from KEYBOARD going down at @p now_ms (the shell's clock) in the session, arranger or
+	///        automation view: its release after the hold time leaves again (`timeKeyboardShortcutPress`).
+	void keyboard_peek_from(uint32_t now_ms) { keyboard_peek_from_ = now_ms; }
+	/// @brief Forget the visits so far: the next `open` is a boot's first (a new song card, a spec's fresh case).
+	void reset() { initialised_ = false; }
 	/// @brief The app's ports, through which the scene reads and writes the song.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
 	/// @brief The global controls whose SAVE and LOAD holds the layout chords end.
 	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
 
 	[[nodiscard]] const PerformanceState& state() const { return state_; }
+
+	/// @brief An outside write to @p param (a mod encoder, a MIDI-learned or MIDI-follow knob) at @p knob_pos:
+	///        `possiblyRefreshPerformanceViewDisplay`. Outside the editing modes, with a press held on @p param, the
+	///        FX display shows the new value and the answer is true (the caller then shows no popup of its own); with
+	///        no press held and not in param editing, the view's own display comes back.
+	bool showing_param(deluge::plugin::ParamId param, int32_t knob_pos);
+	/// @brief The menu's PERFORM FX editing mode (`EditingMode::selectButtonPress`): the mode set on the view, the
+	///        presses reset unless the mode is param editing (which would clear the columns' params). Off does nothing.
+	void set_editing_mode(EditingMode mode);
 
 	deluge::ui::shell::SceneKind kind() const override { return kPerformanceSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -85,6 +106,8 @@ private:
 	deluge::ui::shell::Result button(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx);
 	void walk_editing_mode();
 	void reset_view();
+	void release_view_on_exit();
+	void release_stutter();
 	void param_editor_pad(uint8_t x, uint8_t y, bool on);
 	void reset_column(uint8_t x);
 	void update_change_status();
@@ -112,6 +135,10 @@ private:
 	const deluge::project::Song* model_ = nullptr;
 	PerformanceState state_{};
 	bool layout_pending_ = false;
+	bool initialised_ = false; ///< a visit this boot has set the columns up
+	std::optional<deluge::project::ClipAddress> clip_;
+	/// The time KEYBOARD went down to open the view, while that press is the one held: `timeKeyboardShortcutPress`.
+	std::optional<uint32_t> keyboard_peek_from_;
 	mutable std::array<char, 12> fx_value_{};
 };
 

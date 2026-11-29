@@ -84,8 +84,15 @@ PerformanceScene& performance_scene() {
 	return scene;
 }
 
-void PerformanceScene::open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* model) {
+void PerformanceScene::open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) {
 	model_ = model;
+	clip_ = clip;
+	// The columns, their presses and their edits outlive a visit, and the card's file is read once a boot, as legacy's
+	// `successfullyReadDefaultsFromFile` has it.
+	if (initialised_) {
+		return;
+	}
+	initialised_ = true;
 	state_ = PerformanceState{};
 	state_.layout = default_layout();
 	state_.saved.layout = state_.layout;
@@ -124,6 +131,17 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	             [&](deluge::ui::widgets::grid::GridFrame& main) {
 		             deluge::ui::views::grid::performance_pads(main, present_pads());
 	             });
+	// The sidebar: the session's or the arranger's beneath.
+	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+		bind::SidebarImage sidebar{};
+		ports_->performance_root->render_sidebar(sidebar);
+		for (int32_t c = 0; c < 2; c++) {
+			for (int32_t y = 0; y < static_cast<int32_t>(kRows); y++) {
+				const bind::SidebarColour& pad = sidebar[static_cast<size_t>(c)][static_cast<size_t>(y)];
+				(void)frame.pad(static_cast<int32_t>(kColumns) + c, y, RGB{pad.r, pad.g, pad.b});
+			}
+		}
+	}
 }
 
 void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
@@ -154,16 +172,33 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 		return pad(event.x, event.y, event.on, ctx);
 	case UiEvent::Kind::Button:
 		return button(event, ctx);
-	case UiEvent::Kind::Encoder:
-		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select && state_.mode == EditingMode::Value
-		    && state_.last_press.active) {
-			select_turn(event.delta);
-			Result r;
-			r.handled = true;
-			(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
+	case UiEvent::Kind::Encoder: {
+		using deluge::ui::widgets::core::EncoderRole;
+		Result r;
+		r.handled = true;
+		(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
+		bind::PerformanceRoot* root = ports_ != nullptr ? ports_->performance_root : nullptr;
+		switch (event.encoder) {
+		case EncoderRole::Select:
+			// Value editing's row value; otherwise the session's or the arranger's select.
+			if (state_.mode == EditingMode::Value && state_.last_press.active) {
+				select_turn(event.delta);
+			}
+			else if (root != nullptr) {
+				root->select_turn(event.delta);
+			}
 			return r;
+		case EncoderRole::Vertical:
+			if (root != nullptr) {
+				root->vertical_turn(event.delta);
+			}
+			return r;
+		case EncoderRole::Horizontal:
+			return r; // the view neither scrolls nor zooms
+		default:
+			return {};
 		}
-		return {};
+	}
 	default:
 		return {};
 	}

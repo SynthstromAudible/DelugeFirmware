@@ -159,6 +159,10 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
 /// @brief The performance view's layout file (`shell_host/performance_layouts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceLayouts& performance_layouts();
+/// @brief The session or arranger under the performance view (`shell_host/performance_root.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::PerformanceRoot& performance_root();
+/// @brief Apply the transition the performance view asked for this turn, after the scene's turn.
+void dispatchPerformanceRootOpens();
 /// @brief The layout file's bytes read into columns; none when they are not a layout file.
 [[nodiscard]] std::optional<deluge::ui::scenes::bind::PerformanceLayout>
 performance_layout_from_xml(std::span<uint8_t> bytes);

@@ -47,6 +47,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .macros = &gui::shell_host::session_macros(),
 	    .performance = &gui::shell_host::performance_params(),
 	    .performance_layouts = &gui::shell_host::performance_layouts(),
+	    .performance_root = &gui::shell_host::performance_root(),
 	    .catalogue = &gui::shell_host::catalogue(),
 	    .card_actions = &gui::shell_host::card_actions(),
 	    .favourites = &gui::shell_host::favourites(),

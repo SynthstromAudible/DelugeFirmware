@@ -74,6 +74,7 @@
 #include "util/sound_menu_open.h"
 
 #include <atomic>
+#include <span>
 
 namespace deluge::gui::ui {
 namespace {
@@ -111,6 +112,15 @@ GuestServices& guestServices() {
 	return services;
 }
 
+/// @brief Is the performance view the root: legacy's, or the scene at the bottom of the guest's stack (its root host).
+bool rootIsPerformance() {
+	if (getRootUI() == &performanceView) {
+		return true;
+	}
+	const std::span<deluge::ui::shell::Scene* const> scenes = deluge::gui::ui::shellRuntime().shell().stack().scenes();
+	return !scenes.empty() && scenes.front()->kind() == deluge::ui::scenes::performance::kPerformanceSceneKind;
+}
+
 /// @brief Give the knobs their `ViewState` block, read from the legacy views now.
 void setKnobViewState(GuestServices& services) {
 	// The questions about *which legacy view is on screen* that a service in `src/ui/scenes` has no way to ask. Each
@@ -118,7 +128,7 @@ void setKnobViewState(GuestServices& services) {
 	deluge::ui::scenes::services::ModKnobs::ViewState knobView;
 	knobView.in_automation_editor = getRootUI() == &automationView && automationView.inAutomationEditor();
 	knobView.automation_on_arranger = automationView.onArrangerView;
-	knobView.root_is_performance = getRootUI() == &performanceView;
+	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
 	knobView.root_is_timeline_view = getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr;
@@ -136,7 +146,7 @@ void setViewStates(GuestServices& services) {
 	// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI`, whose `toClipMinder()` is null; main's answers
 	// `lastUIBeforeNullifying`, which can itself be null (`origin/main:src/deluge/gui/ui/ui.cpp`).
 	controlView.current_ui_is_clip_minder = currentUIIsClipMinderScreen();
-	controlView.root_is_performance = getRootUI() == &performanceView;
+	controlView.root_is_performance = rootIsPerformance();
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
 	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =

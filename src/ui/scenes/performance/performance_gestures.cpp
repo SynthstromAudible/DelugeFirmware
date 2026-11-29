@@ -36,11 +36,21 @@ bool is_stutter(const std::optional<deluge::plugin::ParamId>& param) {
 
 Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::shell::UiContext& ctx) {
 	if (x >= kColumns) {
-		return {}; // the sidebar is session's or arranger's
+		// The sidebar: the session's or the arranger's, outside the editing modes.
+		if (state_.mode == EditingMode::Off && ports_ != nullptr && ports_->performance_root != nullptr) {
+			if (on && ports_->performance_root->sidebar_pad_leaves(x, y)) {
+				release_view_on_exit();
+			}
+			ports_->performance_root->sidebar_pad(x, y, on);
+		}
+		return repainted();
 	}
 	if (on && ctx.shift) {
-		// SHIFT + a pad: ignored in an editing mode; otherwise the menu's shortcut, which is not the scene's.
-		return state_.mode != EditingMode::Off ? Result{.handled = true} : Result{};
+		// SHIFT + a pad: ignored in an editing mode; otherwise the menu at that pad's shortcut.
+		if (state_.mode == EditingMode::Off && ports_ != nullptr && ports_->root_views != nullptr) {
+			(void)ports_->root_views->menu_shortcut_pad(x, y, on);
+		}
+		return Result{.handled = true};
 	}
 	if (state_.mode == EditingMode::Param) {
 		param_editor_pad(x, y, on);
@@ -221,6 +231,13 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		}
 		return repainted();
 	}
+	if (event.button == ButtonId::Back && ctx.held.has(ButtonId::XEnc)) {
+		// BACK with the horizontal encoder held: every press let go.
+		if (event.on) {
+			reset_view();
+		}
+		return repainted();
+	}
 	if (event.button == ButtonId::Back && state_.mode != EditingMode::Off) {
 		if (event.on) {
 			state_.mode = EditingMode::Off;
@@ -228,7 +245,86 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		}
 		return repainted();
 	}
-	return {};
+	bind::PerformanceRoot* root = ports_ != nullptr ? ports_->performance_root : nullptr;
+	switch (event.button) {
+	case ButtonId::Keyboard: {
+		// KEYBOARD: back where the song came from; its release too, when the press that opened the view was held past
+		// the hold time (the peek).
+		const bool peeked = !event.on && keyboard_peek_from_ && ctx.lowering != nullptr
+		                    && ctx.now_ms - *keyboard_peek_from_ >= ctx.lowering->hold_time_ms();
+		if (event.on) {
+			keyboard_peek_from_.reset();
+		}
+		if (root != nullptr && (event.on || peeked)) {
+			release_view_on_exit();
+			root->leave();
+		}
+		return repainted();
+	}
+	case ButtonId::Clip:
+		if (event.on && root != nullptr && root->clip_may_leave()) {
+			release_view_on_exit();
+			root->to_view_for_clip();
+		}
+		return repainted();
+	case ButtonId::Session:
+		if (ctx.shift) {
+			return {};
+		}
+		if (root != nullptr) {
+			root->session_button(event.on, ctx.held.has(ButtonId::Record));
+		}
+		return Result{.handled = true};
+	case ButtonId::SelectEnc:
+		if (ctx.shift) {
+			return {};
+		}
+		if (event.on && state_.mode == EditingMode::Off && root != nullptr) {
+			root->open_menu();
+		}
+		return Result{.handled = true};
+	case ButtonId::XEnc:
+		return Result{.handled = true}; // the hold BACK reads
+	case ButtonId::YEnc:
+		if (event.on && !ctx.shift && root != nullptr) {
+			root->show_root_note_and_scale();
+		}
+		return Result{.handled = true};
+	case ButtonId::Play:
+		// PLAY: the transport's, after the stutter column lets go.
+		if (event.on) {
+			release_stutter();
+		}
+		return {};
+	case ButtonId::Back:
+		// BACK: the undo's, after the presses are forgotten and the view's own display is back.
+		if (event.on) {
+			state_.first_press = PadPress{};
+			state_.last_press = PadPress{};
+			update_change_status();
+			state_.fx_display.reset();
+		}
+		return {};
+	default:
+		return {};
+	}
+}
+
+void PerformanceScene::release_stutter() {
+	// `releaseStutter`: the stutter column a press holds lets go, when the stutter came from it.
+	if (ports_ == nullptr || ports_->performance == nullptr || !ports_->performance->stuttering()
+	    || !state_.last_press.x) {
+		return;
+	}
+	release_pad(static_cast<uint8_t>(*state_.last_press.x), false);
+}
+
+void PerformanceScene::release_view_on_exit() {
+	// `releaseViewOnExit`: the stutter released, the presses forgotten, the editing modes off.
+	release_stutter();
+	state_.first_press = PadPress{};
+	state_.last_press = PadPress{};
+	state_.mode = EditingMode::Off;
 }
 
 void PerformanceScene::walk_editing_mode() {
@@ -244,6 +340,36 @@ void PerformanceScene::walk_editing_mode() {
 		reset_view();
 	}
 	update_change_status();
+	state_.fx_display.reset();
+}
+
+bool PerformanceScene::showing_param(deluge::plugin::ParamId param, int32_t knob_pos) {
+	if (state_.mode == EditingMode::Off && state_.last_press.active) {
+		if (state_.last_press.param != param || ports_ == nullptr || ports_->performance == nullptr) {
+			return false;
+		}
+		bind::PerformanceParams& params = *ports_->performance;
+		const bool quantized = params.quantized_stutter(param);
+		state_.fx_display = FxDisplay{.param = param,
+		                              .value = quantized ? knob_pos : params.display_value(param, knob_pos),
+		                              .quantized = quantized};
+		return true;
+	}
+	if (!state_.last_press.active && state_.mode != EditingMode::Param) {
+		state_.fx_display.reset();
+	}
+	return false;
+}
+
+void PerformanceScene::set_editing_mode(EditingMode mode) {
+	if (mode == EditingMode::Off) {
+		return;
+	}
+	state_.mode = mode;
+	if (mode == EditingMode::Value) {
+		reset_view();
+	}
+	// The view's own display: legacy's route opens the view again, and its `focusRegained` draws it.
 	state_.fx_display.reset();
 }
 
