@@ -187,7 +187,9 @@ private:
 	void outputActivated(Output* output);
 	void outputDeactivated(Output* output);
 	void transitionToClipView(ClipInstance* clipInstance);
-	void deleteClipInstance(Output* output, int32_t clipInstanceIndex, ClipInstance* clipInstance, Action* action,
+	/// @brief Removes @p clipInstance from @p output's arrangement, then its arrangement-only clip, recording into
+	///        @p action (null: no undo). With @p clearingWholeArrangement only the clip's side runs.
+	void deleteClipInstance(Output* output, ClipInstance* clipInstance, Action* action,
 	                        bool clearingWholeArrangement = false);
 	void clearArrangement();
 	void interactWithClipInstance(Output* output, int32_t yDisplay, ClipInstance* clipInstance);

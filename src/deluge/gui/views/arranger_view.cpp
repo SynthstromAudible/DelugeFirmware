@@ -58,7 +58,8 @@
 #include "model/drum/drum.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/edit.h"
-#include "model/edits/edit_clip_instance.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
@@ -70,6 +71,7 @@
 #include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
@@ -100,6 +102,25 @@ using namespace gui;
 PLACE_SDRAM_BSS ArrangerView arrangerView{};
 
 namespace {
+
+/// @return The track @p output plays.
+[[nodiscard]] deluge::project::TrackId track_of(const Output& output) {
+	return deluge::project::TrackId{output.id().value_or(0)};
+}
+
+/// @return @p clip's id, or nullopt for none.
+[[nodiscard]] std::optional<deluge::project::ClipId> clip_id_of(const Clip* clip) {
+	return clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt;
+}
+
+/// The undo step a gesture that records one instance Edit opens or joins, after the take's values are committed.
+constexpr deluge::edits::StepOpening kInstanceStep{.type = ActionType::CLIP_INSTANCE_EDIT,
+                                                   .addition = ActionAddition::ALLOWED};
+
+/// @return @p instance's id, minted now if it has none yet (one placed since the last refresh).
+[[nodiscard]] deluge::project::InstanceId ensure_id(ClipInstance& instance) {
+	return deluge::edits::ensure_instance_id(currentSong->project.topology, instance);
+}
 
 /// Point the gold knobs at a held row's output: its active clip, or, with none, its backed-up params.
 void pointKnobsAtRow(Output& output) {
@@ -507,13 +528,16 @@ void ArrangerView::clearArrangement() {
 		currentSong->paramManager.deleteAllAutomation(action, modelStack);
 	}
 
+	// One structural operation: the render's lanes and topology are published once, after the whole clear
+	deluge::modulation::LaneOperation operation;
+
 	// We go through deleting the ClipInstances one by one. This is actually quite inefficient, but complicated to
 	// improve on because the deletion of the Clips themselves, where there are arrangement-only ones, causes the
 	// calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra ClipInstances don't exist at any
 	// instant in time, or else it'll look at those to pick the new activeClip, which might not exist anymore.
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
 		for (int32_t i = std::ssize(output->clipInstances) - 1; i >= 0; i--) {
-			deleteClipInstance(output, i, &output->clipInstances[i], action, false);
+			deleteClipInstance(output, &output->clipInstances[i], action, false);
 		}
 	}
 
@@ -1255,20 +1279,14 @@ void ArrangerView::outputDeactivated(Output* output) {
 }
 
 // For now, we're always supplying clearingWholeArrangement as false, even when we are doing that
-void ArrangerView::deleteClipInstance(Output* output, int32_t clipInstanceIndex, ClipInstance* clipInstance,
-                                      Action* action, bool clearingWholeArrangement) {
-
-	if (action) {
-		action->recordClipInstanceExistenceChange(output, clipInstance, ExistenceChangeType::DELETE);
+void ArrangerView::deleteClipInstance(Output* output, ClipInstance* clipInstance, Action* action,
+                                      bool clearingWholeArrangement) {
+	if (clearingWholeArrangement) {
+		currentSong->deletingClipInstanceForClip(output, clipInstance->clip, action, false);
+		return;
 	}
-	Clip* clip = clipInstance->clip;
-
-	// Delete the ClipInstance
-	if (!clearingWholeArrangement) {
-		output->clipInstances.erase(output->clipInstances.begin() + clipInstanceIndex);
-	}
-
-	currentSong->deletingClipInstanceForClip(output, clip, action, !clearingWholeArrangement);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *clipInstance, action);
 }
 
 void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, ClipInstance* clipInstance) {
@@ -1525,69 +1543,41 @@ ClipInstance* ArrangerView::createClipInstance(Output* output, int32_t y, int32_
 
 	newClip = getClipForNewClipInstance(output, lastOutputInteractedWith, lastClipInstance);
 
-	// Make the actual new ClipInstance. Do it now, after potentially looking at existing ones above, so
-	// that we don't look at this new one above
-	pressedClipInstanceIndex = output->clipInstances.insertSorted(squareStart).value_or(-1);
-
-	// Test thing
-	{
-		ClipInstance* nextInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
-		if (nextInstance) {
-			if (nextInstance->pos == squareStart) {
-				FREEZE_WITH_ERROR("E232");
-			}
+	// Its length: the clip's, or a default one, cut to end before the next instance and before the song's end
+	int32_t length = newClip != nullptr
+	                     ? newClip->loopLength()
+	                     : kDefaultClipLength << currentSong->project.transport.inside_world_tick_magnitude;
+	if (length < 1) {
+		FREEZE_WITH_ERROR("E049");
+	}
+	if (const ClipInstance* next = output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(squareStart))) {
+		if (next->pos == squareStart) {
+			FREEZE_WITH_ERROR("E209");
+		}
+		length = std::min(length, next->pos - squareStart);
+		if (length < 1) {
+			FREEZE_WITH_ERROR("E048");
+		}
+	}
+	if (length > kMaxSequenceLength - squareStart) {
+		length = kMaxSequenceLength - squareStart;
+		if (length < 1) {
+			FREEZE_WITH_ERROR("E045");
 		}
 	}
 
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::AddInstance edit{track_of(*output),
+	                                {.clip = clip_id_of(newClip), .pos = squareStart, .length = length}};
+	const Error error = deluge::edits::apply(
+	    ctx, edit, {.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+	const std::optional<int32_t> index =
+	    error == Error::NONE && edit.added() ? deluge::edits::instance_index(*output, *edit.added()) : std::nullopt;
+	pressedClipInstanceIndex = index.value_or(-1);
 	clipInstance = output->clipInstances.tryGet(pressedClipInstanceIndex);
 	if (!clipInstance) {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		display->displayError(error != Error::NONE ? error : Error::BUG);
 		return nullptr;
-	}
-
-	{
-		AudioExcludedSection section; // the render walks the arrangement's instances
-		clipInstance->clip = newClip;
-
-		if (clipInstance->clip) {
-			clipInstance->length = clipInstance->clip->loopLength();
-		}
-		else {
-			clipInstance->length = kDefaultClipLength << currentSong->project.transport.inside_world_tick_magnitude;
-		}
-
-		if (clipInstance->length < 1) {
-			FREEZE_WITH_ERROR("E049");
-		}
-
-		ClipInstance* nextInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
-		if (nextInstance) {
-
-			if (nextInstance->pos == squareStart) {
-				FREEZE_WITH_ERROR("E209");
-			}
-
-			int32_t maxLength = nextInstance->pos - squareStart;
-			if (clipInstance->length > maxLength) {
-				clipInstance->length = maxLength;
-				if (clipInstance->length < 1) {
-					FREEZE_WITH_ERROR("E048");
-				}
-			}
-		}
-
-		if (clipInstance->length > kMaxSequenceLength - clipInstance->pos) {
-			clipInstance->length = kMaxSequenceLength - clipInstance->pos;
-			if (clipInstance->length < 1) {
-				FREEZE_WITH_ERROR("E045");
-			}
-		}
-		deluge::bridge::mark_topology_dirty();
-	}
-
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-	if (action) {
-		action->recordClipInstanceExistenceChange(output, clipInstance, ExistenceChangeType::CREATE);
 	}
 
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);
@@ -1668,15 +1658,13 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 
 	// Shorten
 	if (clipInstance->length > lengthTilNewSquareStart) {
-		Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
 		if (clipInstance->clip) {
 			arrangement.rowEdited(output, clipInstance->pos + lengthTilNewSquareStart,
 			                      clipInstance->pos + clipInstance->length, clipInstance->clip, nullptr);
 		}
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		deluge::edits::EditClipInstance instEdit{
-		    output, clipInstance, clipInstance->pos, lengthTilNewSquareStart, clipInstance->clip, action};
-		deluge::edits::apply(editCtx, instEdit);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::ResizeInstance edit{track_of(*output), ensure_id(*clipInstance), lengthTilNewSquareStart};
+		(void)deluge::edits::apply(ctx, edit, kInstanceStep);
 	}
 
 	// Lengthen
@@ -1702,12 +1690,9 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 		// If we are in fact able to lengthen it...
 		if (newLength > oldLength) {
 
-			Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
-
-			deluge::edits::Context editCtx{*currentSong, currentSong->project};
-			deluge::edits::EditClipInstance instEdit{output,    clipInstance,       clipInstance->pos,
-			                                         newLength, clipInstance->clip, action};
-			deluge::edits::apply(editCtx, instEdit);
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::ResizeInstance edit{track_of(*output), ensure_id(*clipInstance), newLength};
+			(void)deluge::edits::apply(ctx, edit, kInstanceStep);
 			arrangement.rowEdited(output, clipInstance->pos + oldLength, clipInstance->pos + clipInstance->length,
 			                      nullptr, clipInstance);
 		}
@@ -1730,7 +1715,7 @@ void ArrangerView::deleteClipInstance(Output* output, ClipInstance* clipInstance
 	                      nullptr);
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-	deleteClipInstance(output, pressedClipInstanceIndex, clipInstance, action);
+	deleteClipInstance(output, clipInstance, action);
 
 	deluge::hid::display::OLED::clearMainImage();
 	return exitSubModeWithoutAction();
@@ -1803,7 +1788,10 @@ void ArrangerView::createNewClipForClipInstance(Output* output, ClipInstance* cl
 		                                  ExistenceChangeType::CREATE);
 	}
 
-	clipInstance->change(action, output, clipInstance->pos, clipInstance->length, newClip);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetInstanceClip edit{track_of(*output), ensure_id(*clipInstance), clip_id_of(newClip),
+	                                    clipInstance->length};
+	(void)deluge::edits::apply(ctx, edit, action);
 
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);
 }
@@ -2214,34 +2202,24 @@ itsInvalid:
 		arrangement.rowEdited(pressedClipInstanceOutput, clipInstance->pos, clipInstance->pos + length, clip, nullptr);
 	}
 
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
-
-	// If order of elements hasn't changed and Output hasn't either...
-	if (!movesInArray) {
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		deluge::edits::EditClipInstance instEdit{newOutputToDragInto,  clipInstance,       newStartPos,
-		                                         clipInstance->length, clipInstance->clip, action};
-		deluge::edits::apply(editCtx, instEdit);
+	{
+		// One move, in its row or to another: the instance keeps its id
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::InstanceId id = ensure_id(*clipInstance);
+		deluge::edits::MoveInstance edit{track_of(*pressedClipInstanceOutput), id, track_of(*newOutputToDragInto),
+		                                 newStartPos};
+		(void)deluge::edits::apply(ctx, edit, kInstanceStep);
+		const std::optional<int32_t> index = deluge::edits::instance_index(*newOutputToDragInto, id);
+		if (!index) {
+			// The move failed and changed nothing: the instance is where it was
+			pressedClipInstanceIndex = deluge::edits::instance_index(*pressedClipInstanceOutput, id).value_or(-1);
+			return false;
+		}
+		pressedClipInstanceIndex = *index;
+		clipInstance = &newOutputToDragInto->clipInstances[pressedClipInstanceIndex];
 	}
 
-	// Or if it has...
-	else {
-		if (action) {
-			action->recordClipInstanceExistenceChange(pressedClipInstanceOutput, clipInstance,
-			                                          ExistenceChangeType::DELETE);
-		}
-		pressedClipInstanceOutput->clipInstances.erase(pressedClipInstanceOutput->clipInstances.begin()
-		                                               + pressedClipInstanceIndex);
-
-		// Cannot fail: the room was reserved above, and erasing gives none back
-		pressedClipInstanceIndex = newOutputToDragInto->clipInstances.insertSorted(newStartPos).value_or(-1);
-		clipInstance = &newOutputToDragInto->clipInstances[pressedClipInstanceIndex];
-		clipInstance->clip = clip;
-		clipInstance->length = length;
-		if (action) {
-			action->recordClipInstanceExistenceChange(newOutputToDragInto, clipInstance, ExistenceChangeType::CREATE);
-		}
-
+	if (movesInArray) {
 		// And if changing output...
 		if (newOutputToDragInto != pressedClipInstanceOutput && clip) {
 			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -2643,10 +2621,10 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 			newLength = kMaxSequenceLength - clipInstance->pos;
 		}
 		// log action
-		Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::ALLOWED);
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		deluge::edits::EditClipInstance instEdit{output, clipInstance, clipInstance->pos, newLength, newClip, action};
-		deluge::edits::apply(editCtx, instEdit);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetInstanceClip edit{track_of(*output), ensure_id(*clipInstance), clip_id_of(newClip),
+		                                    newLength};
+		(void)deluge::edits::apply(ctx, edit, kInstanceStep);
 		// notify the arrangement that this clip instance will be added
 		arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr,
 		                      clipInstance);
@@ -3051,46 +3029,34 @@ void ArrangerView::shiftAutomationHorizontally(int32_t offset, int32_t scroll_am
 
 // This function will shift clips horizontally at a specific point in time by inserting / deleting time
 void ArrangerView::shiftClipsHorizontally(int32_t offset, int32_t scroll_amount, Action* action) {
+	const int32_t from = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		int32_t i =
-		    thisOutput->clipInstances.firstAtOrAfter(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+		ClipInstanceVector& instances = thisOutput->clipInstances;
+		const int32_t i = instances.firstAtOrAfter(from);
 
-		bool movedOneYet = false;
-
-		// And move the successive ones.
-		while (i < std::ssize(thisOutput->clipInstances)) {
-			ClipInstance* instance = &thisOutput->clipInstances[i];
-
-			// If contracting time and this bit has to be deleted...
-			if (offset < 0
-			    && instance->pos + scroll_amount < currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]) {
-				deleteClipInstance(thisOutput, i, instance, action);
-				// Don't increment i, because we deleted an element
+		if (offset < 0) {
+			// Contracting time: the instances it would move to before the window go
+			while (i < std::ssize(instances) && instances[i].pos + scroll_amount < from) {
+				deleteClipInstance(thisOutput, &instances[i], action);
 			}
-
-			// Otherwise, just move it
-			else {
-
-				int32_t new_pos = instance->pos + scroll_amount;
-
-				// If contracting time, shorten the previous ClipInstance only if the ClipInstances we're
-				// moving will eat into its tail. Otherwise, leave the tail there. Perhaps it'd make more
-				// sense to cut the tail off regardless, but possibly just due to me not thinking about it,
-				// this was not done in pre-V4 firmware, and actually having it this way probably helps
-				// users.
-				if (!movedOneYet && offset < 0 && i > 0) {
-					movedOneYet = true;
-					ClipInstance* prevInstance = (ClipInstance*)&thisOutput->clipInstances[i - 1];
-					int32_t maxLength = new_pos - prevInstance->pos;
-					if (prevInstance->length > maxLength) {
-						prevInstance->change(action, thisOutput, prevInstance->pos, maxLength, prevInstance->clip);
-					}
+			// Then the previous instance's tail goes, only if the moved ones would eat into it. Perhaps it'd make
+			// more sense to cut the tail off regardless, but pre-V4 firmware left it there, and that probably
+			// helps users.
+			if (i > 0 && i < std::ssize(instances)) {
+				ClipInstance& previous = instances[i - 1];
+				const int32_t max_length = instances[i].pos + scroll_amount - previous.pos;
+				if (previous.length > max_length) {
+					deluge::edits::ResizeInstance edit{track_of(*thisOutput), ensure_id(previous), max_length};
+					(void)deluge::edits::apply(ctx, edit, action);
 				}
-
-				instance->change(action, thisOutput, new_pos, instance->length, instance->clip);
-
-				i++;
 			}
+		}
+
+		// The rest move together
+		if (i < std::ssize(instances)) {
+			deluge::edits::ShiftInstances edit{track_of(*thisOutput), from, scroll_amount};
+			(void)deluge::edits::apply(ctx, edit, action);
 		}
 	}
 }
