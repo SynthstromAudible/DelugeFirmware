@@ -23,6 +23,7 @@
 #include "gui/ui/sound_editor.h"
 #include "gui/ui_timer_manager.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/flash_storage.h"
 
 namespace deluge::gui::menu_item::osc {
@@ -61,7 +62,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
-		return sound->getSynthMode() == SynthMode::SUBTRACTIVE;
+		return synth_mode::allowsSampleOscillators(sound->synthMode);
 	}
 
 	MenuPermission checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t,

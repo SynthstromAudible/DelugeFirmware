@@ -22,6 +22,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include <optional>
 
 namespace params = deluge::modulation::params;
@@ -39,7 +40,7 @@ std::optional<bool> lockedOn(const note_locks::LockSet& locks, int32_t param) {
 }
 
 bool sourceHasSampleIfNeeded(Sound& sound, int32_t s) {
-	return sound.getSynthMode() == SynthMode::FM || sound.sources[s].oscType != OscType::SAMPLE
+	return !synth_mode::mayHaveResourceOscillators(sound.synthMode) || sound.sources[s].oscType != OscType::SAMPLE
 	       || sound.sources[s].hasAtLeastOneAudioFileLoaded();
 }
 } // namespace
@@ -77,7 +78,7 @@ bool VoiceNoteLocks::sourceEverActiveLocked(ModelStackWithSoundFlags* modelStack
 	Sound& sound = *static_cast<Sound*>(modelStack->modControllable);
 	bool on = lockedOn(*this, params::LOCAL_OSC_A_VOLUME + s).value_or(false);
 	// Osc sync makes osc A run for osc B (Sound::renderingOscillatorSyncEver)
-	if (sound.oscillatorSync && sound.getSynthMode() != SynthMode::FM) {
+	if (sound.oscillatorSync && synth_mode::allowsOscSync(sound.synthMode)) {
 		on = on || lockedOn(*this, params::LOCAL_OSC_B_VOLUME).value_or(false);
 	}
 	return on && sourceHasSampleIfNeeded(sound, s);
@@ -85,13 +86,13 @@ bool VoiceNoteLocks::sourceEverActiveLocked(ModelStackWithSoundFlags* modelStack
 
 bool VoiceNoteLocks::sourceActiveCurrentlyLocked(Sound& sound, int32_t s) const {
 	bool locked = lockedOn(*this, params::LOCAL_OSC_A_VOLUME + s).value_or(false);
-	return (sound.getSynthMode() == SynthMode::RINGMOD || locked) && sourceHasSampleIfNeeded(sound, s);
+	return (!synth_mode::sourceVolumeApplies(sound.synthMode) || locked) && sourceHasSampleIfNeeded(sound, s);
 }
 
 bool VoiceNoteLocks::oscSyncCurrentlyLocked(Sound& sound) const {
 	bool locked = lockedOn(*this, params::LOCAL_OSC_B_VOLUME).value_or(false);
-	return sound.oscillatorSync && sound.getSynthMode() != SynthMode::FM
-	       && (locked || sound.getSynthMode() == SynthMode::RINGMOD);
+	return sound.oscillatorSync && synth_mode::allowsOscSync(sound.synthMode)
+	       && (locked || !synth_mode::sourceVolumeApplies(sound.synthMode));
 }
 
 bool VoiceNoteLocks::modulatorActiveLocked(Sound&, int32_t m) const {

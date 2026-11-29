@@ -18,6 +18,7 @@
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc::source {
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
@@ -30,7 +31,7 @@ public:
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
 		auto& source = sound->sources[source_id_];
-		if (sound->getSynthMode() == SynthMode::FM) {
+		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
 		}
 		// The supersaw uses it for spread

@@ -65,6 +65,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "processing/source.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
@@ -930,8 +931,9 @@ removeLoadingAnimationAndGetOut:
 
 		soundEditor.currentSound->killAllVoices(); // We used to only do this if osc type wasn't already SAMPLE...
 
-		bool makeWaveTableWorkAtAllCosts = (mayDoWaveTable == 2) || (mayDoSingleCycle == 2)
-		                                   || (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD);
+		bool makeWaveTableWorkAtAllCosts =
+		    (mayDoWaveTable == 2) || (mayDoSingleCycle == 2)
+		    || synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
 
 		int32_t numTypesTried = 0;
 
@@ -964,7 +966,7 @@ doLoadAsWaveTable:
 					// If that was what the user really specified they wanted, and we couldn't do it, then we have to
 					// tell them no.
 					if (mayDoWaveTable == 2 || numTypesTried > 1
-					    || (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD)) {
+					    || synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode)) {
 						goto removeLoadingAnimationAndGetOut;
 					}
 

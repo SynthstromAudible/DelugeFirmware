@@ -27,6 +27,7 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/audio/audio_file.h"
 #include "storage/multi_range/multi_range.h"
 
@@ -60,8 +61,8 @@ bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whi
 	const Source& source = sound->sources[sourceId_];
 
 	// Browsing can load a sample even when the oscillator currently uses a synth waveform.
-	return sound->getSynthMode() == SynthMode::SUBTRACTIVE
-	       || (sound->getSynthMode() == SynthMode::RINGMOD && source.oscType == OscType::WAVETABLE);
+	return synth_mode::allowsSampleOscillators(sound->synthMode)
+	       || (synth_mode::limitsToRingmoddableOscTypes(sound->synthMode) && source.oscType == OscType::WAVETABLE);
 }
 MenuPermission FileSelector::checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
                                                            ::MultiRange** currentRange) {

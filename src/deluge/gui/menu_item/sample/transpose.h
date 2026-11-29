@@ -24,6 +24,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/multi_range/multisample_range.h"
 
 // NOTE: This is actually the Oscillator transpose!
@@ -42,7 +43,8 @@ public:
 
 		Source& source = soundEditor.currentSound->sources[source_id_];
 
-		if (source.ranges.getNumElements() && soundEditor.currentSound->getSynthMode() != SynthMode::FM
+		if (source.ranges.getNumElements()
+		    && synth_mode::mayHaveResourceOscillators(soundEditor.currentSound->synthMode)
 		    && source.oscType == OscType::SAMPLE) {
 			const auto* multi_sample_range =
 			    soundEditor.currentSourceIndex == source_id_ && soundEditor.currentMultiRange != nullptr
@@ -74,7 +76,7 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 					Source& source = soundDrum->sources[source_id_];
 
-					if (source.ranges.getNumElements() && soundDrum->getSynthMode() != SynthMode::FM
+					if (source.ranges.getNumElements() && synth_mode::mayHaveResourceOscillators(soundDrum->synthMode)
 					    && source.oscType == OscType::SAMPLE) {
 						auto* multi_sample_range = static_cast<MultisampleRange*>(source.ranges.getElement(0));
 						multi_sample_range->sampleHolder.transpose = transpose;
@@ -97,7 +99,8 @@ public:
 		else {
 			Source& source = soundEditor.currentSound->sources[source_id_];
 
-			if (source.ranges.getNumElements() && soundEditor.currentSound->getSynthMode() != SynthMode::FM
+			if (source.ranges.getNumElements()
+			    && synth_mode::mayHaveResourceOscillators(soundEditor.currentSound->synthMode)
 			    && source.oscType == OscType::SAMPLE) {
 				auto* multi_sample_range =
 				    soundEditor.currentSourceIndex == source_id_ && soundEditor.currentMultiRange != nullptr
@@ -127,7 +130,7 @@ public:
 		const auto sound = static_cast<Sound*>(modControllable);
 		const Source& source = sound->sources[source_id_];
 
-		if (sound->getSynthMode() == SynthMode::FM
+		if (!synth_mode::mayHaveResourceOscillators(sound->synthMode)
 		    || (source.oscType != OscType::SAMPLE && source.oscType != OscType::WAVETABLE)) {
 			return MenuPermission::YES;
 		}
