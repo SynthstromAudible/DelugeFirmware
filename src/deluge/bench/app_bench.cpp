@@ -7,8 +7,11 @@
 #include "bench/cases.h"
 #include "bench/pmu_a9.h"
 #include "bench/runner.h"
-#if defined(DELUGE_DSP_BENCH_FLOAT_VOICE)
+#if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)
 #include "dsp/float/osc/saw_bands.h"
+#endif
+#if defined(DELUGE_DSP_BENCH_FLOAT_WARP)
+#include "dsp/float/osc/tri_bands.h"
 #endif
 
 #include <array>
@@ -58,7 +61,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	asm volatile("cpsid i" ::: "memory");
 	log_dbgauthstatus();
 	deluge::bench::PmuA9 pmu;
-#if defined(DELUGE_DSP_BENCH_FLOAT_VOICE)
+#if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)
 	// The saw bands are built once at boot, before any table oscillator renders: time that one build, caches cold.
 	pmu.start();
 	const deluge::bench::Sample before = pmu.read();
@@ -67,6 +70,17 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	{
 		std::array<char, deluge::bench::kLineCapacity> buffer{};
 		log_line(deluge::bench::format_info_line(buffer, "build_saw_bands_cycles", after.cycles - before.cycles));
+	}
+#endif
+#if defined(DELUGE_DSP_BENCH_FLOAT_WARP)
+	// The triangle bands too, timed the same way.
+	{
+		const deluge::bench::Sample tri_before = pmu.read();
+		deluge::dsp::fp::build_tri_bands();
+		const deluge::bench::Sample tri_after = pmu.read();
+		std::array<char, deluge::bench::kLineCapacity> buffer{};
+		log_line(
+		    deluge::bench::format_info_line(buffer, "build_tri_bands_cycles", tri_after.cycles - tri_before.cycles));
 	}
 #endif
 	std::ignore = deluge::bench::run(deluge::bench::cases(deluge::bench::kBenchCaseList),

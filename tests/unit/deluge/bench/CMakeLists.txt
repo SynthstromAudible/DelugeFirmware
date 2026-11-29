@@ -12,6 +12,7 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${_app}/bench/compressor_cases.cpp
     ${_app}/bench/float_filter_cases.cpp
     ${_app}/bench/float_voice_cases.cpp
+    ${_app}/bench/float_warp_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/mod_fx_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/granular_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/stutter_cases_host.cpp

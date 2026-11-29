@@ -569,6 +569,14 @@ const std::vector<std::string_view> kFloatVoiceCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The float warp list's names, in order.
+const std::vector<std::string_view> kFloatWarpCaseNames{
+    "calibration_loop",      "fp_table_saw_poly4",        "fp_warp_dry_x1_poly4",        "fp_warp_dry_x2_poly4",
+    "fp_warp_pm_poly4",      "fp_warp_pm_feedback_poly4", "fp_warp_fm_linear_poly4",     "fp_warp_sync_hard_poly4",
+    "fp_warp_squeeze_poly4", "fp_warp_harmonic_poly4",    "fp_warp_fold_poly4",          "fp_warp_two_slots_poly4",
+    "fp_warp_pm_mono",       "fp_halfband_poly4",         "delay_feedback_chain_analog", "delay_feedback_chain_digital",
+};
+
 /// The effect chain list's names, in order.
 const std::vector<std::string_view> kFxChainCaseNames{
     "calibration_loop",
@@ -1170,7 +1178,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::VA_SHAPES, kVaShapeCaseNames},
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
-		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1255,7 +1264,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::VA_SHAPES, kVaShapeCaseNames},
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
-		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};
