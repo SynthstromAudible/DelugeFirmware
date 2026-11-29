@@ -29,14 +29,20 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <numbers>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "warp_osc_records.h"
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
@@ -91,6 +97,65 @@ constexpr std::array kAllModes{warp::Mode::FM_LINEAR,  warp::Mode::FM_PHASE, war
                                warp::Mode::SYNC_RATIO, warp::Mode::RING,     warp::Mode::AM,
                                warp::Mode::PW_SQUEEZE, warp::Mode::PW_ASYM,  warp::Mode::PW_HARMONIC,
                                warp::Mode::FOLD,       warp::Mode::DRIVE};
+
+/// FNV-1a over the samples' bits: the digest a record pins.
+[[nodiscard]] uint32_t digest(std::span<const f32> out) {
+	uint32_t h = 2166136261U;
+	for (const f32 x : out) {
+		h = (h ^ std::bit_cast<uint32_t>(x)) * 16777619U;
+	}
+	return h;
+}
+
+/// Every pinned render: each mode alone at 1x and 2x, slot order both ways, feedback, each shape with no slots, and a
+/// 2x render through the decimator. Each is 512 render-rate samples of a saw at 0.013 cycles per output sample, slot
+/// depth 0.6 and ratio 3, the modulator a sine at 0.0031, a hard sync's master a phasor at 0.0057.
+[[nodiscard]] std::vector<std::pair<std::string, uint32_t>> pinned_digests() {
+	constexpr std::size_t kN = 512;
+	const std::vector<f32> signal = sine(0.0031, kN);
+	std::vector<uint32_t> master(kN);
+	for (std::size_t i = 0; i < kN; ++i) {
+		master[i] = static_cast<uint32_t>(static_cast<uint64_t>(i) * 24481565ULL); // 0.0057 · 2^32 per sample
+	}
+	std::vector<std::pair<std::string, uint32_t>> out;
+	const auto add = [&](const std::string& name, const Setup& s) {
+		const std::vector<f32> y = render(s, kN, signal, master);
+		out.emplace_back(name, digest(y));
+	};
+	const warp::OscSettings osc{.frequency = 0.013f, .pulse_width = 0.3f};
+	const std::array<warp::SlotSettings, 2> slots{warp::SlotSettings{.depth = 0.6f, .ratio = 3.f},
+	                                              warp::SlotSettings{.depth = 0.6f, .ratio = 3.f}};
+	for (const warp::Mode m : kAllModes) {
+		for (const warp::Rate r : {warp::Rate::X1, warp::Rate::X2}) {
+			add("mode" + std::to_string(static_cast<int>(m)) + (r == warp::Rate::X1 ? "_x1" : "_x2"),
+			    {.rate = r, .modes = {m, warp::Mode::OFF}, .osc = osc, .slots = slots});
+		}
+	}
+	add("pm_then_squeeze",
+	    {.rate = warp::Rate::X2, .modes = {warp::Mode::FM_PHASE, warp::Mode::PW_SQUEEZE}, .osc = osc, .slots = slots});
+	add("squeeze_then_pm",
+	    {.rate = warp::Rate::X2, .modes = {warp::Mode::PW_SQUEEZE, warp::Mode::FM_PHASE}, .osc = osc, .slots = slots});
+	add("fold_then_drive",
+	    {.rate = warp::Rate::X2, .modes = {warp::Mode::FOLD, warp::Mode::DRIVE}, .osc = osc, .slots = slots});
+	add("feedback", {.rate = warp::Rate::X2,
+	                 .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
+	                 .feedback = true,
+	                 .osc = osc,
+	                 .slots = slots});
+	for (const warp::Shape sh : {warp::Shape::SAW, warp::Shape::TRIANGLE, warp::Shape::SINE, warp::Shape::PULSE}) {
+		add("shape" + std::to_string(static_cast<int>(sh)), {.shape = sh, .osc = osc});
+	}
+	{
+		const std::vector<f32> wide =
+		    render({.rate = warp::Rate::X2, .modes = {warp::Mode::FOLD, warp::Mode::OFF}, .osc = osc, .slots = slots},
+		           kN, signal, master);
+		HalfbandDecimator<f32> d;
+		std::vector<f32> y(kN / 2);
+		d.decimate(wide, y);
+		out.emplace_back("decimated", digest(y));
+	}
+	return out;
+}
 
 } // namespace
 
@@ -218,6 +283,17 @@ describe warp_osc_spec_body("warped oscillator", ${
 					for (std::size_t i = 0; i < kN; ++i) { expect(out[i].get(l)).to_equal(scalar[i]); }
 				}
 			}
+		}
+	});
+	it("pins every mode's output by digest", _ {
+		const auto got = pinned_digests();
+		if (std::getenv("WARP_OSC_PRINT") != nullptr) {
+			for (const auto& [name, d] : got) { std::printf("    {\"%s\", 0x%08xU},\n", name.c_str(), d); }
+		}
+		expect(got.size()).to_equal(warp_records::kOscDigests.size());
+		for (std::size_t i = 0; i < got.size() && i < warp_records::kOscDigests.size(); ++i) {
+			expect(got[i].first).to_equal(std::string{warp_records::kOscDigests[i].name});
+			expect(got[i].second).to_equal(warp_records::kOscDigests[i].digest);
 		}
 	});
 });
