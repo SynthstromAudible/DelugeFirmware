@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/phase_warps.h"
 
 #include <algorithm>
@@ -138,6 +139,46 @@ describe warp_kernels_spec_body("warp kernels", ${
 				expect(as.get(i)).to_equal(warp::pw_asym(kPhase[i], 0.3f, 0.5f / 0.3f, 0.5f / 0.7f));
 				expect(ha.get(i)).to_equal(warp::pw_harmonic(kPhase[i], uint32_t{2}, 0.25f));
 				expect(sy.get(i)).to_equal(warp::sync_reset(kPhase[i], warp::rising(-0.5f, kSignal[i])));
+			}
+		});
+	});
+	context("output domain", _ {
+		it("multiplies for ring and AM", _ {
+			expect(warp::ring(0.5f, -0.5f)).to_equal(-0.25f);
+			expect(warp::am(0.5f, 0.5f, 1.f)).to_equal(0.75f);
+			expect(warp::am(0.5f, -1.f, 1.f)).to_equal(0.f);
+		});
+		it("folds: identity inside ±1, a triangle outside", _ {
+			for (f32 x : {-1.f, -0.5f, 0.f, 0.25f, 1.f}) {
+				expect(warp::fold(x, 1.f)).to_be_within(1e-5f).of(x);
+			}
+			expect(warp::fold(0.75f, 2.f)).to_be_within(1e-5f).of(0.5f);
+			expect(warp::fold(1.f, 3.f)).to_be_within(1e-5f).of(-1.f);
+			expect(warp::fold(-0.75f, 2.f)).to_be_within(1e-5f).of(-0.5f);
+		});
+		it("drives into a soft clip that reaches ±1 at 1.5 and stays there", _ {
+			expect(warp::drive(1.f, 1.5f)).to_be_within(1e-6f).of(1.f);
+			expect(warp::drive(-1.f, 4.f)).to_be_within(1e-6f).of(-1.f);
+			expect(warp::drive(0.1f, 1.f)).to_be_within(1e-6f).of(0.1f - ((4.f / 27.f) * 0.001f));
+		});
+		it("mixes dry into wet", _ {
+			expect(warp::mix(1.f, 0.f, 0.25f)).to_equal(0.75f);
+		});
+		it("runs every lane as the scalar kernel, bit for bit", _ {
+			const Pack<f32, 4> x = signals<4>();
+			const Pack<f32, 4> m{0.3f};
+			const Pack<f32, 4> g{5.5f};
+			const Pack<f32, 4> r = warp::ring(x, m);
+			const Pack<f32, 4> a = warp::am(x, m, Pack<f32, 4>{0.8f});
+			const Pack<f32, 4> f = warp::fold(x, g);
+			const Pack<f32, 4> d = warp::drive(x, g);
+			const Pack<f32, 4> w = warp::mix(x, m, Pack<f32, 4>{0.4f});
+			for (std::size_t i = 0; i < 4; ++i) {
+				expect(r.get(i)).to_equal(warp::ring(kSignal[i], 0.3f));
+				expect(a.get(i)).to_equal(warp::am(kSignal[i], 0.3f, 0.8f));
+				expect(f.get(i)).to_equal(warp::fold(kSignal[i], 5.5f));
+				expect(d.get(i)).to_equal(warp::drive(kSignal[i], 5.5f));
+				expect(w.get(i)).to_equal(warp::mix(kSignal[i], 0.3f, 0.4f));
 			}
 		});
 	});
