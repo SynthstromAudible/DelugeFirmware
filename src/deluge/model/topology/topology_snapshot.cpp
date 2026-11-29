@@ -25,8 +25,6 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
-#include <algorithm>
-#include <cstddef>
 #include <unordered_map>
 #include <utility>
 
@@ -128,26 +126,29 @@ template <class T>
 	return view;
 }
 
-/// Whether @p snapshot holds every output on @p song's list and every drum on each kit's, in the lists' numbers.
+/// Whether @p snapshot holds exactly the outputs on @p song's list, in its order, and exactly each kit's drums, in
+/// theirs: the same objects, not only as many (two outputs on one id resolve to one).
 [[nodiscard]] bool holds_every_object(const TopologySnapshot& snapshot, const ::Song& song) {
-	std::size_t outputs = 0;
-	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		outputs++;
-	}
-	if (outputs != snapshot.tracks.size()) {
-		return false;
-	}
-	return std::ranges::all_of(snapshot.tracks, [](const TrackView& track) {
-		if (track.runtime->type != OutputType::KIT) {
-			return true;
+	const Output* output = song.live.media.first_output;
+	for (const TrackView& track : snapshot.tracks) {
+		if (output == nullptr || track.runtime != output) {
+			return false;
 		}
-		std::size_t drums = 0;
-		for (const Drum* drum = static_cast<const ::Kit*>(track.runtime)->firstDrum; drum != nullptr;
-		     drum = drum->next) {
-			drums++;
+		if (output->type == OutputType::KIT) {
+			const Drum* drum = static_cast<const ::Kit*>(output)->firstDrum;
+			for (const Drum* row : track.rows) {
+				if (drum == nullptr || row != drum) {
+					return false;
+				}
+				drum = drum->next;
+			}
+			if (drum != nullptr) {
+				return false;
+			}
 		}
-		return drums == track.rows.size();
-	});
+		output = output->next;
+	}
+	return output == nullptr;
 }
 
 } // namespace

@@ -17,7 +17,6 @@
 #pragma once
 
 #include "model/output.h"
-#include "model/song/song.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
 
@@ -41,11 +40,12 @@ struct RenderWalkCounts {
 /// @param changed  Whether a change to the lists was noted while it ran.
 void note_render_walk(bool snapshot, bool changed) noexcept;
 
-/// @return The walks counted so far.
+/// @brief [audio] [interaction] The walks counted so far.
+/// @return The counts.
 [[nodiscard]] RenderWalkCounts render_walk_counts() noexcept;
 
-/// @brief Host-only: zeroes the counts, after a test that changes the lists mid-walk on purpose.
-void reset_render_walk_counts() noexcept;
+/// @brief [interaction] Takes back one changed_mid_walk a test caused on purpose, leaving any other counted.
+void discount_deliberate_changed_walk() noexcept;
 #endif
 
 /// @brief [audio] [interaction] Visits @p song's outputs in order: the published snapshot's tracks when
@@ -55,7 +55,8 @@ void reset_render_walk_counts() noexcept;
 /// noted during a snapshot walk, and the harness fails on one.
 /// @param song  The song whose outputs to visit.
 /// @param visit Called with each output.
-template <std::invocable<Output&> Visit>
+template <class Visit>
+requires std::invocable<Visit&, Output&>
 void for_each_output(const ::Song& song, Visit&& visit) {
 	if (const TopologySnapshot* snapshot = render_topology(song)) {
 #ifdef DELUGE_HOST
@@ -69,7 +70,7 @@ void for_each_output(const ::Song& song, Visit&& visit) {
 #endif
 		return;
 	}
-	for (Output *output = song.live.media.first_output, *next; output != nullptr; output = next) {
+	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
 		next = output->next; // read before the visit, beside the fields the visitor reads first
 		std::invoke(visit, *output);
 	}

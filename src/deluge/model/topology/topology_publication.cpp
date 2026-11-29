@@ -85,9 +85,15 @@ uint32_t published_generation() noexcept {
 	return published_gen.load(std::memory_order_acquire);
 }
 
+Output* first_output(const ::Song& song) noexcept {
+	return song.live.media.first_output;
+}
+
 const TopologySnapshot* render_topology(const ::Song& song) noexcept {
 	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
-	if (published_generation() != topology_generation()) {
+	const uint32_t noted = topology_generation();
+	const uint32_t published = published_generation();
+	if (published != noted) {
 		return nullptr; // a noted change is not published yet: the lists hold it
 	}
 	const TopologySnapshot* snapshot = published_topology();
@@ -237,11 +243,10 @@ RenderWalkCounts render_walk_counts() noexcept {
 	};
 }
 
-void reset_render_walk_counts() noexcept {
-	walks_snapshot.store(0, std::memory_order_relaxed);
-	walks_lists.store(0, std::memory_order_relaxed);
-	walks_changed.store(0, std::memory_order_relaxed);
+void discount_deliberate_changed_walk() noexcept {
+	walks_changed.fetch_sub(1, std::memory_order_relaxed);
 }
+
 } // namespace deluge::model
 
 /// @brief [task] Snapshot walks during which a change to the lists was noted, for the golden harness's exit check.

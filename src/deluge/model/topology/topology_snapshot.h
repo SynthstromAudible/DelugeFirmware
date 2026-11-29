@@ -54,8 +54,9 @@ struct TopologySnapshot {
 	std::vector<Clip*> session_clips;          ///< The session's clips in order.
 	std::vector<Clip*> arrangement_only_clips; ///< The clips only the arrangement plays.
 	const ::Song* song{nullptr};               ///< The song whose runtime objects it names.
-	/// Whether it holds every output on the song's list and every drum on each kit's: an object with no id has no
-	/// record, so a snapshot without it would walk fewer objects than the lists.
+	/// Whether it holds exactly the outputs on the song's list and each kit's drums, the same objects in the same
+	/// order: an object with no id has no record, and two on one id resolve to one, so a snapshot that is not would
+	/// walk other objects than the lists.
 	bool complete{false};
 	bool operator==(const TopologySnapshot&) const = default;
 };

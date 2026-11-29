@@ -1756,8 +1756,38 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
 
+	// Two outputs on one id resolve to one: the counts agree, the objects do not, and the lists are walked
+	ParamManagerForTimeline first_params;
+	ParamManagerForTimeline second_params;
+	Instrument* first = StorageManager::createNewInstrument(OutputType::KIT, &first_params);
+	Instrument* second = StorageManager::createNewInstrument(OutputType::KIT, &second_params);
+	ctx.song.addOutput(first);
+	ctx.song.addOutput(second);
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: two kits on their own ids are whole");
+	const uint32_t second_id = second->id().value_or(0);
+	second->setId(first->id().value_or(0));
+	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) == nullptr,
+	      "render topology: a snapshot naming one output twice and another not at all is not walked");
+	second->setId(second_id);
+	for (Instrument* instrument : {first, second}) {
+		ctx.song.removeOutputFromMainList(instrument);
+	}
+	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names them now
+	for (Instrument* instrument : {first, second}) {
+		void* instrument_memory = dynamic_cast<void*>(instrument);
+		instrument->~Instrument();
+		delugeDealloc(instrument_memory);
+	}
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the two kits");
+
 	// A walk over the snapshot whose visitor changes the lists is counted: it would not see the change
+	check(ctx.song.live.media.first_output != nullptr, "render topology: the song has an output to walk");
 	const uint32_t changed_before = model::render_walk_counts().changed_mid_walk;
+	check(changed_before == 0, "render topology: no walk before this one changed the lists");
 	bool marked = false;
 	model::for_each_output(ctx.song, [&](Output& /*output*/) {
 		if (!marked) {
@@ -1767,7 +1797,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	});
 	check(model::render_walk_counts().changed_mid_walk == changed_before + 1,
 	      "render topology: a change noted during a snapshot walk is counted");
-	model::reset_render_walk_counts(); // on purpose: the harness fails a run that has one
+	model::discount_deliberate_changed_walk(); // this one was on purpose: the harness fails a run with any other
 	deluge::bridge::refresh_topology_if_dirty();
 }
 
