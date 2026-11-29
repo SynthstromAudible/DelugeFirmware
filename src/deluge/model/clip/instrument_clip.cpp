@@ -47,6 +47,7 @@
 #include "model/scale/preset_scales.h"
 #include "model/scale/scale_change.h"
 #include "model/scale/utils.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/automation/record_events.h"
@@ -3452,6 +3453,19 @@ useRootNote:
 	}
 }
 
+namespace {
+/// Whether any clip of @p clip's kit other than @p clip has a NoteRow for @p drum.
+bool drumIsUsedByAnotherClipOf(Song* song, InstrumentClip* clip, Drum* drum) {
+	for (Clip* other : AllClips::everywhere(song)) {
+		if (other != clip && other->output == clip->output
+		    && static_cast<InstrumentClip*>(other)->getNoteRowForDrum(drum) != nullptr) {
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
 // Returns whether whole Clip should be deleted
 bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 
@@ -3477,10 +3491,10 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 				// effect. Thanks
 
 				// We'd ultimately love to just delete the Drum. But beware that multiple NoteRows in different Clips
-				// may have the same Drum. We used to just delete it, leading to a crash sometimes! Now, if we just do
-				// this for the active Clip, it should be ok right, cos no other Clip is going to be doing anything on
-				// its NoteRow?
-				if (clipIsActive && noteRow->drum) {
+				// may have the same Drum, so it is deleted only from the active Clip, and only when no other Clip of
+				// this Kit has a NoteRow for it: other Clips of the Kit can survive Song::deleteSoundsWhichWontSound()
+				// (the one the view's knobs are on, for one).
+				if (clipIsActive && noteRow->drum && !drumIsUsedByAnotherClipOf(song, this, noteRow->drum)) {
 
 					// This check is ALPHA_OR_BETA_VERSION-only, so it compiles out on a release build: a drum with
 					// genuinely active voices could still reach the SoundDrum branch below on release. What actually
