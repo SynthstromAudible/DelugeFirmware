@@ -51,7 +51,7 @@ endif()
 
 # VERSION mirrors the firmware top-level (project(Deluge VERSION ...)) so the
 # generated util/firmware_version.h gets non-empty PROJECT_VERSION_* components.
-project(DelugeHostSim VERSION 1.3.0 LANGUAGES C CXX)
+project(DelugeHostSim VERSION 1.4.0 LANGUAGES C CXX)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
 
