@@ -108,6 +108,8 @@ bool DocumentSaver::deferStep() {
 /// The borrow is why every exit calls releaseWriter(): left in memory mode, the shared
 /// serialiser silently stops reaching the card for everyone after this save.
 void DocumentSaver::runSerializePhase() {
+	// "Saving" stays up until the save ends (`endSave`), whichever way it ends.
+	display->displayLoadingAnimationText("Saving");
 	// No card contact at all. This is the half of a save that needs no storage.
 	smSerializer.reset();
 	smSerializer.setMemoryBased();
@@ -379,6 +381,7 @@ void DocumentSaver::runFinishPhase() {
 }
 
 void DocumentSaver::endSave(DocumentSaveEvent event) {
+	display->removeWorkingAnimation();
 	if (event != DocumentSaveEvent::Saved && toTemp_ && !swapStarted_ && !writePath_.empty()) {
 		// Failed before the swap: the target is untouched, and the temp file is at best a copy that failed its check.
 		// Best effort; a leftover is hidden from every browser.

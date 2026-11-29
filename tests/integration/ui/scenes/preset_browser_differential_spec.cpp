@@ -134,16 +134,8 @@ struct SongScope {
 			song.instrument->dirPath = spec.dir;
 		}
 		if (!spec.holder.empty()) {
-			// A second synth on a clip of its own, holding the slot the case saves into; the case's clip stays current.
-			ParamManagerForTimeline params;
-			InstrumentClip* const clip = fx::detail::make_session_clip(song.song);
-			auto* synth =
-			    static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
-			synth->dirPath = "SYNTHS";
-			synth->name = spec.holder;
-			synth->setupAsDefaultSynth(&params);
-			fx::detail::attach(song.song, clip, synth, params);
-			song.song->setCurrentClip(song.clip);
+			// A second synth holding the slot the case saves into.
+			(void)fx::add_session_synth(song, spec.holder);
 		}
 		fx::make_current(song.song);
 	}

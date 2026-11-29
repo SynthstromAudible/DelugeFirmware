@@ -3,9 +3,11 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/save/document_saver.h"
+#include "gui/ui/save/save_ui.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
@@ -21,6 +23,8 @@
 namespace {
 
 namespace fx = deluge::ui::scenes::spec;
+using deluge::ui::scenes::spec::PopupCapture;
+using deluge::ui::scenes::spec::PopupEvent;
 
 std::vector<DocumentSaveEvent> g_events;
 
@@ -42,6 +46,17 @@ deluge::storage::SaveRequest request_for(const std::string& name, bool may_overw
 bool on_card(const char* path) {
 	return StorageManager::fileExists(path).value_or(false);
 }
+
+/// @brief A save screen whose document does not end as its read-back expects: the check must fail it.
+class WrongTailScreen final : public SaveUI {
+public:
+	bool serializeForSave(XMLSerializer& into) override {
+		into.write("<doc>\n</doc>\n");
+		return true;
+	}
+	[[nodiscard]] const char* verifyTailForSave() const override { return "\n</other>\n"; }
+	UIType getUIType() override { return UIType::NONE; }
+};
 
 /// @brief Run the save until it ends, as the save job would.
 void run_out() {
@@ -70,17 +85,8 @@ struct Scope {
 		        .clip = song.clip};
 	}
 
-	/// @brief A second synth on a clip of its own named @p name, in SYNTHS; the first clip stays current.
-	void add_synth(const std::string& name) {
-		ParamManagerForTimeline params;
-		InstrumentClip* const clip = fx::detail::make_session_clip(song.song);
-		auto* other = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
-		other->dirPath = "SYNTHS";
-		other->name = name;
-		other->setupAsDefaultSynth(&params);
-		fx::detail::attach(song.song, clip, other, params);
-		song.song->setCurrentClip(song.clip);
-	}
+	/// @brief A second synth in SYNTHS named @p name: a slot the song holds.
+	void add_synth(const std::string& name) { (void)fx::add_session_synth(song, name); }
 	Scope(const Scope&) = delete;
 	Scope& operator=(const Scope&) = delete;
 };
@@ -203,6 +209,97 @@ describe document_saver("the document saver", $ {
 		expect(drum->path).to_equal(std::string{"SYNTHS"});
 		expect(on_card("SYNTHS/ROWSOUND.XML")).to_be_true();
 		fx::make_current(saved);
+	});
+
+	it("shows Saving while a save runs, takes it down at the end, and says PRESET SAVED once the preset lands", _ {
+		Scope scope;
+		PopupCapture capture;
+		expect(documentSaver.beginSave(request_for("SHOWN", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		const bool shown = capture.count(PopupEvent::Kind::WORKING) > 0;
+		const bool taken_down = capture.count(PopupEvent::Kind::CLEAR_WORKING) > 0;
+		expect(shown).to_be_true();
+		expect(taken_down).to_be_true();
+		expect(capture.count(PopupEvent::Kind::CONSOLE)).to_equal(size_t{1});
+	});
+
+	it("hands the shared serialiser back to the card after every ending", _ {
+		Scope scope;
+		scope.add_synth("TAKEN");
+		expect(documentSaver.beginSave(request_for("BACKTOCARD", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(smSerializer.isMemoryBased()).to_be_false(); // saved
+		expect(documentSaver.beginSave(request_for("TAKEN", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(smSerializer.isMemoryBased()).to_be_false(); // refused
+		expect(documentSaver.beginSave(request_for("SYNT004", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(smSerializer.isMemoryBased()).to_be_false(); // the name taken
+	});
+
+	it("fails a write the card refuses (its folder is a file), showing why and writing nothing", _ {
+		Scope scope;
+		const deluge::storage::SaveRequest nowhere{.consumer = deluge::storage::SaveConsumer::EnterKey,
+		                                           .mayOverwrite = false,
+		                                           .collectingSamples = false,
+		                                           .filePath = "SYNTHS/BASS.XML/X.XML",
+		                                           .enteredText = "X",
+		                                           .dirPath = "SYNTHS/BASS.XML"};
+		PopupCapture capture;
+		expect(documentSaver.beginSave(nowhere, scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(g_events.size()).to_equal(std::size_t{1});
+		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Failed));
+		expect(on_card("SYNTHS/BASS.XML/X.XML")).to_be_false();
+		const bool told = capture.count(PopupEvent::Kind::ERROR_CODE) + capture.count(PopupEvent::Kind::POPUP) > 0;
+		expect(told).to_be_true();
+		expect(smSerializer.isMemoryBased()).to_be_false();
+	});
+
+	it("fails a document whose read-back finds the wrong ending, and counts it as neither saved nor verified", _ {
+		Scope scope;
+		static WrongTailScreen screen;
+		const int32_t completed = documentSaver.savesCompleted();
+		const int32_t verified = documentSaver.savesVerified();
+		expect(documentSaver.beginSave(request_for("WRONGTAIL", false),
+		                               {.kind = deluge::gui::save::DocumentKind::Legacy, .legacy = &screen}, &heard))
+		    .to_be_true();
+		run_out();
+		expect(g_events.size()).to_equal(std::size_t{1});
+		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Failed));
+		expect(documentSaver.savesCompleted()).to_equal(completed);
+		expect(documentSaver.savesVerified()).to_equal(verified);
+	});
+
+	it("refuses a kit row's sound onto a slot another instrument in the song holds", _ {
+		fx::SongFixture kit = fx::make_kit_song();
+		Song* const saved = currentSong;
+		fx::make_current(kit.song);
+		g_events.clear();
+		(void)fx::add_session_synth(kit, "TAKEN");
+		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
+		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
+		const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::KitRow,
+		                                         .output_type = OutputType::SYNTH,
+		                                         .drum = drum,
+		                                         .params = row != nullptr ? &row->paramManager : nullptr};
+		expect(documentSaver.beginSave(request_for("TAKEN", false), job, &heard)).to_be_true();
+		expect(g_events.size()).to_equal(std::size_t{1});
+		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Refused));
+		fx::make_current(saved);
+	});
+
+	it("reads back a synth, kit or MIDI preset against its own closing tag, and nothing else", _ {
+		const auto tail = [](OutputType type) {
+			const char* const t = deluge::gui::save::verify_tail(
+			    {.kind = deluge::gui::save::DocumentKind::InstrumentPreset, .output_type = type});
+			return t != nullptr ? std::string{t} : std::string{"none"};
+		};
+		expect(tail(OutputType::SYNTH)).to_equal(std::string{"\n</sound>\n"});
+		expect(tail(OutputType::KIT)).to_equal(std::string{"\n</kit>\n"});
+		expect(tail(OutputType::MIDI_OUT)).to_equal(std::string{"\n</midi>\n"});
+		expect(tail(OutputType::CV)).to_equal(std::string{"none"});
+		expect(tail(OutputType::AUDIO)).to_equal(std::string{"none"});
 	});
 });
 // clang-format on

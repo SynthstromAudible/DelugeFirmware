@@ -6,10 +6,12 @@
 
 #include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
+#include "gui/ui/shell_host/card_answers.h"
 #include "hid/display/display.h"
+#include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
+#include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/file_catalogue.h"
 
 #include <string>
 #include <utility>
@@ -22,10 +24,6 @@ using deluge::ui::scenes::bind::SaveOutcome;
 using deluge::ui::scenes::bind::SaveRefusal;
 using deluge::ui::scenes::bind::SaveRequest;
 using deluge::ui::scenes::bind::SaveResult;
-
-[[nodiscard]] int16_t code_of(Error error) {
-	return static_cast<int16_t>(std::to_underlying(error));
-}
 
 class HostPresetSave final : public deluge::ui::scenes::bind::PresetSave {
 public:
@@ -52,6 +50,11 @@ public:
 		if (SaveUI::anySaveInFlight()) {
 			return std::unexpected(SaveRefusal::InFlight);
 		}
+		if (job_.kind == deluge::gui::save::DocumentKind::InstrumentPreset) {
+			// What `SaveInstrumentPresetUI::performSave` saved: the instrument and clip current when SAVE is pressed.
+			job_.instrument = getCurrentInstrument();
+			job_.clip = getCurrentClip();
+		}
 		std::string path = request.dir;
 		path.append("/").append(request.name).append(extension());
 		outcome_.reset();
@@ -76,11 +79,7 @@ public:
 	[[nodiscard]] std::string_view target_dir() const override { return dir_; }
 	[[nodiscard]] std::string_view extension() const override { return ".XML"; }
 	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
-		const Error error = deluge::storage::FileCatalogue::makeFolder(path);
-		if (error != Error::NONE) {
-			return std::unexpected(code_of(error));
-		}
-		return {};
+		return shell_host::make_folder(path);
 	}
 
 private:
@@ -105,8 +104,7 @@ void HostPresetSave::heard(DocumentSaveEvent event, const deluge::storage::SaveR
 		self.outcome_ = SaveOutcome{.result = SaveResult::Saved};
 		return;
 	case DocumentSaveEvent::Exists:
-		// The browser asks to overwrite; the "Saving" animation the save raised goes first.
-		display->removeWorkingAnimation();
+		// The browser asks to overwrite.
 		self.outcome_ = SaveOutcome{.result = SaveResult::Exists};
 		return;
 	case DocumentSaveEvent::Refused:

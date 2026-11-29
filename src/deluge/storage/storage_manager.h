@@ -116,6 +116,8 @@ public:
 	/// Needed because the shared serialiser is borrowed for memory-backed work and then handed back:
 	/// left in memory mode it would silently stop reaching the card for everyone after it.
 	void clearMemoryBased() { memoryBased = false; }
+	/// @return Whether writes go to the in-memory buffer rather than the card.
+	[[nodiscard]] bool isMemoryBased() const { return memoryBased; }
 
 	/// @brief Bytes the buffer can currently hold. GROWS as a memory-backed document outgrows it.
 	[[nodiscard]] uint32_t bufferCapacity() const { return bufferSize; }

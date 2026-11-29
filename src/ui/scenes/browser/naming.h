@@ -23,6 +23,12 @@
 
 namespace deluge::ui::scenes::browser {
 
+/// @return Whether @p a and @p b are equal, ignoring ASCII letter case.
+[[nodiscard]] bool caseless_equal(std::string_view a, std::string_view b) noexcept;
+
+/// @return @p name without its extension: up to its last dot, or the whole name when it has none.
+[[nodiscard]] std::string_view stem_of(std::string_view name) noexcept;
+
 /// @brief What a folder holds of a name's family: the variations `next_default_name` must not hand out.
 class NameFamily {
 public:

@@ -10,6 +10,7 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
+#include "gui/ui/shell_host/card_answers.h"
 #include "hid/display/display.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
@@ -36,10 +37,6 @@ using deluge::ui::scenes::bind::SaveOutcome;
 using deluge::ui::scenes::bind::SaveRefusal;
 using deluge::ui::scenes::bind::SaveRequest;
 using deluge::ui::scenes::bind::SaveResult;
-
-[[nodiscard]] int16_t code_of(Error error) {
-	return static_cast<int16_t>(error);
-}
 
 // --- the loader ---------------------------------------------------------------------------------
 
@@ -111,11 +108,7 @@ public:
 		return deluge::storage::extensionOf(deluge::storage::kSongSaveFormat);
 	}
 	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
-		const Error error = deluge::storage::FileCatalogue::makeFolder(path);
-		if (error != Error::NONE) {
-			return std::unexpected(code_of(error));
-		}
-		return {};
+		return shell_host::make_folder(path);
 	}
 
 private:

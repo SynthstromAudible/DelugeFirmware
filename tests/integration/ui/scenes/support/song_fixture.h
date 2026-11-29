@@ -51,6 +51,8 @@
 #include "storage/storage_manager.h"
 
 #include <new>
+#include <string>
+#include <string_view>
 
 namespace deluge::ui::scenes::spec {
 
@@ -212,6 +214,21 @@ inline SongFixture make_kit_song() {
 	detail::attach(f.song, f.clip, kit, params);
 	f.instrument = kit;
 	return f;
+}
+
+/// @brief Give @p f's song a second synth, named @p name in `SYNTHS`, on a session clip of its own; @p f's clip stays
+///        current. A slot another instrument in the song holds.
+/// @return The synth.
+inline SoundInstrument* add_session_synth(SongFixture& f, std::string_view name) {
+	ParamManagerForTimeline params;
+	InstrumentClip* const clip = detail::make_session_clip(f.song);
+	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
+	synth->dirPath = "SYNTHS";
+	synth->name = std::string{name};
+	synth->setupAsDefaultSynth(&params);
+	detail::attach(f.song, clip, synth, params);
+	f.song->setCurrentClip(f.clip);
+	return synth;
 }
 
 /// @brief Give a kit fixture one drum with a note row, and select it -- the model half of

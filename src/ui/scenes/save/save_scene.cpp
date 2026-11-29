@@ -90,19 +90,6 @@ static_assert(SaveScene::kLongPressMs == browser::kLongPressMs, "one long press 
 /// @brief How often the browser is woken while a listing or a save is out.
 constexpr uint32_t kPollMs = browser::kListingPollMs;
 
-[[nodiscard]] bool caseless_equal(std::string_view a, std::string_view b) noexcept {
-	return a.size() == b.size() && std::ranges::equal(a, b, [](char x, char y) {
-		       const auto lower = [](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c; };
-		       return lower(x) == lower(y);
-	       });
-}
-
-/// @return @p name without its extension.
-[[nodiscard]] std::string_view stem_of(std::string_view name) noexcept {
-	const size_t dot = name.rfind('.');
-	return dot == std::string_view::npos ? name : name.substr(0, dot);
-}
-
 Result repaint_all() {
 	Result r;
 	r.handled = true;
@@ -179,12 +166,12 @@ void SaveScene::Survey::observe(std::string_view file_name) {
 		return;
 	}
 	family_->observe(file_name);
-	const std::string_view stem = stem_of(file_name);
-	saw_current_ = saw_current_ || caseless_equal(stem, current_);
+	const std::string_view stem = browser::stem_of(file_name);
+	saw_current_ = saw_current_ || browser::caseless_equal(stem, current_);
 	// `Browser::getUnusedSlot` numbers on from the last name sorting before the prefix's own; only a slot name (the
 	// prefix, then digits) counts here, so a folder of other names starts again at 1 rather than at their digits.
 	if (slot_prefix_.empty() || stem.size() <= slot_prefix_.size()
-	    || !caseless_equal(stem.substr(0, slot_prefix_.size()), slot_prefix_)) {
+	    || !browser::caseless_equal(stem.substr(0, slot_prefix_.size()), slot_prefix_)) {
 		return;
 	}
 	uint32_t number = 0;

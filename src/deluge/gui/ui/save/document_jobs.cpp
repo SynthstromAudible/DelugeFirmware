@@ -24,7 +24,6 @@ namespace {
 	                                             false)
 	    != nullptr) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME));
-		display->removeWorkingAnimation();
 		return false;
 	}
 	currentSong->deleteHibernatingInstrumentWithSlot(type, request.enteredText.c_str());
@@ -33,7 +32,6 @@ namespace {
 
 /// @brief The end of a preset's save once its document is on the card.
 void preset_saved() {
-	display->removeWorkingAnimation();
 	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
 }
 

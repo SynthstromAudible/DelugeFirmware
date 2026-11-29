@@ -96,14 +96,7 @@ describe preset_save_port("the host's preset saver", $ {
 
 	it("reports SAME NAME as a failure with no error code: another synth in the song holds the slot", _ {
 		Scope scope;
-		ParamManagerForTimeline params;
-		InstrumentClip* const clip = fx::detail::make_session_clip(scope.song.song);
-		auto* other = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
-		other->dirPath = "SYNTHS";
-		other->name = "HELD";
-		other->setupAsDefaultSynth(&params);
-		fx::detail::attach(scope.song.song, clip, other, params);
-		scope.song.song->setCurrentClip(scope.song.clip);
+		(void)fx::add_session_synth(scope.song, "HELD");
 		const std::optional<bind::SaveOutcome> refused = save_answered(seams::DocumentSaveAnswer::Saved, "HELD");
 		expect(result_of(refused)).to_equal(static_cast<int>(bind::SaveResult::Failed));
 		const bool has_error = refused.has_value() && refused->error.has_value();
@@ -125,6 +118,7 @@ describe preset_save_port("the host's preset saver", $ {
 			documentSaver.routine();
 		}
 		expect(result_of(port.take_outcome())).to_equal(static_cast<int>(bind::SaveResult::Saved));
+		(void)deluge::io::unlink("SYNTHS/RUNNING.XML"); // the card stays as the other examples expect it
 	});
 
 	it("tells the browser a kit row's sound's name and path", _ {
