@@ -107,13 +107,13 @@ bool Slicer::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
 
 	if (slicerMode == SLICER_MODE_REGION) {
-		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 		waveformRenderer.renderFullScreen(waveformBasicNavigator.sample, waveformBasicNavigator.xScroll,
 		                                  waveformBasicNavigator.xZoom, image, &waveformBasicNavigator.renderData);
 	}
 	else if (slicerMode == SLICER_MODE_MANUAL) {
 
-		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+		// renderFullScreen() returns early, without drawing, if it can't get the waveform yet (e.g. the card's busy)
+		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		waveformRenderer.renderFullScreen(waveformBasicNavigator.sample, waveformBasicNavigator.xScroll,
 		                                  waveformBasicNavigator.xZoom, myImage, &waveformBasicNavigator.renderData);
 
