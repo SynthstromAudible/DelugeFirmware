@@ -691,6 +691,38 @@ describe dx_cartridge("the DX7 cartridge", ${
 		settle(r);
 		expect(r.shell.stack().depth()).to_equal(size_t{0});
 	});
+
+	it("loads the program a turn lands on and closes the menu when SELECT comes in the same tick", _ {
+		load_bank();
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		writes.calls.clear();
+		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, kSelectEncoder, 0, 2}, r.now += 10);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(writes.calls.empty()).to_be_false();
+		if (!writes.calls.empty()) {
+			expect(writes.calls.back().kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::DX_PROGRAM);
+			expect(writes.calls.back().value).to_equal(int64_t{1});
+		}
+		settle(r);
+		expect(r.shell.stack().depth()).to_equal(size_t{0});
+	});
+
+	it("draws the cartridge page's title only with no bank, and loads nothing on a turn", _ {
+		select_language();
+		DX7Cartridge* const held = std::exchange(bank(), nullptr);
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		expect(inked_from_row(r.fake.pbm(0), 19)).to_equal(0);
+		writes.calls.clear();
+		r.turn(2);
+		expect(writes.calls.size()).to_equal(size_t{0});
+		bank() = held;
+	});
 });
 
 describe dx_cartridge_reference_rows("the DX7 cartridge: the reference rows", ${

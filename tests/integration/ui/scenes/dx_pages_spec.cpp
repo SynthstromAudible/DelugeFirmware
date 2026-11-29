@@ -451,6 +451,28 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(writes.calls.back().dx_patch->random_detune).to_equal(5);
 	});
 
+	it("moves the breakpoint's pad blink on the tick of a breakpoint turn", _ {
+		// The grid draws after the OLED and before `after_render`: the blink it plans reads the breakpoint the turn set.
+		select_language();
+		MenuRig r;
+		IsomorphicRoot root{r.song.clip};
+		r.song.clip->keyboardState.isomorphic.scrollOffset = 40;
+		r.song.clip->keyboardState.isomorphic.rowInterval = 5;
+		r.patch().params[1 * 21 + 8] = 45;
+		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
+		menu_scene().land_dx(menu::DxState{.param = 1 * 21 + 8});
+		r.open(nodes::dx_param);
+		r.turn(5);
+		const std::optional<dx::Pad> want = dx::breakpoint_pad(50, 40, 5);
+		expect(want.has_value()).to_be_true();
+		expect(r.state().blink_plan.param.valid).to_be_true();
+		if (want.has_value()) {
+			expect(static_cast<int32_t>(r.state().blink_plan.param.x)).to_equal(static_cast<int32_t>(want->x));
+			expect(static_cast<int32_t>(r.state().blink_plan.param.y)).to_equal(static_cast<int32_t>(want->y));
+		}
+	});
+
 	it("steps the param on a horizontal turn, wrapping, and the operator under Shift, staying put where main hangs", _ {
 		MenuRig r;
 		menu_scene().land_dx(menu::DxState{.param = dx::kLastParam});

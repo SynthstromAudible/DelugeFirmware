@@ -101,6 +101,22 @@ inline std::string below_bezel(const std::string& pbm) {
 	return out + pbm.substr(pos);
 }
 
+/// @brief How many pixels @p pbm (a P1 panel) inks on its rows from @p first_row down: none on a page that draws its
+///        title only, below the title's separator.
+inline int32_t inked_from_row(const std::string& pbm, int32_t first_row) {
+	std::istringstream in(pbm);
+	std::string magic;
+	int32_t width = 0;
+	int32_t height = 0;
+	in >> magic >> width >> height;
+	int32_t inked = 0;
+	int32_t bit = 0;
+	for (int32_t i = 0; i < width * height && (in >> bit); i++) {
+		inked += (i / width >= first_row && bit != 0) ? 1 : 0;
+	}
+	return inked;
+}
+
 /// Matrix coordinates and encoder indices (`kMatrix`, `kDelugeEncoders`, `ui/shell/profiles/deluge.cpp`).
 constexpr uint8_t kSelectEncoder = 3;
 constexpr uint8_t kHorizontalEncoder = 1;
