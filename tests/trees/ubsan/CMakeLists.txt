@@ -1,21 +1,24 @@
-# The DSP library specs (tests/unit/dsp) built with UndefinedBehaviorSanitizer's signed-overflow, shift and
-# float-to-int conversion checks, any finding fatal.
+# The DSP library specs (tests/unit/dsp) built with UndefinedBehaviorSanitizer's signed-overflow, shift, float-to-int
+# conversion and array-bounds checks, any finding fatal.
 #
 # The host tree builds the same specs, and on the host a plain signed `+` gives the values wrapping_add gives, so an
 # overflow there passes unseen. Here the overflow itself fails the spec. A float-to-int conversion out of range is
 # likewise undefined, and the targets differ (x86 gives INT32_MIN where the A9's VCVT saturates): here it fails the
 # spec on the host, where the host tree would see only a host-only value. The -m32 flags match tests/trees/host, so
-# these are the same specs at the same word size.
+# these are the same specs at the same word size. An index outside an array of known size (a lookup table indexed
+# with a negative note within the octave, say) quietly reads a neighbour's bytes in the host tree; here it fails the
+# spec.
 #
 # Only the specs are instrumented: CppSpec and argon are made available (by specs.cmake) before the sanitizer flags are
 # added, so a finding names the DSP library code or a header it includes, never the test framework.
 #
 # Gate dsp-ubsan:
-#     the DSP library specs (tests/unit/dsp) must run without a signed overflow, an out-of-range shift or an
-#     out-of-range float-to-int conversion under UndefinedBehaviorSanitizer, any finding fatal: on the host a plain
-#     signed + gives the values wrapping_add gives, so the host tree cannot see a kernel that overflows where it must
-#     wrap, and an out-of-range conversion gives a host-only value where the A9 saturates. Every spec runs with every
-#     check; only the verbatim references' legacy sums are unchecked, per function
+#     the DSP library specs (tests/unit/dsp) must run without a signed overflow, an out-of-range shift, an
+#     out-of-range float-to-int conversion or an out-of-bounds array index under UndefinedBehaviorSanitizer, any
+#     finding fatal: on the host a plain signed + gives the values wrapping_add gives, so the host tree cannot see a
+#     kernel that overflows where it must wrap, an out-of-range conversion gives a host-only value where the A9
+#     saturates, and an out-of-bounds table read gives a neighbour's value. Every spec runs with every check; only the
+#     verbatim references' legacy sums are unchecked, per function
 cmake_minimum_required(VERSION 3.24)
 project(DelugeDspUbsan)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
@@ -30,7 +33,7 @@ add_link_options(-m32)
 set(DELUGE_TEST_TREE ubsan)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 
-set(_ubsan -fsanitize=signed-integer-overflow,shift,float-cast-overflow -fno-sanitize-recover=all)
+set(_ubsan -fsanitize=signed-integer-overflow,shift,float-cast-overflow,array-bounds -fno-sanitize-recover=all)
 add_compile_options(${_ubsan})
 add_link_options(${_ubsan})
 
