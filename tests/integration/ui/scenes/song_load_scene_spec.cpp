@@ -7,11 +7,13 @@
 #include "support/fake_song_ports.h"
 #include "support/mocks/fake_surfaces.h"
 
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/shell.h"
 
 #include "cppspec.hpp"
@@ -83,6 +85,28 @@ struct Opened {
 	}
 };
 
+/// @brief Shift+SAVE delivered to @p scene directly, so the popup it asks for can be read off its result.
+template <class SceneT>
+deluge::ui::shell::Result shift_save(SceneT& scene) {
+	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), true, false, 0, lowering.profile(),
+	                                       &lowering};
+	return scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
+	                                               .on = true,
+	                                               .button = deluge::ui::shell::ButtonId::Save},
+	                    ctx);
+}
+
+/// @return The popup string @p r asks the shell to show, or -1.
+int popup_of(const deluge::ui::shell::Result& r) {
+	for (const deluge::ui::shell::Action& a : r.actions) {
+		if (a.kind == deluge::ui::shell::Action::Kind::Popup) {
+			return a.popup_string;
+		}
+	}
+	return -1;
+}
+
 } // namespace
 
 // clang-format off
@@ -133,6 +157,18 @@ describe song_load_scene("the song browser", $ {
 		expect(o.cards.removed[0]).to_equal(std::string{"SONGS/SONG001.XML"});
 		sl::song_load_scene().file_deleted(o.cards.removed[0]);
 		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"SONG002"});
+	});
+
+	it("refuses Shift+SAVE on a folder with a popup, and offers nothing for deletion", _ {
+		Opened o;
+		for (int i = 0; i < 5 && sl::song_load_scene().entered_text() != "LIVE"; ++i) {
+			o.turn(-1);
+		}
+		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"LIVE"});
+		o.run(500); // past the move's slide, which takes no buttons
+		const deluge::ui::shell::Result r = shift_save(sl::song_load_scene());
+		expect(popup_of(r)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		expect(o.cards.removed.empty()).to_be_true();
 	});
 });
 // clang-format on

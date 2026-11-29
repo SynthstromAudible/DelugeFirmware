@@ -5,6 +5,7 @@
 
 #include "support/fake_song_ports.h"
 
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
@@ -45,6 +46,28 @@ struct Opened {
 	Opened(const Opened&) = delete;
 	Opened& operator=(const Opened&) = delete;
 };
+
+/// @brief Shift+SAVE delivered to @p scene directly, so the popup it asks for can be read off its result.
+template <class SceneT>
+deluge::ui::shell::Result shift_save(SceneT& scene) {
+	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), true, false, 0, lowering.profile(),
+	                                       &lowering};
+	return scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
+	                                               .on = true,
+	                                               .button = deluge::ui::shell::ButtonId::Save},
+	                    ctx);
+}
+
+/// @return The popup string @p r asks the shell to show, or -1.
+int popup_of(const deluge::ui::shell::Result& r) {
+	for (const deluge::ui::shell::Action& a : r.actions) {
+		if (a.kind == deluge::ui::shell::Action::Kind::Popup) {
+			return a.popup_string;
+		}
+	}
+	return -1;
+}
 
 } // namespace
 
@@ -108,6 +131,25 @@ describe save_scene("the save browser", $ {
 		sv::save_scene().delete_selected();
 		expect(o.cards.removed.size()).to_equal(std::size_t{1});
 		expect(o.cards.removed[0].starts_with("SONGS/")).to_be_true();
+	});
+
+	it("refuses Shift+SAVE on a folder with a popup, and offers nothing for deletion", _ {
+		Opened o;
+		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+		const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), lowering.shift(),
+		                                       lowering.sticky(), 0,                   lowering.profile(),
+		                                       &lowering};
+		for (int i = 0; i < 5 && sv::save_scene().entered_text() != "LIVE"; ++i) {
+			(void)sv::save_scene().handle(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+			                               .encoder = deluge::ui::widgets::core::EncoderRole::Select,
+			                               .delta = 1},
+			    ctx);
+		}
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"LIVE"});
+		const deluge::ui::shell::Result r = shift_save(sv::save_scene());
+		expect(popup_of(r)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		expect(o.cards.removed.empty()).to_be_true();
 	});
 
 	it("starts no second save while one runs", _ {

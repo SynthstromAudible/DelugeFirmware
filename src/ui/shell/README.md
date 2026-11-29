@@ -276,7 +276,7 @@ and the shell is the root (the root-view program, `docs/dev/roadmap.md`); then i
 | `Scene::pad_regions` | a region no stacked scene draws is left to legacy, so the clip view shows under a menu |
 | `Scene::grid_pad_claim` | unclaimed pads go to the root view (`gui/ui/shell_pad_forward.cpp`) |
 | greyout | `greys_in_send_path`: legacy's `prepareColour` greys each pad once by the guest's mask |
-| `occludes_grid()` | `canSeeViewUnderneath`, so the root view keeps animating under the menu |
+| `occludes_grid()`, `Scene::stops_root_animation` | `canSeeViewUnderneath`: the root view keeps animating under the menu, and stops under a scene legacy has as a plain `UI` drawn over the view (the recorder, the song browsers) |
 
 **One shell, two hosts.** `gui::ui::ShellRuntime` (`gui/ui/shell_runtime.h`) owns the one `Shell`, its surfaces and
 its clock. `ShellHostUI` is its guest; `gui::ui::ShellRootView<Scene>` (`gui/ui/shell_root_view.h`) is a legacy root
