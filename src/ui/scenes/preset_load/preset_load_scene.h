@@ -50,7 +50,8 @@ struct PresetLoadDescriptor {
 	const gfx::oled::Icon* file_icon;       ///< a file row's icon
 	const gfx::oled::Icon* file_icon_edge;  ///< a one-column part drawn after the icon (MIDI's), or null
 	std::string_view slot_prefix;           ///< the prefix SHIFT steps whole slots of (`Browser::filePrefix`)
-	std::string_view default_dir;           ///< the type's folder, and its favourites' category
+	std::string_view default_dir;           ///< the type's folder, and its favourites' category; a row that loads
+	                                        ///< another type takes that type's, as it does its slots and song list
 	bind::PresetType type;                  ///< what the row loads
 	bind::SongInstruments song_instruments; ///< the song's instruments listed beside the files
 	std::array<std::optional<deluge::ui::shell::ButtonId>, 2> blink_leds; ///< the type LEDs that blink

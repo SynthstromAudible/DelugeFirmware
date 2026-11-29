@@ -1,5 +1,6 @@
 #include "gui/ui/load/preset_load_session.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
@@ -26,25 +27,6 @@ namespace deluge::gui {
 
 PLACE_SDRAM_DATA PresetLoadSession presetLoadSession{};
 
-namespace {
-
-/// @return Whether @p instrument is on the output list that starts at @p list.
-bool isInList(const Instrument* instrument, const Output* list) {
-	for (; list != nullptr; list = list->next) {
-		if (list == instrument) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/// @return Whether the root view shows a clip's audition pads, which a load redraws.
-bool showingAuditionPads() {
-	return getRootUI()->toClipMinder() != nullptr;
-}
-
-} // namespace
-
 void PresetLoadSession::bindInstrument(OutputType type, Instrument* instrument, InstrumentClip* clip) {
 	outputType_ = type;
 	instrumentToReplace_ = instrument;
@@ -67,11 +49,9 @@ void PresetLoadSession::bindSynthToKitRow(Instrument* kit, InstrumentClip* clip,
 }
 
 void PresetLoadSession::begin() {
-	if (instrumentToReplace_ != nullptr) {
-		initialOutputType_ = instrumentToReplace_->type;
-		initialName_ = instrumentToReplace_->name;
-		initialDirPath_ = instrumentToReplace_->dirPath;
-	}
+	initialOutputType_ = instrumentToReplace_->type;
+	initialName_ = instrumentToReplace_->name;
+	initialDirPath_ = instrumentToReplace_->dirPath;
 	if (loadingSynthToKitRow_) {
 		initialOutputType_ = outputType_ = OutputType::SYNTH;
 		initialName_ = soundDrumToReplace_ != nullptr ? std::string{soundDrumToReplace_->name()} : std::string{};
@@ -313,7 +293,7 @@ InstrumentLoadDecision PresetLoadSession::decide(const InstrumentLoadRequest& re
 	InstrumentLoadDecision decision{};
 
 	if (!target.hasFile) {
-		// "NONE" on a numeric Deluge, as it always said.
+		// A numeric Deluge shows "NONE" for a slot with no file.
 		decision.error = Error::FILE_NOT_FOUND;
 		decision.done = true;
 		return decision;
@@ -352,7 +332,7 @@ InstrumentLoadDecision PresetLoadSession::decide(const InstrumentLoadRequest& re
 	// An instrument the song already holds.
 	if (!request.clone && target.existingInstrument != nullptr) {
 		const bool wasHibernating =
-		    isInList(target.existingInstrument, currentSong->live.media.first_hibernating_instrument);
+		    isOnOutputList(target.existingInstrument, currentSong->live.media.first_hibernating_instrument);
 
 		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {
 			if (!wasHibernating) {
@@ -414,8 +394,8 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	}
 
 	// An old instrument the swap deleted leaves the listing too.
-	if (!isInList(instrumentToReplace_, currentSong->live.media.first_output)
-	    && !isInList(instrumentToReplace_, currentSong->live.media.first_hibernating_instrument)
+	if (!isOnOutputList(instrumentToReplace_, currentSong->live.media.first_output)
+	    && !isOnOutputList(instrumentToReplace_, currentSong->live.media.first_hibernating_instrument)
 	    && hooks_.instrumentGone != nullptr) {
 		hooks_.instrumentGone(instrumentToReplace_);
 	}
@@ -423,7 +403,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	if (clip_ != nullptr) {
 		// The model stack's timeline counter is the clip.
 		view.instrumentChanged(modelStack, newInstrument);
-		if (showingAuditionPads()) {
+		if (rootShowsAuditionPads()) {
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 	}
@@ -445,7 +425,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 
 	newDrum->path = request.target.dirPath;
 
-	// Steal the param manager that loading backed up, so its (now empty) backup entry leaves the song. Take it out of
+	// Steal the param manager that loading backed up, so its emptied backup entry leaves the song. Take it out of
 	// the backups first: setDrum() backs up the old param manager, which can move the backups around.
 	ParamManagerForTimeline paramManager;
 	if (currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {

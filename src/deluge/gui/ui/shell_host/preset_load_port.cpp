@@ -7,6 +7,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
@@ -44,11 +45,6 @@ OutputType output_type_of(PresetType type) {
 		break;
 	}
 	return OutputType::SYNTH;
-}
-
-/// @return Whether the view beneath shows a clip's audition pads.
-bool root_shows_audition_pads() {
-	return getRootUI()->toClipMinder() != nullptr;
 }
 
 /// @return The catalogue's entry @p at names, or null for none.
@@ -105,7 +101,7 @@ public:
 
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
-		if (root_shows_audition_pads()) {
+		if (deluge::gui::rootShowsAuditionPads()) {
 			instrumentClipView.recalculateColours();
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
@@ -149,7 +145,8 @@ public:
 		return static_cast<int16_t>(error);
 	}
 
-	[[nodiscard]] bool root_shows_audition() const override { return root_shows_audition_pads(); }
+	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
+	[[nodiscard]] bool root_shows_audition() const override { return deluge::gui::rootShowsAuditionPads(); }
 	void audition(uint8_t y, int32_t velocity) override {
 		(void)instrumentClipView.padAction(kDisplayWidth + 1, y, velocity);
 	}
@@ -159,8 +156,10 @@ public:
 		if (getRootUI() != &keyboardScreen) {
 			return std::nullopt;
 		}
+		// The clip view's render takes its own array shapes, and writes the occupancy as it draws.
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, nullptr);
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
 		deluge::ui::scenes::bind::ClipSidebar pads{};
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {
@@ -226,7 +225,7 @@ void HostPresetLoad::committed(Error error) {
 	if (error != Error::NONE) {
 		display->displayError(error);
 	}
-	else if (presetLoadSession.outputType() == OutputType::KIT && root_shows_audition_pads()) {
+	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
 		instrumentClipView.recalculateColours();
 	}

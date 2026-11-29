@@ -2,6 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/load/preset_load_queries.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_view.h"
@@ -18,20 +19,6 @@ namespace deluge::gui {
 
 PLACE_SDRAM_BSS PresetAcquirer presetAcquirer{};
 
-namespace {
-
-/// @return Whether @p instrument is on the output list that starts at @p list.
-bool isInList(const Instrument* instrument, const Output* list) {
-	for (; list != nullptr; list = list->next) {
-		if (list == instrument) {
-			return true;
-		}
-	}
-	return false;
-}
-
-} // namespace
-
 bool PresetAcquirer::dispatch(const deluge::storage::PresetRequest& request) {
 	return instrumentLoad.request({.kind = InstrumentLoadRequest::Kind::Acquire, .preset = request}).accepted();
 }
@@ -41,7 +28,7 @@ bool PresetAcquirer::inFlight() const {
 }
 
 bool PresetAcquirer::isStillLive(Instrument* instrument) {
-	return isInList(instrument, currentSong->live.media.first_output);
+	return isOnOutputList(instrument, currentSong->live.media.first_output);
 }
 
 bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge::storage::AcquireWalkSpec* walk) {
@@ -138,8 +125,8 @@ void PresetAcquirer::deliver(const deluge::storage::PresetRequest& request,
                              const deluge::storage::AcquireResult& acquired) {
 	runFollowUp(request, acquired);
 	if (acquired.loadedFromFile && acquired.instrument != nullptr
-	    && !isInList(acquired.instrument, currentSong->live.media.first_output)
-	    && !isInList(acquired.instrument, currentSong->live.media.first_hibernating_instrument)) {
+	    && !isOnOutputList(acquired.instrument, currentSong->live.media.first_output)
+	    && !isOnOutputList(acquired.instrument, currentSong->live.media.first_hibernating_instrument)) {
 		currentSong->deleteOutput(acquired.instrument); // parsed for this gesture, never taken into the song
 	}
 }

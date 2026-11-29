@@ -50,7 +50,7 @@ public:
 	///        @p clip; @p drum is the row's sound, or null for a row without one.
 	void bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
 	/// @brief The visit begins: remember what it started from, and back up the clip's preset slot, which no load
-	///        stores between steps.
+	///        stores between steps. A visit is always bound to an instrument first.
 	void begin();
 	/// @brief Bind the browser's listing hooks.
 	void setHooks(const PresetLoadHooks& hooks) { hooks_ = hooks; }

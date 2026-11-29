@@ -170,6 +170,10 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 }
 
 void PresetLoadScene::on_exit() {
+	// However the browser goes, no load of its own stays out behind it.
+	if (ctx_.ports.preset_load != nullptr) {
+		ctx_.ports.preset_load->cancel_loads();
+	}
 	favourites_.close();
 	browse_.end();
 	browse_.select_none();
@@ -184,16 +188,19 @@ void PresetLoadScene::on_exit() {
 
 void PresetLoadScene::open_type(bind::PresetType type) {
 	row_ = row_of(type, row_);
+	// The folder, the slots and the song's instruments are the type's, a synth into a kit row's too; the title, icon
+	// and LEDs stay the row's.
+	const PresetLoadDescriptor& loads = descriptor(row_of(type, bind::PresetLoadRow::Synth));
 	favourites_.close();
-	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, d().default_dir);
+	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, loads.default_dir);
 	browse_.begin(
-	    {.kinds = bind::FileKinds::XML, .slot_prefix = d().slot_prefix, .song_instruments = d().song_instruments});
+	    {.kinds = bind::FileKinds::XML, .slot_prefix = loads.slot_prefix, .song_instruments = loads.song_instruments});
 	bind::PresetOpening at = ctx_.ports.preset_load->opening(type);
 	if (!at.entered.empty()) {
 		browse_.set_entered_text(at.entered);
 	}
 	opening_listing_ = true;
-	browse_.open(std::move(at.dir), std::move(at.search_name), std::string{d().default_dir});
+	browse_.open(std::move(at.dir), std::move(at.search_name), std::string{loads.default_dir});
 }
 
 Result PresetLoadScene::close() {
@@ -370,7 +377,7 @@ Result PresetLoadScene::sidebar_pad(const UiEvent& event) {
 		return handled();
 	}
 	// The mute column, or the audition column with no clip beneath: leave, putting back what was there.
-	if (down && !holding_.has_value()) {
+	if (down && !holding_.has_value() && !load.ui_mode_set()) {
 		return leave();
 	}
 	return handled();
@@ -387,7 +394,8 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (button) {
 		switch (event.button) {
 		case ButtonId::Back:
-			if (!event.on || holding_.has_value() || backspace_due_ms_.has_value() || browse_.busy()) {
+			if (!event.on || holding_.has_value() || backspace_due_ms_.has_value() || browse_.busy()
+			    || load.ui_mode_set()) {
 				return handled();
 			}
 			// A scroll-load still out is dropped first; the browser stays where it is.
@@ -403,7 +411,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!ctx.shift || browse_.busy()) {
 				return Result::unhandled();
 			}
-			if (!event.on || holding_.has_value()) {
+			if (!event.on || holding_.has_value() || load.ui_mode_set()) {
 				return handled();
 			}
 			const std::optional<bind::CatalogueEntry> item = browse_.selected();
@@ -425,8 +433,8 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 		case ButtonId::Kit:
 		case ButtonId::Midi:
 		case ButtonId::Cv: {
-			// Refused while a listing runs, and taken only on the press with nothing held.
-			if (browse_.busy() || !event.on || holding_.has_value()) {
+			// Refused while a listing runs, and taken only on the press with nothing held and no UI mode set.
+			if (browse_.busy() || !event.on || holding_.has_value() || load.ui_mode_set()) {
 				return handled();
 			}
 			return change_type(type_of(event.button));
@@ -439,7 +447,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// `Browser::mainButtonAction`: the press starts a hold, a release before the long press enters, and the
 			// long press opens LOAD PRESET.
 			if (event.on) {
-				if (!holding_.has_value() && !backspace_due_ms_.has_value()) {
+				if (!holding_.has_value() && !backspace_due_ms_.has_value() && !load.ui_mode_set()) {
 					holding_ = event.button;
 					hold_deadline_ms_ = ctx.now_ms + browser::kLongPressMs;
 				}
@@ -458,7 +466,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind == UiEvent::Kind::Encoder) {
 		switch (event.encoder) {
 		case deluge::ui::widgets::core::EncoderRole::Select:
-			if (holding_.has_value() || browse_.busy()) {
+			if (holding_.has_value() || browse_.busy() || load.ui_mode_set()) {
 				return handled();
 			}
 			(void)answer(browse_.step(event.delta, ctx.shift));
@@ -485,7 +493,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 		case deluge::ui::widgets::core::EncoderRole::Horizontal: {
 			Result r = handled();
-			if (browse_.cursor_turn(event.delta)) {
+			if (!load.ui_mode_set() && browse_.cursor_turn(event.delta)) {
 				(void)r.actions.push_back(Action{.kind = Action::Kind::Repaint, .surface = SurfaceRole::Main});
 			}
 			return r;

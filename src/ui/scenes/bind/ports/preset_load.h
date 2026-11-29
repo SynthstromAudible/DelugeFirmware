@@ -106,6 +106,9 @@ public:
 	/// @return The error the last load left, which an audition press shows instead of auditioning; none for none.
 	[[nodiscard]] virtual std::optional<int16_t> current_error() const = 0;
 
+	/// @return Whether a UI mode is set beneath, as an audition pad held sets one: the browser's keys, encoders and
+	///         exits wait until it ends.
+	[[nodiscard]] virtual bool ui_mode_set() const = 0;
 	/// @return Whether the view beneath shows a clip's audition pads: they stay the clip's, and the encoder is.
 	[[nodiscard]] virtual bool root_shows_audition() const = 0;
 	/// @brief A press (@p velocity above 0) or release on the audition column's row @p y, for the clip's view.

@@ -132,6 +132,7 @@ struct FakePresetLoad final : bind::PresetLoad {
 	bool type_changes = true;       ///< what `can_change_type` answers for another type
 	bool cv_changes = true;         ///< what `change_to_cv` answers
 	bool shows_audition = false;    ///< what `root_shows_audition` answers
+	bool mode_set = false;          ///< what `ui_mode_set` answers
 	std::optional<int16_t> error;   ///< what `current_error` answers
 	std::vector<std::string> calls; ///< every request, as `name(target)`, in order
 	std::vector<bind::LoadTarget> targets;
@@ -185,6 +186,7 @@ struct FakePresetLoad final : bind::PresetLoad {
 		return std::exchange(landed_, std::nullopt);
 	}
 	[[nodiscard]] std::optional<int16_t> current_error() const override { return error; }
+	[[nodiscard]] bool ui_mode_set() const override { return mode_set; }
 	[[nodiscard]] bool root_shows_audition() const override { return shows_audition; }
 	void audition(uint8_t y, int32_t velocity) override {
 		calls.emplace_back(std::string{"audition("} + std::to_string(y) + (velocity > 0 ? ",down)" : ",up)"));

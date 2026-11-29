@@ -233,6 +233,22 @@ describe preset_load_scene("the preset load browser", $ {
 		expect(pl::preset_load_scene().greyout_mask().cols).to_equal(uint32_t{0b10});
 	});
 
+	it("takes no exit, type key, BACK, Select, deletion or turn while a UI mode is set beneath, as an audition held", _ {
+		Opened o{bind::PresetLoadRow::Synth, true};
+		o.load.mode_set = true;
+		const std::size_t before = o.load.calls.size();
+		expect(closes(o.pad(16, 0, 64))).to_be_false();
+		expect(closes(o.press(ButtonId::Back))).to_be_false();
+		(void)o.press(ButtonId::Kit);
+		(void)o.click(ButtonId::SelectEnc);
+		(void)o.turn(1);
+		expect(pushes_menu(o.send(UiEvent{.kind = UiEvent::Kind::Button, .button = ButtonId::Save, .on = true}, true)))
+		    .to_be_false();
+		expect(o.load.calls.size()).to_equal(before);
+		o.load.mode_set = false;
+		expect(closes(o.pad(16, 0, 64))).to_be_true();
+	});
+
 	it("draws the clip's sidebar over a view whose own is another, and leaves the sidebar to a clip view", _ {
 		Opened o{bind::PresetLoadRow::Synth, true};
 		expect(static_cast<int>(pl::preset_load_scene().pad_regions())).to_equal(static_cast<int>(deluge::ui::shell::PadRegions::Main));
