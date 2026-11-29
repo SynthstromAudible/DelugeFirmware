@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/context_menu/save_song_or_instrument.h"
+#include "gui/ui/save/document_save_seam.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
@@ -211,6 +212,10 @@ bool SaveUI::dispatchSave(const deluge::storage::SaveRequest& request) {
 			runSaveCompletion(request, false);
 			return true;
 		}
+		if (const auto seam = deluge::gui::save::seams::document_save_calls().save) {
+			answerFromSeam(request, seam(request.filePath, request.mayOverwrite));
+			return true;
+		}
 		stagedWroteDocument_ = false;
 		// A confirmed overwrite writes a temp file beside its target and swaps it in only once it is known good.
 		stagedToTemp_ = request.mayOverwrite;
@@ -245,6 +250,31 @@ bool SaveUI::dispatchSave(const deluge::storage::SaveRequest& request) {
 ///
 /// The borrow is why every exit calls releaseStagedWriter(): left in memory mode, the shared
 /// serialiser silently stops reaching the card for everyone after this save.
+void SaveUI::answerFromSeam(const deluge::storage::SaveRequest& request,
+                            deluge::gui::save::seams::DocumentSaveAnswer answer) {
+	using deluge::gui::save::seams::DocumentSaveAnswer;
+	// The tails a real staged save ends with, in the order runFinishPhase() runs them.
+	saveInFlight_ = false;
+	switch (answer) {
+	case DocumentSaveAnswer::Saved:
+		afterStagedSave(request);
+		runSaveCompletion(request, true);
+		return;
+	case DocumentSaveAnswer::Exists:
+		deluge::gui::context_menu::overwriteFile.currentSaveUI = this;
+		if (deluge::gui::context_menu::overwriteFile.setupAndCheckAvailability()) {
+			display->removeWorkingAnimation();
+			openUI(&deluge::gui::context_menu::overwriteFile);
+		}
+		runSaveCompletion(request, true);
+		return;
+	case DocumentSaveAnswer::Failed:
+		display->displayError(Error::WRITE_FAIL);
+		runSaveCompletion(request, false);
+		return;
+	}
+}
+
 void SaveUI::waitUntil(uint64_t deadlineUs) {
 	waitedThisRun_ = true;
 	// A wait here is for an answer, which raises its own wake, or after a refused request, which raises none once

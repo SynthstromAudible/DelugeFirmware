@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/slot_browser.h"
+#include "gui/ui/save/document_save_seam.h"
 #include "hid/button.h"
 #include "io/stall_bound.h"
 #include "storage/readback_check.h"
@@ -118,6 +119,9 @@ public:
 	/// @param request   The snapshot the save ran on.
 	/// @param succeeded Whether the save succeeded or was otherwise dealt with (the overwrite prompt opening).
 	void runSaveCompletion(const deluge::storage::SaveRequest& request, bool succeeded);
+	/// @brief End a staged save the test seam answered, as a real one with that outcome ends.
+	void answerFromSeam(const deluge::storage::SaveRequest& request,
+	                    deluge::gui::save::seams::DocumentSaveAnswer answer);
 
 	/// @brief `collectingSamples` for the snapshot. SaveSongUI owns the flag; the base builds the
 	///        request, so it needs a way to read it without knowing the subclass.

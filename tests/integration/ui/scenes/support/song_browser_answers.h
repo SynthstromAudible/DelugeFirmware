@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief Where the song browsers' frozen answers live, and the text a frame's model digest holds for them.
+/// @brief Where the browsers' frozen answers live, and the text a frame's model digest holds for them.
 ///
 /// Beyond the OLED page and the pads, what a frame of a song browser can be compared on is: which screen is up
 /// (`top`), what it handed its machine (`calls`), its LEDs, the name in the text field and the selected entry. Both
@@ -25,8 +25,17 @@ inline std::filesystem::path song_browser_oracle_dir() {
 	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "song_browser_oracle";
 }
 
+/// @brief Where the preset and kit-row save browsers' frozen cases are: `$PRESET_BROWSER_ORACLE_OUT` when it is set
+///        (the freezer writes there), the source tree's otherwise.
+inline std::filesystem::path preset_browser_oracle_dir() {
+	if (const char* const out = std::getenv("PRESET_BROWSER_ORACLE_OUT"); out != nullptr && *out != '\0') {
+		return std::filesystem::path{out};
+	}
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "preset_browser_oracle";
+}
+
 /// @brief A frame's model digest, one field per line.
-/// @param top Which screen is up: `load`, `save`, `overwrite`, `options`, `delete` or `none`.
+/// @param top Which screen is up: `load`, `save`, `preset`, `kitrow`, `overwrite`, `options`, `delete` or `none`.
 /// @param calls The hand-offs since the last frame, space-separated, in the order they ran.
 /// @param leds `NAME=on|off|blink` for each LED the browsers touch, space-separated.
 /// @param dir The folder listed.
