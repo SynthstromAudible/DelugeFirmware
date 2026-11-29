@@ -24,6 +24,7 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "io/midi/mapping_index_stale.h"
 #include "memory/general_memory_allocator.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -88,6 +89,11 @@ bool promotes(const InstrumentLoadRequest& request, const InstrumentLoadRequest&
 } // namespace
 
 LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
+	if (currentSong == nullptr) {
+		// A stopped song load has let the old song go and the new one is not current yet: there is no song for a
+		// load to be asked under, and one that started now would read the next song's clips with this one's pointers.
+		return {};
+	}
 	if (const std::optional<InstrumentLoadRequest>& queued = coalescer_.queued();
 	    queued.has_value() && neverSuperseded(*queued)) {
 		// A queued creation, revert or definition is never replaced: superseding the middle of three quick new-track
@@ -112,6 +118,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 	}
 	InstrumentLoadRequest ticketed = request;
 	ticketed.generation = ticket.generation;
+	ticketed.songGeneration = deluge::songGeneration();
 	// Main's detents pile up only while `doPresetNavigation` runs for the same output; behind anything else (a new
 	// track, a change of type, another output's turn) its turn arrives on its own and moves one preset.
 	ticketed.preset.behindLoad =
@@ -293,6 +300,14 @@ bool InstrumentLoad::supersede() {
 }
 
 bool InstrumentLoad::step() {
+	// A load asked for under another song names that song's clips and instruments, and the song has been let go: a
+	// load or clear freed it, or a swap took it out of play. It is dropped as a cancelled one is, creations included,
+	// and what it parsed is deleted, never having been added to a song.
+	if (phase_ != Phase::Idle && active_.songGeneration != deluge::songGeneration()) {
+		pileOrigin_.reset();
+		dropActive();
+		return phase_ != Phase::Idle;
+	}
 	// A newer request cancels this one at a phase boundary. The swap runs in one pass, so it never is one; a walk's is
 	// once it has landed (stepWalk()).
 	// Main's `doPresetNavigation` reads the landed preset's document before it takes the detents that piled up behind
@@ -728,13 +743,24 @@ void InstrumentLoad::abandon() {
 	}
 	// A walk still out ends on its own; what it finds is not read (start() clears walkStarted_).
 	walkStarted_ = false;
+	// What was parsed keeps its backed-up params in the song it was parsed under. Once another song is current (or a
+	// stopped load has none current) that song and its backups are gone, and the current one names nothing of it: its
+	// output ids can even collide. Never added, there is nothing else to undo, so it is only retired.
+	const bool parsedUnderCurrentSong = currentSong != nullptr && active_.songGeneration == deluge::songGeneration();
 	if (newInstrument_ != nullptr) {
 		// Parsed, never added to the song.
-		currentSong->deleteOutput(newInstrument_);
+		if (parsedUnderCurrentSong) {
+			currentSong->deleteOutput(newInstrument_);
+		}
+		else {
+			AudioEngine::retire(newInstrument_);
+		}
 		newInstrument_ = nullptr;
 	}
 	if (newDrum_ != nullptr) {
-		currentSong->live.param_backup.deleteFor(newDrum_);
+		if (parsedUnderCurrentSong) {
+			currentSong->live.param_backup.deleteFor(newDrum_);
+		}
 		AudioEngine::retire(newDrum_);
 		newDrum_ = nullptr;
 	}

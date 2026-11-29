@@ -5,6 +5,7 @@
 ///        `save_state` keeps.
 
 #include "instruments/classic/cables.h"
+#include "instruments/classic/source_constants.h"
 #include "midi/device_id.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
@@ -171,6 +172,14 @@ struct MenuWalkState {
 	///        (`CustomItem::commit_pending`). It carries its own value so the drain does not depend on `patch_polarity`
 	///        staying put until then (the buttons and `on_focus` also set that field).
 	std::optional<instruments::classic::Polarity> pending_polarity{};
+	/// @brief The DX7 patch an engine-version or parameter-page turn staged this tick, whole, for `after_render` to
+	/// write
+	///        (`CustomItem::commit_pending`, `SoundWrites::write_dx_patch`). The DX7 pages read it before the sound's
+	///        own while it is set, so the turn's frame and the grid's blink after it show the staged value.
+	std::optional<instruments::classic::DxPatchState> pending_dx_patch{};
+	/// @brief The program a cartridge-page move landed on this tick, for `after_render` to load
+	///        (`SoundWrites::load_dx_program`).
+	std::optional<int32_t> pending_dx_program{};
 	/// @name The MPE pages' shared selection -- legacy's two menu-item members, as scene state.
 	///
 	/// `mpe::DirectionSelector::whichDirection` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`) and
@@ -303,14 +312,15 @@ struct DxState {
 ///
 /// @par The one-shot mailboxes, and the order `after_render` must drain them in
 ///
-/// Seven fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
+/// Nine fields below are **one-shot mailboxes**: a hook with no `Result` of its own (a
 /// `CustomItem`'s `on_focus`, `handle` or `draw`; a widget's response) writes a request, and
 /// `MenuScene::after_render` -- the first hook each tick that owns both a mutable `MenuContext`
 /// and a `Result` -- performs it and clears the slot. They are `range_choice`, `source_choice`,
-/// `midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_action` and
-/// `pending_scene`, and between them they use six "empty" conventions (`-1` for the two signed
-/// indices, `nullptr` for the pointer, the default `midi::DeviceId` for the device, `MenuAction::None` for the
-/// request, `SceneKind::Null` for the scene id, an empty optional for the polarity) because each field's own type
+/// `midi_device_choice`, the `value_changed`/`value_node` pair, `pending_polarity`, `pending_dx_patch`,
+/// `pending_dx_program`, `pending_action` and `pending_scene`, and between them they use six "empty" conventions (`-1`
+/// for the two signed indices, `nullptr` for the pointer, the default `midi::DeviceId` for the device,
+/// `MenuAction::None` for the request, `SceneKind::Null` for the scene id, an empty optional for the polarity and the
+/// two DX7 writes) because each field's own type
 /// supplies the sentinel. `range_picker_pending` / `pending_after_range` are *not* mailboxes -- they are a two-tick
 /// handshake the picker's `select_chain` reads, and they outlive a single `after_render`.
 ///
@@ -318,9 +328,10 @@ struct DxState {
 /// see must drain before the navigation arm, and everything that is merely a consequence of this
 /// tick may drain after it.** Concretely, in `after_render`'s own order, with each mailbox's band:
 ///
-///   0. **`pending_polarity`** -- first of all, before even the exit and retarget arms that return early: the
-///      on-screen item's `CustomItem::commit_pending` writes it while the strength page it was staged on is still
-///      focused, whatever else this tick does. It raises its own OLED dirty fact and no `repaint`.
+///   0. **`pending_polarity`, `pending_dx_patch`, `pending_dx_program`** -- first of all, before even the exit and
+///      retarget arms that return early: the on-screen item's `CustomItem::commit_pending` writes its own while the
+///      page it was staged on is still focused, whatever else this tick does. None asks for a `repaint` (the polarity
+///      raises its own OLED dirty fact; the DX7 writes need none, their page drew the staged value).
 ///   1. **`range_choice`** -- above navigation. `select_range` writes `ctx_`'s multi-range and a
 ///      descent decided below reads it; legacy commits it inside `selectButtonPress`
 ///      (`SoundEditor::setCurrentMultiRange`).

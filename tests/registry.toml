@@ -665,6 +665,19 @@ job = "app"
 runtime_s = 6
 
 [[harness]]
+name = "audio-clip-sample-drop"
+template = "scenario"
+kind = "regression"
+gates = "an audio clip lets go of its voice sample and its sample file together, and the render never plays a voice sample through a file that is gone"
+areas = ["host-app", "model", "synth"]
+scenario = "audio_clip_sample_drop"
+markers = ["ACS-PAIR", "ACS-ORPHAN"]
+result = "ACS-RESULT failures=0"
+tier = "pr"
+job = "app"
+runtime_s = 2
+
+[[harness]]
 name = "audio-tick-hold"
 template = "scenario"
 kind = "regression"

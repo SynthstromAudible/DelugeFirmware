@@ -32,6 +32,7 @@
 #include <utility>
 
 // The stepped scenarios' entry points. The host drivers' are in drivers/driver_scenarios.h.
+DELUGE_SCENARIO_DECLARE(audio_clip_sample_drop);
 DELUGE_SCENARIO_DECLARE(audio_header_dump);
 DELUGE_SCENARIO_DECLARE(audio_load_ab);
 DELUGE_SCENARIO_DECLARE(audio_tick_hold);
@@ -97,6 +98,9 @@ constexpr DelugeScenario kScenarios[] = {
     {"audio_clip_edit_diff", nullptr, &deluge_scenario_audio_clip_edit_diff_begin,
      &deluge_scenario_audio_clip_edit_diff_complete, &deluge_scenario_audio_clip_edit_diff_dispatch_step,
      &deluge_scenario_audio_clip_edit_diff_step_done, &deluge_scenario_audio_clip_edit_diff_failures},
+    {"audio_clip_sample_drop", nullptr, &deluge_scenario_audio_clip_sample_drop_begin,
+     &deluge_scenario_audio_clip_sample_drop_complete, &deluge_scenario_audio_clip_sample_drop_dispatch_step,
+     &deluge_scenario_audio_clip_sample_drop_step_done, &deluge_scenario_audio_clip_sample_drop_failures},
     {"audio_header_dump", nullptr, &deluge_scenario_audio_header_dump_begin,
      &deluge_scenario_audio_header_dump_complete, &deluge_scenario_audio_header_dump_dispatch_step,
      &deluge_scenario_audio_header_dump_step_done, &deluge_scenario_audio_header_dump_failures},

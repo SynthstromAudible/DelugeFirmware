@@ -324,7 +324,9 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	// this ignores input differentiation, but since midi learn doesn't work for norns grid
 	// you can't set a device
 	// norns midigrid mod sends deluge midi note_on messages on channel 16 to update pad brightness
-	else if (instrumentClip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeNorns
+	// (an instrument with no clip, such as a track just added in the arranger, has no layout to check)
+	else if (instrumentClip != nullptr
+	         && instrumentClip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeNorns
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {

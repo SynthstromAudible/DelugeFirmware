@@ -4481,6 +4481,7 @@ ramError:
 
 	Error error = newParamManager.cloneParamCollectionsFrom(&paramManager, false, true);
 	if (error != Error::NONE) {
+		delugeDealloc(clipMemory);
 		deluge::base::notify::notice(error);
 		return nullptr;
 	}

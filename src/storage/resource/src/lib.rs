@@ -808,6 +808,10 @@ mod tests {
             unsafe { resource_loader_next(mgr) }.is_null(),
             "queue drained"
         );
+        // The drain finishes each popped chunk, releasing the lease the pop took.
+        for s in [s0, s1, s2] {
+            assert!(unsafe { resource_loader_release_owned(mgr, s) });
+        }
 
         // remove de-queues.
         unsafe { resource_loader_enqueue(mgr, s0, 5) };
@@ -965,6 +969,211 @@ mod tests {
         assert!(!unsafe { resource_loader_has_lowest(mgr) });
         assert_eq!(unsafe { resource_loader_next(mgr) }, p2);
         unsafe { resource_loader_release_owned(mgr, s2) };
+    }
+
+    /// The drain reads into a popped chunk across an await, and the requester may drop its lease
+    /// meanwhile (a voice ends, a cursor seeks). `loader_next` therefore takes the queue's own lease
+    /// as it pops a plain entry, so the chunk stays unevictable until `loader_release_owned`.
+    #[test]
+    fn loader_next_holds_a_plain_entry_until_release_owned() {
+        let (_buf, h) = arena(256 * 1024);
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        let a = unsafe {
+            resource_define_asset(
+                mgr,
+                owner(14),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_HEAP,
+            )
+        };
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        let external = |s| unsafe { resource_external_lease_count_by_slot(mgr, s) };
+        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let s = unsafe { resource_slot_of(mgr, p) };
+
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        assert_eq!(
+            leases(s),
+            1,
+            "a waiting plain entry is held by its requester alone"
+        );
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p);
+        assert_eq!(leases(s), 2, "the pop takes the queue's lease");
+        assert_eq!(external(s), 1, "which the external count excludes");
+
+        // The requester walks away while the read is in flight: the chunk is still leased, so
+        // memory pressure cannot evict it and hand its backing to another chunk.
+        unsafe { resource_release(mgr, p) };
+        assert_eq!(
+            leases(s),
+            1,
+            "the queue's lease holds the chunk for the read"
+        );
+        assert_eq!(external(s), 0);
+        assert!(
+            !unsafe { resource_try_evict(mgr) },
+            "nothing is evictable mid-read"
+        );
+
+        // The drain's terminal path releases it, once.
+        assert!(unsafe { resource_loader_release_owned(mgr, s) });
+        assert_eq!(leases(s), 0);
+        assert!(
+            !unsafe { resource_loader_release_owned(mgr, s) },
+            "the release is idempotent"
+        );
+    }
+
+    /// Releasing an asset while the loader reads into one of its chunks (a sample deleted mid-read)
+    /// keeps that chunk's backing until the read is over: the read would otherwise write into
+    /// memory handed to another chunk or back to the heap. The orphan resolves to no asset, so the
+    /// fill publishes nothing, and `loader_release_owned` frees it.
+    #[test]
+    fn release_asset_keeps_a_chunk_being_read_until_release_owned() {
+        let (_buf, h) = arena(256 * 1024);
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        let define = |n| unsafe {
+            resource_define_asset(
+                mgr,
+                owner(n),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_HEAP,
+            )
+        };
+        let a = define(16);
+        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let s = unsafe { resource_slot_of(mgr, p) };
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p);
+        unsafe { resource_release(mgr, p) };
+
+        reset_evicts();
+        unsafe { resource_release_asset(mgr, a) };
+        assert_eq!(evicts(), 1, "the owner still hears its chunk go");
+        assert_eq!(
+            unsafe { resource_lease_count_by_slot(mgr, s) },
+            1,
+            "the queue's lease holds the orphan for the read"
+        );
+        let (mut asset, mut index) = (0u32, 0u32);
+        assert!(unsafe { resource_chunk_ident(mgr, p, &mut asset, &mut index) });
+        assert_eq!(
+            asset,
+            u32::MAX,
+            "the orphan is no asset's: the fill resolves nothing"
+        );
+        assert!(
+            !unsafe { resource_try_evict(mgr) },
+            "an orphan is never evicted"
+        );
+
+        // The read lands: the backing is still the orphan's, not another chunk's.
+        unsafe { core::ptr::write_bytes(p, 0xA5, 64 * 1024) };
+        let b = define(17);
+        let q = unsafe { resource_acquire(mgr, b, 0, 64 * 1024) };
+        assert!(!q.is_null());
+        assert_ne!(q, p, "the orphan's backing is not handed out mid-read");
+        check_pattern(q, owner(17), 0, 64 * 1024);
+
+        assert!(unsafe { resource_loader_release_owned(mgr, s) });
+        assert_eq!(
+            unsafe { resource_slot_of(mgr, p) },
+            u32::MAX,
+            "the read over, the orphan is freed"
+        );
+        assert!(
+            !unsafe { resource_loader_release_owned(mgr, s) },
+            "and released once"
+        );
+        unsafe { resource_release(mgr, q) };
+    }
+
+    /// An orphaned slab chunk goes back to the slab, not the heap: with every slab slot then
+    /// leased, the slab still has room for all of them.
+    #[test]
+    fn an_orphaned_slab_chunk_returns_to_the_slab() {
+        let (_buf, h) = arena(256 * 1024);
+        let slot = 16 * 1024;
+        let count = 4u32;
+        let slab = unsafe {
+            deluge_base_alloc::slab::deluge_slab_create_unmanaged(h, slot, count as usize)
+        };
+        assert!(!slab.is_null());
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        unsafe { resource_set_slab(mgr, slab) };
+        let define = |n| unsafe {
+            resource_define_asset(
+                mgr,
+                owner(n),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_SLAB,
+            )
+        };
+        let a = define(18);
+        let p = unsafe { resource_acquire(mgr, a, 0, slot) };
+        let s = unsafe { resource_slot_of(mgr, p) };
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p);
+        unsafe { resource_release(mgr, p) };
+        unsafe { resource_release_asset(mgr, a) };
+        assert!(unsafe { resource_loader_release_owned(mgr, s) });
+
+        let b = define(19);
+        let held: Vec<_> = (0..count)
+            .map(|n| unsafe { resource_acquire(mgr, b, n, slot) })
+            .collect();
+        assert!(
+            held.iter().all(|q| !q.is_null()),
+            "every slab slot is free again"
+        );
+        for q in held {
+            unsafe { resource_release(mgr, q) };
+        }
+    }
+
+    /// Removing a chunk the drain has already popped (the reader's invalidate walk) leaves the
+    /// queue's lease in place: the read may still be in flight, and only the drain's
+    /// `loader_release_owned` ends it.
+    #[test]
+    fn loader_remove_keeps_the_lease_of_a_popped_chunk() {
+        let (_buf, h) = arena(256 * 1024);
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        let a = unsafe {
+            resource_define_asset(
+                mgr,
+                owner(15),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_HEAP,
+            )
+        };
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let s = unsafe { resource_slot_of(mgr, p) };
+
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p);
+        unsafe { resource_release(mgr, p) };
+        unsafe { resource_loader_remove(mgr, s) };
+        assert_eq!(leases(s), 1, "the read in flight still holds the chunk");
+        assert!(
+            !unsafe { resource_try_evict(mgr) },
+            "nothing is evictable mid-read"
+        );
+
+        assert!(unsafe { resource_loader_release_owned(mgr, s) });
+        assert_eq!(leases(s), 0);
     }
 
     /// `loader_next` serves only leased chunks, so a plain entry whose enqueuer drops its lease is

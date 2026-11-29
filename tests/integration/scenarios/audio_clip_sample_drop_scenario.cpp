@@ -1,0 +1,165 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief An audio clip letting go of its voice sample and its sample file (`AudioClip::unassignVoiceSampleAndFile`,
+///        and the render's backstop in `AudioClip::render`), run as `GOLDEN_SCENARIO=audio_clip_sample_drop` on the
+///        booted app.
+///
+/// `begin` runs every check and prints one line per check:
+///     ACS-PAIR     unassignVoiceSampleAndFile() leaves the clip with neither a voice sample nor a file, and ticks
+///                  are no longer held after it
+///     ACS-ORPHAN   a render of a clip whose voice sample outlived its file gives the voice sample up and renders
+///                  nothing, instead of reading the null file
+/// then `ACS-RESULT failures=N`.
+///
+/// Gate audio-clip-sample-drop:
+///     an audio clip lets go of its voice sample and its sample file together (ACS-PAIR), and the render gives up a
+///     voice sample whose clip's file is gone rather than render it through the null file (ACS-ORPHAN): the state a
+///     render block landing between the two would leave a playing audio clip in as it is cleared
+
+#include "scenarios/support/scenario_declare.h"
+#include "scenarios/support/scenario_report.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/views/session_view.h"
+#include "memory/heaps.h"
+#include "model/clip/audio_clip.h"
+#include "model/model_stack.h"
+#include "model/sample/sample.h"
+#include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
+#include "storage/audio/audio_file_manager.h"
+
+#include <array>
+#include <cstdio>
+#include <new>
+#include <span>
+
+// The engine headers reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this harness
+// has no `putchar_` for.
+#ifdef printf
+#undef printf
+#endif
+
+DELUGE_SCENARIO_DECLARE(audio_clip_sample_drop);
+
+namespace {
+
+deluge::scenarios::ScenarioReport g_report{"ACS"};
+
+void report(const char* tag, bool ok, const char* detail) {
+	std::printf("%s ok=%d %s\n", tag, ok ? 1 : 0, detail);
+	if (!ok) {
+		g_report.count();
+	}
+}
+
+/// A new audio track's clip holding a listed Sample with no clusters, and a voice sample from the pool: the state a
+/// playing audio clip is in once the render has started its sample. Nothing is read from the card.
+AudioClip* makePlayingAudioClip(const char* path) {
+	Clip* clip = sessionView.createNewAudioClipForHarness(0);
+	if (clip == nullptr || clip->type != ClipType::AUDIO) {
+		g_report.fail("SETUP no audio clip");
+		return nullptr;
+	}
+	void* memory = deluge::memory::alloc_external(sizeof(Sample), 16);
+	if (memory == nullptr) {
+		g_report.fail("SETUP no memory for a Sample");
+		return nullptr;
+	}
+	auto* sample = new (memory) Sample;
+	audioFileManager.adoptAudioFileObject(sample);
+	sample->addReason();
+	if (sample->initialize() != Error::NONE || !audioFileManager.audioFiles.insertElement(sample)) {
+		g_report.fail("SETUP the Sample could not be set up");
+		return nullptr;
+	}
+	sample->byteDepth = 3;
+	sample->numChannels = 1;
+	sample->lengthInSamples = 44100;
+	sample->audioDataLengthBytes = 44100 * 3;
+	sample->audioDataStartPosBytes = 44;
+	sample->filePath = path;
+	auto* audioClip = static_cast<AudioClip*>(clip);
+	audioClip->sampleHolder.filePath = sample->filePath;
+	audioClip->sampleHolder.setAudioFile(sample);
+	sample->removeReason("ACS1"); // the clip's holder keeps it
+	audioClip->voiceSample = AudioEngine::solicitVoiceSample();
+	if (audioClip->voiceSample == nullptr) {
+		g_report.fail("SETUP no voice sample");
+		return nullptr;
+	}
+	return audioClip;
+}
+
+void checkPair() {
+	AudioClip* clip = makePlayingAudioClip("SAMPLES/CLIPS/ACSPAIR.WAV");
+	if (clip == nullptr) {
+		return;
+	}
+	clip->unassignVoiceSampleAndFile(false);
+	report("ACS-PAIR",
+	       clip->voiceSample == nullptr && clip->sampleHolder.audioFile == nullptr && !AudioEngine::audioTicksHeld(),
+	       "no voice sample and no file after, and the tick hold released");
+}
+
+void checkOrphan() {
+	AudioClip* clip = makePlayingAudioClip("SAMPLES/CLIPS/ACSORPH.WAV");
+	if (clip == nullptr) {
+		return;
+	}
+	// The end state of the race: the file let go while the voice sample lived on.
+	clip->sampleHolder.setAudioFile(nullptr);
+
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
+	std::array<deluge::dsp::Q<31>, 32> buffer{};
+	clip->render(modelStack, std::span{buffer}, 1 << 27, 0, deluge::dsp::Q<24>{});
+
+	bool silent = true;
+	for (const deluge::dsp::Q<31>& s : buffer) {
+		silent = silent && s == deluge::dsp::Q<31>{};
+	}
+	report("ACS-ORPHAN", clip->voiceSample == nullptr && silent,
+	       "the render gave the voice sample up and rendered nothing");
+}
+
+} // namespace
+
+void deluge_scenario_audio_clip_sample_drop_begin(void) {
+	g_report.reset();
+	checkPair();
+	checkOrphan();
+	g_report.printResult();
+	std::fflush(stdout);
+}
+
+bool deluge_scenario_audio_clip_sample_drop_complete(void) {
+	return true;
+}
+
+void deluge_scenario_audio_clip_sample_drop_dispatch_step(void) {
+}
+
+bool deluge_scenario_audio_clip_sample_drop_step_done(void) {
+	return true;
+}
+
+int32_t deluge_scenario_audio_clip_sample_drop_failures(void) {
+	return g_report.failures();
+}

@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 
 #include "ui/shell/notices.h"
@@ -33,6 +34,7 @@
 #include "support/oracle_table.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
@@ -242,6 +244,15 @@ void shift_save(MenuRig& r) {
 	r.tick();
 	r.button(kShiftX, kShiftY, false);
 	r.tick();
+}
+
+/// @brief One render of the open page with a select turn of @p detents, as the shell would hand it; `after_render` is
+///        the caller's.
+void render_turn(int8_t detents) {
+	deluge::ui::test::Rig48 rig;
+	rig.begin_tick(1000);
+	rig.input.turn = detents;
+	menu_scene().render_oled(deluge::ui::shell::SurfaceRole::Main, rig.frame);
 }
 
 } // namespace
@@ -690,6 +701,76 @@ describe dx_cartridge("the DX7 cartridge", ${
 		r.select();
 		settle(r);
 		expect(r.shell.stack().depth()).to_equal(size_t{0});
+	});
+
+	it("loads the program a turn lands on and closes the menu when SELECT comes in the same tick", _ {
+		load_bank();
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		writes.calls.clear();
+		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, kSelectEncoder, 0, 2}, r.now += 10);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
+		r.tick();
+		expect(writes.calls.empty()).to_be_false();
+		if (!writes.calls.empty()) {
+			expect(writes.calls.back().kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::DX_PROGRAM);
+			expect(writes.calls.back().value).to_equal(int64_t{1});
+		}
+		settle(r);
+		expect(r.shell.stack().depth()).to_equal(size_t{0});
+	});
+
+	it("stages a cartridge move in its render and loads the program only in after_render", _ {
+		load_bank();
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		writes.calls.clear();
+		render_turn(1);
+		expect(writes.calls.size()).to_equal(size_t{0});
+		expect(r.state().walk.pending_dx_program.value_or(-1)).to_equal(1);
+		(void)menu_scene().after_render();
+		expect(writes.calls.size()).to_equal(size_t{1});
+		if (!writes.calls.empty()) {
+			expect(writes.calls.back().kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::DX_PROGRAM);
+			expect(writes.calls.back().value).to_equal(int64_t{1});
+		}
+		expect(r.state().walk.pending_dx_program.has_value()).to_be_false();
+	});
+
+	it("presents the bank's programs as the cartridge page's rows, and none with no bank", _ {
+		select_language();
+		load_bank();
+		MenuRig r;
+		r.open(nodes::dx_cartridge);
+		nodes::DxListRows text;
+		const deluge::ui::views::oled::MenuList m = nodes::kDxCartridge.present(r.menu_context(), r.state(), text);
+		expect(m.rows.size()).to_equal(size_t{32});
+		if (m.rows.size() == 32) {
+			expect(std::string{m.rows[0].label}).to_equal(std::string{"PROG 0"});
+			expect(std::string{m.rows[31].label}).to_equal(std::string{"PROG 31"});
+		}
+		expect(std::string{m.title}).to_equal(std::string{deluge::ui::scenes::text_lookup(nodes::dx_cartridge.title)});
+		expect(m.accelerate).to_be_true();
+		DX7Cartridge* const held = std::exchange(bank(), nullptr);
+		nodes::DxListRows none;
+		expect(nodes::kDxCartridge.present(r.menu_context(), r.state(), none).rows.size()).to_equal(size_t{0});
+		bank() = held;
+	});
+
+	it("draws the cartridge page's title only with no bank, and loads nothing on a turn", _ {
+		select_language();
+		DX7Cartridge* const held = std::exchange(bank(), nullptr);
+		MenuRig r;
+		bind::test::RecordingSoundWrites writes;
+		r.open(nodes::dx_cartridge, &writes);
+		expect(inked_from_row(r.fake.pbm(0), 19)).to_equal(0);
+		writes.calls.clear();
+		r.turn(2);
+		expect(writes.calls.size()).to_equal(size_t{0});
+		bank() = held;
 	});
 });
 

@@ -141,6 +141,17 @@ impl AssetSlot {
     };
 }
 
+/// Where an orphaned chunk's backing goes back to; see [`ChunkSlot::orphan`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Orphan {
+    /// Not an orphan.
+    No,
+    /// Orphaned, its backing from the heap.
+    Heap,
+    /// Orphaned, its backing a slab slot.
+    Slab,
+}
+
 #[derive(Clone, Copy)]
 struct ChunkSlot {
     backing: *mut u8, // null => free slot
@@ -162,14 +173,15 @@ struct ChunkSlot {
     // `queue_priority` (lower = more urgent). Clearing the slot on eviction also de-queues it.
     queued: bool,
     queue_priority: u32,
-    /// One of `leases` belongs to the load queue, taken by `loader_enqueue_owned` and released by
-    /// `loader_release_owned`.
+    /// One of `leases` belongs to the load queue, taken by `loader_enqueue_owned`, or by
+    /// `loader_next` as it pops the chunk, and released by `loader_release_owned`.
     ///
     /// `loader_next` serves only leased chunks, since filling an evictable one could write into a
     /// recycled slot; an enqueuer that drops its own lease would otherwise lose the entry. The flag
     /// keeps the release idempotent and lets `external_lease_count_by_slot` exclude the queue's
-    /// lease. Callers that hold their own lease across the load use plain `loader_enqueue` and
-    /// leave it false.
+    /// lease. Callers that hold their own lease until the pop use plain `loader_enqueue`, which
+    /// leaves it false while the chunk waits: an entry nobody wants any more is then skipped
+    /// instead of loaded. From the pop to the end of the load the queue's lease is always held.
     queue_leased: bool,
     /// Reconstruction cost for the eviction rank: an adopted chunk's own, otherwise a copy of its
     /// asset's `source.cost`, refreshed by [`Manager::heap_sync`] so the heap compares slots
@@ -192,6 +204,11 @@ struct ChunkSlot {
     ptr_next: u32,
     /// Position in [`Manager::evict_heap`], or `NONE` while the chunk is not evictable.
     heap_pos: u32,
+    /// A chunk whose asset was released while the loader was reading into it: out of the key
+    /// index, no longer its asset's (`asset` is `NONE`), held only by the queue's lease, and never
+    /// evicted. `loader_release_owned` frees it when that lease goes, and the backing goes back
+    /// where it came from, which the released asset can no longer say.
+    orphan: Orphan,
 }
 impl ChunkSlot {
     const EMPTY: ChunkSlot = ChunkSlot {
@@ -215,6 +232,7 @@ impl ChunkSlot {
         ptr_next: NONE,
         queued_at: 0,
         heap_pos: NONE,
+        orphan: Orphan::No,
     };
 
     /// Queues this chunk at `priority` (lower = more urgent). While it is already queued the
@@ -639,7 +657,7 @@ impl Manager {
         let mut best_rank = (u8::MAX, u64::MAX, u64::MAX);
         for i in 0..self.chunks.len() {
             let s = m_get(&self.chunks[i]);
-            if s.backing.is_null() || s.leases != 0 || s.dirty {
+            if s.backing.is_null() || s.leases != 0 || s.dirty || s.orphan != Orphan::No {
                 continue;
             }
             // NONE means no protection (and also marks adopted chunks, so test it first).
@@ -714,7 +732,11 @@ impl Manager {
             let tail_ok = s.asset == NONE
                 || !self.assets[s.asset as usize].get().evict_tail_first
                 || self.is_highest_resident(s.asset, s.index);
-            let evictable = !s.backing.is_null() && s.leases == 0 && !s.dirty && tail_ok;
+            let evictable = !s.backing.is_null()
+                && s.leases == 0
+                && !s.dirty
+                && s.orphan == Orphan::No
+                && tail_ok;
             assert_eq!(
                 s.heap_pos != NONE,
                 evictable,
@@ -914,7 +936,8 @@ impl Manager {
         }
         let r = self.bump();
         self.rmw_by_ptr_slot(i, |s| {
-            if s.backing.is_null() || s.generation != gen {
+            // An orphan takes no new lease: only the queue's holds it, so its release frees it.
+            if s.backing.is_null() || s.generation != gen || s.orphan != Orphan::No {
                 return false;
             }
             s.leases += 1;
@@ -952,8 +975,8 @@ impl Manager {
         }
         let _m = Masked::enter();
         let mut s = self.chunks[i].get();
-        if s.backing.is_null() {
-            return;
+        if s.backing.is_null() || s.orphan != Orphan::No {
+            return; // an orphan's read is the last one it gets
         }
         s.queue_at(priority);
         self.chunks[i].set(s);
@@ -973,8 +996,8 @@ impl Manager {
         }
         let _m = Masked::enter();
         let mut s = self.chunks[i].get();
-        if s.backing.is_null() {
-            return;
+        if s.backing.is_null() || s.orphan != Orphan::No {
+            return; // an orphan's read is the last one it gets
         }
         if !s.queue_leased {
             s.leases += 1;
@@ -1036,27 +1059,46 @@ impl Manager {
         if i >= self.chunks.len() {
             return false;
         }
-        self.rmw_by_ptr_slot(i, |s| {
-            if s.backing.is_null() || !s.queue_leased {
-                return false;
-            }
-            s.leases = s.leases.saturating_sub(1);
-            s.queue_leased = false;
-            true
-        })
+        let m = Masked::enter();
+        let mut s = self.chunks[i].get();
+        if s.backing.is_null() || !s.queue_leased {
+            return false;
+        }
+        s.leases = s.leases.saturating_sub(1);
+        s.queue_leased = false;
+        self.chunks[i].set(s);
+        if s.orphan == Orphan::No || s.leases != 0 {
+            self.heap_sync(i);
+            return true;
+        }
+        // The read into an orphan is over: nothing else names it, so it goes now.
+        self.clear_slot(i);
+        drop(m);
+        let slab = if s.orphan == Orphan::Slab {
+            m_get(&self.slab)
+        } else {
+            ptr::null_mut()
+        };
+        self.free_backing_from(s.backing, slab);
+        true
     }
 
-    /// Removes the chunk at `slot` from the load queue and drops any queue-owned lease, which
-    /// would otherwise pin it permanently.
+    /// Removes the chunk at `slot` from the load queue and drops the queue-owned lease of a chunk
+    /// still waiting, which would otherwise pin it permanently.
+    ///
+    /// A chunk no longer queued has been popped: the drain may be reading into it, and the
+    /// queue's lease is what keeps it from being evicted under that read. The drain releases
+    /// it with `loader_release_owned` as the load ends.
     pub(crate) fn loader_remove(&self, slot: u32) {
         let i = slot as usize;
         if i >= self.chunks.len() {
             return;
         }
         self.rmw_by_ptr_slot(i, |s| {
-            if s.queued {
-                s.queued = false;
+            if !s.queued {
+                return;
             }
+            s.queued = false;
             if s.queue_leased {
                 s.leases = s.leases.saturating_sub(1);
                 s.queue_leased = false;
@@ -1069,7 +1111,9 @@ impl Manager {
     ///
     /// Unleased queued chunks are skipped and stay resident for normal eviction. The lease is a
     /// correctness guard: an unleased chunk is evictable, so filling it could write into a recycled
-    /// slot. A popped chunk may hold a queue-owned lease, which the caller must release with
+    /// slot. The requester's lease only covers the pop, though: it can be dropped while the caller
+    /// is still reading into the chunk. So a popped chunk always holds the queue-owned lease, taken
+    /// here if `loader_enqueue_owned` did not take it, and the caller must release it with
     /// `loader_release_owned` on every terminal path. Visits only queued slots.
     pub(crate) fn loader_next(&self) -> *mut u8 {
         // The pick is re-validated under the mask below.
@@ -1111,6 +1155,11 @@ impl Manager {
             s.queued_at = now;
         }
         s.queued = false;
+        if !s.queue_leased {
+            s.leases += 1;
+            s.queue_leased = true;
+        }
+        // No `heap_sync`: the chunk was leased before the pop, so it is not in the eviction heap.
         self.chunks[i].set(s);
         drop(_m); // keep the window short; `stat` masks on its own
         if let Some(waited) = waited_for_stats {
@@ -1164,7 +1213,7 @@ impl Manager {
     /// Whether `s` may be evicted now: occupied, unleased and clean, adopted or of an in-range
     /// asset, and, for an `evict_tail_first` asset, its highest resident index (`AssetSlot::tail`).
     fn is_evictable(&self, s: &ChunkSlot) -> bool {
-        if s.backing.is_null() || s.leases != 0 || s.dirty {
+        if s.backing.is_null() || s.leases != 0 || s.dirty || s.orphan != Orphan::No {
             return false;
         }
         if s.asset == NONE {
@@ -1467,7 +1516,12 @@ impl Manager {
 
     /// Frees a chunk's backing to the slab or the heap, whichever it came from.
     fn free_backing(&self, backing: *mut u8, asset: u32) {
-        let slab = self.slab_for(asset);
+        self.free_backing_from(backing, self.slab_for(asset));
+    }
+
+    /// [`Manager::free_backing`] for a backing whose slab is already known: `slab` is null for a
+    /// heap backing.
+    fn free_backing_from(&self, backing: *mut u8, slab: *mut DelugeSlab) {
         if !slab.is_null() {
             // SAFETY: `slab` is live; release returns false for a block it does not own, which
             // then came from the heap.
@@ -1703,12 +1757,15 @@ impl Manager {
     }
 
     /// Adds a hard lease to the resident chunk backing `p` and bumps its recency. No-op if `p` is
-    /// not resident.
+    /// not resident, or is an orphan (`ChunkSlot::orphan`).
     pub(crate) fn add_lease(&self, p: *mut u8) {
         let r = self.bump();
         self.rmw_by_ptr(p, |s| {
-            s.leases += 1;
-            s.recency = r;
+            // An orphan takes no new lease: only the queue's holds it, so its release frees it.
+            if s.orphan == Orphan::No {
+                s.leases += 1;
+                s.recency = r;
+            }
         });
     }
 
@@ -1842,6 +1899,9 @@ impl Manager {
             let s = self.chunks[c].get();
             if s.backing != p {
                 return; // changed under us
+            }
+            if s.orphan != Orphan::No {
+                return; // its owner is gone, and the loader frees it when its read is over
             }
             self.clear_slot(c);
             s
@@ -2014,6 +2074,10 @@ impl Manager {
 
     /// Retires an asset at owner teardown: frees every resident chunk (leased ones too), calling
     /// `on_evict` for each, then frees the asset slot.
+    ///
+    /// A chunk the loader has popped and not yet released may be mid-read, so its backing is not
+    /// freed here: it is orphaned (`ChunkSlot::orphan`) and freed by `loader_release_owned`. The
+    /// fill then resolves no asset for it and publishes nothing.
     fn release_asset(&self, asset: u32) {
         // Unmasked: this runs at owner teardown and is not safe against concurrent access to
         // the same manager.
@@ -2026,17 +2090,38 @@ impl Manager {
             // Unlink, then clear the slot before the callback so a reentrant call sees a
             // consistent table. The asset slot is cleared last, since `free_backing` reads its
             // backing kind. Masked, as the eviction heap is shared with every other asset.
-            let s = {
+            let (s, orphaned) = {
                 let _m = Masked::enter();
                 let s = self.chunks[i].get();
-                self.clear_slot(i);
-                s
+                // Popped and not yet released: the loader may be reading into it right now, so its
+                // backing stays until `loader_release_owned` (see `ChunkSlot::orphan`).
+                let orphaned = s.queue_leased && !s.queued;
+                if orphaned {
+                    self.index_remove(i, s.asset, s.index);
+                    let mut o = s;
+                    o.asset = NONE;
+                    o.leases = 1; // the queue's: whatever else held it went with its owner
+                    o.ready = false;
+                    o.dirty = false;
+                    o.adopt_evict = None;
+                    o.orphan = if self.slab_for(asset).is_null() {
+                        Orphan::Heap
+                    } else {
+                        Orphan::Slab
+                    };
+                    self.chunks[i].set(o);
+                } else {
+                    self.clear_slot(i);
+                }
+                (s, orphaned)
             };
             if let Some(cb) = a.source.on_evict {
                 // SAFETY: the callback, ctx and owner come from this asset.
                 unsafe { cb(a.source.ctx, a.owner, s.index) };
             }
-            self.free_backing(s.backing, asset);
+            if !orphaned {
+                self.free_backing(s.backing, asset);
+            }
         };
         // Highest index first, so a tail-first asset's `on_evict` never discards a chunk still
         // tracked here; any order would do for the rest. Each index is looked up in the
@@ -3104,9 +3189,14 @@ mod tests {
                     }
                     17 => {
                         let slot = rng.below(m.chunks.len() as u32);
-                        match rng.below(3) {
+                        match rng.below(5) {
                             0 => m.loader_enqueue_owned(slot, rng.below(4)),
-                            1 => {
+                            1 => m.loader_enqueue(slot, rng.below(4)),
+                            2 => {
+                                // Popped and left mid-read, so a release of its asset orphans it.
+                                m.loader_next();
+                            }
+                            3 => {
                                 m.loader_release_owned(slot);
                             }
                             _ => m.loader_remove(slot),

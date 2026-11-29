@@ -23,6 +23,7 @@
 #include "util/structural_edit_probe.h"
 #include <algorithm>
 #include <expected>
+#include <iterator>
 #include <utility>
 
 class Clip;
@@ -36,6 +37,10 @@ public:
 	Clip** getElementAddress(int32_t index) { return &clips_[index]; }
 
 	std::expected<void, Error> insertClipAt(Clip* clip, int32_t index) {
+		// Refused, not clamped: an index outside the list is a caller's bug, and inserting there writes out of bounds
+		if (index < 0 || index > std::ssize(clips_)) {
+			return std::unexpected(Error::UNSPECIFIED);
+		}
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
 		noteEdit();
 		try {

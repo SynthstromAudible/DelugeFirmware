@@ -795,11 +795,15 @@ void deleteOldSongBeforeLoadingNew() {
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song
-	// is built in the memory it gave back. The wait runs no other interaction task, so none sees currentSong null.
+	// is built in the memory it gave back. currentSong stays null until the swap: the song loader reads the new song
+	// over many jobs, and every other job that runs between them must find no song, not the freed one.
 	Song* toDelete = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	// MIDI follow remembers the clip each held note went to, for its note-off. The swap forgets the outgoing song's;
+	// here that song is freed long before the swap.
+	midiFollow.forgetClipsNotOfCurrentSong();
 	deluge::bridge::mark_topology_dirty();
 	deluge::model::clear_published_topology(); // it names the going song's objects
 	AudioEngine::retire(toDelete);

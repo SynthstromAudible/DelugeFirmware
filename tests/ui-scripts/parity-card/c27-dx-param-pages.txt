@@ -18,7 +18,7 @@
 10000 button SelectEnc down
 10020 button SelectEnc up
 11000 snapshot dx-menu
-11500 encoder Select +2
+11500 encoder Select +1
 12000 button SelectEnc down
 12020 button SelectEnc up
 12800 snapshot params-list

@@ -83,6 +83,10 @@ public:
 	Clip* cloneAsNewOverdub(ModelStackWithTimelineCounter* modelStack, OverDubType newOverdubNature) override;
 	int64_t getSamplesFromTicks(int32_t ticks);
 	void unassignVoiceSample(bool wontBeUsedAgain);
+	/// @brief [interaction] [audio] Let go of the voice sample and the sample file together, with no render block
+	///        between them to start a voice from the file on its way out.
+	/// @param wontBeUsedAgain As unassignVoiceSample() takes it.
+	void unassignVoiceSampleAndFile(bool wontBeUsedAgain);
 	void resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound = true) override;
 	Error changeOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput);
 	Error setOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput,
