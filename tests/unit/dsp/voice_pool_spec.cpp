@@ -23,13 +23,12 @@
 #include "synth/pool/voice_pool.h"
 
 #include "pool_fake_chain.h"
+#include "pool_harness.h"
 
 #include <array>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <map>
-#include <set>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -51,91 +50,19 @@ using deluge::dsp::f32;
 constexpr std::size_t kBlock = 32;
 
 /// The controls every part gets: its step from its note, its gain from its unison part.
-void controls(const Pool::Part& part, Pool::Blocks& blocks) {
+void fake_controls(const Pool::Part& part, Pool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks).step = part.on.note * 0.001f;
 	std::get<1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
 }
 
-/// One part rendered alone through the chain in Mono: the reference a pooled part must equal bit for bit.
-class Solo {
-public:
-	Solo(const Pool::Shared& shared, const Pool::Part& part) : shared_{shared}, part_{part} {
-		using pool_fake::Gate;
-		using pool_fake::Ramp;
-		rc_ = Ramp::coefficients(std::get<0>(shared_), part.on);
-		rs_ = Ramp::start(std::get<0>(shared_), part.on);
-		gc_ = Gate::coefficients(std::get<1>(shared_), part.on);
-		gs_ = Gate::start(std::get<1>(shared_), part.on);
-	}
-	void release() { pool_fake::Gate::release(std::get<1>(shared_), gs_); }
-	void fade() { pool_fake::Gate::fade(std::get<1>(shared_), gs_); }
-	[[nodiscard]] std::array<f32, kBlock> block() {
-		Pool::Blocks blocks{};
-		controls(part_, blocks);
-		std::array<f32, kBlock> io{};
-		pool_fake::Ramp::render_block(std::get<0>(shared_), rc_, std::get<0>(blocks), rs_, std::span<f32>{io});
-		pool_fake::Gate::render_block(std::get<1>(shared_), gc_, std::get<1>(blocks), gs_, std::span<f32>{io});
-		return io;
-	}
+/// The fake chain's sound.
+const Pool::Shared kShared{pool_fake::Ramp::Shared{.scale = 0.5f},
+                           pool_fake::Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
 
-private:
-	Pool::Shared shared_;
-	Pool::Part part_;
-	pool_fake::Ramp::CoefficientsT<f32> rc_{};
-	pool_fake::Ramp::StateT<f32> rs_{};
-	pool_fake::Gate::CoefficientsT<f32> gc_{};
-	pool_fake::Gate::StateT<f32> gs_{};
-};
-
-/// Runs a pool and a Solo per part side by side: each block, every live part's output must equal its Solo's.
-struct Harness {
-	Pool pool;
-	Pool::Shared shared{pool_fake::Ramp::Shared{.scale = 0.5f},
-	                    pool_fake::Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
-	std::map<std::pair<Pool::VoiceId, uint32_t>, Solo> solos;
-	std::size_t mismatches = 0;
-	std::size_t compared = 0;
-
-	std::set<std::pair<Pool::VoiceId, uint32_t>> faded;
-
-	Harness() { pool.set_shared(shared); }
-
-	void release(Pool::VoiceId voice) {
-		pool.release(voice);
-		for (auto& [key, solo] : solos) {
-			if (key.first == voice) {
-				solo.release();
-			}
-		}
-	}
-	/// Fades the Solos of the voices the pool marked leaving since the last block.
-	void follow_steals() {
-		pool.for_each_part([&](std::size_t /*slot*/, const Pool::Part& part) {
-			if (part.leaving && !part.faded) {
-				auto entry = solos.find({part.voice, part.on.unison_part});
-				if (entry != solos.end() && faded.insert(entry->first).second) {
-					entry->second.fade();
-				}
-			}
-		});
-	}
-
-	void block() {
-		follow_steals();
-		pool.render(kBlock, controls);
-		pool.for_each_part([&](std::size_t slot, const Pool::Part& part) {
-			const auto key = std::pair{part.voice, part.on.unison_part};
-			auto entry = solos.try_emplace(key, shared, part).first;
-			const std::array<f32, kBlock> want = entry->second.block();
-			for (std::size_t i = 0; i < kBlock; ++i) {
-				++compared;
-				if (pool.output(slot, i) != want[i]) {
-					++mismatches;
-				}
-			}
-		});
-	}
+/// The shared harness on the fake chain.
+struct Harness : pool_harness::Harness<Pool, kBlock> {
+	Harness() : pool_harness::Harness<Pool, kBlock>{kShared, fake_controls} {}
 };
 
 } // namespace
@@ -162,7 +89,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(io[3]).to_be_within(1e-6f).of(4.6f);
 			expect(rs.ticks).to_equal(uint32_t{4});
 			expect(Gate::finished(gs)).to_equal(false);
-			Gate::release(gate_shared, gs);
+			Gate::release(gate_shared, gc, gs);
 			Gate::render_block(gate_shared, gc, Gate::BlockT<deluge::dsp::f32>{.gain = 2.f}, gs, std::span<deluge::dsp::f32>{io});
 			expect(io[2]).not_().to_equal(0.f); // the third sample still sounds
 			expect(io[3]).to_equal(0.f);        // three samples after the release it is silent
@@ -187,6 +114,20 @@ describe voice_pool_spec_body("float voice pool", ${
 			}
 			expect(h.pool.live_parts()).to_equal(std::size_t{6});
 			expect(h.pool.shapes() == shapes_for(6)).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("moves lanes only when the shapes change", _ {
+			Harness h;
+			std::ignore = h.pool.note_on({.note = 60.f}, 1);
+			std::ignore = h.pool.note_on({.note = 62.f}, 2);
+			for (int b = 0; b < 5; ++b) { h.block(); }
+			expect(h.pool.moved_lanes()).to_equal(std::size_t{0}); // both placed at once: no move
+			std::ignore = h.pool.note_on({.note = 64.f}, 3);
+			h.block(); // Poly2 → Poly4: both parts move
+			expect(h.pool.moved_lanes()).to_equal(std::size_t{2});
+			std::ignore = h.pool.note_on({.note = 65.f}, 4);
+			h.block(); // the parked lane fills: no move
+			expect(h.pool.moved_lanes()).to_equal(std::size_t{2});
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 		it("places a voice's unison parts across banks", _ {
@@ -292,7 +233,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			Pool pool{CostTable{.mono = 95.f, .poly2 = 120.f, .poly4 = 200.f}};
 			pool.set_shared({});
 			std::ignore = pool.note_on({.note = 60.f}, 1);
-			pool.render(kBlock, controls);
+			pool.render(kBlock, fake_controls);
 			expect(pool.cost()).to_equal(95.f);
 			expect(pool.marginal_cost(1)).to_equal(25.f);  // Mono → Poly2
 			expect(pool.marginal_cost(3)).to_equal(105.f); // Mono → Poly4
@@ -301,7 +242,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			std::ignore = pool.note_on({.note = 64.f}, 3);
 			std::ignore = pool.note_on({.note = 65.f}, 4);
 			std::ignore = pool.note_on({.note = 67.f}, 5);
-			pool.render(kBlock, controls);
+			pool.render(kBlock, fake_controls);
 			expect(pool.cost()).to_equal(295.f);         // Poly4 + Mono
 			expect(pool.saving(1)).to_equal(95.f);        // → Poly4
 			expect(pool.marginal_cost(1)).to_equal(25.f); // → Poly4 + Poly2

@@ -43,9 +43,9 @@ class VoicePool;
 /// @brief A float sound's voice parts: one mono lane each, in Poly4 banks plus one remainder bank.
 /// @details **Tiers.** note_on, release and cull edit the pool between renders, under the host's exclusion; render is
 /// their only reader. **Block edge.** render first retires the parts that finished or faded, admits the parts noted on
-/// since, lays the banks out for the live count (moving lanes only when the shapes change), writes every live part's
-/// block controls, then renders each live bank stage by stage over the whole block. **Capacity** is kMaxParts parts;
-/// the banks are members, so nothing is allocated.
+/// since, lays the banks out for the live count (moving lanes only when the shapes change, counted by moved_lanes()),
+/// writes every live part's block controls, then renders each live bank stage by stage over the whole block.
+/// **Capacity** is kMaxParts parts; the banks are members, so nothing is allocated.
 /// @tparam Stages The chain, first stage the generator.
 /// @tparam kMaxParts The most parts the pool holds.
 /// @tparam kMaxBlock The longest block, in samples.
@@ -55,6 +55,7 @@ public:
 	using VoiceId = uint32_t;                                                 ///< A note's voice.
 	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's, per stage.
 	using Blocks = std::tuple<typename Stages::template BlockT<dsp::f32>...>; ///< One part's block controls.
+	using Chain = std::tuple<Stages...>;                                      ///< The stages, in order.
 
 	/// @brief Where a part's lane is.
 	struct Address {
@@ -201,6 +202,8 @@ public:
 	[[nodiscard]] Shapes shapes() const { return shapes_; }
 	/// @return The live parts.
 	[[nodiscard]] std::size_t live_parts() const { return live_count_; }
+	/// @return The lanes moved between banks since the pool was made; a new part's first placement is not a move.
+	[[nodiscard]] std::size_t moved_lanes() const { return moved_lanes_; }
 
 	/// @return Cycles per sample of the banks the last render used.
 	[[nodiscard]] dsp::f32 cost() const { return cost_of(shapes_, costs_); }
@@ -382,10 +385,10 @@ private:
 	}
 
 	/// Lays the banks out for the live count: parts in surviving banks stay, the rest move into free lanes, new parts
-	/// are placed; a bank that is not rendered keeps no part.
+	/// are placed; a bank that is not rendered keeps no part. A moving lane waits in its slot's pending_, where a new
+	/// part's started lane already is.
 	void layout() {
 		const Shapes target = shapes_for(live_count_);
-		std::array<Lane, kMaxParts> moving{};
 		std::array<bool, kMaxParts> moves{};
 		for (std::size_t s = 0; s < kMaxParts; ++s) {
 			if (!live_[s]) {
@@ -393,14 +396,14 @@ private:
 			}
 			Part& part = parts_[s];
 			if (part.at.width == Width::NONE) {
-				moving[s] = pending_[s];
 				moves[s] = true;
 			}
 			else if (!survives(part.at, target)) {
-				with_bank(part.at, [&](auto& bank) { moving[s] = read_lane(bank, part.at.lane); });
+				with_bank(part.at, [&](auto& bank) { pending_[s] = read_lane(bank, part.at.lane); });
 				vacate(part.at);
 				part.at = {};
 				moves[s] = true;
+				++moved_lanes_;
 			}
 		}
 		for (std::size_t s = 0; s < kMaxParts; ++s) {
@@ -409,7 +412,7 @@ private:
 			}
 			const Address at = free_lane(target);
 			with_bank(at, [&](auto& bank) {
-				write_lane(bank, at.lane, moving[s]);
+				write_lane(bank, at.lane, pending_[s]);
 				bank.part[at.lane] = static_cast<int16_t>(s);
 			});
 			parts_[s].at = at;
@@ -438,7 +441,7 @@ private:
 			(
 			    [&] {
 				    if constexpr (has_release<Stages>) {
-					    Stages::release(std::get<I>(shared_), std::get<I>(lane.state));
+					    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients), std::get<I>(lane.state));
 				    }
 			    }(),
 			    ...);
@@ -456,14 +459,17 @@ private:
 			    ...);
 		}(std::index_sequence_for<Stages...>{});
 	}
-	/// Whether any stage says @p lane has finished sounding.
-	[[nodiscard]] static bool finished(const Lane& lane) {
+	/// Whether any stage says the part in lane @p lane of @p bank has finished sounding; reads its states alone.
+	template <class B>
+	[[nodiscard]] static bool lane_finished(const B& bank, std::size_t lane) {
 		bool done = false;
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
 			(
 			    [&] {
 				    if constexpr (has_finished<Stages>) {
-					    done = done || Stages::finished(std::get<I>(lane.state));
+					    done = done
+					           || Stages::finished(
+					               take<typename Stages::template StateT<dsp::f32>>(std::get<I>(bank.state), lane));
 				    }
 			    }(),
 			    ...);
@@ -527,7 +533,7 @@ private:
 			}
 			bool done = parts_[s].leaving && parts_[s].faded;
 			if (!done) {
-				with_bank(parts_[s].at, [&](auto& bank) { done = finished(read_lane(bank, parts_[s].at.lane)); });
+				with_bank(parts_[s].at, [&](auto& bank) { done = lane_finished(bank, parts_[s].at.lane); });
 			}
 			if (done) {
 				vacate(parts_[s].at);
@@ -574,6 +580,7 @@ private:
 	std::size_t waiting_count_ = 0;
 	VoiceId last_voice_ = 0;
 	Shapes shapes_{};
+	std::size_t moved_lanes_ = 0; ///< Lanes moved between banks.
 	std::array<Bank<dsp::Pack<dsp::f32, 4>, 4>, kPoly4Banks> poly4_{};
 	Bank<dsp::Pack<dsp::f32, 2>, 2> poly2_{};
 	Bank<dsp::f32, 1> mono_{};

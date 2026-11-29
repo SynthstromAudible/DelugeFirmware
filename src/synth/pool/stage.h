@@ -57,10 +57,10 @@ concept pool_stage =
     && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
     && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
 
-/// @brief A stage that reacts to its part's release (an envelope).
+/// @brief A stage that reacts to its part's release (an envelope, whose program says where a release goes).
 template <class S>
-concept has_release =
-    requires(const S::Shared& shared, S::template StateT<dsp::f32>& state) { S::release(shared, state); };
+concept has_release = requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+                               S::template StateT<dsp::f32>& state) { S::release(shared, coefficients, state); };
 /// @brief A stage that fades its part out over one block when the pool steals or culls it.
 template <class S>
 concept has_fade = requires(const S::Shared& shared, S::template StateT<dsp::f32>& state) { S::fade(shared, state); };
