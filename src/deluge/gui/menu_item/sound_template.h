@@ -19,6 +19,7 @@
 #include "gui/menu_item/file_selector.h"
 #include "gui/menu_item/horizontal_menu.h"
 #include "gui/menu_item/selection.h"
+#include "gui/menu_item/submenu.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/views/view.h"
 #include "model/drum/drum.h"
@@ -28,6 +29,8 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_template.h"
+
+extern deluge::gui::menu_item::Submenu dxMenu;
 
 namespace deluge::gui::menu_item {
 
@@ -42,7 +45,7 @@ public:
 		(void)optType;
 		using enum l10n::String;
 		return {l10n::getView(STRING_FOR_ADSR), l10n::getView(STRING_FOR_TEMPLATE_DRUM), l10n::getView(STRING_FOR_MPE),
-		        l10n::getView(STRING_FOR_SAMPLE)};
+		        l10n::getView(STRING_FOR_SAMPLE), l10n::getView(STRING_FOR_DX7)};
 	}
 
 	void getColumnLabel(StringBuf& label) override {
@@ -70,6 +73,9 @@ public:
 
 		if (chosen == SoundTemplate::SAMPLE) {
 			return &file0SelectorMenu; // pick the sample, as a new kit row does
+		}
+		if (chosen == SoundTemplate::DX7) {
+			return &dxMenu; // pick a patch, as SELECT on a DX7 oscillator does
 		}
 		if (soundEditor.getCurrentMenuItem() == this) {
 			return nullptr; // back up a level, like other selections

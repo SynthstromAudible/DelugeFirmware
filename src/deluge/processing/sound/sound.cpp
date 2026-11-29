@@ -106,6 +106,19 @@ std::array<ParamValue, 7> sampleRowParams() {
 	}};
 }
 
+/// The params a new DX7 synth gets (setupAsBlankSynth), which the DX7 template puts back
+std::array<ParamValue, 7> dxSynthParams() {
+	return {{
+	    {params::LOCAL_OSC_B_VOLUME, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_LPF_FREQ, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_LPF_RESONANCE, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_ATTACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_DECAY, getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20)},
+	    {params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::max()}, // long: the DX7 has its own envelopes
+	}};
+}
+
 struct CableDefault {
 	PatchSource source;
 	int32_t param;
@@ -335,18 +348,13 @@ void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
 	}
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(2147483647);
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(2147483647);
+	for (auto [p, value] : dxSynthParams()) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+	}
 	sources[0].oscType = OscType::DX7;
 	sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
 	// velocity is forwarded to dx7 engine, don't do master volume
 	paramManager->getPatchCableSet()->numPatchCables = 0;
-	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(2147483647); // 30 ish
 
 	setupDefaultExpressionPatching(paramManager);
 
@@ -3256,6 +3264,26 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 			}
 			return to.hasJustOneSource() && doublesUp(to.getTopLevelSource(), to.getJustTheParam());
 		});
+		break;
+
+	case SoundTemplate::DX7:
+		// What a new DX7 synth gets (see setupAsBlankSynth): the DX7 engine on oscillator 1 makes the sound, and
+		// takes velocity itself, so the only cables are the expression ones
+		if (synthMode != SynthMode::SUBTRACTIVE) {
+			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
+		}
+		setModes(EnvelopeMode::ADSR);
+		lpfMode = FilterMode::TRANSISTOR_24DB;
+		hpfMode = FilterMode::HPLADDER;
+		sources[0].setOscType(OscType::DX7); // also makes its patch, if it has none yet
+		for (auto [p, value] : dxSynthParams()) {
+			setRawParam(p, value);
+		}
+		deleteCablesIf([](const PatchCable&) { return true; });
+		addExpressionCables();
+
+		// The filter mode decides which cables are allowed
+		setupPatchingForAllParamManagers(modelStack->song);
 		break;
 
 	case SoundTemplate::SAMPLE: {

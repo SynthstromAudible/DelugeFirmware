@@ -8,5 +8,7 @@ twice (once on sample sounds). Turn the select encoder to choose, press it to ap
   pressure-to-volume and Y-to-filter patch cables.
 - Sample: sets the sound up like a new kit row (AR envelopes, filters off, velocity cable only), then opens the sample
   browser.
+- DX7: sets the sound up like a new DX7 synth (DX7 on oscillator 1, open filter, long release), then opens the DX7
+  menu.
 
 A template sets the sound up the same way whatever it was like before, including the envelopes' curve.

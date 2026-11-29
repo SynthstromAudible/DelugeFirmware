@@ -27,7 +27,8 @@ enum class SoundTemplate : uint8_t {
 	ADSR,   ///< Envelopes 1 and 2 ADSR
 	DRUM,   ///< Envelopes 1 and 2 AHD: one-shot hits
 	MPE,    ///< Envelope 1 follows pressure, envelope 2 follows Y
-	SAMPLE, ///< What a new kit row gets: sample oscillators, ADSR envelopes
+	SAMPLE, ///< What a new kit row gets: sample oscillators, AR envelopes, no filters
+	DX7,    ///< What a new DX7 synth gets: the DX7 engine on oscillator 1
 };
 
 } // namespace deluge
