@@ -8,6 +8,7 @@ add_library(deluge_ui_views_grid STATIC
   keyboard.cpp
   marker.cpp
   pad_image.cpp
+  performance.cpp
   playhead.cpp
   scroll_slide.cpp
   slicer.cpp
