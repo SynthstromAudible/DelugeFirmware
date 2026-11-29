@@ -187,8 +187,8 @@ ActionResult SaveUI::timerCallback() {
 
 bool SaveUI::dispatchSave(const deluge::storage::SaveRequest& request) {
 	savingUI_ = this;
-	return documentSaver.beginSave(request, {.kind = deluge::gui::save::DocumentKind::Legacy, .legacy = this},
-	                               &SaveUI::onDocumentSaveEvent);
+	savingJob_ = documentJob();
+	return documentSaver.beginSave(request, savingJob_, &SaveUI::onDocumentSaveEvent);
 }
 
 void SaveUI::onDocumentSaveEvent(DocumentSaveEvent event, const deluge::storage::SaveRequest& request) {
@@ -206,6 +206,10 @@ void SaveUI::onDocumentSaveEvent(DocumentSaveEvent event, const deluge::storage:
 		ui->runSaveCompletion(request, true);
 		return;
 	case DocumentSaveEvent::Saved:
+		// A screen's own document closed the screen in its after-write; a job's after-write leaves that to the screen.
+		if (savingJob_.kind != deluge::gui::save::DocumentKind::Legacy) {
+			ui->close();
+		}
 		ui->runSaveCompletion(request, true);
 		return;
 	case DocumentSaveEvent::Refused:

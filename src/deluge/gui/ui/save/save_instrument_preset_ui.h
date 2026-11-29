@@ -28,12 +28,8 @@ public:
 	bool opened() override;
 	// void selectEncoderAction(int8_t offset);
 	void endSession() {};
-	bool serializeForSave(XMLSerializer& into) override;
-	[[nodiscard]] bool beforeStagedWrite(const deluge::storage::SaveRequest& request) override;
-	void afterStagedSave(const deluge::storage::SaveRequest& request) override;
-	/// @brief The tail the streaming writer verified this preset against, chosen by output type.
-	/// @return nullptr for output types that never had one -- never an indeterminate pointer.
-	[[nodiscard]] const char* verifyTailForSave() const override;
+	/// @brief The current instrument's preset, with the clip whose settings it carries.
+	[[nodiscard]] deluge::gui::save::DocumentJob documentJob() override;
 
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) override {

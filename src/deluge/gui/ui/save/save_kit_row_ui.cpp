@@ -87,37 +87,3 @@ void SaveKitRowUI::onBrowserOpened() {
 	indicator_leds::blinkLed(IndicatorLED::SYNTH);
 	focusRegained();
 }
-
-bool SaveKitRowUI::beforeStagedWrite(const deluge::storage::SaveRequest& request) {
-	// We can't save into this slot if another Instrument in this Song already uses it
-	if (currentSong->getInstrumentFromPresetSlot(outputTypeToLoad, 0, 0, request.enteredText.c_str(),
-	                                             request.dirPath.c_str(), false)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME));
-		display->removeWorkingAnimation();
-		return false;
-	}
-	// Alright, we know the new slot isn't used by an Instrument in the Song, but there may be an Instrument lurking
-	// in memory with that slot, which we need to just delete
-	currentSong->deleteHibernatingInstrumentWithSlot(outputTypeToLoad, request.enteredText.c_str());
-	return true;
-}
-
-void SaveKitRowUI::afterStagedSave(const deluge::storage::SaveRequest& request) {
-	display->removeWorkingAnimation();
-	// Give the Instrument in memory its new slot
-	deluge::edits::laneSettingFor(*soundDrumToSave, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{request.enteredText.c_str()}));
-	soundDrumToSave->path = request.dirPath.c_str();
-	// There's now no chance that we saved over a preset that's already in use in the song, because we didn't allow the
-	// user to select such a slot
-	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
-	close();
-}
-
-bool SaveKitRowUI::serializeForSave(XMLSerializer& into) {
-	// `into` IS the shared serialiser this writes through: writeToFileAsInstrument takes none and
-	// reaches GetSerializer() itself, which is exactly why the staged document is built there.
-	(void)into;
-	soundDrumToSave->writeToFileAsInstrument(false, paramManagerToSave);
-	return true;
-}

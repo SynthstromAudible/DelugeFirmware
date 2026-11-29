@@ -221,65 +221,9 @@ doNormalThing:
 }
 */
 
-bool SaveInstrumentPresetUI::serializeForSave(XMLSerializer& into) {
-	// `into` IS the shared serialiser: writeToFile takes none and reaches GetSerializer() itself.
-	(void)into;
-	Instrument* instrumentToSave = getCurrentInstrument();
-	if (instrumentToSave == nullptr) {
-		return false;
-	}
-	instrumentToSave->writeToFile(getCurrentClip(), currentSong);
-	return true;
-}
-
-bool SaveInstrumentPresetUI::beforeStagedWrite(const deluge::storage::SaveRequest& request) {
-	Instrument* instrumentToSave = getCurrentInstrument();
-	if (instrumentToSave == nullptr) {
-		return false;
-	}
-	// If saving into a new, different slot than the Instrument previously had...
-	if (!deluge::string::caselessEquals(request.enteredText, instrumentToSave->name)) {
-		// We can't save into this slot if another Instrument in this Song already uses it
-		if (currentSong->getInstrumentFromPresetSlot(outputTypeToLoad, 0, 0, request.enteredText.c_str(),
-		                                             request.dirPath.c_str(), false)) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME));
-			display->removeWorkingAnimation();
-			return false;
-		}
-		// Alright, we know the new slot isn't used by an Instrument in the Song, but there may be an Instrument lurking
-		// in memory with that slot, which we need to just delete
-		currentSong->deleteHibernatingInstrumentWithSlot(outputTypeToLoad, request.enteredText.c_str());
-	}
-	return true;
-}
-
-void SaveInstrumentPresetUI::afterStagedSave(const deluge::storage::SaveRequest& request) {
-	display->removeWorkingAnimation();
-	// Give the Instrument in memory its new slot
-	if (Instrument* instrumentToSave = getCurrentInstrument(); instrumentToSave != nullptr) {
-		deluge::edits::trackSettingFor(*instrumentToSave, "name",
-		                               deluge::serialization::Value::makeScalar(std::string{request.enteredText}));
-		instrumentToSave->setDirPath(request.dirPath);
-		instrumentToSave->mightExistOnCard = true;
-	}
-	// There's now no chance that we saved over a preset that's already in use in the song, because we didn't allow the
-	// user to select such a slot
-	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
-	close();
-}
-
-const char* SaveInstrumentPresetUI::verifyTailForSave() const {
-	switch (outputTypeToLoad) {
-	case OutputType::SYNTH:
-		return "\n</sound>\n";
-	case OutputType::KIT:
-		return "\n</kit>\n";
-	case OutputType::MIDI_OUT:
-		return "\n</midi>\n";
-	case OutputType::AUDIO:
-	case OutputType::CV:
-	case OutputType::NONE:
-		return nullptr;
-	}
-	return nullptr;
+deluge::gui::save::DocumentJob SaveInstrumentPresetUI::documentJob() {
+	return {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+	        .output_type = outputTypeToLoad,
+	        .instrument = getCurrentInstrument(),
+	        .clip = getCurrentClip()};
 }

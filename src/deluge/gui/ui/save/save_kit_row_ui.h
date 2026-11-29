@@ -32,11 +32,13 @@ public:
 	bool opened() override;
 	// void selectEncoderAction(int8_t offset);
 	void endSession() {};
-	bool serializeForSave(XMLSerializer& into) override;
-	[[nodiscard]] bool beforeStagedWrite(const deluge::storage::SaveRequest& request) override;
-	void afterStagedSave(const deluge::storage::SaveRequest& request) override;
-	/// @brief A kit row saves a sound, and the streaming writer verified it ends like one.
-	[[nodiscard]] const char* verifyTailForSave() const override { return "\n</sound>\n"; }
+	/// @brief The row's sound, as a synth preset.
+	[[nodiscard]] deluge::gui::save::DocumentJob documentJob() override {
+		return {.kind = deluge::gui::save::DocumentKind::KitRow,
+		        .output_type = OutputType::SYNTH,
+		        .drum = soundDrumToSave,
+		        .params = paramManagerToSave};
+	}
 
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) override {

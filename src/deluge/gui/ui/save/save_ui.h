@@ -103,6 +103,11 @@ public:
 	/// @param request   The snapshot the save ran on.
 	/// @param succeeded Whether the save succeeded or was otherwise dealt with (the overwrite prompt opening).
 	void runSaveCompletion(const deluge::storage::SaveRequest& request, bool succeeded);
+	/// @brief What this screen saves: by default its own document, through the hooks below.
+	[[nodiscard]] virtual deluge::gui::save::DocumentJob documentJob() {
+		return {.kind = deluge::gui::save::DocumentKind::Legacy, .legacy = this};
+	}
+
 	/// @brief Serialise this save's document into @p into.
 	///
 	/// Runs on the INTERACTION tier and must touch no storage whatsoever -- building a document is
@@ -148,4 +153,6 @@ private:
 	static void onDocumentSaveEvent(DocumentSaveEvent event, const deluge::storage::SaveRequest& request);
 	/// The screen whose save is in flight. Saves are single-flight, so one is enough.
 	static inline SaveUI* savingUI_{nullptr};
+	/// The job that screen's save runs.
+	static inline deluge::gui::save::DocumentJob savingJob_{};
 };
