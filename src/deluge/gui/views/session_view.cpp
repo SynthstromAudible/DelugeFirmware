@@ -2267,7 +2267,8 @@ void SessionView::graphicsRoutine() {
 	}
 
 	uint8_t tickSquares[kDisplayHeight];
-	uint8_t colours[kDisplayHeight];
+	// Only set for rows that are recording. The rest must still be a valid index into PadLEDs' flash colours
+	uint8_t colours[kDisplayHeight] = {0};
 	int32_t newTickSquare;
 
 	bool anyLinearRecordingOnThisScreen = false;
