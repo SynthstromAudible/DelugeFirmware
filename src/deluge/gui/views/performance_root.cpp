@@ -1,0 +1,64 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief The performance view's one instance, and the half of its focus the scene cannot take.
+
+#include "gui/views/performance_root.h"
+#include "ui/scenes/performance/performance_scene.h"
+
+#include "base/notify/dirty_set.h"
+#include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/shell_runtime.h"
+#include "gui/views/view.h"
+#include "hid/led/indicator_leds.h"
+#include "model/song/song.h"
+
+namespace {
+
+/// @brief `PerformanceView::focusRegained`'s statements on the shared legacy state: the song's params affect the
+///        whole song, the shared `View` takes its focus with the knobs on the song, and the LEDs the view does not own
+///        (`setCentralLEDStates`' first six, `View::setLedStates`, `View::setModLedStates`). The layout's first read
+///        and its undo-log clear are the scene's.
+void performanceFocusRegained() {
+	if (currentSong != nullptr) {
+		currentSong->persistentView.affectEntire = true;
+	}
+	view.focusRegained();
+	view.setActiveModControllableTimelineCounter(currentSong);
+	for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
+	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
+		indicator_leds::setLedState(led, false);
+	}
+	view.setLedStates();
+	view.setModLedStates();
+}
+
+} // namespace
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceSceneView{
+    &deluge::ui::scenes::performance::performance_scene, deluge::ui::scenes::performance::kPerformanceSceneKind,
+    deluge::gui::ui::RootViewTraits{
+        .type = UIType::PERFORMANCE, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true},
+    &performanceFocusRegained};
+
+bool performanceSceneShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
+	const bool shown = deluge::ui::scenes::performance::performance_scene().showing_param(param, knob_pos);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
+	return shown;
+}

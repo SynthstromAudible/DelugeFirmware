@@ -240,3 +240,6 @@ private:
 };
 
 extern PerformanceView performanceView;
+
+/// @brief Whether the root is the performance view: legacy's, or the scene's (`performanceSceneView`).
+[[nodiscard]] bool rootIsPerformanceView();

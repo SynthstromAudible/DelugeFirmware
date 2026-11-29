@@ -171,6 +171,7 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	case UiEvent::Kind::Pad:
 		return pad(event.x, event.y, event.on, ctx);
 	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton: // SELECT, X_ENC and Y_ENC pressed: the lowering's encoder pushes
 		return button(event, ctx);
 	case UiEvent::Kind::Encoder: {
 		using deluge::ui::widgets::core::EncoderRole;

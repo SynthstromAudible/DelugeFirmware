@@ -17,11 +17,16 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/notices.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/metrics.h"
 
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/performance_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -290,6 +295,130 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 		written = layout;
 		return true;
 	}
+};
+
+/// @brief `PerformanceScene` hosted as legacy's root view (`performanceSceneView`, `gui/views/performance_root.h`) on
+/// the
+///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
+///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
+///        through the pad driver, greyout included).
+class ShimSide final : public diff::Side {
+public:
+	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
+	ShimSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : reseed_(reseed), popups_(popups), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as it does on legacy's
+		// side.
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	}
+	~ShimSide() override {
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::ui::scenes::performance::performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
+	ShimSide(const ShimSide&) = delete;
+	ShimSide& operator=(const ShimSide&) = delete;
+
+	void enter() override {
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		currentUIMode = UI_MODE_NONE;
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		reseed_();
+		deluge::gui::ui::wireShellGuestServices();
+		ports_ = deluge::gui::shell_host::host_ports();
+		ports_.performance_layouts = &layouts_;
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		scene.set_ports(&ports_);
+		scene.reset();
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		setRootUILowLevel(&performanceSceneView);
+		(void)performanceSceneView.opened();
+		(void)performanceSceneView.timerCallback();
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			(void)performanceSceneView.buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)performanceSceneView.padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				performanceSceneView.selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)performanceSceneView.horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)performanceSceneView.verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		// The guest's timer: the shell draws and sends its frame.
+		(void)performanceSceneView.timerCallback();
+		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
+		// read: legacy's side draws none.
+		bool took = false;
+		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
+			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
+			stack.pop(deluge::ui::shell::SceneKind::Popup);
+			took = true;
+		}
+		if (took) {
+			(void)performanceSceneView.timerCallback();
+		}
+		diff::Frame out;
+		deluge::hid::display::OLED::clearMainImage();
+		performanceSceneView.renderOLED(deluge::hid::display::OLED::main);
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)performanceSceneView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)performanceSceneView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const RGB c =
+				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = model_digest();
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	void (*reseed_)();
+	deluge::ui::scenes::spec::PopupCapture& popups_;
+	uint32_t idle_ms_;
+	AbsentLayouts layouts_;
+	deluge::ui::scenes::bind::Ports ports_{};
+	uint32_t base_samples_ = 0;
 };
 
 /// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups

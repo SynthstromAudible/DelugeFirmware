@@ -25,6 +25,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -649,6 +650,11 @@ void PerformanceView::renderFXDisplay(params::Kind paramKind, int32_t paramID, i
 // this checks that the param displayed on the screen in performance view
 // is the same param currently being edited with mod encoder and updates the display if needed
 bool PerformanceView::possiblyRefreshPerformanceViewDisplay(params::Kind kind, int32_t id, int32_t newKnobPos) {
+	// The scene's view as the root takes the write by its param.
+	if (getRootUI() == &performanceSceneView) {
+		const std::optional<deluge::plugin::ParamId> param = paramOf(kind, id);
+		return param && performanceSceneShowsParam(*param, newKnobPos);
+	}
 	// check if you're not in editing mode
 	// and a param hold press is currently active
 	if (!defaultEditingMode && lastPadPress.isActive) {
@@ -2157,4 +2163,8 @@ void PerformanceView::initializeHeldFX(int32_t xDisplay) {
 		initFXPress(fxPress[xDisplay]);
 		initFXPress(backupXMLDefaultFXPress[xDisplay]);
 	}
+}
+
+bool rootIsPerformanceView() {
+	return getRootUI() == &performanceView || getRootUI() == &performanceSceneView;
 }

@@ -9,6 +9,8 @@
 #include "support/performance_rig.h"
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/views/automation_view.h"
 #include "storage/storage_manager.h"
 
 #include "cppspec.hpp"
@@ -107,6 +109,11 @@ struct Steps {
 		s.push_back(diff::Step::pad(x, y, false));
 		return *this;
 	}
+	/// @brief @p b released (a press made before the case, as the KEYBOARD press that opened the view).
+	Steps& up(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
 	Steps& down(uint8_t x, uint8_t y) {
 		s.push_back(diff::Step::pad(x, y, true));
 		return *this;
@@ -157,13 +164,15 @@ void reseed_song() {
 	g_rig->reseed();
 }
 
-/// @brief The sidebar is the session's, drawn through the scene's port as legacy draws it; one pad, (17, 7), is left
-/// out:
-///        its colour reaches the frame one unit of blue apart (005aa6 against 005aa5), which the root host's side
-///        settles.
+/// @brief The sidebar is the session's, drawn through the scene's port as legacy draws it; on the scene's own shell its
+///        second column is left out (one of its pads reaches the frame one unit of blue apart, 005aa6 against 005aa5,
+///        and the session's scroll moves which). Through the root view (the shim side) it is compared: legacy's pad
+///        driver settles it.
 diff::Mask sidebar_open() {
 	diff::Mask m;
-	m.mask_pad(17, 7, 0);
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(17, y, 0);
+	}
 	return m;
 }
 
@@ -251,9 +260,11 @@ std::vector<LedgerCase> cases() {
 	                .mask = stale_after_back()},
 	               9,
 	               true});
-	out.push_back(
-	    {{.name = "undo", .steps = Steps{}.pad(0, 4).tap(ButtonId::Back).chord(ButtonId::Shift, ButtonId::Back).s},
-	     11});
+	out.push_back({{.name = "undo",
+	                .steps = Steps{}.pad(0, 4).tap(ButtonId::Back).chord(ButtonId::Shift, ButtonId::Back).s,
+	                .mask = undone_column(0)},
+	               11,
+	               true});
 	out.push_back(
 	    {{.name = "undo_two", .steps = Steps{}.pad(1, 4).pad(2, 4).tap(ButtonId::Back).s, .mask = undone_column(2)},
 	     11,
@@ -268,8 +279,10 @@ std::vector<LedgerCase> cases() {
 	                             .turn(EncoderRole::Vertical, 1)
 	                             .tap(ButtonId::XEnc)
 	                             .tap(ButtonId::YEnc)
-	                             .s},
-	               14});
+	                             .s,
+	                .mask = sidebar_open()},
+	               14,
+	               true});
 	return out;
 }
 
@@ -318,6 +331,27 @@ describe performance_differential("scenes/performance PerformanceScene against P
 			}
 			const std::optional<diff::Divergence> d = diff::run(lc.c, legacy, scene);
 			expect(diff::report(lc.c, d)).to_equal(diff::report(lc.c, std::nullopt));
+		}
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy on every ported case through the root view on the firmware's shell", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::LegacySide legacy{enter_legacy_view, rig.popups};
+		perf::ShimSide shim{reseed_song, rig.popups};
+		for (const LedgerCase& lc : cases()) {
+			if (!lc.ported) {
+				continue;
+			}
+			// The pads the scene's own shell leaves out for the root host to settle (D-row 0: the greyout's fade, the
+			// sidebar's one unit of blue) are compared here, where the frames go through legacy's pad driver.
+			diff::Case c = lc.c;
+			if (c.mask.pads_d_row == 0) {
+				c.mask.pads.reset();
+			}
+			const std::optional<diff::Divergence> d = diff::run(c, legacy, shim);
+			expect(diff::report(c, d)).to_equal(diff::report(c, std::nullopt));
 		}
 		g_rig = nullptr;
 	});
@@ -506,7 +540,139 @@ describe performance_outside_writes("an outside write to a param, and the menu's
 		expect(r.scene_pads).to_equal(r.legacy_pads);
 	});
 });
+/// @brief Where an exit left each side: the root's type, whether a menu is over it, whether a stutter is still on, and
+///        whether the view's editing mode is still on.
+struct Exit {
+	int legacy_root;
+	int shim_root;
+	bool legacy_menu;
+	bool shim_menu;
+	bool legacy_stutter;
+	bool shim_stutter;
+	bool legacy_editing;
+	bool shim_editing;
+};
+
+/// @brief Play @p steps (the last at @p last_ms) into legacy's view seated as the root and into the scene's root view,
+///        @p setup run on each side's fresh song first (@p peek: the view opened by a KEYBOARD press at its entry).
+template <typename Setup>
+Exit exit_through(const std::vector<diff::Step>& steps, Setup&& setup, bool peek = false, uint32_t last_ms = 0) {
+	Exit out{};
+	perf::Rig rig;
+	g_rig = &rig;
+	{
+		perf::LegacySide legacy{enter_legacy_view, rig.popups};
+		legacy.enter();
+		setup();
+		setRootUILowLevel(&performanceView);
+		if (peek) {
+			performanceView.timeKeyboardShortcutPress = AudioEngine::audioSampleTimer;
+		}
+		uint32_t ms = 0;
+		for (size_t i = 0; i < steps.size(); ++i) {
+			ms = i + 1 == steps.size() && last_ms != 0 ? last_ms : ms + 1;
+			legacy.feed(steps[i], ms);
+		}
+		out.legacy_root = static_cast<int>(getRootUI()->getUIType());
+		out.legacy_menu = getCurrentUI() == &shellHostUI;
+		out.legacy_stutter = isUIModeActive(UI_MODE_STUTTERING);
+		out.legacy_editing = performanceView.defaultEditingMode;
+		currentUIMode = UI_MODE_NONE;
+		nullifyUIs();
+	}
+	{
+		perf::ShimSide shim{reseed_song, rig.popups};
+		shim.enter();
+		setup();
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		if (peek) {
+			scene.keyboard_peek_from(deluge::gui::ui::shellRuntime().nowMs());
+		}
+		uint32_t ms = 0;
+		for (size_t i = 0; i < steps.size(); ++i) {
+			ms = i + 1 == steps.size() && last_ms != 0 ? last_ms : ms + 1;
+			shim.feed(steps[i], ms);
+			(void)shim.frame(ms);
+		}
+		out.shim_root = static_cast<int>(getRootUI()->getUIType());
+		out.shim_menu = getCurrentUI() == &shellHostUI;
+		out.shim_stutter = isUIModeActive(UI_MODE_STUTTERING);
+		out.shim_editing = scene.state().mode != deluge::ui::scenes::performance::EditingMode::Off;
+		currentUIMode = UI_MODE_NONE;
+	}
+	g_rig = nullptr;
+	return out;
+}
+
+/// @brief The song came from the arranger (its automation view off, or on).
+void from_arranger() {
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	automationView.onArrangerView = false;
+}
+void from_arranger_automation() {
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	automationView.onArrangerView = true;
+}
+void from_session() {}
+
+describe performance_exits("the view's exits, through the root view, against legacy's", $ {
+	it("goes back to the session on KEYBOARD", _ {
+		const Exit e = exit_through(Steps{}.tap(ButtonId::Keyboard).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::SESSION));
+	});
+
+	it("goes back to the arranger on KEYBOARD when the song came from it", _ {
+		const Exit e = exit_through(Steps{}.tap(ButtonId::Keyboard).s, from_arranger);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::ARRANGER));
+	});
+
+	it("goes back to the arranger's automation view on KEYBOARD when the song came from it", _ {
+		const Exit e = exit_through(Steps{}.tap(ButtonId::Keyboard).s, from_arranger_automation);
+		automationView.onArrangerView = false;
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::AUTOMATION));
+	});
+
+	it("goes back when the KEYBOARD press that opened it is released after the hold time (the peek)", _ {
+		const Exit e = exit_through(Steps{}.up(ButtonId::Keyboard).s, from_session, true, 2000);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::SESSION));
+	});
+
+	it("stays when the KEYBOARD press that opened it is released at once", _ {
+		const Exit e = exit_through(Steps{}.up(ButtonId::Keyboard).s, from_session, true, 1);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::PERFORMANCE));
+	});
+
+	it("leaves its editing mode off when it goes", _ {
+		const Exit e =
+		    exit_through(Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Keyboard).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_editing).to_equal(e.legacy_editing);
+	});
+
+	it("opens the current clip on CLIP, as legacy does", _ {
+		const Exit e = exit_through(Steps{}.tap(ButtonId::Clip).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+	});
+
+	it("releases a held stutter on CLIP", _ {
+		const Exit e = exit_through(Steps{}.down(15, 3).tap(ButtonId::Clip).s, from_session);
+		expect(e.shim_stutter).to_equal(e.legacy_stutter);
+		expect(e.shim_stutter).to_be_false();
+		expect(e.shim_root).to_equal(e.legacy_root);
+	});
+
+	it("opens the song's menu on SELECT", _ {
+		const Exit e = exit_through(Steps{}.tap(ButtonId::SelectEnc).s, from_session);
+		expect(e.shim_menu).to_equal(e.legacy_menu);
+		expect(e.shim_menu).to_be_true();
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
-            performance_outside_writes)
+            performance_outside_writes, performance_exits)

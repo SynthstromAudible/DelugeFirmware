@@ -289,7 +289,7 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
 	RootUI* root_ui = getRootUI();
 	const bool on_automation = root_ui == &automationView;
-	if (currentSong == nullptr || (!on_automation && root_ui != &performanceView)) {
+	if (currentSong == nullptr || (!on_automation && !::rootIsPerformanceView())) {
 		return;
 	}
 	const bool of_song = address.owner.kind == project::OwnerId::Kind::SONG;

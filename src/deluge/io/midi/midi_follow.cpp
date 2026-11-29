@@ -957,7 +957,7 @@ void MidiFollow::showWrittenParam(Clip* clip, const deluge::project::ParamAddres
 		// for the same clip active in automation view
 		editingParamInAutomationOrPerformanceView = automationView.possiblyRefreshAutomationEditorGrid(clip, kind, id);
 	}
-	else if (rootUI == &performanceView) {
+	else if (rootIsPerformanceView()) {
 		editingParamInAutomationOrPerformanceView =
 		    performanceView.possiblyRefreshPerformanceViewDisplay(kind, id, newKnobPos);
 	}

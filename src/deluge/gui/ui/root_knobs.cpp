@@ -65,7 +65,7 @@ public:
 	bool suppress_value_popup(const ModTurn& turn) override {
 		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
 		const bool performance_shows_it =
-		    getRootUI() == &performanceView
+		    rootIsPerformanceView()
 		    && performanceView.possiblyRefreshPerformanceViewDisplay(runtime.kind, runtime.index, turn.new_knob_pos);
 		return performance_shows_it || songLoader.isLoadingSong();
 	}
