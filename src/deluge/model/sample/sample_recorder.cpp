@@ -1063,9 +1063,9 @@ SampleRecorder::CreateStep SampleRecorder::advanceCreate() {
 					}
 				}
 				else if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
-					if (outputRecordingFrom) {
-						name = outputRecordingFrom->name.c_str();
-					}
+					// The source output can already have let go of this recorder (outputRecordingFrom is then null)
+					// if capture finished before the file got created
+					name = outputRecordingFrom ? outputRecordingFrom->name.c_str() : inputChannelToString(mode);
 				}
 				else {
 					name = inputChannelToString(mode);
