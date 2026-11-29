@@ -264,8 +264,8 @@ public:
 	bool
 	createNewInstrument(OutputType instrumentType, bool is_fm = false,
 	                    deluge::storage::PresetConsumer consumer = deluge::storage::PresetConsumer::ViewNewInstrument);
-	/// @brief createNewInstrument()'s follow-up, reached from LoadInstrumentPresetUI::
-	///        PresetAcquirer's follow-up's `ViewNewInstrument`/`KeyboardNewInstrument` arms, once the
+	/// @brief createNewInstrument()'s follow-up, reached from PresetAcquirer's follow-up's
+	///        `ViewNewInstrument`/`KeyboardNewInstrument` arms, once the
 	///        acquisition has landed. Runs InstrumentClipMinder::createNewInstrument() (reads no card)
 	///        then this class's own recolour/repaint/enterDrumCreator tail.
 	/// @param clip The dispatch-time snapshot (PresetRequest::clip); acted on directly, never

@@ -402,7 +402,7 @@ public:
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the one
-	/// LoadInstrumentPresetUI reader NEVER covers (Browser::getUnusedSlot(), not one of that class's
+	/// preset reader NEVER covers (Browser::getUnusedSlot(), not one of the preset acquirer's
 	/// three readers) and a slot scan that must not reach the directory channel from the interaction
 	/// tier. Reads getCurrentInstrumentClip() live, exactly as the real
 	/// gesture (handleInstrumentChange() -> createNewInstrument()) does -- no clip parameter, to keep
@@ -2483,7 +2483,7 @@ void runAcquireTick() {
 	}
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
-		// navigate -- proves PresetConsumer::ViewChangeType's switch arm (load_instrument_preset_ui.cpp)
+		// navigate -- proves PresetConsumer::ViewChangeType's switch arm (preset_acquirer.cpp)
 		// is actually WIRED to View::completeChangeOutputTypeFor(), asserted by the REAL outcome below
 		// (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
@@ -2714,7 +2714,7 @@ void runAcquireTick() {
 	}
 	case AcquireStep::ViewNewInstrument: {
 		// The shift/FM new-instrument gesture: a DIFFERENT card read from every step above (Browser::
-		// getUnusedSlot(), not one of the three LoadInstrumentPresetUI readers). Deliberately LAST: it
+		// getUnusedSlot(), not one of the preset acquirer's three readers). Deliberately LAST: it
 		// creates a genuinely new "SYNT<N>"-named Instrument and adds
 		// it to the live Song (createNewInstrument() -> currentSong->addOutput()), which earlier steps'
 		// Unlaunched scans would otherwise pick up as an

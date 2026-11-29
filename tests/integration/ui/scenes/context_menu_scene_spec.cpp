@@ -311,7 +311,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	});
 
 	it("gives LOAD PRESET main's heading and its one option, CLONE, as a loading menu accepted on LOAD", _ {
-		// `context_menu::LoadInstrumentPreset` (`gui/context_menu/load_instrument_preset.cpp`), a `ContextMenuForLoading`.
+		// `context_menu::LoadInstrumentPreset` (`origin/main:src/deluge/gui/context_menu/load_instrument_preset.cpp`), a `ContextMenuForLoading`.
 		const Descriptor& load = context_menu::descriptor(DescriptorId::LoadPreset);
 		expect(static_cast<int>(load.title)).to_equal(static_cast<int>(String::STRING_FOR_LOAD_PRESET));
 		expect(load.options.size()).to_equal(size_t(1));

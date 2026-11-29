@@ -23,8 +23,8 @@
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -373,7 +373,7 @@ doChangeOutputType:
 					return ActionResult::DEALT_WITH;
 				}
 
-				// If load button held, go into LoadInstrumentPresetUI
+				// If load button held, open the preset load browser
 				if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
 
 					// Can't do that for MIDI or CV tracks though
@@ -390,8 +390,8 @@ doChangeOutputType:
 					currentUIMode = UI_MODE_NONE;
 					endAudition(output);
 
-					loadInstrumentPresetUI.setupLoadInstrument(newOutputType, (Instrument*)output, nullptr);
-					openUI(&loadInstrumentPresetUI);
+					(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *static_cast<Instrument*>(output),
+					                                             nullptr);
 				}
 
 				// Otherwise, just change the instrument type

@@ -1,15 +1,16 @@
 /// @file
 /// @brief The preset load browser against legacy's own.
 ///
-/// Legacy's side is frozen (`tests/golden/ui/preset_load_oracle/`): each case makes a song whose browsed clip plays
-/// what the case needs, opens the legacy load browser as its opener does, plays the case's steps, and records the OLED
-/// page, the pads as they are sent, the popups, the browser's digest and the song's digest
-/// (`support/preset_load_answers.h`) after each. Loads run for real, off `tests/fixtures/card-preset-load.card`, whose
-/// presets the setup writes once through the document saver. The freezer writes the files only when
-/// `PRESET_LOAD_ORACLE_OUT` names a directory.
+/// Legacy's side is frozen (`tests/golden/ui/preset_load_oracle/`): each case made a song whose browsed clip played
+/// what the case needs, opened legacy's load browser as its opener does, played the case's steps, and recorded the OLED
+/// page, the pads as they were sent, the popups, the browser's digest and the song's digest
+/// (`support/preset_load_answers.h`) after each. The scene side runs each case through the load browser scene on a
+/// shell over fake surfaces, loading for real off `tests/fixtures/card-preset-load.card` (its presets written once
+/// through the document saver), and must draw and do what legacy did.
 ///
-/// UI timers never fire in this harness, so the side drives what they would: the listing's ticks and the instrument
-/// load's job after every step, and the long-press timer once where a case holds a button.
+/// The view beneath is legacy's, as on the device: it draws the sidebar, and a stand-in for the guest sits over it on
+/// legacy's UI stack while the scene is up. UI timers never fire in this harness, so the side drives what they would:
+/// the instrument load's job after every step, and the long-press deadline where a case holds a button.
 
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
@@ -24,11 +25,9 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/context_menu/load_instrument_preset.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/save/document_saver.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -300,48 +299,6 @@ std::string legacy_leds() {
 /// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
 constexpr int32_t kGreyoutFull = 6500000;
 
-/// @brief The browser state a digest reads that `Browser` keeps to itself.
-struct Peek : Browser {
-	[[nodiscard]] static int32_t selected() { return fileIndexSelected; }
-};
-
-/// @return Which screen is up, as the digest names it.
-std::string_view top_name() {
-	UI* const ui = getCurrentUI();
-	if (ui == &loadInstrumentPresetUI) {
-		return "load";
-	}
-	if (ui == &deluge::gui::context_menu::loadInstrumentPreset) {
-		return "clone_menu";
-	}
-	return "none";
-}
-
-deluge::hid::Button legacy_button(ButtonId b) {
-	using namespace deluge::hid::button;
-	switch (b) {
-	case ButtonId::SelectEnc:
-		return SELECT_ENC;
-	case ButtonId::Load:
-		return LOAD;
-	case ButtonId::Shift:
-		return SHIFT;
-	case ButtonId::Synth:
-		return SYNTH;
-	case ButtonId::Kit:
-		return KIT;
-	case ButtonId::Midi:
-		return MIDI;
-	case ButtonId::Cv:
-		return CV;
-	case ButtonId::XEnc:
-		return X_ENC;
-	case ButtonId::Back:
-	default:
-		return BACK;
-	}
-}
-
 /// @return @p opens's output type.
 OutputType opened_type(Opens opens) {
 	switch (opens) {
@@ -355,137 +312,6 @@ OutputType opened_type(Opens opens) {
 	}
 	return OutputType::SYNTH;
 }
-
-/// @brief The legacy load browser, opened over the case's root view as its opener opens it.
-class LegacySide final : public diff::Side {
-public:
-	LegacySide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
-	~LegacySide() override {
-		deluge::gui::instrumentLoad.cancelBrowserLoads();
-		settle(true);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-	}
-	LegacySide(const LegacySide&) = delete;
-	LegacySide& operator=(const LegacySide&) = delete;
-
-	void enter() override {
-		steps_ = 0;
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		switch (spec_.root) {
-		case Root::Clip:
-			setRootUILowLevel(&instrumentClipView);
-			break;
-		case Root::Session:
-			setRootUILowLevel(&sessionView);
-			break;
-		case Root::Arranger:
-			setRootUILowLevel(&arrangerView);
-			break;
-		}
-		for (const LedName& l : kLeds) {
-			indicator_leds::stopLedBlinking(l.led);
-			indicator_leds::setLedState(l.led, false);
-		}
-		if (spec_.opens == Opens::SynthToRow) {
-			loadInstrumentPresetUI.setupLoadSynthToKit(song_.song.instrument, song_.song.clip, song_.drum, song_.row,
-			                                           song_.row_index);
-		}
-		else {
-			loadInstrumentPresetUI.setupLoadInstrument(opened_type(spec_.opens), song_.song.instrument,
-			                                           spec_.root == Root::Clip ? song_.song.clip : nullptr);
-		}
-		(void)openUI(&loadInstrumentPresetUI);
-		settle(true);
-	}
-
-	void feed(const diff::Step& s, uint32_t /*at_ms*/) override {
-		++steps_;
-		UI* const ui = getCurrentUI();
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			(void)Buttons::buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == EncoderRole::Select) {
-				ui->selectEncoderAction(static_cast<int8_t>(s.detents));
-			}
-			else if (s.encoder == EncoderRole::Horizontal) {
-				(void)ui->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == EncoderRole::Vertical) {
-				(void)ui->verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
-			(void)getCurrentUI()->timerCallback();
-		}
-		settle(steps_ > spec_.unsettled);
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame f;
-		const std::string_view top = top_name();
-		if (top != "none") {
-			deluge::hid::display::OLED::main.clear();
-			// As the device composes the panel: a UI that shows the one beneath (a context menu) draws over it.
-			if (getCurrentUI()->oledShowsUIUnderneath && getUIUpOneLevel() != nullptr) {
-				getUIUpOneLevel()->renderOLED(deluge::hid::display::OLED::main);
-			}
-			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
-			const auto& canvas = deluge::hid::display::OLED::main;
-			f.oled = page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
-			// The pads as they are sent (`PadLEDs::prepareColour`): the greyout the UIs ask for, at its full amount.
-			const auto [cols, rows] = getUIGreyoutColsAndRows();
-			for (size_t y = 0; y < f.pads.size(); ++y) {
-				for (size_t x = 0; x < f.pads[y].size(); ++x) {
-					RGB c = PadLEDs::image[y][x];
-					const bool greyed = ((rows >> y) & 1U) != 0 || ((cols >> (f.pads[y].size() - 1 - x)) & 1U) != 0;
-					if (greyed) {
-						c = c.greyOut(kGreyoutFull);
-					}
-					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
-				}
-			}
-		}
-		// A closed browser has no folder, text or selection: the frame carries what the step left in the song.
-		f.model = top == "none" ? fx::browser_digest(top, song_digest(song_), legacy_leds(), "", "", -1)
-		                        : fx::browser_digest(top, song_digest(song_), legacy_leds(), Browser::currentDir,
-		                                             QwertyUI::enteredText, Peek::selected());
-		f.popups = popups_and_errors(popups_.events());
-		popups_.clear();
-		return f;
-	}
-
-private:
-	/// @brief Run the listing's ticks, and with @p loads the instrument load's job, until both are idle.
-	static void settle(bool loads) {
-		for (int32_t i = 0; i < 20000; ++i) {
-			bool busy = false;
-			if (Browser::isListingInProgress()) {
-				getCurrentUI()->graphicsRoutine();
-				busy = true;
-			}
-			if (loads && deluge::gui::instrumentLoad.inFlight()) {
-				deluge::gui::instrumentLoad.routine();
-				busy = true;
-			}
-			if (!busy) {
-				return;
-			}
-		}
-	}
-
-	const CaseSpec& spec_;
-	SongScope& song_;
-	PopupCapture popups_;
-	size_t steps_ = 0;
-};
 
 // --- the scene's side -----------------------------------------------------------------------------
 
@@ -927,37 +753,6 @@ const std::vector<CaseSpec>& cases() {
 
 // clang-format off
 describe preset_load_differential_body("the preset load browser against legacy's", $ {
-	it("records legacy's frames for every case: written when PRESET_LOAD_ORACLE_OUT names a directory, else matching the files", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		fx::write_load_presets();
-		const char* const out_dir = std::getenv("PRESET_LOAD_ORACLE_OUT");
-		for (const CaseSpec& spec : cases()) {
-			SongScope song{spec};
-			std::vector<diff::Frame> frames;
-			{
-				LegacySide legacy{spec, song};
-				frames = diff::record(spec.c, legacy);
-			}
-			const std::string text = diff::frozen_encode(frames);
-			const std::optional<std::vector<diff::Frame>> back = diff::frozen_decode(text);
-			expect(back.has_value()).to_be_true(spec.c.name + " decodes");
-			if (back.has_value()) {
-				expect(diff::frozen_encode(*back)).to_equal(text, spec.c.name + " decodes to what it recorded");
-			}
-			if (out_dir != nullptr && *out_dir != '\0') {
-				std::ofstream file{std::filesystem::path{out_dir} / diff::frozen_file_name(spec.c.name),
-				                   std::ios::binary};
-				file << text;
-			}
-			else {
-				const std::filesystem::path path = fx::preset_load_oracle_dir() / diff::frozen_file_name(spec.c.name);
-				std::ifstream file{path, std::ios::binary};
-				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
-				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
-			}
-		}
-	});
-
 	it("draws and does what legacy's load browser did, for every case", _ {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		fx::write_load_presets();

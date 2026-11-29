@@ -36,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::scenes::preset_load {
 
@@ -105,6 +106,13 @@ public:
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] bind::PresetLoadRow row() const { return row_; }
+	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
+	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
+	/// @return The ticket of the browser's last scroll-load: the load BACK drops while it is still out.
+	[[nodiscard]] uint32_t scroll_ticket() const { return scroll_ticket_; }
+	/// @brief Land on the file @p path names, as a favourite's recall does: its folder is listed, and the landing loads
+	///        it.
+	void select_path(std::string path) { browse_.by_path(std::move(path)); }
 	/// @brief Install a dispatcher other than the inline one on the browser's listing.
 	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 

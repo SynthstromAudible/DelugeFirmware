@@ -69,7 +69,6 @@ ROOT_UI_GLOBALS = (
     "renameMidiCCUI",
     # the browsers and savers the file scenes replace (`gui/ui/browser/`, `gui/ui/save/`,
     # `gui/ui/load/`) -- the group a scene is most likely to reach for.
-    "loadInstrumentPresetUI",
     "loadPatternUI",
     "savePatternUI",
     "loadMidiDeviceDefinitionUI",

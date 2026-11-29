@@ -22,7 +22,6 @@
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"

@@ -67,7 +67,7 @@ public:
 
 	/// @brief The layout-refresh tail shared by KeyboardScreen's two acquisition consumers.
 	///
-	/// selectLayout() itself is private; this is the seam LoadInstrumentPresetUI's completions call
+	/// selectLayout() itself is private; this is the seam PresetAcquirer's follow-ups call
 	/// through, on the interaction tier, once the instrument has actually been created
 	/// (PresetConsumer::KeyboardNewInstrument) or swapped (PresetConsumer::KeyboardChangeType). Each of
 	/// those has its own completion and its own currency guard -- this is only the leaf they share.

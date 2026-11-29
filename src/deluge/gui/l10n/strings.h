@@ -162,7 +162,7 @@ enum class String : size_t {
 	STRING_FOR_ERROR_DELETING_FILE,
 	STRING_FOR_FILE_DELETED,
 
-	// gui/context_menu/load_instrument_preset.cpp
+	// the preset load browser's LOAD PRESET menu (ui/scenes/context_menu)
 	STRING_FOR_CLONE,
 
 	// gui/context_menu/save_song_or_instrument.cpp

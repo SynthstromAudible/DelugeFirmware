@@ -26,9 +26,9 @@
 #include "gui/context_menu/context_menu.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -173,7 +173,7 @@ void SessionView::focusRegained() {
 
 	bool doingRender = (currentUIMode != UI_MODE_ANIMATION_FADE);
 	redrawClipsOnScreen(doingRender); // We want this here, not just in opened(), because after coming back from
-	                                  // loadInstrumentPresetUI, need to at least redraw, and also really need to
+	                                  // the preset load browser, need to at least redraw, and also really need to
 	                                  // re-render stuff in case note-tails-being-allowed has changed
 
 	// needs to be set before setActiveModControllableTimelineCounter so that midi follow mode can get
@@ -583,7 +583,7 @@ changeOutputType:
 						return ActionResult::DEALT_WITH;
 					}
 
-					// If load button held, go into LoadInstrumentPresetUI
+					// If load button held, open the preset load browser
 					if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
 
 						// Can't do that for MIDI or CV Clips though
@@ -596,10 +596,9 @@ changeOutputType:
 						currentUIMode = UI_MODE_NONE;
 						selectedClipYDisplay = 255;
 
-						loadInstrumentPresetUI.setupLoadInstrument(newOutputType, instrument, nullptr);
-						openUI(&loadInstrumentPresetUI);
-						// No requestRendering() here, deliberately: openUI() hands the screen to
-						// loadInstrumentPresetUI, which masks this view's rows while it's up, and
+						(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *instrument, nullptr);
+						// No requestRendering() here, deliberately: the open hands the screen to the
+						// preset load browser, which masks this view's rows while it's up, and
 						// selectedClipYDisplay was JUST set to 255 above -- the old unconditional
 						// requestRendering(this, 1 << selectedClipYDisplay, 0) after this whole if/else
 						// would have shifted by 255, undefined behaviour on a 32-bit value, so this

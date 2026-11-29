@@ -418,7 +418,7 @@ void Browser::onListingFailed(Error error) {
 	}
 	// close(), not exitAction(): exitAction() is virtual and some subclasses override it with side
 	// effects a plain listing failure shouldn't trigger (e.g. LoadSongUI::exitAction() shows a
-	// different popup and may not close; LoadInstrumentPresetUI's calls revertToInitialPreset()).
+	// different popup and may not close).
 	close();
 	// By the time a listing can fail we've usually already drawn the QWERTY pads, and close() alone
 	// doesn't force a redraw over them - without this, a listing failure could leave stale pads on

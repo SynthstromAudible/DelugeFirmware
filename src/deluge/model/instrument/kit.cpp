@@ -303,7 +303,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 
 						// No NoteRow has this drum, so there is no note to stop. The render only ever reaches a drum
 						// in this kit's renderingDrums: take it out before removing it, as
-						// InstrumentClipView::deleteDrum and LoadInstrumentPresetUI::swapKitRow do. Its voices are
+						// InstrumentClipView::deleteDrum and PresetLoadSession::swapKitRow do. Its voices are
 						// ended by the render when it lets go of the retired drum, below.
 						renderingDrums.remove(soundDrum);
 						removeDrum(soundDrum);
