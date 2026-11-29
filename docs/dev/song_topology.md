@@ -159,7 +159,9 @@ returns its inverse, another `ReversibleEdit`, made from the state it replaced. 
 the undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
 redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns,
 which redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the
-step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`.
+step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`. The arrangement's instances are edited the same way
+(`model/edits/instance_edits.h`): each Edit names its instance by `InstanceId` and keeps that id, a drag to another row
+and an undo's re-creation included. Ids are not saved; load mints them in output order, then position.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
