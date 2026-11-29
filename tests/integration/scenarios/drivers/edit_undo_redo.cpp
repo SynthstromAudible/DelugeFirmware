@@ -103,6 +103,7 @@
 #include <vector>
 
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
@@ -175,9 +176,28 @@ Error apply_checked(deluge::edits::Context& ctx, deluge::edits::Edit& edit) {
 }
 
 /// An undo or redo, then the topology checked.
+/// The undo probes' counts before the next revert: each revert must leave them where they were.
+int32_t g_publishes_mid_revert = 0;
+int32_t g_stale_at_reversion_done = 0;
+
+/// An undo or redo, then the topology checked, and that the undo published once its walk was whole and before the
+/// playback mode re-read the song.
 void revert_checked(TimeType time, bool update_visually, bool do_navigation) {
 	actionLogger.revert(time, update_visually, do_navigation);
-	check_topology(time == BEFORE ? "an undo" : "a redo");
+	const char* const what = time == BEFORE ? "an undo" : "a redo";
+	check_topology(what);
+	namespace probe = deluge::model::revert_probe;
+	if (probe::publishes_mid_revert() != g_publishes_mid_revert) {
+		std::fprintf(io.err, "REVERT FAIL after %s: it published part-way through its walk\n", what);
+		failures++;
+	}
+	if (probe::stale_at_reversion_done() != g_stale_at_reversion_done) {
+		std::fprintf(io.err, "REVERT FAIL after %s: its topology was stale when the playback mode re-read the song\n",
+		             what);
+		failures++;
+	}
+	g_publishes_mid_revert = probe::publishes_mid_revert();
+	g_stale_at_reversion_done = probe::stale_at_reversion_done();
 }
 
 // Same native load as param_record_diff. `xml` must be writable and outlive all uses.

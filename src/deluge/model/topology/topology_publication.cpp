@@ -18,6 +18,7 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
+#include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
 #include "processing/engines/audio_engine.h"
 
@@ -58,6 +59,9 @@ void swap_in(std::unique_ptr<TopologySnapshot> next) {
 } // namespace
 
 bool publish_topology(::Song& song, uint32_t generation) {
+#ifdef DELUGE_HOST
+	revert_probe::note_publish();
+#endif
 	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
 	if (!built) {
 		return false;

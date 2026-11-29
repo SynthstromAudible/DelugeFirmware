@@ -42,6 +42,9 @@
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/revert_probe.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -601,7 +604,15 @@ currentClipSwitchedOver:
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
-	Error error = action->revert(time, modelStack);
+	Error error = Error::NONE;
+	{
+#ifdef DELUGE_HOST
+		deluge::model::revert_probe::Walk walk;
+#endif
+		error = action->revert(time, modelStack);
+	}
+	// The walk is whole: its lanes and topology go to the render once, now, before the playback mode re-reads them
+	deluge::modulation::publishOperationNow();
 
 	// Some "animations", we prefer to do after we've reverted the action
 	if (whichAnimation == Animation::ENTER_KEYBOARD_VIEW) {
@@ -756,6 +767,11 @@ currentClipSwitchedOver:
 		}
 	}
 
+#ifdef DELUGE_HOST
+	deluge::model::revert_probe::note_reversion_done(deluge::model::published_topology() != nullptr
+	                                                 && deluge::model::published_generation()
+	                                                        == deluge::model::topology_generation());
+#endif
 	if (playbackHandler.isEitherClockActive()) {
 		currentPlaybackMode->reversionDone(); // Re-gets automation and stuff
 	}
