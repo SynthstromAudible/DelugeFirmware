@@ -17,6 +17,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/channel/working_copy_table.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -58,18 +59,11 @@ extern uint32_t renderTakeEnds;
 /// @brief [render] The latch reached a lane with no working copy: it plays on and writes nothing.
 void noteLatchWithoutCopy();
 
-/// How long a working copy is held.
-enum class Hold : uint8_t {
-	TAKE,   ///< until the take ends: the latch may write it as it drifts back
-	WRITES, ///< until a commit finds the render has not written it since the last (an MPE lane, which never latches)
-};
-
-/// A working copy's slot as the interaction tier made it: it names no copy once the slot is emptied, even when the
-/// slot holds another copy since.
-struct CopyHandle {
-	uint8_t index{0};
-	uint32_t generation{0}; ///< 0 names no copy
-};
+/// How long a working copy is held (the channel's: TAKE until the take ends, the latch may write it as it drifts back;
+/// WRITES until a commit finds the render has not written it since the last, an MPE lane, which never latches).
+using Hold = channel::Hold;
+/// A working copy's slot as the interaction tier made it (the channel's handle).
+using CopyHandle = channel::CopyHandle;
 
 /// A working copy and the handle a recorded write names it by.
 struct WorkingCopy {

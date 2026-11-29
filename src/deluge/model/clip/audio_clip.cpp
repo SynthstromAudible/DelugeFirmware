@@ -35,6 +35,7 @@
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip_instance.h"
 #include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
@@ -976,8 +977,8 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		if (!modelStack->song->live.clips.arrangement_only_clips.reserveExtra(1)) {
 			return;
 		}
-		if (!output->clipInstances.reserveExtra(1)) {
-			return;
+		if (!deluge::channel::has_take_room(*output)) {
+			return; // the take's working copy is full: this take plays on, its instance open (counted)
 		}
 
 		// The next take is the spare the interaction tier cloned from the source, its lanes published: the render
@@ -992,16 +993,6 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		int32_t arrangementRecordPos = playbackHandler.getActualArrangementRecordPos();
 
-		// Get that current clipInstance being recorded to
-		int32_t clipInstanceI = output->clipInstances.firstAtOrAfter(arrangementRecordPos) - 1;
-		if (clipInstanceI >= 0) {
-			ClipInstance* clipInstance = &output->clipInstances[clipInstanceI];
-
-			// Close it off
-			clipInstance->length = arrangementRecordPos - clipInstance->pos;
-			deluge::bridge::mark_topology_dirty();
-		}
-
 		newClip->beingRecordedFromClip = beingRecordedFromClip;
 		beingRecordedFromClip = nullptr;
 
@@ -1010,18 +1001,8 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		(void)modelStack->song->live.clips.arrangement_only_clips.insertClipAt(newClip,
 		                                                                       0); // Can't fail - checked above
 
-		clipInstanceI++;
-
-		Error error = deluge::error_of(output->clipInstances.insertAt(clipInstanceI)); // Shouldn't be able to fail...
-		if (error != Error::NONE) {
-			return;
-		}
-
-		ClipInstance* clipInstance = &output->clipInstances[clipInstanceI];
-		clipInstance->clip = newClip;
-		clipInstance->pos = arrangementRecordPos;
-		clipInstance->length = loopLength();
-		deluge::bridge::mark_topology_dirty();
+		// The next take's instance begins here, closing the one being recorded to (room checked above)
+		(void)deluge::channel::begin_take_instance(*output, *newClip, arrangementRecordPos, loopLength());
 
 		newClip->activeIfNoSolo = false; // And now, we want it to actually be false
 		output->setActiveClip(modelStack, PgmChangeSend::NEVER);

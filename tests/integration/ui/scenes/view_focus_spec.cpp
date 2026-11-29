@@ -57,6 +57,7 @@
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/song_fixture.h"
+#include "support/take_instance.h"
 
 #include "cppspec.hpp"
 
@@ -145,22 +146,20 @@ std::array<uint8_t, 4> ring(uint8_t knob) {
 struct ArrangementRecording {
 	RecordingMode mode = playbackHandler.recording;
 	decltype(playbackHandler.playbackState) state = playbackHandler.playbackState;
-	explicit ArrangementRecording(const spec::SongFixture& f) {
+	explicit ArrangementRecording(const spec::SongFixture& f) : fixture_(f) {
 		f.clip->activeIfNoSolo = true;
-		const int32_t at = f.instrument->clipInstances.insertSorted(0).value_or(-1);
-		if (at >= 0) {
-			f.instrument->clipInstances[at].clip = f.clip;
-			f.instrument->clipInstances[at].length = f.clip->loopLength();
-		}
+		spec::begin_take(*f.song, *f.instrument, *f.clip);
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
 		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 	}
 	ArrangementRecording(const ArrangementRecording&) = delete;
 	ArrangementRecording& operator=(const ArrangementRecording&) = delete;
 	~ArrangementRecording() {
+		spec::end_take(*fixture_.song, *fixture_.instrument);
 		playbackHandler.recording = mode;
 		playbackHandler.playbackState = state;
 	}
+	spec::SongFixture fixture_; ///< a copy: three pointers
 };
 
 /// @brief @p f's synth's pan on @p clip (none: its backed-up params), the param mode 0's lower knob turns.

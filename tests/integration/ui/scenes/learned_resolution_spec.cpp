@@ -50,6 +50,7 @@
 #include "support/printers/controls_facts_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/song_fixture.h"
+#include "support/take_instance.h"
 
 #include "cppspec.hpp"
 
@@ -116,14 +117,14 @@ bool write(Song& song, const ParamAddress& address, int32_t value, Resolve resol
 /// @brief The arrangement recording @p f's clip at 0, for as long as it lives.
 struct ArrangementRecording {
 	Transport transport{RecordingMode::ARRANGEMENT};
-	explicit ArrangementRecording(const spec::SongFixture& f) {
+	explicit ArrangementRecording(const spec::SongFixture& f) : fixture_(f) {
 		f.clip->activeIfNoSolo = true;
-		const int32_t at = f.instrument->clipInstances.insertSorted(0).value_or(-1);
-		if (at >= 0) {
-			f.instrument->clipInstances[at].clip = f.clip;
-			f.instrument->clipInstances[at].length = f.clip->loopLength();
-		}
+		spec::begin_take(*f.song, *f.instrument, *f.clip);
 	}
+	ArrangementRecording(const ArrangementRecording&) = delete;
+	ArrangementRecording& operator=(const ArrangementRecording&) = delete;
+	~ArrangementRecording() { spec::end_take(*fixture_.song, *fixture_.instrument); }
+	spec::SongFixture fixture_; ///< a copy: three pointers
 };
 
 /// @brief The takeover mode for one example.

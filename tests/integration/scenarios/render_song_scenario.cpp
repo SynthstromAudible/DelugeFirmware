@@ -117,6 +117,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_effect.h"
@@ -144,6 +145,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
@@ -714,6 +716,25 @@ struct KnobTurn {
 	int32_t value;
 };
 std::vector<KnobTurn> g_knobAt;
+
+/// RENDER_LAUNCH: `<block>:<session clip index>,…`; unset by default. At each block the clip's status is toggled, as a
+/// pad press in the song view toggles it: the render launches or stops it at the next quantised point, which while
+/// recording into the arrangement begins or ends its take's instance on the render.
+struct Launch {
+	unsigned long long block;
+	int32_t clip;
+};
+std::vector<Launch> g_launchAt;
+size_t g_launchesDone = 0;
+
+/// RENDER_UNDO_TAKE: `1`; unset by default. After the take, it is undone and redone, the instances and the song's
+/// lanes printed after each (RS-TAKE-UNDONE / RS-TAKE-REDONE, RS-SONGLANE-*).
+bool g_undoTake = false;
+/// RENDER_UNDO_MID_TAKE: `<block>`; unset by default. At that block the take, still recording, is undone as the undo
+/// button does (ActionLogger::undo), and the instances, arrangement-only clips and song lanes printed
+/// (RS-TAKE-MIDUNDONE, RS-SONGLANE-MIDUNDONE), to compare with the same printed before the take (RS-TAKE-BEFORE).
+std::optional<uint64_t> g_undoMidTakeAt;
+bool g_undoneMidTake = false;
 size_t g_knobsDone = 0;
 int32_t g_knobsApplied = 0;
 
@@ -737,6 +758,27 @@ void readArrangeRecord() {
 		g_sourceEditAt = std::strtoull(at, nullptr, 10);
 	}
 	g_sourceEditAsked = g_sourceEditAt.has_value();
+	g_launchAt.clear();
+	g_launchesDone = 0;
+	const char* undo = std::getenv("RENDER_UNDO_TAKE");
+	g_undoTake = undo != nullptr && std::strcmp(undo, "1") == 0;
+	g_undoMidTakeAt.reset();
+	g_undoneMidTake = false;
+	if (const char* mid = std::getenv("RENDER_UNDO_MID_TAKE"); mid != nullptr && *mid != '\0') {
+		g_undoMidTakeAt = std::strtoull(mid, nullptr, 10);
+	}
+	for (const char* at = std::getenv("RENDER_LAUNCH"); at != nullptr && *at != '\0';) {
+		const char* comma = std::strchr(at, ',');
+		const std::string item(at, comma != nullptr ? static_cast<size_t>(comma - at) : std::strlen(at));
+		at = comma != nullptr ? comma + 1 : nullptr;
+		unsigned long long block = 0;
+		int clip = 0;
+		if (std::sscanf(item.c_str(), "%llu:%d", &block, &clip) != 2) {
+			g_report.fail("LAUNCH a launch is not <block>:<session clip index>");
+			continue;
+		}
+		g_launchAt.push_back({block, clip});
+	}
 	const char* list = std::getenv("RENDER_KNOB");
 	for (const char* at = list; at != nullptr && *at != '\0';) {
 		const char* comma = std::strchr(at, ',');
@@ -764,9 +806,6 @@ void readArrangeRecord() {
 void beginArrangementRecording() {
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
 	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	if (action != nullptr) {
-		action->posToClearArrangementFrom = arrangerView.xScrollWhenPlaybackStarted;
-	}
 	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
 	if (currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted) != Error::NONE) {
 		g_report.fail("ARRANGE the session clips' first instances could not be placed");
@@ -964,6 +1003,54 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	const int32_t sourceLength = sourceRow.loopLengthIfIndependent();
 	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
+}
+
+/// @brief Print every output's arrangement instances from the store, in the output list's order: where each starts,
+/// how long it plays, and its clip (`s<i>` a session clip, `a<i>` an arrangement-only one, `-` none).
+void dumpTakeInstances(const char* tag = "RS-TAKE-INSTANCE") {
+	const auto& session_clips = currentSong->live.clips.session_clips;
+	const auto& arranged = currentSong->live.clips.arrangement_only_clips;
+	int32_t total = 0;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		total += static_cast<int32_t>(std::ssize(output->clipInstances));
+	}
+	printf("%s n=%d\n", tag, static_cast<int>(total));
+	int32_t o = 0;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next, o++) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			std::string clip = "-";
+			if (instance.clip != nullptr) {
+				const auto s = std::ranges::find(session_clips, instance.clip);
+				const auto a = std::ranges::find(arranged, instance.clip);
+				clip = s != session_clips.end() ? "s" + std::to_string(s - session_clips.begin())
+				       : a != arranged.end()    ? "a" + std::to_string(a - arranged.begin())
+				                                : "?";
+			}
+			printf("%s output=%d pos=%d length=%d clip=%s\n", tag, static_cast<int>(o), static_cast<int>(instance.pos),
+			       static_cast<int>(instance.length), clip.c_str());
+		}
+	}
+}
+
+/// @brief Print the song's own lanes from the model (the master's params): each lane's base and nodes.
+void dumpSongLanes(const char* tag) {
+	ParamCollection* set = currentSong->paramManager.getUnpatchedParamSet();
+	int32_t lanes = 0;
+	if (set != nullptr) {
+		set->forEachLane([&](int32_t, const deluge::project::DocAutoParam&) { lanes++; });
+	}
+	printf("%s n=%d\n", tag, static_cast<int>(lanes));
+	if (set == nullptr) {
+		return;
+	}
+	set->forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
+		std::string text;
+		for (const deluge::project::ParamNode& node : lane.nodes) {
+			text += std::to_string(node.pos) + "," + std::to_string(node.value) + (node.interpolated ? ",i " : ",s ");
+		}
+		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index), static_cast<int>(lane.current_value),
+		       text.c_str());
+	});
 }
 
 /// @brief Print every arrangement take's lanes from the model: its length, then each lane's base and nodes (position,
@@ -1166,6 +1253,14 @@ void stepPlay() {
 	g_allocationBase = deluge::memory::audioTierAllocations();
 	deluge_host_capture_start();
 	if (g_arrangeRecord) {
+		if (g_undoTake || g_undoMidTakeAt) {
+			dumpSongLanes("RS-SONGLANE-BEFORE");
+		}
+		if (g_undoMidTakeAt) {
+			dumpTakeInstances("RS-TAKE-BEFORE");
+			printf("RS-TAKE-ARRANGED-BEFORE n=%d\n",
+			       static_cast<int>(std::ssize(currentSong->live.clips.arrangement_only_clips)));
+		}
 		beginArrangementRecording();
 	}
 	else {
@@ -1237,6 +1332,28 @@ void stepPlaying() {
 		printf("RS-METRONOME block=%llu on=%d\n", static_cast<unsigned long long>(g_blocksRendered),
 		       playbackHandler.metronomeOn ? 1 : 0);
 	}
+	while (g_launchesDone < g_launchAt.size() && g_blocksRendered >= g_launchAt[g_launchesDone].block) {
+		const Launch& launch = g_launchAt[g_launchesDone++];
+		const auto& clips = currentSong->live.clips.session_clips;
+		if (launch.clip < 0 || launch.clip >= std::ssize(clips)) {
+			g_report.fail("LAUNCH the song has no session clip %d", launch.clip);
+			continue;
+		}
+		session.toggleClipStatus(clips[launch.clip], nullptr, false, kInternalButtonPressLatency);
+		printf("RS-LAUNCH block=%llu clip=%d\n", static_cast<unsigned long long>(g_blocksRendered), launch.clip);
+	}
+	if (g_undoMidTakeAt && !g_undoneMidTake && g_blocksRendered >= *g_undoMidTakeAt) {
+		g_undoneMidTake = true;
+		const bool recording = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+		actionLogger.undo();
+		printf("RS-TAKE-MIDUNDO block=%llu was_recording=%d recording=%d\n",
+		       static_cast<unsigned long long>(g_blocksRendered), recording ? 1 : 0,
+		       playbackHandler.recording != RecordingMode::OFF ? 1 : 0);
+		dumpTakeInstances("RS-TAKE-MIDUNDONE");
+		printf("RS-TAKE-ARRANGED-MIDUNDONE n=%d\n",
+		       static_cast<int>(std::ssize(currentSong->live.clips.arrangement_only_clips)));
+		dumpSongLanes("RS-SONGLANE-MIDUNDONE");
+	}
 	while (g_knobsDone < g_knobAt.size() && g_blocksRendered >= g_knobAt[g_knobsDone].block) {
 		turnKnob(g_blocksRendered, g_knobAt[g_knobsDone]);
 		g_knobsDone++;
@@ -1294,6 +1411,9 @@ void report() {
 	}
 	if (const std::string walk = deluge::harness::render_walk_failure("RS"); !walk.empty()) {
 		g_report.fail("TOPOLOGY-WALK %s", walk.c_str());
+	}
+	if (const std::string writes = deluge::harness::instance_writes_failure("RS"); !writes.empty()) {
+		g_report.fail("INSTANCE-WRITES %s", writes.c_str());
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {
@@ -1382,6 +1502,18 @@ void report() {
 			g_report.fail("TAKE-STALE a collection's published lanes are not its model's after the take");
 		}
 		dumpTakes();
+		dumpTakeInstances();
+		if (g_undoTake) {
+			dumpSongLanes("RS-SONGLANE-TAKEN");
+			const bool undone = actionLogger.revert(BEFORE, false, false);
+			printf("RS-TAKE-UNDO undone=%d\n", undone ? 1 : 0);
+			dumpTakeInstances("RS-TAKE-UNDONE");
+			dumpSongLanes("RS-SONGLANE-UNDONE");
+			const bool redone = actionLogger.revert(AFTER, false, false);
+			printf("RS-TAKE-REDO redone=%d\n", redone ? 1 : 0);
+			dumpTakeInstances("RS-TAKE-REDONE");
+			dumpSongLanes("RS-SONGLANE-REDONE");
+		}
 		printf("RS-TAKE-PLAYED checked=%d mismatched=%d\n", g_playedChecked, g_playedMismatched);
 #if ALPHA_OR_BETA_VERSION
 		uint32_t repeats = 0;
@@ -1418,7 +1550,10 @@ void report() {
 		if (spares != 0 || staged != 0) {
 			g_report.fail("TAKE-LEFT a spare or a staged snapshot was left after recording ended");
 		}
-		if (deluge::modulation::stagedRepeatMisses != 0 || deluge::modulation::stagedRepeatSwaps != repeats) {
+		// A take undone while it recorded took its clips, and their repeat counts, with it: only the misses still count
+		const bool repeats_counted = !g_undoneMidTake;
+		if (deluge::modulation::stagedRepeatMisses != 0
+		    || (repeats_counted && deluge::modulation::stagedRepeatSwaps != repeats)) {
 			g_report.fail("TAKE-REPEATS a take's repeat was not staged and swapped in at its loop end");
 		}
 #endif

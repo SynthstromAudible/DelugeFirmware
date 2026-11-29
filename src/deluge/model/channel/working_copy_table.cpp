@@ -1,5 +1,5 @@
 /*
- * Copyright © 2018-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -14,25 +14,23 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "model/channel/working_copy_table.h"
 
-#pragma once
-#include "model/consequence/consequence.h"
-#include <cstdint>
+#include "processing/engines/audio_engine.h"
 
-class Output;
-class Clip;
-class ClipInstance;
+namespace deluge::channel {
 
-class ConsequenceClipInstanceChange final : public Consequence {
-public:
-	ConsequenceClipInstanceChange(Output* newOutput, ClipInstance* clipInstance, int32_t posAfter, int32_t lengthAfter,
-	                              Clip* clipAfter);
-	Error revert(TimeType time, ModelStack* modelStack) override;
-	/// @return Its own bytes: it holds nothing else.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+bool reserve_retirements(std::size_t count) noexcept {
+	try {
+		AudioEngine::reserveRetirements(count);
+		return true;
+	} catch (...) {
+		return false;
+	}
+}
 
-	Output* output;
-	int32_t pos[2]{};
-	int32_t length[2]{};
-	Clip* clip[2]{};
-};
+void retire(RetiredCopy copy) {
+	AudioEngine::retireMemory(copy.memory, copy.destroy);
+}
+
+} // namespace deluge::channel

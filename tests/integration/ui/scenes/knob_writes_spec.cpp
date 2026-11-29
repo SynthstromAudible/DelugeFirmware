@@ -25,6 +25,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 
 #include "support/song_fixture.h"
+#include "support/take_instance.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -240,12 +241,7 @@ describe knob_writes("a gold knob's write by address", ${
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		f.clip->activeIfNoSolo = true;
 		// The arrangement's instance of the session clip, where the recording is.
-		const int32_t at = synth->clipInstances.insertSorted(0).value_or(-1);
-		to_be_at_least(expect(at), 0);
-		if (at >= 0) {
-			synth->clipInstances[at].clip = f.clip;
-			synth->clipInstances[at].length = f.clip->loopLength();
-		}
+		deluge::ui::scenes::spec::begin_take(*f.song, *synth, *f.clip);
 		const ParamAddress session{.owner = OwnerId::instrument(*synth->id()), .space = ParamSpace::ENGINE,
 		                           .id = deluge::instruments::classic::param::kLpfFrequency, .clip_id = f.clip->id()};
 		const std::optional<int32_t> session_before = value_at(*f.song, session);
@@ -279,6 +275,7 @@ describe knob_writes("a gold knob's write by address", ${
 			expect(value_at(*f.song, in_take)).to_equal(std::optional<int32_t>{1 << 25});
 		}
 		expect(value_at(*f.song, session)).to_equal(session_before);
+		deluge::ui::scenes::spec::end_take(*f.song, *synth);
 		currentSong = before;
 	});
 

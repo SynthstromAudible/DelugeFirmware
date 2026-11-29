@@ -63,6 +63,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/instance_edits.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -820,14 +821,10 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 		return;
 	}
 
-	// ArrangerView::deleteClipInstance(output, index, clipInstance, action, false):
-	if (action != nullptr) {
-		g_step = "recordClipInstanceExistenceChange";
-		action->recordClipInstanceExistenceChange(output, clipInstance, ExistenceChangeType::DELETE);
-	}
-	output->clipInstances.erase(output->clipInstances.begin() + index);
-	g_step = "deletingClipInstanceForClip";
-	currentSong->deletingClipInstanceForClip(output, clip, action, true);
+	// ArrangerView::deleteClipInstance(output, clipInstance, action, false): the instance, then its clip
+	g_step = "remove_instance_and_its_clip";
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *clipInstance, action);
 }
 
 /// Delete the running leg's clip through its path.

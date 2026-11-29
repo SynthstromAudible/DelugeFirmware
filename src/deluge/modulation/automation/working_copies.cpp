@@ -17,6 +17,8 @@
 
 #include "modulation/automation/working_copies.h"
 
+#include "model/channel/working_copy_table.h"
+
 #include "base/function_ref.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -65,30 +67,28 @@ void noteLatchWithoutCopy() {
 }
 
 namespace {
-/// One lane's working copy. An empty entry has no copy.
-struct Entry {
+/// One lane's working copy: what it is a copy of, and the copy. A payload with no copy is an empty slot's.
+struct LaneCopy {
 	ParamCollection* collection = nullptr; ///< compared by address; reached only while it is alive
 	uint32_t serial = 0;
 	int32_t paramId = 0;
 	project::DocAutoParam* copy = nullptr;
-	bool written = false;   ///< [render] set, [interaction] cleared: the render changed the copy since the last commit
-	Hold hold = Hold::TAKE; ///< [interaction]
-	/// [render] or [interaction] set: the take ended for the copy; the render neither plays nor writes it, and the next
-	/// commit copies what the render wrote into it into the model, then frees it.
-	std::atomic<bool> ended = false;
 	/// [render] or [interaction]: the repeats of its arrangement take (deluge::modulation::TakeRepeats) the copy holds
 	/// the automation of. The render appends the next into a live copy at the take's loop end; the interaction tier
 	/// appends each counted into a copy that does not hold it yet.
 	uint32_t held = 0;
-	/// The handle's generation: a fresh one for each copy the slot holds, 0 while it is empty.
-	uint32_t generation = 0;
+
+	/// @return Whether the slot holds a copy.
+	[[nodiscard]] bool holds_copy() const noexcept { return copy != nullptr; }
+	/// @return The copy's memory to free; the payload is left empty.
+	[[nodiscard]] channel::RetiredCopy take_copy() noexcept;
 };
 
-/// [interaction] -> [render] Changed only with the render held off, but for `written` and `ended`.
-std::array<Entry, kWorkingCopies> g_entries;
+using Table = channel::WorkingCopyTable<LaneCopy, kWorkingCopies>;
+using Entry = Table::Slot;
 
-/// [interaction] The generation the last copy made was given.
-uint32_t g_generation = 0;
+/// [interaction] -> [render] Changed only with the render held off, but for `written` and `ended`.
+Table g_table;
 
 /// [interaction] A take ended for some lanes since the commit last asked.
 bool g_takeEnded = false;
@@ -102,6 +102,10 @@ void countOverflow() {
 void destroyCopy(void* copy) {
 	static_cast<project::DocAutoParam*>(copy)->~DocAutoParam();
 	memory::dealloc(copy);
+}
+
+channel::RetiredCopy LaneCopy::take_copy() noexcept {
+	return {.memory = std::exchange(copy, nullptr), .destroy = &destroyCopy};
 }
 
 /// A copy of @p model with room for @p room more nodes, or nullptr when out of memory.
@@ -158,21 +162,13 @@ std::optional<bridge::LaneTarget> laneIn(ModelStackWithThreeMainThings& owner, P
 
 /// Empty @p entry, with the render held off.
 void clear(Entry& entry) {
-	WorkingCopies::count(*entry.collection, -1);
-	entry.collection = nullptr;
-	entry.serial = 0;
-	entry.paramId = 0;
-	entry.copy = nullptr;
-	entry.written = false;
-	entry.hold = Hold::TAKE;
-	entry.ended.store(false, std::memory_order_relaxed);
-	entry.held = 0;
-	entry.generation = 0;
+	WorkingCopies::count(*entry.payload.collection, -1);
+	Table::empty(entry);
 }
 
 /// The handle of the copy @p entry holds.
 CopyHandle handleOf(const Entry& entry) {
-	return {.index = static_cast<uint8_t>(&entry - g_entries.data()), .generation = entry.generation};
+	return g_table.handle_of(entry);
 }
 
 /// The entry holding the working copy of lane @p key of @p collection, live or ended, if any.
@@ -180,9 +176,9 @@ Entry* entryOf(const ParamCollection& collection, int32_t key) {
 	if (!collection.hasWorkingCopies()) {
 		return nullptr;
 	}
-	for (Entry& entry : g_entries) {
-		if (entry.copy != nullptr && entry.collection == &collection && entry.paramId == key
-		    && entry.serial == collection.serial()) {
+	for (Entry& entry : g_table.slots()) {
+		if (entry.payload.copy != nullptr && entry.payload.collection == &collection && entry.payload.paramId == key
+		    && entry.payload.serial == collection.serial()) {
 			return &entry;
 		}
 	}
@@ -197,52 +193,20 @@ uint32_t g_copiesEndedAtLoopEnd = 0;
 
 /// Whether @p entry holds a copy whose take goes on.
 bool live(const Entry& entry) {
-	return entry.copy != nullptr && !entry.ended.load(std::memory_order_relaxed);
+	return Table::live(entry);
 }
 
-/// Free the copies of the entries @p pick picks, each once the render cannot be reading it. With the render held
-/// off it picks, and the entries are emptied; a collection whose ended copy is freed is marked for the next publish,
-/// which plays its lanes from the model again. Out of memory, the picked entries are ended instead, and freed
-/// by a later commit.
+/// Free the copies of the entries @p pick picks, each once the render cannot be reading it (the table's release); a
+/// collection whose ended copy is freed is marked for the next publish, which plays its lanes from the model again.
 /// @return Whether an ended copy was freed.
 template <typename Pick>
 bool release(Pick pick) {
-	// Room for every copy held: @p pick may read what the render writes, so it is asked only with the render held off
-	const size_t held = workingCopiesHeld();
-	if (held == 0) {
-		return false;
-	}
-	bool reserved = true;
-	try {
-		AudioEngine::reserveRetirements(held);
-	} catch (...) {
-		reserved = false;
-	}
-	std::array<project::DocAutoParam*, kWorkingCopies> freed{};
-	size_t count = 0;
-	bool endedFreed = false;
-	{
-		AudioExcludedSection section;
-		for (Entry& entry : g_entries) {
-			if (entry.copy == nullptr || !pick(entry)) {
-				continue;
-			}
-			if (!reserved) {
-				entry.ended.store(true, std::memory_order_relaxed);
-				continue;
-			}
-			if (entry.ended.load(std::memory_order_relaxed)) {
-				endedFreed = true;
-				markLanesChanged(*entry.collection);
-			}
-			freed[count++] = entry.copy;
-			clear(entry);
+	return g_table.release(pick, [](LaneCopy& lane, bool ended) {
+		if (ended) {
+			markLanesChanged(*lane.collection);
 		}
-	}
-	for (size_t i = 0; i < count; i++) {
-		AudioEngine::retireMemory(freed[i], &destroyCopy);
-	}
-	return endedFreed;
+		WorkingCopies::count(*lane.collection, -1);
+	});
 }
 } // namespace
 
@@ -254,17 +218,11 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 	ParamCollection& collection = *lane.collection;
 	if (WorkingCopy existing = find_working_copy(collection, lane.param_id); existing.copy != nullptr) {
 		if (hold == Hold::TAKE) {
-			g_entries[existing.handle.index].hold = Hold::TAKE;
+			g_table.slots()[existing.handle.index].hold = Hold::TAKE;
 		}
 		return existing;
 	}
-	Entry* slot = nullptr;
-	for (Entry& entry : g_entries) {
-		if (entry.copy == nullptr) {
-			slot = &entry;
-			break;
-		}
-	}
+	Entry* slot = g_table.free_slot();
 	if (slot == nullptr) {
 		countOverflow();
 		return {};
@@ -285,20 +243,17 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 		return {};
 	}
 	std::optional<AudioExcludedSection> section{std::in_place};
-	slot->collection = &collection;
-	slot->serial = collection.serial();
-	slot->paramId = lane.param_id;
-	slot->copy = copy;
-	slot->hold = hold;
-	slot->held = repeats != nullptr ? repeats->inModel : 0;
-	if (++g_generation == 0) {
-		++g_generation; // 0 names no copy
-	}
-	slot->generation = g_generation;
+	(void)g_table.install(*slot,
+	                      LaneCopy{.collection = &collection,
+	                               .serial = collection.serial(),
+	                               .paramId = lane.param_id,
+	                               .copy = copy,
+	                               .held = repeats != nullptr ? repeats->inModel : 0},
+	                      hold);
 	WorkingCopies::count(collection, 1);
 	section.reset();
 	// A loop end since the take was caught up counted a repeat the copy, made before it was live, lacks
-	if (repeats != nullptr && repeats->appended.load(std::memory_order_acquire) != slot->held) {
+	if (repeats != nullptr && repeats->appended.load(std::memory_order_acquire) != slot->payload.held) {
 		catchUpArrangementTakes(*lane.song);
 	}
 	return {.copy = copy, .handle = handleOf(*slot)};
@@ -308,39 +263,36 @@ WorkingCopy find_working_copy(const ParamCollection& collection, int32_t paramId
 	if (!collection.hasWorkingCopies()) {
 		return {};
 	}
-	for (const Entry& entry : g_entries) {
-		if (entry.collection == &collection && entry.paramId == paramId && entry.serial == collection.serial()
-		    && live(entry)) {
-			return {.copy = entry.copy, .handle = handleOf(entry)};
+	for (const Entry& entry : g_table.slots()) {
+		if (entry.payload.collection == &collection && entry.payload.paramId == paramId
+		    && entry.payload.serial == collection.serial() && live(entry)) {
+			return {.copy = entry.payload.copy, .handle = handleOf(entry)};
 		}
 	}
 	return {};
 }
 
 project::DocAutoParam* copy_at(CopyHandle handle) {
-	if (handle.generation == 0 || handle.index >= kWorkingCopies) {
-		return nullptr;
-	}
-	const Entry& entry = g_entries[handle.index];
-	return (entry.generation == handle.generation && live(entry)) ? entry.copy : nullptr;
+	const Entry* entry = g_table.at(handle);
+	return entry != nullptr ? entry->payload.copy : nullptr;
 }
 
 project::DocAutoParam* workingCopy(const ParamCollection& collection, int32_t paramId) {
 	if (!collection.hasWorkingCopies()) {
 		return nullptr;
 	}
-	for (const Entry& entry : g_entries) {
-		if (entry.collection == &collection && entry.paramId == paramId && entry.serial == collection.serial()
-		    && live(entry)) {
-			return entry.copy;
+	for (const Entry& entry : g_table.slots()) {
+		if (entry.payload.collection == &collection && entry.payload.paramId == paramId
+		    && entry.payload.serial == collection.serial() && live(entry)) {
+			return entry.payload.copy;
 		}
 	}
 	return nullptr;
 }
 
 void noteWorkingCopyWritten(const project::DocAutoParam& copy) {
-	for (Entry& entry : g_entries) {
-		if (entry.copy == &copy) {
+	for (Entry& entry : g_table.slots()) {
+		if (entry.payload.copy == &copy) {
 			entry.written = true;
 			return;
 		}
@@ -358,24 +310,24 @@ void commitWorkingCopies() {
 			catchUpArrangementTakes(*currentSong);
 		}
 		project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
-		for (size_t i = 0; i < g_entries.size(); i++) {
-			Entry& entry = g_entries[i];
+		for (size_t i = 0; i < g_table.slots().size(); i++) {
+			Entry& entry = g_table.slots()[i];
 			// An ended copy the render wrote before its take ended is committed too: the render no longer writes it
-			if (entry.copy == nullptr) {
+			if (entry.payload.copy == nullptr) {
 				continue;
 			}
 			if (!entry.written) {
 				idle[i] = live(entry) && entry.hold == Hold::WRITES;
 				continue;
 			}
-			if (project::DocAutoParam* model = entry.collection->findDocParamForKey(entry.paramId)) {
-				*model = *entry.copy;
-				markLanesChanged(*entry.collection);
+			if (project::DocAutoParam* model = entry.payload.collection->findDocParamForKey(entry.payload.paramId)) {
+				*model = *entry.payload.copy;
+				markLanesChanged(*entry.payload.collection);
 			}
 			entry.written = false;
 		}
 	}
-	const Entry* first = g_entries.data();
+	const Entry* first = g_table.slots().data();
 	if (release([&](const Entry& entry) {
 		    return entry.ended.load(std::memory_order_relaxed) || (idle[&entry - first] && !entry.written);
 	    })) {
@@ -397,8 +349,8 @@ void endTake(ParamCollection& collection) {
 #if ALPHA_OR_BETA_VERSION
 		renderTakeEnds++;
 #endif
-		for (Entry& entry : g_entries) {
-			if (entry.collection == &collection && live(entry)) {
+		for (Entry& entry : g_table.slots()) {
+			if (entry.payload.collection == &collection && live(entry)) {
 				entry.ended.store(true, std::memory_order_relaxed);
 			}
 		}
@@ -406,7 +358,7 @@ void endTake(ParamCollection& collection) {
 	}
 	applyRecordQueue();
 	commitWorkingCopies();
-	(void)release([&](const Entry& entry) { return entry.collection == &collection; });
+	(void)release([&](const Entry& entry) { return entry.payload.collection == &collection; });
 	g_takeEnded = true;
 }
 
@@ -422,9 +374,9 @@ void dropWorkingCopies(ParamCollection& collection) {
 	if (!memory::onRenderTier()) {
 		section.emplace();
 	}
-	for (Entry& entry : g_entries) {
-		if (entry.collection == &collection) {
-			project::DocAutoParam* copy = entry.copy;
+	for (Entry& entry : g_table.slots()) {
+		if (entry.payload.collection == &collection) {
+			project::DocAutoParam* copy = entry.payload.copy;
 			clear(entry);
 			destroyCopy(copy);
 		}
@@ -471,18 +423,18 @@ bool appendRepeatToCopy(ParamCollection& collection, int32_t key, uint32_t repea
 		return false;
 	}
 	// A copy behind the take (none is, as made from a caught-up take) still takes the repeat at its own place
-	if (entry->held <= repeat) {
+	if (entry->payload.held <= repeat) {
 		if (src != nullptr && !src->nodes.empty()) {
 			// A live copy is the render's while it plays: written with it held off
 			std::optional<AudioExcludedSection> section;
 			if (live(*entry)) {
 				section.emplace();
 			}
-			project::appendParam(*entry->copy, *src, args.offset, args.reverseThisRepeatWithLength,
+			project::appendParam(*entry->payload.copy, *src, args.offset, args.reverseThisRepeatWithLength,
 			                     args.pingpongingGenerally);
 			entry->written = true;
 		}
-		entry->held = repeat + 1;
+		entry->payload.held = repeat + 1;
 	}
 	return true;
 }
@@ -500,8 +452,8 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 		}
 		const PublishedLane* src = published != nullptr ? published->find(key) : nullptr;
 		const size_t room = src != nullptr ? project::appendParamRoom(src->count) : 0;
-		project::DocAutoParam& copy = *entry->copy;
-		if (entry->held != repeat || published == nullptr || copy.nodes.capacity() < copy.nodes.size() + room) {
+		project::DocAutoParam& copy = *entry->payload.copy;
+		if (entry->payload.held != repeat || published == nullptr || copy.nodes.capacity() < copy.nodes.size() + room) {
 			// Behind the take, its source lane not published, or no room: the take ends for it, as for lanes edited
 			// all at once, and the next commit carries it into the model, which the repeat is appended to
 			entry->ended.store(true, std::memory_order_relaxed);
@@ -515,7 +467,7 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 			                     args.pingpongingGenerally);
 			entry->written = true;
 		}
-		entry->held++;
+		entry->payload.held++;
 	});
 }
 
@@ -534,8 +486,8 @@ void reserveRepeatInCopies(ParamCollection& collection, ParamCollection& source,
 		// Room for the repeat beside the room the copy keeps for recorded writes
 		const size_t room = project::appendParamRoom(src->count) + kNodesPerRecordedWrite;
 		AudioExcludedSection section;
-		if (entry->copy->nodes.capacity() < entry->copy->nodes.size() + room) {
-			(void)entry->copy->nodes.reserveExtra(static_cast<int32_t>(room));
+		if (entry->payload.copy->nodes.capacity() < entry->payload.copy->nodes.size() + room) {
+			(void)entry->payload.copy->nodes.reserveExtra(static_cast<int32_t>(room));
 		}
 	});
 }
@@ -549,11 +501,7 @@ uint32_t copiesEndedAtLoopEnd() {
 }
 
 size_t workingCopiesHeld() {
-	size_t held = 0;
-	for (const Entry& entry : g_entries) {
-		held += (entry.copy != nullptr) ? 1 : 0;
-	}
-	return held;
+	return g_table.held();
 }
 
 } // namespace deluge::modulation

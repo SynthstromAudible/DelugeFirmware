@@ -31,6 +31,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_clip_state.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -881,6 +882,8 @@ void ActionLogger::undo() {
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		playbackHandler.recording = RecordingMode::OFF;
 		currentSong->resumeClipsClonedForArrangementRecording();
+		// The take's instances into the store and its undo into its step, so the revert below undoes the whole take
+		deluge::channel::finish_take(*currentSong);
 
 		view.setModLedStates(); // Set song LED back
 		playbackHandler.setLedStates();
@@ -896,6 +899,8 @@ void ActionLogger::undo() {
 	else if (playbackHandler.playbackState && playbackHandler.recording != RecordingMode::OFF
 	         && currentPlaybackMode == &arrangement) {
 		arrangement.endAnyLinearRecording();
+		// The take's end into the store and its RECORD step, so the revert below undoes the take as it ended
+		deluge::channel::commit_instance_copies(*currentSong);
 	}
 
 	// Ok, do the actual undo.

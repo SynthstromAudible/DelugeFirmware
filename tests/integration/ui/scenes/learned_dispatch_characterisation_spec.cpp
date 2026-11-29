@@ -50,6 +50,7 @@
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/learned_fixture.h"
 #include "support/song_fixture.h"
+#include "support/take_instance.h"
 
 #include "cppspec.hpp"
 
@@ -434,16 +435,20 @@ void listensOnDin(Output& output) {
 /// @brief The arrangement recording @p clips' instruments' clips at 0, for as long as it lives.
 struct ArrangementRecording {
 	Transport transport{RecordingMode::ARRANGEMENT};
-	explicit ArrangementRecording(const std::vector<spec::SongFixture>& fixtures) {
+	explicit ArrangementRecording(const std::vector<spec::SongFixture>& fixtures) : fixtures_(fixtures) {
 		for (const spec::SongFixture& f : fixtures) {
 			f.clip->activeIfNoSolo = true;
-			const int32_t at = f.instrument->clipInstances.insertSorted(0).value_or(-1);
-			if (at >= 0) {
-				f.instrument->clipInstances[at].clip = f.clip;
-				f.instrument->clipInstances[at].length = f.clip->loopLength();
-			}
+			spec::begin_take(*f.song, *f.instrument, *f.clip);
 		}
 	}
+	ArrangementRecording(const ArrangementRecording&) = delete;
+	ArrangementRecording& operator=(const ArrangementRecording&) = delete;
+	~ArrangementRecording() {
+		for (const spec::SongFixture& f : fixtures_) {
+			spec::end_take(*f.song, *f.instrument);
+		}
+	}
+	std::vector<spec::SongFixture> fixtures_; ///< a copy: the caller passes a temporary list
 };
 
 } // namespace

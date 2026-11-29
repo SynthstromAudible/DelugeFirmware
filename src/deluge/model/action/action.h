@@ -74,7 +74,6 @@ public:
 	void recordNoteChange(InstrumentClip* clip, int32_t noteRowId, Note* note, int32_t lengthAfter,
 	                      int32_t velocityAfter, int32_t probabilityAfter);
 	void updateYScrollClipViewAfter(InstrumentClip* clip = nullptr);
-	void recordClipInstanceExistenceChange(Output* output, ClipInstance* clipInstance, ExistenceChangeType type);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
 	void recordClipLengthChange(Clip* clip, int32_t oldLength);
 	bool recordClipExistenceChange(Song* song, ClipArray* clipArray, Clip* clip, ExistenceChangeType type);
@@ -112,8 +111,6 @@ public:
 	RootUI* view{};
 
 	Clip* currentClip{}; // Watch out - this might get set to NULL
-
-	int32_t posToClearArrangementFrom{};
 
 	Action* nextAction;
 	Consequence* firstConsequence;

@@ -19,7 +19,9 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
@@ -514,7 +516,12 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	if (!clipInstances.reserveExtra(1)) {
+	// The take's copy, with room for its instance: each job arms one while recording, the interaction tier on demand;
+	// without one no clip is made
+	if (!deluge::memory::onRenderTier()) {
+		(void)deluge::channel::arm_instance_copy(*this);
+	}
+	if (!deluge::channel::has_take_room(*this)) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -526,35 +533,19 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	// We can only insert the ClipInstance after the call to createNewClipForArrangementRecording(), because that ends
-	// up calling Song::getClipWithOutput(), which searches through ClipInstances for this Output!
-	int32_t i = clipInstances.insertSorted(newPos).value_or(-1); // Can't fail, we checked above.
-	if (i == -1) {
-		return Error::INSUFFICIENT_RAM;
-	}
-
-	ClipInstance* clipInstance = &clipInstances[i];
-
-	clipInstance->clip = newClip;
 	newClip->setSection(255);
 	newClip->setLoopLength(kMaxSequenceLength);
 
 	(void)song->live.clips.arrangement_only_clips.insertClipAt(newClip, 0); // Will succeed - we checked above
 
-	// Set the ClipInstance's length to just 1, which kinda is how long it logically "is" at this point in time before
+	// The take's instance, of length just 1, which kinda is how long it logically "is" at this point in time before
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create
-	// another ClipInstance in. Oh and also, this sets the ClipInstance's Clip to the new Clip we created, above
-	clipInstance->length = 1;
-	deluge::bridge::mark_topology_dirty();
+	// another ClipInstance in. It goes into the take's working copy (after createNewClipForArrangementRecording(),
+	// which reads the store's instances); the commit brings it into the store and records its creation and the clip's
+	// in the RECORD step
+	(void)deluge::channel::begin_take_instance(*this, *newClip, newPos, 1, /*undoable=*/true);
 
-	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-	if (action) {
-		action->recordClipExistenceChange(song, &song->live.clips.arrangement_only_clips, newClip,
-		                                  ExistenceChangeType::CREATE);
-		action->recordClipInstanceExistenceChange(this, clipInstance, ExistenceChangeType::CREATE);
-	}
-
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clipInstance->clip);
+	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(newClip);
 
 	{
 		// The clip instance is in place, so the render's arrangement ticks reach the clip from here on.
@@ -575,10 +566,10 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 
 	if (recordingInArrangement) {
 
-		int32_t i = clipInstances.firstAtOrAfter(actualEndPosInternalTicks) - 1;
-		ClipInstance* clipInstance = clipInstances.tryGet(i);
-		if (!clipInstance || clipInstance->clip != activeClip) {
-			if (!clipInstance) {
+		// The take's instance is its working copy's open one
+		const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
+		if (!take || take->clip != activeClip) {
+			if (!take) {
 				FREEZE_WITH_ERROR("E261");
 			}
 			else {
@@ -600,7 +591,8 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 			return;
 		}
 
-		int32_t lengthSoFarInternalTicks = actualEndPosInternalTicks - clipInstance->pos;
+		const int32_t takePos = take->pos;
+		int32_t lengthSoFarInternalTicks = actualEndPosInternalTicks - takePos;
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack =
@@ -620,13 +612,13 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 		int32_t quantizedEndPos = (actualEndPosInternalTicks + (xZoom >> 1)) / xZoom * xZoom;
 
 		// But if that's taken us back to or before the clipInstance start, go forward a square
-		if (quantizedEndPos <= clipInstance->pos) {
+		if (quantizedEndPos <= takePos) {
 			quantizedEndPos += xZoom;
 			hadToShuffleOver = true;
 		}
 
 		// But if we're not overlapping the next ClipInstance...
-		ClipInstance* nextClipInstance = clipInstances.tryGet(i + 1);
+		const ClipInstance* nextClipInstance = clipInstances.tryGet(clipInstances.firstAtOrAfter(takePos + 1));
 		if (nextClipInstance) {
 			if (nextClipInstance->pos < quantizedEndPos) {
 
@@ -634,7 +626,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 
 				// If can go back a whole square, do that
 				int32_t backOneSquare = quantizedEndPos - xZoom;
-				if (backOneSquare > clipInstance->pos) {
+				if (backOneSquare > takePos) {
 					quantizedEndPos = backOneSquare;
 				}
 
@@ -660,15 +652,14 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 				}
 			}
 
-			alternativeLongerLength = alternativeLaterEndPos - clipInstance->pos;
+			alternativeLongerLength = alternativeLaterEndPos - takePos;
 		}
 skipThat: {}
 		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
-		                                                  quantizedEndPos - clipInstance->pos, alternativeLongerLength);
+		                                                  quantizedEndPos - takePos, alternativeLongerLength);
 
-		// Set the ClipInstance's length to match the Clip's new length
-		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-		clipInstance->change(action, this, clipInstance->pos, activeClip->loopLength(), activeClip);
+		// The take's instance ends at the Clip's new length; the commit records the change in the RECORD step
+		deluge::channel::set_open_take_instance(*this, *activeClip, activeClip->loopLength(), true);
 
 		recordingInArrangement = false;
 	}

@@ -48,6 +48,7 @@
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/learned_fixture.h"
 #include "support/song_fixture.h"
+#include "support/take_instance.h"
 
 #include "cppspec.hpp"
 
@@ -186,14 +187,14 @@ struct FollowWorld {
 /// The arrangement recording @p f's clip at 0, for as long as it lives.
 struct ArrangementRecording {
 	Transport transport{RecordingMode::ARRANGEMENT};
-	explicit ArrangementRecording(const spec::SongFixture& f) {
+	explicit ArrangementRecording(const spec::SongFixture& f) : fixture_(f) {
 		f.clip->activeIfNoSolo = true;
-		const int32_t at = f.instrument->clipInstances.insertSorted(0).value_or(-1);
-		if (at >= 0) {
-			f.instrument->clipInstances[at].clip = f.clip;
-			f.instrument->clipInstances[at].length = f.clip->loopLength();
-		}
+		spec::begin_take(*f.song, *f.instrument, *f.clip);
 	}
+	ArrangementRecording(const ArrangementRecording&) = delete;
+	ArrangementRecording& operator=(const ArrangementRecording&) = delete;
+	~ArrangementRecording() { spec::end_take(*fixture_.song, *fixture_.instrument); }
+	spec::SongFixture fixture_; ///< a copy: three pointers
 };
 
 /// A song with a synth, and a kit with two sound rows, each the active clip of its output; the synth's clip is the

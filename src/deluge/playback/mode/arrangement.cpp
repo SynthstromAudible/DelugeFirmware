@@ -406,15 +406,10 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 		    || !output->wantsToBeginArrangementRecording()) {
 			continue;
 		}
+		// The take's instance reaches the store at the next commit, which tells the arranger where it went in
 		Error error = output->possiblyBeginArrangementRecording(currentSong, newPos);
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
-		}
-		else {
-			// The new ClipInstance went in at newPos, where no other starts: a pad held in the arranger may be on
-			// one it shifted along.
-			// The arranger's press state is the interaction tier's: on the render this is posted.
-			deluge::playback::arrangementClipInstanceInserted(output, output->clipInstances.firstAtOrAfter(newPos));
 		}
 	}
 }

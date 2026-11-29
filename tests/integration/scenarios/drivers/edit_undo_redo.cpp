@@ -100,6 +100,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1967,24 +1968,6 @@ void instance_edits_target(Song* song) {
 		      "instance-edits: removing an unknown id is refused and changes nothing");
 	}
 
-	// A legacy existence record between instance edits keeps the instance's id: the edit's inverse still finds it
-	{
-		const std::optional<project::InstanceId> c = add(p + 3000, 30);
-		const std::optional<int32_t> ci = c ? edits::instance_index(*row, *c) : std::nullopt;
-		Action* legacy = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-		check(ci && legacy != nullptr, "instance-edits: a legacy step opens over an added instance");
-		if (ci && legacy != nullptr) {
-			legacy->recordClipInstanceExistenceChange(row, &row->clipInstances[*ci], ExistenceChangeType::DELETE);
-			row->clipInstances.erase(row->clipInstances.begin() + *ci);
-			legacy->openForAdditions = false;
-			revert_checked(BEFORE, false, false); // the legacy delete, undone: the instance back
-			check(instance_at(*row, *c) == std::pair{p + 3000, 30},
-			      "instance-edits: a legacy record re-makes the instance under its id");
-			revert_checked(BEFORE, false, false); // the add, undone: its inverse finds the instance by id
-			check(!instance_at(*row, *c), "instance-edits: the add's undo finds the re-made instance");
-		}
-	}
-
 	// Leave the rows as the song had them
 	for (const project::InstanceId id : {*a, *b, *x}) {
 		edits::RemoveInstance remove{track, id};
@@ -2045,6 +2028,58 @@ void instance_with_clip_target(Song* song) {
 	      "instance-with-clip: redo removes both again");
 	revert_checked(BEFORE, false, false); // the song as it was, for the legs after
 	check(song->clipForId(clip_id) == clip, "instance-with-clip: the song is left as it was");
+	actionLogger.deleteAllLogs();
+}
+
+/// Every output's instances: where each starts, how long, its clip and its id.
+using InstanceRecord =
+    std::tuple<const Output*, int32_t, int32_t, const Clip*, std::optional<deluge::project::InstanceId>>;
+std::vector<InstanceRecord> instances_of(Song* song) {
+	std::vector<InstanceRecord> all;
+	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			all.emplace_back(output, instance.pos, instance.length, instance.clip, instance.id);
+		}
+	}
+	return all;
+}
+
+/// A take's start clears the arrangement from its position (instances, their arrangement-only clips, the tail of the
+/// one before): undone, every instance is back under its id with its clip; redone, cleared again.
+void clear_beyond_target(Song* song) {
+	int32_t end = 0;
+	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			end = std::max(end, instance.pos + instance.length);
+		}
+	}
+	if (end == 0) {
+		std::fprintf(io.out, "# no-arrangement-to-clear\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clear-beyond\n");
+	actionLogger.deleteAllLogs();
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		for (ClipInstance& instance : output->clipInstances) {
+			(void)deluge::edits::ensure_instance_id(song->project.topology, instance);
+		}
+	}
+	const std::vector<InstanceRecord> before = instances_of(song);
+	const int32_t from = end / 2;
+	Action* step = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "clear-beyond: the take's step opens");
+	song->clearArrangementBeyondPos(from, step);
+	check_topology("a clear beyond");
+	const std::vector<InstanceRecord> cleared = instances_of(song);
+	for (const InstanceRecord& instance : cleared) {
+		check(std::get<1>(instance) < from && std::get<1>(instance) + std::get<2>(instance) <= from,
+		      "clear-beyond: nothing is left at or past the position");
+	}
+	revert_checked(BEFORE, false, false);
+	check(instances_of(song) == before, "clear-beyond: undo brings every instance back, same id and clip");
+	revert_checked(AFTER, false, false);
+	check(instances_of(song) == cleared, "clear-beyond: redo clears again");
+	revert_checked(BEFORE, false, false);
 	actionLogger.deleteAllLogs();
 }
 
@@ -2769,10 +2804,8 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			if (action == nullptr) {
 				return;
 			}
-			// The arranger's delete of a clip instance (ArrangerView::deleteClipInstance).
-			action->recordClipInstanceExistenceChange(output, inst, ExistenceChangeType::DELETE);
-			output->clipInstances.erase(output->clipInstances.begin() + i);
-			song->deletingClipInstanceForClip(output, clip, action, true);
+			// The arranger's delete of a clip instance (ArrangerView::deleteClipInstance): the instance, then its clip
+			(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *inst, action);
 			action->openForAdditions = false;
 			check(song->clipForId(clipId) == nullptr, "undo-across-delete: the clip is gone");
 			revert_checked(BEFORE, false, false);
@@ -3020,6 +3053,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	fast_tempo_target(song);
 	instance_edits_target(song);
 	instance_with_clip_target(song);
+	clear_beyond_target(song);
 	budget_target(song);
 	whole_steps_target(song);
 	tempo_join_target(song);

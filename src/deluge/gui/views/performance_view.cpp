@@ -758,9 +758,6 @@ ActionResult PerformanceView::buttonAction(deluge::hid::Button b, bool on) {
 
 					arrangerView.xScrollWhenPlaybackStarted =
 					    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-					if (action) {
-						action->posToClearArrangementFrom = arrangerView.xScrollWhenPlaybackStarted;
-					}
 
 					currentSong->clearArrangementBeyondPos(
 					    arrangerView.xScrollWhenPlaybackStarted,

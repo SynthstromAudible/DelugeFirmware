@@ -16,8 +16,10 @@
  */
 
 #include "modulation/automation/record_events.h"
+
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
+#include "model/channel/instance_copy.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
@@ -151,6 +153,8 @@ void applyRecordQueue() {
 }
 
 void commitRecording(::Song& song) {
+	// A take's arrangement instances: what the render made since the last commit, into the store
+	channel::commit_instance_copies(song);
 	// An arrangement take's repeats first: each of its lanes, or its working copy, holds every repeat counted
 	catchUpArrangementTakes(song);
 	if (g_recordEvents.empty() && workingCopiesHeld() == 0) {
@@ -170,6 +174,8 @@ void commitRecording(::Song& song) {
 }
 
 void commitBeforeJob(::Song& song) {
+	// A take's instances: copies armed while recording, ended once it stops (the commit below releases them)
+	channel::arm_or_end_instance_copies(song);
 	const bool recording = playbackHandler.recording != RecordingMode::OFF;
 	static bool takeOpen = false;
 	// The latch may drift back on a lane a knob was turning when recording began, or when its take ended. Only here:

@@ -54,7 +54,6 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence_arranger_params_time_inserted.h"
 #include "model/consequence/consequence_clip_existence.h"
-#include "model/consequence/consequence_clip_instance_change.h"
 #include "model/drum/drum.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/edit.h"
