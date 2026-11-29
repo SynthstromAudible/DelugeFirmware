@@ -135,8 +135,8 @@ all through `model::for_each_output` (`src/deluge/model/topology/render_walk.h`)
 `model::render_topology` returns it: it is that song's, it reflects every noted change, and it holds every output and
 drum on the lists (an object with no id has no record). Otherwise it walks the lists, so an object the render itself
 creates, or a song swap the render makes, is walked from the lists until the next publish. The launch and tick walks
-over clips and instances stay on the lists, since their loops change those lists as they go; they move with the
-clips. The kit render stays on its own lists too: it looks rows up in each clip's note-row order, which the snapshot
+over clips stay on the lists, since their loops change those lists as they go; they move with the clips. The kit
+render stays on its own lists too: it looks rows up in each clip's note-row order, which the snapshot
 does not hold.
 
 In host builds, a shadow check holds it to the render's own lists at every block start
@@ -144,6 +144,21 @@ In host builds, a shadow check holds it to the render's own lists at every block
 difference as a mismatch only when the latest generation has been published. A block with no snapshot, or with one
 behind a noted change, is stale. `render_song` and `render_preset` report the counts, and fail on a mismatch, when no
 block was compared, or on a long run of stale blocks. The golden harness fails any scenario on a mismatch.
+
+Arrangement playback reads each output's instances from the snapshot too: the tick walks tracks with their instances
+(`model::for_each_track`, `src/deluge/model/topology/render_instances.h`), and the position queries (the instance
+playing at a position, where a clip will cut, whether it will loop, the moves of the play position, an arrangement
+clip picked or ended at a position) read `model::instances_of`. Both give a `model::InstanceList`: the snapshot
+track's instances when one is current, else the output's list, chosen once per walk or query. The render changes no
+instance list (a take's instances reach the store through its working copy), so a snapshot walk sees what the lists
+hold. The script gate `render-instance-reads` keeps arrangement playback off `Output::clipInstances`; in host builds
+every snapshot read is compared with the output's list (`RS-TOPOLOGY-INSTANCES snapshot= lists= mismatches=`), and a
+mismatch fails the run. The render songs that play an arrangement also fail if no read took the snapshot
+(`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
+
+The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the
+output's instances when it is needed. An insert, removal or move of another instance leaves the handle naming its
+instance, so nothing moves an index along after a take inserts one.
 
 `edit_undo_redo` checks, after every apply, undo and redo, that the published snapshot equals one rebuilt from the
 runtime.
