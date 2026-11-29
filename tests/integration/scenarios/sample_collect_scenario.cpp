@@ -35,6 +35,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
@@ -253,7 +254,7 @@ void runTick() {
 			}
 		}
 		// Both machines: the collection parks between ticks, and the save around it does too.
-		switch (g_wait.poll(!songSaver.collectInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:

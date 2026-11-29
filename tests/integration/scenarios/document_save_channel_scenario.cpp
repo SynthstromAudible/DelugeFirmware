@@ -43,6 +43,7 @@
 
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/ui/browser/browser.h"
+#include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_instrument_preset_ui.h"
 #include "gui/ui/save/save_kit_row_ui.h"
 #include "gui/ui/save/save_ui.h"
@@ -384,7 +385,7 @@ void runTick() {
 	case Stage::SaveBack: {
 		// DS-BACKMIDSAVE / DS-EXITMIDSAVE. The staged preset save spans ticks too, and ends in close() just
 		// as the song save does, so leaving its screen mid-save carries the same hazard.
-		const bool inFlight = SaveUI::saveInFlight();
+		const bool inFlight = documentSaver.inFlight();
 		DocumentSaveChannelProbe::pressBack();
 		const bool backBlocked = getCurrentUI() == &saveInstrumentPresetUI;
 		printf("DS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);
@@ -414,7 +415,7 @@ void runTick() {
 	case Stage::SaveWait: {
 		// saveInFlight(), NOT the UI being open: a staged save parks between ticks, and the save
 		// screen stays up either way.
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -444,10 +445,10 @@ void runTick() {
 		// The file being here says nothing about whether the save SUCCEEDED: a save rejected by its
 		// read-back has already written it. Only the counters taken where a save genuinely completes
 		// can say that.
-		if (SaveUI::stagedSavesCompleted() != 1 || SaveUI::stagedSavesVerified() != 1) {
+		if (documentSaver.savesCompleted() != 1 || documentSaver.savesVerified() != 1) {
 			g_report.fail("VERIFIED the preset save left a file but did not complete a verified save "
 			              "(completed=%d verified=%d)",
-			              (int)SaveUI::stagedSavesCompleted(), (int)SaveUI::stagedSavesVerified());
+			              (int)documentSaver.savesCompleted(), (int)documentSaver.savesVerified());
 		}
 		printf("DS-SAVED path=%s bytes=%zu crc=%08X\n", g_path.c_str(), g_bytes, g_crc);
 		{
@@ -498,7 +499,7 @@ void runTick() {
 		break;
 	}
 	case Stage::OccupiedWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -558,7 +559,7 @@ void runTick() {
 		break;
 	}
 	case Stage::KitGuardWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -573,7 +574,7 @@ void runTick() {
 	case Stage::KitGuardCheck: {
 		// Refused means: still on the kit-row screen (not closed by a finished save, not replaced by the
 		// overwrite prompt a write attempt would raise), and no save counted.
-		const bool refused = getCurrentUI() == &saveKitRowUI && SaveUI::stagedSavesCompleted() == 1;
+		const bool refused = getCurrentUI() == &saveKitRowUI && documentSaver.savesCompleted() == 1;
 		std::vector<uint8_t> bytes;
 		const bool stillThere = readWholeFile(g_path.c_str(), bytes);
 		const bool unchanged = stillThere && crc32(bytes.data(), bytes.size()) == g_crc;
@@ -613,7 +614,7 @@ void runTick() {
 		break;
 	}
 	case Stage::KitSaveWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -636,9 +637,9 @@ void runTick() {
 		       crc32(bytes.data(), bytes.size()));
 		// Two completed, two verified: the preset and this. The occupied save between them opened a
 		// prompt and wrote nothing, so a third would itself be the counting defect.
-		if (SaveUI::stagedSavesCompleted() != 2 || SaveUI::stagedSavesVerified() != 2) {
+		if (documentSaver.savesCompleted() != 2 || documentSaver.savesVerified() != 2) {
 			g_report.fail("KITROW the kit-row save did not complete a verified save (completed=%d verified=%d)",
-			              (int)SaveUI::stagedSavesCompleted(), (int)SaveUI::stagedSavesVerified());
+			              (int)documentSaver.savesCompleted(), (int)documentSaver.savesVerified());
 		}
 		{
 			const bool closed = getCurrentUI() != &saveKitRowUI;
@@ -663,7 +664,7 @@ void runTick() {
 		break;
 	}
 	case Stage::SongGuardSave: {
-		g_completedBeforeSongGuard = SaveUI::stagedSavesCompleted();
+		g_completedBeforeSongGuard = documentSaver.savesCompleted();
 		g_songGuardTried = false;
 		g_songGuardRefused = false;
 		deluge_file_bytes_set_latency_ms(kSongGuardLatencyMs);
@@ -674,7 +675,7 @@ void runTick() {
 	}
 	case Stage::SongGuardDispatch: {
 		const bool songRunning = songSaver.collectInFlight() || songSaver.docInFlight();
-		const WaitState reached = g_wait.poll(!SaveUI::saveInFlight());
+		const WaitState reached = g_wait.poll(!documentSaver.inFlight());
 		if (reached == WaitState::Pending) {
 			break;
 		}
@@ -691,7 +692,7 @@ void runTick() {
 		break;
 	}
 	case Stage::SongGuardWait: {
-		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!songSaver.collectInFlight() && !songSaver.docInFlight() && !documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -710,7 +711,7 @@ void runTick() {
 		                       && std::memcmp(song.data(), kSongHead.data(), kSongHead.size()) == 0;
 		std::vector<uint8_t> preset;
 		const bool presetWritten =
-		    readWholeFile(kSongGuardPresetPath, preset) || SaveUI::stagedSavesCompleted() != g_completedBeforeSongGuard;
+		    readWholeFile(kSongGuardPresetPath, preset) || documentSaver.savesCompleted() != g_completedBeforeSongGuard;
 		printf("DS-GUARD-SONG tried=%d refused=%d songSaved=%d presetWritten=%d\n", (int)g_songGuardTried,
 		       (int)g_songGuardRefused, (int)songSaved, (int)presetWritten);
 		if (!g_songGuardTried) {
@@ -748,9 +749,9 @@ void runTick() {
 		DocumentSaveChannelProbe::typeName(kAccountName);
 		g_accountPath = DocumentSaveChannelProbe::targetPath();
 		(void)deluge::io::unlink(g_accountPath.c_str());
-		g_writeServedBefore = SaveUI::writeChannelServedOps();
-		g_verifyServedBefore = SaveUI::verifyChannelServedOps();
-		g_verifiedBefore = SaveUI::stagedSavesVerified();
+		g_writeServedBefore = documentSaver.writeChannelServedOps();
+		g_verifyServedBefore = documentSaver.verifyChannelServedOps();
+		g_verifiedBefore = documentSaver.savesVerified();
 		g_tampered = false;
 		deluge_file_bytes_set_latency_ms(kAccountLatencyMs);
 		DocumentSaveChannelProbe::pressEnter();
@@ -759,8 +760,8 @@ void runTick() {
 		break;
 	}
 	case Stage::AccountTamper: {
-		const bool landed = SaveUI::writeChannelServedOps() > g_writeServedBefore;
-		const WaitState written = g_wait.poll(landed || !SaveUI::saveInFlight());
+		const bool landed = documentSaver.writeChannelServedOps() > g_writeServedBefore;
+		const WaitState written = g_wait.poll(landed || !documentSaver.inFlight());
 		if (written == WaitState::Pending) {
 			break;
 		}
@@ -776,7 +777,7 @@ void runTick() {
 		break;
 	}
 	case Stage::AccountWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -790,8 +791,8 @@ void runTick() {
 		break;
 	}
 	case Stage::AccountCheck: {
-		const bool failed = SaveUI::stagedSavesVerified() == g_verifiedBefore;
-		const int32_t verifyServed = SaveUI::verifyChannelServedOps() - g_verifyServedBefore;
+		const bool failed = documentSaver.savesVerified() == g_verifiedBefore;
+		const int32_t verifyServed = documentSaver.verifyChannelServedOps() - g_verifyServedBefore;
 		printf("DS-ACCOUNTED tampered=%d failed=%d verifyServed=%d\n", (int)g_tampered, (int)failed, (int)verifyServed);
 		if (!g_tampered || !failed) {
 			g_report.fail("ACCOUNTED the read-back was not made to fail, so the count proves nothing");
@@ -828,7 +829,7 @@ void runTick() {
 		break;
 	}
 	case Stage::OverwritePrompt: {
-		const WaitState prompt = g_wait.poll(!SaveUI::saveInFlight());
+		const WaitState prompt = g_wait.poll(!documentSaver.inFlight());
 		if (prompt == WaitState::Pending) {
 			break;
 		}
@@ -841,16 +842,16 @@ void runTick() {
 			g_stage = Stage::OverwriteFailOpen;
 			break;
 		}
-		g_overwriteCompletedBefore = SaveUI::stagedSavesCompleted();
-		g_overwriteVerifiedBefore = SaveUI::stagedSavesVerified();
-		g_swapServedBefore = SaveUI::swapChannelServedOps();
+		g_overwriteCompletedBefore = documentSaver.savesCompleted();
+		g_overwriteVerifiedBefore = documentSaver.savesVerified();
+		g_swapServedBefore = documentSaver.swapChannelServedOps();
 		DocumentSaveChannelProbe::confirmOverwrite();
 		g_wait = Wait{g_report, "the confirmed overwrite finishing", kMaxWaitTicks};
 		g_stage = Stage::OverwriteWait;
 		break;
 	}
 	case Stage::OverwriteWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -867,10 +868,10 @@ void runTick() {
 		const bool present = readWholeFile(g_path.c_str(), bytes);
 		const bool whole = present && bytes.size() >= 100 && memcmp(bytes.data(), "<?xml", 5) == 0;
 		const bool tmpLeft = fileOnCard((g_path + ".tmp").c_str());
-		const bool usedTemp = endsWith(SaveUI::stagedWritePath(), ".tmp");
-		const int32_t completed = SaveUI::stagedSavesCompleted() - g_overwriteCompletedBefore;
-		const int32_t verified = SaveUI::stagedSavesVerified() - g_overwriteVerifiedBefore;
-		const int32_t swapServed = SaveUI::swapChannelServedOps() - g_swapServedBefore;
+		const bool usedTemp = endsWith(documentSaver.writePath(), ".tmp");
+		const int32_t completed = documentSaver.savesCompleted() - g_overwriteCompletedBefore;
+		const int32_t verified = documentSaver.savesVerified() - g_overwriteVerifiedBefore;
+		const int32_t swapServed = documentSaver.swapChannelServedOps() - g_swapServedBefore;
 		const bool promptClosed = !isUIOpen(&deluge::gui::context_menu::overwriteFile);
 		printf("DS-OVERWRITE completed=%d verified=%d usedTemp=%d swapServed=%d whole=%d tmpLeft=%d promptClosed=%d\n",
 		       (int)completed, (int)verified, (int)usedTemp, (int)swapServed, (int)whole, (int)tmpLeft,
@@ -919,7 +920,7 @@ void runTick() {
 		break;
 	}
 	case Stage::OverwriteFailPrompt: {
-		const WaitState prompt = g_wait.poll(!SaveUI::saveInFlight());
+		const WaitState prompt = g_wait.poll(!documentSaver.inFlight());
 		if (prompt == WaitState::Pending) {
 			break;
 		}
@@ -935,8 +936,8 @@ void runTick() {
 		std::vector<uint8_t> bytes;
 		g_overwriteTargetBefore = readWholeFile(g_path.c_str(), bytes);
 		g_overwriteCrcBefore = g_overwriteTargetBefore ? crc32(bytes.data(), bytes.size()) : 0;
-		g_overwriteVerifiedBefore = SaveUI::stagedSavesVerified();
-		g_overwriteWriteServedBefore = SaveUI::writeChannelServedOps();
+		g_overwriteVerifiedBefore = documentSaver.savesVerified();
+		g_overwriteWriteServedBefore = documentSaver.writeChannelServedOps();
 		g_overwriteTampered = false;
 		// Hold the read-back's first answer, so the temp file can be truncated after its write lands and before it
 		// is checked.
@@ -947,8 +948,8 @@ void runTick() {
 		break;
 	}
 	case Stage::OverwriteFailTamper: {
-		const bool landed = SaveUI::writeChannelServedOps() > g_overwriteWriteServedBefore;
-		const WaitState written = g_wait.poll(landed || !SaveUI::saveInFlight());
+		const bool landed = documentSaver.writeChannelServedOps() > g_overwriteWriteServedBefore;
+		const WaitState written = g_wait.poll(landed || !documentSaver.inFlight());
 		if (written == WaitState::Pending) {
 			break;
 		}
@@ -970,7 +971,7 @@ void runTick() {
 		break;
 	}
 	case Stage::OverwriteFailWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -1003,7 +1004,7 @@ void runTick() {
 		const bool present = readWholeFile(g_path.c_str(), bytes);
 		const bool unchanged =
 		    g_overwriteTargetBefore && present && crc32(bytes.data(), bytes.size()) == g_overwriteCrcBefore;
-		const bool failed = SaveUI::stagedSavesVerified() == g_overwriteVerifiedBefore;
+		const bool failed = documentSaver.savesVerified() == g_overwriteVerifiedBefore;
 		const bool tmpLeft = fileOnCard((g_path + ".tmp").c_str());
 		printf("DS-OVERWRITE-FAIL tampered=%d failed=%d targetUnchanged=%d tmpLeft=%d\n", (int)g_overwriteTampered,
 		       (int)failed, (int)unchanged, (int)tmpLeft);
@@ -1043,9 +1044,9 @@ void runTick() {
 		DocumentSaveChannelProbe::typeName(kHeldName);
 		g_heldPath = DocumentSaveChannelProbe::targetPath();
 		(void)deluge::io::unlink(g_heldPath.c_str());
-		g_heldCompletedBefore = SaveUI::stagedSavesCompleted();
-		g_heldVerifiedBefore = SaveUI::stagedSavesVerified();
-		g_heldWriteServedBefore = SaveUI::writeChannelServedOps();
+		g_heldCompletedBefore = documentSaver.savesCompleted();
+		g_heldVerifiedBefore = documentSaver.savesVerified();
+		g_heldWriteServedBefore = documentSaver.writeChannelServedOps();
 		deluge_file_bytes_set_write_from_latency_ms(kHeldLatencyMs);
 		DocumentSaveChannelProbe::pressEnter();
 		g_wait = Wait{g_report, "the held save finishing", kMaxWaitTicks};
@@ -1053,7 +1054,7 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldWait: {
-		switch (g_wait.poll(!SaveUI::saveInFlight())) {
+		switch (g_wait.poll(!documentSaver.inFlight())) {
 		case WaitState::Pending:
 			break;
 		case WaitState::Met:
@@ -1069,8 +1070,8 @@ void runTick() {
 		break;
 	}
 	case Stage::HeldCheck: {
-		const int32_t completed = SaveUI::stagedSavesCompleted() - g_heldCompletedBefore;
-		const int32_t verified = SaveUI::stagedSavesVerified() - g_heldVerifiedBefore;
+		const int32_t completed = documentSaver.savesCompleted() - g_heldCompletedBefore;
+		const int32_t verified = documentSaver.savesVerified() - g_heldVerifiedBefore;
 		printf("DS-HELD completed=%d verified=%d ticks=%d\n", (int)completed, (int)verified, g_wait.ticks());
 		if (completed != 1 || verified != 1) {
 			g_report.fail("HELD a preset save whose write the channel held past the stall bound did not complete "
@@ -1081,11 +1082,11 @@ void runTick() {
 		break;
 	}
 	case Stage::Report: {
-		printf("DS-VERIFIED completedSaves=%d verified=%d\n", (int)SaveUI::stagedSavesCompleted(),
-		       (int)SaveUI::stagedSavesVerified());
+		printf("DS-VERIFIED completedSaves=%d verified=%d\n", (int)documentSaver.savesCompleted(),
+		       (int)documentSaver.savesVerified());
 		printf("DS-SUMMARY served=%d channelTicks=%d verifyServed=%d verifyInline=%d\n",
-		       (int)SaveUI::writeChannelServedOps(), (int)SaveUI::channelSaveTicks(),
-		       (int)SaveUI::verifyChannelServedOps(), (int)SaveUI::verifyInlineServedOps());
+		       (int)documentSaver.writeChannelServedOps(), (int)documentSaver.channelSaveTicks(),
+		       (int)documentSaver.verifyChannelServedOps(), (int)documentSaver.verifyInlineServedOps());
 		g_report.printResult();
 		// Leave the card as we found it: these images are fingerprint-keyed and SHARED between gates,
 		// and a file left behind here changes what another gate's browser listing sees.

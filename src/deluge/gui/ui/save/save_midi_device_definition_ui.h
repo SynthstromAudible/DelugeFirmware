@@ -29,7 +29,6 @@ public:
 	ActionResult saveScreenButtonAction(deluge::hid::Button b, bool on) override;
 	void endSession() {};
 	bool serializeForSave(XMLSerializer& into) override;
-	[[nodiscard]] bool savesStagedDocument() const override { return true; }
 	void afterStagedSave(const deluge::storage::SaveRequest& request) override;
 
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,

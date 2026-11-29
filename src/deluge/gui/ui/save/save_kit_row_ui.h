@@ -33,7 +33,6 @@ public:
 	// void selectEncoderAction(int8_t offset);
 	void endSession() {};
 	bool serializeForSave(XMLSerializer& into) override;
-	[[nodiscard]] bool savesStagedDocument() const override { return true; }
 	[[nodiscard]] bool beforeStagedWrite(const deluge::storage::SaveRequest& request) override;
 	void afterStagedSave(const deluge::storage::SaveRequest& request) override;
 	/// @brief A kit row saves a sound, and the streaming writer verified it ends like one.

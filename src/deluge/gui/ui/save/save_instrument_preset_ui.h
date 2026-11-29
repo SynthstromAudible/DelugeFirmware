@@ -29,7 +29,6 @@ public:
 	// void selectEncoderAction(int8_t offset);
 	void endSession() {};
 	bool serializeForSave(XMLSerializer& into) override;
-	[[nodiscard]] bool savesStagedDocument() const override { return true; }
 	[[nodiscard]] bool beforeStagedWrite(const deluge::storage::SaveRequest& request) override;
 	void afterStagedSave(const deluge::storage::SaveRequest& request) override;
 	/// @brief The tail the streaming writer verified this preset against, chosen by output type.
