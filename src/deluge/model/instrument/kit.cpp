@@ -30,6 +30,7 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -279,6 +280,13 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 				// ... but, if no NoteRow has this Drum, we actually want to delete it now, so that its existence
 				// doesn't affect drumIndexes!
 				if (!song->findNoteRowForDrum(this, thisDrum)) {
+					// findNoteRowForDrum() does not see the deleted clips the undo log keeps, and their rows still
+					// name their drums so the deletion can be undone: undoing after this prune would restore a row
+					// naming a freed drum. Discard the log first. It holds only detached clips, which the save walks
+					// none of, and discarding it hands them to the render rather than freeing them here.
+					if (song == currentSong) {
+						actionLogger.deleteAllLogs();
+					}
 
 					{
 						AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()

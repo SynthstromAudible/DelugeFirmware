@@ -490,6 +490,25 @@ Clip* cloneIntoSession(Clip* source) {
 	return clone;
 }
 
+/// Make session clip @p clip arrangement-only, the way the firmware makes one from a session clip: give it an instance
+/// in the arranger, then remove it from the session -- removeSessionClip() then moves it to arrangementOnlyClips
+/// (section 255) rather than deleting it.
+bool makeArrangementOnly(Clip* clip) {
+	Output* output = clip->output;
+	const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
+	if (i < 0) {
+		return setupFailed("no room for a clip instance");
+	}
+	ClipInstance& instance = output->clipInstances[i];
+	instance.length = clip->loopLength();
+	instance.clip = clip;
+	currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
+	if (!clip->isArrangementOnlyClip() || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
+		return setupFailed("the clip did not become arrangement-only");
+	}
+	return true;
+}
+
 /// BURSTSONG's song: @p first and kBurstOutputs - 1 more synth clips, each on a synth of its own, then a second clip
 /// on each of those synths.
 bool buildBurstSong(InstrumentClip* first) {
@@ -635,21 +654,8 @@ bool setupLeg() {
 	case Leg::ArrangerDelete:
 	case Leg::UndoDelete:
 	case Leg::ArrangerNoUndo: {
-		// An arrangement-only clip, made the way the firmware makes one from a session clip: give it an instance in
-		// the arranger, then remove it from the session -- removeSessionClip() then moves it to arrangementOnlyClips
-		// (section 255) rather than deleting it.
-		Output* output = clip->output;
-		const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
-		if (i < 0) {
-			return setupFailed("no room for a clip instance");
-		}
-		ClipInstance& instance = output->clipInstances[i];
-		instance.length = clip->loopLength();
-		instance.clip = clip;
-		currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
-		if (!clip->isArrangementOnlyClip()
-		    || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
-			return setupFailed("the clip did not become arrangement-only");
+		if (!makeArrangementOnly(clip)) {
+			return false;
 		}
 		// The user entered the clip from the arranger and came back out: it is still the current clip and the view's.
 		// The arranger's own gesture is made from the arranger.
@@ -856,11 +862,21 @@ void deleteLeg() {
 		// The kit's render kills the voices of a drum its clip has no row for, so the note held since the setup is
 		// gone by now -- but the drum stays in the set the render walks. Said before the save, which may end the
 		// process.
-		printf("CL-SAVE leg=SAVEKIT voicesAtSave=%d renderingActive=%d\n",
-		       static_cast<int32_t>(g_drum->numActiveVoices()), g_kit->renderingDrums.contains(g_drum) ? 1 : 0);
+		// A deleted clip of the same kit, kept by the undo log. The save prunes the orphan drum, and a logged clip
+		// may have a row naming a pruned drum, so the save discards the log first -- retiring this clip in the middle
+		// of the kit's own write.
+		g_step = "undoHeldKitClip";
+		Clip* held = cloneIntoSession(g_victim);
+		if (held != nullptr && makeArrangementOnly(held)) {
+			arrangerDeleteGesture(held, true);
+		}
+		printf("CL-SAVE leg=SAVEKIT voicesAtSave=%d renderingActive=%d undoHeld=%d\n",
+		       static_cast<int32_t>(g_drum->numActiveVoices()), g_kit->renderingDrums.contains(g_drum) ? 1 : 0,
+		       actionLogger.firstAction[BEFORE] != nullptr ? 1 : 0);
 		fflush(stdout);
 		const int32_t bytes = serializeSong();
-		printf("CL-SAVE leg=SAVEKIT bytes=%d\n", bytes);
+		printf("CL-SAVE leg=SAVEKIT bytes=%d undoHeld=%d\n", bytes,
+		       actionLogger.firstAction[BEFORE] != nullptr ? 1 : 0);
 		fflush(stdout);
 		break;
 	}

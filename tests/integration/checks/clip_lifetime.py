@@ -48,6 +48,9 @@ after it:
     CL-SAVEKIT      a playing kit clip's kit holds a second drum no note row has, triggered just before the song is
                     saved (Song::writeToFile() into memory, as the song save serialises): Kit::writeDataToFile() hands
                     that drum to the render (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot.
+                    Before the save, another clip of the kit is deleted from the arranger with undo, so the undo log
+                    holds it (undoHeld=1 on the first CL-SAVE line); a logged clip's rows may name the drum the save
+                    prunes, so the save must discard the log (undoHeld=0 on the second, required).
                     CL-SAVE says what the drum was doing at the save and how many bytes it wrote; CL-DANGLING (inKit=,
                     renderingActive=) whether the kit still holds it afterwards.
     CL-EPOCH0       first, at boot: Create New Song right after deluge_app_init() returns, before the audio tier has
@@ -322,6 +325,17 @@ def _required_failures(lines: list[str]) -> str:
         line = _last_leg(lines, leg)
         if not line or "aborted=1" in line or not has_fields(line, soundsLive=0):
             failed += f"{leg} "
+    # The undo log held a deleted clip of the kit before the save, and the save, pruning a drum, discarded it.
+    saves = starting(lines, "CL-SAVE leg=SAVEKIT ")
+    before = [line for line in saves if "bytes" not in fields(line)]
+    after = [line for line in saves if "bytes" in fields(line)]
+    if (
+        not before
+        or not has_fields(before[-1], undoHeld=1)
+        or not after
+        or not has_fields(after[-1], undoHeld=0)
+    ):
+        failed += "SAVEKIT(undo) "
     # The old song must be unreachable when ~Song runs.
     for leg in REQUIRED_SONG_LEGS:
         line = _last_leg(lines, leg)
