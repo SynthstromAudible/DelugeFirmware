@@ -31,7 +31,7 @@ MULTI_SELECT = {FIRMWARE}
 def form_body(
     area="Sound / synth engine",
     impact="Crash or freeze",
-    firmware="Nightly",
+    firmware="Nightly (1.4)",
     crlf=False,
 ):
     body = (
@@ -86,7 +86,7 @@ class LabelsForTests(unittest.TestCase):
         )
 
     def test_multi_select_answers_are_split(self):
-        firmware = "Release 1.3/Derbyshire, Release 1.2/Chopin, Nightly"
+        firmware = "Release 1.3/Derbyshire, Release 1.2/Chopin, Nightly (1.4)"
         answers = li.parse_form_answers(form_body(firmware=firmware))
         self.assertIn("affects: release/1.3", li.labels_for(answers, MAPPING))
 
@@ -133,7 +133,7 @@ class LabelsForTests(unittest.TestCase):
         body = (
             f"### Please describe the problem:\n\n{spoof}\n\n"
             f"### {AREA}\n\nMenus\n\n### {IMPACT}\n\n_No response_\n\n"
-            f"### {FIRMWARE}\n\nNightly"
+            f"### {FIRMWARE}\n\nNightly (1.4)"
         )
         self.assertEqual(
             li.labels_for(li.parse_form_answers(body), MAPPING), ["area: menus"]
