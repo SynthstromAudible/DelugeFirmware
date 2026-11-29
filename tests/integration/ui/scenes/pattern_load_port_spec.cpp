@@ -1,8 +1,9 @@
 /// @file
 /// @brief The host's pattern loader through its port: a visit's undo action, a preview and a paste into the clip, a
-///        paste replacing the one before it, a scroll over the clip and without overwriting, undoing the visit, and a
-///        file that is not a pattern. On `tests/fixtures/card-pattern.card`, with real reads, which land inline: a
-///        spec never finishes booting, so a read still out is the scene spec's, over the fake loader.
+///        paste replacing the one before it, a scroll over the clip, without overwriting and without scaling (a drum's
+///        row alone on a drum's visit), undoing the visit, and a file that is not a pattern. On
+///        `tests/fixtures/card-pattern.card`, with real reads, which land inline: a spec never finishes booting, so a
+///        read still out is the scene spec's, over the fake loader.
 
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
@@ -156,6 +157,46 @@ describe pattern_load_port("the host's pattern loader", $ {
 		scope.port.scrolled();
 		expect(scope.notes()).to_equal(own);
 		expect(undo_top()).to_equal(static_cast<int>(ActionType::PATTERN_PASTE));
+	});
+
+	it("clears the clip as a visit without scaling begins and on each scroll; undoing the visit puts it back (D232)", _ {
+		std::string own;
+		{
+			Scope probe;
+			own = probe.notes();
+		}
+		Scope scope{bind::PasteMode::NoScaling};
+		expect(scope.notes()).to_equal(std::string{"-"});
+		scope.port.preview(kPat000);
+		run_out();
+		expect(scope.notes()).not_().to_equal(std::string{"-"});
+		scope.port.scrolled();
+		expect(scope.notes()).to_equal(std::string{"-"});
+		scope.port.undo_all();
+		expect(scope.notes()).to_equal(own);
+	});
+
+	it("clears only the selected drum's row on a drum's visit without scaling (D232)", _ {
+		fx::SongFixture kit = fx::make_kit_song();
+		Song* const saved = currentSong;
+		fx::write_card();
+		fx::make_current(kit.song);
+		setRootUILowLevel(&instrumentClipView);
+		(void)fx::add_drum<GateDrum>(kit);
+		(void)fx::add_drum<GateDrum>(kit); // selected
+		for (NoteRow& row : kit.clip->noteRows) {
+			const auto i = row.notes.insertSorted(0);
+			row.notes[*i].setLength(12);
+			row.notes[*i].setVelocity(64);
+		}
+		actionLogger.deleteAllLogs();
+		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
+		deluge::gui::shell_host::pattern_load().begin();
+		expect(static_cast<int>(kit.clip->noteRows[0].notes.size())).to_equal(1);
+		expect(static_cast<int>(kit.clip->noteRows[1].notes.size())).to_equal(0);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+		fx::make_current(saved);
 	});
 
 	it("answers the paste mode and row it was bound to", _ {

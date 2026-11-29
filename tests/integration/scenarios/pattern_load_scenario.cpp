@@ -184,8 +184,7 @@ bool writePatternFile() {
 	return true;
 }
 
-/// Remove every note from the clip, as the clip's CLEAR gesture does. `patternClear()` is not used: it clears the
-/// clip with `clearSequenceAndMPE` false, which leaves the notes where they are.
+/// Remove every note from the clip, as the clip's CLEAR gesture does.
 void clearNotes() {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = currentSong->setupModelStackWithCurrentClip(memory);

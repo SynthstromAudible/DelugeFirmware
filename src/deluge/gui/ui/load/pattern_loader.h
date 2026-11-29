@@ -5,8 +5,9 @@
 ///        the browser is up, or a paste that lands after it closes, and the undo actions around them.
 ///
 /// A visit opens one `PATTERN_PASTE` action. A paste (not a preview) first reverts the paste before it, so the newest
-/// is the one kept, except without scaling, where pastes pile up. A scroll without overwriting reverts the last paste;
-/// without scaling it clears the clip view's pattern. Undoing the visit reverts everything since it opened.
+/// is the one kept. Without scaling a paste reverts nothing: the clip is cleared instead as the visit opens and on each
+/// scroll (a drum's visit clears that drum's row). A scroll without overwriting reverts the last paste. Undoing the
+/// visit reverts everything since it opened.
 ///
 /// The read runs on the instrument-load job, staged through the card's byte channel. The newest request replaces one
 /// still out. A preview is dropped when the browser closes; a paste is not.
@@ -36,8 +37,8 @@ struct PatternRead {
 
 class PatternLoader {
 public:
-	/// @brief Open a visit: a preview still out from the last one dropped, a `PATTERN_PASTE` action, and the mode's
-	///        clear of the clip view's pattern.
+	/// @brief Open a visit: a preview still out from the last one dropped, a `PATTERN_PASTE` action, and without
+	///        scaling the clip's notes cleared.
 	/// @param mode How the visit pastes. @param selectedDrumOnly A kit clip's selected drum alone, not the whole kit.
 	void begin(PatternPasteMode mode, bool selectedDrumOnly);
 
@@ -45,7 +46,7 @@ public:
 	///        newest request replaces one still out.
 	void request(PatternRead read);
 
-	/// @brief The selection moved: NoScaling clears the clip view's pattern; NoOverwrite reverts the last paste and
+	/// @brief The selection moved: NoScaling clears the clip's notes; NoOverwrite reverts the last paste and
 	///        opens a fresh action.
 	void scrolled();
 
@@ -79,6 +80,9 @@ public:
 private:
 	/// @brief Stop the active read and free its staging.
 	void dropRead();
+	/// @brief Without scaling, the clip starts empty for each pattern: its notes cleared, or on a drum's visit that
+	///        drum's row, into the visit's undo action.
+	void clearForNoScaling();
 
 	PatternPasteMode mode_ = PatternPasteMode::Plain;
 	bool selectedDrumOnly_ = false;

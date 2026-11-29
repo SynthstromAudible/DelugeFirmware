@@ -386,7 +386,6 @@ public:
 	Error pasteNotesFromFile(Deserializer& reader, bool overwriteExisting, bool noScaling, bool previewOnly,
 	                         bool selectedDrumOnly);
 	void patternPreview();
-	void patternClear();
 	ActionResult handleNoteRowEditorVerticalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorButtonAction(deluge::hid::Button b, bool on);

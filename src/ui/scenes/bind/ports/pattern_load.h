@@ -35,14 +35,14 @@ public:
 	/// @return The visit's paste mode.
 	[[nodiscard]] virtual PasteMode mode() const = 0;
 	/// @brief The visit begins: the pattern folders made if missing, an undo action opened, and without scaling the
-	///        clip view's pattern cleared.
+	///        clip's notes cleared (a drum's visit, that drum's row).
 	virtual void begin() = 0;
 	/// @brief Preview the pattern at @p path in the clip.
 	virtual void preview(std::string_view path) = 0;
 	/// @brief Paste the pattern at @p path into the clip; it lands after the browser closes.
 	virtual void paste(std::string_view path) = 0;
-	/// @brief The selection moved: without overwriting, the last paste is undone; without scaling, the clip view's
-	///        pattern is cleared.
+	/// @brief The selection moved: without overwriting, the last paste is undone; without scaling, the clip's
+	///        notes are cleared (a drum's visit, that drum's row).
 	virtual void scrolled() = 0;
 	/// @brief Undo everything the visit did.
 	virtual void undo_all() = 0;

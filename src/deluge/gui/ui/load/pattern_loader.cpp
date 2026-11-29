@@ -2,6 +2,10 @@
 #include "gui/views/instrument_clip_view.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
@@ -28,7 +32,7 @@ void PatternLoader::begin(PatternPasteMode mode, bool selectedDrumOnly) {
 	selectedDrumOnly_ = selectedDrumOnly;
 	actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
 	if (mode_ == PatternPasteMode::NoScaling) {
-		instrumentClipView.patternClear();
+		clearForNoScaling();
 	}
 }
 
@@ -62,7 +66,7 @@ void PatternLoader::scrolled() {
 		actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
 	}
 	if (mode_ == PatternPasteMode::NoScaling) {
-		instrumentClipView.patternClear();
+		clearForNoScaling();
 	}
 }
 
@@ -76,6 +80,27 @@ void PatternLoader::undoAll() {
 void PatternLoader::dropPreview() {
 	if (active_.has_value() && active_->read.preview_only) {
 		dropRead();
+	}
+}
+
+void PatternLoader::clearForNoScaling() {
+	InstrumentClip* const clip = getCurrentInstrumentClip();
+	if (clip == nullptr) {
+		return;
+	}
+	// One action with the visit's pastes, so undoing the visit puts the cleared notes back.
+	Action* const action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+	// The notes and their expression go; the automation stays, as an overwriting paste leaves it.
+	if (!selectedDrumOnly_) {
+		clip->clear(action, modelStack, false, true);
+		return;
+	}
+	// A drum's visit is that drum's row alone: the kit's other drums keep their notes.
+	ModelStackWithNoteRow* const row = clip->getNoteRowForSelectedDrum(modelStack);
+	if (row->getNoteRowAllowNull() != nullptr) {
+		row->getNoteRow()->clear(action, row, false, true);
 	}
 }
 

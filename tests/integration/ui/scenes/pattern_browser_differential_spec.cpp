@@ -665,7 +665,12 @@ const std::vector<CaseSpec>& cases() {
 		turn(s, EncoderRole::Select, -1);
 		add("pattern_scroll_plain", s);
 		add("pattern_scroll_nooverwrite", s).mode = Mode::NoOverwrite;
-		add("pattern_scroll_noscaling", s).mode = Mode::NoScaling;
+		// Without scaling the scene clears the clip on the move; legacy's clear leaves the notes (D232).
+		{
+			CaseSpec& noscaling = add("pattern_scroll_noscaling", s);
+			noscaling.mode = Mode::NoScaling;
+			noscaling.c.mask.model_d_row = 232;
+		}
 		s.clear();
 
 		// PLAY on a file, on a folder, and in an empty folder.
@@ -689,7 +694,11 @@ const std::vector<CaseSpec>& cases() {
 		click(s, ButtonId::SelectEnc);
 		add("pattern_paste", s);
 		add("pattern_paste_nooverwrite", s).mode = Mode::NoOverwrite;
-		add("pattern_paste_noscaling", s).mode = Mode::NoScaling;
+		{
+			CaseSpec& noscaling = add("pattern_paste_noscaling", s); // D232, as the scroll above
+			noscaling.mode = Mode::NoScaling;
+			noscaling.c.mask.model_d_row = 232;
+		}
 		s.clear();
 		click(s, ButtonId::Play);
 		turn(s, EncoderRole::Select, 1);
@@ -726,11 +735,11 @@ const std::vector<CaseSpec>& cases() {
 		// sidebar's exit after a preview: legacy leaves the preview pasted, the scene undoes the visit (D228).
 		turn(s, EncoderRole::Select, 2);
 		click(s, ButtonId::Play);
-		add("pattern_broken", s).c.mask.popups_d_row = 226;
+		add("pattern_broken", s).c.mask.popups_d_row = 229;
 		s.clear();
 		click(s, ButtonId::Play);
 		tap(s, kMuteColumn, 0);
-		add("pattern_sidebar_exit", s).c.mask.model_d_row = 225;
+		add("pattern_sidebar_exit", s).c.mask.model_d_row = 228;
 		s.clear();
 
 		// The MIDI device load: linked (D230) and unlinked opens, then BACK; a load; a load that fails; input while a
@@ -740,8 +749,8 @@ const std::vector<CaseSpec>& cases() {
 			// D230: legacy searches for the linked name with `.XML` appended again and lands on the folder's first
 			// file; the scene lands on the linked one.
 			CaseSpec& linked = midi(add("midi_load_linked", s), Opens::LoadMidi, true);
-			linked.c.mask.oled_d_row = 227;
-			linked.c.mask.model_d_row = 227;
+			linked.c.mask.oled_d_row = 230;
+			linked.c.mask.model_d_row = 230;
 		}
 		midi(add("midi_load_unlinked", s), Opens::LoadMidi, false);
 		s.clear();
