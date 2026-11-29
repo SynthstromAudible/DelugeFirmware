@@ -65,6 +65,18 @@ describe synth_voice_spec_body("synth::Voice", ${
 		expect(render_block(*rig, setup, cfg)).to_be_true();
 	});
 
+	// The glide's start splits the interval into an octave and a note within it, which indexes the interval table
+	it("glides from a note more than 120 semitones away", _{
+		for (const int32_t last : {0, 127}) {
+			auto rig = std::make_unique<Rig>();
+			NoteSetup setup = note_setup(OscType::SAW);
+			setup.porta = true;
+			setup.last_note_code = last;
+			expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(127 - last), rig->clock(), 1, rig->noise)).to_be_true();
+			expect(render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SAW))).to_be_true();
+		}
+	});
+
 	it("plays a sample through its port and releases a play-once sample before its end", _{
 		auto rig = std::make_unique<Rig>();
 		rig->samples[0][0] = FakeSamplePort{4000};

@@ -221,8 +221,9 @@ void Voice::setup_porta(int32_t last_note_code) {
 	porta_envelope_pos_ = 0;
 	int32_t semitone_adjustment = last_note_code - note_code_after_arpeggiation_;
 
-	int32_t note_within_octave = (semitone_adjustment + 120) % 12;
-	int32_t octave = (semitone_adjustment + 120) / 12;
+	// Two notes can be more than 120 semitones apart, and a signed % would then give a negative table index
+	int32_t note_within_octave = static_cast<uint16_t>(semitone_adjustment + 240) % 12;
+	int32_t octave = static_cast<uint16_t>(semitone_adjustment + 240) / 12 - 10;
 
 	int32_t phase_increment = noteIntervalTable[note_within_octave];
 
