@@ -8,6 +8,7 @@
 #include "support/printers/note_set_printer.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <random>
 #include <vector>
@@ -61,6 +62,13 @@ std::vector<int> randomWorklist(int start, int end, std::mt19937& engine) {
 	std::shuffle(worklist.begin(), worklist.end(), engine);
 	return worklist;
 }
+
+/// A ScaleMapper with a NoteSet straight after it, to see a write past the mapper's end.
+struct GuardedScaleMapper {
+	ScaleMapper mapper;
+	NoteSet after;
+};
+static_assert(offsetof(GuardedScaleMapper, after) == sizeof(ScaleMapper));
 
 } // namespace
 
@@ -643,6 +651,25 @@ describe scale_mapper_group("scale mapper", ${
 		expect(ok).to_be_true();
 		NoteSet reverseNotes = changes.applyTo(targetNotes);
 		expect(reverseNotes).to_equal(notes);
+	});
+
+	it("chromatic to diatonic major and back stays within the mapper", _ {
+		// A 12-note scale is the largest the transition scale store holds: storing it must not write past the mapper.
+		GuardedScaleMapper guarded{};
+		const NoteSet chromatic =     NoteSet{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+		const NoteSet diatonicMajor = NoteSet{0,    2,    4, 5,    7,    9,     11};
+		const NoteSet notes =         NoteSet{0,    2,    4,       7};
+
+		ScaleChange changes;
+		bool ok = guarded.mapper.computeChangeFrom(notes, chromatic, diatonicMajor, changes);
+		expect(ok).to_be_true();
+		NoteSet targetNotes = changes.applyTo(notes);
+		expect(targetNotes.isSubsetOf(diatonicMajor)).to_be_true();
+
+		ok = guarded.mapper.computeChangeFrom(targetNotes, diatonicMajor, chromatic, changes);
+		expect(ok).to_be_true();
+		expect(changes.applyTo(targetNotes)).to_equal(notes);
+		expect(guarded.after.isEmpty()).to_be_true();
 	});
 
 	it("random scale changes map back to the source notes", _ {
