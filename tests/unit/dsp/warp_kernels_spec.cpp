@@ -182,6 +182,13 @@ describe warp_kernels_spec_body("warp kernels", ${
 			}
 		});
 	});
+	it("measures a phase difference as signed cycles, and moves toward a phase by a share of it", _ {
+		expect(to_signed_unit(uint32_t{0x40000000U})).to_equal(0.25f);
+		expect(to_signed_unit(uint32_t{0xC0000000U})).to_equal(-0.25f);
+		expect(warp::toward(uint32_t{0x10000000U}, uint32_t{0x30000000U}, 0.5f)).to_equal(uint32_t{0x20000000U});
+		expect(warp::toward(uint32_t{0xF0000000U}, uint32_t{0x10000000U}, 0.5f)).to_equal(uint32_t{0x00000000U}); // across the wrap
+		expect(warp::toward(uint32_t{0x12345600U}, uint32_t{0x9abcde00U}, 0.f)).to_equal(uint32_t{0x12345600U});
+	});
 });
 // clang-format on
 DELUGE_SPEC(warp_kernels_spec, warp_kernels_spec_body)

@@ -44,7 +44,8 @@
 /// (FM phase only) needs each sample's output before the next phase, so it fuses the read-domain warps and the read
 /// into one per-sample loop. **Lanes.** One voice per lane: the shape, rate and slot modes are shared, the pitches,
 /// depths and ratios are each lane's. **Rate.** At 2× the caller decimates (fp::HalfbandDecimator) after mixing.
-/// **Wet.** Every slot renders fully wet; blending against the dry signal is the engine's.
+/// **Wet.** Each slot's dry/wet blends in its domain (a read warp's phase displacement, an output warp's samples, the
+/// phasor warps against a dry phasor's read); a slot at wet 1 in every lane takes the fully wet path unchanged.
 namespace deluge::dsp::fp::warp {
 
 /// @brief The wave a slot-free oscillator reads.
@@ -100,6 +101,7 @@ struct OscSettings {
 struct SlotSettings {
 	f32 depth = 0.f; ///< 0 to 1; what it scales is the mode's (slot_values).
 	f32 ratio = 1.f; ///< SYNC_RATIO only: the read phasor's pitch over the note's, clamped to [1, 16].
+	f32 wet = 1.f;   ///< 0 to 1: how much of the warp is heard, as the slot's domain blends it.
 };
 
 inline constexpr f32 kFmLinearRange = 4.f;  ///< FM_LINEAR: depth 1 swings the increment ×(1 ± 4).
@@ -208,9 +210,11 @@ struct SlotBlockT {
 	V c{0.f};                        ///< As SlotValues::c.
 	U32Of<V> k_whole{uint32_t{1}};   ///< As SlotValues::k_whole.
 	U32Of<V> ratio_inc{uint32_t{0}}; ///< As SlotValues::ratio_inc.
+	V wet{1.f};                      ///< The slot's dry/wet.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-	static constexpr auto fields = std::tuple{&SlotBlockT::depth, &SlotBlockT::a,       &SlotBlockT::b,
-	                                          &SlotBlockT::c,     &SlotBlockT::k_whole, &SlotBlockT::ratio_inc};
+	static constexpr auto fields =
+	    std::tuple{&SlotBlockT::depth,   &SlotBlockT::a,         &SlotBlockT::b,  &SlotBlockT::c,
+	               &SlotBlockT::k_whole, &SlotBlockT::ratio_inc, &SlotBlockT::wet};
 };
 
 /// @brief An oscillator's block values over V: its increment, pulse width, table band and slots.
@@ -234,10 +238,11 @@ struct OscStateT {
 	std::array<V, 2> signal_previous{V{0.f}, V{0.f}}; ///< Each slot's last signal, for a crossing.
 	V feedback1{0.f};                                 ///< The last output.
 	V feedback2{0.f};                                 ///< The one before.
+	U32Of<V> dry_phase{uint32_t{0}};                  ///< The plain phasor, for a phasor warp's dry/wet.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-	static constexpr auto fields =
-	    std::tuple{&OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous,
-	               &OscStateT::signal_previous, &OscStateT::feedback1,   &OscStateT::feedback2};
+	static constexpr auto fields = std::tuple{
+	    &OscStateT::phase,     &OscStateT::ratio_phase, &OscStateT::master_previous, &OscStateT::signal_previous,
+	    &OscStateT::feedback1, &OscStateT::feedback2,   &OscStateT::dry_phase};
 };
 
 /// @brief One lane's block values for @p osc and @p slots under @p modes, as scalars.
@@ -258,6 +263,7 @@ struct OscStateT {
 		b.slot[s].c = v.c;
 		b.slot[s].k_whole = v.k_whole;
 		b.slot[s].ratio_inc = v.ratio_inc;
+		b.slot[s].wet = std::clamp(slots[s].wet, 0.f, 1.f);
 		effective = effective * v.rate_factor;
 	}
 	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
@@ -282,8 +288,16 @@ struct OscRender {
 	}
 
 	/// The phasor pass: each sample's increment (FM linear), step, resets (syncs), and the phase the wave is read at.
-	static void advance(const M& m, const C& c, S& st, std::span<P> phase, const Inputs<V>& in) {
+	static void advance(const M& m, const C& c, S& st, std::span<P> phase, const Inputs<V>& in,
+	                    std::span<P> dry_phase) {
+		const bool phasor_warp = is_phasor_warp(m.slot[0]) || is_phasor_warp(m.slot[1]);
 		for (std::size_t i = 0; i < phase.size(); ++i) {
+			if (phasor_warp) {
+				st.dry_phase = st.dry_phase + c.inc;
+				if (!dry_phase.empty()) {
+					dry_phase[i] = st.dry_phase;
+				}
+			}
 			P inc = c.inc;
 			for (std::size_t s = 0; s < kSlots; ++s) {
 				if (m.slot[s] == Mode::FM_LINEAR) {
@@ -412,14 +426,17 @@ struct OscRender {
 	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
 	                       const Inputs<V>& in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			P q = phase[i];
 			for (std::size_t s = 0; s < kSlots; ++s) {
 				if (m.feedback_slot == static_cast<int>(s)) {
-					q = pm(q, (st.feedback1 + st.feedback2) * V{0.5f}, c.slot[s].depth);
+					const P w = pm(q, (st.feedback1 + st.feedback2) * V{0.5f}, c.slot[s].depth);
+					q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
 				}
 				else if (is_read_warp(m.slot[s])) {
-					q = warp_read(m, c, s, q, signal_at(in, s, i));
+					const P w = warp_read(m, c, s, q, signal_at(in, s, i));
+					q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
 				}
 			}
 			const V y = read(m, c, q);
@@ -432,31 +449,55 @@ struct OscRender {
 } // namespace detail
 
 /// @brief Renders @p out (render-rate samples) under @p modes from @p block, carrying @p state; @p phase is scratch
-/// of at least out.size().
+/// of at least out.size(), and @p dry_phase too when a phasor slot's wet is below 1 in some lane.
 template <class V>
 void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& state, std::span<V> out,
-                std::span<U32Of<V>> phase, const Inputs<V>& in) {
+                std::span<U32Of<V>> phase, const Inputs<V>& in, std::span<U32Of<V>> dry_phase = {}) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using R = detail::OscRender<V>;
+	using P = U32Of<V>;
 	assert(phase.size() >= out.size());
 	phase = phase.first(out.size());
-	R::advance(modes, block, state, phase, in);
+	if (!dry_phase.empty()) {
+		assert(dry_phase.size() >= out.size());
+		dry_phase = dry_phase.first(out.size());
+	}
+	R::advance(modes, block, state, phase, in, dry_phase);
 	if (modes.feedback_slot >= 0) {
 		R::read_fused(modes, block, state, out, phase, in);
 	}
 	else {
 		for (std::size_t s = 0; s < R::kSlots; ++s) {
 			if (is_read_warp(modes.slot[s])) {
+				const bool partial = any(block.slot[s].wet < V{1.f});
 				for (std::size_t i = 0; i < phase.size(); ++i) {
-					phase[i] = R::warp_read(modes, block, s, phase[i], R::signal_at(in, s, i));
+					const P w = R::warp_read(modes, block, s, phase[i], R::signal_at(in, s, i));
+					phase[i] = partial ? toward(phase[i], w, block.slot[s].wet) : w;
 				}
 			}
 		}
 		R::read_all(modes, block, out, phase);
 	}
+	// The phasor warps compose into one phasor: they blend, together, against the dry phasor's read
+	V phasor_wet{1.f};
+	for (std::size_t s = 0; s < R::kSlots; ++s) {
+		if (is_phasor_warp(modes.slot[s])) {
+			phasor_wet = phasor_wet * block.slot[s].wet;
+		}
+	}
+	if (any(phasor_wet < V{1.f})) {
+		assert(dry_phase.size() == out.size());
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			const V d = R::read(modes, block, dry_phase[i]);
+			out[i] = d + ((out[i] - d) * phasor_wet);
+		}
+	}
 	for (std::size_t s = 0; s < R::kSlots; ++s) {
 		if (is_output_warp(modes.slot[s])) {
+			const bool partial = any(block.slot[s].wet < V{1.f});
 			for (std::size_t i = 0; i < out.size(); ++i) {
-				out[i] = R::warp_output(modes, block, s, out[i], R::signal_at(in, s, i));
+				const V w = R::warp_output(modes, block, s, out[i], R::signal_at(in, s, i));
+				out[i] = partial ? out[i] + ((w - out[i]) * block.slot[s].wet) : w;
 			}
 		}
 	}
@@ -504,9 +545,11 @@ public:
 	/// @brief Every lane's phasors and feedback at rest.
 	void reset() { state_ = OscStateT<V>{}; }
 
-	/// @brief Renders @p out (render-rate samples) from @p in, using @p phase_scratch (at least out.size()).
-	void render(std::span<V> out, std::span<P> phase_scratch, const Inputs<V>& in) {
-		render_osc(modes_, block_, state_, out, phase_scratch, in);
+	/// @brief Renders @p out (render-rate samples) from @p in, using @p phase_scratch (at least out.size()) and, for a
+	/// phasor slot below full wet, @p dry_phase_scratch (as long).
+	void render(std::span<V> out, std::span<P> phase_scratch, const Inputs<V>& in,
+	            std::span<P> dry_phase_scratch = {}) {
+		render_osc(modes_, block_, state_, out, phase_scratch, in, dry_phase_scratch);
 	}
 
 private:
