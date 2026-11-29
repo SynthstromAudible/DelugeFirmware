@@ -11,17 +11,17 @@
 #include "gui/ui/browser/browser.h"
 
 namespace deluge::gui {
+
 class ConfirmPreset;
 class PresetNavigation;
 class PresetWalk;
 class SlotNameScan;
-} // namespace deluge::gui
 
 class PresetFolderReader final : public Browser {
-	friend class deluge::gui::ConfirmPreset;
-	friend class deluge::gui::PresetNavigation;
-	friend class deluge::gui::PresetWalk;
-	friend class deluge::gui::SlotNameScan;
+	friend class ConfirmPreset;
+	friend class PresetNavigation;
+	friend class PresetWalk;
+	friend class SlotNameScan;
 
 public:
 	PresetFolderReader() = default;
@@ -34,3 +34,5 @@ protected:
 };
 
 extern PresetFolderReader presetFolderReader;
+
+} // namespace deluge::gui

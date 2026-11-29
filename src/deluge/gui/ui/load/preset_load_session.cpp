@@ -24,7 +24,7 @@
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS PresetLoadSession presetLoadSession{};
+PLACE_SDRAM_DATA PresetLoadSession presetLoadSession{};
 
 namespace {
 

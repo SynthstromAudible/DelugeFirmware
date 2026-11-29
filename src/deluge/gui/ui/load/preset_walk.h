@@ -27,10 +27,11 @@
 #include <string_view>
 
 class FileItem;
-class PresetFolderReader;
 class Song;
 
 namespace deluge::gui {
+
+class PresetFolderReader;
 
 /// @brief Where a preset search has got to.
 ///

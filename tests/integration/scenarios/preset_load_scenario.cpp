@@ -1694,7 +1694,7 @@ void armNavWrapMove() {
 	if (g_navWrapMove > 0) {
 		spec.pile = g_navWrapWalk.landing();
 	}
-	g_navWrapWalk.arm(presetFolderReader, spec);
+	g_navWrapWalk.arm(deluge::gui::presetFolderReader, spec);
 }
 
 /// Set pile-wrapped-twice up and start its first move. @return False when the song has no second kit to use.
@@ -2717,7 +2717,8 @@ void runWalkMachineTick() {
 	case WalkMachineStep::ArmFound:
 		g_walkSavedDir = Browser::currentDir;
 		g_walkTierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
-		g_presetWalk.arm(presetFolderReader, kWalkStartDir, currentSong, OutputType::SYNTH, Availability::ANY);
+		g_presetWalk.arm(deluge::gui::presetFolderReader, kWalkStartDir, currentSong, OutputType::SYNTH,
+		                 Availability::ANY);
 		startWait("the preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunFound;
 		break;
@@ -2759,7 +2760,8 @@ void runWalkMachineTick() {
 		// A real, empty filler folder -- NOT a missing one. The PL sibling's first draft searched a
 		// folder that never existed and passed on FOLDER_DOESNT_EXIST (10), which tests a missing
 		// folder rather than an exhausted search.
-		g_presetWalk.arm(presetFolderReader, "SYNTHS/WALK/W01", currentSong, OutputType::SYNTH, Availability::ANY);
+		g_presetWalk.arm(deluge::gui::presetFolderReader, "SYNTHS/WALK/W01", currentSong, OutputType::SYNTH,
+		                 Availability::ANY);
 		startWait("the exhausting preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunExhaust;
 		break;

@@ -25,9 +25,9 @@
 #include <string>
 #include <string_view>
 
-class PresetFolderReader;
-
 namespace deluge::gui {
+
+class PresetFolderReader;
 
 /// @brief Where a @ref SlotNameScan has got to.
 enum class ScanPhase : uint8_t { Idle, Read, Done, Failed };

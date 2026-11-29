@@ -27,9 +27,10 @@
 #include <string>
 
 class FileItem;
-class PresetFolderReader;
 
 namespace deluge::gui {
+
+class PresetFolderReader;
 
 /// @brief The SYNTH/KIT change-type: the preset a clip last had of the new type, or the next one that may be used, or
 ///        any at all.

@@ -28,9 +28,10 @@
 
 class FileItem;
 class Instrument;
-class PresetFolderReader;
 
 namespace deluge::gui {
+
+class PresetFolderReader;
 
 /// @brief The preset scroll: from an instrument's preset to the next one along its folder, either way.
 ///
