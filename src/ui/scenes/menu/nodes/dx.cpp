@@ -16,12 +16,9 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/list.h" // select_delta
 
-#include "base/string_format.h"
 #include "instruments/classic/state_access.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -38,12 +35,6 @@ namespace deluge::ui::scenes::menu::nodes {
 namespace {
 
 using deluge::l10n::String;
-using deluge::ui::gfx::oled::kTextHugeSizeY;
-using deluge::ui::gfx::oled::kTextHugeSpacingX;
-using deluge::ui::gfx::oled::kTextSizeYUpdated;
-using deluge::ui::gfx::oled::kTextSpacingX;
-using deluge::ui::gfx::oled::kTextTitleSizeY;
-using deluge::ui::gfx::oled::kTextTitleSpacingX;
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;
@@ -125,151 +116,6 @@ void focus_list(MenuState& state, int16_t cursor) {
 	state.list[d] = deluge::ui::widgets::core::ListState{};
 	state.list[d].cursor = cursor;
 	state.scroll[d] = deluge::ui::widgets::core::ScrollText{};
-}
-
-using PatchBytes = std::array<uint8_t, 156>;
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `show`: @p text on one of the page's two rows at a
-///        character column, inverted when it is the param shown.
-void show(deluge::ui::widgets::oled::OledFrame& p, std::string_view text, int32_t row, int32_t column,
-          bool inverted = false) {
-	using namespace deluge::ui::gfx::oled;
-	const int32_t y = 7 + (2 + row) * (kTextSizeYUpdated + 2);
-	const int32_t x = 5 + column * kTextSpacingX;
-	p.glyphs(text, x, y, kTextSpacingX, kTextSizeYUpdated);
-	if (inverted) {
-		p.invert(Rect{x - 1, y - 1, kTextSpacingX * static_cast<int32_t>(text.size()) + 1, kTextSizeYUpdated + 2});
-	}
-}
-
-/// @brief `show`'s number form: at least two digits.
-void show(deluge::ui::widgets::oled::OledFrame& p, int32_t value, int32_t row, int32_t column, bool inverted = false) {
-	char digits[12];
-	intToString(value, digits, 2);
-	show(p, digits, row, column, inverted);
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderEnvelope`: rates over levels; `op` 6 is the
-/// pitch envelope.
-void draw_envelope(deluge::ui::widgets::oled::OledFrame& p, const PatchBytes& params, int32_t op, int32_t idx) {
-	show(p, "rate", 0, 0);
-	show(p, "levl", 1, 0);
-	for (int32_t i = 0; i < 4; i++) {
-		show(p, params[op * 21 + i], 0, 5 + i * 3, i == idx);
-		show(p, params[op * 21 + 4 + i], 1, 5 + i * 3, i + 4 == idx);
-	}
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderScaling`: the two depths over the two curves,
-/// the breakpoint between them.
-void draw_scaling(deluge::ui::widgets::oled::OledFrame& p, const PatchBytes& params, int32_t op, int32_t idx) {
-	using namespace deluge::ui::gfx::oled;
-	for (int32_t i = 0; i < 2; i++) {
-		show(p, params[op * 21 + 9 + i], 0, 1 + i * 11, 9 + i == idx);
-		show(p, dx::curve_name(params[op * 21 + 11 + i]), 1, 1 + i * 11, 11 + i == idx);
-	}
-	const int32_t y = 7 + 2 * (kTextSizeYUpdated + 2) + ((kTextSizeYUpdated + 1) >> 1);
-	const int32_t x = 14 + 6 * kTextSpacingX;
-	char digits[12];
-	intToString(params[op * 21 + 8], digits, 2);
-	p.glyphs(digits, x, y, kTextSpacingX, kTextSizeYUpdated);
-	if (idx == 8) {
-		p.invert(Rect{x - 1, y - 1, kTextSpacingX * 2 + 1, kTextSizeYUpdated + 2});
-	}
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderSensParams`.
-void draw_sensitivity(deluge::ui::widgets::oled::OledFrame& p, const PatchBytes& params, int32_t op, int32_t idx) {
-	show(p, "rate scale", 0, 1);
-	show(p, params[op * 21 + 13], 0, 12, idx == 13);
-	show(p, "ampmod", 1, 0);
-	show(p, params[op * 21 + 14], 1, 7, idx == 14);
-	show(p, "velo", 1, 11);
-	show(p, params[op * 21 + 15], 1, 16, idx == 15);
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderTuning`: the mode, coarse, fine and detune
-/// (shown from -7), then the level.
-void draw_tuning(deluge::ui::widgets::oled::OledFrame& p, const PatchBytes& params, int32_t op, int32_t idx) {
-	show(p, params[op * 21 + 17] != 0 ? "fixed" : "ratio", 0, 1, idx == 17);
-	for (int32_t i = 0; i < 3; i++) {
-		int32_t value = params[op * 21 + 18 + i];
-		if (i + 18 == 20) {
-			value -= 7;
-		}
-		show(p, value, 0, 7 + i * 3, i + 18 == idx);
-	}
-	show(p, "level", 1, 1);
-	show(p, params[op * 21 + 16], 1, 7, idx == 16);
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderLFO`.
-void draw_lfo(deluge::ui::widgets::oled::OledFrame& p, const PatchBytes& params, int32_t param) {
-	for (int32_t i = 0; i < 2; i++) {
-		show(p, params[137 + i], 0, 1 + i * 3, 137 + i == param);
-	}
-	for (int32_t i = 0; i < 2; i++) {
-		show(p, i == 0 ? "pitch" : "  amp", 1, 1 + i * 9);
-		show(p, params[139 + i], 1, 1 + i * 9 + 6, i + 139 == param);
-	}
-	show(p, params[141] != 0 ? "sync" : "    ", 0, 7, param == 141);
-	show(p, dx::lfo_shape(params[142]), 0, 12, param == 142);
-	char digits[12];
-	intToString(params[143], digits, 1);
-	show(p, digits, 1, 10, param == 143);
-}
-
-/// @brief `origin/main:src/deluge/gui/menu_item/dx/param.cpp`'s `renderAlgorithm`: a "#NN" badge inverted at the
-/// title's right, and the diagram.
-void draw_algorithm(deluge::ui::widgets::oled::OledFrame& p, int32_t top, const PatchBytes& params) {
-	using namespace deluge::ui::gfx::oled;
-	const int32_t algorithm = std::min<int32_t>(params[134], static_cast<int32_t>(kDxAlgorithms) - 1);
-	char badge[12] = "#";
-	intToString(algorithm + 1, badge + 1, 2);
-	constexpr int32_t kBadgePadding = 2;
-	const int32_t width = p.canvas.get_string_width_in_pixels(badge, kTextTitleSizeY);
-	const int32_t panel_width = p.bounds().w;
-	const int32_t separator_y = 12 + top; // `kScreenTitleSeparatorY`
-	const int32_t x = panel_width - width - 2 * kBadgePadding;
-	p.glyphs(badge, x + kBadgePadding, top + 1, kTextTitleSpacingX, kTextTitleSizeY);
-	p.invert(Rect{x, top, panel_width - x, separator_y - 2 - top + 1});
-	const DxAlgorithmDiagram& d = dx_algorithm_diagram(static_cast<size_t>(algorithm));
-	p.graphic(d.data.data(), d.x, d.y, d.width, d.height, d.num_bytes_tall);
-}
-
-/// @brief `DxParam::drawPixelsForOled` for @p param of @p patch, on the panel frame @p p.
-/// @param top The panel's first visible row, `OLED_MAIN_TOPMOST_PIXEL` on the 48-row panel.
-void draw_param(deluge::ui::widgets::oled::OledFrame& p, int32_t top,
-                const deluge::instruments::classic::DxPatchState& patch, int16_t param) {
-	using namespace deluge::ui::gfx::oled;
-	const PatchBytes& params = patch.params;
-	if (param < 0 || param == 135 || param == 136) {
-		// The random detune, the feedback and the sync: one huge number.
-		char digits[12];
-		intToString(param < 0 ? patch.random_detune : params[param], digits, param < 0 ? 2 : 1);
-		p.glyphs(digits, 50, 20, kTextHugeSpacingX, kTextHugeSizeY);
-		return;
-	}
-	const int32_t op = param / dx::kOperatorParams;
-	const int32_t idx = param % dx::kOperatorParams;
-	if (param < dx::kFirstGlobal + 8 && idx < 8) {
-		draw_envelope(p, params, op, idx); // `op` 6 is the pitch envelope
-	}
-	else if (param < dx::kFirstGlobal && idx < 13) {
-		draw_scaling(p, params, op, idx);
-	}
-	else if (param < dx::kFirstGlobal && idx < 16) {
-		draw_sensitivity(p, params, op, idx);
-	}
-	else if (param < dx::kFirstGlobal) {
-		draw_tuning(p, params, op, idx);
-	}
-	else if (param == 134) {
-		draw_algorithm(p, top, params);
-	}
-	else if (param >= 137 && param <= dx::kLastParam) {
-		draw_lfo(p, params, param);
-	}
 }
 
 } // namespace
@@ -556,6 +402,68 @@ const Node* dx_operator_params_chain(const MenuContext& /*ctx*/, const MenuState
 // ---------------------------------------------------------------------------------------------
 // `DxParam` (`origin/main:src/deluge/gui/menu_item/dx/param.cpp`)
 
+deluge::ui::views::oled::MenuDxParam DxParamItem::present(const MenuContext& ctx, const MenuState& state,
+                                                          std::array<char, 32>& title) const {
+	using Layout = deluge::ui::views::oled::MenuDxParam::Layout;
+	deluge::ui::views::oled::MenuDxParam m{};
+	const int16_t param = state.dx.param;
+	m.title = std::string_view{title.data(), dx::title(param, title)};
+	const std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
+	if (!patch) {
+		return m; // legacy's page with no patch: the title alone
+	}
+	const std::array<uint8_t, 156>& params = patch->params;
+	// `DxParam::drawPixelsForOled`'s arms, in its order.
+	if (param < 0 || param == 135 || param == 136) {
+		// The random detune, the feedback and the sync: one huge number.
+		m.layout = Layout::Number;
+		m.number = param < 0 ? patch->random_detune : params[param];
+		m.number_digits = param < 0 ? 2 : 1;
+		return m;
+	}
+	const int32_t op = param / dx::kOperatorParams;
+	const int32_t idx = param % dx::kOperatorParams;
+	if (param < dx::kFirstGlobal + 8 && idx < 8) {
+		m.layout = Layout::Envelope; // `op` 6 is the pitch envelope
+	}
+	else if (param < dx::kFirstGlobal && idx < 13) {
+		m.layout = Layout::Scaling;
+		m.curves = {dx::curve_name(params[op * 21 + 11]), dx::curve_name(params[op * 21 + 12])};
+	}
+	else if (param < dx::kFirstGlobal && idx < 16) {
+		m.layout = Layout::Sensitivity;
+	}
+	else if (param < dx::kFirstGlobal) {
+		m.layout = Layout::Tuning;
+	}
+	else if (param == 134) {
+		m.layout = Layout::Algorithm;
+		m.algorithm = std::min<int32_t>(params[134], static_cast<int32_t>(kDxAlgorithms) - 1);
+		const DxAlgorithmDiagram& d = dx_algorithm_diagram(static_cast<size_t>(m.algorithm));
+		m.diagram = deluge::ui::views::oled::MenuDxGraphic{.data = d.data,
+		                                                   .x = d.x,
+		                                                   .y = d.y,
+		                                                   .width = d.width,
+		                                                   .height = d.height,
+		                                                   .num_bytes_tall = d.num_bytes_tall};
+		return m;
+	}
+	else if (param >= 137 && param <= dx::kLastParam) {
+		m.layout = Layout::Lfo;
+		std::copy_n(params.begin() + 137, m.lfo.size(), m.lfo.begin());
+		m.selected = static_cast<int8_t>(param - 137);
+		m.lfo_shape = dx::lfo_shape(params[142]);
+		return m;
+	}
+	else {
+		return m;
+	}
+	const size_t first = static_cast<size_t>(op) * 21;
+	std::copy_n(params.begin() + first, std::min(m.op.size(), params.size() - first), m.op.begin());
+	m.selected = static_cast<int8_t>(idx);
+	return m;
+}
+
 deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
                                                       MenuState& state) const {
 	std::optional<deluge::instruments::classic::DxPatchState> patch = shown_patch(ctx, state);
@@ -597,18 +505,7 @@ deluge::ui::widgets::core::Response DxParamItem::draw(deluge::ui::widgets::oled:
 	}
 
 	std::array<char, 32> title{};
-	deluge::ui::widgets::oled::title(f, std::string_view{title.data(), dx::title(state.dx.param, title)});
-	state.tick.render_resp = {};
-	f.claim_select();
-	if (f.select_pressed()) {
-		state.tick.render_resp.entered = true; // `selectButtonPress` answers nothing: SELECT goes up
-	}
-	if (const std::optional<deluge::instruments::classic::DxPatchState> shown = shown_patch(ctx, state)) {
-		// Legacy draws in the canvas's own coordinates, the rows above the panel's visible top included.
-		deluge::ui::widgets::oled::OledFrame panel = deluge::ui::widgets::oled::panel_frame(f);
-		draw_param(panel, f.origin.y, *shown, state.dx.param);
-	}
-	return state.tick.render_resp;
+	return deluge::ui::views::oled::menu_dx_param(f, present(ctx, state, title));
 }
 
 bool DxParamItem::commit_pending(const MenuContext& ctx, MenuState& state) const {

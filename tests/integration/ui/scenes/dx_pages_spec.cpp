@@ -427,6 +427,60 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(std::string{nodes::kDxBrowse.present(r.state(), browse)}).to_equal(std::string{text_lookup(nodes::dx_menu.title)});
 	});
 
+	it("presents the layout and the values main's page shows, and the title alone with no patch", _ {
+		select_language();
+		MenuRig r;
+		using Layout = deluge::ui::views::oled::MenuDxParam::Layout;
+		const deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
+		const auto presented = [&](int16_t param) {
+			menu_scene().land_dx(menu::DxState{.param = param});
+			r.open(nodes::dx_param);
+			std::array<char, 32> title{};
+			return nodes::kDxParam.present(r.menu_context(), r.state(), title);
+		};
+		const auto detune = presented(dx::kRandomDetune);
+		expect(static_cast<int32_t>(detune.layout)).to_equal(static_cast<int32_t>(Layout::Number));
+		expect(detune.number).to_equal(patch.random_detune);
+		expect(static_cast<int32_t>(detune.number_digits)).to_equal(2);
+		const auto feedback = presented(135);
+		expect(static_cast<int32_t>(feedback.layout)).to_equal(static_cast<int32_t>(Layout::Number));
+		expect(feedback.number).to_equal(static_cast<int32_t>(patch.params[135]));
+		expect(static_cast<int32_t>(feedback.number_digits)).to_equal(1);
+		const auto rate = presented(1 * 21 + 3);
+		expect(static_cast<int32_t>(rate.layout)).to_equal(static_cast<int32_t>(Layout::Envelope));
+		expect(static_cast<int32_t>(rate.selected)).to_equal(3);
+		expect(static_cast<int32_t>(rate.op[3])).to_equal(static_cast<int32_t>(patch.params[1 * 21 + 3]));
+		const auto pitch_env = presented(6 * 21 + 5);
+		expect(static_cast<int32_t>(pitch_env.layout)).to_equal(static_cast<int32_t>(Layout::Envelope));
+		expect(static_cast<int32_t>(pitch_env.op[5])).to_equal(static_cast<int32_t>(patch.params[6 * 21 + 5]));
+		const auto depth = presented(9);
+		expect(static_cast<int32_t>(depth.layout)).to_equal(static_cast<int32_t>(Layout::Scaling));
+		expect(std::string{depth.curves[0]}).to_equal(std::string{dx::curve_name(patch.params[11])});
+		expect(std::string{depth.curves[1]}).to_equal(std::string{dx::curve_name(patch.params[12])});
+		const auto velo = presented(15);
+		expect(static_cast<int32_t>(velo.layout)).to_equal(static_cast<int32_t>(Layout::Sensitivity));
+		expect(static_cast<int32_t>(velo.selected)).to_equal(15);
+		const auto fine = presented(2 * 21 + 19);
+		expect(static_cast<int32_t>(fine.layout)).to_equal(static_cast<int32_t>(Layout::Tuning));
+		expect(static_cast<int32_t>(fine.op[20])).to_equal(static_cast<int32_t>(patch.params[2 * 21 + 20]));
+		const auto algorithm = presented(134);
+		expect(static_cast<int32_t>(algorithm.layout)).to_equal(static_cast<int32_t>(Layout::Algorithm));
+		expect(algorithm.algorithm).to_equal(std::min<int32_t>(patch.params[134], 31));
+		expect(algorithm.diagram.data.empty()).to_be_false();
+		const auto lfo = presented(140);
+		expect(static_cast<int32_t>(lfo.layout)).to_equal(static_cast<int32_t>(Layout::Lfo));
+		expect(static_cast<int32_t>(lfo.selected)).to_equal(3);
+		expect(std::string{lfo.lfo_shape}).to_equal(std::string{dx::lfo_shape(patch.params[142])});
+		expect(std::string{lfo.title}.empty()).to_be_false();
+
+		MenuContext no_sound = r.menu_context();
+		no_sound.ports.sound = nullptr;
+		std::array<char, 32> title{};
+		const auto none = nodes::kDxParam.present(no_sound, r.state(), title);
+		expect(static_cast<int32_t>(none.layout)).to_equal(static_cast<int32_t>(Layout::None));
+		expect(std::string{none.title}.empty()).to_be_false();
+	});
+
 	it("draws every parameter layout as main's DxParam::renderOLED does", _ {
 		select_language();
 		MenuRig r;

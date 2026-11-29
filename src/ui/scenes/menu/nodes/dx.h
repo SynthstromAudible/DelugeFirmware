@@ -30,6 +30,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_dx.h"
 #include "ui/widgets/oled/list.h"
 
 #include <array>
@@ -161,6 +162,11 @@ public:
 /// with every operator off), the page stays where it is.
 class DxParamItem final : public CustomItem {
 public:
+	/// @brief `DxParam::drawPixelsForOled`'s layout for `MenuState::dx.param` of the patch the page shows (the staged
+	///        one, else the sound's), the table words looked up and the title formatted into @p title; `None` with no
+	///        patch.
+	deluge::ui::views::oled::MenuDxParam present(const MenuContext& ctx, const MenuState& state,
+	                                             std::array<char, 32>& title) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	/// @brief The select encoder's turn and press, and the horizontal encoder (`DxParam::horizontalEncoderAction`).
