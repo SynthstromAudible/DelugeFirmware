@@ -19,6 +19,7 @@
 /// @brief `ContextMenuItem`'s three members. See `context_menu_items.h`.
 
 #include "ui/scenes/menu/nodes/context_menu_items.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h" // on_focus opens this
 #include "ui/scenes/menu/menu_scene.h"
@@ -60,14 +61,8 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 16,
 
 deluge::ui::widgets::core::Response ContextMenuItem::draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext&,
                                                           MenuState& state) const {
-	// Drawn for at most the one tick between `on_focus` asking for the push and the router applying
-	// it -- `EditNameItem::render`'s own reasoning (`nodes/edit_name.cpp`). Legacy never draws these
-	// items at all: `selectButtonPress` opens the context menu directly and returns `NO_NAVIGATION`
-	// before `SoundEditor` gets to render anything.
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;
 }
 

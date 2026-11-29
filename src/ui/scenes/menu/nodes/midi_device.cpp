@@ -125,12 +125,6 @@ deluge::ui::widgets::core::Response draw_selection(deluge::ui::widgets::oled::Ol
 	return state.tick.render_resp;
 }
 
-/// @brief The node's title.
-std::string_view node_title(const MenuState& state, deluge::ui::shell::TextScratch& scratch) {
-	const Node* node = focused_of(state);
-	return node != nullptr ? deluge_profile().text_or_digits(node->title, scratch) : std::string_view{};
-}
-
 /// @brief The cursor, clamped into @p count options.
 uint8_t chosen(const MenuState& state, int32_t count) {
 	const size_t d = depth_of(state);

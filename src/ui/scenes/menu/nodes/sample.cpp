@@ -19,6 +19,7 @@
 /// @brief The members of the three sample items. See `nodes/sample.h`.
 
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/views/oled/menu.h"
 
 #include "ui/scenes/browser/browser_scene.h" // FileBrowserItem::on_focus opens this
 #include "ui/scenes/marker/marker_scene.h"   // MarkerItem::on_focus opens this
@@ -54,14 +55,8 @@ constexpr uint16_t kSampleBrowserArg = static_cast<uint16_t>(browser::BrowserId:
 
 deluge::ui::widgets::core::Response SampleSceneItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                           const MenuContext& /*ctx*/, MenuState& state) const {
-	// Drawn for at most the one tick between `on_focus` asking for the push and the router applying
-	// it, so what matters is only that it is never a blank frame -- `EditNameItem::render`'s own
-	// reasoning (`nodes/edit_name.cpp`). Legacy never draws any of these five items: `beginSession`
-	// opens the browser / marker editor / recorder before `SoundEditor` renders anything.
-	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
+	deluge::ui::views::oled::menu_title(f, present(state, scratch));
 	return state.tick.render_resp;
 }
 

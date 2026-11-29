@@ -43,6 +43,10 @@ public:
 	///                      `uint16_t` a `SceneId` carries.
 	explicit ContextMenuItem(uint16_t descriptor_id) : descriptor_id_{descriptor_id} {}
 
+	/// @brief The page's title, the node's: the whole of what its page shows.
+	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
+		return node_title(state, scratch);
+	}
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,

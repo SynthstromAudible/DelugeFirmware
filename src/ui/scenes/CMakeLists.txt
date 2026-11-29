@@ -38,6 +38,7 @@ add_library(deluge_ui_scenes STATIC
     menu/nodes/actions.cpp
     menu/nodes/column_hooks.cpp
     menu/nodes/context_menu_items.cpp
+    menu/nodes/detail.cpp
     menu/nodes/dx.cpp
     menu/nodes/dx_algorithms.cpp
     menu/nodes/dx_tables.cpp
