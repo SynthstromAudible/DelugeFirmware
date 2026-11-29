@@ -111,6 +111,11 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset);
 /// @return Whether the press is the browser's, so the guest answers `DEALT_WITH`.
 bool browserTakesRecord();
 
+/// @brief `LoadPatternUI::buttonAction`'s PLAY arm, which takes both edges away from the global PLAY: the pattern load
+///        browser frontmost. The browser previews and sounds the pattern itself.
+/// @return Whether the press or release is the browser's, so the guest answers `DEALT_WITH`.
+bool patternBrowserTakesPlay();
+
 /// @brief `AudioRecorder::buttonAction`'s RECORD arm, which ends the take on the press and answers `DEALT_WITH`, so
 ///        `Buttons`' RECORD tail stamps nothing and the release toggles no recording. The release is not taken.
 /// @param on Whether this is the press.

@@ -449,7 +449,7 @@ describe browser_descriptors("scenes::browser descriptor table", $ {
 	it("gives each browser its own row icon, and only the MIDI one a second piece", _ {
 		// `SampleBrowser`'s `fileIcon = OLED::waveIcon` (`SampleBrowser`'s constructor); `LoadMidiDeviceDefinitionUI`'s
 		// `fileIcon = OLED::midiIcon` plus `fileIconPt2 = OLED::midiIconPt2` at width 1
-		// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in `load_midi_device_definition_ui.cpp`).
+		// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 		const browser::Descriptor& sample = browser::descriptor(BrowserId::Sample);
 		const browser::Descriptor& midi = browser::descriptor(BrowserId::MidiDeviceDefinition);
 		expect(sample.file_icon).to_equal(&deluge::ui::gfx::oled::icons::browserWave);
@@ -594,7 +594,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 
 	it("greys every column for the MIDI browser, as LoadMidiDeviceDefinitionUI does", _ {
 		// `LoadMidiDeviceDefinitionUI::getGreyoutColsAndRows` sets `*cols = 0xFFFFFFFF`
-		// (`load_midi_device_definition_ui.cpp`), keyboard and sidebar alike.
+		// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`), keyboard and sidebar alike.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_midi_song();
@@ -618,7 +618,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		}
 		{
 			// The MIDI-definition browser over an audio clip: `LoadMidiDeviceDefinitionUI::opened`
-			// (`load_midi_device_definition_ui.cpp`) returns false unless the output is `OutputType::MIDI_OUT`.
+			// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`) returns false unless the output is `OutputType::MIDI_OUT`.
 			spec::AudioSongFixture f = spec::make_audio_clip_song();
 			expect(browser::descriptor(BrowserId::MidiDeviceDefinition).can(context_of(f))).to_be_false();
 			browser_scene().open(context_of(f));
@@ -1549,7 +1549,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES/CLIPS"});
 
 		// The MIDI descriptor has no folder refusal at all
-		// (`LoadMidiDeviceDefinitionUI::enterKeyPress` in `load_midi_device_definition_ui.cpp`).
+		// (`LoadMidiDeviceDefinitionUI::enterKeyPress` in `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 		expect(browser::descriptor(BrowserId::MidiDeviceDefinition).folder_refusal).to_be_null();
 	});
 
@@ -2070,24 +2070,20 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 		expect(r.browser_on_stack()).to_be_false();
 	});
 
-	it("searches for the remembered file with .XML appended again, as legacy does", _ {
+	it("searches for the remembered file by its stored name, extension included (D230)", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_midi_song();
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
-		// `setupForLoadingMidiDeviceDefinition` splits the remembered path into a directory and the
-		// name to select (`load_midi_device_definition_ui.cpp`).
 		instrument->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
 
 		std::string dir;
 		std::string name;
 		browser::descriptor(BrowserId::MidiDeviceDefinition).start_at(context_of(f), dir, name);
 		expect(dir).to_equal(std::string{"MIDI_DEVICES/DEFINITION"});
-		// Legacy appends ".XML" to a name that already carries it
-		// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in `load_midi_device_definition_ui.cpp`),
-		// so the search never matches and the browser opens on the folder's first entry, as on `main`. This folder
-		// holds one file, so that entry is the same one.
-		expect(name).to_equal(std::string{"DEVICE1.XML.XML"});
+		// `main` appends ".XML" again, so its search never matches and it opens on the folder's first entry; the
+		// differential's `midi_load_linked` shows the landing in a folder where that entry is another file.
+		expect(name).to_equal(std::string{"DEVICE1.XML"});
 
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
@@ -3371,6 +3367,47 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 			    .to_equal(
 			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
 		}
+	});
+
+	it("forgets undo through the device action port as the MIDI device definition browser opens", _ {
+		// `LoadMidiDeviceDefinitionUI::opened`'s `actionLogger.deleteAllLogs()`.
+		deluge::ui::scenes::bind::test::RecordingDeviceActions device;
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		MenuContext ctx = context_of(f);
+		ctx.ports.device_actions = &device;
+		Rig r;
+		r.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
+		expect(device.calls.size()).to_equal(std::size_t{1});
+		if (!device.calls.empty()) {
+			expect(static_cast<int>(device.calls.front()))
+			    .to_equal(
+			        static_cast<int>(deluge::ui::scenes::bind::test::RecordingDeviceActions::Kind::DELETE_ALL_LOGS));
+		}
+	});
+
+	it("leaves on a sidebar pad for the MIDI device definition browser", _ {
+		// `LoadMidiDeviceDefinitionUI::padAction`: any pad past the main grid exits.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_midi_song();
+		Rig r;
+		r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
+		const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+		const deluge::ui::shell::UiContext ui{lowering.held(), lowering.held_pads(), false, false, 0, lowering.profile(),
+		                                      &lowering};
+		const auto pad = [&](uint8_t x) {
+			return browser_scene().handle(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = x, .y = 0, .velocity = 64, .on = true},
+			    ui);
+		};
+		bool removes = false;
+		for (const auto& a : pad(17).actions) {
+			removes = removes || a.kind == deluge::ui::shell::Action::Kind::Remove
+			          || a.kind == deluge::ui::shell::Action::Kind::Pop;
+		}
+		expect(removes).to_be_true();
 	});
 
 	it("takes RECORD and does nothing while an audition pad is held", _ {

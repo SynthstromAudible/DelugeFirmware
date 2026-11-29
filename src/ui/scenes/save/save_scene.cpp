@@ -40,7 +40,9 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
      .view_leds_off = true,
      .collect_media = true,
      .keeps_name = false,
-     .uses_preset_port = false},
+     .uses_preset_port = false,
+     .load_is_main = false,
+     .back_closes_in_default_dir = false},
     // `SaveInstrumentPresetUI::opened`, by the instrument's type: title, icon, prefix and the LED that blinks.
     {.title = "Save synth",
      .file_icon = &gfx::oled::icons::browserSynth,
@@ -51,7 +53,9 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
      .view_leds_off = false,
      .collect_media = false,
      .keeps_name = true,
-     .uses_preset_port = true},
+     .uses_preset_port = true,
+     .load_is_main = false,
+     .back_closes_in_default_dir = false},
     {.title = "Save kit",
      .file_icon = &gfx::oled::icons::browserKit,
      .file_icon_edge = nullptr,
@@ -61,7 +65,9 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
      .view_leds_off = false,
      .collect_media = false,
      .keeps_name = true,
-     .uses_preset_port = true},
+     .uses_preset_port = true,
+     .load_is_main = false,
+     .back_closes_in_default_dir = false},
     {.title = "Save midi preset",
      .file_icon = &gfx::oled::icons::browserMidi,
      .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
@@ -71,7 +77,9 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
      .view_leds_off = false,
      .collect_media = false,
      .keeps_name = true,
-     .uses_preset_port = true},
+     .uses_preset_port = true,
+     .load_is_main = false,
+     .back_closes_in_default_dir = false},
     // `SaveKitRowUI::opened`: the row's sound, saved as a synth preset.
     {.title = "Save synth preset",
      .file_icon = &gfx::oled::icons::browserSynth,
@@ -82,7 +90,61 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
      .view_leds_off = false,
      .collect_media = false,
      .keeps_name = true,
-     .uses_preset_port = true},
+     .uses_preset_port = true,
+     .load_is_main = false,
+     .back_closes_in_default_dir = false},
+    // `SavePatternUI::opened`, by the clip: the MIDI plug's first piece alone, a new `PATTERN` slot, LOAD as the main
+    // button, and BACK in the pattern folder closing (`SavePatternUI::saveScreenButtonAction`).
+    {.title = "Save Pattern",
+     .file_icon = &gfx::oled::icons::browserMidi,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "PATTERN",
+     .default_dir = "PATTERNS/MELODIC",
+     .blink_led = std::nullopt,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true,
+     .load_is_main = true,
+     .back_closes_in_default_dir = true},
+    {.title = "Save Kit Pattern",
+     .file_icon = &gfx::oled::icons::browserMidi,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "PATTERN",
+     .default_dir = "PATTERNS/RHYTHMIC/KIT",
+     .blink_led = std::nullopt,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true,
+     .load_is_main = true,
+     .back_closes_in_default_dir = true},
+    {.title = "Save Drum Pattern",
+     .file_icon = &gfx::oled::icons::browserMidi,
+     .file_icon_edge = nullptr,
+     .slot_prefix = "PATTERN",
+     .default_dir = "PATTERNS/RHYTHMIC/DRUM",
+     .blink_led = std::nullopt,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true,
+     .load_is_main = true,
+     .back_closes_in_default_dir = true},
+    // `SaveMidiDeviceDefinitionUI::opened`: the MIDI plug in two pieces, the linked file's name, LOAD as the main
+    // button, and BACK in the definitions folder closing.
+    {.title = "Save midi device",
+     .file_icon = &gfx::oled::icons::browserMidi,
+     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+     .slot_prefix = "MidiDevice",
+     .default_dir = "MIDI_DEVICES/DEFINITION",
+     .blink_led = std::nullopt,
+     .view_leds_off = false,
+     .collect_media = false,
+     .keeps_name = true,
+     .uses_preset_port = true,
+     .load_is_main = true,
+     .back_closes_in_default_dir = true},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(SaveTarget::Count), "one descriptor per save target");
 
@@ -430,12 +492,20 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!event.on || holding_.has_value() || backspace_due_ms_.has_value()) {
 				return handled();
 			}
+			if (d().back_closes_in_default_dir && browse_.current_dir() == d().default_dir) {
+				return close();
+			}
 			if (!browse_.up_level()) {
 				return close();
 			}
 			return repaint_all();
+		case ButtonId::Load:
+			if (!d().load_is_main) {
+				return Result::unhandled();
+			}
+			[[fallthrough]];
 		case ButtonId::Save:
-			if (ctx.shift) {
+			if (ctx.shift && event.button == ButtonId::Save) {
 				// `Browser::buttonAction`'s Shift+SAVE: a file is offered for deletion, a folder is refused.
 				if (!event.on || holding_.has_value()) {
 					return handled();
@@ -655,8 +725,11 @@ void SaveScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	using deluge::ui::widgets::core::LedState;
 	const auto shared = LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
 	const LedState off{LedState::Kind::Off, 0, 0};
-	for (const ButtonId b : {ButtonId::Back, d().blink_led, ButtonId::Save}) {
+	for (const ButtonId b : {ButtonId::Back, ButtonId::Save}) {
 		(void)f.set(static_cast<LedId>(b), shared);
+	}
+	if (d().blink_led.has_value()) {
+		(void)f.set(static_cast<LedId>(*d().blink_led), shared);
 	}
 	(void)f.set(static_cast<LedId>(ButtonId::Load), off);
 	if (d().view_leds_off) {

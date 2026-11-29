@@ -19,6 +19,7 @@
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -64,6 +65,7 @@ struct Ports {
 	SongSave* song_save{nullptr};                 ///< the song saver, as the save browser drives it
 	PresetSave* preset_save{nullptr};             ///< the preset saver, as the save browser drives it
 	PresetLoad* preset_load{nullptr};             ///< the preset loader, as the load browser drives it
+	PatternLoad* pattern_load{nullptr};           ///< the pattern loader, as the pattern load browser drives it
 	SongPreview* song_preview{nullptr};           ///< song preview pads, for the song browser
 	MidiFeedback* midi_feedback{nullptr};         ///< MIDI follow's feedback to a controller
 	const Transport* transport{nullptr};          ///< the transport's state

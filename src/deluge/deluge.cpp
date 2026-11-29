@@ -22,10 +22,10 @@
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -465,8 +465,9 @@ void registerJobs() {
 	// song load above, it parks between steps and needs something to bring it back -- and returning to
 	// the run loop is the only reason the storage driver can make progress at all.
 	// It runs when a save starts, when the channel answers, and at the stall bound's deadline of the wait it is on --
-	// see SaveUI::saveJob.
-	SaveUI::saveJob = appLoop.add("document save", [] { SaveUI::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// see deluge::gui::save::saveJob.
+	deluge::gui::save::saveJob =
+	    appLoop.add("document save", [] { deluge::gui::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The sample browser's claim is a phase machine on this tier, and like the save above it waits between steps and
 	// needs something to bring it back, whichever UI is on top. It runs when a claim is asked for, when a storage
 	// channel answers, and at the time its wait asks for -- see SampleClaim::armNextRun.
@@ -486,15 +487,15 @@ void registerJobs() {
 	// The pattern browser's reads are the same kind of machine, and a load from Enter lands after the browser has
 	// closed. They share this job: one job per UI surface. It runs when either is asked for a load, when a storage
 	// channel answers, and at the time their waits ask for -- see InstrumentLoad::armNextRun and
-	// LoadPatternUI::loadRoutine.
+	// PatternLoader::routine.
 	deluge::gui::instrumentLoad.jobId = appLoop.add(
 	    "instrument load",
 	    [] {
 		    deluge::gui::instrumentLoad.routine();
-		    loadPatternUI.loadRoutine();
+		    deluge::gui::patternLoader.routine();
 	    },
 	    kNever, DELUGE_WAKE_STORAGE);
-	loadPatternUI.jobId = deluge::gui::instrumentLoad.jobId;
+	deluge::gui::patternLoader.jobId = deluge::gui::instrumentLoad.jobId;
 	// The boot song is built before the job exists, and a blank one asks for its first preset from the job's run.
 	deluge::gui::instrumentLoad.songMadeCurrent();
 	// Drives whatever a settings read or write handed to the byte channel: a request/collect state machine whose

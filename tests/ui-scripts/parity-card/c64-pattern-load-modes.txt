@@ -1,0 +1,36 @@
+# The pattern load's paste modes: a pattern saved from two drawn notes; LOAD + X with CROSS SCREEN held opens it
+# without overwriting (its popup), and BACK leaves; with SCALE held it opens without scaling (its popup), and SELECT
+# pastes and closes.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   pad 1 0 down
+320   pad 1 0 up
+400   pad 4 3 down
+420   pad 4 3 up
+1000  button Save down
+1200  button XEnc down
+1220  button XEnc up
+1300  button Save up
+2800  button SelectEnc down
+2820  button SelectEnc up
+4500  snapshot saved
+4800  button CrossScreen down
+4900  button Load down
+5100  button XEnc down
+5120  button XEnc up
+5200  button Load up
+5300  button CrossScreen up
+6800  snapshot no-overwrite
+7100  button Back down
+7120  button Back up
+8500  snapshot left
+8800  button Scale down
+8900  button Load down
+9100  button XEnc down
+9120  button XEnc up
+9200  button Load up
+9300  button Scale up
+10800 snapshot no-scaling
+11100 button SelectEnc down
+11120 button SelectEnc up
+12800 snapshot pasted

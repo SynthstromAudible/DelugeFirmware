@@ -1,0 +1,871 @@
+/// @file
+/// @brief The pattern and MIDI device browsers against legacy's own.
+///
+/// Legacy's side is frozen (`tests/golden/ui/pattern_browser_oracle/`): for each case, the OLED page, the pads as they
+/// were sent, the popups and errors, the browser's digest and the model's (`support/pattern_browser_answers.h`) after
+/// each step of the four legacy browsers, opened as the clip view's gestures opened them (the pattern load's open-time
+/// preview made as `main`, which lists synchronously, made it). Each case is replayed here into its scene, on a shell
+/// over the fake surfaces with the app's hosts beneath, and compared frame by frame. Reads, loads and saves run for
+/// real, off `tests/fixtures/card-pattern.card`, whose patterns and definitions `support/pattern_card.h` writes.
+///
+/// UI timers never fire in this harness, so a side drives what they would: the pattern read's, the instrument load's
+/// and the save job's runs after every step, and the long-press time once where a case holds a button.
+
+#include "support/board_buttons.h"
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/pattern_browser_answers.h"
+#include "support/pattern_card.h"
+#include "support/popup_capture.h"
+#include "support/song_browser_answers.h"
+#include "support/song_fixture.h"
+
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
+#include "fakes.h"
+#include "gui/l10n/l10n.h"
+#include "gui/ui/browser_host.h"
+#include "gui/ui/load/instrument_load.h"
+#include "gui/ui/load/pattern_loader.h"
+#include "gui/ui/load_browsers.h"
+#include "gui/ui/save/document_jobs.h"
+#include "gui/ui/save/save_job.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
+#include "io/file.hpp"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/setting_edit.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "processing/sound/sound_drum.h"
+#include "storage/storage_manager.h"
+#include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/save/save_scene.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "unit/ui/gfx/support/pbm.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace {
+
+namespace diff = deluge::ui::test::differential;
+namespace fx = deluge::ui::scenes::spec;
+namespace sv = deluge::ui::scenes::save;
+namespace cm = deluge::ui::scenes::context_menu;
+namespace br = deluge::ui::scenes::browser;
+namespace pt = deluge::ui::scenes::pattern_load;
+namespace bind = deluge::ui::scenes::bind;
+using deluge::ui::scenes::spec::PopupCapture;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+/// @brief What the current clip plays.
+enum class Plays : uint8_t { Synth, Kit, Midi };
+/// @brief Which browser the case opens.
+enum class Opens : uint8_t { LoadPattern, SavePattern, LoadMidi, SaveMidi };
+/// @brief How the pattern load pastes: as the clip view's LOAD + X picks it with nothing, CROSS SCREEN or SCALE held.
+enum class Mode : uint8_t { Plain, NoOverwrite, NoScaling };
+
+/// @brief One case: its steps, the song it runs over and how the browser is opened.
+struct CaseSpec {
+	diff::Case c;
+	Plays plays = Plays::Synth;
+	Opens opens = Opens::LoadPattern;
+	Mode mode = Mode::Plain;
+	bool affect_entire = true; ///< a kit clip: the whole kit's pattern, or only the selected drum's
+	bool linked = true;        ///< a MIDI clip: its track is linked to `MIDI_DEVICES/DEFINITION/DEV001.XML`, not the
+	                           ///< folder's first file, so where the browser lands shows which it searched for
+	std::string folder;        ///< the folder whose files the model digest lists
+	size_t hold_after = 0;     ///< after this many steps the long-press timer fires once; 0 for never
+};
+
+using fx::add_drum_note;
+using fx::add_note;
+using fx::clear_notes;
+using fx::kDefinitions;
+using fx::kDrumPatterns;
+using fx::kKitPatterns;
+using fx::kMelodic;
+using fx::kOwnNotePos;
+using fx::notes_of;
+using fx::write_card;
+
+// --- the digest -------------------------------------------------------------------------------------------
+
+/// @return The files and folders @p folder holds, `name:size` (a folder `name/`), sorted.
+std::string folder_digest(const std::string& folder) {
+	if (folder.empty()) {
+		return "-";
+	}
+	std::vector<std::string> names;
+	auto dir = deluge::io::Directory::open(folder);
+	if (!dir.has_value()) {
+		return "unreadable";
+	}
+	for (;;) {
+		const auto entry = dir->read();
+		if (!entry.has_value() || !entry->has_value()) {
+			break;
+		}
+		const DelugeDirEntry& e = **entry;
+		if (e.is_hidden || e.is_system) {
+			continue;
+		}
+		names.push_back(e.is_directory ? std::format("{}/", e.name) : std::format("{}:{}", e.name, e.size));
+	}
+	std::ranges::sort(names);
+	std::string out;
+	for (const std::string& n : names) {
+		out += (out.empty() ? "" : " ") + n;
+	}
+	return out.empty() ? "empty" : out;
+}
+
+// --- the song -------------------------------------------------------------------------------------------
+
+/// @brief The song a case runs over, current for the case and put back after: the clip holds one note of its own.
+struct SongScope {
+	fx::SongFixture song;
+	Song* const saved = currentSong;
+	SoundDrum* drum = nullptr;
+
+	explicit SongScope(const CaseSpec& spec) {
+		switch (spec.plays) {
+		case Plays::Synth:
+			song = fx::make_synth_song();
+			break;
+		case Plays::Kit:
+			song = fx::make_kit_song();
+			drum = fx::add_drum<SoundDrum>(song);
+			song.clip->affectEntire = spec.affect_entire;
+			break;
+		case Plays::Midi:
+			song = fx::make_midi_song();
+			if (spec.linked) {
+				// Linked as the app links a track: through its setting, which the model's record and the instrument
+				// both hold.
+				deluge::edits::trackSettingFor(
+				    *song.instrument, "deviceDefinitionFileName",
+				    deluge::serialization::Value::makeScalar(std::format("{}/DEV001.XML", kDefinitions)));
+			}
+			break;
+		}
+		fx::make_current(song.song);
+		if (drum != nullptr) {
+			add_drum_note(song.clip, drum, kOwnNotePos, 6);
+		}
+		else if (spec.plays == Plays::Synth) {
+			add_note(song.clip, 62, kOwnNotePos, 12);
+		}
+		actionLogger.deleteAllLogs();
+	}
+	~SongScope() {
+		actionLogger.deleteAllLogs();
+		fx::make_current(saved);
+	}
+	SongScope(const SongScope&) = delete;
+	SongScope& operator=(const SongScope&) = delete;
+};
+
+/// @return What the model holds after a step: the clip's notes, the undo log's newest action, the MIDI track's linked
+///         definition and the visit's folder.
+std::string model_digest(const CaseSpec& spec, const SongScope& s) {
+	const Action* const top = actionLogger.firstAction[BEFORE];
+	const std::string undo = top != nullptr ? std::format("{}", std::to_underlying(top->type)) : std::string{"-"};
+	std::string linked = "-";
+	if (s.song.clip->output->type == OutputType::MIDI_OUT) {
+		const std::string& file = static_cast<const MIDIInstrument*>(s.song.clip->output)->deviceDefinitionFileName;
+		linked = file.empty() ? std::string{"none"} : file;
+	}
+	return std::format("notes=[{}] undo={} linked={} folder=[{}]", notes_of(s.song.clip), undo, linked,
+	                   folder_digest(spec.folder));
+}
+
+/// @return The digest of a frame with the browser closed: the model alone.
+std::string closed_digest(const CaseSpec& spec, const SongScope& s) {
+	return fx::browser_digest("none", model_digest(spec, s), "", "", "", -1);
+}
+
+/// @return A step's popups as `diff::popups_text` gives them, then each error the step showed as `error <text>`.
+std::string popups_and_errors(const std::vector<deluge::ui::scenes::spec::PopupEvent>& events) {
+	std::string out = diff::popups_text(events);
+	for (const deluge::ui::scenes::spec::PopupEvent& e : events) {
+		if (e.kind == deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE) {
+			out += "error " + e.text + '\n';
+		}
+	}
+	return out;
+}
+
+// --- the LEDs a digest lists ---------------------------------------------------------------------------
+
+struct LedName {
+	IndicatorLED led;
+	std::string_view name;
+};
+constexpr std::array kLeds{
+    LedName{IndicatorLED::LOAD, "LOAD"},
+    LedName{IndicatorLED::SAVE, "SAVE"},
+    LedName{IndicatorLED::BACK, "BACK"},
+    LedName{IndicatorLED::PLAY, "PLAY"},
+    LedName{IndicatorLED::KEYBOARD, "KEYBOARD"},
+    LedName{IndicatorLED::SYNTH, "SYNTH"},
+    LedName{IndicatorLED::KIT, "KIT"},
+    LedName{IndicatorLED::MIDI, "MIDI"},
+    LedName{IndicatorLED::CV, "CV"},
+    LedName{IndicatorLED::SESSION_VIEW, "SESSION_VIEW"},
+    LedName{IndicatorLED::CLIP_VIEW, "CLIP_VIEW"},
+    LedName{IndicatorLED::SCALE_MODE, "SCALE_MODE"},
+    LedName{IndicatorLED::CROSS_SCREEN_EDIT, "CROSS_SCREEN_EDIT"},
+};
+
+/// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
+constexpr int32_t kGreyoutFull = 6500000;
+
+// --- the scenes' side ---------------------------------------------------------------------------------
+
+/// @return The save row a case opens, from the clip it runs over.
+sv::SaveTarget save_row(const CaseSpec& spec) {
+	if (spec.opens == Opens::SaveMidi) {
+		return sv::SaveTarget::MidiDevice;
+	}
+	if (spec.plays == Plays::Kit) {
+		return spec.affect_entire ? sv::SaveTarget::KitPattern : sv::SaveTarget::DrumPattern;
+	}
+	return sv::SaveTarget::MelodicPattern;
+}
+
+/// @brief What stands for the guest on legacy's UI stack while a scene is up, as `ShellHostUI` does on the device: the
+///        clip view beneath is not the current UI.
+class GuestStandIn final : public UI {
+public:
+	UIType getUIType() override { return UIType::SHELL_HOST; }
+	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
+};
+GuestStandIn g_guest;
+
+/// @brief A scene on a shell over the fake surfaces, over the clip view, with the app's jobs run as the device runs
+///        them: the save job, the instrument load and the browser host's answers. A subclass opens its scene and names
+///        what is up.
+class ShellSide : public diff::Side {
+public:
+	ShellSide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
+	~ShellSide() override {
+		settle();
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		nullifyUIs();
+	}
+	ShellSide(const ShellSide&) = delete;
+	ShellSide& operator=(const ShellSide&) = delete;
+
+	void enter() override {
+		steps_ = 0;
+		offset_ms_ = 0;
+		nullifyUIs();
+		currentUIMode = UI_MODE_NONE;
+		setRootUILowLevel(&instrumentClipView);
+		// The clip view has drawn its sidebar before a browser opens over it: the one the scene leaves to it.
+		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
+		// Legacy's LEDs start dark, as the legacy side's do.
+		for (const LedName& l : kLeds) {
+			indicator_leds::stopLedBlinking(l.led);
+			indicator_leds::setLedState(l.led, false);
+		}
+		(void)openUI(&g_guest);
+		shell_.init(open_scene());
+		settle(0);
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		++steps_;
+		const uint32_t now = at_ms + offset_ms_;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] = deluge::ui::scenes::spec::board_xy(s.button);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)},
+			                      now);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, s.x, s.y, static_cast<int16_t>(s.down ? 64 : 0)},
+			                      now);
+			break;
+		case diff::Step::Kind::Encoder: {
+			const uint8_t index = s.encoder == EncoderRole::Select ? 3 : (s.encoder == EncoderRole::Horizontal ? 1 : 0);
+			shell_.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, static_cast<int16_t>(s.detents * 2)},
+			                      now);
+			break;
+		}
+		}
+		settle(now);
+		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
+			// The case holds the button past the long press, as the freezer fired legacy's timer.
+			offset_ms_ += sv::SaveScene::kLongPressMs + 1;
+			settle(at_ms + offset_ms_);
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		settle(at_ms + offset_ms_);
+		diff::Frame f;
+		const std::string_view top = top_name();
+		if (top != "none") {
+			f.oled = fake_.pbm(0);
+			// The device's pads: the scene's, and where it leaves the sidebar to the view beneath, that view's sidebar
+			// under the scene's greyout.
+			const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+			const std::optional<deluge::ui::widgets::grid::GreyoutMask> view_sidebar = sidebar_greyout();
+			for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+				for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+					if (view_sidebar.has_value() && x >= kDisplayWidth) {
+						RGB c = PadLEDs::image[y][x];
+						if (((view_sidebar->cols >> (diff::Mask::kColumns - 1 - x)) & 1U) != 0
+						    || ((view_sidebar->rows >> y) & 1U) != 0) {
+							c = c.greyOut(kGreyoutFull);
+						}
+						f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
+						continue;
+					}
+					const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+					f.pads[y][x] = {c.r, c.g, c.b};
+				}
+			}
+		}
+		f.model = top == "none" ? closed_digest(spec_, song_) : browser_digest(top);
+		f.popups = popups_and_errors(popups_.events());
+		popups_.clear();
+		return f;
+	}
+
+protected:
+	/// @return The scene to open, its context bound.
+	virtual deluge::ui::shell::SceneId open_scene() = 0;
+	/// @return What is up, as the digest names it: the browser's name, a menu's, or "none".
+	[[nodiscard]] virtual std::string_view browser_name() const = 0;
+	/// @return The digest of a frame with the browser or a menu over it up.
+	[[nodiscard]] virtual std::string browser_digest(std::string_view top) = 0;
+	/// @return The scene's greyout when it leaves the sidebar to the view beneath, which draws it; none when the scene
+	///         draws the sidebar itself.
+	[[nodiscard]] virtual std::optional<deluge::ui::widgets::grid::GreyoutMask> sidebar_greyout() const {
+		return std::nullopt;
+	}
+
+	/// @return The LEDs as the digest lists them, from @p browser's frame and, when a menu is up, the menu's over it.
+	[[nodiscard]] static std::string leds_of(deluge::ui::shell::Scene& browser, bool menu_up) {
+		deluge::ui::widgets::core::LedFrame frame;
+		browser.leds(frame);
+		if (menu_up) {
+			cm::context_menu_scene().leds(frame);
+		}
+		static constexpr std::array kIds{ButtonId::Load,       ButtonId::Save,    ButtonId::Back, ButtonId::Play,
+		                                 ButtonId::Keyboard,   ButtonId::Synth,   ButtonId::Kit,  ButtonId::Midi,
+		                                 ButtonId::Cv,         ButtonId::Session, ButtonId::Clip, ButtonId::Scale,
+		                                 ButtonId::CrossScreen};
+		static_assert(kIds.size() == kLeds.size(), "one button per digest LED");
+		std::string out;
+		for (size_t i = 0; i < kLeds.size(); i++) {
+			// An LED the scene leaves is legacy's (PLAY under the playback handler), as on the device.
+			const bool blinking = indicator_leds::getLedBlinkerIndex(kLeds[i].led) != 255;
+			const bool on = indicator_leds::ledStates[static_cast<uint8_t>(kLeds[i].led)];
+			std::string_view state = blinking ? "blink" : (on ? "on" : "off");
+			for (const auto& [id, led] : frame.entries()) {
+				if (id != static_cast<deluge::ui::widgets::core::LedId>(kIds[i])) {
+					continue;
+				}
+				using Kind = deluge::ui::widgets::core::LedState::Kind;
+				state = led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+			}
+			if (!out.empty()) {
+				out += ' ';
+			}
+			out += std::format("{}={}", kLeds[i].name, state);
+		}
+		return out;
+	}
+
+	const CaseSpec& spec_;
+	SongScope& song_;
+	deluge::ui::scenes::bind::test::RecordingCardActions cards_;
+
+private:
+	/// @brief Run the shell, and each job the device would, until none has more to do, taking each popup as legacy's
+	///        display took it.
+	void settle(std::optional<uint32_t> now = std::nullopt) {
+		for (int32_t i = 0; i < 20000; ++i) {
+			// A notice is recorded as it is pushed (`PopupCapture`): it is taken before the shell would show it again.
+			drain_notices();
+			if (now.has_value()) {
+				shell_.tick(*now);
+			}
+			deluge::gui::ui::pollShellBrowserHost();
+			drain_notices();
+			lift_popup();
+			bool busy = false;
+			if (deluge::gui::save::anySaveInFlight()) {
+				deluge::gui::save::saveRoutine();
+				busy = true;
+			}
+			if (deluge::gui::instrumentLoad.inFlight()) {
+				deluge::gui::instrumentLoad.routine();
+				busy = true;
+			}
+			if (deluge::gui::patternLoader.inFlight()) {
+				deluge::gui::patternLoader.routine();
+				busy = true;
+			}
+			if (!busy) {
+				break;
+			}
+		}
+		if (now.has_value()) {
+			drain_notices();
+			shell_.tick(*now);
+			deluge::gui::ui::pollShellBrowserHost();
+			drain_notices();
+			lift_popup();
+		}
+	}
+
+	/// @brief Take the notices before the shell shows them as its own popups: a notice is recorded as legacy's display
+	///        recorded it, an error as its code.
+	void drain_notices() {
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	}
+
+	/// @brief A popup a scene's action put up: record it as legacy's display recorded its own, and take it down, so the
+	///        frame's panel is the browser's page as legacy's is.
+	void lift_popup() {
+		const std::string lines = shell_.state_lines();
+		const size_t at = lines.find("notice ");
+		if (at == std::string::npos) {
+			return;
+		}
+		const size_t end = lines.find('\n', at);
+		const std::string line = lines.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+		const size_t space = line.find(' ');
+		popups_.shown(space == std::string::npos ? line : line.substr(space + 1));
+		(void)shell_.stack().remove(deluge::ui::shell::SceneKind::Popup);
+	}
+
+	[[nodiscard]] std::string_view top_name() {
+		if (shell_.stack().depth() == 0) {
+			return "none";
+		}
+		const deluge::ui::shell::Scene& top = shell_.stack().input_top();
+		if (top.kind() == cm::kContextMenuSceneKind) {
+			switch (cm::context_menu_scene().descriptor_id()) {
+			case cm::DescriptorId::OverwriteFile:
+				return "overwrite_menu";
+			case cm::DescriptorId::SaveOptions:
+				return "options_menu";
+			case cm::DescriptorId::DeleteFile:
+				return "delete_menu";
+			default:
+				return "menu";
+			}
+		}
+		return browser_name();
+	}
+
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	uitest::FakeSurfaceSet fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell shell_{fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	                                deluge::ui::shell::ShellConfig{}};
+	PopupCapture popups_;
+	size_t steps_ = 0;
+	uint32_t offset_ms_ = 0;
+};
+
+/// @brief The save browser, saving for real through the host's saver bound to the case's clip or MIDI track.
+class SaveSide final : public ShellSide {
+public:
+	using ShellSide::ShellSide;
+
+protected:
+	deluge::ui::shell::SceneId open_scene() override {
+		const bool midi = spec_.opens == Opens::SaveMidi;
+		const bool drum_only = spec_.plays == Plays::Kit && !spec_.affect_entire;
+		deluge::gui::shell_host::bind_preset_save(
+		    {.kind = midi ? deluge::gui::save::DocumentKind::MidiDevice : deluge::gui::save::DocumentKind::Pattern,
+		     .output_type = song_.song.instrument->type,
+		     .instrument = song_.song.instrument,
+		     .clip = song_.song.clip,
+		     .selected_drum_only = drum_only});
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
+		ctx.ports.card_actions = &cards_;
+		sv::save_scene().open(ctx);
+		return deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(save_row(spec_))};
+	}
+	[[nodiscard]] std::string_view browser_name() const override {
+		return spec_.opens == Opens::SaveMidi ? "save_midi" : "save_pattern";
+	}
+	[[nodiscard]] std::string browser_digest(std::string_view top) override {
+		const sv::SaveScene& scene = sv::save_scene();
+		return fx::browser_digest(top, model_digest(spec_, song_), leds_of(sv::save_scene(), top != browser_name()),
+		                          scene.current_dir(), scene.entered_text(), scene.file_index());
+	}
+};
+
+/// @brief The file browser on the MIDI device definition row, as the clip view's LOAD + mod encoder opens it, loading
+///        for real through the app's browser host.
+class MidiLoadSide final : public ShellSide {
+public:
+	using ShellSide::ShellSide;
+
+protected:
+	deluge::ui::shell::SceneId open_scene() override {
+		deluge::gui::ui::wireShellBrowserHost();
+		deluge::ui::scenes::menu::MenuContext ctx = deluge::gui::shell_host::midi_device_load_context();
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.card_actions = &cards_;
+		br::browser_scene().open(ctx);
+		return deluge::ui::shell::SceneId{br::kBrowserSceneKind,
+		                                  std::to_underlying(br::BrowserId::MidiDeviceDefinition)};
+	}
+	[[nodiscard]] std::string_view browser_name() const override { return "load_midi"; }
+	[[nodiscard]] std::optional<deluge::ui::widgets::grid::GreyoutMask> sidebar_greyout() const override {
+		return br::browser_scene().greyout_mask();
+	}
+	[[nodiscard]] std::string browser_digest(std::string_view top) override {
+		const br::BrowserScene& scene = br::browser_scene();
+		return fx::browser_digest(top, model_digest(spec_, song_), leds_of(br::browser_scene(), top != browser_name()),
+		                          scene.current_dir(), scene.entered_text(), scene.file_index());
+	}
+};
+
+/// @brief The pattern load browser, reading for real through the host's pattern loader bound as the clip view's
+///        LOAD + X binds it.
+class PatternSide final : public ShellSide {
+public:
+	using ShellSide::ShellSide;
+
+protected:
+	deluge::ui::shell::SceneId open_scene() override {
+		const bind::PatternRow row = spec_.plays != Plays::Kit ? bind::PatternRow::Melodic
+		                             : spec_.affect_entire     ? bind::PatternRow::Kit
+		                                                       : bind::PatternRow::Drum;
+		const bind::PasteMode mode = spec_.mode == Mode::NoOverwrite ? bind::PasteMode::NoOverwrite
+		                             : spec_.mode == Mode::NoScaling ? bind::PasteMode::NoScaling
+		                                                             : bind::PasteMode::Plain;
+		deluge::gui::shell_host::bind_pattern_load(row, mode);
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.pattern_load = &deluge::gui::shell_host::pattern_load();
+		ctx.ports.card_actions = &cards_;
+		pt::pattern_load_scene().open(ctx);
+		return deluge::ui::shell::SceneId{pt::kPatternLoadSceneKind, 0};
+	}
+	[[nodiscard]] std::string_view browser_name() const override { return "load_pattern"; }
+	[[nodiscard]] std::string browser_digest(std::string_view top) override {
+		const pt::PatternLoadScene& scene = pt::pattern_load_scene();
+		return fx::browser_digest(top, model_digest(spec_, song_),
+		                          leds_of(pt::pattern_load_scene(), top != browser_name()), scene.current_dir(),
+		                          scene.entered_text(), scene.file_index());
+	}
+	[[nodiscard]] std::optional<deluge::ui::widgets::grid::GreyoutMask> sidebar_greyout() const override {
+		return pt::pattern_load_scene().greyout_mask();
+	}
+};
+
+// --- the cases ------------------------------------------------------------------------------------------
+
+void click(std::vector<diff::Step>& steps, ButtonId b) {
+	steps.push_back(diff::Step::press(b, true));
+	steps.push_back(diff::Step::press(b, false));
+}
+
+void tap(std::vector<diff::Step>& steps, uint8_t x, uint8_t y) {
+	steps.push_back(diff::Step::pad(x, y, true));
+	steps.push_back(diff::Step::pad(x, y, false));
+}
+
+void turn(std::vector<diff::Step>& steps, EncoderRole role, int32_t detents) {
+	steps.push_back(diff::Step::turn(role, detents));
+}
+
+constexpr uint8_t kMuteColumn = 16;
+
+/// The melodic folder lists PAT000, PAT001, ZBROKEN, ZGROOVES; a pattern load opens on PAT000. The definitions folder
+/// lists DEV000, DEV001, ZBROKEN.
+///
+/// @return Every case, in the order the files are written.
+const std::vector<CaseSpec>& cases() {
+	static const std::vector<CaseSpec> all = [] {
+		std::vector<CaseSpec> v;
+		const auto add = [&](std::string name, std::vector<diff::Step> steps) -> CaseSpec& {
+			CaseSpec& spec = v.emplace_back();
+			spec.c = diff::Case{.name = std::move(name), .steps = std::move(steps)};
+			spec.folder = std::string{kMelodic};
+			return spec;
+		};
+		const auto kit = [](CaseSpec& c, bool entire) -> CaseSpec& {
+			c.plays = Plays::Kit;
+			c.affect_entire = entire;
+			c.folder = std::string{entire ? kKitPatterns : kDrumPatterns};
+			return c;
+		};
+		const auto midi = [](CaseSpec& c, Opens opens, bool linked) -> CaseSpec& {
+			c.plays = Plays::Midi;
+			c.opens = opens;
+			c.linked = linked;
+			c.folder = std::string{kDefinitions};
+			return c;
+		};
+		std::vector<diff::Step> s;
+
+		// The pattern load's opening in each mode, then BACK at the top; the kit's and the drum's.
+		click(s, ButtonId::Back);
+		add("pattern_open_plain", s);
+		add("pattern_open_nooverwrite", s).mode = Mode::NoOverwrite;
+		add("pattern_open_noscaling", s).mode = Mode::NoScaling;
+		kit(add("kit_pattern_open", s), true);
+		kit(add("drum_pattern_open", s), false);
+		s.clear();
+
+		// A scroll in each mode loads nothing.
+		turn(s, EncoderRole::Select, 1);
+		turn(s, EncoderRole::Select, -1);
+		add("pattern_scroll_plain", s);
+		add("pattern_scroll_nooverwrite", s).mode = Mode::NoOverwrite;
+		// Without scaling the scene clears the clip on the move; legacy's clear leaves the notes (D232).
+		{
+			CaseSpec& noscaling = add("pattern_scroll_noscaling", s);
+			noscaling.mode = Mode::NoScaling;
+			noscaling.c.mask.model_d_row = 232;
+		}
+		s.clear();
+
+		// PLAY on a file, on a folder, and in an empty folder.
+		click(s, ButtonId::Play);
+		add("pattern_play_file", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::Play);
+		add("pattern_play_folder", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::SelectEnc);
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::Play);
+		add("pattern_play_empty", s);
+		s.clear();
+
+		// Select on a file pastes and closes; twice (the second paste reverts the first); in no-overwrite and
+		// no-scaling; the drum's.
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::SelectEnc);
+		add("pattern_paste", s);
+		add("pattern_paste_nooverwrite", s).mode = Mode::NoOverwrite;
+		{
+			CaseSpec& noscaling = add("pattern_paste_noscaling", s); // D232, as the scroll above
+			noscaling.mode = Mode::NoScaling;
+			noscaling.c.mask.model_d_row = 232;
+		}
+		s.clear();
+		click(s, ButtonId::Play);
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::Load);
+		add("pattern_paste_after_preview", s);
+		s.clear();
+		click(s, ButtonId::SelectEnc);
+		kit(add("drum_pattern_paste", s), false);
+		s.clear();
+
+		// BACK at the top after a preview undoes it; into a folder and back up; Shift+SAVE on a file and a folder.
+		click(s, ButtonId::Play);
+		click(s, ButtonId::Back);
+		add("pattern_back_top", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		click(s, ButtonId::SelectEnc);
+		click(s, ButtonId::Back);
+		add("pattern_back_deeper", s);
+		s.clear();
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		click(s, ButtonId::Save);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		add("pattern_delete", s);
+		s.clear();
+		turn(s, EncoderRole::Select, 3);
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		click(s, ButtonId::Save);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		add("pattern_delete_folder", s);
+		s.clear();
+
+		// A file that is not a pattern: legacy shows the error code for no error, the scene the read's own (D229). The
+		// sidebar's exit after a preview: legacy leaves the preview pasted, the scene undoes the visit (D228).
+		turn(s, EncoderRole::Select, 2);
+		click(s, ButtonId::Play);
+		add("pattern_broken", s).c.mask.popups_d_row = 229;
+		s.clear();
+		click(s, ButtonId::Play);
+		tap(s, kMuteColumn, 0);
+		add("pattern_sidebar_exit", s).c.mask.model_d_row = 228;
+		s.clear();
+
+		// The MIDI device load: linked (D230) and unlinked opens, then BACK; a load; a load that fails; input while a
+		// load is out; BACK deeper is the same as at the top in a flat folder; the sidebar's exit.
+		click(s, ButtonId::Back);
+		{
+			// D230: legacy searches for the linked name with `.XML` appended again and lands on the folder's first
+			// file; the scene lands on the linked one.
+			CaseSpec& linked = midi(add("midi_load_linked", s), Opens::LoadMidi, true);
+			linked.c.mask.oled_d_row = 230;
+			linked.c.mask.model_d_row = 230;
+		}
+		midi(add("midi_load_unlinked", s), Opens::LoadMidi, false);
+		s.clear();
+		turn(s, EncoderRole::Select, 1);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_load", s), Opens::LoadMidi, false);
+		s.clear();
+		turn(s, EncoderRole::Select, 2);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_load_error", s), Opens::LoadMidi, false);
+		s.clear();
+		tap(s, kMuteColumn, 0);
+		midi(add("midi_sidebar_exit", s), Opens::LoadMidi, false);
+		s.clear();
+
+		// The pattern saves: each title, then a save; over an existing file (OVERWRITE, accepted); the long press's
+		// options; BACK at the top.
+		click(s, ButtonId::SelectEnc);
+		add("pattern_save_melodic", s).opens = Opens::SavePattern;
+		kit(add("pattern_save_kit", s), true).opens = Opens::SavePattern;
+		kit(add("pattern_save_drum", s), false).opens = Opens::SavePattern;
+		s.clear();
+		turn(s, EncoderRole::Select, -4);
+		click(s, ButtonId::SelectEnc);
+		click(s, ButtonId::SelectEnc);
+		add("pattern_save_overwrite", s).opens = Opens::SavePattern;
+		s.clear();
+		s.push_back(diff::Step::press(ButtonId::SelectEnc, true));
+		s.push_back(diff::Step::press(ButtonId::SelectEnc, false));
+		{
+			CaseSpec& o = add("pattern_save_options", s);
+			o.opens = Opens::SavePattern;
+			o.hold_after = 1;
+		}
+		s.clear();
+		click(s, ButtonId::Back);
+		add("pattern_save_back", s).opens = Opens::SavePattern;
+		s.clear();
+
+		// The MIDI device saves: linked (the name offered is the linked file's, so the save asks to overwrite) and
+		// unlinked opens, then a save; the overwrite accepted, linking the track.
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_save_linked", s), Opens::SaveMidi, true);
+		midi(add("midi_save_unlinked", s), Opens::SaveMidi, false);
+		click(s, ButtonId::SelectEnc);
+		midi(add("midi_save_overwrite", s), Opens::SaveMidi, true);
+		s.clear();
+		return v;
+	}();
+	return all;
+}
+
+} // namespace
+
+// clang-format off
+describe pattern_browser_differential_body("the pattern and MIDI device browsers against legacy's", $ {
+	it("draws and does what legacy's pattern and MIDI device browsers did, for every case", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		for (const CaseSpec& spec : cases()) {
+			const std::optional<std::string> text =
+			    diff::read_file(fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name));
+			const std::optional<std::vector<diff::Frame>> frames =
+			    text.has_value() ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(spec.c.name + " is frozen");
+			if (!frames.has_value()) {
+				continue;
+			}
+			write_card();
+			SongScope song{spec};
+			diff::FrozenSide frozen{*frames};
+			std::optional<diff::Divergence> d;
+			if (spec.opens == Opens::LoadMidi) {
+				MidiLoadSide scene{spec, song};
+				d = diff::run(spec.c, frozen, scene);
+			}
+			else if (spec.opens == Opens::LoadPattern) {
+				PatternSide scene{spec, song};
+				d = diff::run(spec.c, frozen, scene);
+			}
+			else {
+				SaveSide scene{spec, song};
+				d = diff::run(spec.c, frozen, scene);
+			}
+			expect(diff::report(spec.c, d)).to_equal(std::string{});
+		}
+	});
+
+	it("lands the MIDI device load on the track's linked file, not the folder's first (D230)", _ {
+		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+		write_card();
+		for (const CaseSpec& spec : cases()) {
+			if (spec.c.name != "midi_load_linked") {
+				continue;
+			}
+			SongScope song{spec};
+			MidiLoadSide scene{spec, song};
+			scene.enter();
+			expect(std::string{br::browser_scene().entered_text()}).to_equal(std::string{"DEV001"});
+			expect(br::browser_scene().file_index()).to_equal(1);
+		}
+	});
+
+	it("reads every frozen case: it decodes, with one frame more than its case has steps", _ {
+		for (const CaseSpec& spec : cases()) {
+			const std::filesystem::path path = fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name);
+			std::ifstream file{path, std::ios::binary};
+			const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
+			const std::optional<std::vector<diff::Frame>> frames = diff::frozen_decode(frozen);
+			expect(frames.has_value()).to_be_true(spec.c.name + " decodes");
+			if (frames.has_value()) {
+				expect(frames->size()).to_equal(spec.c.steps.size() + 1, spec.c.name + " has a frame per step and one on entry");
+			}
+		}
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(pattern_browser_differential_spec, pattern_browser_differential_body)

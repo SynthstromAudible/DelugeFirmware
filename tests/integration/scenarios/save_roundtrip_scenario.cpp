@@ -53,7 +53,6 @@
 
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -107,7 +106,6 @@ private:
 	static void save(bool mayOverwrite) {
 		songSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = mayOverwrite,
 		        .collectingSamples = false,
 		        .filePath =

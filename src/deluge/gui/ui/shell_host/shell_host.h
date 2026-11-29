@@ -5,6 +5,7 @@
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
 
 #include <cstdint>
 #include <optional>
@@ -97,6 +98,15 @@ void bind_preset_load_instrument(OutputType type, Instrument* instrument, Instru
 /// @brief Bind the preset loader to loading a synth into the kit row @p row (index @p rowIndex) of @p kit, played by
 ///        @p clip; @p drum is the row's sound, or null.
 void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
+
+/// @brief The host's PatternLoad: the pattern load browser's reads, through `patternLoader`.
+[[nodiscard]] deluge::ui::scenes::bind::PatternLoad& pattern_load();
+/// @brief Bind the pattern loader to the visit about to open: the clip's row and the paste mode.
+void bind_pattern_load(deluge::ui::scenes::bind::PatternRow row, deluge::ui::scenes::bind::PasteMode mode);
+
+/// @return The menu context the MIDI device definition browser reads the current clip's track through: the one the
+///         track's menu would open with.
+[[nodiscard]] deluge::ui::scenes::menu::MenuContext midi_device_load_context();
 /// @brief The host's SongPreview: a song file's preview pads, read through the prefix channel.
 [[nodiscard]] deluge::ui::scenes::bind::SongPreview& song_preview();
 /// @brief How long a song preview's read may go unanswered before it gives up with `Error::SD_CARD`: the channel stall

@@ -32,12 +32,14 @@
 ///     pressed at that moment must land its own load (PT-SUPERSEDE). No leg may make a synchronous card call on the
 ///     interaction tier after boot (PT-TIER): the pattern's bytes must arrive through the channels.
 
+#include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/browser.h"
-#include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/pattern_loader.h"
+#include "gui/ui/load_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
@@ -50,6 +52,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "util/string.h"
 
 #include <cstdio>
@@ -73,7 +76,8 @@ using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
 
 constexpr const char* kFolder = "PATTERNS/MELODIC";
-constexpr const char* kName = "PT_TEST.XML";
+/// The fixture's name as the browser's entered text shows it, without its extension.
+constexpr const char* kStem = "PT_TEST";
 constexpr const char* kPath = "PATTERNS/MELODIC/PT_TEST.XML";
 /// The rows the fixture writes notes on, as display rows of the clip: display rows are in the clip's scale by
 /// construction, so the rows survive whatever scale the boot song is in.
@@ -120,6 +124,8 @@ InstrumentClip* g_clip = nullptr;
 std::vector<std::string> g_expected;
 /// The meter's per-entry counts when the first leg began: every synchronous call after it is the code under test's.
 std::vector<uint32_t> g_entryBefore;
+/// Each meter entry's synchronous calls during the legs' reads, summed over the legs (`accumulateTier`).
+std::vector<uint32_t> g_entryDuringReads;
 
 /// Every note in the clip, as "yNote:pos:length:velocity" in row then position order.
 std::vector<std::string> notesOf(InstrumentClip* clip) {
@@ -178,8 +184,7 @@ bool writePatternFile() {
 	return true;
 }
 
-/// Remove every note from the clip, as the clip's CLEAR gesture does. `patternClear()` is not used: it clears the
-/// clip with `clearSequenceAndMPE` false, which leaves the notes where they are.
+/// Remove every note from the clip, as the clip's CLEAR gesture does.
 void clearNotes() {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = currentSong->setupModelStackWithCurrentClip(memory);
@@ -194,24 +199,38 @@ void snapshotTier() {
 	}
 }
 
+/// Add the calls each meter entry made since `snapshotTier` to the legs' sum. The window is a leg's read: from its
+/// act, the listing landed, to its end. The listing is the browse core's, which every scene browser shares; what this
+/// gate holds to the channel is the pattern read.
+void accumulateTier() {
+	g_entryDuringReads.resize(deluge_tier_sync_entries(), 0);
+	for (uint8_t e = 0; e < deluge_tier_sync_entries(); ++e) {
+		g_entryDuringReads[e] += deluge_tier_sync_count(e) - ((e < g_entryBefore.size()) ? g_entryBefore[e] : 0);
+	}
+}
+
+/// Whether the pattern load browser is up on the guest.
+bool patternBrowserOnTop() {
+	return deluge::harness::guestTop(deluge::ui::scenes::pattern_load::kPatternLoadSceneKind);
+}
+
 /// Open the pattern browser on the clip, as the clip view's LOAD gesture does.
 bool openBrowser(const char* leg) {
 	currentUIMode = UI_MODE_NONE;
-	const bool opened = openUI(&loadPatternUI);
-	if (opened) {
-		loadPatternUI.setupLoadPatternUI();
-	}
-	printf("PT-OPEN leg=%s opened=%d browserOnTop=%d\n", leg, opened ? 1 : 0, getCurrentUI() == &loadPatternUI ? 1 : 0);
+	const bool opened = deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
+	deluge::harness::guestTick();
+	printf("PT-OPEN leg=%s opened=%d browserOnTop=%d\n", leg, opened ? 1 : 0, patternBrowserOnTop() ? 1 : 0);
 	if (!opened) {
 		g_report.fail("the pattern browser could not be opened");
 	}
 	return opened;
 }
 
-/// Tick the browser while its listing runs, as its graphics routine is ticked on the device. True once it has finished.
+/// Tick the guest while the browser's listing runs, as the guest's tick runs it on the device. True once it has
+/// finished.
 bool listingFinished() {
-	if (Browser::isListingInProgress()) {
-		getCurrentUI()->graphicsRoutine();
+	if (deluge::ui::scenes::pattern_load::pattern_load_scene().listing_busy()) {
+		deluge::harness::guestTick();
 		return false;
 	}
 	return true;
@@ -219,9 +238,9 @@ bool listingFinished() {
 
 /// Whether the listing left the fixture selected.
 bool fixtureSelected(const char* leg) {
-	FileItem* item = Browser::getCurrentFileItem();
-	const std::string name = (item != nullptr) ? std::string{item->displayName()} : std::string{"-"};
-	const bool selected = (item != nullptr) && !item->isFolder && deluge::string::caselessEquals(name, kName);
+	const auto& browser = deluge::ui::scenes::pattern_load::pattern_load_scene();
+	const std::string name{browser.entered_text()};
+	const bool selected = browser.file_index() >= 0 && deluge::string::caselessEquals(name, kStem);
 	printf("PT-LISTED leg=%s selected=%d name=%s\n", leg, selected ? 1 : 0, name.c_str());
 	if (!selected) {
 		g_report.fail("the listing did not select the fixture");
@@ -244,24 +263,24 @@ const char* legName(Leg leg) {
 	}
 }
 
-/// Tick the browser's graphics routine while it is open. The pattern read runs on its own job, which the app loop runs
-/// when the read is asked for and when the channel answers.
+/// Tick the guest while the browser is up. The pattern read runs on its own job, which the app loop runs when the read
+/// is asked for and when the channel answers.
 void tickLoad() {
-	if (getCurrentUI() == &loadPatternUI) {
-		loadPatternUI.graphicsRoutine();
+	if (patternBrowserOnTop()) {
+		deluge::harness::guestTick();
 	}
 }
 
 /// Whether the leg has finished: no pattern read left in flight.
 bool legSettled() {
-	return !loadPatternUI.loadInFlight();
+	return !deluge::gui::patternLoader.inFlight();
 }
 
 void reportLeg() {
 	const std::vector<std::string> notes = notesOf(g_clip);
 	const bool wantNotes = (g_leg != Leg::Discard);
 	const bool landed = wantNotes ? (notes == g_expected) : notes.empty();
-	const bool browserOnTop = getCurrentUI() == &loadPatternUI;
+	const bool browserOnTop = patternBrowserOnTop();
 	// Enter closes the browser; a preview leaves it open.
 	const bool browserRight = browserOnTop == (g_leg == Leg::Preview);
 	const bool ok = landed && legSettled() && browserRight;
@@ -271,7 +290,7 @@ void reportLeg() {
 	       : g_leg == Leg::Discard ? "DISCARD"
 	                               : "SUPERSEDE",
 	       ok ? 1 : 0, static_cast<int>(notes.size()), wantNotes ? static_cast<int>(g_expected.size()) : 0,
-	       g_wait.ticks(), browserOnTop ? 1 : 0, loadPatternUI.loadInFlight() ? 1 : 0);
+	       g_wait.ticks(), browserOnTop ? 1 : 0, deluge::gui::patternLoader.inFlight() ? 1 : 0);
 	if (!ok) {
 		switch (g_leg) {
 		case Leg::Load:
@@ -294,11 +313,10 @@ void reportLeg() {
 void actOverHeldRead() {
 	using namespace deluge::hid::button;
 	if (g_leg == Leg::Discard) {
-		(void)loadPatternUI.buttonAction(BACK, true);
+		deluge::harness::guestPress(BACK);
 	}
 	else {
-		(void)loadPatternUI.buttonAction(SELECT_ENC, true);
-		(void)loadPatternUI.buttonAction(SELECT_ENC, false);
+		deluge::harness::guestPress(SELECT_ENC);
 	}
 }
 
@@ -307,19 +325,16 @@ void act() {
 	using namespace deluge::hid::button;
 	switch (g_leg) {
 	case Leg::Load:
-		(void)loadPatternUI.buttonAction(SELECT_ENC, true);
-		(void)loadPatternUI.buttonAction(SELECT_ENC, false);
+		deluge::harness::guestPress(SELECT_ENC);
 		break;
 	case Leg::Preview:
 		// Press and release: the press previews, and each edge toggles playback, so the pair leaves it stopped.
-		(void)loadPatternUI.buttonAction(PLAY, true);
-		(void)loadPatternUI.buttonAction(PLAY, false);
+		deluge::harness::guestPress(PLAY);
 		break;
 	case Leg::Discard:
 	case Leg::Supersede:
 		// The preview first; the second press waits in Stage::Hold until the channel holds the preview's buffer.
-		(void)loadPatternUI.buttonAction(PLAY, true);
-		(void)loadPatternUI.buttonAction(PLAY, false);
+		deluge::harness::guestPress(PLAY);
 		break;
 	default:
 		break;
@@ -335,7 +350,7 @@ bool touchesCard(const char* name) {
 void report() {
 	uint32_t total = 0;
 	for (uint8_t e = 0; e < deluge_tier_sync_entries(); ++e) {
-		const uint32_t n = deluge_tier_sync_count(e) - ((e < g_entryBefore.size()) ? g_entryBefore[e] : 0);
+		const uint32_t n = (e < g_entryDuringReads.size()) ? g_entryDuringReads[e] : 0;
 		if (n != 0) {
 			printf("PT-TIER-AT entry=%s n=%u card=%d\n", deluge_tier_sync_name(e), n,
 			       touchesCard(deluge_tier_sync_name(e)) ? 1 : 0);
@@ -390,8 +405,8 @@ void runTick() {
 		if (playbackHandler.playbackState) {
 			playbackHandler.endPlayback();
 		}
-		if (getCurrentUI() == &loadPatternUI) {
-			loadPatternUI.close();
+		if (patternBrowserOnTop()) {
+			deluge::harness::guestClose();
 		}
 		clearNotes();
 		if (!notesOf(g_clip).empty()) {
@@ -413,6 +428,7 @@ void runTick() {
 		break;
 
 	case Stage::Act:
+		snapshotTier();
 		if (g_leg == Leg::Discard || g_leg == Leg::Supersede) {
 			// The read runs when its channel answers, so with no hold it can land before the next tick looks for it.
 			deluge_file_bytes_set_latency_ms(kHoldMs);
@@ -432,8 +448,8 @@ void runTick() {
 		// Ticked until the preview's read is issued, so the second press has to wait a held buffer out rather than
 		// drop a read the channel has not started.
 		tickLoad();
-		const bool issued = loadPatternUI.readIssued();
-		if (!issued && !loadPatternUI.loadInFlight()) {
+		const bool issued = deluge::gui::patternLoader.readIssued();
+		if (!issued && !deluge::gui::patternLoader.inFlight()) {
 			deluge_file_bytes_set_latency_ms(0);
 			g_report.fail("the preview's load ended before its read was held");
 			g_stage = Stage::Report;
@@ -461,6 +477,7 @@ void runTick() {
 		tickLoad();
 		// An expired wait still reports the leg: its PT line is the evidence of how far the load got.
 		if (g_wait.done(legSettled())) {
+			accumulateTier();
 			reportLeg();
 			g_leg = static_cast<Leg>(static_cast<uint8_t>(g_leg) + 1);
 			g_stage = (g_leg == Leg::Count) ? Stage::Report : Stage::Clear;
@@ -471,8 +488,8 @@ void runTick() {
 		if (playbackHandler.playbackState) {
 			playbackHandler.endPlayback();
 		}
-		if (getCurrentUI() == &loadPatternUI) {
-			loadPatternUI.close();
+		if (patternBrowserOnTop()) {
+			deluge::harness::guestClose();
 		}
 		report();
 		g_stage = Stage::Done;

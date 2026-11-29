@@ -1,0 +1,31 @@
+# A drum pattern: KIT turns the boot clip into a kit and SELECT keeps the first factory kit; auditioning row 0 selects
+# its drum; a note drawn on the row; SAVE + X opens "Save Drum Pattern" and SELECT saves; LOAD + X opens "Load Drum
+# Pattern"; a press on the mute column leaves.
+# card: content/sweep-bare.img
+100   snapshot boot
+300   button Kit down
+320   button Kit up
+2500  button SelectEnc down
+2520  button SelectEnc up
+4000  snapshot kit
+4300  pad 17 0 down
+4320  pad 17 0 up
+4600  pad 2 0 down
+4620  pad 2 0 up
+5000  snapshot drum-note
+5300  button Save down
+5500  button XEnc down
+5520  button XEnc up
+5600  button Save up
+7000  snapshot save-browser
+7300  button SelectEnc down
+7320  button SelectEnc up
+9000  snapshot saved
+9300  button Load down
+9500  button XEnc down
+9520  button XEnc up
+9600  button Load up
+11000 snapshot load-browser
+11300 pad 16 0 down
+11320 pad 16 0 up
+12800 snapshot left

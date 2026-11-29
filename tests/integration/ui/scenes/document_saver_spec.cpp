@@ -7,7 +7,9 @@
 #include "support/song_fixture.h"
 
 #include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
@@ -34,8 +36,7 @@ void heard(DocumentSaveEvent event, const deluge::storage::SaveRequest& /*reques
 
 /// @return A request to save the current synth as `SYNTHS/<name>.XML`.
 deluge::storage::SaveRequest request_for(const std::string& name, bool may_overwrite) {
-	return {.consumer = deluge::storage::SaveConsumer::EnterKey,
-	        .mayOverwrite = may_overwrite,
+	return {.mayOverwrite = may_overwrite,
 	        .collectingSamples = false,
 	        .filePath = "SYNTHS/" + name + ".XML",
 	        .enteredText = name,
@@ -46,17 +47,6 @@ deluge::storage::SaveRequest request_for(const std::string& name, bool may_overw
 bool on_card(const char* path) {
 	return StorageManager::fileExists(path).value_or(false);
 }
-
-/// @brief A save screen whose document does not end as its read-back expects: the check must fail it.
-class WrongTailScreen final : public SaveUI {
-public:
-	bool serializeForSave(XMLSerializer& into) override {
-		into.write("<doc>\n</doc>\n");
-		return true;
-	}
-	[[nodiscard]] const char* verifyTailForSave() const override { return "\n</other>\n"; }
-	UIType getUIType() override { return UIType::NONE; }
-};
 
 /// @brief Run the save until it ends, as the save job would.
 void run_out() {
@@ -239,8 +229,7 @@ describe document_saver("the document saver", $ {
 
 	it("fails a write the card refuses (its folder is a file), showing why and writing nothing", _ {
 		Scope scope;
-		const deluge::storage::SaveRequest nowhere{.consumer = deluge::storage::SaveConsumer::EnterKey,
-		                                           .mayOverwrite = false,
+		const deluge::storage::SaveRequest nowhere{.mayOverwrite = false,
 		                                           .collectingSamples = false,
 		                                           .filePath = "SYNTHS/BASS.XML/X.XML",
 		                                           .enteredText = "X",
@@ -257,18 +246,69 @@ describe document_saver("the document saver", $ {
 	});
 
 	it("fails a document whose read-back finds the wrong ending, and counts it as neither saved nor verified", _ {
+		// A preset job whose type disagrees with what it writes: the synth's document ends `</sound>`, the kit's tail is
+		// what the read-back looks for.
 		Scope scope;
-		static WrongTailScreen screen;
 		const int32_t completed = documentSaver.savesCompleted();
 		const int32_t verified = documentSaver.savesVerified();
 		expect(documentSaver.beginSave(request_for("WRONGTAIL", false),
-		                               {.kind = deluge::gui::save::DocumentKind::Legacy, .legacy = &screen}, &heard))
+		                               {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+		                                .output_type = OutputType::KIT,
+		                                .instrument = scope.song.instrument,
+		                                .clip = scope.song.clip},
+		                               &heard))
 		    .to_be_true();
 		run_out();
 		expect(g_events.size()).to_equal(std::size_t{1});
 		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Failed));
 		expect(documentSaver.savesCompleted()).to_equal(completed);
 		expect(documentSaver.savesVerified()).to_equal(verified);
+	});
+
+	it("writes a pattern of the clip's notes and says PATTERN SAVED, with no read-back", _ {
+		Scope scope;
+		UI* const root = getRootUI();
+		setRootUILowLevel(&instrumentClipView);
+		const int32_t verified = documentSaver.savesVerified();
+		PopupCapture popups;
+		expect(documentSaver.beginSave(request_for("PATTERN1", false),
+		                               {.kind = deluge::gui::save::DocumentKind::Pattern,
+		                                .output_type = OutputType::SYNTH,
+		                                .instrument = scope.song.instrument,
+		                                .clip = scope.song.clip},
+		                               &heard))
+		    .to_be_true();
+		run_out();
+		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Saved));
+		expect(on_card("SYNTHS/PATTERN1.XML")).to_be_true();
+		expect(documentSaver.savesVerified()).to_equal(verified);
+		bool said = false;
+		for (const auto& e : popups.events()) {
+			said = said || e.text == deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED);
+		}
+		expect(said).to_be_true();
+		if (root != nullptr) {
+			setRootUILowLevel(root);
+		}
+	});
+
+	it("writes a MIDI track's device definition and links the track to the file it wrote", _ {
+		fx::SongFixture midi = fx::make_midi_song();
+		Song* const saved = currentSong;
+		fx::make_current(midi.song);
+		g_events.clear();
+		auto* const instrument = static_cast<MIDIInstrument*>(midi.instrument);
+		expect(documentSaver.beginSave(request_for("DEVICE", false),
+		                               {.kind = deluge::gui::save::DocumentKind::MidiDevice,
+		                                .output_type = OutputType::MIDI_OUT,
+		                                .instrument = instrument},
+		                               &heard))
+		    .to_be_true();
+		run_out();
+		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Saved));
+		expect(on_card("SYNTHS/DEVICE.XML")).to_be_true();
+		expect(instrument->deviceDefinitionFileName).to_equal(std::string{"SYNTHS/DEVICE.XML"});
+		fx::make_current(saved);
 	});
 
 	it("refuses a kit row's sound onto a slot another instrument in the song holds", _ {

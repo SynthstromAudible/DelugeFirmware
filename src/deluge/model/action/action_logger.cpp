@@ -17,7 +17,6 @@
 #include "model/action/action_logger.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -58,6 +57,7 @@
 #include "util/functions.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
+#include "util/pattern_load_open.h"
 #include <iterator>
 #include <new>
 #include <string.h>
@@ -108,10 +108,10 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// If not on a View, not allowed!
 	// Exception for sound editor note editor UI which can edit notes on the grid
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
-	// Exception for loadPatternUI which does edit note rows on the grid
+	// Exception for the pattern load browser, which pastes into the clip's note rows
 	if ((getCurrentUI() != getRootUI())
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && (getCurrentUI() != &loadPatternUI)) {
+	    && !deluge::gui::ui::patternLoadOpen()) {
 		return nullptr;
 	}
 

@@ -45,11 +45,15 @@ inline constexpr deluge::ui::shell::SceneKind kSaveSceneKind =
 
 /// @brief What a save browser saves; `SceneId::arg` selects one.
 enum class SaveTarget : uint16_t {
-	Song = 0,   ///< the song (`SaveSongUI`)
-	Synth,      ///< the current synth's preset (`SaveInstrumentPresetUI`)
-	Kit,        ///< the current kit's preset
-	MidiPreset, ///< the current MIDI instrument's preset
-	KitRow,     ///< a kit row's sound, as a synth preset (`SaveKitRowUI`)
+	Song = 0,       ///< the song (`SaveSongUI`)
+	Synth,          ///< the current synth's preset (`SaveInstrumentPresetUI`)
+	Kit,            ///< the current kit's preset
+	MidiPreset,     ///< the current MIDI instrument's preset
+	KitRow,         ///< a kit row's sound, as a synth preset (`SaveKitRowUI`)
+	MelodicPattern, ///< the clip's notes (`SavePatternUI`)
+	KitPattern,     ///< a kit clip's notes, every row (`SavePatternUI` under affect-entire)
+	DrumPattern,    ///< the selected drum's row (`SavePatternUI` without affect-entire)
+	MidiDevice,     ///< a MIDI track's device definition (`SaveMidiDeviceDefinitionUI`)
 	Count,
 };
 
@@ -60,13 +64,17 @@ struct SaveDescriptor {
 	const gfx::oled::Icon* file_icon_edge; ///< a one-column part drawn after the icon (MIDI's), or null
 	std::string_view slot_prefix;          ///< the prefix a slot name starts with ("SONG", "SYNT")
 	std::string_view default_dir; ///< where the browser opens with no folder of its own, and is made if missing
-	deluge::ui::shell::ButtonId blink_led; ///< blinks with BACK and SAVE: SESSION for the song, the preset's type
-	bool view_leds_off;                    ///< the view LEDs go off while the browser is up (the song save)
-	bool collect_media;                    ///< COLLECT MEDIA is among the options (the song save)
+	/// Blinks with BACK and SAVE: SESSION for the song, a preset's type; none for a pattern or a definition.
+	std::optional<deluge::ui::shell::ButtonId> blink_led;
+	bool view_leds_off; ///< the view LEDs go off while the browser is up (the song save)
+	bool collect_media; ///< COLLECT MEDIA is among the options (the song save)
 	/// The text starts as what is saved's own name, with no entry selected, whether or not its file is in the folder
 	/// (a preset). Otherwise the browser lands on the song's file and offers its next free variation.
 	bool keeps_name;
 	bool uses_preset_port; ///< saved through `preset_save`, not `song_save`
+	bool load_is_main;     ///< LOAD saves as Select does (a pattern, a definition)
+	/// BACK in the default folder closes rather than going up a folder (a pattern, a definition).
+	bool back_closes_in_default_dir;
 };
 
 /// @return The descriptor of @p target; `Count` or past it answers the song's.
@@ -138,6 +146,8 @@ public:
 
 	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
+	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
 	[[nodiscard]] int32_t cursor() const { return browse_.edit().cursor; }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] State state() const { return state_; }

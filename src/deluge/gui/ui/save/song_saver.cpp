@@ -18,7 +18,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_browser_seams.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
@@ -91,7 +91,7 @@ void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener 
 	existsRequest_ = request;
 	collectStallBound_.reset();
 	collectPhase_ = CollectPhase::EXISTS;
-	deluge::runtime::appLoop.request(SaveUI::saveJob);
+	deluge::runtime::appLoop.request(deluge::gui::save::saveJob);
 }
 
 void SongSaver::endSave(SongSaveEvent event) {
@@ -390,7 +390,7 @@ bool SongSaver::deferCollection() {
 	if (collectStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	SaveUI::waitUntil(collectStallBound_.deadlineUs());
+	deluge::gui::save::waitUntil(collectStallBound_.deadlineUs());
 	return true;
 }
 
@@ -612,7 +612,7 @@ bool SongSaver::deferDocument() {
 	if (docStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	SaveUI::waitUntil(docStallBound_.deadlineUs());
+	deluge::gui::save::waitUntil(docStallBound_.deadlineUs());
 	return true;
 }
 
@@ -761,7 +761,7 @@ void SongSaver::runWritePhase() {
 		docWriteIssued_ = true;
 		docStallBound_.reset();
 		// Only its answer ends this wait, re-checked in case its wake is lost: see the PENDING branch below.
-		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 
@@ -773,7 +773,7 @@ void SongSaver::runWritePhase() {
 		// Waited out however long the card takes, and not counted against the stall bound: the write is copying
 		// from the staged document and cannot be cancelled, so giving up would only release the serialiser under it.
 		// Its answer brings the job back, re-checked in case that wake is lost.
-		SaveUI::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 	if (collected == DELUGE_CHANNEL_UNKNOWN) {
@@ -784,7 +784,7 @@ void SongSaver::runWritePhase() {
 			abandonDocument(Error::WRITE_FAIL);
 			return;
 		}
-		deluge::runtime::appLoop.request(SaveUI::saveJob);
+		deluge::runtime::appLoop.request(deluge::gui::save::saveJob);
 		return;
 	}
 	docWriteIssued_ = false;

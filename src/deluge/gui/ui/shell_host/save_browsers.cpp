@@ -4,6 +4,7 @@
 
 #include "gui/ui/save_browsers.h"
 
+#include "gui/ui/root_ui.h"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -85,6 +86,35 @@ bool openPresetSaveBrowser() {
 	                       .output_type = instrument->type,
 	                       .instrument = instrument,
 	                       .clip = getCurrentClip()});
+}
+
+bool openPatternSaveBrowser() {
+	Instrument* const instrument = getCurrentInstrument();
+	Clip* const clip = getCurrentClip();
+	if (instrument == nullptr || clip == nullptr || instrument->type == OutputType::AUDIO) {
+		return false;
+	}
+	// `SavePatternUI::opened`: a kit's pattern is the whole kit's under affect-entire, else the selected drum's.
+	const bool kit = instrument->type == OutputType::KIT;
+	const bool drum_only = kit && !getRootUI()->getAffectEntire();
+	const sv::SaveTarget row = !kit        ? sv::SaveTarget::MelodicPattern
+	                           : drum_only ? sv::SaveTarget::DrumPattern
+	                                       : sv::SaveTarget::KitPattern;
+	return open_row(row, {.kind = deluge::gui::save::DocumentKind::Pattern,
+	                      .output_type = instrument->type,
+	                      .instrument = instrument,
+	                      .clip = clip,
+	                      .selected_drum_only = drum_only});
+}
+
+bool openMidiDeviceSaveBrowser() {
+	Instrument* const instrument = getCurrentInstrument();
+	if (instrument == nullptr || instrument->type != OutputType::MIDI_OUT) {
+		return false;
+	}
+	return open_row(sv::SaveTarget::MidiDevice, {.kind = deluge::gui::save::DocumentKind::MidiDevice,
+	                                             .output_type = OutputType::MIDI_OUT,
+	                                             .instrument = instrument});
 }
 
 bool openKitRowSaveBrowser(SoundDrum& drum, ParamManagerForTimeline& params) {

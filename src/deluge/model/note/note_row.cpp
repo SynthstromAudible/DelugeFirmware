@@ -3907,17 +3907,11 @@ void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clea
 		stopCurrentlyPlayingNote(modelStack);
 
 		if (action) {
-			Error error = action->recordNoteArrayChangeIfNotAlreadySnapshotted(
-			    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, &notes,
-			    true); // Steal data
-			if (error != Error::NONE) {
-				goto justEmpty;
-			}
+			// A first snapshot steals the notes; a row the action already holds keeps them until emptied below.
+			(void)action->recordNoteArrayChangeIfNotAlreadySnapshotted(
+			    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, &notes, true);
 		}
-		else {
-justEmpty:
-			notes.clear();
-		}
+		notes.clear();
 	}
 }
 

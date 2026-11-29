@@ -21,6 +21,8 @@
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
+#include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
@@ -138,6 +140,15 @@ void requestSampleClaim(const deluge::gui::ClaimRequest& request) {
 /// @brief What the claim is requested from. `setSampleClaimDispatch`'s subject.
 SampleClaimDispatch claimDispatch = &requestSampleClaim;
 
+/// @brief How the deletions ended so far.
+FileDeleteTally& deleteTally() {
+	static FileDeleteTally tally;
+	return tally;
+}
+
+/// @brief Whether a deletion handed to the card is unanswered.
+bool deleteOut = false;
+
 /// @brief The file the shipped deleter is removing: the card's answer names no file.
 std::string& pendingDelete() {
 	static std::string path;
@@ -166,6 +177,7 @@ void unlinkInline(void*) {
 void deleteFromCard(std::string_view path) {
 	namespace bytes = deluge::storage::bytes;
 	pendingDelete() = std::string{path};
+	deleteOut = true;
 	if (bytes::usingByteChannel()) {
 		if (!bytes::submitUnlink(pendingDelete().c_str(), &unlinkDone, nullptr)) {
 			shellFileDeleteDone(pendingDelete(), FileDeleteOutcome::Failed); // the path does not fit the channel
@@ -446,7 +458,28 @@ void setSampleClaimDispatch(SampleClaimDispatch dispatch) {
 }
 
 void shellFileDeleteDone(std::string_view path, FileDeleteOutcome outcome) {
+	deleteOut = false;
+	FileDeleteTally& tally = deleteTally();
+	switch (outcome) {
+	case FileDeleteOutcome::Removed:
+		++tally.removed;
+		break;
+	case FileDeleteOutcome::Missing:
+		++tally.missing;
+		break;
+	case FileDeleteOutcome::Failed:
+		++tally.failed;
+		break;
+	}
 	answerBrowser({.kind = BrowserAnswer::Kind::FileDeleteDone, .path = std::string{path}, .deleted = outcome});
+}
+
+FileDeleteTally fileDeleteTally() {
+	return deleteTally();
+}
+
+bool fileDeletePending() {
+	return deleteOut;
 }
 
 void deleteFileForBrowser(std::string_view path) {
@@ -648,6 +681,8 @@ void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome outcome) {
 		browser_scene().file_deleted(path);
 		deluge::ui::scenes::save::save_scene().file_deleted(path);
 		deluge::ui::scenes::song_load::song_load_scene().file_deleted(path);
+		deluge::ui::scenes::preset_load::preset_load_scene().file_deleted(path);
+		deluge::ui::scenes::pattern_load::pattern_load_scene().file_deleted(path);
 		break;
 	case FileDeleteOutcome::Missing:
 		// Not on the card: a sample's list entry has no instrument to drop, so nothing changes.
