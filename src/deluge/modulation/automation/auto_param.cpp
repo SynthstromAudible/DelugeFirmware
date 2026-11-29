@@ -989,6 +989,15 @@ adjustNodeJustReached:
 					int32_t iNew = nodesRef.insertSorted(posOverridingEnds)
 					                   .value_or(-1); // Can only do this now, after updating nodeJustReached, above
 					if (iNew != -1) {
+						// The insert shifted the later nodes and may have moved the array, and nodeJustReached is read
+						// again below when reversed. (Only reversed: otherwise a redundant node may have been deleted
+						// above, so iJustReached isn't valid any more - and isn't needed.)
+						if (reversed) {
+							if (iNew <= iJustReached) {
+								iJustReached++;
+							}
+							nodeJustReached = &nodesRef[iJustReached];
+						}
 						iRight = iNew;
 						ParamNode& inserted = nodesRef[iRight];
 						inserted.value = valueOverridingEnds;
