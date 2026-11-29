@@ -36,12 +36,23 @@
 ///       `Dirty::Oled`, and `MenuLearn` pops when the item it learned into is not the focused one.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu_midi.h"
 
 #include "project/device_settings.h"
 
 #include <cstdint>
 
 namespace deluge::ui::scenes::menu::nodes {
+
+/// @brief The command page's words (`views::oled::MenuMidiCommand`): each word's fallback digits, kept by
+///        `MidiCommandItem::draw` for as long as the view call.
+struct CommandText {
+	deluge::ui::shell::TextScratch title{};
+	deluge::ui::shell::TextScratch unassigned{};
+	deluge::ui::shell::TextScratch device{};
+	deluge::ui::shell::TextScratch channel{};
+};
 
 /// @brief One global-MIDI-command learn item.
 ///
@@ -54,6 +65,10 @@ public:
 	///                number so a swapped pair is a type-checked mistake rather than a silent one.
 	explicit constexpr MidiCommandItem(deluge::project::GlobalCommand command) : command_{command} {}
 
+	/// @brief The page: the learned binding's device, channel or MPE zone and message, or UNASSIGNED, as
+	///        `Command::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`) shows them.
+	deluge::ui::views::oled::MenuMidiCommand present(const MenuContext& ctx, const MenuState& state,
+	                                                 CommandText& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	/// @brief The select press, which leaves the item. The select turn is not claimed, so it reaches `handle` as an

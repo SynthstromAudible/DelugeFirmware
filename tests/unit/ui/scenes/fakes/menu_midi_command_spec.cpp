@@ -2,11 +2,16 @@
 /// @brief A global MIDI command's learn item (`menu/nodes/midi_command.cpp`) over the learn and MIDI devices
 ///        fakes: what it learns, from which device, and what it refuses.
 
+#include "gui/l10n/l10n.h"
+#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/midi_command.h"
 
 #include "midi/device_id.h"
 #include "project/device_settings.h"
+#include "project/midi_channels.h"
 #include "project/midi_command.h"
 
 #include "fakes.h"
@@ -16,6 +21,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include "support/spec_main.h"
 
@@ -38,6 +44,26 @@ MenuContext context_over(FakeHost& host) {
 	MenuContext ctx{};
 	ctx.ports = host.ports();
 	return ctx;
+}
+
+/// @brief What @p item's page shows for @p binding (none: unlearned), presented over @p host.
+deluge::ui::views::oled::MenuMidiCommand presented(FakeHost& host, const nodes::MidiCommandItem& item,
+                                                   std::optional<LearnedBinding> binding, nodes::CommandText& text,
+                                                   bool with_port = true) {
+	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+	if (binding) {
+		host.midi.globals[item.command()] = *binding;
+	}
+	MenuContext ctx = context_over(host);
+	if (!with_port) {
+		ctx.ports.midi = nullptr;
+	}
+	deluge::ui::scenes::menu::MenuState state{};
+	return item.present(ctx, state, text);
+}
+
+std::string word(deluge::l10n::String id) {
+	return std::string{deluge::ui::scenes::text_lookup(nodes::sid(id))};
 }
 
 } // namespace
@@ -103,6 +129,81 @@ describe menu_midi_command("scenes::menu::nodes::MidiCommandItem -- a global com
 		expect(host.midi.global_command(GlobalCommand::UNDO)).not_().to_have_value();
 	});
 });
+
+describe menu_midi_command_present("scenes::menu::nodes::MidiCommandItem::present -- the command page's rows", ${
+	using deluge::l10n::String;
+
+	it("presents a note on a plain channel: its device, CHANNEL and the 1-based number, Note and the note", _ {
+		FakeHost host;
+		host.midi.connect(kHosted, "HOSTED");
+		nodes::CommandText text;
+		const auto m = presented(host, nodes::kMidiCommandPlayItem,
+		                         LearnedBinding{.device = kHosted, .channel_or_zone = 2, .note_or_cc = 60}, text);
+		expect(m.assigned).to_be_true();
+		expect(std::string{m.device}).to_equal(std::string{"HOSTED"});
+		expect(std::string{m.channel}).to_equal(word(String::STRING_FOR_CHANNEL));
+		expect(m.channel_number).to_equal(std::optional<int32_t>{3});
+		expect(std::string{m.kind}).to_equal(std::string{"Note"});
+		expect(m.number).to_equal(60);
+	});
+
+	it("presents a CC and a PC with their band taken off the channel", _ {
+		FakeHost host;
+		nodes::CommandText text;
+		const auto cc = presented(host, nodes::kMidiCommandRecordItem,
+		                          LearnedBinding{.device = deluge::midi::kDin,
+		                                         .channel_or_zone = static_cast<uint8_t>(deluge::project::kFirstCcChannel + 4),
+		                                         .note_or_cc = 20},
+		                          text);
+		expect(std::string{cc.kind}).to_equal(std::string{"CC"});
+		expect(cc.channel_number).to_equal(std::optional<int32_t>{5});
+		expect(cc.number).to_equal(20);
+
+		nodes::CommandText pc_text;
+		const auto pc = presented(host, nodes::kMidiCommandTapItem,
+		                          LearnedBinding{.device = deluge::midi::kDin,
+		                                         .channel_or_zone = deluge::project::kFirstProgramChangeChannel,
+		                                         .note_or_cc = 5},
+		                          pc_text);
+		expect(std::string{pc.kind}).to_equal(std::string{"PC"});
+		expect(pc.channel_number).to_equal(std::optional<int32_t>{1});
+	});
+
+	it("presents an MPE zone by its name and with no number, and a binding with no device as any device", _ {
+		FakeHost host;
+		nodes::CommandText text;
+		const auto lower = presented(
+		    host, nodes::kMidiCommandPlayItem,
+		    LearnedBinding{.channel_or_zone = static_cast<uint8_t>(deluge::project::kMidiChannelLowerZone), .note_or_cc = 48}, text);
+		expect(std::string{lower.channel}).to_equal(word(String::STRING_FOR_MPE_LOWER_ZONE));
+		expect(lower.channel_number).not_().to_have_value();
+		expect(std::string{lower.device}).to_equal(word(String::STRING_FOR_ANY_MIDI_DEVICE));
+
+		nodes::CommandText upper_text;
+		const auto upper = presented(
+		    host, nodes::kMidiCommandRecordItem,
+		    LearnedBinding{.channel_or_zone = static_cast<uint8_t>(deluge::project::kMidiChannelUpperZone), .note_or_cc = 72}, upper_text);
+		expect(std::string{upper.channel}).to_equal(word(String::STRING_FOR_MPE_UPPER_ZONE));
+	});
+
+	it("presents UNASSIGNED with no binding, no channel, or no MIDI port", _ {
+		FakeHost host;
+		nodes::CommandText a;
+		const auto none = presented(host, nodes::kMidiCommandPlayItem, std::nullopt, a);
+		expect(none.assigned).to_be_false();
+		expect(std::string{none.unassigned}).to_equal(word(String::STRING_FOR_COMMAND_UNASSIGNED));
+
+		nodes::CommandText b;
+		expect(presented(host, nodes::kMidiCommandRecordItem, LearnedBinding{.note_or_cc = 40}, b).assigned)
+		    .to_be_false();
+
+		nodes::CommandText c;
+		expect(presented(host, nodes::kMidiCommandTapItem,
+		                 LearnedBinding{.channel_or_zone = 1, .note_or_cc = 40}, c, /*with_port=*/false)
+		           .assigned)
+		    .to_be_false();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(menu_midi_command_spec, menu_midi_command)
+DELUGE_SPEC(menu_midi_command_spec, menu_midi_command, menu_midi_command_present)
