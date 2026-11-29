@@ -9,6 +9,11 @@ from urllib.request import urlretrieve
 
 import util
 
+# Branch -> GitHub pre-release tag that is built daily from it.
+# Update when beta-build.yml moves to a new release branch.
+BRANCH_BUILDS = {"main": "nightly", "release/1.3": "beta"}
+UPSTREAM_REPO = "SynthstromAudible/DelugeFirmware"
+
 # Sections whose address starts with these prefixes belong to internal RAM
 # or external SDRAM respectively.
 INTERNAL_ADDR_PREFIX = "20"
@@ -73,12 +78,77 @@ def argparser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-b",
         "--baseline",
-        help="path of the 'old'/baseline ELF file (default - most recent release)",
+        help="path of the 'old'/baseline ELF file, or 'nightly'/'beta' to download "
+        "that build (default: the latest nightly/beta build of the branch HEAD is "
+        "based on - nightly for main, beta for release/1.3)",
         required=False,
-        default="beta",
+        default="auto",
     )
     parser.add_argument("new_elf", help="path of the 'new' ELF file to compare")
     return parser
+
+
+def _git(*args: str) -> str:
+    return util.run_get_output(["git", *args])
+
+
+def find_base_ref(base: str) -> str | None:
+    """Returns the first existing ref for `base`: on an upstream remote, else local."""
+    remotes = set()
+    for line in _git("remote", "-v").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and UPSTREAM_REPO.lower() in parts[1].lower():
+            remotes.add(parts[0])
+    candidates = [f"{remote}/{base}" for remote in sorted(remotes)] + [base]
+    for ref in candidates:
+        if _git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"):
+            return ref
+    return None
+
+
+def detect_build_tag() -> str:
+    """Picks the daily build tag for the branch HEAD is on or was forked from."""
+    branch = _git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch in BRANCH_BUILDS:
+        tag = BRANCH_BUILDS[branch]
+        print(f"Baseline: {tag} (on {branch})")
+        return tag
+
+    best = None
+    for base, tag in BRANCH_BUILDS.items():
+        ref = find_base_ref(base)
+        if ref is None:
+            continue
+        counts = _git("rev-list", "--left-right", "--count", f"HEAD...{ref}").split()
+        if len(counts) != 2:
+            continue
+        # (commits on HEAD since the fork point, commits on the base since then)
+        score = (int(counts[0]), int(counts[1]))
+        if best is None or score < best[0]:
+            best = (score, tag, ref)
+
+    if best is None:
+        print(
+            f"Baseline: nightly (could not find any of {', '.join(BRANCH_BUILDS)} in git)"
+        )
+        return "nightly"
+    _, tag, ref = best
+    print(f"Baseline: {tag} (HEAD is based on {ref})")
+    return tag
+
+
+def download_build(tag: str) -> str:
+    """Downloads the `tag` pre-release and returns the path of its extracted ELF."""
+    path = f"./scratch/{tag}.zip"
+    url = f"https://github.com/{UPSTREAM_REPO}/releases/download/{tag}/{tag}.zip"
+    os.makedirs("./scratch", exist_ok=True)
+    urlretrieve(url, path)
+    with zipfile.ZipFile(path) as zf:
+        for file in zf.namelist():
+            if file.endswith(".elf"):
+                return zf.extract(file, f"./scratch/{tag}")
+    print(f"No ELF file found in {url}", file=sys.stderr)
+    sys.exit(1)
 
 
 def parse_sections(elf_path: str) -> list[Section]:
@@ -185,17 +255,13 @@ def print_heap_table(old_heap_sizes: dict, new_heap_sizes: dict):
 
 def main() -> int:
     args = argparser().parse_args()
-    if args.baseline == "beta":
-        path = "./scratch/beta_zip.zip"
-        url = "https://github.com/SynthstromAudible/DelugeFirmware/releases/download/beta/beta.zip"
-        os.makedirs("./scratch", exist_ok=True)
-        urlretrieve(url, path)
-        with zipfile.ZipFile(path) as zf:
-            for file in zf.namelist():
-                if file.endswith(".elf"):
-                    old_elf = zf.extract(file, "./scratch")
+    baseline = args.baseline
+    if baseline == "auto":
+        baseline = detect_build_tag()
+    if baseline in BRANCH_BUILDS.values():
+        old_elf = download_build(baseline)
     else:
-        old_elf = args.baseline
+        old_elf = baseline
     old_sections = parse_sections(old_elf)
     new_sections = parse_sections(args.new_elf)
 

@@ -96,7 +96,10 @@ This is a sample of the output:
 To help track memory usage regressions, you can compare the internal RAM and external SDRAM footprint of two ELF
 files (e.g. before and after your change) using:
 
-`./dbt elfsize <old.elf> <new.elf>`
+`./dbt elfsize [--baseline <old.elf>|nightly|beta] <new.elf>`
+
+Without `--baseline` it downloads the latest daily build of the branch your HEAD is based on (nightly for `main`,
+beta for `release/1.3`) and compares against that.
 
 This uses `arm-none-eabi-readelf -WS` under the hood to break down the `text`, `rodata`, `data`, and `bss` sections
 separately for internal RAM (addresses starting with `0x20`) and external SDRAM (addresses starting with `0x0C`),
