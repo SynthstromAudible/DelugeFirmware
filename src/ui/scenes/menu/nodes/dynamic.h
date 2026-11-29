@@ -127,7 +127,7 @@ public:
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	/// @brief The one selector here whose backward arm does real work -- see the `.cpp`.
 	void on_focus_backward(const MenuContext& ctx, MenuState& state) const override;
-	/// @brief The page's title (the node's), the cursor and the options, as `cv::Selection::drawPixelsForOled` shows
+	/// @brief The page's title (the node's), the cursor and the options, as `gate::Selection::drawPixelsForOled` shows
 	///        them.
 	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,

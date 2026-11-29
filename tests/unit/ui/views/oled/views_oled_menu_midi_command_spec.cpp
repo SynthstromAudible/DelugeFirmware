@@ -59,6 +59,18 @@ describe views_oled_menu_midi_command("ui::views::oled::menu_midi_command", $ {
 		}
 	});
 
+	it("arms the device row's side-scroll for a name too long for the panel, and not for one that fits", _ {
+		uitest::Rig48 long_name;
+		widgets::core::ScrollText s_long{};
+		(void)menu_midi_command(long_name.frame, kCases[6].second, s_long);
+		expect(long_name.gate.next_deadline().has_value()).to_be_true();
+
+		uitest::Rig48 short_name;
+		widgets::core::ScrollText s_short{};
+		(void)menu_midi_command(short_name.frame, kCases[1].second, s_short);
+		expect(short_name.gate.next_deadline().has_value()).to_be_false();
+	});
+
 	it("draws a different page for each band", _ {
 		uitest::Rig48 note;
 		uitest::Rig48 cc;

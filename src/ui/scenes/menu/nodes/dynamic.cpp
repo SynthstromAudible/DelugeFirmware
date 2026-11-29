@@ -131,6 +131,7 @@ bool turn_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& s
 	state.list[d].cursor = static_cast<int16_t>(index);
 	return changed;
 }
+
 /// @brief `beginSession`'s forward arm for both selectors: `setValue(0)` (`cv::Selection::beginSession` in
 ///        `origin/main:src/deluge/gui/menu_item/cv/selection.h`, `gate::Selection::beginSession` in
 ///        `origin/main:src/deluge/gui/menu_item/gate/selection.h`).

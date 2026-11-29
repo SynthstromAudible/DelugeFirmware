@@ -130,11 +130,13 @@ describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate page
 		past.begin_tick(10);
 		past.input.turn = 1;
 		past.input.shift = true;
+		(void)past.gate.needs_frame(10, false, false); // spend the gate's first frame, so only a request reads true
 		const deluge::ui::widgets::core::Response at_top =
 		    nodes::kMpeZoneChannelsItem.draw(past.frame, ctx, state);
 		expect(state.edit_int).to_equal(top);
 		expect(at_top.changed).to_be_false();
 		expect(state.tick.value_changed).to_be_false();
+		expect(past.gate.needs_frame(10, false, false)).to_be_false();
 
 		state.edit_int = 0;
 		state.tick = {};

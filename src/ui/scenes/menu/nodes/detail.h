@@ -58,10 +58,6 @@ constexpr bind::Target device_output_row(std::string_view pattern) {
 inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR_DISABLED),
                                             sid(deluge::l10n::String::STRING_FOR_ENABLED)};
 
-/// @brief A bespoke item's own option list on its page, as an `Enum` leaf's: the select turn moves @p index (five a
-///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
-///        press. Claims the turn and the select whether or not there are options.
-/// @return `changed` when @p index moved; `entered` on a press over a non-empty list.
 /// @brief The select turn on a bespoke item's option list, as an `Enum` leaf takes it: five a click under SHIFT,
 ///        clamped (`step_enum`). Claims the turn whether or not there are options, and asks for a repaint on a move.
 /// @return Whether @p index moved.
@@ -87,6 +83,10 @@ struct OptionWords {
 	std::array<std::string_view, 5> names{};
 };
 
+/// @brief A bespoke item's own option list on its page, as an `Enum` leaf's: the select turn moves @p index (five a
+///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
+///        press. Claims the turn and the select whether or not there are options.
+/// @return `changed` when @p index moved; `entered` on a press over a non-empty list.
 inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
                                                        std::span<const std::string_view> names,
                                                        deluge::ui::widgets::core::ListState& state,
