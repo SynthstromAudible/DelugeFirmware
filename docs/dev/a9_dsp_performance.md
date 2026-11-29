@@ -1023,43 +1023,46 @@ slots, `src/dsp/float/warp/warp_osc.h`) over four voices, one per NEON lane, aga
 saw. Lane l plays 110 Hz · 1.5^l; the slots run at depth 0.6; the modulator is a fixed triangle at twice lane 0's pitch
 and a hard sync's master a phasor at lane 0's pitch, both filled at setup. The 2x cases include the half-band
 decimator (`fp::HalfbandDecimator`, 47 taps) that brings them back to the output rate. Three runs of one image on the
-rig (2026-11-28), mean ± sd, cycles per voice-sample at the output rate:
+rig (2026-11-28, the decimator reading its windows in place over three partial sums), mean ± sd, cycles per
+voice-sample at the output rate:
 
 | case | n = 32 | n = 64 | n = 128 | over the dry 2x path (128) |
 |---|---:|---:|---:|---:|
-| fp_table_saw_poly4 (reference) | 32.20 ± 0.03 | 31.32 ± 0.03 | 31.56 ± 0.03 | |
-| fp_warp_dry_x1_poly4 | 30.49 ± 0.01 | 30.80 ± 0.07 | 32.56 ± 0.07 | |
-| fp_warp_dry_x2_poly4 | 125.55 ± 0.21 | 130.61 ± 0.12 | 138.34 ± 0.02 | |
-| fp_warp_pm_poly4 | 158.69 ± 0.11 | 163.75 ± 0.10 | 173.97 ± 0.17 | +35.6 |
-| fp_warp_pm_feedback_poly4 | 169.56 ± 0.06 | 174.40 ± 0.14 | 179.15 ± 0.07 | +40.8 |
-| fp_warp_fm_linear_poly4 | 155.72 ± 0.08 | 157.51 ± 0.11 | 159.47 ± 0.10 | +21.1 |
-| fp_warp_sync_hard_poly4 | 142.90 ± 0.16 | 140.07 ± 0.13 | 141.12 ± 0.05 | +2.8 |
-| fp_warp_squeeze_poly4 | 158.30 ± 0.16 | 161.75 ± 0.08 | 169.65 ± 0.10 | +31.3 |
-| fp_warp_harmonic_poly4 | 168.89 ± 0.16 | 172.34 ± 0.21 | 180.50 ± 0.12 | +42.2 |
-| fp_warp_fold_poly4 | 172.06 ± 0.02 | 178.72 ± 0.13 | 188.20 ± 0.08 | +49.9 |
-| fp_warp_two_slots_poly4 (PM, squeeze) | 189.13 ± 0.19 | 190.27 ± 0.05 | 195.41 ± 0.13 | +57.1 |
-| fp_warp_pm_mono | 361.55 ± 0.02 | 358.78 ± 0.01 | 357.37 ± 0.02 | |
-| fp_halfband_poly4 | 65.28 ± 0.00 | 65.26 ± 0.01 | 65.25 ± 0.00 | |
+| fp_table_saw_poly4 (reference) | 32.43 ± 0.21 | 31.71 ± 0.04 | 31.51 ± 0.03 | |
+| fp_warp_dry_x1_poly4 | 29.83 ± 0.19 | 30.43 ± 0.12 | 32.02 ± 0.06 | |
+| fp_warp_dry_x2_poly4 | 124.45 ± 0.14 | 122.08 ± 0.05 | 126.41 ± 0.21 | |
+| fp_warp_pm_poly4 | 163.46 ± 0.05 | 162.22 ± 0.12 | 161.72 ± 0.09 | +35.3 |
+| fp_warp_pm_feedback_poly4 | 164.29 ± 0.11 | 161.62 ± 0.09 | 169.37 ± 0.11 | +43.0 |
+| fp_warp_fm_linear_poly4 | 154.89 ± 0.07 | 147.73 ± 0.17 | 143.65 ± 0.07 | +17.2 |
+| fp_warp_sync_hard_poly4 | 126.33 ± 0.02 | 122.77 ± 0.10 | 127.02 ± 0.06 | +0.6 |
+| fp_warp_squeeze_poly4 | 158.16 ± 0.14 | 153.82 ± 0.04 | 158.21 ± 0.15 | +31.8 |
+| fp_warp_harmonic_poly4 | 167.45 ± 0.06 | 169.01 ± 0.15 | 173.60 ± 0.15 | +47.2 |
+| fp_warp_fold_poly4 | 172.73 ± 0.15 | 170.83 ± 0.22 | 177.70 ± 0.13 | +51.3 |
+| fp_warp_two_slots_poly4 (PM, squeeze) | 186.45 ± 0.27 | 182.28 ± 0.17 | 184.29 ± 0.18 | +57.9 |
+| fp_warp_pm_mono | 286.51 ± 0.06 | 275.38 ± 0.02 | 269.69 ± 0.02 | |
+| fp_halfband_poly4 | 62.88 ± 0.01 | 55.50 ± 0.00 | 51.88 ± 0.00 | |
 
-- **The 1x path costs what the table saw costs** (32.6 against 31.6): the `u32` phase and the band read are no dearer
+- **The 1x path costs what the table saw costs** (32.0 against 31.5): the `u32` phase and the band read are no dearer
   than the float phase.
-- **The 2x path is 4.2x the 1x path, and the decimator is half of it.** The oscillator at twice the rate is about 73
-  cycles (2 × 36.5, the 1x cost per render sample), the decimator 65.3. The decimator issues about 41 instructions, 19
-  of them NEON, per voice-sample, but takes 65 cycles, 31 of them issue-empty. The likely causes: its accumulator is
-  one serial multiply-add chain, and every input is stored to the history twice and read straight back, at about 6.5
-  cycles per 16-byte NEON store with nothing overlapping it ([Measured costs](#measured-costs)). Split accumulators
-  and keeping the newest inputs in registers are the first thing to try; an allpass half-band the second.
-- **A warp adds 3 to 50 cycles.** Sync is almost free (a compare and a select in the phasor pass). Linear FM, PM and
-  squeeze cost one pass each (21 to 36). Harmonic and fold are the dearest (42 and 50: a u32 multiply at half rate, and
-  a convert-and-back). Two slots cost less than their sum (57 against 67): the passes share loads.
-- **The fused feedback loop costs 5 cycles more than PM's passes** (179.2 against 174.0), so fusing the stage's passes
+- **The 2x path is about 4x the 1x path, and the decimator is 40 % of it.** The oscillator at twice the rate is about
+  74 cycles, the decimator 51.9 at n = 128 (62.9 at n = 32, where the history copy once per block weighs more). Its
+  first form (a ring history written twice per input, one serial multiply-add chain) took 65.3, with 41 instructions
+  and 31 issue-empty cycles per voice-sample; reading the windows in place over three partial sums brought that to 30
+  instructions and 26 issue-empty, and the whole 2x path from 138.3 to 126.4 (PM on one voice from 357.4 to 269.7).
+  About 19 NEON operations per voice-sample would issue in about 30 cycles at the A9's half-width float rate, so it
+  still waits on its loads; an allpass half-band (about a third of the multiplies) is the next thing to try.
+- **A warp adds 1 to 51 cycles.** Sync is almost free (a compare and a select in the phasor pass). Linear FM, PM and
+  squeeze cost one pass each (17 to 35). Harmonic and fold are the dearest (47 and 51: a u32 multiply at half rate, and
+  a convert-and-back). Two slots cost less than their sum (58 against 67): the passes share loads.
+- **The fused feedback loop costs 8 cycles more than PM's passes** (169.4 against 161.7), so fusing the stage's passes
   generally is not where the time is; the decimator and the passes' stores are.
-- **Four voices in lanes are 2.05x one voice** (PM: 357.4 against 174.0).
+- **Four voices in lanes are 1.67x one voice** (PM: 269.7 against 161.7); the one-voice case gained most from the
+  decimator rework, which had been a larger share of its time.
 - **Against the float voice slice** (held Poly4 voice, `fp_voice_blep_sustain_poly4`, 40.84): one warped oscillator at
   2x with one warp is about 4x a whole held voice today. The engine decimates once per voice after the mix, so a voice
-  of two warped oscillators is about 2 × 110 + 65 ≈ 285 cycles per sample before its filter and envelope, about 3 % of
+  of two warped oscillators is about 2 × 110 + 52 ≈ 272 cycles per sample before its filter and envelope, about 3 % of
   the A9's cycles per voice at 44.1 kHz and 400 MHz.
-- The 2x cases rise from n = 32 to 128 with their L1 refills (0.45 to 0.69 per sample): the band tables live in SDRAM
+- The 2x warp cases carry L1 refills (0.5 to 1 per sample at n = 128): the band tables live in SDRAM
   and the gathers miss more over a longer block.
 - `BENCH-INFO`: `build_saw_bands_cycles` 71,696,461 and `build_tri_bands_cycles` 39,297,114 (about 0.18 s and 0.10 s),
   caches cold, once at boot.
