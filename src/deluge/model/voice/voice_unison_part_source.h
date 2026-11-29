@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/oscillators/supersaw.h"
+#include "dsp/oscillators/osc_aux_data.h"
 #include "model/sample/sample.h"
 #include <gsl/gsl>
 
@@ -46,7 +46,8 @@ public:
 
 	uint32_t oscPos; // FKA phase. No longer used for Sample playback / rate conversion position. Only waves, including
 	                 // wavetable.
-	deluge::dsp::Supersaw::SidePhases supersawPhases = deluge::dsp::Supersaw::sidePhasesFrom(0);
+	/// The state the oscillator keeps beyond oscPos, for the types that keep some
+	deluge::dsp::OscAuxData oscAux{.supersawPhases = deluge::dsp::fixed::Supersaw::side_phases_from(0)};
 	uint32_t phaseIncrementStoredValue;
 	int32_t carrierFeedback;
 	bool active;
