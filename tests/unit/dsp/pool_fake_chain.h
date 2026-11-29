@@ -116,7 +116,7 @@ struct Gate {
 			st.remaining = st.remaining - V{1.f};
 		}
 	}
-	static void release(const Shared& shared, StateT<f32>& st) {
+	static void release(const Shared& shared, const CoefficientsT<f32>& /*c*/, StateT<f32>& st) {
 		st.remaining = std::min(st.remaining, shared.release_samples);
 	}
 	static void fade(const Shared& shared, StateT<f32>& st) {
