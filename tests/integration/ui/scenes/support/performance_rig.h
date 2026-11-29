@@ -1,0 +1,235 @@
+#pragma once
+/// @file
+/// @brief The performance view's differential rig: a song with the view over it, legacy's side of the differential
+///        driver, and the model digest both sides are compared on.
+///
+/// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
+/// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
+
+#include "support/differential/differential.h"
+#include "support/popup_capture.h"
+#include "support/song_fixture.h"
+
+#include "gui/ui/ui.h"
+#include "gui/views/performance_view.h"
+#include "gui/views/view.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
+#include "hid/display/oled.h"
+#include "hid/led/pad_leds.h"
+#include "hid/matrix/matrix_driver.h"
+#include "host/chains/params.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/model_stack.h"
+#include "model/song/song.h"
+#include "modulation/params/param_collection.h"
+#include "processing/engines/audio_engine.h"
+#include "project/owner_plugin.h"
+#include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
+#include "unit/ui/gfx/support/pbm.h"
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <string>
+#include <utility>
+
+/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
+///       `isButtonPressed` / `isShiftButtonPressed` read.
+/// @{
+namespace Buttons {
+extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
+extern bool shiftCurrentlyPressed;
+extern bool shiftCurrentlyStuck;
+} // namespace Buttons
+/// @}
+
+namespace deluge::ui::test::performance {
+
+namespace diff = deluge::ui::test::differential;
+using deluge::ui::shell::ButtonId;
+
+/// @brief The sixteen FX params of the performance view's default layout, by plugin id, in column order. The digest's
+///        list: it names the song's params, not either side's layout.
+inline constexpr std::array<deluge::plugin::ParamId, 16> kDigestParams = [] {
+	namespace gp = deluge::host::chains::param;
+	return std::array<deluge::plugin::ParamId, 16>{
+	    gp::kLpfFrequency, gp::kLpfResonance,  gp::kHpfFrequency,  gp::kHpfResonance,        gp::kBass,
+	    gp::kTreble,       gp::kReverbAmount,  gp::kDelayFeedback, gp::kDelayRate,           gp::kModFXRate,
+	    gp::kModFXDepth,   gp::kModFXFeedback, gp::kModFXOffset,   gp::kSampleRateReduction, gp::kBitcrushAmount,
+	    gp::kStutterRate};
+}();
+
+/// @brief The song's knob position for @p id at the play position, or none when the song has no such param.
+inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory);
+	ModelStackWithAutoParam* param = currentSong->getModelStackWithParam(
+	    stack, project::ParamTarget{.space = project::ParamSpace::ENGINE, .id = id});
+	if (param == nullptr || param->autoParam == nullptr) {
+		return std::nullopt;
+	}
+	const int32_t value = param->autoParam->getValuePossiblyAtPos(view.modPos(), param);
+	return param->paramCollection->paramValueToKnobPos(value, param);
+}
+
+/// @brief How many steps the undo log holds.
+inline int32_t undo_steps() {
+	int32_t n = 0;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		n++;
+	}
+	return n;
+}
+
+/// @brief The digest both sides are compared on: each FX param's knob position, then the undo depth.
+inline std::string model_digest() {
+	std::string out;
+	for (const deluge::plugin::ParamId id : kDigestParams) {
+		const std::optional<int32_t> pos = song_knob_pos(id);
+		out += pos ? std::format("{} ", *pos) : std::string{"- "};
+	}
+	out += std::format("undo={}", undo_steps());
+	return out;
+}
+
+/// @brief The `(x, y)` the button matrix gives @p b.
+inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
+	const deluge::ui::shell::BoardProfile& p = deluge::ui::scenes::deluge_profile();
+	for (uint8_t y = 0; y < p.button_rows; y++) {
+		for (uint8_t x = 0; x < p.button_cols; x++) {
+			const size_t i = static_cast<size_t>(y) * p.button_cols + x;
+			if (i < p.button_by_matrix.size() && p.button_by_matrix[i] == b) {
+				return {x, y};
+			}
+		}
+	}
+	return {255, 255};
+}
+
+/// @brief Legacy's button for @p b, through legacy's own constructor.
+inline deluge::hid::Button legacy_button(ButtonId b) {
+	const auto [x, y] = matrix_xy(b);
+	return deluge::hid::button::fromXY(x, y);
+}
+
+/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
+///        `Buttons::buttonAction`'s pre-section.
+inline void legacy_hold(ButtonId b, bool on) {
+	const auto xy = deluge::hid::button::toXY(legacy_button(b));
+	::Buttons::buttonStates[xy.x][xy.y] = on;
+	if (b == ButtonId::Shift) {
+		::Buttons::shiftCurrentlyPressed = on;
+		::Buttons::shiftCurrentlyStuck = false;
+	}
+}
+
+/// @brief A synth song with the performance view as its root, its knobs on the song, as its `focusRegained` leaves
+///        them. `reseed()` puts a fresh song in its place, so every case starts from the same model.
+struct Rig {
+	deluge::ui::scenes::spec::SongFixture f{};
+	Song* const saved_song = currentSong;
+	Rig() { reseed(); }
+	Rig(const Rig&) = delete;
+	Rig& operator=(const Rig&) = delete;
+	~Rig() {
+		view.releaseActiveModControllable();
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+		deluge::ui::scenes::spec::make_current(saved_song);
+	}
+	/// @brief A fresh synth song, current, with the view as its root and an empty undo log.
+	void reseed() {
+		actionLogger.deleteAllLogs();
+		f = deluge::ui::scenes::spec::make_synth_song();
+		deluge::ui::scenes::spec::make_current(f.song);
+		f.song->persistentView.affectEntire = true;
+		setRootUILowLevel(&performanceView);
+		view.setActiveModControllableTimelineCounter(f.song, false);
+	}
+};
+
+/// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
+inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
+
+/// @brief Legacy's `PerformanceView`, driven through its own hooks with legacy's held-button state set first.
+class LegacySide final : public diff::Side {
+public:
+	/// @param enter_view Runs the view's entry for a case: its default layout, its modes off, its pads released.
+	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
+
+	void enter() override {
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		currentUIMode = UI_MODE_NONE;
+		enter_view_();
+		seen_ = popups_.events().size();
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			(void)performanceView.buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)performanceView.padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				performanceView.selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)performanceView.horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)performanceView.verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
+		diff::Frame out;
+		deluge::hid::display::OLED::clearMainImage();
+		performanceView.renderOLED(deluge::hid::display::OLED::main);
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, nullptr, true);
+		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, nullptr);
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const RGB c =
+				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = model_digest();
+		const auto& events = popups_.events();
+		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
+		                                                        events.end()};
+		seen_ = events.size();
+		out.popups = diff::popups_text(fresh);
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture popups_;
+	size_t seen_ = 0;
+	uint32_t base_samples_ = 0;
+};
+
+} // namespace deluge::ui::test::performance
