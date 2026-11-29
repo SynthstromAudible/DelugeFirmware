@@ -1,0 +1,368 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/filter/halfband.h"
+#include "dsp/float/osc/band_read.h"
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/warp/warp_osc.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/stage.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <span>
+#include <tuple>
+
+/// @file
+/// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the
+/// render rate and decimated once per part.
+namespace deluge::synth::fp {
+
+namespace warp = dsp::fp::warp;
+
+/// @brief Where a warp slot's signal comes from.
+enum class Modulator : uint8_t {
+	OTHER_OSC, ///< The other oscillator's dry render (before its own warps); its dry phasor is a hard sync's master.
+	SELF,      ///< The slot's own output: FM_PHASE only (feedback).
+	NOISE,     ///< The part's noise; a hard sync resets on its rising crossings.
+	SINE,      ///< A sine at the slot's ratio times the oscillator's pitch.
+};
+
+/// @brief A slot's sound-level choices.
+struct WarpSlotSound {
+	warp::Mode mode = warp::Mode::OFF;          ///< Its type and mode.
+	Modulator modulator = Modulator::OTHER_OSC; ///< Its signal; ignored by the modes that read none.
+};
+/// @brief An oscillator's sound-level choices.
+struct WarpOscSound {
+	warp::Shape shape = warp::Shape::SAW; ///< Its wave.
+	std::array<WarpSlotSound, 2> slots{}; ///< Its two slots, in order.
+};
+/// @brief The warp voice source's sound-level choices.
+struct WarpSound {
+	std::array<WarpOscSound, 2> osc{}; ///< The two oscillators.
+	bool noise = false;                ///< Noise rendered: mixed, or read by a slot.
+	bool dire = false;                 ///< CPU pressure: render at 1× with the warps kept.
+};
+
+/// @brief One part's block values for the warp source: what the matrix gives it each block.
+struct WarpPartControls {
+	std::array<warp::OscSettings, 2> osc{};                   ///< Each oscillator's pitch and pulse width.
+	std::array<std::array<warp::SlotSettings, 2>, 2> slots{}; ///< Each slot's depth, ratio and dry/wet.
+	std::array<std::array<dsp::f32, 2>, 2> sine_ratio{
+	    {{1.f, 1.f}, {1.f, 1.f}}}; ///< A SINE modulator's ratio, 1/16 to 16.
+	dsp::f32 level1 = 1.f;         ///< Osc 1 in the mix.
+	dsp::f32 level2 = 0.f;         ///< Osc 2 in the mix.
+	dsp::f32 noise_level = 0.f;    ///< Noise in the mix.
+};
+
+namespace detail {
+/// Whether a slot in @p mode reads its modulator's signal.
+[[nodiscard]] constexpr bool reads_signal(warp::Mode mode) {
+	return mode == warp::Mode::FM_LINEAR || mode == warp::Mode::FM_PHASE || mode == warp::Mode::SYNC_HARD
+	       || mode == warp::Mode::RING || mode == warp::Mode::AM;
+}
+/// @p modes with every slot off.
+[[nodiscard]] constexpr warp::OscModes without_slots(warp::OscModes modes) {
+	modes.slot = {warp::Mode::OFF, warp::Mode::OFF};
+	modes.feedback_slot = -1;
+	return modes;
+}
+} // namespace detail
+
+/// @brief The warp engine's voice source as a pool stage. See the file's description.
+/// @details **Shared** holds each oscillator's modes (and its no-slot modes, for its dry render), each slot's
+/// modulator, which dry renders the routing needs, and the rate. **Per block**, each part's oscillators' block values,
+/// with and without slots, its ratio sines' increments and its mix levels. **State**: both oscillators, both dry
+/// renders, the ratio sines' phasors, the noise and the decimator. A block renders in chunks of kChunk output samples
+/// from this stage's static scratch for its lane type, one chunk at a time.
+struct WarpStage {
+	static constexpr std::size_t kChunk = 32; ///< Output samples per inner render.
+
+	/// @brief The sound's choices, resolved for rendering (warp_shared_for).
+	struct Shared {
+		std::array<warp::OscModes, 2> osc{warp::OscModes{},
+		                                  warp::OscModes{}}; ///< Each oscillator's modes, at the rate.
+		std::array<warp::OscModes, 2> dry{warp::OscModes{},
+		                                  warp::OscModes{}}; ///< The same with no slots: its dry render.
+		std::array<std::array<Modulator, 2>, 2> modulator{}; ///< Each slot's signal.
+		std::array<bool, 2> dry_render{};                    ///< Osc k has slots and the other reads it: render it dry.
+		std::array<bool, 2> own_is_dry{}; ///< Osc k has no slots and the other reads it: render it first.
+		bool noise = false;               ///< Noise rendered.
+		warp::Rate rate = warp::Rate::X1; ///< 2× when any slot is on, unless dire.
+	};
+	template <class V>
+	using CoefficientsT = NoCoefficients<V>;
+
+	/// @brief A part's block values over V.
+	template <class V>
+	struct BlockT {
+		std::array<warp::OscBlockT<V>, 2> osc{};                    ///< Each oscillator, with its slots.
+		std::array<warp::OscBlockT<V>, 2> dry{};                    ///< Each oscillator with none.
+		std::array<std::array<dsp::fp::U32Of<V>, 2>, 2> sine_inc{}; ///< Each slot's ratio sine, at the render rate.
+		V level1{};                                                 ///< Osc 1 in the mix.
+		V level2{};                                                 ///< Osc 2 in the mix.
+		V noise_level{};                                            ///< Noise in the mix.
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+		static constexpr auto fields = std::tuple{&BlockT::osc,    &BlockT::dry,    &BlockT::sine_inc,
+		                                          &BlockT::level1, &BlockT::level2, &BlockT::noise_level};
+	};
+
+	/// @brief A part's carried state over V. StateT{} is at rest.
+	template <class V>
+	struct StateT {
+		std::array<warp::OscStateT<V>, 2> osc{};                      ///< Each oscillator.
+		std::array<warp::OscStateT<V>, 2> dry{};                      ///< Each oscillator's dry render.
+		std::array<std::array<dsp::fp::U32Of<V>, 2>, 2> sine_phase{}; ///< Each slot's ratio sine.
+		dsp::fp::U32Of<V> noise{uint32_t{0}};                         ///< The noise generator.
+		dsp::fp::HalfbandStateT<V> decimator{};                       ///< The 2× → 1× filter.
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+		static constexpr auto fields =
+		    std::tuple{&StateT::osc, &StateT::dry, &StateT::sine_phase, &StateT::noise, &StateT::decimator};
+	};
+
+	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+		return {};
+	}
+	/// @brief At rest, the noise seeded from the note and the unison part, so a part's noise is its own and the same
+	/// each time.
+	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& on) {
+		StateT<dsp::f32> state{};
+		state.noise = (std::bit_cast<uint32_t>(on.note) * 2654435761U) ^ ((on.unison_part + 1U) * 0x9E3779B9U);
+		return state;
+	}
+
+	/// @brief A part's block values for @p controls under @p shared.
+	[[nodiscard]] static BlockT<dsp::f32> block(const Shared& shared, const WarpPartControls& controls) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		BlockT<dsp::f32> b;
+		const auto rate = static_cast<dsp::f32>(std::to_underlying(shared.rate));
+		for (std::size_t k = 0; k < 2; ++k) {
+			b.osc[k] = warp::osc_block(shared.osc[k], controls.osc[k], controls.slots[k]);
+			b.dry[k] = warp::osc_block(shared.dry[k], controls.osc[k], {});
+			const dsp::f32 render_frequency = std::clamp(controls.osc[k].frequency, 1e-6f, 0.45f) / rate;
+			for (std::size_t s = 0; s < 2; ++s) {
+				const dsp::f32 ratio = std::clamp(controls.sine_ratio[k][s], 1.f / 16.f, 16.f);
+				b.sine_inc[k][s] = dsp::fp::increment_of(std::min(render_frequency * ratio, warp::kMaxIncrement));
+			}
+		}
+		b.level1 = controls.level1;
+		b.level2 = controls.level2;
+		b.noise_level = controls.noise_level;
+		return b;
+	}
+
+	/// @brief One block into @p io, in chunks of kChunk.
+	template <class V>
+	static void render_block(const Shared& shared, const CoefficientsT<V>& /*coefficients*/, const BlockT<V>& block,
+	                         StateT<V>& state, std::span<V> io) {
+		for (std::size_t at = 0; at < io.size(); at += kChunk) {
+			render_chunk(shared, block, state, io.subspan(at, std::min(kChunk, io.size() - at)));
+		}
+	}
+
+private:
+	using P1 = uint32_t;
+	static constexpr std::size_t kRender = 2 * kChunk; ///< A chunk's render-rate samples at 2×.
+
+	/// One lane type's scratch: a chunk's buffers at the render rate.
+	template <class V>
+	struct Scratch {
+		using P = dsp::fp::U32Of<V>;
+		alignas(16) std::array<std::array<V, kRender>, 2> dry{};       ///< Each oscillator's dry render.
+		alignas(16) std::array<std::array<P, kRender>, 2> dry_phase{}; ///< Each oscillator's dry phasor.
+		alignas(16) std::array<std::array<V, kRender>, 2> own{};       ///< Each oscillator's own render.
+		alignas(16) std::array<std::array<V, kRender>, 2> sine{};      ///< Each slot's ratio sine.
+		alignas(16) std::array<V, kRender> noise{};                    ///< The noise.
+		alignas(16) std::array<V, kRender> mix{};                      ///< The mix.
+		alignas(16) std::array<P, kRender> phase{};                    ///< An oscillator's read phase.
+		alignas(16) std::array<P, kRender> plain{}; ///< An oscillator's dry phasor, for its wet blend.
+		alignas(16) std::array<V, 2 * dsp::fp::kHalfbandHistory> stitched{}; ///< The decimator's.
+	};
+	/// The scratch for lane type V: the audio tier renders one bank at a time.
+	template <class V>
+	[[nodiscard]] static Scratch<V>& scratch() {
+		static constinit Scratch<V> s{};
+		return s;
+	}
+
+	/// A sine read at @p phase: the saw set's last band is −(2/π)·sin.
+	template <class V>
+	[[nodiscard]] static V sine_at(dsp::fp::U32Of<V> phase) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const dsp::fp::U32Of<V> band{static_cast<uint32_t>((dsp::fp::kSawBands - 1) * (dsp::fp::kSawBandSize + 1))};
+		return dsp::fp::read_band<V>(dsp::fp::saw_bands(), band, phase) * V{-std::numbers::pi_v<dsp::f32> / 2.f};
+	}
+
+	/// Step 1: the dry renders the routing reads, the hard syncs' masters with them; marks the oscillators whose own
+	/// render that already was.
+	template <class V>
+	static std::array<bool, 2> render_dry(const Shared& shared, const BlockT<V>& block, StateT<V>& state, Scratch<V>& s,
+	                                      std::size_t m) {
+		using P = dsp::fp::U32Of<V>;
+		std::array<bool, 2> rendered{};
+		for (std::size_t k = 0; k < 2; ++k) {
+			if (shared.own_is_dry[k]) {
+				warp::render_osc(shared.osc[k], block.osc[k], state.osc[k], std::span<V>{s.dry[k]}.first(m),
+				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{});
+				rendered[k] = true;
+			}
+			else if (shared.dry_render[k]) {
+				warp::render_osc(shared.dry[k], block.dry[k], state.dry[k], std::span<V>{s.dry[k]}.first(m),
+				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{});
+			}
+		}
+		return rendered;
+	}
+
+	/// Step 2: the noise, an LCG per lane, ±1.
+	template <class V>
+	static void render_noise(StateT<V>& state, Scratch<V>& s, std::size_t m) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using P = dsp::fp::U32Of<V>;
+		for (std::size_t i = 0; i < m; ++i) {
+			state.noise = (state.noise * P{1664525U}) + P{1013904223U};
+			s.noise[i] = dsp::fp::to_signed_unit(state.noise) * V{2.f};
+		}
+	}
+
+	/// Step 3's inputs for oscillator @p k: each slot's signal (and a hard sync's master), its ratio sines rendered.
+	template <class V>
+	static warp::Inputs<V> inputs_for(std::size_t k, const Shared& shared, const BlockT<V>& block, StateT<V>& state,
+	                                  Scratch<V>& s, std::size_t m) {
+		using P = dsp::fp::U32Of<V>;
+		warp::Inputs<V> in;
+		for (std::size_t sl = 0; sl < 2; ++sl) {
+			switch (shared.modulator[k][sl]) {
+			case Modulator::OTHER_OSC:
+				in.signal[sl] = std::span<const V>{s.dry[1 - k]}.first(m);
+				in.master[sl] = std::span<const P>{s.dry_phase[1 - k]}.first(m);
+				break;
+			case Modulator::NOISE:
+				in.signal[sl] = std::span<const V>{s.noise}.first(m);
+				break;
+			case Modulator::SINE:
+				for (std::size_t i = 0; i < m; ++i) {
+					state.sine_phase[k][sl] = state.sine_phase[k][sl] + block.sine_inc[k][sl];
+					s.sine[sl][i] = sine_at<V>(state.sine_phase[k][sl]);
+				}
+				in.signal[sl] = std::span<const V>{s.sine[sl]}.first(m);
+				break;
+			case Modulator::SELF:
+				break;
+			}
+		}
+		return in;
+	}
+
+	/// Step 4: the two oscillators' own renders and the noise, mixed at the render rate.
+	template <class V>
+	static void mix(const Shared& shared, const BlockT<V>& block, Scratch<V>& s, std::size_t m) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::array<const V*, 2> own{shared.own_is_dry[0] ? s.dry[0].data() : s.own[0].data(),
+		                                  shared.own_is_dry[1] ? s.dry[1].data() : s.own[1].data()};
+		for (std::size_t i = 0; i < m; ++i) {
+			V y = (own[0][i] * block.level1) + (own[1][i] * block.level2);
+			if (shared.noise) {
+				y = y + (s.noise[i] * block.noise_level);
+			}
+			s.mix[i] = y;
+		}
+	}
+
+	/// One chunk: the steps of the file's description, then the decimator at 2×.
+	template <class V>
+	static void render_chunk(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> out) {
+		using P = dsp::fp::U32Of<V>;
+		Scratch<V>& s = scratch<V>();
+		const std::size_t m = out.size() * std::to_underlying(shared.rate);
+		const std::array<bool, 2> rendered = render_dry(shared, block, state, s, m);
+		if (shared.noise) {
+			render_noise(state, s, m);
+		}
+		for (std::size_t k = 0; k < 2; ++k) {
+			if (!rendered[k]) {
+				warp::render_osc(shared.osc[k], block.osc[k], state.osc[k], std::span<V>{s.own[k]}.first(m),
+				                 std::span<P>{s.phase}.first(m), inputs_for(k, shared, block, state, s, m),
+				                 std::span<P>{s.plain}.first(m));
+			}
+		}
+		mix(shared, block, s, m);
+		if (shared.rate == warp::Rate::X2) {
+			dsp::fp::halfband_decimate(state.decimator, std::span<V>{s.stitched}, std::span<const V>{s.mix}.first(m),
+			                           out);
+		}
+		else {
+			std::copy_n(s.mix.begin(), m, out.begin());
+		}
+	}
+};
+
+/// @brief The pool's Shared for @p sound: each oscillator's modes, its dry modes, the routing and the rate.
+[[nodiscard]] inline WarpStage::Shared warp_shared_for(const WarpSound& sound) {
+	WarpStage::Shared shared;
+	bool any_slot = false;
+	for (const WarpOscSound& osc : sound.osc) {
+		for (const WarpSlotSound& slot : osc.slots) {
+			any_slot = any_slot || slot.mode != warp::Mode::OFF;
+		}
+	}
+	shared.rate = any_slot && !sound.dire ? warp::Rate::X2 : warp::Rate::X1;
+	shared.noise = sound.noise;
+	std::array<bool, 2> has_slots{};
+	std::array<bool, 2> read_by_other{};
+	for (std::size_t k = 0; k < 2; ++k) {
+		warp::OscModes& modes = shared.osc[k];
+		modes.shape = sound.osc[k].shape;
+		modes.rate = shared.rate;
+		for (std::size_t s = 0; s < 2; ++s) {
+			const WarpSlotSound& slot = sound.osc[k].slots[s];
+			modes.slot[s] = slot.mode;
+			shared.modulator[k][s] = slot.modulator;
+			has_slots[k] = has_slots[k] || slot.mode != warp::Mode::OFF;
+			if (slot.modulator == Modulator::SELF && slot.mode == warp::Mode::FM_PHASE) {
+				modes.feedback_slot = static_cast<int8_t>(s);
+			}
+			if (slot.modulator == Modulator::OTHER_OSC && detail::reads_signal(slot.mode)) {
+				read_by_other[1 - k] = true;
+			}
+			if (slot.modulator == Modulator::NOISE && detail::reads_signal(slot.mode)) {
+				shared.noise = true;
+			}
+		}
+		shared.dry[k] = detail::without_slots(modes);
+	}
+	for (std::size_t k = 0; k < 2; ++k) {
+		shared.own_is_dry[k] = read_by_other[k] && !has_slots[k];
+		shared.dry_render[k] = read_by_other[k] && has_slots[k];
+	}
+	return shared;
+}
+
+/// @brief The warp voice: the warp source, an SVF, an envelope amplifier.
+using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
+
+} // namespace deluge::synth::fp
