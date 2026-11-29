@@ -11,6 +11,8 @@
 
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h"
 
@@ -18,6 +20,7 @@
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -59,11 +62,10 @@ inline constexpr uint16_t kToggleWords[] = {sid(deluge::l10n::String::STRING_FOR
 ///        click under SHIFT, clamped -- `step_enum`), then `show_enum` draws the window into @p state and reports a
 ///        press. Claims the turn and the select whether or not there are options.
 /// @return `changed` when @p index moved; `entered` on a press over a non-empty list.
-inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
-                                                       std::span<const std::string_view> names,
-                                                       deluge::ui::widgets::core::ListState& state,
-                                                       deluge::ui::widgets::core::ScrollText& scroll) {
-	const auto n = static_cast<int32_t>(names.size());
+/// @brief The select turn on a bespoke item's option list, as an `Enum` leaf takes it: five a click under SHIFT,
+///        clamped (`step_enum`). Claims the turn whether or not there are options, and asks for a repaint on a move.
+/// @return Whether @p index moved.
+inline bool step_option(deluge::ui::widgets::oled::OledFrame& f, int32_t& index, int32_t n) {
 	f.claim_turn();
 	int32_t next = index;
 	if (n > 0) {
@@ -75,6 +77,21 @@ inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled
 	if (changed) {
 		f.gate().request_repaint();
 	}
+	return changed;
+}
+
+/// @brief The words a selector's page shows (`views::oled::MenuEnum`): its title's fallback digits and up to five
+///        options, kept by the item's `draw` for as long as the view call.
+struct OptionWords {
+	deluge::ui::shell::TextScratch title{};
+	std::array<std::string_view, 5> names{};
+};
+
+inline deluge::ui::widgets::core::Response option_list(deluge::ui::widgets::oled::OledFrame& f, int32_t& index,
+                                                       std::span<const std::string_view> names,
+                                                       deluge::ui::widgets::core::ListState& state,
+                                                       deluge::ui::widgets::core::ScrollText& scroll) {
+	const bool changed = step_option(f, index, static_cast<int32_t>(names.size()));
 	deluge::ui::widgets::core::Response resp =
 	    deluge::ui::widgets::oled::show_enum(f, deluge::ui::widgets::oled::menu_rect(f), index, names, state, scroll);
 	resp.changed = changed;

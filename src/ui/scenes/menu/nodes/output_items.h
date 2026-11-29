@@ -79,6 +79,7 @@
 ///     draws on the first frame anyway.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/shell/profile.h"
 
 #include "serialization/value.h"
 
@@ -143,6 +144,9 @@ public:
 	/// @brief `Linked::renderSubmenuItemTypeForOled`'s text half: under a checked box, the linked file's name, the path
 	///        after its last `/`.
 	std::string_view row_note(const MenuContext& ctx, std::span<char> out) const override;
+
+	/// @brief The page's title, the node's: the whole of what the unlink arm's one frame shows.
+	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const;
 
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;

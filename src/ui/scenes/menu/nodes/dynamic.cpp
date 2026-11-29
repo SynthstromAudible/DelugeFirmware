@@ -26,6 +26,7 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
@@ -57,15 +58,22 @@ const Node* focused_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 }
 
-void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& state) {
+std::string_view title_of(const MenuState& state, deluge::ui::shell::TextScratch& scratch) {
 	const Node* node = focused_of(state);
-	deluge::ui::shell::TextScratch scratch;
-	deluge::ui::widgets::oled::title(f, node != nullptr ? deluge_profile().text_or_digits(node->title, scratch)
-	                                                    : std::string_view{});
+	return node != nullptr ? deluge_profile().text_or_digits(node->title, scratch) : std::string_view{};
 }
 
-/// @brief Draw @p names as `Selection::drawPixelsForOled` would (`origin/main:src/deluge/gui/menu_item/selection.cpp`
-///        -> `show_enum`, the toolkit's port of it), and publish the cursor as the chosen output.
+/// @brief @p ids' words into @p words.
+std::span<const std::string_view> option_words(std::span<const uint16_t> ids, OptionWords& words) {
+	const size_t n = std::min(ids.size(), words.names.size());
+	for (size_t i = 0; i < n; i++) {
+		words.names[i] = deluge::ui::scenes::text_lookup(ids[i]);
+	}
+	return std::span<const std::string_view>{words.names.data(), n};
+}
+
+/// @brief Draw @p page as `Selection::drawPixelsForOled` would (`origin/main:src/deluge/gui/menu_item/selection.cpp`
+///        -> `menu_enum`), and publish the cursor as the chosen output on a press.
 ///
 /// The cursor lives in `MenuState::list[depth]` rather than in `enum_index`, so it survives the descent into the page
 /// the select press opens and the walk back up -- which is what legacy's `Selection` value member does, and what its
@@ -90,7 +98,7 @@ void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& st
 /// output (`gate::Selection`'s minimum-off-time row), because `gate_selection_chain`
 /// (`nodes/settings.cpp`) routes off that same value the same tick.
 ///
-/// @param real_output_limit How many leading @p names rows are real outputs -- `names.size()` for
+/// @param real_output_limit How many leading rows of @p page are real outputs -- all of them for
 ///        `cv::Selection` (both rows are), `project::kGateOutputCount` for `gate::Selection` (row 4 is the
 ///        minimum-off-time page). Serves only to keep `state.real_output_choice` -- see
 ///        `GateSelectionItem::on_focus_backward` for why `source_choice`/`ctx.source_index` cannot
@@ -98,22 +106,31 @@ void draw_title_for(deluge::ui::widgets::oled::OledFrame& f, const MenuState& st
 ///        off-time row, but restoring the cursor on the way back must NOT, and legacy keeps the two
 ///        apart by never writing `currentSourceIndex` on that branch at all
 ///        (`Selection::selectButtonPress` in `origin/main:src/deluge/gui/menu_item/gate/selection.h`).
-void render_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state,
-                             std::span<const std::string_view> names, size_t real_output_limit) {
-	draw_title_for(f, state);
-
+deluge::ui::widgets::core::Response draw_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state,
+                                                          const deluge::ui::views::oled::MenuEnum& page,
+                                                          size_t real_output_limit) {
 	const size_t d = depth_of(state);
-	int32_t index = state.list[d].cursor;
-	state.tick.render_resp = option_list(f, index, names, state.list[d], state.scroll[d]);
-	if (state.tick.render_resp.entered && !names.empty()) {
+	state.tick.render_resp = deluge::ui::views::oled::menu_enum(f, page, state.list[d], state.scroll[d]);
+	const int32_t index = state.list[d].cursor;
+	if (state.tick.render_resp.entered && !page.names.empty()) {
 		state.walk.source_choice =
-		    static_cast<int8_t>(std::clamp<int32_t>(index, 0, static_cast<int32_t>(names.size()) - 1));
+		    static_cast<int8_t>(std::clamp<int32_t>(index, 0, static_cast<int32_t>(page.names.size()) - 1));
 		if (index >= 0 && static_cast<size_t>(index) < real_output_limit) {
 			state.real_output_choice = static_cast<int8_t>(index);
 		}
 	}
+	return state.tick.render_resp;
 }
 
+/// @brief The select turn on an output selector, applied to the cursor before the page is presented.
+/// @return Whether the cursor moved.
+bool turn_output_selection(deluge::ui::widgets::oled::OledFrame& f, MenuState& state, size_t count) {
+	const size_t d = depth_of(state);
+	int32_t index = state.list[d].cursor;
+	const bool changed = step_option(f, index, static_cast<int32_t>(count));
+	state.list[d].cursor = static_cast<int16_t>(index);
+	return changed;
+}
 /// @brief `beginSession`'s forward arm for both selectors: `setValue(0)` (`cv::Selection::beginSession` in
 ///        `origin/main:src/deluge/gui/menu_item/cv/selection.h`, `gate::Selection::beginSession` in
 ///        `origin/main:src/deluge/gui/menu_item/gate/selection.h`).
@@ -160,15 +177,20 @@ void CvSelectionItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) con
 	focus_output_selection(state); // `origin/main:src/deluge/gui/menu_item/cv/selection.h` `beginSession`
 }
 
-deluge::ui::widgets::core::Response CvSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                          const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::views::oled::MenuEnum CvSelectionItem::present(const MenuState& state, OptionWords& words) const {
 	static_assert(std::size(kCvOutputNames) == project::kCvOutputCount,
 	              "cv::Selection::getOptions names one row per physical CV output");
-	const std::string_view names[] = {
-	    deluge::ui::scenes::text_lookup(kCvOutputNames[0]),
-	    deluge::ui::scenes::text_lookup(kCvOutputNames[1]),
-	};
-	render_output_selection(f, state, names, std::size(names)); // both rows are real outputs
+	return {.title = title_of(state, words.title),
+	        .index = state.list[depth_of(state)].cursor,
+	        .names = option_words(kCvOutputNames, words)};
+}
+
+deluge::ui::widgets::core::Response CvSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& /*ctx*/, MenuState& state) const {
+	const bool changed = turn_output_selection(f, state, std::size(kCvOutputNames));
+	OptionWords words;
+	draw_output_selection(f, state, present(state, words), std::size(kCvOutputNames)); // both rows are real outputs
+	state.tick.render_resp.changed = changed;
 	return state.tick.render_resp;
 }
 
@@ -213,20 +235,23 @@ void GateSelectionItem::on_focus_backward(const MenuContext& /*ctx*/, MenuState&
 	    std::clamp<int32_t>(state.real_output_choice, 0, static_cast<int32_t>(project::kGateOutputCount) - 1));
 }
 
-deluge::ui::widgets::core::Response GateSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                            const MenuContext& /*ctx*/, MenuState& state) const {
+deluge::ui::views::oled::MenuEnum GateSelectionItem::present(const MenuState& state, OptionWords& words) const {
 	static_assert(std::size(kGateOutputNames) == project::kGateOutputCount + 1,
 	              "gate::Selection::getOptions names every gate output, then the off-time page");
-	const std::string_view names[] = {
-	    deluge::ui::scenes::text_lookup(kGateOutputNames[0]), deluge::ui::scenes::text_lookup(kGateOutputNames[1]),
-	    deluge::ui::scenes::text_lookup(kGateOutputNames[2]), deluge::ui::scenes::text_lookup(kGateOutputNames[3]),
-	    deluge::ui::scenes::text_lookup(kGateOutputNames[4]),
-	};
-	// `project::kGateOutputCount` (4), not `names.size()` (5): row 4 is the minimum-off-time page, not a
-	// real output, so a press on it must not become `real_output_choice` -- see
-	// `on_focus_backward` and `render_output_selection`'s own note. `source_choice` still publishes
-	// unconditionally either way; only the second field this call adds is limited.
-	render_output_selection(f, state, names, project::kGateOutputCount);
+	return {.title = title_of(state, words.title),
+	        .index = state.list[depth_of(state)].cursor,
+	        .names = option_words(kGateOutputNames, words)};
+}
+
+deluge::ui::widgets::core::Response GateSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                            const MenuContext& /*ctx*/, MenuState& state) const {
+	const bool changed = turn_output_selection(f, state, std::size(kGateOutputNames));
+	OptionWords words;
+	// `project::kGateOutputCount` (4), not the five names: row 4 is the minimum-off-time page, not a real output, so a
+	// press on it must not become `real_output_choice` -- see `on_focus_backward` and `draw_output_selection`.
+	// `source_choice` still publishes unconditionally either way; only the second field is limited.
+	draw_output_selection(f, state, present(state, words), project::kGateOutputCount);
+	state.tick.render_resp.changed = changed;
 	return state.tick.render_resp;
 }
 
@@ -275,35 +300,36 @@ void MidiDevicesItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	state.walk.midi_device_choice = cursor < n ? devices[cursor] : deluge::midi::kDin;
 }
 
-deluge::ui::widgets::core::Response MidiDevicesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
-                                                          const MenuContext& ctx, MenuState& state) const {
-	draw_title_for(f, state);
-
+deluge::ui::views::oled::MenuList MidiDevicesItem::present(const MenuContext& ctx, const MenuState& state,
+                                                           DeviceRows& rows) const {
 	// `Devices::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp`) builds
 	// `kOLEDMenuNumOptionsVisible` labels around its own `current_scroll_`; `ui::widgets::oled::list` owns the window,
 	// so every connected device becomes a row and the widget picks the slice.
-	std::array<deluge::midi::DeviceId, kMaxDeviceRows> devices{};
-	const size_t n = listed_devices(ctx, devices);
-
-	deluge::ui::widgets::oled::ListRow rows[kMaxDeviceRows];
+	const size_t n = listed_devices(ctx, rows.devices);
 	for (size_t i = 0; i < n; i++) {
 		// `Devices::drawPixelsForOled` labels a row with the cable's `getDisplayName()`; the host's names outlive this
 		// frame.
-		rows[i].label = ctx.ports.midi->name(devices[i]);
-		rows[i].selectable = true;
+		rows.rows[i] = {};
+		rows.rows[i].label = ctx.ports.midi->name(rows.devices[i]);
+		rows.rows[i].selectable = true;
 	}
+	return {.title = title_of(state, rows.title),
+	        .rows = std::span<const deluge::ui::widgets::oled::ListRow>{rows.rows.data(), n}};
+}
 
+deluge::ui::widgets::core::Response MidiDevicesItem::draw(deluge::ui::widgets::oled::OledFrame& f,
+                                                          const MenuContext& ctx, MenuState& state) const {
+	DeviceRows rows;
+	const deluge::ui::views::oled::MenuList page = present(ctx, state, rows);
 	const size_t d = depth_of(state);
-	state.tick.render_resp =
-	    deluge::ui::widgets::oled::list(f, deluge::ui::widgets::oled::menu_rect(f), state.list[d],
-	                                    std::span<const deluge::ui::widgets::oled::ListRow>{rows, n}, state.scroll[d]);
+	state.tick.render_resp = deluge::ui::views::oled::menu_list(f, page, state.list[d], state.scroll[d]);
 
 	// `selectEncoderAction`'s own tail (`origin/main:src/deluge/gui/menu_item/midi/devices.cpp`): the cursor IS the
 	// selection, and `soundEditor`'s current MIDI cable follows it. Legacy's skip-the-disconnected loop
 	// (`Devices::selectEncoderAction`) has no port because the row list is already the connected devices only.
 	const int32_t cursor = state.list[d].cursor;
-	if (n > 0 && cursor >= 0 && static_cast<size_t>(cursor) < n) {
-		state.walk.midi_device_choice = devices[cursor];
+	if (cursor >= 0 && static_cast<size_t>(cursor) < page.rows.size()) {
+		state.walk.midi_device_choice = rows.devices[cursor];
 	}
 	return state.tick.render_resp;
 }

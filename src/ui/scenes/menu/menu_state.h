@@ -445,7 +445,7 @@ struct MenuState {
 	/// What belongs to the current walk from a root; `retarget` resets it by value.
 	MenuWalkState walk{};
 
-	/// @brief The last row `render_output_selection` (`nodes/dynamic.cpp`) saw pressed that named a
+	/// @brief The last row `draw_output_selection` (`nodes/dynamic.cpp`) saw pressed that named a
 	///        real physical output -- NOT a mailbox, and deliberately not the same field as
 	///        `source_choice` above (`CvSelectionItem` writes it too, harmlessly, since both
 	///        its rows are real outputs, so the name is not gate-specific).

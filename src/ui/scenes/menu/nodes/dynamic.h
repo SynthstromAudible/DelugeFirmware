@@ -57,6 +57,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/list.h"
+
+#include "midi/device_id.h"
+
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -69,6 +76,14 @@ namespace deluge::ui::scenes::menu::nodes {
 /// `kMaxMenuChildren` (`menu_state.h`) and `MultiRangeItem`'s own `kMaxRows`. A rig with more than 64 connected
 /// devices loses the tail rather than the stack.
 inline constexpr size_t kMaxDeviceRows = kMaxDynamicChildren;
+
+/// @brief The device list's page (`views::oled::MenuList`): the title's fallback digits, the connected devices in the
+///        port's order, and one row per device, kept by `MidiDevicesItem::draw` for as long as the view call.
+struct DeviceRows {
+	deluge::ui::shell::TextScratch title{};
+	std::array<deluge::midi::DeviceId, kMaxDeviceRows> devices{};
+	std::array<deluge::ui::widgets::oled::ListRow, kMaxDeviceRows> rows{};
+};
 
 /// `cv::Selection::getOptions`: one row per physical CV output. The page draws these and the menu dump lists them.
 inline constexpr uint16_t kCvOutputNames[] = {
@@ -90,6 +105,9 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page's title (the node's), the cursor and the options, as `cv::Selection::drawPixelsForOled` shows
+	///        them.
+	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -109,6 +127,9 @@ public:
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	/// @brief The one selector here whose backward arm does real work -- see the `.cpp`.
 	void on_focus_backward(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page's title (the node's), the cursor and the options, as `cv::Selection::drawPixelsForOled` shows
+	///        them.
+	deluge::ui::views::oled::MenuEnum present(const MenuState& state, OptionWords& words) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -126,6 +147,9 @@ public:
 	/// @brief True: the legacy item is a `Value` (`CustomItem::is_value`).
 	bool is_value() const override { return true; }
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
+	/// @brief The page's title and one row per connected device, labelled with its display name, as
+	///        `Devices::drawPixelsForOled` shows them.
+	deluge::ui::views::oled::MenuList present(const MenuContext& ctx, const MenuState& state, DeviceRows& rows) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,

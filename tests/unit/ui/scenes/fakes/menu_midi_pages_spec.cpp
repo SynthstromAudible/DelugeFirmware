@@ -4,10 +4,13 @@
 ///        channels held at their ends.
 
 #include "gui/l10n/l10n.h"
+#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/dynamic.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
+#include "ui/scenes/menu/nodes/output_items.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
 #include "ui/views/oled/menu.h"
@@ -20,6 +23,9 @@
 #include "cppspec.hpp"
 
 #include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
 
 #include "support/spec_main.h"
 
@@ -33,6 +39,23 @@ namespace {
 
 void english() {
 	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+}
+
+std::string word(uint16_t id) {
+	return std::string{deluge::ui::scenes::text_lookup(id)};
+}
+
+std::string word(deluge::l10n::String id) {
+	return word(nodes::sid(id));
+}
+
+/// @brief @p names joined by '|', so one comparison shows them all.
+std::string joined(std::span<const std::string_view> names) {
+	std::string out;
+	for (const std::string_view n : names) {
+		out += std::string{n} + "|";
+	}
+	return out;
 }
 
 } // namespace
@@ -126,6 +149,97 @@ describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate page
 		expect(state.tick.value_changed).to_be_false();
 	});
 });
+
+describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate pages' present members", ${
+	it("the selectors present main's options and titles", _ {
+		english();
+		using deluge::l10n::String;
+		MenuState state{};
+		nodes::OptionWords words;
+
+		state.path[0] = &nodes::cv_selection;
+		state.list[0].cursor = 1;
+		const deluge::ui::views::oled::MenuEnum cv = nodes::kCvSelectionItem.present(state, words);
+		expect(std::string{cv.title}).to_equal(word(nodes::cv_selection.title));
+		expect(cv.index).to_equal(1);
+		expect(joined(cv.names)).to_equal(word(nodes::kCvOutputNames[0]) + "|" + word(nodes::kCvOutputNames[1]) + "|");
+
+		state.path[0] = &nodes::gate_selection;
+		state.list[0].cursor = 4;
+		const deluge::ui::views::oled::MenuEnum gate = nodes::kGateSelectionItem.present(state, words);
+		expect(std::string{gate.title}).to_equal(word(nodes::gate_selection.title));
+		expect(gate.index).to_equal(4);
+		std::string gates;
+		for (const uint16_t id : nodes::kGateOutputNames) {
+			gates += word(id) + "|";
+		}
+		expect(joined(gate.names)).to_equal(gates);
+
+		state.path[0] = &nodes::mpe_direction;
+		state.list[0].cursor = 0;
+		const deluge::ui::views::oled::MenuEnum in = nodes::kMpeDirectionItem.present(state, words);
+		expect(std::string{in.title}).to_equal(word(String::STRING_FOR_MPE_INPUT));
+		expect(joined(in.names)).to_equal(word(String::STRING_FOR_IN) + "|" + word(String::STRING_FOR_OUT) + "|");
+		state.list[0].cursor = 1;
+		const deluge::ui::views::oled::MenuEnum out = nodes::kMpeDirectionItem.present(state, words);
+		expect(std::string{out.title}).to_equal(word(String::STRING_FOR_MPE_OUTPUT));
+		expect(out.index).to_equal(1);
+
+		state.path[0] = &nodes::mpe_zone;
+		state.list[0].cursor = 1;
+		const deluge::ui::views::oled::MenuEnum zone = nodes::kMpeZoneItem.present(state, words);
+		expect(std::string{zone.title}).to_equal(std::string{});
+		expect(zone.index).to_equal(1);
+		expect(joined(zone.names))
+		    .to_equal(word(String::STRING_FOR_LOWER_ZONE) + "|" + word(String::STRING_FOR_UPPER_ZONE) + "|");
+	});
+
+	it("the device list presents the connected devices' names in the port's order", _ {
+		english();
+		FakeHost host;
+		host.midi.list = {deluge::midi::kUpstreamUsb1, deluge::midi::kDin};
+		MenuContext ctx{};
+		ctx.ports = host.ports();
+		MenuState state{};
+		state.path[0] = &nodes::midi_devices;
+		nodes::DeviceRows rows;
+		const deluge::ui::views::oled::MenuList m = nodes::kMidiDevicesItem.present(ctx, state, rows);
+		expect(std::string{m.title}).to_equal(word(nodes::midi_devices.title));
+		expect(m.rows.size()).to_equal(size_t{2});
+		expect(std::string{m.rows[0].label}).to_equal(std::string{host.midi.name(deluge::midi::kUpstreamUsb1)});
+		expect(std::string{m.rows[1].label}).to_equal(std::string{host.midi.name(deluge::midi::kDin)});
+		expect(m.rows[0].selectable).to_be_true();
+		expect(m.accelerate).to_be_false();
+		expect(m.empty_press_enters).to_be_false();
+	});
+
+	it("the member-channel page presents its value and bounds", _ {
+		english();
+		FakeHost host;
+		MenuContext ctx{};
+		ctx.ports = host.ports();
+		ctx.midi_device = deluge::midi::kDin;
+		MenuState state{};
+		state.path[0] = &nodes::mpe_zone_num_member_channels;
+		state.edit_int = 3;
+		deluge::ui::shell::TextScratch scratch;
+		const deluge::ui::views::oled::MenuInt m = nodes::kMpeZoneChannelsItem.present(ctx, state, scratch);
+		expect(std::string{m.title}).to_equal(word(nodes::mpe_zone_num_member_channels.title));
+		expect(m.value).to_equal(3);
+		expect(m.range.min).to_equal(0);
+		expect(m.range.max).to_equal(15); // the upper zone off: every channel but the master
+		expect(m.look.off_at_zero).to_be_true();
+	});
+
+	it("LINKED presents its title", _ {
+		english();
+		MenuState state{};
+		state.path[0] = &nodes::midi_device_linked;
+		deluge::ui::shell::TextScratch scratch;
+		expect(std::string{nodes::kMidiDeviceLinked.present(state, scratch)})
+		    .to_equal(word(nodes::midi_device_linked.title));
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(menu_midi_pages_spec, menu_midi_pages)
+DELUGE_SPEC(menu_midi_pages_spec, menu_midi_pages, menu_midi_presents)
