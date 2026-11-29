@@ -273,7 +273,9 @@ budget.
 1. The voice pool: banks per sound, stage-major render, and a part-level configure (a whole-chain reconfigure costs
    about 2,700 cycles per lane per block). P1 done on `feat/float-voice-pool` (unmerged, stacked on
    `feat/float-warp-w0`): `fp::VoicePool`, the stage contract and adaptive Mono / Poly2 / Poly4 banks, proven against
-   a fake chain. P2 next: the float voice chain on the contract and the `float_pool` bench; then P3, the host side.
+   a fake chain. P2 done: the float voice slice's voice as pool stages, the `float_pool` bench and its bank cost table
+   (on the census's mix of part counts the adaptive banks cost 31 % less than Poly4 banks only). P3, the host side,
+   next; W1 (the warp engine as a stage) is unblocked.
 2. Ladder oversampling: Kate's call (aliasing measured at −26 to −27 dB at resonance 3.5).
 3. Its rule set: the uniform matrix rules parked on `window/matrix` (Tasks 3 to 5), and a float matrix evaluator.
 4. The instrument itself, built against the L3 interface from the start **(proposed)**: two different instruments

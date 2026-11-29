@@ -1067,6 +1067,47 @@ voice-sample at the output rate:
 - `BENCH-INFO`: `build_saw_bands_cycles` 71,696,461 and `build_tri_bands_cycles` 39,297,114 (about 0.18 s and 0.10 s),
   caches cold, once at boot.
 
+## Float voice pool
+
+`float_pool` list (`docs/dev/device_benchmarking.md`): the float voice slice's BLEP voice (BLEP saw → LP SVF → envelope
+amplifier) as pool stages through `fp::VoicePool`, every part held in sustain on one program, the pool writing every
+part's block values (an increment's reciprocal, the SVF's tan) inside the timed region. Cycles per voice-sample (the
+churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
+
+| case | n = 32 | n = 64 | n = 128 |
+|---|---|---|---|
+| fp_voice_blep_sustain_mono | 91.16 ± 0.17 | 83.03 ± 0.00 | 79.02 ± 0.00 |
+| fp_voice_blep_sustain_poly4 | 53.24 ± 0.01 | 46.93 ± 0.01 | 43.78 ± 0.01 |
+| fp_pool_blep_1 | 150.52 ± 0.09 | 127.19 ± 0.03 | 115.58 ± 0.04 |
+| fp_pool_blep_2 | 114.16 ± 0.11 | 91.39 ± 0.04 | 79.95 ± 0.06 |
+| fp_pool_blep_3 | 97.46 ± 0.07 | 74.24 ± 0.06 | 62.62 ± 0.06 |
+| fp_pool_blep_4 | 81.21 ± 0.05 | 59.73 ± 0.05 | 49.00 ± 0.03 |
+| fp_pool_blep_5 | 93.38 ± 0.06 | 72.40 ± 0.05 | 61.89 ± 0.02 |
+| fp_pool_blep_8 | 79.88 ± 0.03 | 59.06 ± 0.02 | 48.66 ± 0.02 |
+| fp_pool_blep_churn (per pool-sample) | 627.16 ± 0.28 | 391.92 ± 0.27 | 272.30 ± 0.13 |
+
+- **Against the slice's held voice.** Poly4: 49.00 against 43.78 (+12 %). Mono: 115.58 against 79.02 (+46 %). The
+  pool's overhead fits a + b/n across the three sizes: b ≈ 970 cycles per part per block in both (the per-block
+  configure, mostly the SVF's tan), and a ≈ +29 cycles per sample in a Mono bank but ≈ −2.4 per voice-sample in a
+  Poly4 bank. Stage-major over packed buffers skips the transposes `Poly` does per frame; over one f32 lane it loses
+  the fused chain's registers (each stage stores and reloads the block). The slice's cases give each lane its own
+  program; the pool's share one.
+- **The bank table** (`synth::fp::kBlepVoiceCosts`, n = 128): Mono 115.58, Poly2 2 × 79.95 = 159.90, Poly4
+  4 × 49.00 = 196.00 cycles per sample. A Poly4 bank holding three parts costs 3 × 62.62 = 187.86: the parked lane
+  saves only its configure (≈ 970 / 128).
+- **Additivity.** 5 parts: 5 × 61.89 = 309.45 against Poly4 + Mono = 311.58 (−0.7 %); 8 parts: 8 × 48.66 = 389.28
+  against 2 × Poly4 = 392.00 (−0.7 %). A sound's cost is the sum of its banks'.
+- **Churn.** Per three blocks the extra cycles are 3n · churn − n · (2 · 3 · fp_pool_blep_3 + 2 · fp_pool_blep_2):
+  34,190 at n = 32, 36,000 at n = 128, so a constant per event: about 9,000 cycles per lane moved, an upper bound that
+  also carries a part's start, its cull and its retire (four moves per cycle). At n = 128 a shape change every block
+  would add about a third to the pool's cost.
+- **The census workload** (reading A, shares of sounding time at 1 to 8 parts: 73.7, 6.7, 11.4, 3.4, 1.5, 0.3 and
+  3.0 %): the adaptive banks cost 142.4 cycles per sample on average against 205.4 for Poly4 banks only, 31 % less.
+  The single voice dominates: a Mono bank nearer the slice's Mono voice would cut it further.
+- **Packing bound** (`voice_pool_chain_spec`): a pooled part's output is within 2^-18 of its solo render; measured
+  worst 0x1.2p-21 on x86 and on the A9 under qemu. Without the envelope, and for a part alone in a Mono bank, it is
+  bit for bit.
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch

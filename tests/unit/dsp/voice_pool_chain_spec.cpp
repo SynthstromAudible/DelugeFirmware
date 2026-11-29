@@ -135,6 +135,16 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(h.pool.live_parts()).to_equal(std::size_t{0}); // every release ran out and retired
 		expect(h.worst).to_be_less_than(kBound);
 	});
+	it("costs the BLEP voice from its measured bank table", _ {
+		Pool pool{kBlepVoiceCosts};
+		pool.set_shared(voice_sound());
+		std::ignore = pool.note_on({.note = 57.f}, 1);
+		pool.render(kBlock, voice_controls);
+		expect(pool.cost()).to_equal(kBlepVoiceCosts.mono);
+		expect(kBlepVoiceCosts.mono).to_be_less_than(kBlepVoiceCosts.poly2);
+		expect(kBlepVoiceCosts.poly2).to_be_less_than(kBlepVoiceCosts.poly4);
+		expect(kBlepVoiceCosts.poly4).to_be_less_than(4.f * kBlepVoiceCosts.mono); // the point of lanes
+	});
 });
 // clang-format on
 DELUGE_SPEC(voice_pool_chain_spec, voice_pool_chain_spec_body)
