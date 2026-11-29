@@ -32,6 +32,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/edit_clip_instance.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_address_for.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
@@ -1801,6 +1802,139 @@ void history_marks_target(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
+/// The fields of the instance with @p id on @p output, or nullopt when it has none there.
+std::optional<std::pair<int32_t, int32_t>> instance_at(const Output& output, deluge::project::InstanceId id) {
+	const std::optional<int32_t> index = deluge::edits::instance_index(output, id);
+	if (!index) {
+		return std::nullopt;
+	}
+	return std::pair{output.clipInstances[*index].pos, output.clipInstances[*index].length};
+}
+
+/// Each instance Edit, undone and redone, by id: the instance keeps its id throughout, a move to another row included.
+void instance_edits_target(Song* song) {
+	namespace edits = deluge::edits;
+	namespace project = deluge::project;
+	Output* row = nullptr;
+	Output* other = nullptr;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (!output->id() || output->type == OutputType::KIT || output->type == OutputType::AUDIO) {
+			continue;
+		}
+		(row == nullptr ? row : other) = output;
+		if (other != nullptr) {
+			break;
+		}
+	}
+	if (row == nullptr || other == nullptr) {
+		std::fprintf(io.out, "# no-two-rows-for-instance-edits\n");
+		return;
+	}
+	std::fprintf(io.out, "# target instance-edits\n");
+	actionLogger.deleteAllLogs();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const project::TrackId track{*row->id()};
+	const project::TrackId other_track{*other->id()};
+	// Past both rows' own instances, so no song's arrangement is touched
+	int32_t p = 100000;
+	for (const Output* output : {row, other}) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			p = std::max(p, instance.pos + instance.length + 1000);
+		}
+	}
+	constexpr edits::StepOpening kStep{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED};
+	const auto add = [&](int32_t pos, int32_t length) -> std::optional<project::InstanceId> {
+		edits::AddInstance edit{track, {.clip = std::nullopt, .pos = pos, .length = length}};
+		check(edits::apply(ctx, edit, kStep) == Error::NONE, "instance-edits: an add applies");
+		check_topology("an instance add");
+		return edit.added();
+	};
+
+	// Add, undo, redo: back under the same id
+	const std::optional<project::InstanceId> a = add(p + 200, 50);
+	check(a.has_value(), "instance-edits: the add names its instance");
+	if (!a) {
+		return;
+	}
+	revert_checked(BEFORE, false, false);
+	check(!instance_at(*row, *a), "instance-edits: undoing the add removes it");
+	revert_checked(AFTER, false, false);
+	check(instance_at(*row, *a) == std::pair{p + 200, 50}, "instance-edits: redoing the add brings it back, same id");
+
+	// Resize, set clip, move in place, move out of order, move to another row: each undone and redone
+	const auto step = [&](edits::ReversibleEdit& edit, const char* what, auto after) {
+		const std::optional<std::pair<int32_t, int32_t>> before_row = instance_at(*row, *a);
+		const std::optional<std::pair<int32_t, int32_t>> before_other = instance_at(*other, *a);
+		check(edits::apply(ctx, edit, kStep) == Error::NONE, what);
+		check_topology(what);
+		check(after(), what);
+		revert_checked(BEFORE, false, false);
+		check(instance_at(*row, *a) == before_row && instance_at(*other, *a) == before_other,
+		      "instance-edits: the undo puts the instance back, same id");
+		revert_checked(AFTER, false, false);
+		check(after(), "instance-edits: the redo makes the edit again, same id");
+	};
+	edits::ResizeInstance resize{track, *a, 80};
+	step(resize, "instance-edits: resize", [&] { return instance_at(*row, *a) == std::pair{p + 200, 80}; });
+	Clip* clip = nullptr;
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->output == row) {
+			clip = candidate;
+			break;
+		}
+	}
+	if (clip != nullptr) {
+		edits::SetInstanceClip set{track, *a, project::ClipId{clip->id()}, clip->loopLength()};
+		step(set, "instance-edits: set clip", [&] {
+			const std::optional<int32_t> i = edits::instance_index(*row, *a);
+			return i && row->clipInstances[*i].clip == clip && row->clipInstances[*i].length == clip->loopLength();
+		});
+		edits::SetInstanceClip none{track, *a, std::nullopt, 80};
+		check(edits::apply(ctx, none, kStep) == Error::NONE, "instance-edits: back to no clip");
+	}
+	const std::optional<project::InstanceId> b = add(p + 600, 50);
+	if (!b) {
+		return;
+	}
+	edits::MoveInstance in_place{track, *a, track, p + 300};
+	step(in_place, "instance-edits: move in place", [&] { return instance_at(*row, *a) == std::pair{p + 300, 80}; });
+	edits::MoveInstance past{track, *a, track, p + 800};
+	step(past, "instance-edits: move past another", [&] {
+		const std::optional<int32_t> ia = edits::instance_index(*row, *a);
+		const std::optional<int32_t> ib = edits::instance_index(*row, *b);
+		return instance_at(*row, *a) == std::pair{p + 800, 80} && ia && ib && *ib < *ia;
+	});
+	edits::MoveInstance across{track, *a, other_track, p + 300};
+	step(across, "instance-edits: move to another row",
+	     [&] { return !instance_at(*row, *a) && instance_at(*other, *a) == std::pair{p + 300, 80}; });
+
+	// Shift a run back over an instance before it: the undo moves back exactly the run
+	revert_checked(BEFORE, false, false); // the move across, undone: a is back on its own row at p + 800
+	const std::optional<project::InstanceId> x = add(p - 50, 10);
+	if (!x) {
+		return;
+	}
+	edits::ShiftInstances shift{track, p, -96};
+	check(edits::apply(ctx, shift, kStep) == Error::NONE, "instance-edits: shift applies");
+	check_topology("an instance shift");
+	check(instance_at(*row, *a) == std::pair{p + 800 - 96, 80} && instance_at(*row, *x) == std::pair{p - 50, 10},
+	      "instance-edits: the shift moves the run and not the instance before it");
+	revert_checked(BEFORE, false, false);
+	check(instance_at(*row, *a) == std::pair{p + 800, 80} && instance_at(*row, *b) == std::pair{p + 600, 50}
+	          && instance_at(*row, *x) == std::pair{p - 50, 10},
+	      "instance-edits: undoing the shift moves back exactly the run");
+	revert_checked(AFTER, false, false);
+	check(instance_at(*row, *a) == std::pair{p + 800 - 96, 80}, "instance-edits: redoing the shift moves it again");
+
+	// Leave the rows as the song had them
+	for (const project::InstanceId id : {*a, *b, *x}) {
+		edits::RemoveInstance remove{track, id};
+		check(edits::apply(ctx, remove, nullptr) == Error::NONE, "instance-edits: a remove applies");
+	}
+	actionLogger.deleteAllLogs();
+	check_topology("the instance edits' end");
+}
+
 // Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
 // shared Action; the copy buffer is view state, so we build a minimal CopiedNoteRow here.
 void pasteTarget(Song* song) {
@@ -2768,6 +2902,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	audioClipSetSampleTarget(song);
 	tempoTarget(song);
 	fast_tempo_target(song);
+	instance_edits_target(song);
 	budget_target(song);
 	whole_steps_target(song);
 	tempo_join_target(song);

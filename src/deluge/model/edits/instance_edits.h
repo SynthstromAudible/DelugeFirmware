@@ -1,0 +1,173 @@
+#pragma once
+
+#include "model/edits/reversible_edit.h"
+#include "project/containers.h"
+#include "project/topology/ids.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+class ClipInstance;
+class Output;
+
+namespace deluge::project {
+class Topology;
+}
+
+/// Edits of a track's arrangement instances, each naming its instance by id and keeping that id. Each returns its
+/// inverse, made from the data it replaced, so undo and redo restore an instance under the id it had.
+namespace deluge::edits {
+
+/// @return The index of the instance with @p id in @p output's arrangement, or nullopt.
+[[nodiscard]] std::optional<int32_t> instance_index(const Output& output, project::InstanceId id);
+
+/// @brief [interaction] Gives @p instance an id from @p topology if it has none yet (one placed since the last
+///        refresh), so an Edit can name it. The refresh keeps the id an instance carries.
+/// @return The instance's id.
+[[nodiscard]] project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance& instance);
+
+/// @brief What an instance is made of: its clip, where it starts and how long it plays.
+struct InstanceFields {
+	std::optional<project::ClipId> clip; ///< The clip it plays; nullopt for an instance with none.
+	int32_t pos{0};                      ///< Where it starts, in ticks.
+	int32_t length{0};                   ///< How long it plays, in ticks.
+};
+
+/// @brief Adds an instance to a track's arrangement, in position order.
+class AddInstance final : public ReversibleEdit {
+public:
+	/// @param track  The track whose arrangement it joins.
+	/// @param fields What it is made of; the caller has checked that it fits.
+	/// @param id     The id to add it under (an undo's); nullopt mints a new one.
+	AddInstance(project::TrackId track, InstanceFields fields, std::optional<project::InstanceId> id = std::nullopt)
+	    : track_(track), fields_(fields), id_(id) {}
+
+	/// @return A RemoveInstance of it.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return The id it was added under, once applied.
+	[[nodiscard]] std::optional<project::InstanceId> added() const noexcept { return id_; }
+
+private:
+	project::TrackId track_;
+	InstanceFields fields_;
+	std::optional<project::InstanceId> id_;
+};
+
+/// @brief Removes an instance from a track's arrangement.
+class RemoveInstance final : public ReversibleEdit {
+public:
+	/// @param track The track whose arrangement holds it.
+	/// @param id    The instance.
+	RemoveInstance(project::TrackId track, project::InstanceId id) : track_(track), id_(id) {}
+
+	/// @return An AddInstance of it, under the same id.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId track_;
+	project::InstanceId id_;
+};
+
+/// @brief Moves an instance to a new position, in its own track's arrangement or another's; its id stays.
+class MoveInstance final : public ReversibleEdit {
+public:
+	/// @param from The track whose arrangement holds it.
+	/// @param id   The instance.
+	/// @param to   The track it moves to (@p from to stay in its row).
+	/// @param pos  Where it starts after the move; the caller has checked that it fits.
+	MoveInstance(project::TrackId from, project::InstanceId id, project::TrackId to, int32_t pos)
+	    : from_(from), id_(id), to_(to), pos_(pos) {}
+
+	/// @return A MoveInstance of it back.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId from_;
+	project::InstanceId id_;
+	project::TrackId to_;
+	int32_t pos_;
+};
+
+/// @brief Sets how long an instance plays.
+class ResizeInstance final : public ReversibleEdit {
+public:
+	/// @param track  The track whose arrangement holds it.
+	/// @param id     The instance.
+	/// @param length The new length, in ticks; the caller has checked that it fits.
+	ResizeInstance(project::TrackId track, project::InstanceId id, int32_t length)
+	    : track_(track), id_(id), length_(length) {}
+
+	/// @return A ResizeInstance back to the old length.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId track_;
+	project::InstanceId id_;
+	int32_t length_;
+};
+
+/// @brief Points an instance at another clip (or none), with the length that goes with it.
+class SetInstanceClip final : public ReversibleEdit {
+public:
+	/// @param track  The track whose arrangement holds it.
+	/// @param id     The instance.
+	/// @param clip   The clip it plays from now; nullopt for none.
+	/// @param length Its length with that clip, in ticks.
+	SetInstanceClip(project::TrackId track, project::InstanceId id, std::optional<project::ClipId> clip, int32_t length)
+	    : track_(track), id_(id), clip_(clip), length_(length) {}
+
+	/// @return A SetInstanceClip back to the old clip and length.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId track_;
+	project::InstanceId id_;
+	std::optional<project::ClipId> clip_;
+	int32_t length_;
+};
+
+/// @brief Moves a run of a track's instances by the same amount: inserting or deleting time.
+///
+/// The run is every instance at or after a position (the gesture's form), or the instances an earlier shift moved
+/// (its inverse's form, so an undo moves back exactly those). The run's order holds; the caller has made room.
+class ShiftInstances final : public ReversibleEdit {
+public:
+	/// @param track  The track whose arrangement holds them.
+	/// @param from   The position the run starts at.
+	/// @param amount How far they move, in ticks (negative: earlier).
+	ShiftInstances(project::TrackId track, int32_t from, int32_t amount)
+	    : track_(track), from_(from), amount_(amount) {}
+
+	/// @param track  The track whose arrangement holds them.
+	/// @param ids    The instances to move.
+	/// @param amount How far they move, in ticks.
+	ShiftInstances(project::TrackId track, project::model_vector<project::InstanceId> ids, int32_t amount)
+	    : track_(track), ids_(std::move(ids)), amount_(amount) {}
+
+	/// @return A ShiftInstances of the instances it moved, by the opposite amount.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes and its ids' storage.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + (ids_ ? ids_->capacity() * sizeof(project::InstanceId) : 0);
+	}
+
+private:
+	project::TrackId track_;
+	int32_t from_{0};
+	std::optional<project::model_vector<project::InstanceId>> ids_; ///< Set for the inverse's form.
+	int32_t amount_;
+};
+
+} // namespace deluge::edits
