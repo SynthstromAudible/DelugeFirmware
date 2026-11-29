@@ -1,0 +1,8 @@
+# The fixture card for the preset load browser's specs: the type folders, a folder of synths, and a file that is not a
+# preset. The specs' setup writes the presets themselves through the document saver, so every one is in the format
+# the loader reads.
+base tests/fixtures/card
+dir SYNTHS/LEADS
+copy SYNTHS/BROKEN.XML from=tests/fixtures/card-preset-load.card
+dir KITS
+dir MIDI
