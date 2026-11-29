@@ -21,6 +21,9 @@
 
 #include "bench/cases.h"
 
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/tri_bands.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -106,5 +109,71 @@ void FloatPoolChurnCase::block(std::size_t n) {
 	++block_;
 	pool.render(n, pool_controls);
 }
+
+namespace {
+
+/// @brief The warp pool every warp case sets up afresh.
+std::optional<FloatWarpPool> float_warp_pool_storage;
+
+/// @brief The warp cases' sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.
+[[nodiscard]] synth::fp::WarpSound warp_sound(bool dire) {
+	synth::fp::WarpSound s;
+	s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+	            .slots = {synth::fp::WarpSlotSound{.mode = dsp::fp::warp::Mode::FM_PHASE},
+	                      synth::fp::WarpSlotSound{.mode = dsp::fp::warp::Mode::FOLD}}};
+	s.osc[1] = {.shape = dsp::fp::warp::Shape::TRIANGLE};
+	s.dire = dire;
+	return s;
+}
+
+/// @brief The warp source's Shared for the case being set up, which the controls read.
+synth::fp::WarpStage::Shared warp_shared{};
+
+void warp_pool_controls(const FloatWarpPool::Part& part, FloatWarpPool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const dsp::f32 t = part.on.note - 60.f;
+	const dsp::f32 f = 0.0041f + (0.0137f * t);
+	synth::fp::WarpPartControls c;
+	c.osc = {dsp::fp::warp::OscSettings{.frequency = f}, dsp::fp::warp::OscSettings{.frequency = f * 0.5f}};
+	c.slots[0] = {dsp::fp::warp::SlotSettings{.depth = 0.6f}, dsp::fp::warp::SlotSettings{.depth = 0.3f}};
+	c.level1 = 0.6f;
+	c.level2 = 0.4f;
+	std::get<0>(blocks) = synth::fp::WarpStage::block(warp_shared, c);
+	std::get<1>(blocks) = synth::fp::SvfStage::block({.cutoff = 0.03f + (0.05f * t), .q = 0.8f + t});
+	std::get<2>(blocks).gain = 0.3f + (0.2f * t);
+}
+
+} // namespace
+
+template <std::size_t kParts, bool kDire>
+void FloatWarpPoolCase<kParts, kDire>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	warp_shared = synth::fp::warp_shared_for(warp_sound(kDire));
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared(
+	    {warp_shared, synth::fp::SvfStage::Shared{},
+	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)}),
+	                                 .fade_samples = static_cast<dsp::f32>(n)}});
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, warp_pool_controls);
+	}
+}
+
+template <std::size_t kParts, bool kDire>
+void FloatWarpPoolCase<kParts, kDire>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	float_warp_pool_storage->render(n, warp_pool_controls);
+}
+
+template class FloatWarpPoolCase<1>;
+template class FloatWarpPoolCase<2>;
+template class FloatWarpPoolCase<4>;
+template class FloatWarpPoolCase<4, true>;
 
 } // namespace deluge::bench

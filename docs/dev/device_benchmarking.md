@@ -197,5 +197,10 @@ The `float_pool` list times the float voice slice's BLEP voice through `fp::Voic
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
 between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
 edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
-region. Steady cases are per voice-sample, the churn case per pool-sample. The figures, and the voice's cost table
+region. Steady cases are per voice-sample, the churn case per pool-sample.
+
+The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
+and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure); per
+voice-sample. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
+`BENCH-INFO` lines first, as `float_warp` does. The figures, and the voice's cost table
 `synth::fp::kBlepVoiceCosts`, are in `docs/dev/a9_dsp_performance.md`.

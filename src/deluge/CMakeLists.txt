@@ -191,9 +191,11 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_WARP=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_warp")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL_WARP=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp or float_pool, \
+reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool or float_pool_warp, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")
