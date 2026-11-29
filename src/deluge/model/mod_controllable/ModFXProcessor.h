@@ -23,6 +23,11 @@
 #include <cstdint>
 #include <span>
 
+/// How long the comb mod FX ring on once their input stops. Chorus and dimension have no feedback, so it's just
+/// what's in the kModFXBufferSize delay line; flanger, phaser and warble feed back
+constexpr int32_t kModFXTailSamplesWithoutFeedback = 20 * 44;
+constexpr int32_t kModFXTailSamplesWithFeedback = 90 * 441;
+
 class ModFXProcessor {
 
 	void setupChorus(const ModFXType& modFXType, int32_t modFXDepth, int32_t* postFXVolume,
@@ -65,6 +70,7 @@ public:
 	StereoSample allpassMemory[kNumAllpassFiltersPhaser];
 	StereoSample* modFXBuffer{nullptr};
 	uint16_t modFXBufferWriteIndex{0};
+	uint32_t samplesWithoutInput{0}; // Rendered since sound last came in
 	LFO modFXLFO;
 	LFO modFXLFOStereo;
 	void processModFX(std::span<StereoSample> buffer, const ModFXType& modFXType, int32_t modFXRate, int32_t modFXDepth,
