@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "gui/views/timeline_view.h"
@@ -40,16 +44,19 @@ struct AcquireResult;
 class ArrangerView final : public TimelineView {
 public:
 	ArrangerView();
-	/// @brief A ClipInstance was inserted at @p index into @p output's clipInstances by something other than the
-	///        arranger itself (arrangement recording beginning).
-	///
-	/// A held pad keeps its ClipInstance by index and by pointer into that array, and the insert shifts the ones
-	/// after it and may move the array: the index is moved along and the pointer found again by its position.
-	void clipInstanceInsertedElsewhere(Output* output, int32_t index);
-	/// @brief Some ClipInstances were inserted elsewhere, where is no longer known (the render's request queue
-	///        overflowed): the last-touched ClipInstance is found again by its position. A held pad's index can't be
-	///        recovered that way and is left as it is.
-	void clipInstancesMovedUnknown();
+	/// @brief The held pad's instance, found by its id in pressedClipInstanceOutput's instances.
+	/// @return The instance, or nullptr when none is held or it has gone.
+	[[nodiscard]] ClipInstance* pressed_instance() const;
+	/// @return The held pad's instance's index in pressedClipInstanceOutput's instances, or nullopt.
+	[[nodiscard]] std::optional<int32_t> pressed_instance_index() const;
+	/// @brief Holds the pad on @p instance of @p output, naming it by its id (minted if it has none), so an insert,
+	///        removal or move of another instance leaves it named.
+	void press_instance(Output& output, ClipInstance& instance);
+	/// @return The instance after the held pad's in pressedClipInstanceOutput's instances, or nullptr.
+	[[nodiscard]] ClipInstance* instance_after_pressed() const;
+	/// @brief The instance last touched, found by its id in the output lastInteractedOutputIndex names.
+	/// @return The instance, or nullptr when none is remembered or it has gone.
+	[[nodiscard]] ClipInstance* last_interacted_instance() const;
 	bool opened() override;
 	void focusRegained() override;
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
@@ -141,7 +148,8 @@ public:
 	int32_t originallyPressedClipActualLength{};
 	bool pressedHead{};
 
-	int32_t pressedClipInstanceIndex{};
+	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
+	std::optional<deluge::project::InstanceId> pressed_instance_;
 	Output* pressedClipInstanceOutput{};
 	int32_t pressedClipInstanceXScrollWhenLastInValidPosition{};
 	bool pressedClipInstanceIsInValidPosition{};
@@ -156,7 +164,8 @@ public:
 	int32_t lastInteractedOutputIndex;
 	int32_t lastInteractedPos;
 	uint8_t lastInteractedSection;
-	ClipInstance* lastInteractedClipInstance;
+	/// The instance last touched, by id, in the output lastInteractedOutputIndex names.
+	std::optional<deluge::project::InstanceId> last_interacted_instance_;
 
 	int32_t lastInteractedArrangementPos;
 

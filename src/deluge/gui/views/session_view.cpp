@@ -358,7 +358,7 @@ moveAfterClipInstance:
 				arrangerView.actionOnDepress = false;
 				arrangerView.desiredLength = clip->loopLength();
 				arrangerView.originallyPressedClipActualLength = clip->loopLength();
-				arrangerView.pressedClipInstanceIndex = i;
+				arrangerView.press_instance(*clip->output, clip->output->clipInstances[i]);
 				arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
 				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + howMuchLater;
 				arrangerView.pressedClipInstanceOutput = clip->output;

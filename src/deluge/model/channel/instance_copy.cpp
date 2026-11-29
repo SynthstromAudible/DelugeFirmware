@@ -30,7 +30,6 @@
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
-#include "playback/render_requests.h"
 #include "project/containers.h"
 #include "project/song.h"
 
@@ -353,10 +352,6 @@ void commit_instance_copies(::Song& song) {
 				std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
 				if (inverse) {
 					applied[i] = add.added();
-					// A pad held in the arranger may be on an instance this one shifted along
-					if (const std::optional<int32_t> at = edits::instance_index(output, *add.added())) {
-						playback::arrangementClipInstanceInserted(&output, *at);
-					}
 					if (entry.undoable) {
 						record(entry.clip, inverse, true);
 					}

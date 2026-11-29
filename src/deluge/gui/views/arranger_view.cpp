@@ -136,15 +136,9 @@ void pointKnobsAtRow(Output& output) {
 
 ArrangerView::ArrangerView() {
 	doingAutoScrollNow = false;
-	deluge::playback::setArrangementInsertHooks({
-	    .inserted = [](Output* output, int32_t index) { arrangerView.clipInstanceInsertedElsewhere(output, index); },
-	    .movedUnknown = [] { arrangerView.clipInstancesMovedUnknown(); },
-	});
-
 	lastInteractedOutputIndex = 0;
 	lastInteractedPos = -1;
 	lastInteractedSection = 0;
-	lastInteractedClipInstance = nullptr;
 
 	lastInteractedArrangementPos = -1;
 }
@@ -169,7 +163,10 @@ void ArrangerView::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas)
 
 void ArrangerView::moveClipToSession() {
 	Output* output = outputsOnScreen[yPressedEffective];
-	ClipInstance* clipInstance = &output->clipInstances[pressedClipInstanceIndex];
+	ClipInstance* clipInstance = pressed_instance();
+	if (clipInstance == nullptr) {
+		return;
+	}
 	Clip* clip = clipInstance->clip;
 
 	// Empty ClipInstance - can't do
@@ -1312,35 +1309,42 @@ void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, Cl
 	view.setActiveModControllableTimelineCounter(clip);
 }
 
-void ArrangerView::clipInstanceInsertedElsewhere(Output* output, int32_t index) {
-	if (output == pressedClipInstanceOutput && pressedClipInstanceIndex >= index) {
-		pressedClipInstanceIndex++;
-	}
-	if (lastInteractedClipInstance != nullptr && output == currentSong->getOutputFromIndex(lastInteractedOutputIndex)) {
-		ClipInstance* clipInstance =
-		    output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos));
-		lastInteractedClipInstance =
-		    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
-	}
+ClipInstance* ArrangerView::pressed_instance() const {
+	const std::optional<int32_t> at = pressed_instance_index();
+	return at ? &pressedClipInstanceOutput->clipInstances[*at] : nullptr;
 }
 
-void ArrangerView::clipInstancesMovedUnknown() {
-	if (lastInteractedClipInstance == nullptr) {
-		return;
+std::optional<int32_t> ArrangerView::pressed_instance_index() const {
+	if (pressedClipInstanceOutput == nullptr || !pressed_instance_) {
+		return std::nullopt;
 	}
+	return deluge::edits::instance_index(*pressedClipInstanceOutput, *pressed_instance_);
+}
+
+void ArrangerView::press_instance(Output& output, ClipInstance& instance) {
+	pressedClipInstanceOutput = &output;
+	pressed_instance_ = ensure_id(instance);
+}
+
+ClipInstance* ArrangerView::instance_after_pressed() const {
+	const std::optional<int32_t> at = pressed_instance_index();
+	return at ? pressedClipInstanceOutput->clipInstances.tryGet(*at + 1) : nullptr;
+}
+
+ClipInstance* ArrangerView::last_interacted_instance() const {
 	Output* output = currentSong->getOutputFromIndex(lastInteractedOutputIndex);
-	ClipInstance* clipInstance =
-	    output != nullptr ? output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos))
-	                      : nullptr;
-	lastInteractedClipInstance =
-	    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
+	if (output == nullptr || !last_interacted_instance_) {
+		return nullptr;
+	}
+	const std::optional<int32_t> at = deluge::edits::instance_index(*output, *last_interacted_instance_);
+	return at ? &output->clipInstances[*at] : nullptr;
 }
 
 void ArrangerView::rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance) {
 	lastInteractedOutputIndex = yDisplay + currentSong->persistentView.arrangementYScroll;
 	lastInteractedPos = clipInstance->pos;
 	lastInteractedSection = clipInstance->clip ? clipInstance->clip->section() : 255;
-	lastInteractedClipInstance = clipInstance;
+	last_interacted_instance_ = ensure_id(*clipInstance);
 }
 
 void ArrangerView::editPadAction(int32_t x, int32_t y, bool on) {
@@ -1393,8 +1397,9 @@ void ArrangerView::editPadAction(int32_t x, int32_t y, bool on) {
 				if (x == xPressed && y == yPressedEffective) {
 					// if a section clip instance was changed to an arrangement only clip instance,
 					// the clip itself is created on pad release
-					if (lastInteractedSection == 255 && !lastInteractedClipInstance->clip) {
-						createNewClipForClipInstance(output, lastInteractedClipInstance);
+					if (ClipInstance* touched = last_interacted_instance();
+					    lastInteractedSection == 255 && touched != nullptr && touched->clip == nullptr) {
+						createNewClipForClipInstance(output, touched);
 					}
 
 					// If no action to perform...
@@ -1404,8 +1409,10 @@ void ArrangerView::editPadAction(int32_t x, int32_t y, bool on) {
 
 					// Or if yes we do want to do some action...
 					else {
-						ClipInstance* clipInstance =
-						    &output->clipInstances[pressedClipInstanceIndex]; // Can't fail, I think?
+						ClipInstance* clipInstance = pressed_instance();
+						if (clipInstance == nullptr) {
+							return exitSubModeWithoutAction();
+						}
 
 						// If pressed head, delete
 						if (pressedHead) {
@@ -1500,7 +1507,7 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 		}
 		else {
 			// If still here, the ClipInstance overlaps this square, so select it
-			pressedClipInstanceIndex = i;
+			press_instance(*output, *clipInstance);
 
 			pressedHead = (clipInstance->pos >= squareStart);
 
@@ -1572,8 +1579,13 @@ ClipInstance* ArrangerView::createClipInstance(Output* output, int32_t y, int32_
 	    ctx, edit, {.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
 	const std::optional<int32_t> index =
 	    error == Error::NONE && edit.added() ? deluge::edits::instance_index(*output, *edit.added()) : std::nullopt;
-	pressedClipInstanceIndex = index.value_or(-1);
-	clipInstance = output->clipInstances.tryGet(pressedClipInstanceIndex);
+	clipInstance = index ? &output->clipInstances[*index] : nullptr;
+	if (clipInstance != nullptr) {
+		press_instance(*output, *clipInstance);
+	}
+	else {
+		pressed_instance_.reset();
+	}
 	if (!clipInstance) {
 		display->displayError(error != Error::NONE ? error : Error::BUG);
 		return nullptr;
@@ -1649,7 +1661,10 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 	int32_t oldSquareEnd = getPosFromSquare(x + 1);
 
 	// Search for previously pressed ClipInstance
-	ClipInstance* clipInstance = &output->clipInstances[pressedClipInstanceIndex];
+	ClipInstance* clipInstance = pressed_instance();
+	if (clipInstance == nullptr) {
+		return;
+	}
 
 	int32_t lengthTilNewSquareStart = squareStart - clipInstance->pos;
 
@@ -1674,7 +1689,7 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 		int32_t newLength = squareEnd - clipInstance->pos;
 
 		// Make sure it doesn't collide with next ClipInstance
-		ClipInstance* nextClipInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
+		ClipInstance* nextClipInstance = instance_after_pressed();
 		if (nextClipInstance) {
 			int32_t maxLength = nextClipInstance->pos - clipInstance->pos;
 			if (newLength > maxLength) {
@@ -1705,9 +1720,8 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 /// called from ArrangerView::editPadAction
 /// deletes a clip instance when short pressing the head of a clip instance
 void ArrangerView::deleteClipInstance(Output* output, ClipInstance* clipInstance) {
-	// set lastInteractedClipInstance to null so you don't send midi follow feedback for a
-	// deleted clip
-	lastInteractedClipInstance = nullptr;
+	// Forget the last-touched instance so no MIDI-follow feedback is sent for a deleted clip
+	last_interacted_instance_.reset();
 	view.setActiveModControllableTimelineCounter(currentSong);
 
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
@@ -2110,7 +2124,10 @@ bool ArrangerView::putDraggedClipInstanceInNewPosition(Output* newOutputToDragIn
 	uint32_t xScroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	int32_t xMovement = xScroll - pressedClipInstanceXScrollWhenLastInValidPosition;
 
-	ClipInstance* clipInstance = &pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
+	ClipInstance* clipInstance = pressed_instance();
+	if (clipInstance == nullptr) {
+		return false;
+	}
 	Clip* clip = clipInstance->clip;
 
 	// If Output still the same
@@ -2190,7 +2207,7 @@ itsInvalid:
 			goto itsInvalid;
 		}
 		// The reserve may have moved the array this instance is in
-		clipInstance = &pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
+		clipInstance = pressed_instance();
 	}
 
 	pressedClipInstanceIsInValidPosition = true;
@@ -2210,12 +2227,9 @@ itsInvalid:
 		(void)deluge::edits::apply(ctx, edit, kInstanceStep);
 		const std::optional<int32_t> index = deluge::edits::instance_index(*newOutputToDragInto, id);
 		if (!index) {
-			// The move failed and changed nothing: the instance is where it was
-			pressedClipInstanceIndex = deluge::edits::instance_index(*pressedClipInstanceOutput, id).value_or(-1);
-			return false;
+			return false; // the move failed and changed nothing: the instance is where it was, still held by its id
 		}
-		pressedClipInstanceIndex = *index;
-		clipInstance = &newOutputToDragInto->clipInstances[pressedClipInstanceIndex];
+		clipInstance = &newOutputToDragInto->clipInstances[*index];
 	}
 
 	if (movesInArray) {
@@ -2335,7 +2349,7 @@ bool ArrangerView::renderRow(ModelStack* modelStack, int32_t yDisplay, int32_t x
 			drawGhostClipInstanceHere = true;
 		}
 		if (output == pressedClipInstanceOutput) {
-			ignoreI = pressedClipInstanceIndex;
+			ignoreI = pressed_instance_index().value_or(-2);
 		}
 	}
 
@@ -2345,11 +2359,11 @@ bool ArrangerView::renderRow(ModelStack* modelStack, int32_t yDisplay, int32_t x
 		return false;
 	}
 
-	if (drawGhostClipInstanceHere) {
+	if (drawGhostClipInstanceHere && pressed_instance() != nullptr) {
 
 		int32_t xMovement = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
 		                    - pressedClipInstanceXScrollWhenLastInValidPosition;
-		ClipInstance* clipInstance = &pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
+		ClipInstance* clipInstance = pressed_instance();
 		int32_t newStartPos = clipInstance->pos + xMovement;
 		int32_t newEndPos = newStartPos + clipInstance->length;
 
@@ -2571,7 +2585,10 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 			return;
 		}
 
-		ClipInstance* clipInstance = &output->clipInstances[pressedClipInstanceIndex];
+		ClipInstance* clipInstance = pressed_instance();
+		if (clipInstance == nullptr) {
+			return;
+		}
 
 		// If an arrangement-only Clip, can't do anything
 		if (clipInstance->clip && clipInstance->clip->section() == 255) {
@@ -2608,7 +2625,7 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 		}
 
 		// Make sure it's not too long
-		ClipInstance* nextClipInstance = output->clipInstances.tryGet(pressedClipInstanceIndex + 1);
+		ClipInstance* nextClipInstance = instance_after_pressed();
 		if (nextClipInstance) {
 			int32_t maxLength = nextClipInstance->pos - clipInstance->pos;
 
@@ -2970,12 +2987,12 @@ ActionResult ArrangerView::horizontalEncoderAction(int32_t offset) {
 
 		if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)) {
 
-			ClipInstance* pressed_instance =
-			    (ClipInstance*)&pressedClipInstanceOutput->clipInstances[pressedClipInstanceIndex];
-			int32_t xMovement = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
-			                    - pressedClipInstanceXScrollWhenLastInValidPosition;
-			int32_t dragged_clip_position = pressed_instance->pos + xMovement;
-			can_drag_clip_instance = (dragged_clip_position > 0);
+			if (const ClipInstance* held = pressed_instance()) {
+				int32_t xMovement = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
+				                    - pressedClipInstanceXScrollWhenLastInValidPosition;
+				int32_t dragged_clip_position = held->pos + xMovement;
+				can_drag_clip_instance = (dragged_clip_position > 0);
+			}
 		}
 
 		if (can_drag_clip_instance || currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] > 0 || offset > 0) {
@@ -3519,8 +3536,9 @@ bool ArrangerView::holdingRow() const {
 Clip* ArrangerView::getClipForSelection() {
 	Clip* clip = nullptr;
 	// if you're in arranger view, check if you're pressing a clip or holding audition pad to control that clip
-	if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW) && lastInteractedClipInstance) {
-		clip = lastInteractedClipInstance->clip;
+	if (ClipInstance* touched = last_interacted_instance();
+	    isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW) && touched) {
+		clip = touched->clip;
 	}
 	else if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		Output* output = outputsOnScreen[yPressedEffective];
