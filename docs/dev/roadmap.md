@@ -191,7 +191,8 @@ one shell `gui::ui::ShellRuntime` owns, under any menu the guest opens over it, 
 moves (`Scene::frame_driven`); `GlobalControls`' root-view arms, whose song browsers the host opens through
 `RootViews`; the song load and save browsers (`SongLoadScene`, `SaveScene`), on the browse core the sample browser
 shares (`browser::FileBrowse`, `browser::FavouritesRow`), driving the `SongLoader` and `SongSaver` machines through the
-`SongLoad`, `SongSave` and `SongPreview` ports. A root view's spec compares it with the legacy view's answers and frames, frozen before the view went
+`SongLoad`, `SongSave` and `SongPreview` ports, and its preset rows, whose documents the `DocumentSaver` machine
+writes through the `PresetSave` port. A root view's spec compares it with the legacy view's answers and frames, frozen before the view went
 (`tests/golden/ui/audio_clip_oracle/`), through the differential driver (`tests/integration/ui/scenes/support/differential/`).
 
 The small-UIs stage runs as five sub-projects (decided 2026-11-27):
@@ -201,7 +202,7 @@ The small-UIs stage runs as five sub-projects (decided 2026-11-27):
 | 1 | The differential driver, the root-scene host, the audio clip view as a root scene | Done |
 | 2 | The performance view (the 2026-10-13 `PerformanceScene` design is an input; takes the view's 45 `no-param-kind-outside-runtime` entries) | Needs 1 |
 | 3 | The keyboard view | Needs 1; may share a merge and an emulator sweep with 2 |
-| 4 | The load and save browsers (song, preset, pattern, kit row), a guest | 4a done: the song load and save browsers are scenes, frozen against legacy's (`tests/golden/ui/song_browser_oracle/`). 4b (the preset and kit-row browsers, rows of `SaveTarget` and a load descriptor table) and 4c (the pattern browsers) next |
+| 4 | The load and save browsers (song, preset, pattern, kit row), a guest | 4a done: the song load and save browsers are scenes, frozen against legacy's (`tests/golden/ui/song_browser_oracle/`). 4b-1 done: the synth, kit, MIDI-preset and kit-row saves are rows of `SaveScene` on the `DocumentSaver` machine (`tests/golden/ui/preset_browser_oracle/`). 4b-2 (the preset load browser) and 4c (the pattern browsers) next |
 | 5 | The song context menus, and the context menu drawn as present step and view | Done: clear song, the stem export's two and the song menu's MIDI LEARN and SONG MACROS are context-menu descriptors. Rename and qwerty were already views; rename's remaining openers (the arranger's, clip settings', the automation view's) go with those views |
 
 Every port follows four rules: a completeness ledger of the view's arms, each closed by a differential case or a D-row
