@@ -20,6 +20,7 @@
 #include "project/param_address.h"
 
 #include "definitions_cxx.hpp"
+#include "model/consequence/consequence.h"
 #include "model/note/note_vector.h"
 #include "model/scale/note_set.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
@@ -27,7 +28,6 @@
 #include <cstddef>
 #include <cstdint>
 
-class Consequence;
 class InstrumentClip;
 class ParamCollection;
 class Sound;
@@ -54,6 +54,9 @@ class Action {
 public:
 	Action(ActionType newActionType);
 	void addConsequence(Consequence* consequence);
+	/// @brief Takes @p record into this step's list, newest first; the step frees it from then on.
+	/// @param record The record to add; not empty.
+	void add_consequence(ConsequenceRecord record);
 	Error revert(TimeType time, ModelStack* modelStack);
 	/// @brief Whether this Action already holds an undo record of the lane at @p address.
 	bool containsConsequenceParamChange(const deluge::project::ParamAddress& address);

@@ -120,6 +120,10 @@ std::size_t Action::memory_bytes() const noexcept {
 	return bytes;
 }
 
+void Action::add_consequence(ConsequenceRecord record) {
+	addConsequence(record.release());
+}
+
 void Action::addConsequence(Consequence* consequence) {
 	consequence->next = firstConsequence;
 	firstConsequence = consequence;

@@ -46,12 +46,12 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 		actionLogger.note_record_failed();
 		return Error::NONE;
 	}
-	void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceEdit));
-	if (memory == nullptr) {
+	ConsequenceRecord record = make_consequence<ConsequenceEdit>(std::move(*inverse));
+	if (!record) {
 		actionLogger.note_record_failed();
 		return Error::NONE;
 	}
-	step->addConsequence(new (memory) ConsequenceEdit(std::move(*inverse)));
+	step->add_consequence(std::move(record));
 	return Error::NONE;
 }
 

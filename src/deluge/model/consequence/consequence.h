@@ -18,9 +18,14 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <new>
 #include <string>
+#include <utility>
 
 class InstrumentClip;
 class Song;
@@ -54,3 +59,24 @@ public:
 	Consequence* next{};
 	uint8_t type;
 };
+
+/// @brief Frees an undo record made by make_consequence(): destroys it and returns its SDRAM.
+struct ConsequenceDelete {
+	/// @param consequence The record to free; may be null.
+	void operator()(Consequence* consequence) const noexcept;
+};
+
+/// @brief An undo record not yet in a step. Action::add_consequence() takes it into the step's list.
+using ConsequenceRecord = std::unique_ptr<Consequence, ConsequenceDelete>;
+
+/// @brief Makes an undo record in SDRAM, like every record in a step's list.
+/// @return The record, or an empty one when there is no room.
+template <std::derived_from<Consequence> T, class... Args>
+[[nodiscard]] ConsequenceRecord make_consequence(Args&&... args) {
+	static_assert(alignof(T) <= 16, "alloc_sdram aligns to 16");
+	void* memory = deluge::memory::alloc_sdram(sizeof(T));
+	if (memory == nullptr) {
+		return ConsequenceRecord{};
+	}
+	return ConsequenceRecord{new (memory) T(std::forward<Args>(args)...)};
+}

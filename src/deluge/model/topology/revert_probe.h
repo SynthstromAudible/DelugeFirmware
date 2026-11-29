@@ -23,44 +23,70 @@
 namespace deluge::model::revert_probe {
 
 #ifdef DELUGE_HOST
-namespace detail {
-inline bool walking = false;                ///< An undo or redo is walking its records.
-inline int32_t publishes_mid_revert = 0;    ///< Publishes made while one was.
-inline int32_t stale_at_reversion_done = 0; ///< Undos that reached the playback mode's re-read with stale topology.
-} // namespace detail
+/// @brief What the probes have seen: whether an undo is walking its records, and the two counts.
+class Counts {
+public:
+	/// @brief Marks the start or end of an undo's walk.
+	void set_walking(bool walking) noexcept { walking_ = walking; }
+
+	/// @brief Counts a publish, if an undo is walking its records.
+	void publish() noexcept {
+		if (walking_) {
+			publishes_mid_revert_++;
+		}
+	}
+
+	/// @brief Counts an undo whose topology was stale when the playback mode re-read the song.
+	void stale_reversion() noexcept { stale_at_reversion_done_++; }
+
+	/// @return How many publishes were made while an undo was walking its records.
+	[[nodiscard]] int32_t publishes_mid_revert() const noexcept { return publishes_mid_revert_; }
+
+	/// @return How many undos reached the playback mode's re-read with stale topology.
+	[[nodiscard]] int32_t stale_at_reversion_done() const noexcept { return stale_at_reversion_done_; }
+
+private:
+	bool walking_ = false;
+	int32_t publishes_mid_revert_ = 0;
+	int32_t stale_at_reversion_done_ = 0;
+};
+
+/// @return The probes' one set of counts.
+[[nodiscard]] inline Counts& counts() noexcept {
+	static constinit Counts instance;
+	return instance;
+}
 
 /// @brief Marks an undo's walk over its records, for as long as it lives.
 class Walk {
 public:
-	Walk() noexcept { detail::walking = true; }
-	~Walk() { detail::walking = false; }
+	Walk() noexcept { counts().set_walking(true); }
+	~Walk() { counts().set_walking(false); }
 	Walk(const Walk&) = delete;
 	Walk& operator=(const Walk&) = delete;
 };
 
 /// @brief [interaction] Counts a publish of lanes or topology made while an undo is walking its records.
 inline void note_publish() noexcept {
-	if (detail::walking) {
-		detail::publishes_mid_revert++;
-	}
+	counts().publish();
 }
 
 /// @brief [interaction] Counts an undo whose published topology is not current when the playback mode re-reads it.
 /// @param current Whether the published topology is the records' current generation.
 inline void note_reversion_done(bool current) noexcept {
 	if (!current) {
-		detail::stale_at_reversion_done++;
+		counts().stale_reversion();
 	}
 }
 
 /// @return How many publishes were made while an undo was walking its records.
 [[nodiscard]] inline int32_t publishes_mid_revert() noexcept {
-	return detail::publishes_mid_revert;
+	return counts().publishes_mid_revert();
 }
 
 /// @return How many undos reached the playback mode's re-read with stale topology.
 [[nodiscard]] inline int32_t stale_at_reversion_done() noexcept {
-	return detail::stale_at_reversion_done;
+	return counts().stale_at_reversion_done();
 }
 #endif
 
