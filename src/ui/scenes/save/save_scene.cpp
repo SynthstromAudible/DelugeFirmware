@@ -129,6 +129,7 @@ void SaveScene::Survey::observe(std::string_view file_name) {
 bool SaveScene::on_enter(const SceneId& id) {
 	if (id.arg >= std::to_underlying(SaveTarget::Count) || ctx_.ports.song_save == nullptr
 	    || ctx_.ports.catalogue == nullptr) {
+		ctx_ = {};
 		return false;
 	}
 	target_ = static_cast<SaveTarget>(id.arg);
@@ -152,7 +153,10 @@ bool SaveScene::on_enter(const SceneId& id) {
 	const std::string name{save.song_name()};
 	survey_.reset(name, d().slot_prefix);
 	browse_.set_catalogue(ctx_.ports.catalogue);
-	browse_.begin({.kinds = bind::FileKinds::XML, .keep_unmatched_text = true, .observer = &survey_});
+	browse_.begin({.kinds = bind::FileKinds::XML,
+	               .keep_unmatched_text = true,
+	               .observer = &survey_,
+	               .slot_prefix = d().slot_prefix});
 	std::string dir{save.song_dir()};
 	if (dir.empty()) {
 		dir = d().default_dir;
@@ -184,15 +188,10 @@ void SaveScene::on_exit() {
 
 void SaveScene::offer_new_name() {
 	const std::string name{ctx_.ports.song_save->song_name()};
-	if (name.empty()) {
-		// A song never saved (`pickBrandNewNameIfNoneNominated`): the next free slot.
+	if (name.empty() || !survey_.saw_current()) {
+		// No file of the song's name here (`pickBrandNewNameIfNoneNominated`, with the text `QwertyUI::opened`
+		// cleared): the next free slot.
 		browse_.set_entered_text(browser::next_slot_name(survey_.highest_slot(), d().slot_prefix));
-		browse_.select_none();
-		return;
-	}
-	if (!survey_.saw_current()) {
-		// The song's name is free in this folder: it is offered as it is, a new file.
-		browse_.set_entered_text(name);
 		browse_.select_none();
 		return;
 	}
@@ -224,19 +223,21 @@ Result SaveScene::answer(const browser::Browsed& b) {
 
 // --- saving ---------------------------------------------------------------------------------------
 
-void SaveScene::start_save(bool may_overwrite, bool collect_media) {
+bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	const std::string_view name = browse_.entered_text();
 	if (name.empty() || state_ == State::Saving) {
-		return;
+		return false;
 	}
 	const auto started = ctx_.ports.song_save->save({.dir = std::string{browse_.current_dir()},
 	                                                 .name = std::string{name},
 	                                                 .may_overwrite = may_overwrite,
 	                                                 .collect_media = collect_media});
-	if (started.has_value()) {
-		collect_media_ = collect_media;
-		state_ = State::Saving;
+	if (!started.has_value()) {
+		return false; // the port showed why
 	}
+	collect_media_ = collect_media;
+	state_ = State::Saving;
+	return true;
 }
 
 Result SaveScene::enter_key_press() {
@@ -245,19 +246,19 @@ Result SaveScene::enter_key_press() {
 		browse_.into_folder(item->name);
 		return repaint_all();
 	}
-	start_save(/*may_overwrite=*/false, /*collect_media=*/false);
+	(void)start_save(/*may_overwrite=*/false, /*collect_media=*/false);
 	return repaint_all();
 }
 
-void SaveScene::overwrite_confirmed() {
-	start_save(/*may_overwrite=*/true, collect_media_);
+bool SaveScene::overwrite_confirmed() {
+	return start_save(/*may_overwrite=*/true, collect_media_);
 }
 
 bool SaveScene::option_chosen(SaveOption option) {
 	switch (option) {
 	case SaveOption::CollectMedia:
-		start_save(/*may_overwrite=*/false, /*collect_media=*/true);
-		return false; // the save's end closes the menu
+		// The save's end closes the menu; a refused one closes it now (`ContextMenu::buttonAction`'s `getOut`).
+		return !start_save(/*may_overwrite=*/false, /*collect_media=*/true);
 	case SaveOption::CreateFolder: {
 		// `Browser::createFolder`: make the folder of the typed name, then go into it.
 		std::string path{browse_.current_dir()};
@@ -396,7 +397,7 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (holding_.has_value()) {
 				return handled();
 			}
-			(void)answer(browse_.step(event.delta));
+			(void)answer(browse_.step(event.delta, ctx.shift));
 			return repaint_all();
 		}
 		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Horizontal) {

@@ -222,11 +222,10 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 	}
 }
 
-// Before calling this, you must set loadButtonReleased.
 void SongLoader::beginLoad(std::string_view path, void (*onComplete)(SongLoadOutcome)) {
 	// The browser stays live and interactive for the whole of STAGE, which for a large song is many
-	// ticks. enterKeyPress() calls straight in here, and only queueLoadNextSongIfAvailable() checks
-	// this flag on the way. A second ENTER would re-enter, find stagingPath_ already pinned, and carry
+	// ticks. The browser's press calls straight in here, and only queueLoadNextSongIfAvailable() checks
+	// this flag on the way. A second press would re-enter, find stagingPath_ already pinned, and carry
 	// on staging the FIRST song while the user believes they chose the second -- with a channel
 	// request possibly already in flight against the old buffer.
 	//
@@ -434,7 +433,7 @@ void SongLoader::runBeginSegment() {
 	//
 	// stagingPrevious_ is what `activeDeserializer` is put back to at every exit. Nothing here points it elsewhere
 	// (the song is read through a Value tree, not a memory reader), but code downstream writes through that global
-	// (SaveSongUI's sample collection reads Cluster::size, 32 KiB, into it), so every exit restores it regardless.
+	// (the song saver's sample collection reads Cluster::size, 32 KiB, into it), so every exit restores it regardless.
 	Error error = Error::NONE;
 	if (songStaging_.buffer == nullptr) {
 		songDocument_.release();
@@ -498,11 +497,10 @@ someError:
 fail:
 		// We couldn't load the requested song. Recover to a usable state and stop.
 		//
-		// The original code reconstructed a Song into `songMemory` here and loaded it (without ever swapping it in),
-		// which is broken under memory pressure: songMemory is null if its initial allocation failed, or already freed
-		// if we arrived via block B's error cleanup (gotErrorAfterCreatingSong) - and setupBlankSong() below can
-		// reallocate that very freed block as the new currentSong, so reconstructing into (and later freeing)
-		// songMemory left currentSong dangling, crashing the next load.
+		// No Song is reconstructed into `songMemory` here: under memory pressure songMemory is null if its initial
+		// allocation failed, or already freed if we arrived via block B's error cleanup (gotErrorAfterCreatingSong),
+		// and setupBlankSong() below can reallocate that very freed block as the new currentSong, so reconstructing
+		// into (and later freeing) songMemory would leave currentSong dangling and crash the next load.
 		if (preLoadedSong && preLoadedSong != currentSong) {
 			// A half-loaded song may still occupy songMemory (e.g. we arrived from a read failure) - free it.
 			void* toDealloc = dynamic_cast<void*>(preLoadedSong);

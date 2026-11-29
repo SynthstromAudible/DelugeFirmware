@@ -78,6 +78,8 @@ public:
 
 	/// @brief Bind the browser to what it was opened over. Called before the push.
 	void open(const menu::MenuContext& ctx) { ctx_ = ctx; }
+	/// @brief The push did not happen: the browser is not up.
+	void cancel_open() { ctx_ = {}; }
 
 	deluge::ui::shell::SceneKind kind() const override { return kSaveSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -101,7 +103,8 @@ public:
 	// --- the menus over it ---------------------------------------------------------------------
 
 	/// @brief OVERWRITE's OK: save again over the taken name, as the save that found it asked.
-	void overwrite_confirmed();
+	/// @return Whether the save started; a refused one closes the menu (`ContextMenu::buttonAction`'s `getOut`).
+	[[nodiscard]] bool overwrite_confirmed();
 	/// @brief One of the options' arms. COLLECT MEDIA saves; CREATE FOLDER makes the folder and goes into it; DELETE
 	///        offers the selected file for deletion once the options menu has closed.
 	/// @return Whether the options menu closes now (a save closes it when it ends instead).
@@ -158,7 +161,8 @@ private:
 	/// @brief Select's or SAVE's short press (`SaveUI::enterKeyPress`): into a folder, or save under the name.
 	deluge::ui::shell::Result enter_key_press();
 	/// @brief Start a save under the name, unless one is refused.
-	void start_save(bool may_overwrite, bool collect_media);
+	/// @return Whether it started.
+	bool start_save(bool may_overwrite, bool collect_media);
 	/// @brief The long press (`SaveUI::timerCallback`): the options, when any is available.
 	deluge::ui::shell::Result long_press();
 	/// @brief Push the context menu @p id over the browser.

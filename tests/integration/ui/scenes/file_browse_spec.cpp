@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "support/spec_main.h"
 
@@ -35,10 +36,11 @@ constexpr int kRepaint = static_cast<int>(BrowseEvent::Repaint);
 /// @brief A core over the app's catalogue, its listings deferred until `land()`.
 struct Browse {
 	FileBrowse core;
-	Browse() {
+	/// @param slot_prefix As `FileBrowse::Config::slot_prefix`.
+	explicit Browse(std::string_view slot_prefix = {}) {
 		core.set_dispatch(&Deferred::dispatch);
 		core.set_catalogue(&deluge::gui::shell_host::catalogue());
-		core.begin(FileBrowse::Config{});
+		core.begin(FileBrowse::Config{.slot_prefix = slot_prefix});
 	}
 	~Browse() { core.end(); }
 	Browse(const Browse&) = delete;
@@ -66,6 +68,32 @@ describe file_browse("the browse core", $ {
 		expect(b.core.file_index()).to_equal(2);
 		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG001"});
 		expect(b.core.selected_path()).to_equal(std::string{"SONGS/SONG001.XML"});
+	});
+
+	it("steps whole slots with SHIFT, past a slot's letter variations, in both directions", _ {
+		CleanListing clean;
+		Browse b{"SONG"};
+		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
+		(void)b.land();
+		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG003A"});
+		Browsed moved = b.core.step(1, /*shift=*/true);
+		expect(event_of(moved)).to_equal(kMoved);
+		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG004"});
+		moved = b.core.step(-1, /*shift=*/true);
+		expect(event_of(moved)).to_equal(kMoved);
+		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG003"});
+		// Without SHIFT, one entry: the variation after it.
+		(void)b.core.step(1);
+		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG003A"});
+	});
+
+	it("steps one entry with SHIFT where there is no slot prefix", _ {
+		CleanListing clean;
+		Browse b;
+		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
+		(void)b.land();
+		(void)b.core.step(1, /*shift=*/true);
+		expect(std::string{b.core.entered_text()}).to_equal(std::string{"SONG003B"});
 	});
 
 	it("moves one entry a turn and wraps at the end", _ {

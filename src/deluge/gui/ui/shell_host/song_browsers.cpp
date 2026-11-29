@@ -17,6 +17,20 @@
 
 namespace deluge::gui::ui {
 
+namespace {
+
+/// @brief The browser @p browser named did not come up: it is not left looking open.
+void cancelOpen(SongBrowser browser) {
+	if (browser == SongBrowser::Load) {
+		deluge::ui::scenes::song_load::song_load_scene().cancel_open();
+	}
+	else {
+		deluge::ui::scenes::save::save_scene().cancel_open();
+	}
+}
+
+} // namespace
+
 bool openSongBrowser(SongBrowser browser) {
 	deluge::ui::scenes::menu::MenuContext ctx{};
 	ctx.ports = deluge::gui::shell_host::host_ports();
@@ -35,6 +49,9 @@ bool openSongBrowser(SongBrowser browser) {
 	}
 	if (isUIOpen(&shellHostUI)) {
 		const bool pushed = shellHostUI.shell().stack().push(scene);
+		if (!pushed) {
+			cancelOpen(browser);
+		}
 		ShellRuntime::armTickSoon();
 		return pushed;
 	}
@@ -42,6 +59,7 @@ bool openSongBrowser(SongBrowser browser) {
 	// As every guest opens: whatever popup legacy's display holds does not stay over the browser.
 	display->cancelPopup();
 	if (!openUI(&shellHostUI)) {
+		cancelOpen(browser);
 		return false;
 	}
 	// Opened over the view with no editor: its close saves no settings and leaves the UI mode alone.

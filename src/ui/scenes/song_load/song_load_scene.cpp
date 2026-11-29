@@ -1,5 +1,7 @@
 #include "ui/scenes/song_load/song_load_scene.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/gfx/oled/icons.h"
@@ -32,6 +34,8 @@ namespace {
 /// `LoadSongUI::LoadSongUI`'s title.
 constexpr std::string_view kTitle = "Load song";
 constexpr std::string_view kDefaultDir = "SONGS";
+/// `LoadSongUI`'s `filePrefix`: the slots SHIFT steps through on the select encoder.
+constexpr std::string_view kSlotPrefix = "SONG";
 /// How often the browser is woken while a listing, a preview or a stage is out.
 constexpr uint32_t kPollMs = browser::kListingPollMs;
 
@@ -80,6 +84,7 @@ gfx::grid::PadGrid grid_of(const bind::PreviewPads& pads) {
 bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	if (ctx_.ports.song_load == nullptr || ctx_.ports.song_preview == nullptr || ctx_.ports.song_save == nullptr
 	    || ctx_.ports.catalogue == nullptr) {
+		ctx_ = {};
 		return false;
 	}
 	// `LoadSongUI::opened`: the keys hidden and not always up, whatever the last visit left.
@@ -87,6 +92,7 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	keys_always_visible_ = false;
 	keys_drawn_ = false;
 	keyboard_led_touched_ = false;
+	recall_pending_ = false;
 	preview_ = gfx::grid::PadGrid{gfx::grid::kDelugeGrid};
 	preview_slide_.reset();
 	vertical_ = {};
@@ -115,7 +121,7 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	}
 	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, "SONG");
 	browse_.set_catalogue(ctx_.ports.catalogue);
-	browse_.begin({.kinds = bind::FileKinds::XML});
+	browse_.begin({.kinds = bind::FileKinds::XML, .slot_prefix = kSlotPrefix});
 	browse_.open(std::move(dir), std::move(name), std::string{kDefaultDir});
 	// `LoadSongUI::opened`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
 	if (bind::Indicators* i = ctx_.ports.indicators) {
@@ -172,8 +178,14 @@ void SongLoadScene::preview_selected(int8_t direction) {
 		if (last_pads_.has_value()) {
 			(void)widgets::grid::begin_scroll(horizontal_, *last_pads_, direction, last_render_ms_);
 		}
-		preview_slide_ = direction;
 		preview_ = gfx::grid::PadGrid{gfx::grid::kDelugeGrid};
+		// A folder has no preview to read (`drawSongPreview` leaves the pads dark): the slide out is all there is.
+		if (file) {
+			preview_slide_ = direction;
+		}
+		else {
+			preview_slide_.reset();
+		}
 	}
 	ctx_.ports.song_preview->request(file ? browse_.selected_path() : std::string{});
 }
@@ -183,7 +195,14 @@ Result SongLoadScene::answer(const browser::Browsed& b) {
 	case browser::BrowseEvent::ListFailed:
 		return close();
 	case browser::BrowseEvent::Arrived:
-		preview_selected(b.direction);
+		// `LoadSongUI::folderContentsReady`: the preview is drawn over the keys, with no slide, however the browser
+		// came into the folder; a favourite's recall then slides it in as a move up would (`setFileByFullPath`'s
+		// `currentFileChanged(1)`).
+		if (!keys_always_visible_) {
+			keys_visible_ = false;
+			keys_drawn_ = false;
+		}
+		preview_selected(std::exchange(recall_pending_, false) ? 1 : 0);
 		break;
 	case browser::BrowseEvent::Moved:
 		preview_selected(b.direction);
@@ -200,6 +219,8 @@ Result SongLoadScene::answer(const browser::Browsed& b) {
 Result SongLoadScene::enter_key_press() {
 	const std::optional<bind::CatalogueEntry> item = browse_.selected();
 	if (!item.has_value()) {
+		// `LoadSongUI::performLoad` with no file: the OLED's "file not found".
+		base::notify::notice_error_code(static_cast<int16_t>(Error::FILE_NOT_FOUND));
 		return handled();
 	}
 	if (item->folder) {
@@ -228,6 +249,7 @@ Result SongLoadScene::favourite_press(uint8_t position) {
 	}
 	else if (const auto* recall = std::get_if<browser::FavouritesRow::Recall>(&pressed)) {
 		// `setFileByFullPath`: list the favourite's folder and land on it.
+		recall_pending_ = true;
 		browse_.by_path(recall->path);
 		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 	}
@@ -268,7 +290,8 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 		}
 		switch (event.button) {
 		case ButtonId::Back:
-			if (vertical_.active) {
+			// `Browser::buttonAction` takes BACK only with no UI mode: no slide running.
+			if (scrolling()) {
 				return handled();
 			}
 			if (!browse_.up_level()) {
@@ -324,7 +347,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (vertical_.active) {
 				return handled();
 			}
-			(void)answer(browse_.step(event.delta));
+			(void)answer(browse_.step(event.delta, ctx.shift));
 			return repaint_all();
 		case deluge::ui::widgets::core::EncoderRole::Vertical:
 			// `LoadSongUI::verticalEncoderAction`: turned down with nothing else going on, the browser leaves; with
@@ -477,8 +500,9 @@ std::optional<uint32_t> SongLoadScene::next_timer() const {
 		const int32_t in = static_cast<int32_t>(*backspace_due_ms_ - last_render_ms_);
 		return in > 0 ? static_cast<uint32_t>(in) : 0;
 	}
-	// A preview being read is asked again each tick.
-	return state_ == State::Browsing ? std::optional<uint32_t>{kPollMs} : std::nullopt;
+	// A preview being read is asked again each poll.
+	return state_ == State::Browsing && ctx_.ports.song_preview->pending() ? std::optional<uint32_t>{kPollMs}
+	                                                                       : std::nullopt;
 }
 
 // --- drawing --------------------------------------------------------------------------------------

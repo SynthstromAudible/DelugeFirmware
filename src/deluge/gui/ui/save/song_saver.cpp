@@ -919,7 +919,7 @@ void SongSaver::runDocFinishPhase() {
 
 	display->removeWorkingAnimation();
 
-	// `anyErrorMovingTempFiles_` is not surfaced as a popup; nothing displays it, as upstream.
+	// `anyErrorMovingTempFiles_` is not surfaced as a popup: nothing displays it, as on `main`.
 	// The name and folder the save was STARTED with, not whatever the browser holds now: the save spans
 	// many ticks, and reading the live values would record something typed while it ran.
 	deluge::project::Metadata& metadata = currentSong->project.metadata;

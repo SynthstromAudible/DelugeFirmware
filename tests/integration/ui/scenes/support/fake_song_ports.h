@@ -92,10 +92,19 @@ struct FakeSongPreview final : bind::SongPreview {
 	std::vector<std::string> requested;
 	std::optional<std::expected<bind::PreviewPads, int16_t>> answer;
 
-	void request(std::string_view path) override { requested.emplace_back(path); }
+	bool reading = false; ///< a request is out and `answer` not yet given
+
+	void request(std::string_view path) override {
+		requested.emplace_back(path);
+		reading = !path.empty();
+	}
 	[[nodiscard]] std::optional<std::expected<bind::PreviewPads, int16_t>> take() override {
+		if (answer.has_value()) {
+			reading = false;
+		}
 		return std::exchange(answer, std::nullopt);
 	}
+	[[nodiscard]] bool pending() const override { return reading || answer.has_value(); }
 };
 
 } // namespace deluge::ui::scenes::spec

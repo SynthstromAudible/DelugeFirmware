@@ -187,6 +187,8 @@ public:
 		return std::exchange(result_, std::nullopt);
 	}
 
+	[[nodiscard]] bool pending() const override { return pending_ || result_.has_value(); }
+
 private:
 	void poll() {
 		uint32_t length = 0;

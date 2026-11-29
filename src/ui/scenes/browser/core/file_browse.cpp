@@ -4,6 +4,8 @@
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>
+#include <optional>
+#include <string>
 #include <utility>
 
 namespace deluge::ui::scenes::browser {
@@ -44,6 +46,39 @@ namespace {
 	default:
 		return 0;
 	}
+}
+
+/// @brief `Browser::nameAfterPrefix` then `Browser::getSlot`: the slot number @p name carries after @p prefix (its
+///        zero padding skipped, at most three digits, then at most one letter), or nothing when it carries none.
+[[nodiscard]] std::optional<int32_t> slot_number(std::string_view name, std::string_view prefix) noexcept {
+	if (prefix.empty() || !case_prefix_equal(name, prefix, prefix.size())) {
+		return std::nullopt;
+	}
+	std::string_view rest = name.substr(prefix.size());
+	while (rest.size() > 1 && rest[0] == '0' && rest[1] >= '0' && rest[1] <= '9') {
+		rest.remove_prefix(1);
+	}
+	size_t digits = 0;
+	if (!rest.empty() && rest[0] == '0') {
+		digits = 1; // a leading 0 is the whole number
+	}
+	else {
+		while (digits < rest.size() && digits < 3 && rest[digits] >= '0' && rest[digits] <= '9') {
+			++digits;
+		}
+	}
+	if (digits == 0) {
+		return std::nullopt;
+	}
+	const std::string_view tail = rest.substr(digits);
+	if (!tail.empty() && !(tail.size() == 1 && is_ascii_letter(tail[0]))) {
+		return std::nullopt;
+	}
+	int32_t number = 0;
+	for (const char c : rest.substr(0, digits)) {
+		number = number * 10 + (c - '0');
+	}
+	return number;
 }
 
 /// @return -1, 0 or 1: the sign of @p n.
@@ -450,8 +485,8 @@ Browsed FileBrowse::finish_select(int32_t new_index, int32_t offset) {
 	return Browsed{.event = BrowseEvent::Moved, .direction = sign_of(offset)};
 }
 
-Browsed FileBrowse::step(int32_t offset) {
-	// `Browser::selectEncoderAction`, the non-slot path.
+Browsed FileBrowse::step(int32_t offset, bool shift) {
+	// `Browser::selectEncoderAction`.
 	const int32_t count = entry_count();
 	int32_t index = 0;
 	if (file_index_ < 0) {
@@ -459,6 +494,21 @@ Browsed FileBrowse::step(int32_t offset) {
 			return {};
 		}
 		index = search_index(entered_text());
+		if (offset < 0) {
+			index--;
+		}
+	}
+	else if (const std::optional<int32_t> slot =
+	             shift ? slot_number(entered_text(), config_.slot_prefix) : std::nullopt;
+	         slot.has_value()) {
+		// SHIFT skips the slot's letter variations: the search lands on the next slot up, or after the one below's
+		// variations going down.
+		std::string key{config_.slot_prefix};
+		key += std::to_string(*slot + offset);
+		if (offset < 0) {
+			key += 'A';
+		}
+		index = search_index(key);
 		if (offset < 0) {
 			index--;
 		}

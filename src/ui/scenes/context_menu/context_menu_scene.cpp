@@ -399,10 +399,9 @@ AfterAccept accept_delete_file(const menu::MenuContext& /*ctx*/, uint8_t /*optio
 }
 
 /// `OverwriteFile::acceptCurrentOption`: the save browser saves again over the taken name. The menu stays up; the
-/// save's end takes it down, with the browser on success.
+/// save's end takes it down, with the browser on success. A refused save closes it now.
 AfterAccept accept_overwrite(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
-	save::save_scene().overwrite_confirmed();
-	return AfterAccept::StayOpen;
+	return save::save_scene().overwrite_confirmed() ? AfterAccept::StayOpen : AfterAccept::Close;
 }
 
 /// `OverwriteFile::padAction`: the keyboard's Enter (the home row's two right columns) confirms as OK does; any
@@ -414,7 +413,7 @@ Result overwrite_pad(const menu::MenuContext& /*menu_ctx*/, const UiEvent& event
 		return r;
 	}
 	if (event.y == deluge::ui::widgets::grid::kTextKeyboardHomeRow && event.x >= 14 && event.x < 16) {
-		save::save_scene().overwrite_confirmed();
+		(void)save::save_scene().overwrite_confirmed(); // a refused save still takes the press, the menu left up
 		return r;
 	}
 	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});

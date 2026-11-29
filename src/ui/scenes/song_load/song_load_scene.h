@@ -51,6 +51,8 @@ public:
 
 	/// @brief Bind the browser to what it was opened over. Called before the push.
 	void open(const menu::MenuContext& ctx) { ctx_ = ctx; }
+	/// @brief The push did not happen: the browser is not up.
+	void cancel_open() { ctx_ = {}; }
 
 	deluge::ui::shell::SceneKind kind() const override { return kSongLoadSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -76,6 +78,8 @@ public:
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] State state() const { return state_; }
 	[[nodiscard]] bool keys_visible() const { return keys_visible_; }
+	/// @return Whether a horizontal slide (a move's, or a preview's coming in) is running.
+	[[nodiscard]] bool sliding() const { return horizontal_.active; }
 	[[nodiscard]] bool is_open() const { return ctx_.ports.song_load != nullptr; }
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
@@ -113,6 +117,8 @@ private:
 	/// `qwertyCurrentlyDrawnOnscreen`: the keys are on the pads. They stay when KEYBOARD hides them (legacy draws them
 	/// only on the way in) until a move's preview replaces them.
 	bool keys_drawn_ = false;
+	/// A favourite's recall is listing its folder: the arrival slides the preview in.
+	bool recall_pending_ = false;
 	bool keyboard_led_touched_ = false;
 	std::optional<int8_t> preview_slide_; ///< a move's direction, owed a slide in once its preview is read
 

@@ -159,6 +159,31 @@ describe song_load_scene("the song browser", $ {
 		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"SONG002"});
 	});
 
+	it("moved onto a folder, slides the pads out and then waits on nothing", _ {
+		Opened o;
+		for (int i = 0; i < 5 && sl::song_load_scene().entered_text() != "LIVE"; ++i) {
+			o.turn(-1);
+		}
+		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"LIVE"});
+		o.run(500);
+		expect(sl::song_load_scene().sliding()).to_be_false();
+		expect(sl::song_load_scene().next_timer().has_value()).to_be_false();
+	});
+
+	it("goes into a folder and back out with the preview drawn in place, not slid", _ {
+		Opened o;
+		for (int i = 0; i < 5 && sl::song_load_scene().entered_text() != "LIVE"; ++i) {
+			o.turn(-1);
+		}
+		o.run(500);
+		o.press(ButtonId::SelectEnc);
+		expect(std::string{sl::song_load_scene().current_dir()}).to_equal(std::string{"SONGS/LIVE"});
+		expect(sl::song_load_scene().sliding()).to_be_false();
+		o.press(ButtonId::Back);
+		expect(std::string{sl::song_load_scene().current_dir()}).to_equal(std::string{"SONGS"});
+		expect(sl::song_load_scene().sliding()).to_be_false();
+	});
+
 	it("refuses Shift+SAVE on a folder with a popup, and offers nothing for deletion", _ {
 		Opened o;
 		for (int i = 0; i < 5 && sl::song_load_scene().entered_text() != "LIVE"; ++i) {

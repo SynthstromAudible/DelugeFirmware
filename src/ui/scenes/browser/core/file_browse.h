@@ -91,6 +91,9 @@ public:
 		/// (legacy's `mayDefaultToBrandNewNameOnEntry`). Otherwise the selected entry's name is put back.
 		bool keep_unmatched_text = false;
 		bind::NameObserver* observer = nullptr; ///< shown every file each listing reads, or null
+		/// The prefix slot names start with (`Browser::filePrefix`, "SONG"): SHIFT on the select encoder steps whole
+		/// slots past their letter variations. Empty for a browser with no slots. Must outlive the browse.
+		std::string_view slot_prefix{};
 	};
 
 	/// @brief The catalogue to list through. Null leaves the browser listing nothing.
@@ -120,8 +123,9 @@ public:
 
 	// --- input ---------------------------------------------------------------------------------
 
-	/// @brief The select encoder's turn (`Browser::selectEncoderAction`, the non-slot path).
-	[[nodiscard]] Browsed step(int32_t offset);
+	/// @brief The select encoder's turn (`Browser::selectEncoderAction`): one entry per detent, or with @p shift on a
+	///        slot name (`Config::slot_prefix`) one whole slot, past its letter variations.
+	[[nodiscard]] Browsed step(int32_t offset, bool shift = false);
 	/// @brief A typed character (`QwertyUI::padAction`'s normal keys).
 	[[nodiscard]] Browsed type_char(char c);
 	/// @brief The backspace key (`QwertyUI::processBackspace`).

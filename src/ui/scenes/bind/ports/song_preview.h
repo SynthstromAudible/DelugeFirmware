@@ -38,6 +38,8 @@ public:
 	/// @return The last request's preview once it is read, or the error (a notice error code, already shown) it
 	///         failed with; nothing while it is being read or after it was taken.
 	[[nodiscard]] virtual std::optional<std::expected<PreviewPads, int16_t>> take() = 0;
+	/// @return Whether the last request is still being read, or read and not yet taken.
+	[[nodiscard]] virtual bool pending() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

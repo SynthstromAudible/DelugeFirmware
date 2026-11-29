@@ -152,10 +152,25 @@ describe save_scene("the save browser", $ {
 		expect(o.cards.removed.empty()).to_be_true();
 	});
 
+	it("offers a song whose file is not in its folder the next free slot, as one never saved", _ {
+		Opened o{"ROCK"};
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG003"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
+	});
+
+	it("closes the options at once when COLLECT MEDIA's save is refused", _ {
+		Opened o;
+		o.save.overdubs = true; // the port shows OVERDUBS PENDING and refuses
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_true();
+		expect(o.save.requests.empty()).to_be_true();
+		expect(static_cast<int>(sv::save_scene().state())).to_equal(static_cast<int>(sv::SaveScene::State::Browsing));
+	});
+
 	it("starts no second save while one runs", _ {
 		Opened o;
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_false();
-		sv::save_scene().overwrite_confirmed();
+		// Refused: the OVERWRITE menu closes rather than waiting on a save that never started.
+		expect(sv::save_scene().overwrite_confirmed()).to_be_false();
 		expect(o.save.requests.size()).to_equal(std::size_t{1});
 	});
 });
