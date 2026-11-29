@@ -33,18 +33,42 @@ struct ColumnLayout {
 	RGB tail{};
 };
 
-/// @brief One column's press: the row lit (the row whose value the param holds), whether its pad is held rather than
-///        latched, and the knob position a release returns the param to.
+/// @brief One column's press, as legacy's `FXColumnPress`: the row pressed, whether its press is latched (a short
+///        tap; a long press returns the param when it is let go), when it was pressed, the knob position a release
+///        returns the param to, and the one it set.
 struct ColumnPress {
-	std::optional<int8_t> lit_row;
-	bool held = false;
+	std::optional<int8_t> row;
+	bool latched = false;
+	uint32_t pressed_at_ms = 0;
 	std::optional<int32_t> previous_knob_pos;
+	std::optional<int32_t> current_knob_pos;
+	[[nodiscard]] bool operator==(const ColumnPress&) const = default;
+};
+
+/// @brief A pad press the editing modes and the release logic remember, as legacy's `PadPress`.
+struct PadPress {
+	bool active = false;
+	std::optional<int8_t> x;
+	std::optional<int8_t> y;
+	std::optional<deluge::plugin::ParamId> param;
+};
+
+/// @brief What the OLED shows: the view's own display, or one column's param and value.
+struct FxDisplay {
+	deluge::plugin::ParamId param{};
+	int32_t value = 0;      ///< the number shown, or the knob position for a quantized stutter
+	bool quantized = false; ///< the value is shown as a stutter length
 };
 
 /// @brief The scene's state.
 struct PerformanceState {
 	std::array<ColumnLayout, kColumns> layout{};
 	std::array<ColumnPress, kColumns> press{};
+	std::array<ColumnPress, kColumns> backup{}; ///< the presses before the last press changed them
+	bool backed_up = false;
+	PadPress first_press{};
+	PadPress last_press{};
+	std::optional<FxDisplay> fx_display; ///< none: the view's own display
 	EditingMode mode = EditingMode::Off;
 	bool any_changes_to_save = false;
 };
@@ -53,6 +77,9 @@ struct PerformanceState {
 inline constexpr std::array<int32_t, kRows> kRowValues = {-64, -46, -27, -9, 9, 27, 46, 64};
 /// @brief The rows' values of the delay amount's column, which tops out at half.
 inline constexpr std::array<int32_t, kRows> kDelayRowValues = {-64, -55, -46, -37, -28, -19, -10, -1};
+
+/// @brief The stutter column's rows' values while the song's stutter is quantized: one per stutter length.
+inline constexpr std::array<int32_t, kRows> kQuantizedStutterRowValues = {-52, -37, -22, -7, 8, 23, 38, 53};
 
 /// @brief The layout a card with no layout file opens on: legacy's default, column by column.
 [[nodiscard]] std::array<ColumnLayout, kColumns> default_layout();

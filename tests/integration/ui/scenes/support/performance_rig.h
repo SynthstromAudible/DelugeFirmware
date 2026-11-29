@@ -9,6 +9,7 @@
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
+#include "support/real_services.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
@@ -31,6 +32,7 @@
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence_performance_view_press.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
@@ -87,11 +89,26 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 	return param->paramCollection->paramValueToKnobPos(value, param);
 }
 
-/// @brief How many steps the undo log holds.
+/// @brief Whether @p a holds only legacy's column-press records: a step the scene never makes, since it files no press
+///        record; legacy makes one for a press that leaves its param's value where it was. Told by
+///        the record's size, the only thing the type exposes without RTTI.
+inline bool press_records_only(const Action& a) {
+	if (a.firstConsequence == nullptr) {
+		return false;
+	}
+	for (const Consequence* c = a.firstConsequence; c != nullptr; c = c->next) {
+		if (c->memory_bytes() != sizeof(ConsequencePerformanceViewPress)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// @brief How many steps the undo log holds, leaving out those holding only legacy's column-press records.
 inline int32_t undo_steps() {
 	int32_t n = 0;
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
-		n++;
+		n += press_records_only(*a) ? 0 : 1;
 	}
 	return n;
 }
@@ -141,6 +158,8 @@ inline void legacy_hold(ButtonId b, bool on) {
 /// @brief A synth song with the performance view as its root, its knobs on the song, as its `focusRegained` leaves
 ///        them. `reseed()` puts a fresh song in its place, so every case starts from the same model.
 struct Rig {
+	/// The popups both sides raise: each side clears it on entry and takes a step's popups from it.
+	deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
 	deluge::ui::scenes::spec::SongFixture f{};
 	Song* const saved_song = currentSong;
 	Rig() { reseed(); }
@@ -170,7 +189,8 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 class LegacySide final : public diff::Side {
 public:
 	/// @param enter_view Runs the view's entry for a case: its default layout, its modes off, its pads released.
-	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
+	LegacySide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups) {}
 
 	void enter() override {
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
@@ -185,7 +205,7 @@ public:
 		// it opens: the entry draws it once, as `opened` does, and each frame reads what the last event left.
 		deluge::hid::display::OLED::clearMainImage();
 		performanceView.renderOLED(deluge::hid::display::OLED::main);
-		seen_ = popups_.events().size();
+		popups_.clear();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 	}
@@ -231,19 +251,15 @@ public:
 			}
 		}
 		out.model = model_digest();
-		const auto& events = popups_.events();
-		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
-		                                                        events.end()};
-		seen_ = events.size();
-		out.popups = diff::popups_text(fresh);
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
 		return out;
 	}
 
 private:
 	static constexpr uint32_t kSamplesPerMs = 44;
 	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture popups_;
-	size_t seen_ = 0;
+	deluge::ui::scenes::spec::PopupCapture& popups_;
 	uint32_t base_samples_ = 0;
 };
 
@@ -252,13 +268,15 @@ private:
 class SceneSide final : public diff::Side {
 public:
 	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
-	explicit SceneSide(void (*reseed)())
-	    : reseed_(reseed), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	SceneSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : reseed_(reseed), popups_(popups),
+	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		deluge::ui::scenes::performance::performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
 	}
 	~SceneSide() override {
+		shell_.set_services({});
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
@@ -274,6 +292,11 @@ public:
 		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
 		                                                               deluge::ui::shell::LoweringConfig{});
 		reseed_();
+		// The real services over this shell, told about the case's song: an event the scene leaves goes to them, as the
+		// shell's router sends it (the mod knobs, then the global controls, then MIDI learn).
+		services_.emplace();
+		services_->song = currentSong;
+		services_->installer()(shell_);
 		// Notices an earlier spec left queued would otherwise be drawn as this case's popups.
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
@@ -296,7 +319,7 @@ public:
 			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
 			UiEvent e{UiEvent::Kind::AllReleased};
 			while (lowering_->next(e)) {
-				note(scene.handle(e, ui_context(at_ms)));
+				route(e, at_ms);
 			}
 			break;
 		}
@@ -311,8 +334,7 @@ public:
 			                  ui_context(at_ms)));
 			break;
 		case diff::Step::Kind::Encoder:
-			note(scene.handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents},
-			                  ui_context(at_ms)));
+			route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
 			break;
 		}
 		lowering_->end_tick(at_ms);
@@ -320,9 +342,14 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
-		if (std::exchange(repaint_, false)) {
-			shell_.boot();
-		}
+		// A notice was recorded as a popup when it was raised; the shell does not draw it into the frame.
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		// Every frame repaints: on the device the root host relays legacy's renders of the root (an undo's among them)
+		// to the scene, and this side has no root host; the scene's display is its state, so a repaint shows nothing a
+		// device frame would not.
+		repaint_ = false;
+		shell_.boot();
 		shell_.tick(at_ms);
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
@@ -345,6 +372,25 @@ private:
 		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
 		    lowering_->profile(), lowering_.get()};
 	}
+	/// @brief The scene, then each service in the router's order until one handles @p e.
+	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
+		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
+		const deluge::ui::shell::Result r = deluge::ui::scenes::performance::performance_scene().handle(e, ctx);
+		note(r);
+		if (r.handled) {
+			return;
+		}
+		for (deluge::ui::shell::Service* service : {static_cast<deluge::ui::shell::Service*>(&*services_->knobs),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
+			const deluge::ui::shell::Result sr = service->handle(e, ctx);
+			note(sr);
+			if (sr.handled) {
+				return;
+			}
+		}
+	}
+
 	void note(const deluge::ui::shell::Result& r) {
 		popups_.take(r);
 		for (const deluge::ui::shell::Action& a : r.actions) {
@@ -356,11 +402,12 @@ private:
 	}
 
 	void (*reseed_)();
+	deluge::ui::scenes::spec::PopupCapture& popups_;
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;
 	deluge::ui::shell::Shell shell_;
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
-	deluge::ui::scenes::spec::PopupCapture popups_{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
+	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;
 	bool repaint_ = false;
 };

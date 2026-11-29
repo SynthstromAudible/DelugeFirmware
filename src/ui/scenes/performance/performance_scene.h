@@ -9,7 +9,9 @@
 
 #include "project/clip_address.h"
 
+#include <array>
 #include <optional>
+#include <string_view>
 
 /// @file
 /// @brief `PerformanceScene`: the performance view, a root scene. Sixteen FX columns, one song param each; a pad sets
@@ -46,6 +48,11 @@ public:
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
+	/// @brief Re-derive the pressed columns' rows from the song: a column whose recorded value the song no longer holds
+	///        (an undo, a redo, an outside write) lights the row whose value the param now has, else none.
+	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
+	/// @brief The re-derivation `on_model_changed` runs.
+	void rederive_presses();
 	bool is_root() const override { return true; }
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
@@ -61,9 +68,28 @@ public:
 	/// @}
 
 private:
+	/// @name Gestures (`scenes/performance/performance_gestures.cpp`), the port of `PerformanceView`'s pad arms.
+	/// @{
+	deluge::ui::shell::Result pad(uint8_t x, uint8_t y, bool on, const deluge::ui::shell::UiContext& ctx);
+	void normal_pad(uint8_t x, uint8_t y, bool on, uint32_t now_ms, uint32_t hold_ms);
+	void press_pad(uint8_t x, uint8_t y, uint32_t now_ms, bool render = true);
+	void release_pad(uint8_t x, bool render = true);
+	bool set_param(uint8_t x, int32_t knob_pos, bool render);
+	void select_turn(int8_t detents);
+	void backup_presses();
+	[[nodiscard]] bool restore_latched(uint8_t x) const;
+	void restore_latched_press(uint8_t x);
+	[[nodiscard]] bool any_press_changed() const;
+	void log_press(uint8_t x);
+	void reset_presses();
+	/// @}
+
+	[[nodiscard]] std::string_view fx_value_text(const FxDisplay& fx) const;
+
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;
 	const deluge::project::Song* model_ = nullptr;
 	PerformanceState state_{};
+	mutable std::array<char, 12> fx_value_{};
 };
 
 /// @brief The one instance.

@@ -28,6 +28,10 @@ struct PerformanceViewDifferentialProbe {
 		for (FXColumnPress& press : performanceView.fxPress) {
 			performanceView.initFXPress(press);
 		}
+		for (int32_t x = 0; x < kDisplayWidth; x++) {
+			performanceView.initDefaultFXValues(x); // the rows' values, which an earlier spec may have changed
+		}
+		performanceView.loadDefaultLayout();
 	}
 };
 
@@ -103,17 +107,38 @@ diff::Mask sidebar_open() {
 	return m;
 }
 
+/// @brief The sidebar, and column @p x for D227 (an undone press's column follows the song, not its earlier press).
+diff::Mask undone_column(size_t x) {
+	diff::Mask m = sidebar_open();
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(x, y, 227);
+	}
+	return m;
+}
+
 std::vector<LedgerCase> cases() {
 	std::vector<LedgerCase> out;
 	// Rows 1, 2, 4: the view as it opens.
 	out.push_back({{.name = "opened", .steps = {}, .mask = sidebar_open()}, 1, true});
 	// Row 5 (and 2, 4, 7): every column at three values, as `p23` presses them.
 	for (uint8_t x = 0; x < 16; ++x) {
-		out.push_back({{.name = "columns_" + std::to_string(x), .steps = Steps{}.pad(x, 0).pad(x, 4).pad(x, 7).s}, 5});
+		out.push_back({{.name = "columns_" + std::to_string(x),
+		                .steps = Steps{}.pad(x, 0).pad(x, 4).pad(x, 7).s,
+		                .mask = sidebar_open()},
+		               5,
+		               true});
 	}
-	out.push_back({{.name = "two_pads", .steps = Steps{}.down(0, 3).down(0, 5).up(0, 5).up(0, 3).s}, 5});
-	out.push_back({{.name = "stutter", .steps = Steps{}.down(15, 3).up(15, 3).pad(15, 6).s}, 6});
-	out.push_back({{.name = "held_turn", .steps = Steps{}.down(0, 4).turn(EncoderRole::Select, 3).up(0, 4).s}, 8});
+	out.push_back(
+	    {{.name = "two_pads", .steps = Steps{}.down(0, 3).down(0, 5).up(0, 5).up(0, 3).s, .mask = sidebar_open()},
+	     5,
+	     true});
+	out.push_back(
+	    {{.name = "stutter", .steps = Steps{}.down(15, 3).up(15, 3).pad(15, 6).s, .mask = sidebar_open()}, 6, true});
+	out.push_back({{.name = "held_turn",
+	                .steps = Steps{}.down(0, 4).turn(EncoderRole::Select, 3).up(0, 4).s,
+	                .mask = sidebar_open()},
+	               8,
+	               true});
 	out.push_back({{.name = "modes",
 	                .steps = Steps{}
 	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
@@ -130,8 +155,14 @@ std::vector<LedgerCase> cases() {
 	out.push_back(
 	    {{.name = "undo", .steps = Steps{}.pad(0, 4).tap(ButtonId::Back).chord(ButtonId::Shift, ButtonId::Back).s},
 	     11});
-	out.push_back({{.name = "undo_two", .steps = Steps{}.pad(1, 4).pad(2, 4).tap(ButtonId::Back).s}, 11});
-	out.push_back({{.name = "undo_held", .steps = Steps{}.down(0, 4).tap(ButtonId::Back).up(0, 4).s}, 11});
+	out.push_back(
+	    {{.name = "undo_two", .steps = Steps{}.pad(1, 4).pad(2, 4).tap(ButtonId::Back).s, .mask = undone_column(2)},
+	     11,
+	     true});
+	out.push_back(
+	    {{.name = "undo_held", .steps = Steps{}.down(0, 4).tap(ButtonId::Back).up(0, 4).s, .mask = undone_column(0)},
+	     11,
+	     true});
 	out.push_back({{.name = "encoders",
 	                .steps = Steps{}
 	                             .turn(EncoderRole::Horizontal, 1)
@@ -150,7 +181,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 	it("plays every open case into legacy, which shows a frame for each step", _ {
 		perf::Rig rig;
 		g_rig = &rig;
-		perf::LegacySide legacy{enter_legacy_view};
+		perf::LegacySide legacy{enter_legacy_view, rig.popups};
 		for (const LedgerCase& lc : cases()) {
 			if (lc.ported) {
 				continue;
@@ -180,8 +211,8 @@ describe performance_differential("scenes/performance PerformanceScene against P
 	it("agrees with legacy on every ported case", _ {
 		perf::Rig rig;
 		g_rig = &rig;
-		perf::LegacySide legacy{enter_legacy_view};
-		perf::SceneSide scene{reseed_song};
+		perf::LegacySide legacy{enter_legacy_view, rig.popups};
+		perf::SceneSide scene{reseed_song, rig.popups};
 		for (const LedgerCase& lc : cases()) {
 			if (!lc.ported) {
 				continue;

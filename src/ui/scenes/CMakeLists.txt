@@ -145,6 +145,7 @@ add_library(deluge_ui_scenes STATIC
     # `audio_clip/audio_clip_scene.h`.
     audio_clip/audio_clip_scene.cpp
     audio_clip/present.cpp
+    performance/performance_gestures.cpp
     performance/performance_scene.cpp
     performance/present.cpp)
 target_include_directories(deluge_ui_scenes PUBLIC

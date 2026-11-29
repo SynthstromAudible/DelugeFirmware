@@ -19,6 +19,7 @@
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -74,6 +75,7 @@ struct Ports {
 	ViewActions* view_actions{nullptr};           ///< the root view's actions
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros
+	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
 	Catalogue* catalogue{nullptr};                ///< the card's file listing the browsers show
 	CardActions* card_actions{nullptr};           ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};              ///< the browsers' favourites bank

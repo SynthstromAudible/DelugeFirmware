@@ -153,6 +153,8 @@ void dispatchRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
+/// @brief The performance scene's song params (`shell_host/performance_params.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
 
 /// @brief Give the overlays, the slicer and the audio clip scene the app's ports they read. Idempotent; the boot and
 ///        every guest open call it.

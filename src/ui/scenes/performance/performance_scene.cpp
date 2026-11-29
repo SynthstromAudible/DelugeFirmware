@@ -48,6 +48,14 @@ void PerformanceScene::open(std::optional<deluge::project::ClipAddress> /*clip*/
 	model_ = model;
 	state_ = PerformanceState{};
 	state_.layout = default_layout();
+	// `loadDefaultLayout`: a quantized stutter's column takes one row per stutter length.
+	if (ports_ != nullptr && ports_->performance != nullptr) {
+		for (ColumnLayout& column : state_.layout) {
+			if (column.param && ports_->performance->quantized_stutter(*column.param)) {
+				column.row_values = kQuantizedStutterRowValues;
+			}
+		}
+	}
 }
 
 bool PerformanceScene::on_enter(const deluge::ui::shell::SceneId& /*id*/) {
@@ -56,6 +64,9 @@ bool PerformanceScene::on_enter(const deluge::ui::shell::SceneId& /*id*/) {
 
 void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
                                    deluge::ui::widgets::oled::OledFrame& frame) {
+	// The OLED renders first in a tick: the columns follow the song before either surface presents them. An undo
+	// reaches the song without a fact this scene is told of, and repaints; reading the song here is what catches it.
+	rederive_presses();
 	deluge::ui::views::oled::performance_display(frame, present_display());
 }
 
@@ -86,9 +97,15 @@ void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	}
 }
 
-deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEvent& /*event*/,
-                                                   const deluge::ui::shell::UiContext& /*ctx*/) {
-	return {};
+deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEvent& event,
+                                                   const deluge::ui::shell::UiContext& ctx) {
+	using deluge::ui::shell::UiEvent;
+	switch (event.kind) {
+	case UiEvent::Kind::Pad:
+		return pad(event.x, event.y, event.on, ctx);
+	default:
+		return {};
+	}
 }
 
 deluge::ui::widgets::grid::GreyoutMask PerformanceScene::greyout_mask() const {
