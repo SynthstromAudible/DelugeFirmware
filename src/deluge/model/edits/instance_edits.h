@@ -32,7 +32,8 @@ namespace deluge::edits {
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
 ///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
 /// @param step The undo step to record into, or null for none.
-void remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
+/// @return The removal's error, with nothing changed (its clip kept too); or Error::NONE.
+[[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
 
 /// @brief What an instance is made of: its clip, where it starts and how long it plays.
 struct InstanceFields {
@@ -58,9 +59,9 @@ public:
 	[[nodiscard]] std::optional<project::InstanceId> added() const noexcept { return id_; }
 
 private:
-	project::TrackId track_;
-	InstanceFields fields_;
-	std::optional<project::InstanceId> id_;
+	project::TrackId track_;                ///< The track whose arrangement it joins.
+	InstanceFields fields_;                 ///< What it is made of.
+	std::optional<project::InstanceId> id_; ///< The id it is added under; set by apply when it mints one.
 };
 
 /// @brief Removes an instance from a track's arrangement.
@@ -76,8 +77,8 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
-	project::TrackId track_;
-	project::InstanceId id_;
+	project::TrackId track_; ///< The track whose arrangement holds it.
+	project::InstanceId id_; ///< The instance.
 };
 
 /// @brief Moves an instance to a new position, in its own track's arrangement or another's; its id stays.
@@ -96,10 +97,10 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
-	project::TrackId from_;
-	project::InstanceId id_;
-	project::TrackId to_;
-	int32_t pos_;
+	project::TrackId from_;  ///< The track whose arrangement holds it.
+	project::InstanceId id_; ///< The instance.
+	project::TrackId to_;    ///< The track it moves to.
+	int32_t pos_;            ///< Where it starts after the move, in ticks.
 };
 
 /// @brief Sets how long an instance plays.
@@ -117,9 +118,9 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
-	project::TrackId track_;
-	project::InstanceId id_;
-	int32_t length_;
+	project::TrackId track_; ///< The track whose arrangement holds it.
+	project::InstanceId id_; ///< The instance.
+	int32_t length_;         ///< The new length, in ticks.
 };
 
 /// @brief Points an instance at another clip (or none), with the length that goes with it.
@@ -138,10 +139,10 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
-	project::TrackId track_;
-	project::InstanceId id_;
-	std::optional<project::ClipId> clip_;
-	int32_t length_;
+	project::TrackId track_;              ///< The track whose arrangement holds it.
+	project::InstanceId id_;              ///< The instance.
+	std::optional<project::ClipId> clip_; ///< The clip it plays from now; nullopt for none.
+	int32_t length_;                      ///< Its length with that clip, in ticks.
 };
 
 /// @brief Moves a run of a track's instances by the same amount: inserting or deleting time.
@@ -170,10 +171,10 @@ public:
 	}
 
 private:
-	project::TrackId track_;
-	int32_t from_{0};
+	project::TrackId track_; ///< The track whose arrangement holds them.
+	int32_t from_{0};        ///< The position the run starts at (the gesture's form).
 	std::optional<project::model_vector<project::InstanceId>> ids_; ///< Set for the inverse's form.
-	int32_t amount_;
+	int32_t amount_;                                                ///< How far they move, in ticks.
 };
 
 } // namespace deluge::edits

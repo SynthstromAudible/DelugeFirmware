@@ -1882,7 +1882,10 @@ void instance_edits_target(Song* song) {
 			break;
 		}
 	}
-	if (clip != nullptr) {
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# instance-edits: no session clip on the row to set\n");
+	}
+	else {
 		edits::SetInstanceClip set{track, *a, project::ClipId{clip->id()}, clip->loopLength()};
 		step(set, "instance-edits: set clip", [&] {
 			const std::optional<int32_t> i = edits::instance_index(*row, *a);
@@ -1925,6 +1928,63 @@ void instance_edits_target(Song* song) {
 	revert_checked(AFTER, false, false);
 	check(instance_at(*row, *a) == std::pair{p + 800 - 96, 80}, "instance-edits: redoing the shift moves it again");
 
+	// A shift forward, undone
+	edits::ShiftInstances forward{track, p + 300, 96};
+	check(edits::apply(ctx, forward, kStep) == Error::NONE, "instance-edits: a shift forward applies");
+	// (after the shift back's redo, b is at p + 504 and a at p + 704)
+	check(instance_at(*row, *b) == std::pair{p + 600, 50} && instance_at(*row, *a) == std::pair{p + 800, 80},
+	      "instance-edits: the shift forward moves the run");
+	revert_checked(BEFORE, false, false);
+	check(instance_at(*row, *b) == std::pair{p + 504, 50}, "instance-edits: undoing the shift forward moves it back");
+
+	// A shift over an instance placed since the last refresh, with no id yet: it is given one, and the undo finds it
+	const int32_t raw_at = row->clipInstances.insertSorted(p + 2000).value_or(-1);
+	check(raw_at >= 0, "instance-edits: a raw instance is placed");
+	if (raw_at >= 0) {
+		{
+			AudioExcludedSection section;
+			row->clipInstances[raw_at].length = 20;
+			deluge::bridge::mark_topology_dirty();
+		}
+		edits::ShiftInstances over{track, p + 1900, 48};
+		check(edits::apply(ctx, over, kStep) == Error::NONE,
+		      "instance-edits: a shift over an id-less instance applies");
+		const std::optional<int32_t> raw = edits::instance_index(*row, *row->clipInstances[raw_at].id);
+		check(raw && row->clipInstances[*raw].pos == p + 2048,
+		      "instance-edits: the id-less instance moved, given an id");
+		const project::InstanceId raw_id = *row->clipInstances[raw_at].id;
+		revert_checked(BEFORE, false, false);
+		check(instance_at(*row, raw_id) == std::pair{p + 2000, 20}, "instance-edits: the undo moves it back by its id");
+		edits::RemoveInstance remove_raw{track, raw_id};
+		check(edits::apply(ctx, remove_raw, nullptr) == Error::NONE, "instance-edits: the raw instance is removed");
+	}
+
+	// An id the arrangement does not hold: refused, nothing changed
+	{
+		const std::size_t before = row->clipInstances.size();
+		edits::RemoveInstance missing{track, project::InstanceId{0x7fffffff}};
+		check(edits::apply(ctx, missing, kStep) == Error::BUG && row->clipInstances.size() == before,
+		      "instance-edits: removing an unknown id is refused and changes nothing");
+	}
+
+	// A legacy existence record between instance edits keeps the instance's id: the edit's inverse still finds it
+	{
+		const std::optional<project::InstanceId> c = add(p + 3000, 30);
+		const std::optional<int32_t> ci = c ? edits::instance_index(*row, *c) : std::nullopt;
+		Action* legacy = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
+		check(ci && legacy != nullptr, "instance-edits: a legacy step opens over an added instance");
+		if (ci && legacy != nullptr) {
+			legacy->recordClipInstanceExistenceChange(row, &row->clipInstances[*ci], ExistenceChangeType::DELETE);
+			row->clipInstances.erase(row->clipInstances.begin() + *ci);
+			legacy->openForAdditions = false;
+			revert_checked(BEFORE, false, false); // the legacy delete, undone: the instance back
+			check(instance_at(*row, *c) == std::pair{p + 3000, 30},
+			      "instance-edits: a legacy record re-makes the instance under its id");
+			revert_checked(BEFORE, false, false); // the add, undone: its inverse finds the instance by id
+			check(!instance_at(*row, *c), "instance-edits: the add's undo finds the re-made instance");
+		}
+	}
+
 	// Leave the rows as the song had them
 	for (const project::InstanceId id : {*a, *b, *x}) {
 		edits::RemoveInstance remove{track, id};
@@ -1955,23 +2015,36 @@ void instance_with_clip_target(Song* song) {
 	std::fprintf(io.out, "# target instance-with-clip\n");
 	actionLogger.deleteAllLogs();
 	Clip* clip = instance->clip;
+	const uint32_t clip_id = clip->id();
 	const deluge::project::InstanceId id = deluge::edits::ensure_instance_id(song->project.topology, *instance);
 	const std::pair<int32_t, int32_t> fields{instance->pos, instance->length};
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	{
+		// An instance the arrangement does not hold: the removal is refused, and the clip it names is kept
+		ClipInstance stranger;
+		stranger.clip = clip;
+		stranger.id = deluge::project::InstanceId{0x7fffffff};
+		check(deluge::edits::remove_instance_and_its_clip(ctx, *output, stranger, nullptr) == Error::BUG
+		          && song->clipForId(clip_id) == clip,
+		      "instance-with-clip: a refused removal keeps the clip");
+	}
 	Action* step = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	check(step != nullptr, "instance-with-clip: a step opened");
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::remove_instance_and_its_clip(ctx, *output, *instance, step);
+	check(deluge::edits::remove_instance_and_its_clip(ctx, *output, *instance, step) == Error::NONE,
+	      "instance-with-clip: the removal applies");
 	check_topology("removing an instance with its clip");
-	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip->id()) == nullptr,
+	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip_id) == nullptr,
 	      "instance-with-clip: the instance and its clip are gone");
 	revert_checked(BEFORE, false, false);
 	const std::optional<int32_t> back = deluge::edits::instance_index(*output, id);
 	check(back && output->clipInstances[*back].clip == clip && instance_at(*output, id) == fields
-	          && song->clipForId(clip->id()) == clip,
+	          && song->clipForId(clip_id) == clip,
 	      "instance-with-clip: undo brings the clip back and the instance, same id, playing it");
 	revert_checked(AFTER, false, false);
-	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip->id()) == nullptr,
+	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip_id) == nullptr,
 	      "instance-with-clip: redo removes both again");
+	revert_checked(BEFORE, false, false); // the song as it was, for the legs after
+	check(song->clipForId(clip_id) == clip, "instance-with-clip: the song is left as it was");
 	actionLogger.deleteAllLogs();
 }
 

@@ -18,7 +18,9 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
+#include "project/topology/ids.h"
 #include <cstdint>
+#include <optional>
 
 class Output;
 class ClipInstance;
@@ -36,6 +38,9 @@ public:
 	Clip* clip;
 	int32_t pos;
 	int32_t length;
+	/// The instance's id when it was recorded, put back when the instance is made again, so an instance Edit's inverse
+	/// in the same history still finds it; nullopt for one placed since the last refresh.
+	std::optional<deluge::project::InstanceId> id;
 
 	ExistenceChangeType type;
 };

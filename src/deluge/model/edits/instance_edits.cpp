@@ -33,12 +33,15 @@ project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance
 	return *instance.id;
 }
 
-void remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step) {
+Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step) {
 	deluge::modulation::LaneOperation operation; // one structural change: published once both are gone
 	Clip* clip = instance.clip;
 	RemoveInstance edit{project::TrackId{output.id().value_or(0)}, ensure_instance_id(ctx.model.topology, instance)};
-	(void)apply(ctx, edit, step);
+	if (const Error error = apply(ctx, edit, step); error != Error::NONE) {
+		return error; // the instance stays, so its clip does too
+	}
 	ctx.song.deletingClipInstanceForClip(&output, clip, step, true);
+	return Error::NONE;
 }
 
 namespace {
@@ -129,10 +132,13 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	from->clipInstances.erase(from->clipInstances.begin() + *index);
-	const int32_t at = to->clipInstances.insertSorted(pos_).value_or(-1);
+	const std::expected<int32_t, project::AllocError> at = to->clipInstances.insertSorted(pos_);
+	if (!at) {
+		return std::unexpected(Error::INSUFFICIENT_RAM); // not reached: the room was reserved above
+	}
 	{
 		AudioExcludedSection section;
-		ClipInstance& instance = to->clipInstances[at];
+		ClipInstance& instance = to->clipInstances[*at];
 		instance.clip = moved.clip;
 		instance.length = moved.length;
 		instance.id = moved.id;

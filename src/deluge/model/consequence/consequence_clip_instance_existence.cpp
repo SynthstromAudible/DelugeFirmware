@@ -17,8 +17,10 @@
 
 #include "model/consequence/consequence_clip_instance_existence.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/clip/clip_instance.h"
 #include "model/instrument/instrument.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "util/misc.h"
 
 ConsequenceClipInstanceExistence::ConsequenceClipInstanceExistence(Output* newOutput, ClipInstance* clipInstance,
@@ -27,6 +29,7 @@ ConsequenceClipInstanceExistence::ConsequenceClipInstanceExistence(Output* newOu
 	clip = clipInstance->clip;
 	pos = clipInstance->pos;
 	length = clipInstance->length;
+	id = clipInstance->id;
 
 	type = newType;
 }
@@ -47,8 +50,11 @@ Error ConsequenceClipInstanceExistence::revert(TimeType time, ModelStack* modelS
 		if (!clipInstance) {
 			return Error::INSUFFICIENT_RAM;
 		}
+		AudioExcludedSection section; // the render walks the arrangement's instances: it sees this one whole
 		clipInstance->length = length;
 		clipInstance->clip = clip;
+		clipInstance->id = id;
+		deluge::bridge::mark_topology_dirty();
 	}
 
 	return Error::NONE;
