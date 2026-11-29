@@ -1047,17 +1047,22 @@ impl Manager {
         })
     }
 
-    /// Removes the chunk at `slot` from the load queue and drops any queue-owned lease, which
-    /// would otherwise pin it permanently.
+    /// Removes the chunk at `slot` from the load queue and drops the queue-owned lease of a chunk
+    /// still waiting, which would otherwise pin it permanently.
+    ///
+    /// A chunk no longer queued has been popped: the drain may be reading into it, and the
+    /// queue's lease is what keeps it from being evicted under that read. The drain releases
+    /// it with `loader_release_owned` as the load ends.
     pub(crate) fn loader_remove(&self, slot: u32) {
         let i = slot as usize;
         if i >= self.chunks.len() {
             return;
         }
         self.rmw_by_ptr_slot(i, |s| {
-            if s.queued {
-                s.queued = false;
+            if !s.queued {
+                return;
             }
+            s.queued = false;
             if s.queue_leased {
                 s.leases = s.leases.saturating_sub(1);
                 s.queue_leased = false;

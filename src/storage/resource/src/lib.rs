@@ -1027,6 +1027,42 @@ mod tests {
         );
     }
 
+    /// Removing a chunk the drain has already popped (the reader's invalidate walk) leaves the
+    /// queue's lease in place: the read may still be in flight, and only the drain's
+    /// `loader_release_owned` ends it.
+    #[test]
+    fn loader_remove_keeps_the_lease_of_a_popped_chunk() {
+        let (_buf, h) = arena(256 * 1024);
+        let mgr = unsafe { resource_create(h, 16, 64) };
+        let a = unsafe {
+            resource_define_asset(
+                mgr,
+                owner(15),
+                Some(mock_materialize),
+                Some(mock_on_evict),
+                core::ptr::null_mut(),
+                COST_IO,
+                BACKING_HEAP,
+            )
+        };
+        let leases = |s| unsafe { resource_lease_count_by_slot(mgr, s) };
+        let p = unsafe { resource_acquire(mgr, a, 0, 64 * 1024) };
+        let s = unsafe { resource_slot_of(mgr, p) };
+
+        unsafe { resource_loader_enqueue(mgr, s, 0) };
+        assert_eq!(unsafe { resource_loader_next(mgr) }, p);
+        unsafe { resource_release(mgr, p) };
+        unsafe { resource_loader_remove(mgr, s) };
+        assert_eq!(leases(s), 1, "the read in flight still holds the chunk");
+        assert!(
+            !unsafe { resource_try_evict(mgr) },
+            "nothing is evictable mid-read"
+        );
+
+        assert!(unsafe { resource_loader_release_owned(mgr, s) });
+        assert_eq!(leases(s), 0);
+    }
+
     /// `loader_next` serves only leased chunks, so a plain entry whose enqueuer drops its lease is
     /// never loaded; `loader_enqueue_owned` gives the queue its own lease. Also covers the release
     /// discipline that keeps a queue lease from pinning the chunk forever.
