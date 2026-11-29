@@ -14,6 +14,9 @@
 #include "definitions_cxx.hpp"
 
 #include <cstring>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 
 namespace deluge::gui::shell_host {
@@ -167,6 +170,30 @@ void write_layout(Serializer& writer, const PerformanceLayout& layout) {
 	writer.writeClosingTag(kTag);
 }
 
+} // namespace
+
+std::optional<PerformanceLayout> performance_layout_from_xml(std::span<uint8_t> bytes) {
+	FileDeserializer* previous = activeDeserializer;
+	if (StorageManager::openDelugeBuffer(bytes, false, kTag) != Error::NONE) {
+		activeDeserializer = previous;
+		return std::nullopt;
+	}
+	PerformanceLayout out{};
+	read_layout(*activeDeserializer, out);
+	activeDeserializer = previous;
+	return out;
+}
+
+std::string performance_layout_to_xml(const PerformanceLayout& layout) {
+	XMLSerializer writer;
+	writer.setMemoryBased();
+	writer.write(StorageManager::kXmlDocumentHead);
+	write_layout(writer, layout);
+	return std::string{writer.getBufferPtr(), static_cast<size_t>(writer.bytesWritten())};
+}
+
+namespace {
+
 class HostPerformanceLayouts final : public deluge::ui::scenes::bind::PerformanceLayouts {
 public:
 	void request_read() override {
@@ -194,12 +221,8 @@ public:
 		state_ = LayoutRead::Ready;
 		pending_write_ = layout;
 		if (deluge::storage::bytes::usingByteChannel()) {
-			XMLSerializer writer;
-			writer.setMemoryBased();
-			writer.write(StorageManager::kXmlDocumentHead);
-			write_layout(writer, layout);
-			if (deluge::storage::bytes::submitWrite(kPath, writer.getBufferPtr(),
-			                                        static_cast<uint32_t>(writer.bytesWritten()))) {
+			const std::string bytes = performance_layout_to_xml(layout);
+			if (deluge::storage::bytes::submitWrite(kPath, bytes.data(), static_cast<uint32_t>(bytes.size()))) {
 				return true;
 			}
 		}
@@ -210,16 +233,13 @@ public:
 private:
 	static void parse(void* ctx, char* bytes, uint32_t len) {
 		auto* self = static_cast<HostPerformanceLayouts*>(ctx);
-		FileDeserializer* previous = activeDeserializer;
-		if (StorageManager::openDelugeBuffer(std::span{reinterpret_cast<uint8_t*>(bytes), len}, false, kTag)
-		    != Error::NONE) {
-			activeDeserializer = previous;
+		const std::optional<PerformanceLayout> read =
+		    performance_layout_from_xml(std::span{reinterpret_cast<uint8_t*>(bytes), len});
+		if (!read) {
 			self->state_ = LayoutRead::Malformed;
 			return;
 		}
-		self->layout_ = PerformanceLayout{};
-		read_layout(*activeDeserializer, self->layout_);
-		activeDeserializer = previous;
+		self->layout_ = *read;
 		self->state_ = LayoutRead::Ready;
 	}
 

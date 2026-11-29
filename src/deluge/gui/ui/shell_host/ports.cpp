@@ -7,6 +7,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 namespace deluge::gui::shell_host {
@@ -59,6 +60,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::overlay::screensaver_scene().set_device(ports.device);
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_ports(&ports);
+	deluge::ui::scenes::performance::performance_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

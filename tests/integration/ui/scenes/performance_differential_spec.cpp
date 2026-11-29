@@ -8,9 +8,13 @@
 #include "support/differential/differential.h"
 #include "support/performance_rig.h"
 
+#include "gui/ui/shell_host/shell_host.h"
+#include "storage/storage_manager.h"
+
 #include "cppspec.hpp"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -18,6 +22,21 @@
 
 /// @brief The spec's view into what the performance view keeps private; every check drives its real entry points.
 struct PerformanceViewDifferentialProbe {
+	/// Legacy's layout file bytes for its state now, as `writeDefaultsToFile`'s byte-channel arm builds them.
+	static std::string legacy_file() {
+		XMLSerializer writer;
+		writer.setMemoryBased();
+		writer.write(StorageManager::kXmlDocumentHead);
+		performanceView.serialiseDefaults(writer);
+		return std::string{writer.getBufferPtr(), static_cast<size_t>(writer.bytesWritten())};
+	}
+	/// Legacy reading @p bytes, as the byte channel hands them to it.
+	static void legacy_reads(std::string bytes) {
+		PerformanceView::parseDefaultsBytes(&performanceView, bytes.data(), static_cast<uint32_t>(bytes.size()));
+	}
+	static auto& layout() { return performanceView.layoutForPerformance; }
+	static auto& rows() { return performanceView.defaultFXValues; }
+	static auto& presses() { return performanceView.fxPress; }
 	/// The view as a fresh visit finds it: its default layout, its editing modes off, no pad press recorded.
 	static void reset() {
 		performanceView.loadDefaultLayout();
@@ -82,6 +101,11 @@ struct Steps {
 		return *this;
 	}
 };
+
+/// @brief A column's param id, or 0 for none: comparable with `to_equal`.
+uint32_t id_of(const std::optional<deluge::plugin::ParamId>& param) {
+	return param ? param->value : 0;
+}
 
 /// @brief The rig every case runs on.
 perf::Rig* g_rig = nullptr;
@@ -225,6 +249,95 @@ describe performance_differential("scenes/performance PerformanceScene against P
 		g_rig = nullptr;
 	});
 });
+
+describe performance_layout_file("the performance view's layout file, written and read by legacy and the host", $ {
+	it("reads what legacy writes: each column's param, its rows' values and its latched press", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		enter_legacy_view();
+		namespace gp = deluge::host::chains::param;
+		PerformanceViewDifferentialProbe::layout()[3].param = gp::kModFXDepth;
+		PerformanceViewDifferentialProbe::rows()[0][5] = 33;
+		PerformanceViewDifferentialProbe::presses()[0].padPressHeld = true;
+		PerformanceViewDifferentialProbe::presses()[0].yDisplay = 5;
+		PerformanceViewDifferentialProbe::presses()[0].previousKnobPosition = -20;
+		PerformanceViewDifferentialProbe::presses()[0].currentKnobPosition = 33;
+		std::string bytes = PerformanceViewDifferentialProbe::legacy_file();
+		const std::optional<deluge::ui::scenes::bind::PerformanceLayout> read = deluge::gui::shell_host::performance_layout_from_xml(
+		    std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()});
+		expect(read.has_value()).to_be_true();
+		if (read) {
+			expect(id_of(read->columns[3].param)).to_equal(gp::kModFXDepth.value);
+			expect(id_of(read->columns[0].param)).to_equal(gp::kLpfFrequency.value);
+			expect(read->columns[0].row_values[5]).to_equal(33);
+			expect(read->columns[0].held).to_be_true();
+			expect(read->columns[0].held_row).to_equal(std::optional<int8_t>{5});
+			expect(read->columns[0].previous_knob_pos).to_equal(std::optional<int32_t>{-20});
+			expect(read->columns[1].held).to_be_false();
+			for (size_t x = 0; x < 16; x++) {
+				for (size_t y = 0; y < 8; y++) {
+					expect(read->columns[x].row_values[y]).to_equal(PerformanceViewDifferentialProbe::rows()[x][y]);
+				}
+			}
+		}
+		g_rig = nullptr;
+	});
+
+	it("writes what legacy reads back the same", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		enter_legacy_view();
+		namespace gp = deluge::host::chains::param;
+		deluge::ui::scenes::bind::PerformanceLayout layout{};
+		for (size_t x = 0; x < 16; x++) {
+			layout.columns[x].param = gp::kLpfFrequency;
+			for (size_t y = 0; y < 8; y++) {
+				layout.columns[x].row_values[y] = static_cast<int32_t>(y * 10) - 40;
+			}
+		}
+		layout.columns[2].param = gp::kReverbAmount;
+		layout.columns[4].param.reset();
+		layout.columns[1].held = true;
+		layout.columns[1].held_row = 6;
+		layout.columns[1].previous_knob_pos = 12;
+		PerformanceViewDifferentialProbe::legacy_reads(deluge::gui::shell_host::performance_layout_to_xml(layout));
+		expect(id_of(PerformanceViewDifferentialProbe::layout()[2].param)).to_equal(gp::kReverbAmount.value);
+		expect(PerformanceViewDifferentialProbe::rows()[3][7]).to_equal(30);
+		expect(PerformanceViewDifferentialProbe::presses()[1].padPressHeld).to_be_true();
+		expect(PerformanceViewDifferentialProbe::presses()[1].yDisplay).to_equal(6);
+		expect(PerformanceViewDifferentialProbe::presses()[1].previousKnobPosition).to_equal(12);
+		g_rig = nullptr;
+	});
+
+	it("writes back, byte for byte, the file legacy wrote", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		enter_legacy_view();
+		namespace gp = deluge::host::chains::param;
+		PerformanceViewDifferentialProbe::layout()[6].param = gp::kTrebleFreq;
+		PerformanceViewDifferentialProbe::layout()[9] = ParamsForPerformance{};
+		PerformanceViewDifferentialProbe::rows()[2][1] = -7;
+		PerformanceViewDifferentialProbe::presses()[5].padPressHeld = true;
+		PerformanceViewDifferentialProbe::presses()[5].yDisplay = 2;
+		PerformanceViewDifferentialProbe::presses()[5].previousKnobPosition = 40;
+		std::string bytes = PerformanceViewDifferentialProbe::legacy_file();
+		const std::optional<deluge::ui::scenes::bind::PerformanceLayout> read = deluge::gui::shell_host::performance_layout_from_xml(
+		    std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()});
+		expect(read.has_value()).to_be_true();
+		if (read) {
+			expect(deluge::gui::shell_host::performance_layout_to_xml(*read)).to_equal(PerformanceViewDifferentialProbe::legacy_file());
+		}
+		g_rig = nullptr;
+	});
+
+	it("reads no layout from bytes that are not a layout file", _ {
+		std::string bytes = "not a layout";
+		expect(deluge::gui::shell_host::performance_layout_from_xml(
+		           std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()})
+		           .has_value())
+		    .to_be_false();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(performance_differential_spec, performance_differential)
+DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file)

@@ -60,6 +60,7 @@
 #include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -496,6 +497,8 @@ void wireShellGuestServices() {
 	deluge::gui::shell_host::install_scene_ports();
 	// The clip-arm flash the audio clip view's macros column reads and re-arms.
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_global_controls(&services.controls);
+	// The SAVE and LOAD holds the performance view's layout chords end.
+	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

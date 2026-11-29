@@ -8,6 +8,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -157,6 +159,11 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
 /// @brief The performance view's layout file (`shell_host/performance_layouts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceLayouts& performance_layouts();
+/// @brief The layout file's bytes read into columns; none when they are not a layout file.
+[[nodiscard]] std::optional<deluge::ui::scenes::bind::PerformanceLayout>
+performance_layout_from_xml(std::span<uint8_t> bytes);
+/// @brief The layout file's bytes for @p layout, its document head included.
+[[nodiscard]] std::string performance_layout_to_xml(const deluge::ui::scenes::bind::PerformanceLayout& layout);
 
 /// @brief Give the overlays, the slicer and the audio clip scene the app's ports they read. Idempotent; the boot and
 ///        every guest open call it.

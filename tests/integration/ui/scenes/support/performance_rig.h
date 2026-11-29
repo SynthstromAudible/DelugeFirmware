@@ -278,6 +278,20 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
+/// @brief A layout file the card does not have: every case opens on the default layout, as legacy's side does; a write
+///        is kept, not sent to the card.
+struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
+	std::optional<deluge::ui::scenes::bind::PerformanceLayout> written;
+	void request_read() override {}
+	[[nodiscard]] deluge::ui::scenes::bind::LayoutRead poll(deluge::ui::scenes::bind::PerformanceLayout&) override {
+		return deluge::ui::scenes::bind::LayoutRead::Absent;
+	}
+	bool write(const deluge::ui::scenes::bind::PerformanceLayout& layout) override {
+		written = layout;
+		return true;
+	}
+};
+
 /// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups
 ///        captured before the shell would draw them.
 class SceneSide final : public diff::Side {
@@ -288,7 +302,9 @@ public:
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		deluge::ui::scenes::performance::performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		ports_ = deluge::gui::shell_host::host_ports();
+		ports_.performance_layouts = &layouts_;
+		deluge::ui::scenes::performance::performance_scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
 		shell_.set_services({});
@@ -296,6 +312,7 @@ public:
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 		deluge::ui::scenes::performance::performance_scene().set_ports(nullptr);
+		deluge::ui::scenes::performance::performance_scene().set_global_controls(nullptr);
 	}
 	SceneSide(const SceneSide&) = delete;
 	SceneSide& operator=(const SceneSide&) = delete;
@@ -312,6 +329,7 @@ public:
 		services_.emplace();
 		services_->song = currentSong;
 		services_->installer()(shell_);
+		deluge::ui::scenes::performance::performance_scene().set_global_controls(&*services_->controls);
 		// Notices an earlier spec left queued would otherwise be drawn as this case's popups.
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
@@ -418,6 +436,8 @@ private:
 
 	void (*reseed_)();
 	deluge::ui::scenes::spec::PopupCapture& popups_;
+	AbsentLayouts layouts_;
+	deluge::ui::scenes::bind::Ports ports_{};
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;
 	deluge::ui::shell::Shell shell_;

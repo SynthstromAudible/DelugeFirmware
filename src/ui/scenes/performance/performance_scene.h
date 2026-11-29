@@ -25,6 +25,10 @@ namespace deluge::project {
 struct Song;
 }
 
+namespace deluge::ui::scenes::services {
+class GlobalControls;
+}
+
 namespace deluge::ui::scenes::performance {
 
 /// @brief The scene's kind: the next free application kind.
@@ -38,6 +42,8 @@ public:
 	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
 	/// @brief The app's ports, through which the scene reads and writes the song.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @brief The global controls whose SAVE and LOAD holds the layout chords end.
+	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
 
 	[[nodiscard]] const PerformanceState& state() const { return state_; }
 
@@ -102,6 +108,7 @@ private:
 	[[nodiscard]] bool param_assigned(deluge::plugin::ParamId param) const;
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;
+	deluge::ui::scenes::services::GlobalControls* global_controls_ = nullptr;
 	const deluge::project::Song* model_ = nullptr;
 	PerformanceState state_{};
 	bool layout_pending_ = false;

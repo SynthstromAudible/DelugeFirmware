@@ -5,6 +5,7 @@
 
 #include "ui/scenes/performance/performance_scene.h"
 
+#include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
@@ -190,8 +191,11 @@ void PerformanceScene::select_turn(int8_t detents) {
 Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
 	using deluge::ui::shell::ButtonId;
 	if (event.button == ButtonId::Keyboard && event.on && ctx.held.has(ButtonId::Save)) {
-		// SAVE + KEYBOARD: the layout to the card.
+		// SAVE + KEYBOARD: the layout to the card, and SAVE's hold over, so its release opens nothing.
 		save_layout();
+		if (global_controls_ != nullptr) {
+			global_controls_->end_load_save_hold();
+		}
 		Result r = repainted();
 		(void)r.actions.push_back(
 		    Action{.kind = Action::Kind::Popup,
@@ -199,8 +203,11 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		return r;
 	}
 	if (event.button == ButtonId::Keyboard && event.on && ctx.held.has(ButtonId::Load)) {
-		// LOAD + KEYBOARD: the layout from the card.
+		// LOAD + KEYBOARD: the layout from the card, and LOAD's hold over.
 		load_layout();
+		if (global_controls_ != nullptr) {
+			global_controls_->end_load_save_hold();
+		}
 		state_.fx_display.reset();
 		Result r = repainted();
 		(void)r.actions.push_back(
