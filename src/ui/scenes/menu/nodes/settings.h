@@ -85,6 +85,7 @@
 #include "ui/scenes/menu/nodes/roots.h"        // swing_interval_turn
 #include "ui/scenes/menu/nodes/scales.h"       // kDefaultActiveScalesItem
 #include "ui/scenes/menu/relevance.h"
+#include "ui/views/oled/menu_readout.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
@@ -962,10 +963,20 @@ inline constexpr Node runtime_features =
 // `lastBatteryMV`/`voltageCheckCounter`/`isCharging`) that only a stateful `CustomItem`, not a plain function pointer,
 // can reproduce. Bodies (and their citations) in `nodes/settings.cpp`.
 
+/// @brief A readout page's words (`views::oled::MenuReadout`): the title's fallback digits and the formatted text,
+///        kept by the item's `draw` for as long as the view call.
+struct ReadoutText {
+	deluge::ui::shell::TextScratch title{};
+	std::array<char, 48> text{};
+};
+
 /// @brief `firmware::Version::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/firmware/version.h`): a
 ///        build-time constant string, no state at all.
 class FirmwareVersionItem final : public CustomItem {
 public:
+	/// @brief The page: its node's title and the build's version, or nothing with no UI facts.
+	deluge::ui::views::oled::MenuReadout present(const MenuContext& ctx, const MenuState& state,
+	                                             ReadoutText& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
@@ -983,6 +994,10 @@ inline const FirmwareVersionItem kFirmwareVersionItem{};
 ///        instance -- `mutable` fields on this one shared instance stand in for it.
 class BatteryLevelItem final : public CustomItem {
 public:
+	/// @brief The page: its node's title and `battery::Level::drawPixelsForOled`'s "NN% (MMMMmV)", then " FULL" at
+	///        99% or more, else " CHG" while the last charge check saw the voltage rise.
+	deluge::ui::views::oled::MenuReadout present(const MenuContext& ctx, const MenuState& state,
+	                                             ReadoutText& text) const;
 	deluge::ui::widgets::core::Response draw(deluge::ui::widgets::oled::OledFrame& f, const MenuContext& ctx,
 	                                         MenuState& state) const override;
 	deluge::ui::widgets::core::InputClaims owned_input(const MenuContext& /*ctx*/,
