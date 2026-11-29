@@ -68,6 +68,8 @@ concept CopyPayload = std::default_initializable<P> && requires(const P& held, P
 /// The slots of one payload kind's working copies.
 template <CopyPayload P, std::size_t Capacity>
 class WorkingCopyTable {
+	static_assert(Capacity <= 256, "a CopyHandle's index is one byte");
+
 public:
 	/// One slot: its payload and the take state the table keeps for it.
 	struct Slot {

@@ -516,10 +516,13 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	// On the render the take's copy must be armed (each job arms one while recording); the interaction tier arms on
-	// demand
-	if (deluge::memory::onRenderTier() && !deluge::channel::has_take_room(*this)) {
-		return Error::INSUFFICIENT_RAM; // no copy armed for the take: no clip is made (counted)
+	// The take's copy, with room for its instance: each job arms one while recording, the interaction tier on demand;
+	// without one no clip is made
+	if (!deluge::memory::onRenderTier()) {
+		(void)deluge::channel::arm_instance_copy(*this);
+	}
+	if (!deluge::channel::has_take_room(*this)) {
+		return Error::INSUFFICIENT_RAM;
 	}
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

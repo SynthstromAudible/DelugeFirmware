@@ -20,7 +20,6 @@
 
 #include <cstdint>
 #include <optional>
-#include <span>
 
 class Clip;
 class Output;
@@ -69,8 +68,10 @@ struct OpenTakeInstance {
 /// @brief [render] or [interaction] The output's open take instance, if any.
 [[nodiscard]] std::optional<OpenTakeInstance> open_take_instance(const Output& output);
 
-/// @brief [interaction] At a job's start: while recording, arms a copy for every output, so the render finds one; once
-///        recording is off, ends every copy (the next commit releases them).
+/// @brief [interaction] At a job's start: while recording, arms a copy for every output a take may record on (one
+///        armed for linear recording; while the session records into the arrangement, each with a session clip), so
+///        the render finds one; once recording is off, ends every copy but a linear take's still being written, and
+///        finishes the take.
 void arm_or_end_instance_copies(::Song& song);
 
 /// @brief [interaction] Brings every copy's entries into the store (no undo record but a linear take's), compacts the
@@ -78,18 +79,17 @@ void arm_or_end_instance_copies(::Song& song);
 ///        tier reads a take's instances.
 void commit_instance_copies(::Song& song);
 
-/// @brief [render] or [interaction] The take on @p output has ended: its copy is released at the next commit.
+/// @brief [render] or [interaction] The take on @p output has ended (unless its linear take still records): its copy is
+///        released at the next commit.
 void end_take_instances(Output& output);
 
-/// @brief [interaction] The take is over: commits every copy, then records the take's undo in its ARRANGEMENT_RECORD
-/// step
+/// @brief [interaction] The take is over: ends every copy (an instance still open ends where it stands; a linear take
+///        still recording keeps its copy), commits them, then records the take's undo in its ARRANGEMENT_RECORD step
 ///        (the arrangement-only clips it made, then a removal of each instance it added, so undo and redo keep clips
 ///        and instances valid both ways), and forgets the take. A linear take's own undo is in its RECORD step.
 void finish_take(::Song& song);
 
-/// @brief [interaction] The ids of the instances the take on @p output added, committed so far.
-[[nodiscard]] std::span<const project::InstanceId> take_added(const Output& output);
-/// @brief [interaction] Forgets the take on @p output's added ids (its undo recorded).
+/// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);
 
 #ifdef DELUGE_HOST

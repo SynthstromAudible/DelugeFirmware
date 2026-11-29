@@ -8,11 +8,16 @@ on the render. The scenario prints:
                       baseline, which was recorded on code from before a take's instances went through the take's
                       working copy, so it holds the instances the app made before that change.
     RS-TAKE           each take's length and lanes, as arrangement-take compares them.
+    RS-TAKE-UNDO/UNDONE/REDO/REDONE  the take undone and redone (RENDER_UNDO_TAKE=1), and the instances after each.
     RS-PCM            the rendered output, against the baseline's.
+    RS-SONGLANE-*     the song's own lanes before the take, after it, undone and redone: undone must equal before (the
+                      take's undo restores the automation it trimmed, a fix the baseline's code lacked), redone after.
     RS-INSTANCE-WRITES  the render wrote no arrangement instance itself, and no take instance found no room.
 
 `./dbt test --update arrangement-take-launches` records the baseline
-(tests/golden/arrangement_take_launches/RS_ARRANGE_TAKE.txt) from a run whose other checks all passed.
+(tests/golden/arrangement_take_launches/RS_ARRANGE_TAKE_AUTOMATED.txt) from a run whose other checks all passed. The
+baseline holds the RS-TAKE-INSTANCE, RS-TAKE, RS-TAKE-UNDO/REDO and RS-PCM lines; the song-lane lines are checked
+against each other, not against it.
 
 Gate arrangement-take-launches:
     a take recorded into the arrangement while clips launch and stop must leave every output's instances, every take's
@@ -91,6 +96,10 @@ def run(gate):
     ]
     # The take's undo puts back the song's own automation the take trimmed from its start (D-take-undo: the code
     # before the take's working copy left it trimmed); its redo trims it again.
+    if not before:
+        gate.fail(
+            "RS-SONGLANE — no song-lane lines: the undo checks would hold vacuously"
+        )
     if not golden_update.updating(gate.env):
         if undone != before:
             gate.fail(

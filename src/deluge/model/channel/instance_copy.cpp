@@ -28,6 +28,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "project/containers.h"
@@ -36,8 +37,12 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <expected>
 #include <new>
+#include <optional>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 namespace deluge::channel {
 
@@ -85,8 +90,8 @@ struct InstanceCopy {
 	}
 };
 
-/// The outputs recording at once that have a copy.
-inline constexpr std::size_t kInstanceCopies = 32;
+/// The outputs a take can record on at once that have a copy.
+inline constexpr std::size_t kInstanceCopies = 128;
 using Table = WorkingCopyTable<InstanceCopy, kInstanceCopies>;
 Table g_table;
 
@@ -133,6 +138,29 @@ private:
 	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
 }
 
+/// Ends @p slot's copy unless its output's linear take is still recording into it.
+/// @return Whether the slot holds a copy now ended.
+bool end_copy(Table::Slot& slot) noexcept {
+	if (!slot.payload.holds_copy() || slot.payload.output->recordingInArrangement) {
+		return false;
+	}
+	slot.ended.store(true, std::memory_order_relaxed);
+	return true;
+}
+
+/// Ends every copy whose take is over.
+/// @return Whether any copy is ended.
+bool end_copies() noexcept {
+	bool ended = false;
+	for (Table::Slot& slot : g_table.slots()) {
+		ended = end_copy(slot) || ended;
+	}
+	return ended;
+}
+
+/// [interaction] The commit's snapshot of one copy's entries (the interaction tier's only, so one serves every copy).
+std::array<TakeEntry, kTakeEntries> g_seen;
+
 [[nodiscard]] Added& added_of(const Output& output) {
 	for (Added& added : g_added) {
 		if (added.output == &output) {
@@ -151,8 +179,7 @@ bool arm_instance_copy(Output& output) {
 	Table::Slot* slot = g_table.free_slot();
 	void* memory = slot != nullptr ? memory::alloc_sdram(sizeof(TakeEntry) * kTakeEntries) : nullptr;
 	if (memory == nullptr) {
-		count_overflow();
-		return false;
+		return false; // counted where a take then finds no copy
 	}
 	auto* entries = static_cast<TakeEntry*>(memory);
 	for (std::size_t i = 0; i < kTakeEntries; i++) {
@@ -229,7 +256,7 @@ std::optional<OpenTakeInstance> open_take_instance(const Output& output) {
 
 void end_take_instances(Output& output) {
 	if (Table::Slot* slot = slot_of(output, true)) {
-		slot->ended.store(true, std::memory_order_relaxed);
+		(void)end_copy(*slot);
 	}
 }
 
@@ -241,20 +268,22 @@ bool has_take_room(const Output& output) {
 
 void arm_or_end_instance_copies(::Song& song) {
 	if (playbackHandler.recording != RecordingMode::OFF) {
-		// Each output a take may record on has its copy before the render needs it
+		// Each output a take may record on has its copy before the render needs it: one armed for linear recording, and
+		// while the session records into the arrangement, each with a session clip a launch or a clone can place
 		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-			(void)arm_instance_copy(*output);
+			if (output->wantsToBeginArrangementRecording()) {
+				(void)arm_instance_copy(*output);
+			}
+		}
+		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+			for (Clip* clip : song.live.clips.session_clips) {
+				(void)arm_instance_copy(*clip->output);
+			}
 		}
 		return;
 	}
-	bool ended = false;
-	for (Table::Slot& slot : g_table.slots()) {
-		if (slot.payload.holds_copy()) {
-			slot.ended.store(true, std::memory_order_relaxed);
-			ended = true;
-		}
-	}
-	if (ended || !g_added.empty()) {
+	// A linear take still recording keeps its copy until its end is written (endAnyArrangementRecording)
+	if (end_copies() || !g_added.empty()) {
 		finish_take(song); // recording is off: whatever ended the take, its undo is recorded now
 	}
 }
@@ -269,7 +298,7 @@ void commit_instance_copies(::Song& song) {
 			continue;
 		}
 		// What the render wrote, read with it held off; the Edits then run with it free
-		std::array<TakeEntry, kTakeEntries> seen{};
+		std::array<TakeEntry, kTakeEntries>& seen = g_seen;
 		uint8_t count = 0;
 		bool ended = false;
 		{
@@ -312,7 +341,10 @@ void commit_instance_copies(::Song& song) {
 			if (entry.removed) {
 				if (entry.applied) {
 					edits::RemoveInstance remove{track, *entry.applied};
-					(void)remove.apply(ctx);
+					std::expected<edits::Inverse, Error> inverse = remove.apply(ctx);
+					if (inverse && entry.undoable) {
+						record(nullptr, inverse, false);
+					}
 				}
 				continue;
 			}
@@ -357,7 +389,8 @@ void commit_instance_copies(::Song& song) {
 				    entry.applied && !entry.removed
 				    && (ended
 				        || (!entry.open && entry.length == entry.applied_length && entry.clip == entry.applied_clip));
-				const bool gone = entry.removed && i < count;
+				// Removed as the snapshot saw it: one the render removed since is taken out at the next commit
+				const bool gone = i < count && seen[i].removed;
 				if (whole && !entry.undoable) {
 					added.ids.push_back(*entry.applied); // a linear take's own undo is in its RECORD step already
 				}
@@ -376,6 +409,8 @@ void commit_instance_copies(::Song& song) {
 }
 
 void finish_take(::Song& song) {
+	// The take's open instances end where they stand, so the commit hands each one's id to the take's undo
+	(void)end_copies();
 	commit_instance_copies(song);
 	if (g_added.empty()) {
 		return;
@@ -416,15 +451,6 @@ void finish_take(::Song& song) {
 		}
 	}
 	g_added.clear();
-}
-
-std::span<const project::InstanceId> take_added(const Output& output) {
-	for (const Added& added : g_added) {
-		if (added.output == &output) {
-			return added.ids;
-		}
-	}
-	return {};
 }
 
 void forget_take_added(const Output& output) {

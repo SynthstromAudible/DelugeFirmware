@@ -2057,6 +2057,21 @@ job = "render"
 runtime_s = 20
 
 [[harness]]
+name = "arrangement-take-undo-mid"
+template = "scenario"
+kind = "regression"
+gates = "undoing a take while it records puts the arrangement's instances, clips and song lanes back as before the take"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+scenario = "render_song"
+markers = ["RS-LOADED", "RS-RENDER", "RS-LAUNCH", "RS-TAKE-BEFORE", "RS-TAKE-ARRANGED-BEFORE", "RS-SONGLANE-BEFORE", "RS-TAKE-MIDUNDO", "RS-TAKE-MIDUNDONE", "RS-TAKE-ARRANGED-MIDUNDONE", "RS-SONGLANE-MIDUNDONE", "RS-INSTANCE-WRITES"]
+result = "RS-RESULT failures=0"
+check = "tests/integration/checks/arrangement_take_undo_mid.py"
+env = { RENDER_ARRANGE_RECORD = "1", RENDER_UNDO_MID_TAKE = "1000", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
+tier = "nightly"
+job = "render"
+runtime_s = 20
+
+[[harness]]
 name = "audio-clip-edit-diff"
 template = "corpus"
 kind = "regression"

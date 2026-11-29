@@ -1107,6 +1107,10 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			if (!open) {
 				return false;
 			}
+			// The repeats' split needs room for its instance: without it the open instance stays as it is
+			if (type == ClipType::AUDIO && repeatCount >= 1 && !deluge::channel::has_take_room(*output)) {
+				return false;
+			}
 
 			if (type == ClipType::AUDIO) {
 

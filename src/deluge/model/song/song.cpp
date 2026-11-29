@@ -4691,6 +4691,8 @@ Error Song::placeFirstInstancesOfActiveClips(int32_t pos) {
 
 		if (isClipActive(clip)) {
 			if (!deluge::channel::begin_take_instance(*clip->output, *clip, pos, clip->loopLength())) {
+				// No take starts: the instances placed so far stay, their removal in the take's step
+				deluge::channel::finish_take(*this);
 				return Error::INSUFFICIENT_RAM;
 			}
 		}

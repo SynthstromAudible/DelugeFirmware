@@ -899,6 +899,8 @@ void ActionLogger::undo() {
 	else if (playbackHandler.playbackState && playbackHandler.recording != RecordingMode::OFF
 	         && currentPlaybackMode == &arrangement) {
 		arrangement.endAnyLinearRecording();
+		// The take's end into the store and its RECORD step, so the revert below undoes the take as it ended
+		deluge::channel::commit_instance_copies(*currentSong);
 	}
 
 	// Ok, do the actual undo.

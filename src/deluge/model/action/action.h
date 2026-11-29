@@ -112,8 +112,6 @@ public:
 
 	Clip* currentClip{}; // Watch out - this might get set to NULL
 
-	int32_t posToClearArrangementFrom{};
-
 	Action* nextAction;
 	Consequence* firstConsequence;
 

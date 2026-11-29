@@ -730,6 +730,11 @@ size_t g_launchesDone = 0;
 /// RENDER_UNDO_TAKE: `1`; unset by default. After the take, it is undone and redone, the instances and the song's
 /// lanes printed after each (RS-TAKE-UNDONE / RS-TAKE-REDONE, RS-SONGLANE-*).
 bool g_undoTake = false;
+/// RENDER_UNDO_MID_TAKE: `<block>`; unset by default. At that block the take, still recording, is undone as the undo
+/// button does (ActionLogger::undo), and the instances, arrangement-only clips and song lanes printed
+/// (RS-TAKE-MIDUNDONE, RS-SONGLANE-MIDUNDONE), to compare with the same printed before the take (RS-TAKE-BEFORE).
+std::optional<uint64_t> g_undoMidTakeAt;
+bool g_undoneMidTake = false;
 size_t g_knobsDone = 0;
 int32_t g_knobsApplied = 0;
 
@@ -757,6 +762,11 @@ void readArrangeRecord() {
 	g_launchesDone = 0;
 	const char* undo = std::getenv("RENDER_UNDO_TAKE");
 	g_undoTake = undo != nullptr && std::strcmp(undo, "1") == 0;
+	g_undoMidTakeAt.reset();
+	g_undoneMidTake = false;
+	if (const char* mid = std::getenv("RENDER_UNDO_MID_TAKE"); mid != nullptr && *mid != '\0') {
+		g_undoMidTakeAt = std::strtoull(mid, nullptr, 10);
+	}
 	for (const char* at = std::getenv("RENDER_LAUNCH"); at != nullptr && *at != '\0';) {
 		const char* comma = std::strchr(at, ',');
 		const std::string item(at, comma != nullptr ? static_cast<size_t>(comma - at) : std::strlen(at));
@@ -796,9 +806,6 @@ void readArrangeRecord() {
 void beginArrangementRecording() {
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
 	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	if (action != nullptr) {
-		action->posToClearArrangementFrom = arrangerView.xScrollWhenPlaybackStarted;
-	}
 	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
 	if (currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted) != Error::NONE) {
 		g_report.fail("ARRANGE the session clips' first instances could not be placed");
@@ -1246,8 +1253,13 @@ void stepPlay() {
 	g_allocationBase = deluge::memory::audioTierAllocations();
 	deluge_host_capture_start();
 	if (g_arrangeRecord) {
-		if (g_undoTake) {
+		if (g_undoTake || g_undoMidTakeAt) {
 			dumpSongLanes("RS-SONGLANE-BEFORE");
+		}
+		if (g_undoMidTakeAt) {
+			dumpTakeInstances("RS-TAKE-BEFORE");
+			printf("RS-TAKE-ARRANGED-BEFORE n=%d\n",
+			       static_cast<int>(std::ssize(currentSong->live.clips.arrangement_only_clips)));
 		}
 		beginArrangementRecording();
 	}
@@ -1329,6 +1341,18 @@ void stepPlaying() {
 		}
 		session.toggleClipStatus(clips[launch.clip], nullptr, false, kInternalButtonPressLatency);
 		printf("RS-LAUNCH block=%llu clip=%d\n", static_cast<unsigned long long>(g_blocksRendered), launch.clip);
+	}
+	if (g_undoMidTakeAt && !g_undoneMidTake && g_blocksRendered >= *g_undoMidTakeAt) {
+		g_undoneMidTake = true;
+		const bool recording = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+		actionLogger.undo();
+		printf("RS-TAKE-MIDUNDO block=%llu was_recording=%d recording=%d\n",
+		       static_cast<unsigned long long>(g_blocksRendered), recording ? 1 : 0,
+		       playbackHandler.recording != RecordingMode::OFF ? 1 : 0);
+		dumpTakeInstances("RS-TAKE-MIDUNDONE");
+		printf("RS-TAKE-ARRANGED-MIDUNDONE n=%d\n",
+		       static_cast<int>(std::ssize(currentSong->live.clips.arrangement_only_clips)));
+		dumpSongLanes("RS-SONGLANE-MIDUNDONE");
 	}
 	while (g_knobsDone < g_knobAt.size() && g_blocksRendered >= g_knobAt[g_knobsDone].block) {
 		turnKnob(g_blocksRendered, g_knobAt[g_knobsDone]);
@@ -1526,7 +1550,10 @@ void report() {
 		if (spares != 0 || staged != 0) {
 			g_report.fail("TAKE-LEFT a spare or a staged snapshot was left after recording ended");
 		}
-		if (deluge::modulation::stagedRepeatMisses != 0 || deluge::modulation::stagedRepeatSwaps != repeats) {
+		// A take undone while it recorded took its clips, and their repeat counts, with it: only the misses still count
+		const bool repeats_counted = !g_undoneMidTake;
+		if (deluge::modulation::stagedRepeatMisses != 0
+		    || (repeats_counted && deluge::modulation::stagedRepeatSwaps != repeats)) {
 			g_report.fail("TAKE-REPEATS a take's repeat was not staged and swapped in at its loop end");
 		}
 #endif
