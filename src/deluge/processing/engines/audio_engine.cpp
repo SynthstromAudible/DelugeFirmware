@@ -945,6 +945,29 @@ float ticksToSamples(uint32_t ticks) {
 	return (float)(ticks << 8) / kSystemTicksPerSampleQ8;
 }
 
+// For renderHeadroom: what the last render started with
+bool renderedBefore = false;
+uint32_t lastRenderStartTicks;
+size_t lastRenderQueuedAfter; // Samples queued for the codec at its start, plus the ones it rendered
+
+/// Count how close this render came to the codec running out. The TX buffer position wraps every
+/// SSI_TX_BUFFER_NUM_SAMPLES, so if the codec ran right through what was queued, the space looks fine. Only the time
+/// since the last render shows that
+void noteRenderHeadroom(size_t txQueued, uint32_t startTicks) {
+	if (renderedBefore) {
+		float played = (float)(startTicks - lastRenderStartTicks) * 256.f / kSystemTicksPerSampleQ8;
+		// A couple of samples' slack for the timer and the codec's clocks not quite agreeing
+		if (played > (float)(lastRenderQueuedAfter + 2)) {
+			renderHeadroom.underruns++;
+		}
+	}
+	renderHeadroom.renders++;
+	renderHeadroom.minQueued = std::min<uint32_t>(renderHeadroom.minQueued, txQueued);
+	if (txQueued < kRenderNearMissSamples) {
+		renderHeadroom.nearMisses++;
+	}
+}
+
 void voiceStartBudgetForRender(size_t queuedAtStart, size_t renderSize) {
 	budgetingRender = true;
 	budgetQueuedAtStart = static_cast<int32_t>(queuedAtStart);
@@ -1039,6 +1062,7 @@ bool calledFromScheduler = false;
 
 	// What's left of the TX buffer is still waiting for the codec, in front of this render
 	size_t const txQueued = SSI_TX_BUFFER_NUM_SAMPLES - numSamples;
+	noteRenderHeadroom(txQueued, windowStartTicks);
 
 	numSamples = getRenderSize(numSamples, timeTilNextTick);
 	voicesStartedLastRender = voices_started_this_render;
@@ -1062,6 +1086,10 @@ bool calledFromScheduler = false;
 
 	renderAudio(numSamples);
 
+	renderedBefore = true;
+	lastRenderStartTicks = windowStartTicks;
+	lastRenderQueuedAfter = txQueued + numSamples;
+
 	renderCost.add(numSamples, (float)((getSystemTicks() - renderStartTicks) << 8) / kSystemTicksPerSampleQ8);
 	songTickCost.add((float)((renderStartTicks - tickStartTicks) << 8) / kSystemTicksPerSampleQ8, audioSampleTimer);
 
@@ -1083,6 +1111,12 @@ bool calledFromScheduler = false;
 	bypassCulling = false;
 	voiceStartBudgetBetweenRenders();
 }
+RenderHeadroom renderHeadroom{.minQueued = SSI_TX_BUFFER_NUM_SAMPLES};
+
+void resetRenderHeadroom() {
+	renderHeadroom = RenderHeadroom{.minQueued = SSI_TX_BUFFER_NUM_SAMPLES};
+}
+
 q31_t getInputMonitoringGain(uint32_t offset) {
 	if (inputMonitoringWarmedUp) {
 		return std::numeric_limits<q31_t>::max();

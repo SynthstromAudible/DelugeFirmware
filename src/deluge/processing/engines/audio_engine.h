@@ -233,6 +233,17 @@ extern bool routineBeenCalled;
 extern uint8_t numHopsEndedThisRoutineCall;
 extern SideChain reverbSidechain;
 extern uint32_t timeThereWasLastSomeReverb;
+
+/// How close renders have come to not keeping up with the codec, since resetRenderHeadroom()
+struct RenderHeadroom {
+	uint32_t renders;
+	uint32_t minQueued;  // Fewest samples still waiting for the codec when a render started
+	uint32_t nearMisses; // Renders that started with fewer than kRenderNearMissSamples waiting
+	uint32_t underruns;  // Times the codec ran out of rendered samples, so played old ones
+};
+constexpr uint32_t kRenderNearMissSamples = 16;
+extern RenderHeadroom renderHeadroom;
+void resetRenderHeadroom();
 extern deluge::fast_vector<Sound*> sounds;
 extern deluge::dsp::Reverb reverb;
 extern uint32_t nextVoiceState;
