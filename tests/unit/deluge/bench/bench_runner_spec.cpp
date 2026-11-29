@@ -593,6 +593,17 @@ const std::vector<std::string_view> kFloatPoolCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The float pool warp list's names, in order.
+const std::vector<std::string_view> kFloatPoolWarpCaseNames{
+    "calibration_loop",
+    "fp_pool_warp_1",
+    "fp_pool_warp_2",
+    "fp_pool_warp_4",
+    "fp_pool_warp_dire_4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The effect chain list's names, in order.
 const std::vector<std::string_view> kFxChainCaseNames{
     "calibration_loop",
@@ -1196,7 +1207,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
 		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
-		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1283,7 +1295,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
 		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
 		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
-		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};

@@ -32,6 +32,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <numbers>
 #include <span>
 #include <tuple>
@@ -98,7 +99,7 @@ namespace detail {
 /// modulator, which dry renders the routing needs, and the rate. **Per block**, each part's oscillators' block values,
 /// with and without slots, its ratio sines' increments and its mix levels. **State**: both oscillators, both dry
 /// renders, the ratio sines' phasors, the noise and the decimator. A block renders in chunks of kChunk output samples
-/// from this stage's static scratch for its lane type, one chunk at a time.
+/// from this stage's one static scratch, shared by the lane types, one chunk at a time.
 struct WarpStage {
 	static constexpr std::size_t kChunk = 32; ///< Output samples per inner render.
 
@@ -202,11 +203,17 @@ private:
 		alignas(16) std::array<P, kRender> plain{}; ///< An oscillator's dry phasor, for its wet blend.
 		alignas(16) std::array<V, 2 * dsp::fp::kHalfbandHistory> stitched{}; ///< The decimator's.
 	};
-	/// The scratch for lane type V: the audio tier renders one bank at a time.
+	/// The widest lane type's scratch, which every lane type's fits in.
+	using WidestScratch = Scratch<dsp::Pack<dsp::f32, 4>>;
+	/// One buffer for every lane type's scratch: the audio tier renders one bank, and one chunk of it, at a time, so
+	/// the widths never need theirs at once. An array of bytes creates the scratch object a lane type reads.
+	alignas(WidestScratch) static inline constinit std::array<std::byte, sizeof(WidestScratch)> scratch_storage{};
+	/// The scratch for lane type V, in scratch_storage.
 	template <class V>
 	[[nodiscard]] static Scratch<V>& scratch() {
-		static constinit Scratch<V> s{};
-		return s;
+		static_assert(sizeof(Scratch<V>) <= sizeof(WidestScratch) && alignof(Scratch<V>) <= alignof(WidestScratch));
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): implicit object creation in a byte array.
+		return *std::launder(reinterpret_cast<Scratch<V>*>(scratch_storage.data()));
 	}
 
 	/// A sine read at @p phase: the saw set's last band is −(2/π)·sin.
