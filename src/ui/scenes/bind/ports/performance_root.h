@@ -44,6 +44,15 @@ public:
 	virtual void to_view_for_clip() = 0;
 	/// @brief KEYBOARD: back to the automation view, the arranger or the session, whichever the song came from.
 	virtual void leave() = 0;
+	/// @brief The layout chords' end of SAVE's or LOAD's hold where the host runs it (legacy's
+	///        `exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON)` / `(UI_MODE_HOLDING_LOAD_BUTTON)`), so the button's release
+	///        opens no song saver or loader.
+	virtual void end_save_load_hold() = 0;
+	/// @brief Whether SAVE's hold is on where the host runs it (`UI_MODE_HOLDING_SAVE_BUTTON`), which the layout's
+	///        save chord tests as legacy's did.
+	[[nodiscard]] virtual bool holding_save() const = 0;
+	/// @brief Whether LOAD's hold is on where the host runs it (`UI_MODE_HOLDING_LOAD_BUTTON`).
+	[[nodiscard]] virtual bool holding_load() const = 0;
 	/// @brief SELECT: the song's menu with the performance FX, or a refusal while recording to the arrangement.
 	virtual void open_menu() = 0;
 };

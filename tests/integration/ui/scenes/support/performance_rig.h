@@ -287,7 +287,8 @@ public:
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::gui::ui::shellRuntime().copyOled(
+		    deluge::hid::display::OLED::main); // the shell's frame, not a legacy render
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};

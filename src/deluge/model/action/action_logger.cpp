@@ -335,6 +335,7 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		firstAction[time] = firstAction[time]->nextAction;
 
 		revertAction(toRevert, updateVisually, doNavigation, time);
+		revertGeneration_++;
 
 		toRevert->nextAction = firstAction[1 - time];
 		firstAction[1 - time] = toRevert;

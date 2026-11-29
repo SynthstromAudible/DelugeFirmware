@@ -270,6 +270,21 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		expect(getCurrentUI() == &performanceView).to_equal(true);
 	});
 
+	it("shows its own display again when a menu over it closes, an FX display from a pad under the menu gone", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		expect(open_menu_over(r)).to_be_true();
+		// A pad the menu hands on (`SoundEditor::padAction`'s performance-view arm): the root scene's alone.
+		(void)performanceView.padAction(0, 4, 64);
+		expect(performance_scene().state().fx_display.has_value()).to_be_true();
+		(void)performanceView.padAction(0, 4, 0);
+		shellHostUI.closeNow();
+		expect(performance_scene().state().fx_display.has_value()).to_be_false();
+	});
+
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
 		Guard guard;
 		Rig r;

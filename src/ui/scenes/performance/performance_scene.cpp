@@ -94,6 +94,8 @@ void PerformanceScene::open(std::optional<deluge::project::ClipAddress> clip, co
 	}
 	initialised_ = true;
 	state_ = PerformanceState{};
+	seen_undo_generation_ =
+	    ports_ != nullptr && ports_->performance != nullptr ? ports_->performance->undo_generation() : 0;
 	state_.layout = default_layout();
 	state_.saved.layout = state_.layout;
 	// The card's layout file, read once; until it arrives the columns are the default's.
@@ -146,14 +148,12 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 
 void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PerformanceView::setCentralLEDStates`: KEYBOARD lit while performing; in an editing mode KEYBOARD and BACK
-	// blink, and SAVE while there are changes to save.
+	// blink, and SAVE while there are changes to save. Legacy's blinks share one phase, which each `blinkLed`
+	// restarts (`indicator_leds`): the shell's shared phase, restarted where legacy restarted it.
+	using deluge::ui::widgets::core::BlinkRate;
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
-	// `indicator_leds::blinkLed`: lit for `kInitialFlashTime`, then toggling every `kFlashTime`.
-	constexpr LedState kBlink{.kind = LedState::Kind::Blink,
-	                          .period_ms = static_cast<uint16_t>(deluge::ui::widgets::core::kFlashTime),
-	                          .until_ms = 0,
-	                          .first_ms = static_cast<uint16_t>(deluge::ui::widgets::core::kInitialFlashTime)};
+	constexpr LedState kBlink = LedState::shared(BlinkRate::Normal);
 	const bool editing = state_.mode != EditingMode::Off;
 	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), editing ? kBlink : kOn);
 	(void)frame.set(static_cast<LedId>(ButtonId::Back), editing ? kBlink : kOff);
@@ -161,6 +161,10 @@ void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	for (const ButtonId b :
 	     {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::Cv, ButtonId::Scale, ButtonId::CrossScreen}) {
 		(void)frame.set(static_cast<LedId>(b), kOff);
+	}
+	if (blink_restart_) {
+		frame.restart(BlinkRate::Normal);
+		blink_restart_ = false;
 	}
 }
 

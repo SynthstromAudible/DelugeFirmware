@@ -200,11 +200,23 @@ void PerformanceScene::select_turn(int8_t detents) {
 
 Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
 	using deluge::ui::shell::ButtonId;
-	if (event.button == ButtonId::Keyboard && event.on && ctx.held.has(ButtonId::Save)) {
+	// SAVE's and LOAD's holds: the shell's own, or legacy's where its button tail runs them (`View::buttonAction`).
+	const bind::PerformanceRoot* host_root = ports_ != nullptr ? ports_->performance_root : nullptr;
+	const bool holding_save = ctx.held.has(ButtonId::Save) || (host_root != nullptr && host_root->holding_save());
+	const bool holding_load = ctx.held.has(ButtonId::Load) || (host_root != nullptr && host_root->holding_load());
+	// `buttonAction`'s first statement: any KEYBOARD press ends the peek of the press that opened the view (its
+	// release no longer leaves), whichever arm then takes it.
+	if (event.button == ButtonId::Keyboard && event.on) {
+		keyboard_peek_from_.reset();
+	}
+	if (event.button == ButtonId::Keyboard && event.on && holding_save) {
 		// SAVE + KEYBOARD: the layout to the card, and SAVE's hold over, so its release opens nothing.
 		save_layout();
 		if (global_controls_ != nullptr) {
 			global_controls_->end_load_save_hold();
+		}
+		if (ports_ != nullptr && ports_->performance_root != nullptr) {
+			ports_->performance_root->end_save_load_hold();
 		}
 		Result r = repainted();
 		(void)r.actions.push_back(
@@ -212,11 +224,14 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED)});
 		return r;
 	}
-	if (event.button == ButtonId::Keyboard && event.on && ctx.held.has(ButtonId::Load)) {
+	if (event.button == ButtonId::Keyboard && event.on && holding_load) {
 		// LOAD + KEYBOARD: the layout from the card, and LOAD's hold over.
 		load_layout();
 		if (global_controls_ != nullptr) {
 			global_controls_->end_load_save_hold();
+		}
+		if (ports_ != nullptr && ports_->performance_root != nullptr) {
+			ports_->performance_root->end_save_load_hold();
 		}
 		state_.fx_display.reset();
 		Result r = repainted();
@@ -252,9 +267,6 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		// the hold time (the peek).
 		const bool peeked = !event.on && keyboard_peek_from_ && ctx.lowering != nullptr
 		                    && ctx.now_ms - *keyboard_peek_from_ >= ctx.lowering->hold_time_ms();
-		if (event.on) {
-			keyboard_peek_from_.reset();
-		}
 		if (root != nullptr && (event.on || peeked)) {
 			release_view_on_exit();
 			root->leave();
@@ -336,6 +348,7 @@ void PerformanceScene::walk_editing_mode() {
 	}
 	const bool entering = state_.mode == EditingMode::Off;
 	state_.mode = entering ? EditingMode::Value : EditingMode::Param;
+	blink_restart_ = true; // the mode's `setCentralLEDStates` (legacy reopens the view: `focusRegained`)
 	if (state_.mode == EditingMode::Value) {
 		reset_view();
 	}
@@ -361,11 +374,46 @@ bool PerformanceScene::showing_param(deluge::plugin::ParamId param, int32_t knob
 	return false;
 }
 
+bool PerformanceScene::mod_knob_turned() {
+	if (state_.mode != EditingMode::Off || ports_ == nullptr || ports_->performance == nullptr) {
+		return false;
+	}
+	if (!state_.last_press.active || !state_.last_press.param || !state_.last_press.x) {
+		const bool had = state_.fx_display.has_value();
+		state_.fx_display.reset();
+		return had;
+	}
+	// `getParameterValue` for the held column: drawn only when its param's value moved since the press last read it.
+	bind::PerformanceParams& params = *ports_->performance;
+	const deluge::plugin::ParamId param = *state_.last_press.param;
+	const std::optional<int32_t> knob_pos = params.knob_pos(param);
+	ColumnPress& press = state_.press[static_cast<size_t>(*state_.last_press.x)];
+	if (!knob_pos || press.current_knob_pos == knob_pos) {
+		return false;
+	}
+	press.current_knob_pos = knob_pos;
+	const bool quantized = params.quantized_stutter(param);
+	state_.fx_display = FxDisplay{.param = param,
+	                              .value = quantized ? *knob_pos : params.display_value(param, *knob_pos),
+	                              .quantized = quantized};
+	return true;
+}
+
+bool PerformanceScene::mod_knob_pushed(bool on, bool stutter_knob) {
+	if (on && stutter_knob) {
+		release_stutter();
+		state_.fx_display.reset();
+	}
+	return ports_ != nullptr && ports_->performance != nullptr && ports_->performance->stuttering()
+	       && state_.last_press.active && is_stutter(state_.last_press.param);
+}
+
 void PerformanceScene::set_editing_mode(EditingMode mode) {
 	if (mode == EditingMode::Off) {
 		return;
 	}
 	state_.mode = mode;
+	blink_restart_ = true;
 	if (mode == EditingMode::Value) {
 		reset_view();
 	}
@@ -451,6 +499,10 @@ void PerformanceScene::update_change_status() {
 			break;
 		}
 	}
+	// `blinkLed(SAVE)` while editing with changes, which restarts the shared blink phase.
+	if (state_.mode != EditingMode::Off && state_.any_changes_to_save) {
+		blink_restart_ = true;
+	}
 }
 
 bool PerformanceScene::param_assigned(deluge::plugin::ParamId param) const {
@@ -491,6 +543,13 @@ void PerformanceScene::rederive_presses() {
 	if (ports_ == nullptr || ports_->performance == nullptr) {
 		return;
 	}
+	// Only an undo or a redo: any other write to a column's param (a gold knob, MIDI, automation) leaves its press, as
+	// legacy's presses are left.
+	const uint32_t generation = ports_->performance->undo_generation();
+	if (generation == seen_undo_generation_) {
+		return;
+	}
+	seen_undo_generation_ = generation;
 	bool followed = false;
 	for (size_t x = 0; x < kColumns; x++) {
 		ColumnPress& press = state_.press[x];

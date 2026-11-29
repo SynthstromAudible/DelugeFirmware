@@ -52,6 +52,14 @@ struct RootViewTraits {
 	bool clip_minder = false;
 	/// `supportsTriplets()`.
 	bool triplets = true;
+	/// `getUIContextType()`, when the view answers it otherwise than its own type (the performance view: the session
+	/// or the arranger it was entered from); null for its type.
+	UIType (*context_type)() = nullptr;
+	/// The view's own half of a gold knob's turn, after `root_knobs`' (`UI::modEncoderAction`), while it is the
+	/// current UI; null for none.
+	void (*mod_encoder_turned)() = nullptr;
+	/// The view's own half of a gold knob's push, before `root_knobs`'; true takes the push from them. Null for none.
+	bool (*mod_encoder_pushed)(uint8_t which, bool on) = nullptr;
 };
 
 /// @brief A legacy root view whose body is a scene.
@@ -250,6 +258,20 @@ public:
 		return true;
 	}
 
+	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
+		RootUI::modEncoderAction(whichModEncoder, offset);
+		if (traits_.mod_encoder_turned != nullptr && current()) {
+			traits_.mod_encoder_turned();
+		}
+	}
+
+	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
+		if (traits_.mod_encoder_pushed != nullptr && traits_.mod_encoder_pushed(whichModEncoder, on)) {
+			return;
+		}
+		RootUI::modEncoderButtonAction(whichModEncoder, on);
+	}
+
 	ClipMinder* toClipMinder() override { return traits_.clip_minder ? &minder_ : nullptr; }
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
 	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
@@ -269,9 +291,22 @@ public:
 	void midiLearnFlash() override { ShellRuntime::armTickSoon(); }
 	/// @}
 
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override { runtime_().copyOled(canvas); }
+	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
+		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
+		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
+		if constexpr (requires(SceneT& s) { s.whole_screen_rendered(); }) {
+			if (scene().whole_screen_rendered()) {
+				deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+				ShellRuntime::armTickSoon();
+			}
+		}
+		runtime_().copyOled(canvas);
+	}
 
 	UIType getUIType() override { return traits_.type; }
+	UIType getUIContextType() override {
+		return traits_.context_type != nullptr ? traits_.context_type() : traits_.type;
+	}
 
 private:
 	/// @return The profile's button at matrix cell (@p x, @p y), or `None`.

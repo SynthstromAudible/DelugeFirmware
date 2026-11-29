@@ -49,19 +49,58 @@ void performanceFocusRegained() {
 	view.setModLedStates();
 }
 
+/// @brief `PerformanceView::getUIContextType`: the arranger when the view was entered from it, else the session.
+UIType performanceContext() {
+	return currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
+	           ? UIType::ARRANGER
+	           : UIType::SESSION;
+}
+
+/// @brief `PerformanceView::modEncoderAction`'s tail, on the scene; its display drawn now.
+void performanceKnobTurned() {
+	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	if (scene.mod_knob_turned()) {
+		scene.expect_own_render(); // the redraw is the FX display's own, as `renderFXDisplay` drew it
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
+/// @brief `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob.
+bool performanceKnobPushed(uint8_t whichModEncoder, bool on) {
+	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	const bool stutter_knob = view.knobMode() == 6 && whichModEncoder == 1;
+	const bool taken = scene.mod_knob_pushed(on, stutter_knob);
+	if (on && stutter_knob) {
+		// The stutter let go: the view's pads and display again.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+	return taken;
+}
+
 } // namespace
 
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceView{
     &deluge::ui::scenes::performance::performance_scene, deluge::ui::scenes::performance::kPerformanceSceneKind,
-    deluge::gui::ui::RootViewTraits{
-        .type = UIType::PERFORMANCE, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true},
+    deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
+                                    .knobs = UIModControllableContext::SONG,
+                                    .clip_minder = false,
+                                    .triplets = true,
+                                    .context_type = &performanceContext,
+                                    .mod_encoder_turned = &performanceKnobTurned,
+                                    .mod_encoder_pushed = &performanceKnobPushed},
     &performanceFocusRegained};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {
 		return false;
 	}
-	const bool shown = deluge::ui::scenes::performance::performance_scene().showing_param(param, knob_pos);
+	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	const bool shown = scene.showing_param(param, knob_pos);
+	// The redraw is the FX display's own: the notice drain's whole-screen render it causes must not take it down.
+	scene.expect_own_render();
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 	return shown;

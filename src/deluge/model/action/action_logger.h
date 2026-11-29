@@ -90,11 +90,15 @@ public:
 	void notifyClipRecordingAborted(Clip* clip);
 
 	Action* firstAction[2]{};
+	/// @brief How many undos and redos have been applied: what a view that keeps its own state beside the song's (the
+	///        performance view's presses) compares to tell an undo from any other write.
+	[[nodiscard]] uint32_t revertGeneration() const { return revertGeneration_; }
 
 	/// @brief The Action type a parameter change records into: the recording's while one runs, so live edits join it.
 	ActionType getParameterChangeActionType() const;
 
 private:
+	uint32_t revertGeneration_ = 0;
 	void revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time);
 	void deleteLastActionIfEmpty();
 	void deleteLastAction();

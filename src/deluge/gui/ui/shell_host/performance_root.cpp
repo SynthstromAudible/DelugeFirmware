@@ -144,6 +144,14 @@ public:
 		}
 	}
 
+	void end_save_load_hold() override {
+		exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON);
+		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
+	}
+
+	[[nodiscard]] bool holding_save() const override { return isUIModeActive(UI_MODE_HOLDING_SAVE_BUTTON); }
+	[[nodiscard]] bool holding_load() const override { return isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON); }
+
 	void show_root_note_and_scale() override { currentSong->displayCurrentRootNoteAndScaleName(); }
 
 	[[nodiscard]] bool clip_may_leave() const override {

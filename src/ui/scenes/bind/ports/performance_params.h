@@ -34,6 +34,8 @@ public:
 	[[nodiscard]] virtual bool quantized_stutter(deluge::plugin::ParamId param) const = 0;
 	/// @brief The number the FX display shows for @p param at @p knob_pos (`View::calculateKnobPosForDisplay`).
 	[[nodiscard]] virtual int32_t display_value(deluge::plugin::ParamId param, int32_t knob_pos) const = 0;
+	/// @brief How many undos and redos the song has had: a change tells the view's columns to follow the song again.
+	[[nodiscard]] virtual uint32_t undo_generation() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -64,6 +64,17 @@ public:
 	///        FX display shows the new value and the answer is true (the caller then shows no popup of its own); with
 	///        no press held and not in param editing, the view's own display comes back.
 	bool showing_param(deluge::plugin::ParamId param, int32_t knob_pos);
+	/// @brief A gold knob turned while the view is current (`PerformanceView::modEncoderAction`'s tail): outside the
+	///        editing modes, the held column's param at its value now, or the view's own display when none is held.
+	/// @return Whether the display changed.
+	bool mod_knob_turned();
+	/// @brief A gold knob pushed (`PerformanceView::modEncoderButtonAction`): the stutter knob's push (@p stutter_knob,
+	///        mod 6's upper) lets a stutter go first; while a held stutter column stutters, the push is the view's.
+	/// @return Whether the push is the view's (the knobs then do nothing with it).
+	bool mod_knob_pushed(bool on, bool stutter_knob);
+	/// @brief The next whole-screen render is the one an outside write's FX display asked for (legacy's
+	///        `renderFXDisplay` drew it directly), not one that draws the view's own display.
+	void expect_own_render() { own_render_pending_ = true; }
 	/// @brief The menu's PERFORM FX editing mode (`EditingMode::selectButtonPress`): the mode set on the view, the
 	///        presses reset unless the mode is param editing (which would clear the columns' params). Off does nothing.
 	void set_editing_mode(EditingMode mode);
@@ -81,6 +92,25 @@ public:
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
 	bool is_root() const override { return true; }
+	/// @brief Back on top (a menu over it closed, the view's focus came back): the view's own display, as legacy's full
+	///        render (`renderOLED`'s `renderViewDisplay`) draws it; an FX display lasts only until then.
+	void on_resume() override {
+		state_.fx_display.reset();
+		// `focusRegained`'s `setLedStates`: an editing mode's blinks start again.
+		blink_restart_ = blink_restart_ || state_.mode != EditingMode::Off;
+	}
+	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where `PerformanceView::renderOLED` drew the
+	///        view's own display: an FX display lasts only until then.
+	/// @return Whether the display changed.
+	bool whole_screen_rendered() {
+		if (own_render_pending_) {
+			own_render_pending_ = false; // the redraw an outside write's FX display asked for
+			return false;
+		}
+		const bool had = state_.fx_display.has_value();
+		state_.fx_display.reset();
+		return had;
+	}
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
@@ -135,7 +165,10 @@ private:
 	const deluge::project::Song* model_ = nullptr;
 	PerformanceState state_{};
 	bool layout_pending_ = false;
-	bool initialised_ = false; ///< a visit this boot has set the columns up
+	bool own_render_pending_ = false;
+	bool blink_restart_ = false; ///< a `blinkLed` legacy made since the last frame: the shared blink phase restarts
+	uint32_t seen_undo_generation_ = 0; ///< the song's undo count the columns last followed
+	bool initialised_ = false;          ///< a visit this boot has set the columns up
 	std::optional<deluge::project::ClipAddress> clip_;
 	/// The time KEYBOARD went down to open the view, while that press is the one held: `timeKeyboardShortcutPress`.
 	std::optional<uint32_t> keyboard_peek_from_;

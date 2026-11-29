@@ -102,6 +102,8 @@ public:
 		       && currentSong->live.master_channel.binding().effects().stutter.quantized;
 	}
 
+	[[nodiscard]] uint32_t undo_generation() const override { return actionLogger.revertGeneration(); }
+
 	[[nodiscard]] int32_t display_value(deluge::plugin::ParamId id, int32_t knob_pos) const override {
 		// `View::calculateKnobPosForDisplay`: the number the param's flags give its knob position.
 		const deluge::plugin::ParamInfo* info = deluge::plugin::find_param(deluge::host::chains::kParams, id);
