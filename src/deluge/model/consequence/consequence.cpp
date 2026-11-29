@@ -16,6 +16,7 @@
  */
 
 #include "model/consequence/consequence.h"
+#include "memory/memory_allocator_interface.h"
 
 Consequence::Consequence() {
 	type = 0;
@@ -23,4 +24,11 @@ Consequence::Consequence() {
 
 Consequence::~Consequence() {
 	// TODO Auto-generated destructor stub
+}
+
+void ConsequenceDelete::operator()(Consequence* consequence) const noexcept {
+	if (consequence != nullptr) {
+		consequence->~Consequence();
+		delugeDealloc(consequence);
+	}
 }

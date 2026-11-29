@@ -1223,12 +1223,12 @@ void mixed_step_target() {
 	PushMark first{1};
 	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "mixed-step: first edit applies");
 	g_marks.push_back(2);
-	void* memory = deluge::memory::alloc_sdram(sizeof(LegacyMark));
-	check(memory != nullptr, "mixed-step: room for the legacy record");
-	if (memory == nullptr) {
+	ConsequenceRecord legacy = make_consequence<LegacyMark>(2);
+	check(legacy != nullptr, "mixed-step: room for the legacy record");
+	if (!legacy) {
 		return;
 	}
-	step->addConsequence(new (memory) LegacyMark(2));
+	step->add_consequence(std::move(legacy));
 	PushMark third{3};
 	check(deluge::edits::apply(ctx, third, step) == Error::NONE, "mixed-step: third edit applies");
 	step->openForAdditions = false;
