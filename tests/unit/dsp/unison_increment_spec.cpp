@@ -7,6 +7,7 @@
 #include "support/spec_main.h"
 
 using deluge::synth::detuned_increment;
+using deluge::synth::wave_phase_increment;
 
 namespace {
 /// The top unison part's detuner at the widest detune: +25 cents.
@@ -28,6 +29,14 @@ describe unison_increment("a unison part's increment", ${
 		expect(detuned_increment(2142841048U, widest()).has_value()).to_be_false();
 	});
 });
+
+describe wave_increment("a wave's phase increment", ${
+	it("halves an octave down, however far below the lowest note", _ {
+		for (int32_t code = -170; code <= 100; code++) {
+			expect(wave_phase_increment(code - 12).value_or(0)).to_equal(wave_phase_increment(code).value_or(0) / 2);
+		}
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(unison_increment_spec, unison_increment)
+DELUGE_SPEC(unison_increment_spec, unison_increment, wave_increment)

@@ -21,8 +21,9 @@
 namespace deluge::synth {
 
 std::optional<uint32_t> wave_phase_increment(int32_t transposed_note_code) {
+	// Unsigned for both: a signed / rounds a negative sum towards zero, an octave too high
 	int32_t note_within_octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) % 12;
-	int32_t octave = (transposed_note_code + 120 - 4) / 12;
+	int32_t octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) / 12 - 10;
 
 	int32_t shift_right_amount = 20 - octave;
 	if (shift_right_amount >= 0) {
