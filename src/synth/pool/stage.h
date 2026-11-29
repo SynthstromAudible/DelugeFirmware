@@ -1,0 +1,73 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
+
+#include <concepts>
+#include <cstdint>
+#include <span>
+
+/// @file
+/// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in
+/// packed banks, start it at note on, write its per-block controls and render it a block at a time.
+namespace deluge::synth::fp {
+
+/// @brief What a stage starts a part from.
+struct NoteOn {
+	dsp::f32 note = 60.f;      ///< MIDI note, fractional.
+	dsp::f32 velocity = 1.f;   ///< 0 to 1.
+	uint32_t unison_part = 0;  ///< This part's index in its voice.
+	uint32_t unison_count = 1; ///< The voice's parts.
+};
+
+/// @brief One stage of a pool's chain.
+/// @details `Shared` is the sound's, the same for every lane; `CoefficientsT` is built at the part's note on;
+/// `BlockT` is written by the pool every block; `StateT` carries from block to block. The three templates declare
+/// `fields` (f32 and u32 members) so a lane moves between banks of any width. A value-initialised lane renders
+/// silence stably: that is a parked lane.
+template <class S>
+concept pool_stage =
+    requires(const S::Shared& shared, const NoteOn& on, const S::template CoefficientsT<dsp::f32>& coefficients,
+             const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::span<dsp::f32> io) {
+	    { S::coefficients(shared, on) } -> std::same_as<typename S::template CoefficientsT<dsp::f32>>;
+	    { S::start(shared, on) } -> std::same_as<typename S::template StateT<dsp::f32>>;
+	    S::render_block(shared, coefficients, block, state, io);
+    }
+    && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::f32>>
+    && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
+    && dsp::detail::declares_fields<typename S::template BlockT<dsp::f32>>
+    && dsp::detail::declares_fields<typename S::template BlockT<dsp::Pack<dsp::f32, 4>>>
+    && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
+    && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
+
+/// @brief A stage that reacts to its part's release (an envelope).
+template <class S>
+concept has_release =
+    requires(const S::Shared& shared, S::template StateT<dsp::f32>& state) { S::release(shared, state); };
+/// @brief A stage that fades its part out over one block when the pool steals or culls it.
+template <class S>
+concept has_fade = requires(const S::Shared& shared, S::template StateT<dsp::f32>& state) { S::fade(shared, state); };
+/// @brief A stage that says when its part has finished sounding.
+template <class S>
+concept has_finished = requires(const S::template StateT<dsp::f32>& state) {
+	{ S::finished(state) } -> std::same_as<bool>;
+};
+
+} // namespace deluge::synth::fp
