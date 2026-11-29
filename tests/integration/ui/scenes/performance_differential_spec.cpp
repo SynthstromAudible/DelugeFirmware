@@ -10,6 +10,7 @@
 
 #include "cppspec.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,8 +23,11 @@ struct PerformanceViewDifferentialProbe {
 		performanceView.loadDefaultLayout();
 		performanceView.defaultEditingMode = false;
 		performanceView.editingParam = false;
-		performanceView.firstPadPress.isActive = false;
-		performanceView.lastPadPress.isActive = false;
+		performanceView.initPadPress(performanceView.firstPadPress);
+		performanceView.initPadPress(performanceView.lastPadPress);
+		for (FXColumnPress& press : performanceView.fxPress) {
+			performanceView.initFXPress(press);
+		}
 	}
 };
 
@@ -84,8 +88,25 @@ void enter_legacy_view() {
 	PerformanceViewDifferentialProbe::reset();
 }
 
+/// @brief A fresh song for the scene's side.
+void reseed_song() {
+	g_rig->reseed();
+}
+
+/// @brief The sidebar's two columns, left out while the session/arranger sidebar (ledger row 3) is not yet the scene's.
+diff::Mask sidebar_open() {
+	diff::Mask m;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(16, y, 0);
+		m.mask_pad(17, y, 0);
+	}
+	return m;
+}
+
 std::vector<LedgerCase> cases() {
 	std::vector<LedgerCase> out;
+	// Rows 1, 2, 4: the view as it opens.
+	out.push_back({{.name = "opened", .steps = {}, .mask = sidebar_open()}, 1, true});
 	// Row 5 (and 2, 4, 7): every column at three values, as `p23` presses them.
 	for (uint8_t x = 0; x < 16; ++x) {
 		out.push_back({{.name = "columns_" + std::to_string(x), .steps = Steps{}.pad(x, 0).pad(x, 4).pad(x, 7).s}, 5});
@@ -131,6 +152,9 @@ describe performance_differential("scenes/performance PerformanceScene against P
 		g_rig = &rig;
 		perf::LegacySide legacy{enter_legacy_view};
 		for (const LedgerCase& lc : cases()) {
+			if (lc.ported) {
+				continue;
+			}
 			legacy.enter();
 			const diff::Frame first = legacy.frame(diff::kFirstFrameMs);
 			size_t lit = 0;
@@ -149,6 +173,21 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				(void)legacy.frame(at);
 			}
 			expect(lc.ledger_row).to_be_greater_than(0);
+		}
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy on every ported case", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::LegacySide legacy{enter_legacy_view};
+		perf::SceneSide scene{reseed_song};
+		for (const LedgerCase& lc : cases()) {
+			if (!lc.ported) {
+				continue;
+			}
+			const std::optional<diff::Divergence> d = diff::run(lc.c, legacy, scene);
+			expect(diff::report(lc.c, d)).to_equal(diff::report(lc.c, std::nullopt));
 		}
 		g_rig = nullptr;
 	});

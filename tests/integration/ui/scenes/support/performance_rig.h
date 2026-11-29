@@ -7,8 +7,18 @@
 /// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
 
 #include "support/differential/differential.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
+
+#include "base/notify/notice_queue.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/core/metrics.h"
 
 #include "gui/ui/ui.h"
 #include "gui/views/performance_view.h"
@@ -34,6 +44,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -234,6 +245,124 @@ private:
 	deluge::ui::scenes::spec::PopupCapture popups_;
 	size_t seen_ = 0;
 	uint32_t base_samples_ = 0;
+};
+
+/// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups
+///        captured before the shell would draw them.
+class SceneSide final : public diff::Side {
+public:
+	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
+	explicit SceneSide(void (*reseed)())
+	    : reseed_(reseed), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		deluge::ui::scenes::performance::performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
+	~SceneSide() override {
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		deluge::ui::scenes::performance::performance_scene().set_ports(nullptr);
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
+		                                                               deluge::ui::shell::LoweringConfig{});
+		reseed_();
+		// Notices an earlier spec left queued would otherwise be drawn as this case's popups.
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		epoch_ms_ += kGapBetweenCasesMs;
+		deluge::ui::scenes::performance::performance_scene().open(std::nullopt, &currentSong->project);
+		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::performance::kPerformanceSceneKind, 0});
+		shell_.tick(epoch_ms_);
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		lowering_->begin_tick(at_ms);
+		using deluge::ui::shell::UiEvent;
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			const auto [x, y] = matrix_xy(s.button);
+			lowering_->on_board_event(
+			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
+			UiEvent e{UiEvent::Kind::AllReleased};
+			while (lowering_->next(e)) {
+				note(scene.handle(e, ui_context(at_ms)));
+			}
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			shell_.lowering().on_host_pad(s.x, s.y, s.down ? 64 : 0, false, at_ms);
+			shell_.lowering().discard_pending();
+			note(scene.handle(UiEvent{.kind = UiEvent::Kind::Pad,
+			                          .x = s.x,
+			                          .y = s.y,
+			                          .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
+			                          .on = s.down},
+			                  ui_context(at_ms)));
+			break;
+		case diff::Step::Kind::Encoder:
+			note(scene.handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents},
+			                  ui_context(at_ms)));
+			break;
+		}
+		lowering_->end_tick(at_ms);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		if (std::exchange(repaint_, false)) {
+			shell_.boot();
+		}
+		shell_.tick(at_ms);
+		diff::Frame out;
+		out.oled = fake_.pbm(0);
+		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = model_digest();
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
+		return deluge::ui::shell::UiContext{
+		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
+		    lowering_->profile(), lowering_.get()};
+	}
+	void note(const deluge::ui::shell::Result& r) {
+		popups_.take(r);
+		for (const deluge::ui::shell::Action& a : r.actions) {
+			if (a.kind == deluge::ui::shell::Action::Kind::RepaintAll
+			    || a.kind == deluge::ui::shell::Action::Kind::Repaint) {
+				repaint_ = true;
+			}
+		}
+	}
+
+	void (*reseed_)();
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	::uitest::FakeSurfaceSet fake_;
+	deluge::ui::shell::Shell shell_;
+	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
+	deluge::ui::scenes::spec::PopupCapture popups_{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
+	uint32_t epoch_ms_ = 0;
+	bool repaint_ = false;
 };
 
 } // namespace deluge::ui::test::performance
