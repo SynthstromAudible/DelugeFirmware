@@ -1800,7 +1800,8 @@ Drum* Kit::getDrumFromNoteCode(InstrumentClip* clip, int32_t noteCode) {
 	// default middle C1 note number = 36
 	// noteRowId + 36 = C1 up for kit sounds
 	// this is configurable through the default menu
-	if (noteCode >= 0) {
+	// No clip when the Kit has no active Clip: callers pass the model stack's timeline counter, which can be null.
+	if (noteCode >= 0 && clip != nullptr) {
 		int32_t index = noteCode;
 		if (index < std::ssize(clip->noteRows)) {
 			NoteRow* noteRow = clip->noteRows.tryGet(index);
@@ -1826,12 +1827,10 @@ void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithT
 void Kit::receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
                              int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
                              InstrumentClip* clip) {
-	Kit* kit = (Kit*)clip->output;
-	Drum* thisDrum = getDrumFromNoteCode(clip, note);
+	Drum* thisDrum = getDrumFromNoteCode(clip, note); // clip can be null; this Kit is its output anyway
 
 	if (thisDrum) {
-		kit->receivedNoteForDrum(modelStack, cable, on, channel, note, velocity, shouldRecordNotes, doingMidiThru,
-		                         thisDrum);
+		receivedNoteForDrum(modelStack, cable, on, channel, note, velocity, shouldRecordNotes, doingMidiThru, thisDrum);
 	}
 }
 
@@ -1849,11 +1848,9 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 		return;
 	}
 
-	Kit* kit = (Kit*)clip->output;
-	Drum* firstDrum = kit->getDrumFromIndex(0);
-
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
-		kit->receivedMPEYForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
+	// clip can be null (no active Clip); this Kit is its output anyway
+	for (Drum* thisDrum = getDrumFromIndex(0); thisDrum; thisDrum = thisDrum->next) {
+		receivedMPEYForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
 	}
 }
 
