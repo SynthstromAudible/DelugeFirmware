@@ -480,7 +480,7 @@ couldntLoad:
 			while (1) {}
 		}
 
-		((SoundInstrument*)newInstrument)->setupAsDefaultSynth(&newParamManager);
+		((SoundInstrument*)newInstrument)->setupAsNewSynth(&newParamManager);
 		display->displayError(error); // E.g. show the CARD error.
 	}
 

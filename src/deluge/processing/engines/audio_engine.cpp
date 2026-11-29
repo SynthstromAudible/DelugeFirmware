@@ -269,8 +269,10 @@ int32_t timeLastPopup{0};
 SoundDrum* sampleForPreview;
 ParamManagerForTimeline* paramManagerForSamplePreview;
 
-PLACE_SDRAM_BSS char paramManagerForSamplePreviewMemory[sizeof(ParamManagerForTimeline)];
-PLACE_SDRAM_BSS char sampleForPreviewMemory[sizeof(SoundDrum)];
+// Placement-new targets, so they need the objects' alignment (Sound is 8-aligned, and the compiler uses aligned stores)
+PLACE_SDRAM_BSS alignas(
+    ParamManagerForTimeline) char paramManagerForSamplePreviewMemory[sizeof(ParamManagerForTimeline)];
+PLACE_SDRAM_BSS alignas(SoundDrum) char sampleForPreviewMemory[sizeof(SoundDrum)];
 
 SampleRecorder* firstRecorder = nullptr;
 

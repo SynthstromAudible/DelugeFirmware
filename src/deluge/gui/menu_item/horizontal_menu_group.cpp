@@ -48,6 +48,7 @@ void HorizontalMenuGroup::endSession() {
 	for (const auto menu : menus_) {
 		menu->parent = nullptr;
 		for (const auto it : menu->items) {
+			it->parentMenuClosed();
 			it->parent = nullptr;
 		}
 	}
