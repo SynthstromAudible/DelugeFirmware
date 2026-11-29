@@ -377,7 +377,7 @@ using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 
 /// @brief One bank of the warp voice (a saw with FM phase from a triangle and a fold, through the SVF and amplifier),
 /// cycles per sample on the A9 at n = 128: the `float_pool_warp` bench list (`fp_pool_warp_1`, 2 × `fp_pool_warp_2`,
-/// 4 × `fp_pool_warp_4`), measured 2026-11-29; docs/dev/a9_dsp_performance.md.
-inline constexpr CostTable kWarpVoiceCosts{.mono = 729.93f, .poly2 = 986.26f, .poly4 = 1667.60f};
+/// 4 × `fp_pool_warp_4`), measured 2026-11-29 with the mipmapped band tables; docs/dev/a9_dsp_performance.md.
+inline constexpr CostTable kWarpVoiceCosts{.mono = 729.46f, .poly2 = 914.04f, .poly4 = 1255.24f};
 
 } // namespace deluge::synth::fp

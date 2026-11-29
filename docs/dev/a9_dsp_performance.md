@@ -1113,38 +1113,47 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
 FM phase from osc 2 and a fold, osc 2 a triangle, both mixed at 2× and decimated once per part; then the pool's SVF
 and envelope amplifier), every part held in sustain, the pool writing every part's block values inside the timed
-region. Cycles per voice-sample, mean ± sd over three runs, 2026-11-29.
+region. Cycles per voice-sample, mean ± sd over two runs, 2026-11-29, with the mipmapped band tables ("Band table
+sizes" below).
 
 | case | n = 32 | n = 64 | n = 128 |
 |---|---|---|---|
-| fp_pool_warp_1 | 805.07 ± 0.73 | 755.14 ± 0.27 | 729.93 ± 0.27 |
-| fp_pool_warp_2 | 566.06 ± 0.26 | 517.51 ± 0.49 | 493.13 ± 0.21 |
-| fp_pool_warp_4 | 490.88 ± 0.39 | 442.02 ± 0.18 | 416.90 ± 0.15 |
-| fp_pool_warp_dire_4 (1× with the warps) | 276.92 ± 0.30 | 230.16 ± 0.18 | 206.74 ± 0.09 |
+| fp_pool_warp_1 | 807.76 ± 0.35 | 755.38 ± 0.15 | 729.46 ± 0.16 |
+| fp_pool_warp_2 | 534.89 ± 0.29 | 483.41 ± 0.83 | 457.02 ± 0.35 |
+| fp_pool_warp_4 | 393.56 ± 0.31 | 340.97 ± 0.04 | 313.81 ± 0.17 |
+| fp_pool_warp_dire_4 (1× with the warps) | 232.06 ± 0.28 | 180.78 ± 0.12 | 154.48 ± 0.18 |
 
-- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 729.93, Poly2 2 × 493.13 = 986.26, Poly4
-  4 × 416.90 = 1,667.60 cycles per sample. A full Poly4 bank costs 2.3 Mono banks' worth for four parts.
-- **Per block and per sample** (a + b/n over the three sizes): about 3,200 cycles per part per block in every case
-  (four `osc_block`s, each with a double-precision increment, four ratio-sine increments, the SVF's tan), against
-  970 for the BLEP voice; then 392 cycles per voice-sample in Poly4 and 705 in Mono.
-- **Against the BLEP voice:** Poly4 416.90 against 49.00, 8.5×.
-- **Against W0's parts:** W0's figures for the same work sum to about 74.5 (a dry 2× oscillator) + 109.8 (phase
-  modulation at 2×) + 51.9 (the decimator) + up to 51 (the fold) + about 40 (the SVF and amplifier, from the BLEP pool)
-  ≈ 330 per voice-sample, against 392 measured. **The gap is the data cache, not the stage's code** (a throwaway probe
-  list on `spike/warp-voice-profile`, Poly4, n = 128, per voice-sample): the stage alone costs 361, its per-block
-  configure 19, the SVF and amplifier 23, and the pool around them about 14. Rendered dry at 2×, the stage runs the
-  same 137 instructions whatever its pitches, but costs 182 when every lane reads one table band (dc_stall 0.2),
-  203 with two saws over four bands (21.5) and 281 with a saw and a triangle over eight (97.6, 2.7 L1D refills): every
-  band is 2,049 floats (8 KB), and two oscillators over four lanes touch up to eight of them, about 66 KB against the
-  A9's 32 KB L1D. The stage's own work is under W0's sum (182 against about 204 for two oscillators and a decimator);
-  the extra is the tables' working set.
-- **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 206.74, 50 % less.
-- **The census workload** (as for the BLEP voice): adaptive banks 994.8 cycles per sample on average, against 1,747.6
-  for Poly4 banks only, 43 % less: with a voice this costly, a lone part in a Mono bank matters more.
+- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 729.46, Poly2 2 × 457.02 = 914.04, Poly4
+  4 × 313.81 = 1,255.24 cycles per sample. A full Poly4 bank costs 1.7 Mono banks' worth for four parts.
+- **Where a Poly4 voice-sample goes** (a throwaway probe list, before the band change): the stage alone about 361 of
+  then 417, its per-block configure 19, the SVF and amplifier 23, the pool around them about 14. Of the stage's 361,
+  about 98 were data-cache stalls on the band tables: every band was 8 KB, and a saw and a triangle over four lanes
+  touched up to eight of them (about 66 KB against the A9's 32 KB L1D). The same stage on one band cost 182, on four
+  203, on eight 281, at the same 137 instructions. With the bands sized to their harmonics the stalls fall from 112.7 to
+  7.2 cycles per voice-sample and the Poly4 bank from 416.90 to 313.81 (−24.7 %); a Mono bank touches only its own two
+  bands and does not change (729.46).
+- **Per block:** about 3,200 cycles per part (four `osc_block`s, each with a double-precision increment, four
+  ratio-sine increments, the SVF's tan), against 970 for the BLEP voice.
+- **Against the BLEP voice:** Poly4 313.81 against 49.00, 6.4×.
+- **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 154.48, 51 % less.
+- **The census workload** (as for the BLEP voice): adaptive banks 896.2 cycles per sample on average, against 1,315.5
+  for Poly4 banks only, 32 % less. The single voice in its Mono bank (729.46) is now most of a warp sound's cost.
 - **SRAM:** the stage's scratch is one buffer for every lane type (sized for Pack4, about 13.5 KB), and a 4-part warp
   pool is 15.2 KB; this list is its own image because the BLEP pool beside it overflowed on-chip SRAM.
 - **Packing:** without the envelope the warp voice is its solo bit for bit in every packing (`warp_pool_spec`); with it,
   within the pool's 2^-18.
+
+### Band table sizes
+
+Band b of the saw and triangle sets holds 2^(10 − b) harmonics in `2048 >> ⌊b/2⌋` samples, at least 512
+(`fp::band_size`): 2048, 2048, 1024, 1024, then 512 from band 4. Linear interpolation errs at a band's top harmonic
+H by about π²H/(8N²), so no band is worse than band 0; the floor keeps an unwarped saw high in pitch, and the sine
+band, near −92 dB (the warp alias gate's RING and AM: −91.65 and −95.16 dB at 2×, against −110 with 2048 everywhere;
+a 256 floor measured −76). A set is 38 KB instead of 90 KB. `float_warp`'s cases at n = 128 after the change, per
+voice-sample: table saw 31.35 (31.55 before), dry 1× 28.48 (33.92), dry 2× 108.44 (127.97), PM 140.55 (165.55), PM with
+feedback 149.52 (176.38), FM linear 140.97 (147.11), hard sync 128.16 (138.10), squeeze 143.13 (162.53), harmonic
+145.53 (177.99), fold 158.55 (182.05), two slots 172.74 (188.94), PM on one voice 307.90 (309.90), the decimator alone
+51.69 (51.69).
 
 ## Per-block divides
 
