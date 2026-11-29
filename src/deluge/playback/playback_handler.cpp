@@ -2386,6 +2386,9 @@ void PlaybackHandler::commandEditTempoFine(int8_t offset) {
 }
 
 void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+	if (currentSong == nullptr) {
+		return; // a stopped song load is between songs: there is no tempo or swing to show or change
+	}
 
 	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
 		if (display->hasPopupOfType(PopupType::SWING)) {

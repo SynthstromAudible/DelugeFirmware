@@ -18,6 +18,7 @@
 #include "model/clip/audio_clip.h"
 #include "clip.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_selection.h"
@@ -56,6 +57,7 @@
 #include "synth/sources/sample/sample_stretcher.h"
 #include "util/notify.h"
 #include <new>
+#include <utility>
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);
@@ -630,6 +632,12 @@ void AudioClip::render(ModelStackWithTimelineCounter* modelStack, std::span<delu
 	}
 
 	Sample* sample = ((Sample*)sampleHolder.audioFile);
+	if (sample == nullptr) {
+		// A voice sample whose file is gone has nothing to render from. unassignVoiceSampleAndFile() lets both go
+		// together; this is the backstop for any path that doesn't
+		unassignVoiceSample(false);
+		return;
+	}
 
 	// The Sample is in SDRAM and always cold by the next render, so start fetching the parts of it that rendering uses
 	// before the setup below
@@ -888,10 +896,31 @@ LoopType AudioClip::getLoopingType(ModelStackWithTimelineCounter const* modelSta
 
 void AudioClip::unassignVoiceSample(bool wontBeUsedAgain) {
 	if (voiceSample) {
-		voiceSample->beenUnassigned(wontBeUsedAgain);
-		AudioEngine::voiceSampleUnassigned(voiceSample);
-		voiceSample = nullptr;
+		// Forget it first. This also runs on the interaction tier, where a render block can come in between any two of
+		// these steps: it must find no voice sample, not one that is half torn down or already back in the pool (which
+		// it would render through, and then hand back a second time). The section orders the clear before the teardown:
+		// a plain store could be sunk past the inlined teardown below.
+		VoiceSample* departing = nullptr;
+		{
+			AudioExcludedSection section;
+			departing = std::exchange(voiceSample, nullptr);
+		}
+		// The render gives up a voice sample whose clip has lost its file: it may have taken this one first.
+		if (departing == nullptr) {
+			return;
+		}
+		departing->beenUnassigned(wontBeUsedAgain);
+		AudioEngine::voiceSampleUnassigned(departing);
 	}
+}
+
+void AudioClip::unassignVoiceSampleAndFile(bool wontBeUsedAgain) {
+	// Both go under one tick hold. Between them a render block at the loop start would find the file still set and
+	// start a new voice sample from it, then render that voice through the null file. A hold, not an exclusion:
+	// letting the file go releases its clusters.
+	AudioEngine::AudioTickHold hold;
+	unassignVoiceSample(wontBeUsedAgain);
+	sampleHolder.setAudioFile(nullptr);
 }
 
 void AudioClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) {
@@ -1541,15 +1570,13 @@ void AudioClip::clearSample(Action* action) {
 
 	// we're not actually deleting the song, but we don't want to keep this sample cached since we can't get it
 	// back anyway
-	unassignVoiceSample(true);
-
 	if (action) {
-		// Must happen first
+		// Must happen first: it records the path and end the clip has now
 		action->recordAudioClipSampleChange(this);
 	}
 
+	unassignVoiceSampleAndFile(true);
 	setSampleFilePath("");
-	sampleHolder.setAudioFile(nullptr);
 	setName("");
 
 	// Now that the clip is empty, deactivate it so a looper doesn't sit active-but-empty (which never re-arms

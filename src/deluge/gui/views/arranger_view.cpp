@@ -470,6 +470,10 @@ void ArrangerView::deleteOutput() {
 		return;
 	}
 
+	// Undo records can still point at this Output (the deletion of a clip instance, or of an arrangement-only clip,
+	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
+	actionLogger.deleteAllLogs();
+
 	output->clipInstances.clear(); // Because none of these have Clips, this is ok
 	output->cutAllSound();
 	currentSong->deleteOrHibernateOutput(output);
@@ -2973,7 +2977,9 @@ void ArrangerView::shiftAutomationHorizontally(int32_t offset, int32_t scroll_am
 	        ->addParamCollection(unpatchedParams, unpatchedParamsSummary);
 
 	if (offset >= 0) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceArrangerParamsTimeInserted));
+		// No action (it couldn't be allocated) means nothing to hang the consequence on: the insert isn't undoable then
+		void* consMemory =
+		    (action != nullptr) ? deluge::memory::alloc_sdram(sizeof(ConsequenceArrangerParamsTimeInserted)) : nullptr;
 		if (consMemory) {
 			ConsequenceArrangerParamsTimeInserted* consequence = new (consMemory) ConsequenceArrangerParamsTimeInserted(
 			    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT], scroll_amount);

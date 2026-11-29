@@ -3111,7 +3111,9 @@ int32_t SessionView::getClipIndexForLayout() {
 	}
 	case SessionLayoutType::SessionLayoutTypeRows:
 	default: {
-		return (sessionView.selectedClipPressYDisplay + currentSong->persistentView.songViewYScroll);
+		// The row the clip is on, as getClipForLayout() reads it. The row under the finger can differ: a clip created
+		// by pressing an empty row lands at the nearest end of the list, not on the row pressed.
+		return (sessionView.selectedClipYDisplay + currentSong->persistentView.songViewYScroll);
 	}
 	}
 }

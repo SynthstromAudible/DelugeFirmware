@@ -687,10 +687,11 @@ bool FolderImport::finishMulti() {
 	// If we now want more than one range, be efficient by getting our array of ranges to pre-allocate all the memory
 	// it's going to use
 	if (numSamples > 1) {
-		request_.target.sound->killAllVoices();
 		bool success = false;
 		{
+			// Held from before the voices stop: one started in between would point into the storage about to move
 			AudioEngine::AudioTickHold hold;
+			request_.target.sound->killAllVoices();
 			success = request_.target.source->ranges.reserveExtra(numSamples - 1).has_value();
 		}
 

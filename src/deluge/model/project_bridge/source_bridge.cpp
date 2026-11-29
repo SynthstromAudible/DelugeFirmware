@@ -109,10 +109,11 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 			if (!takes(next, ranges, *at)) {
 				return Error::UNSPECIFIED;
 			}
-			sound.killAllVoices(); // range storage is about to change
 			::MultiRange* inserted = nullptr;
 			{
+				// Held from before the voices stop: one started in between would point into the storage about to move
 				AudioEngine::AudioTickHold hold;
+				sound.killAllVoices(); // range storage is about to change
 				inserted = source.ranges.insertMultiRange(static_cast<int32_t>(*at));
 			}
 			if (inserted == nullptr) {

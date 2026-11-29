@@ -64,6 +64,7 @@ builds only `golden-vt-render`.
 | playhead-moves | integration | scenario | property | gate | The interaction tier moves the playhead only with the render excluded | platform, host-app, storage, model, ui, synth | pr | app | ~30s |
 | peak-sidecars | integration | scenario | property | gate | a sample's sidecar through the card: written, restored, refused, skipped and partial | platform, host-app, storage | pr | app | ~30s |
 | card-reinsert | integration | scenario | property | gate | what a card swap does to the samples still in memory | platform, host-app, storage, model, ui, synth | nightly | app | ~6s |
+| audio-clip-sample-drop | integration | scenario | regression | gate | an audio clip lets go of its voice sample and its sample file together, and the render never plays a voice sample through a file that is gone | host-app, model, synth | pr | app | ~2s |
 | audio-tick-hold | integration | scenario | regression | gate | the audio tick's hold and re-entry guard, on the booted app | platform, host-app, storage, model, ui, synth | pr | app | ~2s |
 | stem-export | integration | scenario | property | gate | an offline stem export must render byte-identical audio and write it | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | nightly | render | ~12s |
 | song-load-channel | integration | scenario | property | gate | the song load must read its bytes through the storage channel | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |

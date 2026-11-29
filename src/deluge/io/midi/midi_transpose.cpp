@@ -58,7 +58,8 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 		}
 		if (doRender) {
 			RootUI* rootUI = getRootUI();
-			if (rootUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
+			// (a song load takes every UI down: there is no root then, and nothing on screen to redraw)
+			if (rootUI != nullptr && rootUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 				switch (rootUI->getUIType()) {
 				case UIType::KEYBOARD_SCREEN:
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);

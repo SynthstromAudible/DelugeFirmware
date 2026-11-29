@@ -39,9 +39,7 @@ Error ConsequenceAudioClipSetSample::revert(TimeType time, ModelStack* modelStac
 	std::string nameBeforeRevert = clip->name;
 	uint64_t endPosBeforeRevert = clip->sampleHolder.endPos;
 	// don't keep cached since we undid the set
-	clip->unassignVoiceSample(true);
-
-	clip->sampleHolder.setAudioFile(nullptr);
+	clip->unassignVoiceSampleAndFile(true);
 	clip->setSampleFilePath(filePathToRevertTo.c_str());
 	clip->setName(nameToRevertTo);
 	clip->setSampleEndPos(endPosToRevertTo);
