@@ -23,6 +23,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include <array>
 
 namespace deluge::gui::menu_item {
 class SynthModeSelection final : public Selection {
@@ -57,13 +58,21 @@ public:
 		view.setKnobIndicatorLevels();
 	}
 
+	/// One name per SynthMode, in enum order (the option index is the enum value)
+	static constexpr std::array kOptionNames{
+	    l10n::String::STRING_FOR_SUBTRACTIVE, // SynthMode::SUBTRACTIVE
+	    l10n::String::STRING_FOR_FM,          // SynthMode::FM
+	    l10n::String::STRING_FOR_RINGMOD,     // SynthMode::RINGMOD
+	};
+	static_assert(kOptionNames.size() == kNumSynthModes);
+
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
-		return {
-		    l10n::getView(l10n::String::STRING_FOR_SUBTRACTIVE),
-		    l10n::getView(l10n::String::STRING_FOR_FM),
-		    l10n::getView(l10n::String::STRING_FOR_RINGMOD),
-		};
+		deluge::vector<std::string_view> options;
+		for (l10n::String name : kOptionNames) {
+			options.push_back(l10n::getView(name));
+		}
+		return options;
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {

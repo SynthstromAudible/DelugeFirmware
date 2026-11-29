@@ -16,6 +16,7 @@
  */
 #pragma once
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::submenu {
 class Modulator final : public HorizontalMenu {
@@ -24,7 +25,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return (sound->synthMode == SynthMode::FM);
+		return synth_mode::hasModulators(sound->synthMode);
 	}
 };
 
