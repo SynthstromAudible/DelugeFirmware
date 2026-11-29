@@ -1173,8 +1173,11 @@ void Browser::selectEncoderAction(int8_t offset) {
 				__builtin_unreachable();
 			}
 
-			int32_t filePrefixLength = strlen(filePrefix);
-			char searchString[16];
+			// Prefix (at most 10 chars, "MidiDevice"), then an int32 (up to 11 chars with the sign - the slot goes
+			// negative if turned down far enough), then possibly 'A', then the terminator
+			char searchString[32];
+			constexpr int32_t kMaxFilePrefixLength = sizeof(searchString) - 13;
+			int32_t filePrefixLength = std::min<int32_t>(strlen(filePrefix), kMaxFilePrefixLength);
 			memcpy(searchString, filePrefix, filePrefixLength);
 			char* searchStringNumbersStart = searchString + filePrefixLength;
 			intToString(thisSlot.slot, searchStringNumbersStart, 1);
