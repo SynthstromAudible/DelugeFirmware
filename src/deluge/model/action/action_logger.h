@@ -48,6 +48,9 @@ public:
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	void deleteAllLogs();
+	/// @brief Drops the whole undo and redo history, the open step included: a record it needed could not be made,
+	///        and a step missing a record would undo into a state that never existed.
+	void discard_history();
 	void deleteLog(int32_t time);
 	bool revert(TimeType time, bool updateVisually = true, bool doNavigation = true);
 	void updateAction(Action* newAction);

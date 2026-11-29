@@ -809,6 +809,10 @@ void ActionLogger::deleteAllLogs() {
 	deleteLog(AFTER);
 }
 
+void ActionLogger::discard_history() {
+	deleteAllLogs();
+}
+
 void ActionLogger::deleteLog(int32_t time) {
 	while (firstAction[time]) {
 		Action* toDelete = firstAction[time];

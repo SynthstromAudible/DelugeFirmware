@@ -23,6 +23,7 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_clip_length.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
@@ -42,6 +43,7 @@
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_length.h"
@@ -92,6 +94,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <optional>
 #include <string>
@@ -1123,6 +1126,97 @@ void clipMultiplyTarget(Song* song) {
 	check(clip->loopLength() == lenBefore * 2, "clip-multiply: redo re-doubles");
 
 	song->setCurrentClip(nullptr);
+}
+
+/// The marks the mixed step's records push and pop; an undo or redo out of order pops the wrong one.
+std::vector<int> g_marks;
+
+class PopMark;
+
+/// Pushes a mark; its inverse pops it.
+class PushMark final : public deluge::edits::ReversibleEdit {
+public:
+	explicit PushMark(int value) : value_(value) {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	int value_;
+};
+
+/// Pops a mark, failing unless it is the top one; its inverse pushes it again.
+class PopMark final : public deluge::edits::ReversibleEdit {
+public:
+	explicit PopMark(int value) : value_(value) {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& /*ctx*/) override {
+		if (g_marks.empty() || g_marks.back() != value_) {
+			return std::unexpected(Error::BUG);
+		}
+		g_marks.pop_back();
+		return deluge::edits::make_inverse<PushMark>(value_);
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	int value_;
+};
+
+std::expected<deluge::edits::Inverse, Error> PushMark::apply(deluge::edits::Context& /*ctx*/) {
+	g_marks.push_back(value_);
+	return deluge::edits::make_inverse<PopMark>(value_);
+}
+
+/// A legacy record of a pushed mark: undo pops it, failing unless it is the top one; redo pushes it again.
+class LegacyMark final : public Consequence {
+public:
+	explicit LegacyMark(int value) : value_(value) {}
+	Error revert(TimeType time, ModelStack* /*model_stack*/) override {
+		if (time == AFTER) {
+			g_marks.push_back(value_);
+			return Error::NONE;
+		}
+		if (g_marks.empty() || g_marks.back() != value_) {
+			return Error::BUG;
+		}
+		g_marks.pop_back();
+		return Error::NONE;
+	}
+
+private:
+	int value_;
+};
+
+/// One step mixing reversible edits and a legacy record undoes and redoes in exact reverse order.
+void mixed_step_target() {
+	std::fprintf(io.out, "# target mixed-step\n");
+	g_marks.clear();
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	Action* step = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "mixed-step: a step opened");
+	if (step == nullptr) {
+		return;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	PushMark first{1};
+	check(deluge::edits::apply(ctx, first, step) == Error::NONE, "mixed-step: first edit applies");
+	g_marks.push_back(2);
+	void* memory = deluge::memory::alloc_sdram(sizeof(LegacyMark));
+	check(memory != nullptr, "mixed-step: room for the legacy record");
+	if (memory == nullptr) {
+		return;
+	}
+	step->addConsequence(new (memory) LegacyMark(2));
+	PushMark third{3};
+	check(deluge::edits::apply(ctx, third, step) == Error::NONE, "mixed-step: third edit applies");
+	step->openForAdditions = false;
+	check(g_marks == std::vector<int>{1, 2, 3}, "mixed-step: all three marks pushed");
+
+	revert_checked(BEFORE, false, false);
+	check(g_marks.empty(), "mixed-step: undo pops all three, newest first");
+	revert_checked(AFTER, false, false);
+	check(g_marks == std::vector<int>{1, 2, 3}, "mixed-step: redo pushes all three, oldest first");
+	g_marks.clear();
 }
 
 // Set the song-global swing amount via SetSwing, undo/redo. Every song has a groove, so this always runs.
@@ -2432,6 +2526,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	clipShiftTarget(song);
 	clipClearTarget(song);
 	clipMultiplyTarget(song);
+	mixed_step_target();
 	swingTarget(song);
 	clipLengthTarget(song);
 	audioClipMarkerTarget(song);

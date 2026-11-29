@@ -32,6 +32,7 @@ public:
 		CLIP_BEGIN_LINEAR_RECORD = 2,
 		PARAM_CHANGE = 3,
 		NOTE_ARRAY_CHANGE = 4,
+		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
 	};
 
 	Consequence();
