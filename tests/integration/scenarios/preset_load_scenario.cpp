@@ -34,7 +34,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/load/preset_load_session.h"
@@ -59,6 +58,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -78,6 +78,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
@@ -751,16 +752,21 @@ void tickGuest() {
 	}
 }
 
-/// Tick the current UI while a browser listing runs, and say whether it still is: the device-definition browser's on
-/// legacy's routine, the preset browser's on the guest's tick.
+/// Tick the current UI while a browser listing runs, and say whether it still is: legacy's on its routine, the preset
+/// and device-definition browsers' on the guest's tick.
 bool listingBusy() {
 	if (Browser::isListingInProgress()) {
 		getCurrentUI()->graphicsRoutine();
 	}
-	if (presetBrowser().listing_busy()) {
+	// The definition browser is ready once its listing has landed on the leg's file; before the guest's first tick
+	// the listing has not even been asked for.
+	const auto& definitions = deluge::ui::scenes::browser::browser_scene();
+	const bool definitionsBusy =
+	    g_leg == Leg::MidiDef && (definitions.listing_in_flight() || definitions.file_index() < 0);
+	if (presetBrowser().listing_busy() || definitionsBusy) {
 		tickGuest();
 	}
-	return Browser::isListingInProgress() || presetBrowser().listing_busy();
+	return Browser::isListingInProgress() || presetBrowser().listing_busy() || definitionsBusy;
 }
 
 /// The Select encoder's press and release on the current UI, as a user's short press delivers them.
@@ -783,6 +789,8 @@ SoundDrum* kitFirstDrum(NoteRow** row, int32_t* rowIndex) {
 	return (*row != nullptr) ? static_cast<SoundDrum*>(drum) : nullptr;
 }
 
+const char* legPreset();
+
 /// Make the leg's clip current under the clip view and open the preset browser on it, as the clip view's LOAD
 /// gestures do.
 bool openLeg() {
@@ -792,9 +800,12 @@ bool openLeg() {
 		currentSong->setCurrentClip(g_synthClip);
 		changeRootUI(&instrumentClipView);
 		currentUIMode = UI_MODE_NONE;
-		const bool opened = openUI(&loadMidiDeviceDefinitionUI);
+		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
+		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
+		                               deluge::serialization::Value::makeScalar(std::string{legPreset()}));
+		const bool opened = deluge::gui::ui::openMidiDeviceLoadBrowser();
 		printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0,
-		       getCurrentUI() == &loadMidiDeviceDefinitionUI ? 1 : 0, countOutputs());
+		       deluge::harness::browserOnTop() ? 1 : 0, countOutputs());
 		return opened || setupFailed(leg, "the device-definition browser could not be opened");
 	}
 	Clip* clip = (g_leg == Leg::Kit || g_leg == Leg::Row || g_leg == Leg::Supersede) ? g_kitClip : g_synthClip;
@@ -1070,7 +1081,7 @@ void actLeg() {
 
 bool legEnded() {
 	if (g_leg == Leg::MidiDef) {
-		return !isUIOpen(&loadMidiDeviceDefinitionUI) && !deluge::gui::instrumentLoad.inFlight();
+		return !deluge::harness::browserOnTop() && !deluge::gui::instrumentLoad.inFlight();
 	}
 	if (isRevertLeg(g_leg)) {
 		return !presetBrowser().is_open() && !deluge::gui::instrumentLoad.inFlight();
@@ -1154,7 +1165,7 @@ void checkMidiDefinition() {
 	const bool isMidi = output->type == OutputType::MIDI_OUT;
 	const bool labelled =
 	    isMidi && static_cast<MIDIInstrument*>(output)->getNameFromCC(kMidiDefinitionCC) == kMidiDefinitionLabel;
-	const bool closed = !isUIOpen(&loadMidiDeviceDefinitionUI);
+	const bool closed = !deluge::harness::browserOnTop();
 	const int32_t reads = deluge::gui::instrumentLoad.documentReads() - g_midiDefReadsBefore;
 	printf("MD-BROWSER midi=%d labelled=%d closed=%d reads=%d ticks=%d\n", isMidi ? 1 : 0, labelled ? 1 : 0,
 	       closed ? 1 : 0, reads, g_wait.ticks());
@@ -3090,9 +3101,9 @@ void runTick() {
 			break;
 		}
 		if (g_leg == Leg::MidiDef) {
-			const FileItem* item = Browser::getCurrentFileItem();
-			printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), Browser::currentDir.c_str(),
-			       item != nullptr ? item->filename.c_str() : "");
+			const auto& browser = deluge::ui::scenes::browser::browser_scene();
+			printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), std::string{browser.current_dir()}.c_str(),
+			       std::string{browser.entered_text()}.c_str());
 		}
 		else {
 			printf("PL-SELECT leg=%s file=%s/%s\n", legName(g_leg), std::string{presetBrowser().current_dir()}.c_str(),
@@ -3134,10 +3145,7 @@ void runTick() {
 		g_gateWhileRunning = false;
 		g_gateTypeRefused = false;
 		g_gateEncoderRefused = false;
-		if (g_leg == Leg::MidiDef) {
-			(void)loadMidiDeviceDefinitionUI.setFileByFullPath(OutputType::NONE, legPreset());
-		}
-		else {
+		if (g_leg != Leg::MidiDef) {
 			presetBrowser().select_path(legPreset());
 		}
 		startWait("a browser listing finishing", kMaxListingTicks);

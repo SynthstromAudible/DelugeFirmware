@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
@@ -374,7 +373,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
 			currentUIMode = UI_MODE_NONE;
 			indicator_leds::setLedState(IndicatorLED::LOAD, false);
-			openUI(&loadMidiDeviceDefinitionUI);
+			(void)deluge::gui::ui::openMidiDeviceLoadBrowser();
 		}
 		else if (b == X_ENC) {
 			currentUIMode = UI_MODE_NONE;

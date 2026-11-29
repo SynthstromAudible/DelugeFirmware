@@ -70,7 +70,6 @@ ROOT_UI_GLOBALS = (
     # the browsers and savers the file scenes replace (`gui/ui/browser/`, `gui/ui/save/`,
     # `gui/ui/load/`) -- the group a scene is most likely to reach for.
     "loadPatternUI",
-    "loadMidiDeviceDefinitionUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `CATALOGUE_DISPATCH_CALLS` is: `--audit-symbols` checks each is a

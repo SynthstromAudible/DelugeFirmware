@@ -957,9 +957,9 @@ DEFINE_ICON(browserMidi, 1, //<
 
 /// The MIDI icon's ninth column. Legacy keeps it as a whole second 8-byte bitmap and blits only its first column
 /// (`fileIconPt2Width = 1` in `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`,
-/// `load_midi_device_definition_ui.cpp`), because the browser's icon slot is eight wide and the DIN plug is nine; the
-/// other seven bytes of `OLED::midiIconPt2` are zero and were never drawn. One column here, so the `Icon`'s own width
-/// is the truth rather than a caller-supplied override.
+/// `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`), because the browser's icon slot is eight
+/// wide and the DIN plug is nine; the other seven bytes of `OLED::midiIconPt2` are zero and were never drawn. One
+/// column here, so the `Icon`'s own width is the truth rather than a caller-supplied override.
 DEFINE_ICON(browserMidiEdge, 1, //<
             0b01111100,         //<
 );

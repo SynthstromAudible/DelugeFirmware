@@ -288,9 +288,10 @@ void MidiDeviceLinkedItem::on_focus(const MenuContext& ctx, MenuState& state) co
 	// the two agree on where the user lands when the browser closes: the parent list.
 	//
 	// **Not ported:** `LoadMidiDeviceDefinitionUI` refuses to open unless the root UI is a clip minder as well
-	// (`LoadMidiDeviceDefinitionUI::opened` in `load_midi_device_definition_ui.cpp`); that conjunct is a root-UI read
-	// this layer may not make, and `BrowserScene`'s `can` keeps the half that discriminates. The browser's host
-	// performs the load (`BrowserHost::perform`), as it performs the sample side's claim.
+	// (`LoadMidiDeviceDefinitionUI::opened` in
+	// `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`); that conjunct is a root-UI read this
+	// layer may not make, and `BrowserScene`'s `can` keeps the half that discriminates. The browser's host performs the
+	// load (`BrowserHost::perform`), as it performs the sample side's claim.
 	browser::browser_scene().open(ctx);
 	state.walk.pending_scene = deluge::ui::shell::SceneId{browser::kBrowserSceneKind, browser_arg_};
 }
