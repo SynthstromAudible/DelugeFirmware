@@ -121,7 +121,6 @@ public:
 	static void pressEnterSong(const char* name) {
 		songSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = false,
 		        .collectingSamples = false,
 		        .filePath = std::string("SONGS/") + name
@@ -140,7 +139,6 @@ public:
 		}
 		return documentSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = false,
 		        .collectingSamples = false,
 		        .filePath = std::string("SYNTHS/") + name + ".XML",
@@ -165,7 +163,6 @@ private:
 		g_lastEvent.reset();
 		return documentSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = mayOverwrite,
 		        .collectingSamples = false,
 		        .filePath = targetPath(),

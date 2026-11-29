@@ -19,12 +19,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_midi_device_definition_ui.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/save/save_midi_device_definition_ui.h"
-#include "gui/ui/save/save_pattern_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
@@ -352,7 +348,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		indicator_leds::setLedState(IndicatorLED::SAVE, false);
 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
-			openUI(&saveMidiDeviceDefinitionUI);
+			(void)deluge::gui::ui::openMidiDeviceSaveBrowser();
 		}
 		else if (b == X_ENC) {
 			// New Tracks have not Drum selected -> abort Drum action
@@ -362,7 +358,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 				return ActionResult::DEALT_WITH;
 			}
 
-			openUI(&savePatternUI);
+			(void)deluge::gui::ui::openPatternSaveBrowser();
 		}
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)
@@ -376,7 +372,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
 			currentUIMode = UI_MODE_NONE;
 			indicator_leds::setLedState(IndicatorLED::LOAD, false);
-			openUI(&loadMidiDeviceDefinitionUI);
+			(void)deluge::gui::ui::openMidiDeviceLoadBrowser();
 		}
 		else if (b == X_ENC) {
 			currentUIMode = UI_MODE_NONE;
@@ -391,19 +387,13 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 				return ActionResult::DEALT_WITH;
 			}
 
-			openUI(&loadPatternUI);
-			if (Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT)) {
-				// Setup for gently pasting notes
-				loadPatternUI.setupLoadPatternUI(false, false);
-			}
-			else if (Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)) {
-				// Setup for keeping original Scale on paste
-				loadPatternUI.setupLoadPatternUI(true, true);
-			}
-			else {
-				// Default Load
-				loadPatternUI.setupLoadPatternUI();
-			}
+			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
+			using deluge::gui::ui::PatternPaste;
+			const PatternPaste paste =
+			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
+			    : Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
+			                                                                     : PatternPaste::Plain;
+			(void)deluge::gui::ui::openPatternLoadBrowser(paste);
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			currentUIMode = UI_MODE_NONE;

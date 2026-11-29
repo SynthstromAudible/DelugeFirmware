@@ -57,21 +57,4 @@ public:
 	UIType getUIType() override { return UIType::CONTEXT_MENU; }
 };
 
-class ContextMenuForSaving : public ContextMenu {
-public:
-	ContextMenuForSaving() = default;
-	~ContextMenuForSaving() override = default;
-
-	void focusRegained() final;
-	deluge::hid::Button getAcceptButton() final { return deluge::hid::button::SAVE; }
-};
-
-class ContextMenuForLoading : public ContextMenu {
-public:
-	ContextMenuForLoading() = default;
-	~ContextMenuForLoading() override = default;
-
-	void focusRegained() override;
-	deluge::hid::Button getAcceptButton() final { return deluge::hid::button::LOAD; }
-};
 } // namespace deluge::gui

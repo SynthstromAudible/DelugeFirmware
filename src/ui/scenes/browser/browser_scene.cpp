@@ -198,9 +198,10 @@ AcceptOutcome sample_accept(const menu::MenuContext& ctx, std::string_view path,
 }
 
 // --- MIDI device definition: `LoadMidiDeviceDefinitionUI`
-//     (`gui/ui/load/load_midi_device_definition_ui.cpp`) ---
+//     (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`) ---
 
-/// @brief `MIDI_DEVICES_DEFINITION_DEFAULT_FOLDER` (`load_midi_device_definition_ui.cpp`).
+/// @brief `MIDI_DEVICES_DEFINITION_DEFAULT_FOLDER`
+/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 constexpr std::string_view kMidiDeviceDir = "MIDI_DEVICES/DEFINITION";
 
 /// @brief The MIDI track's remembered device definition file, as its record holds it, or nullopt off a MIDI track.
@@ -216,16 +217,17 @@ std::optional<std::string> midi_device_file(const menu::MenuContext& ctx) {
 }
 
 bool midi_device_can(const menu::MenuContext& ctx) {
-	// `LoadMidiDeviceDefinitionUI::opened` (`gui/ui/load/load_midi_device_definition_ui.cpp`) refuses unless the
-	// current output is a MIDI one. Its other conjunct, `getRootUI()->toClipMinder()`, is a UI read this layer may not
-	// make (`scenes-no-root-ui`); the menu tree only reaches this item from a clip minder anyway, since
-	// `midi_device_linked` hangs off the MIDI/CV root, so the surviving test is the one that discriminates.
+	// `LoadMidiDeviceDefinitionUI::opened` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`)
+	// refuses unless the current output is a MIDI one. Its other conjunct, `getRootUI()->toClipMinder()`, is a UI read
+	// this layer may not make (`scenes-no-root-ui`); the menu tree only reaches this item from a clip minder anyway,
+	// since `midi_device_linked` hangs off the MIDI/CV root, so the surviving test is the one that discriminates.
 	return midi_device_file(ctx).has_value();
 }
 
 void midi_device_start_at(const menu::MenuContext& ctx, std::string& dir, std::string& name) {
-	// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`: with no remembered file, open on the
-	// default folder; otherwise split the remembered path and select that file, extension included.
+	// With no remembered file, open on the default folder
+	// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`); otherwise split the remembered path and land
+	// on that file.
 	const std::optional<std::string> file = midi_device_file(ctx);
 	if (!file || file->empty()) {
 		return; // dir stays empty -> `Descriptor::default_dir`
@@ -236,11 +238,8 @@ void midi_device_start_at(const menu::MenuContext& ctx, std::string& dir, std::s
 		return;
 	}
 	dir = path.substr(0, slash);
+	// The stored name carries its extension, so it is searched for as it is: the browser lands on the linked file.
 	name = path.substr(slash + 1);
-	// Legacy appends ".XML" unconditionally (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in
-	// `load_midi_device_definition_ui.cpp`) to a name that already carries it, so the search never matches and the
-	// browser opens on the folder's first entry. Kept as legacy has it.
-	name += ".XML";
 }
 
 AcceptOutcome midi_device_accept(const menu::MenuContext& ctx, std::string_view path, Error& error) {
@@ -407,6 +406,10 @@ bool BrowserScene::on_enter(const SceneId& id) {
 		if (ctx_.ports.device_actions != nullptr) {
 			ctx_.ports.device_actions->delete_all_logs();
 		}
+	}
+	else if (id_ == BrowserId::MidiDeviceDefinition && ctx_.ports.device_actions != nullptr) {
+		// `LoadMidiDeviceDefinitionUI::opened`: undo history ends at the browser too.
+		ctx_.ports.device_actions->delete_all_logs();
 	}
 
 	browse_.begin(
@@ -1366,6 +1369,15 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 		// `SampleBrowser::padAction`'s mute-column arm: a press with no UI mode stops the preview and exits.
 		if (id_ == BrowserId::Sample && event.x == kMainCols) {
 			if (event.velocity != 0 && !mode_up()) {
+				return close();
+			}
+			Result r;
+			r.handled = true;
+			return r;
+		}
+		// `LoadMidiDeviceDefinitionUI::padAction`: a sidebar pad leaves, refused while the definition's load is out.
+		if (id_ == BrowserId::MidiDeviceDefinition && event.x >= kMainCols) {
+			if (event.velocity != 0 && !awaiting_deferred_) {
 				return close();
 			}
 			Result r;

@@ -9,8 +9,8 @@ separate:
     PO-MKDIRALL  that a nested path with all three segments missing is created by one request, and that a second
                  creation of an existing path is success rather than EXISTS.
     PO-DELETE    that a file deleted from a browser goes through the byte channel: the delete is still pending a step
-                 after the menu accepts it, input that would close the menu is refused meanwhile, and then the file is
-                 gone from the card and the listing.
+                 after the menu accepts it, the file still listed meanwhile, and then it is gone from the card and the
+                 listing.
     PO-DELETE-ABSENT
                  that deleting a listed file already gone from the card ends as missing, not removed, and a plain file
                  stays listed, as it always has.
@@ -36,9 +36,9 @@ Gate path-operations:
     captured from a loopback MIDICable rather than inferred from the filesystem: asserting the effect alone would pass
     for a request path that stopped replying, which is exactly what deferring a reply risks. PO-CHANNEL carries more
     weight here than on any other gate -- PO-TIER counts only browser operations, so for the SysEx requests the served
-    count is the whole of their evidence. The delete stages drive the real delete menu in a save browser listing
-    PO_TEST/DELETE: PO-DELETE requires the removal pending on the byte channel, with BACK, a pad and the select encoder
-    refused meanwhile, and then the file gone from the card and the list; PO-DELETE-ABSENT requires a listed file
+    count is the whole of their evidence. The delete stages drive the song save browser's delete menu, which the browser
+    host's deleter performs, listing PO_TEST/DELETE: PO-DELETE requires the removal pending on the byte channel, the
+    file still listed meanwhile, and then the file gone from the card and the list; PO-DELETE-ABSENT requires a listed file
     already gone to end as missing and stay listed; PO-DELETE-STALL requires a removal the channel never answers to end
     as failed with the file listed and the menu closed. PO-QUEUE (sysex_queue_drains) requires three `ping` requests
     queued before any of them is handled -- as three messages arriving within one midi-routine run would be -- to all

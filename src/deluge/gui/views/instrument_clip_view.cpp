@@ -1321,15 +1321,6 @@ void InstrumentClipView::patternPreview() {
 	}
 }
 
-void InstrumentClipView::patternClear() {
-	// Clear the Clip bevore starting
-	Action* action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-	getCurrentInstrumentClip()->clear(action, modelStack, false, false);
-}
-
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstack-usage="
 void InstrumentClipView::pasteNotes(bool overwriteExisting, bool pasteFromFile, bool noScaling, bool previewOnly,

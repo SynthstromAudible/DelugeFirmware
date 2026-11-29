@@ -6,11 +6,11 @@
 /// Legacy has a `Browser` base (`gui/ui/browser/browser.{h,cpp}`) over `QwertyUI` and a family of subclasses. **Three
 /// of them are reachable from the menu tree** and are the three descriptors below: `SampleBrowser`
 /// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`), opened by the sample-file items,
-/// `LoadMidiDeviceDefinitionUI` (`gui/ui/load/load_midi_device_definition_ui.cpp`), opened by `midi_device_linked`, and
-/// `DxSyxBrowser` (`origin/main:src/deluge/gui/ui/browser/dx_browser.cpp`), opened by "load DX7 .syx file". Everything
-/// the three differ in -- title, extensions, where they start, which icon a row draws, what accepting a file does -- is
-/// `Descriptor`, and `SceneId::arg` selects one, exactly as `rename::Target` and `context_menu::Descriptor` turned
-/// their own legacy hierarchies into tables.
+/// `LoadMidiDeviceDefinitionUI` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`), opened by
+/// `midi_device_linked`, and `DxSyxBrowser` (`origin/main:src/deluge/gui/ui/browser/dx_browser.cpp`), opened by "load
+/// DX7 .syx file". Everything the three differ in -- title, extensions, where they start, which icon a row draws, what
+/// accepting a file does -- is `Descriptor`, and `SceneId::arg` selects one, exactly as `rename::Target` and
+/// `context_menu::Descriptor` turned their own legacy hierarchies into tables.
 ///
 /// The **load/save family** is out of scope: those browsers open from root UIs rather than from menu items, and carry
 /// a second axis this scene has none of (brand-new names, slots). The song's are their own scenes
@@ -116,7 +116,7 @@ enum class BrowserId : uint16_t {
 	/// `sampleBrowser` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`), the audio-file browser the sample
 	/// menu items open.
 	Sample = 0,
-	/// `loadMidiDeviceDefinitionUI` (`gui/ui/load/load_midi_device_definition_ui.cpp`), which
+	/// `loadMidiDeviceDefinitionUI` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`), which
 	/// `midi::device_definition::Linked::writeCurrentValue` opens
 	/// (`origin/main:src/deluge/gui/menu_item/midi/device_definition/linked.h`).
 	///
@@ -155,10 +155,10 @@ struct Descriptor {
 	///
 	/// `SampleBrowser::SampleBrowser` sets `title = "Audio files"` and
 	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` sets
-	/// `title = "Load midi device"` (`load_midi_device_definition_ui.cpp`). Neither is in
-	/// `gui/l10n/strings.h` at all, so there is no id to carry: a `uint16_t` here would have meant
-	/// inventing two string ids and a translation table entry each, which is a change to the l10n
-	/// data rather than a port of the browser.
+	/// `title = "Load midi device"` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Neither
+	/// is in `gui/l10n/strings.h` at all, so there is no id to carry: a `uint16_t` here would have meant inventing two
+	/// string ids and a translation table entry each, which is a change to the l10n data rather than a port of the
+	/// browser.
 	std::string_view title;
 
 	/// @brief `Browser::allowedFileExtensions`: which files the browser lists, besides folders.
@@ -196,8 +196,9 @@ struct Descriptor {
 	///
 	/// The port of each subclass's own dissection -- `SampleBrowser::opened`'s `currentPath`/`searchFilename` split
 	/// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) and
-	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` (`load_midi_device_definition_ui.cpp`). Both
-	/// end in "a folder plus a filename to select", which is exactly what a `bind::ListingSpec` takes.
+	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`
+	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Both end in "a folder plus a filename
+	/// to select", which is exactly what a `bind::ListingSpec` takes.
 	///
 	/// @param ctx  What the browser was opened over.
 	/// @param dir  Out: the directory to list. Left empty to use `Descriptor::default_dir`.
@@ -209,7 +210,7 @@ struct Descriptor {
 	/// One legacy refusal, and it is `SampleBrowser`'s: `TEMP` inside `SAMPLES/CLIPS` (`SampleBrowser::enterKeyPress`
 	/// in `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`, `STRING_FOR_TEMP_FOLDER_CANT_BE_BROWSED`). Null
 	/// means "every folder may be entered", which is what `LoadMidiDeviceDefinitionUI::enterKeyPress` does
-	/// (`load_midi_device_definition_ui.cpp`).
+	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 	uint16_t (*folder_refusal)(std::string_view dir, std::string_view name);
 
 	/// @brief What accepting a *file* does. Legacy's `enterKeyPress`, minus the folder arm.
@@ -424,7 +425,7 @@ public:
 	/// screen, and every column but the audition column otherwise: `SampleBrowser::getGreyoutColsAndRows`
 	/// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`). The MIDI device definition browser greys every
 	/// column, keyboard included, as `LoadMidiDeviceDefinitionUI` does
-	/// (`gui/ui/load/load_midi_device_definition_ui.cpp`).
+	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override {
 		if (id_ == BrowserId::MidiDeviceDefinition) {
 			return deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFFu, 0};

@@ -1,11 +1,12 @@
 #include "gui/ui/save/document_jobs.h"
 
 #include "gui/l10n/l10n.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
@@ -40,8 +41,16 @@ void preset_saved() {
 bool serialize(const DocumentJob& job) {
 	// The shared serialiser: the model's writers take none and reach it themselves.
 	switch (job.kind) {
-	case DocumentKind::Legacy:
-		return job.legacy != nullptr && job.legacy->serializeForSave(smSerializer);
+	case DocumentKind::Pattern:
+		// The notes the clip view shows, as `InstrumentClipView::copyNotesToFile` writes them.
+		instrumentClipView.copyNotesToFile(smSerializer, job.selected_drum_only);
+		return true;
+	case DocumentKind::MidiDevice:
+		if (job.instrument == nullptr || job.instrument->type != OutputType::MIDI_OUT) {
+			return false;
+		}
+		static_cast<MIDIInstrument*>(job.instrument)->writeDeviceDefinitionFile(smSerializer, false);
+		return true;
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument == nullptr) {
 			return false;
@@ -60,8 +69,9 @@ bool serialize(const DocumentJob& job) {
 
 bool before_write(const DocumentJob& job, const deluge::storage::SaveRequest& request) {
 	switch (job.kind) {
-	case DocumentKind::Legacy:
-		return job.legacy != nullptr && job.legacy->beforeStagedWrite(request);
+	case DocumentKind::Pattern:
+	case DocumentKind::MidiDevice:
+		return true;
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument == nullptr) {
 			return false;
@@ -79,10 +89,16 @@ bool before_write(const DocumentJob& job, const deluge::storage::SaveRequest& re
 
 void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& request) {
 	switch (job.kind) {
-	case DocumentKind::Legacy:
-		if (job.legacy != nullptr) {
-			job.legacy->afterStagedSave(request);
+	case DocumentKind::Pattern:
+		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED));
+		return;
+	case DocumentKind::MidiDevice:
+		// The track takes the written file as its definition.
+		if (job.instrument != nullptr && job.instrument->type == OutputType::MIDI_OUT) {
+			deluge::edits::trackSettingFor(*job.instrument, "deviceDefinitionFileName",
+			                               deluge::serialization::Value::makeScalar(std::string{request.filePath}));
 		}
+		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_SAVED));
 		return;
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument != nullptr) {
@@ -106,8 +122,10 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 
 const char* verify_tail(const DocumentJob& job) {
 	switch (job.kind) {
-	case DocumentKind::Legacy:
-		return job.legacy != nullptr ? job.legacy->verifyTailForSave() : nullptr;
+	case DocumentKind::Pattern:
+	case DocumentKind::MidiDevice:
+		// Not read back.
+		return nullptr;
 	case DocumentKind::InstrumentPreset:
 		switch (job.output_type) {
 		case OutputType::SYNTH:

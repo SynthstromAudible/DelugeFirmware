@@ -32,12 +32,8 @@ inline void write_preset(SongFixture& f, OutputType type, const std::string& dir
 	if (StorageManager::fileExists(path.c_str()).value_or(false)) {
 		return;
 	}
-	const deluge::storage::SaveRequest request{.consumer = deluge::storage::SaveConsumer::EnterKey,
-	                                           .mayOverwrite = false,
-	                                           .collectingSamples = false,
-	                                           .filePath = path,
-	                                           .enteredText = name,
-	                                           .dirPath = dir};
+	const deluge::storage::SaveRequest request{
+	    .mayOverwrite = false, .collectingSamples = false, .filePath = path, .enteredText = name, .dirPath = dir};
 	const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
 	                                         .output_type = type,
 	                                         .instrument = f.instrument,

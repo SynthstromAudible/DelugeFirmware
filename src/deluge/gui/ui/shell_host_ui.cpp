@@ -882,6 +882,12 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 		armTickSoon();
 		return ActionResult::DEALT_WITH;
 	}
+	// The pattern load browser's PLAY previews and sounds the pattern (the browser acts on the edge fed above), on
+	// press and release, and is not the global PLAY's as well (`LoadPatternUI::buttonAction`).
+	if (b == deluge::hid::button::PLAY && patternBrowserTakesPlay()) {
+		armTickSoon();
+		return ActionResult::DEALT_WITH;
+	}
 	// The recorder's RECORD ends the take (the recorder acts on the press fed above) and is not the global RECORD's as
 	// well: its release must find no stamp of this press in `Buttons`' RECORD tail (`AudioRecorder::buttonAction`).
 	if (b == deluge::hid::button::RECORD && recorderTakesRecord(on)) {

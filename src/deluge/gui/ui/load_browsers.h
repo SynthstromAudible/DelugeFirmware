@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief The preset load browser, as the clip view, session, arranger and kit rows open it: the load browser scene,
-///        on the row for what is loaded, opened through the guest.
+/// @brief The load browsers the clip view, session, arranger and kit rows open, through the guest: the preset load
+///        browser scene, on the row for what is loaded, and the file browser scene on its MIDI device definition row.
 
 #include <cstdint>
 
@@ -23,5 +23,18 @@ bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentCl
 ///        @p drum is the row's sound, or null for a row without one.
 /// @return Whether it is open.
 bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex);
+
+/// @brief How the pattern load browser pastes, as the clip view's LOAD + X picks it with CROSS SCREEN or SCALE held.
+enum class PatternPaste : uint8_t { Plain, NoOverwrite, NoScaling };
+
+/// @brief Open the pattern load browser on the current clip: a melodic clip's, a kit's whole (affect-entire), or its
+///        selected drum's; pasting as @p paste says.
+/// @return Whether it is open.
+bool openPatternLoadBrowser(PatternPaste paste);
+
+/// @brief Open the file browser on the MIDI device definition row for the current clip's MIDI track, as its menu's
+///        LINKED does.
+/// @return Whether it is open.
+bool openMidiDeviceLoadBrowser();
 
 } // namespace deluge::gui::ui

@@ -51,7 +51,6 @@
 #include "gui/ui/load/cancel_result.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/save_ui.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -102,7 +101,6 @@ public:
 	static void pressEnter() {
 		songSaver.beginSave(
 		    {
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = false,
 		        .collectingSamples = false,
 		        .filePath =

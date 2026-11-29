@@ -71,7 +71,6 @@ public:
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	void currentFileDeleted();
 	Error goIntoFolder(char const* folderName);
-	Error createFolder();
 	Error createFoldersRecursiveIfNotExists(const char* path);
 	void selectEncoderAction(int8_t offset) override;
 	static FileItem* getCurrentFileItem();
@@ -196,7 +195,6 @@ protected:
 	virtual Error arrivedInNewFolder(int32_t direction, char const* filenameToStartAt = nullptr,
 	                                 char const* defaultDir = nullptr);
 	bool predictExtendedText(std::optional<int32_t> editPosOnFailure = std::nullopt) override;
-	void goIntoDeleteFileContextMenu();
 	ActionResult mainButtonAction(bool on);
 	virtual void exitAction();
 	virtual ActionResult backButtonAction();

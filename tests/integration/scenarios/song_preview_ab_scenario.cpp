@@ -61,11 +61,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/clip_settings/new_clip_type.h" // the picker's chosen type, set by the grid ENTER probe
+#include "gui/ui/browser/browser.h"                       // the Browser the listing stages drive
 #include "gui/ui/browser/dx_cartridge_bank.h"             // dxCartridgeBank, the bank the DX stage reads back
 #include "gui/ui/browser/dx_cartridge_read.h"             // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/load_ui.h"                          // the legacy load browser the listing stages drive
 #include "gui/ui/load/preset_acquirer.h"                  // the acquire stage's inert counter
-#include "gui/ui/save/save_ui.h"                          // the legacy save browser the new-name stages drive
 #include "gui/ui/shell_host/shell_host.h"                 // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host_ui.h"                         // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                                    // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
@@ -210,10 +209,10 @@ private:
 	static inline Error error_{Error::NONE};
 };
 
-/// A legacy load browser on songs, for the listing stages: the `LoadUI` whose listings, typing prediction, by-path
-/// opens and reloads they drive, opened on the current song's folder as the song browsers open. It draws no preview --
-/// the preview cases read the port above.
-class ListingLoadBrowser final : public LoadUI {
+/// A legacy browser on songs, for the listing stages: the `Browser` whose listings, typing prediction, by-path opens
+/// and reloads they drive, opened on the current song's folder as the song browsers open. It draws no preview -- the
+/// preview cases read the port above.
+class ListingLoadBrowser final : public Browser {
 public:
 	ListingLoadBrowser() {
 		qwertyAlwaysVisible = false;
@@ -224,8 +223,8 @@ public:
 		qwertyAlwaysVisible = false;
 		outputTypeToLoad = OutputType::NONE;
 		currentDir = currentSong->project.metadata.dir_path;
-		if (const Error error = beginSlotSession(false, true); error != Error::NONE) {
-			display->displayError(error);
+		if (!Browser::opened()) {
+			display->displayError(Error::UNSPECIFIED);
 			return false;
 		}
 		std::string searchFilename = currentSong->project.metadata.name;
@@ -239,20 +238,26 @@ public:
 		return true;
 	}
 	UIType getUIType() override { return UIType::LOAD_SONG; }
+	std::string getCurrentFilePath() override { return currentDir + "/" + enteredText + ".XML"; }
 
 protected:
 	void enterKeyPress() override {}
 };
 
-/// A legacy save browser on songs, for the new-name stages: `mayDefaultToBrandNewNameOnEntry` is set only by
-/// `SaveUI`'s constructor, and without it a listing never reaches `pickBrandNewName` at all.
-class ListingSaveBrowser final : public SaveUI {
+/// A legacy browser on songs that offers a brand-new name, for the new-name stages: without
+/// `mayDefaultToBrandNewNameOnEntry` a listing never reaches `pickBrandNewName` at all.
+class ListingSaveBrowser final : public Browser {
 public:
 	ListingSaveBrowser() {
 		filePrefix = "SONG";
 		title = "Save song";
+		mayDefaultToBrandNewNameOnEntry = true;
 	}
 	UIType getUIType() override { return UIType::SAVE_SONG; }
+	std::string getCurrentFilePath() override { return currentDir + "/" + enteredText + ".XML"; }
+
+protected:
+	void enterKeyPress() override {}
 };
 
 namespace {
@@ -291,8 +296,8 @@ public:
 	}
 	/// Start the SAVE browser's listing of `dir`, to be driven by @ref tickSave.
 	///
-	/// The save browser, not the load browser: `mayDefaultToBrandNewNameOnEntry` is set only by SaveUI's
-	/// constructor, and without it a listing never reaches `pickBrandNewName` at all.
+	/// The save browser, not the load browser: only it sets `mayDefaultToBrandNewNameOnEntry`, and without it a listing
+	/// never reaches `pickBrandNewName` at all.
 	///
 	/// `filenameToStartAt` is the song being saved over, as the save browser opens on the current song's name; empty
 	/// for a song that has none.

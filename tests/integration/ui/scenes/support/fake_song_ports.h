@@ -4,6 +4,7 @@
 /// @brief Scripted song-browser ports for the scene specs: each records what it was asked and answers what the
 ///        example sets.
 
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_load.h"
@@ -14,6 +15,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -123,6 +125,52 @@ struct FakePresetSave final : bind::PresetSave {
 
 private:
 	std::optional<bind::SaveOutcome> landed_;
+};
+
+/// @brief A pattern loader that records each request and ends a read only when the example says (`land`).
+struct FakePatternLoad final : bind::PatternLoad {
+	bind::PatternRow bound_row = bind::PatternRow::Melodic;
+	bind::PasteMode bound_mode = bind::PasteMode::Plain;
+	bool mode_set = false;                       ///< what `ui_mode_set` answers
+	std::vector<std::string> calls;              ///< every request, as `name(path)` or `name`, in order
+	std::optional<bind::PatternOutcome> running; ///< the read out, until `land`
+
+	[[nodiscard]] bind::PatternRow row() const override { return bound_row; }
+	[[nodiscard]] bind::PasteMode mode() const override { return bound_mode; }
+	void begin() override { calls.emplace_back("begin"); }
+	void preview(std::string_view path) override {
+		calls.emplace_back("preview(" + std::string{path} + ")");
+		running = bind::PatternOutcome{.preview = true};
+	}
+	void paste(std::string_view path) override {
+		calls.emplace_back("paste(" + std::string{path} + ")");
+		running = bind::PatternOutcome{.preview = false};
+	}
+	void scrolled() override { calls.emplace_back("scrolled"); }
+	void undo_all() override { calls.emplace_back("undo_all"); }
+	void cancel_preview() override {
+		calls.emplace_back("cancel_preview");
+		if (running.has_value() && running->preview) {
+			running.reset();
+		}
+	}
+	void audition() override { calls.emplace_back("audition"); }
+	[[nodiscard]] bool in_flight() const override { return running.has_value(); }
+	[[nodiscard]] std::optional<bind::PatternOutcome> take_outcome() override {
+		return std::exchange(landed_, std::nullopt);
+	}
+	[[nodiscard]] bool ui_mode_set() const override { return mode_set; }
+
+	/// @brief The read out ends, with @p with_error when given.
+	void land(std::optional<int16_t> with_error = std::nullopt) {
+		if (running.has_value()) {
+			running->error = with_error;
+		}
+		landed_ = std::exchange(running, std::nullopt);
+	}
+
+private:
+	std::optional<bind::PatternOutcome> landed_;
 };
 
 /// @brief A preset loader that records each request and ends a load only when the example says (`land`).

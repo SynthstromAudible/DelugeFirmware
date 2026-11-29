@@ -17,7 +17,6 @@
 #include "gui/views/timeline_view.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -31,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "util/etl_string.h"
 #include "util/note_editor_open.h"
+#include "util/pattern_load_open.h"
 #include <algorithm>
 #include <printf/printf.h>
 #include <string.h>
@@ -309,7 +309,7 @@ void TimelineView::initiateXZoom(int32_t zoomMagnitude, int32_t newScroll, uint3
 	currentSong->persistentView.xScroll[getNavSysId()] = newScroll;
 	bool anyToAnimate =
 	    calculateZoomPinSquares(oldScroll, newScroll, currentSong->persistentView.xZoom[getNavSysId()], oldZoom)
-	    && getCurrentUI() != &loadPatternUI;
+	    && !deluge::gui::ui::patternLoadOpen();
 
 	if (anyToAnimate) {
 

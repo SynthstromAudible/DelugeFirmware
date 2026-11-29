@@ -8,7 +8,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/save/save_job.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/shell_host/card_answers.h"
 #include "hid/display/display.h"
@@ -72,7 +72,7 @@ public:
 class HostSongSave final : public deluge::ui::scenes::bind::SongSave {
 public:
 	[[nodiscard]] std::expected<void, SaveRefusal> save(const SaveRequest& request) override {
-		if (SaveUI::anySaveInFlight()) {
+		if (deluge::gui::save::anySaveInFlight()) {
 			return std::unexpected(SaveRefusal::InFlight);
 		}
 		if (overdubs_pending()) {
@@ -84,7 +84,6 @@ public:
 		outcome_.reset();
 		songSaver.beginSave(
 		    deluge::storage::SaveRequest{
-		        .consumer = deluge::storage::SaveConsumer::EnterKey,
 		        .mayOverwrite = request.may_overwrite,
 		        .collectingSamples = request.collect_media,
 		        .filePath = std::move(path),

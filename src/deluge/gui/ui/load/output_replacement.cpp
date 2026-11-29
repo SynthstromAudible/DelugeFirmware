@@ -19,7 +19,7 @@
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
 #include "gui/views/randomize_drums.h"
@@ -27,9 +27,8 @@
 namespace deluge::gui {
 
 bool anOutputMayBeReplaced() {
-	return instrumentLoad.inFlight() || loadPatternUI.loadInFlight() || reversion.inFlight()
-	       || songLoader.loadInFlight() || randomizeDrums.inFlight() || sampleClaim.inFlight()
-	       || folderImport.inFlight();
+	return instrumentLoad.inFlight() || patternLoader.inFlight() || reversion.inFlight() || songLoader.loadInFlight()
+	       || randomizeDrums.inFlight() || sampleClaim.inFlight() || folderImport.inFlight();
 }
 
 } // namespace deluge::gui

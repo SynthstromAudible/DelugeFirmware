@@ -18,7 +18,6 @@
 #include "gui/ui/browser/browser.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/context_menu/delete_file.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/default_name.h"
 #include "gui/ui_timer_manager.h"
@@ -1783,22 +1782,6 @@ ActionResult Browser::buttonAction(deluge::hid::Button b, bool on) {
 		return mainButtonAction(on);
 	}
 
-	// Save button, to delete file
-	else if (b == SAVE && Buttons::isShiftButtonPressed()) {
-		if (!currentUIMode && on) {
-			FileItem* currentFileItem = getCurrentFileItem();
-			if (currentFileItem) {
-				if (currentFileItem->isFolder) {
-					display->displayPopup(
-					    deluge::l10n::get(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
-					return ActionResult::DEALT_WITH;
-				}
-				// deletes the underlying item
-				goIntoDeleteFileContextMenu();
-			}
-		}
-	}
-
 	// Back button
 	else if (b == BACK) {
 		if (on && !currentUIMode) {
@@ -1941,15 +1924,6 @@ void Browser::exitAction() {
 	close();
 }
 
-void Browser::goIntoDeleteFileContextMenu() {
-	using namespace gui;
-	bool available = context_menu::deleteFile.setupAndCheckAvailability();
-
-	if (available) {
-		openUI(&context_menu::deleteFile);
-	}
-}
-
 Error Browser::setEnteredTextFromCurrentFilename() {
 	FileItem* currentFileItem = getCurrentFileItem();
 
@@ -2025,45 +1999,6 @@ Error Browser::goUpOneDirectoryLevelImpl() {
 
 	// The renderUIsForOled() tail moved to finishPendingListing() — see goIntoFolderImpl.
 	return arrivedInNewFolder(-1, enteredText.c_str());
-}
-
-// Returns the SYNCHRONOUS mkdir outcome, not the async listing that follows it on success.
-// acceptCurrentOption() (save_song_or_instrument.cpp) branches on this return to decide whether to
-// close the context menu: mkdir failure must still be reported synchronously so the menu stays open
-// with the error. A listing failure after a successful mkdir is routed through onListingFailed()
-// instead, after the menu has already closed on the (correct) mkdir success.
-Error Browser::createFolder() {
-	displayText();
-
-	std::string newDirPath;
-
-	newDirPath = currentDir;
-	if (!newDirPath.empty()) {
-		newDirPath.append("/");
-	}
-
-	newDirPath.append(enteredText);
-
-	// Fire-and-forget, like the recursive helper below and for the same reason: the listing this
-	// dispatches into already reports a folder it cannot open, so a card failure is not lost -- it
-	// simply arrives from the listing rather than from here. See the comment above this function,
-	// which already describes a listing failure after a successful mkdir taking that route.
-	if (deluge::storage::bytes::submitMkdirAll(newDirPath.c_str())) {
-		goIntoFolder(enteredText.c_str()); // Dispatches the listing async; always returns Error::NONE.
-		return Error::NONE;
-	}
-	g_inlineCreatePath = newDirPath;
-	// Where blocking is legal only. A refusal creates nothing, and the listing below reports the folder missing.
-	(void)deluge::storage::bytes::runDuringBoot(
-	    [](void*) {
-		    deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Browser);
-		    (void)deluge::io::mkdir(g_inlineCreatePath.c_str());
-	    },
-	    nullptr);
-
-	goIntoFolder(enteredText.c_str()); // Dispatches the listing async; always returns Error::NONE.
-
-	return Error::NONE;
 }
 
 namespace {

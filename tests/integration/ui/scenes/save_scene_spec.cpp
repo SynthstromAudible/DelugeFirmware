@@ -10,6 +10,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
 #include "fakes.h"
@@ -57,6 +58,38 @@ deluge::ui::shell::Result shift_save(SceneT& scene) {
 	                                               .on = true,
 	                                               .button = deluge::ui::shell::ButtonId::Save},
 	                    ctx);
+}
+
+/// @brief A press (@p on) or release of @p button delivered to the save scene directly, at @p now_ms.
+deluge::ui::shell::Result press(deluge::ui::shell::ButtonId button, bool on, uint32_t now_ms = 0) {
+	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
+	const deluge::ui::shell::UiContext ctx{lowering.held(), lowering.held_pads(), false,    false,
+	                                       now_ms,          lowering.profile(),   &lowering};
+	return sv::save_scene().handle(
+	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = button}, ctx);
+}
+
+/// @return Whether @p r closes the save browser.
+bool closes(const deluge::ui::shell::Result& r) {
+	for (const deluge::ui::shell::Action& a : r.actions) {
+		if (a.kind == deluge::ui::shell::Action::Kind::Remove || a.kind == deluge::ui::shell::Action::Kind::Pop) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// @return How @p b is lit in the save scene's LED frame: "blink", "on", "off", or "" when the scene leaves it.
+std::string led_of(deluge::ui::shell::ButtonId b) {
+	deluge::ui::widgets::core::LedFrame frame;
+	sv::save_scene().leds(frame);
+	for (const auto& [id, led] : frame.entries()) {
+		if (id == static_cast<deluge::ui::widgets::core::LedId>(b)) {
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			return led.kind == Kind::On ? "on" : (led.kind == Kind::Off ? "off" : "blink");
+		}
+	}
+	return "";
 }
 
 /// @return The popup string @p r asks the shell to show, or -1.
@@ -181,6 +214,48 @@ describe save_scene("the save browser", $ {
 		std::array<uint8_t, 3> options{};
 		expect(sv::save_scene().options_now(options)).to_equal(std::size_t{1});
 		expect(static_cast<int>(options[0])).to_equal(static_cast<int>(sv::SaveOption::CreateFolder));
+		sv::save_scene().on_exit();
+	});
+
+	it("opens a pattern row on a new PATTERN slot in its folder, blinking SAVE and BACK and no type, LOAD saving", _ {
+		deluge::ui::scenes::spec::FakePresetSave pattern;
+		pattern.name.clear();
+		pattern.dir.clear();
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_save = &pattern;
+		sv::save_scene().open(ctx);
+		expect(sv::save_scene().on_enter(
+		           deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(sv::SaveTarget::DrumPattern)}))
+		    .to_be_true();
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::descriptor(sv::SaveTarget::DrumPattern).title}).to_equal(std::string{"Save Drum Pattern"});
+		expect(std::string{sv::save_scene().current_dir()}).to_equal(std::string{"PATTERNS/RHYTHMIC/DRUM"});
+		expect(std::string{sv::save_scene().entered_text()}.starts_with("PATTERN")).to_be_true();
+		expect(led_of(deluge::ui::shell::ButtonId::Save)).to_equal(std::string{"blink"});
+		expect(led_of(deluge::ui::shell::ButtonId::Kit)).to_equal(std::string{""});
+		(void)press(deluge::ui::shell::ButtonId::Load, true);
+		(void)press(deluge::ui::shell::ButtonId::Load, false);
+		expect(pattern.requests.size()).to_equal(std::size_t{1});
+		expect(pattern.requests[0].dir).to_equal(std::string{"PATTERNS/RHYTHMIC/DRUM"});
+		sv::save_scene().on_exit();
+	});
+
+	it("opens the MIDI device row on the linked file's name in its folder, and closes on BACK there", _ {
+		deluge::ui::scenes::spec::FakePresetSave device;
+		device.name = "DEV001";
+		device.dir = "MIDI_DEVICES/DEFINITION";
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.preset_save = &device;
+		sv::save_scene().open(ctx);
+		expect(sv::save_scene().on_enter(
+		           deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(sv::SaveTarget::MidiDevice)}))
+		    .to_be_true();
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"DEV001"});
+		expect(sv::save_scene().file_index()).to_equal(-1);
+		expect(closes(press(deluge::ui::shell::ButtonId::Back, true))).to_be_true();
 		sv::save_scene().on_exit();
 	});
 

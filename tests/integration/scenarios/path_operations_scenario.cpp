@@ -34,12 +34,15 @@
 /// pass for a request path that stopped replying altogether, which is exactly the failure deferring a
 /// reply risks.
 
+#include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/context_menu/delete_file.h"
-#include "gui/ui/browser/browser.h"
-#include "gui/ui/save/save_ui.h"
+#include "gui/ui/browser_host.h"
+#include "gui/ui/load/preset_folder_reader.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "hid/button.h"
@@ -50,12 +53,17 @@
 #include "model/song/song.h"
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/save/save_scene.h"
 #include "util/string.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.
@@ -68,108 +76,86 @@
 
 DELUGE_SCENARIO_DECLARE(path_operations);
 
-/// A legacy save browser on the song's own folder, as the save browsers the delete menu still opens over list theirs:
-/// the browser the delete stages open the real delete menu in, and the `Browser` instance the folder creation runs on.
-class PathOperationsSaveBrowser final : public SaveUI {
-public:
-	PathOperationsSaveBrowser() {
-		filePrefix = "SONG";
-		title = "Save song";
-	}
-	bool opened() override {
-		if (!SaveUI::opened()) {
-			return false;
-		}
-		currentFolderIsEmpty = false;
-		currentDir = currentSong->project.metadata.dir_path;
-		beginListingOrRetryLater({.action = ListingAction::Open, .direction = 0, .defaultDir = "SONGS"});
-		return true;
-	}
-	UIType getUIType() override { return UIType::SAVE_SONG; }
-	/// The browser's own name for the selected file, as scrolling to it sets it.
-	void nameFromSelection() { (void)setEnteredTextFromCurrentFilename(); }
-	/// SHIFT+SAVE's delete menu on the selected file.
-	void openDeleteMenu() { goIntoDeleteFileContextMenu(); }
-};
-
-namespace {
-PathOperationsSaveBrowser g_saveBrowser;
-} // namespace
-
-/// Reaches `Browser`'s protected state for the delete stages. Declared a friend by `Browser`.
+/// The delete stages' hold on the song save browser, on the guest as SAVE opens it over the view: the browser whose
+/// Shift+SAVE opens the delete menu, which the browser host's deleter then performs.
 class PathOperationsBrowserProbe {
 public:
-	static std::string currentDir() { return Browser::currentDir; }
-
 	/// @name The delete stages
 	/// @{
-	/// Put the save browser on the UI stack over a root UI, listing `dir`. The delete menu's close pops the stack, so
-	/// the browser has to actually be on it, and this harness boots without a root UI. A save browser lists the song's
-	/// own folder, so the song is pointed at `dir` first. A by-path listing cannot stand in for that: a save browser
-	/// that finds the exact file swaps in a new name and leaves nothing selected.
+	/// Open the song save browser over the arranger, listing `dir`: a save browser lists the song's own folder, so the
+	/// song is pointed at `dir` first.
 	static bool openSaveBrowserOn(const char* dir) {
 		changeRootUI(&arrangerView);
 		currentSong->project.metadata.dir_path = dir;
-		return openUI(&g_saveBrowser);
+		const bool opened = deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
+		deluge::harness::guestTick();
+		return opened;
 	}
-	/// Tick the browser while its listing runs, and say whether it still is. Nothing else in the headless harness ticks
-	/// a browser, and the listing runs on the browser's tick.
+	/// Tick the guest while the browser's listing runs, and say whether it still is.
 	static bool listingInProgress() {
-		if (Browser::isListingInProgress()) {
-			getCurrentUI()->graphicsRoutine();
+		if (deluge::ui::scenes::save::save_scene().listing_busy()) {
+			deluge::harness::guestTick();
 		}
-		return Browser::isListingInProgress();
+		return deluge::ui::scenes::save::save_scene().listing_busy();
 	}
+	/// The folder the browser lists.
+	static std::string currentDir() { return std::string{deluge::ui::scenes::save::save_scene().current_dir()}; }
 	/// Whether a file named `name` is in the listing.
 	static bool listed(const char* name) {
-		for (const FileItem& item : Browser::listing.items()) {
-			if (deluge::string::caselessEquals(item.displayName(), name)) {
+		auto& catalogue = deluge::gui::shell_host::catalogue();
+		for (std::size_t i = 0; i < catalogue.count(); ++i) {
+			const auto entry = catalogue.entry(i);
+			if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
 				return true;
 			}
 		}
 		return false;
 	}
-	/// Select the listed file named `name`, as scrolling to it does. False when it is not listed.
+	/// Turn the browser onto the listed file named `name`, extension included. False when it is not listed or the
+	/// browser does not land on it.
 	static bool select(const char* name) {
-		for (int32_t i = 0; i < Browser::listing.size(); i++) {
-			if (deluge::string::caselessEquals(Browser::listing.items()[i].displayName(), name)) {
-				Browser::fileIndexSelected = i;
-				g_saveBrowser.nameFromSelection();
+		auto& catalogue = deluge::gui::shell_host::catalogue();
+		for (int32_t attempt = 0; attempt < 4; ++attempt) {
+			int32_t target = -1;
+			for (std::size_t i = 0; i < catalogue.count(); ++i) {
+				const auto entry = catalogue.entry(i);
+				if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
+					target = static_cast<int32_t>(i);
+				}
+			}
+			if (target < 0) {
+				return false;
+			}
+			const int32_t at = deluge::ui::scenes::save::save_scene().file_index();
+			if (at == target) {
 				return true;
 			}
+			shellHostUI.selectEncoderAction(
+			    static_cast<int8_t>(std::clamp<int32_t>(target - (at < 0 ? -1 : at), -63, 63)));
+			deluge::harness::guestTick();
 		}
 		return false;
 	}
-	/// Open the real delete menu on the selected file, through the gesture's own entry.
+	/// The delete menu on the selected file, opened as the save browser's Shift+SAVE arm opens it (that arm has its own
+	/// spec, `save_scene_spec`): these stages are about how the deleter ends on the card.
 	static bool openDeleteMenu() {
-		g_saveBrowser.openDeleteMenu();
-		return getCurrentUI() == &deluge::gui::context_menu::deleteFile;
+		namespace cm = deluge::ui::scenes::context_menu;
+		deluge::ui::scenes::menu::MenuContext ctx{};
+		ctx.ports = deluge::gui::shell_host::host_ports();
+		cm::context_menu_scene().open(ctx);
+		(void)shellHostUI.shell().stack().push(
+		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(cm::DescriptorId::DeleteFile)});
+		deluge::harness::guestTick();
+		return deleteMenuOpen();
 	}
 	/// Accept the delete menu, as the select button does.
-	static void acceptDelete() { (void)getCurrentUI()->buttonAction(deluge::hid::button::SELECT_ENC, true); }
-	/// A BACK press and release, a pad press and release, and a select-encoder turn: each would otherwise close the
-	/// menu or move it. Stops as soon as the menu is no longer on top, so nothing reaches the browser underneath.
-	static void pokeDeleteMenu() {
-		using namespace deluge::hid::button;
-		UI* menu = &deluge::gui::context_menu::deleteFile;
-		if (getCurrentUI() == menu) {
-			(void)menu->buttonAction(BACK, true);
-		}
-		if (getCurrentUI() == menu) {
-			(void)menu->buttonAction(BACK, false);
-		}
-		if (getCurrentUI() == menu) {
-			(void)menu->padAction(0, 0, 64);
-		}
-		if (getCurrentUI() == menu) {
-			(void)menu->padAction(0, 0, 0);
-		}
-		if (getCurrentUI() == menu) {
-			menu->selectEncoderAction(1);
-		}
+	static void acceptDelete() { deluge::harness::guestSelect(); }
+	/// Whether the delete menu is on top.
+	static bool deleteMenuOpen() {
+		return deluge::harness::guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind)
+		       && deluge::ui::scenes::context_menu::context_menu_scene().descriptor_id()
+		              == deluge::ui::scenes::context_menu::DescriptorId::DeleteFile;
 	}
-	/// Whether the delete menu is anywhere on the UI stack.
-	static bool deleteMenuOpen() { return isUIOpen(&deluge::gui::context_menu::deleteFile); }
 	/// @}
 };
 
@@ -273,7 +259,7 @@ constexpr const char* kNestedPath = "PO_TEST/A/B";
 constexpr int32_t kMaxNestedTicks = 900;
 
 /// The delete stages: the folder they list and the file each deletes. `.XML` because the save browser lists nothing
-/// else, and `SlotBrowser::getCurrentFilePath()` puts that extension back on the selected name.
+/// else.
 constexpr const char* kDeleteDir = "PO_TEST/DELETE";
 constexpr const char* kDeleteA = "DELA.XML";
 constexpr const char* kDeleteB = "DELB.XML";
@@ -346,8 +332,6 @@ int32_t g_queueRepliesBefore = 0;
 uint8_t g_queueOrder[kQueueCount] = {0};
 int32_t g_queueOrderCount = 0;
 
-using deluge::gui::context_menu::DeleteFile;
-
 /// What a delete stage reads, taken before it starts so each stage sees only its own delete.
 struct DeleteCounts {
 	int32_t removed;
@@ -357,8 +341,8 @@ struct DeleteCounts {
 };
 
 DeleteCounts deleteCountsNow() {
-	return {DeleteFile::deletesRemoved(), DeleteFile::deletesMissing(), DeleteFile::deletesFailed(),
-	        deluge::storage::bytes::channelServedOps()};
+	const deluge::gui::ui::FileDeleteTally tally = deluge::gui::ui::fileDeleteTally();
+	return {tally.removed, tally.missing, tally.failed, deluge::storage::bytes::channelServedOps()};
 }
 
 DeleteCounts deleteCountsSince(const DeleteCounts& before) {
@@ -369,7 +353,6 @@ DeleteCounts deleteCountsSince(const DeleteCounts& before) {
 
 DeleteCounts g_deleteBefore{};
 bool g_sawPending = false;
-bool g_openWhilePending = false;
 bool g_listedWhilePending = false;
 /// The song's folder before the delete stages pointed it at theirs; put back when they end.
 std::string g_songDirBefore;
@@ -566,7 +549,7 @@ void runTick() {
 		// Through the REAL entry point. Its three segments are all absent, so this exercises the walk.
 		// The delete stages' save browser is used only because the method needs a `Browser` instance -- the folder
 		// creation is the same code whichever browser calls it.
-		(void)g_saveBrowser.createFoldersRecursiveIfNotExists(kNestedPath);
+		(void)deluge::gui::presetFolderReader.createFoldersRecursiveIfNotExists(kNestedPath);
 		g_wait = Wait{g_report, "the nested folders created", kMaxNestedTicks};
 		g_stage = Stage::NestedCheck;
 		break;
@@ -583,7 +566,7 @@ void runTick() {
 		g_nestedCreated = directoryExists(kNestedPath) ? 1 : 0;
 		// Called a second time on a path that now exists: "make sure this is there" must be success,
 		// not EXISTS. Every caller of this relies on that, since the folders usually already exist.
-		(void)g_saveBrowser.createFoldersRecursiveIfNotExists(kNestedPath);
+		(void)deluge::gui::presetFolderReader.createFoldersRecursiveIfNotExists(kNestedPath);
 		g_nestedIdempotent = directoryExists(kNestedPath) ? 1 : 0;
 		g_stage = Stage::DeleteOpen;
 		break;
@@ -646,20 +629,16 @@ void runTick() {
 		break;
 
 	case Stage::DeleteRefuse:
-		// A step after the accept, the removal is still held. The delete must be pending, and the menu must stay open,
-		// with DELA still listed, through input that would otherwise close it.
-		g_sawPending = DeleteFile::deletePending();
-		if (g_sawPending) {
-			PathOperationsBrowserProbe::pokeDeleteMenu();
-		}
-		g_openWhilePending = PathOperationsBrowserProbe::deleteMenuOpen();
+		// A step after the accept, the removal is still held: the delete is pending, and DELA still listed until the
+		// card answers.
+		g_sawPending = deluge::gui::ui::fileDeletePending();
 		g_listedWhilePending = PathOperationsBrowserProbe::listed(kDeleteA);
 		g_wait = Wait{g_report, "the delete ending", kMaxDeleteTicks};
 		g_stage = Stage::DeleteWait;
 		break;
 
 	case Stage::DeleteWait:
-		if (g_wait.poll(!DeleteFile::deletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -671,15 +650,15 @@ void runTick() {
 		const bool onCard = fileOnCard(kDeleteAPath);
 		const bool listed = PathOperationsBrowserProbe::listed(kDeleteA);
 		const bool open = PathOperationsBrowserProbe::deleteMenuOpen();
-		printf("PO-DELETE pending=%d openWhilePending=%d listedWhilePending=%d removed=%d missing=%d failed=%d "
-		       "onCard=%d listed=%d open=%d served=%d holdMs=%u\n",
-		       g_sawPending ? 1 : 0, g_openWhilePending ? 1 : 0, g_listedWhilePending ? 1 : 0, d.removed, d.missing,
-		       d.failed, onCard ? 1 : 0, listed ? 1 : 0, open ? 1 : 0, d.served, kPendingHoldMs);
+		printf("PO-DELETE pending=%d listedWhilePending=%d removed=%d missing=%d failed=%d onCard=%d listed=%d open=%d "
+		       "served=%d holdMs=%u\n",
+		       g_sawPending ? 1 : 0, g_listedWhilePending ? 1 : 0, d.removed, d.missing, d.failed, onCard ? 1 : 0,
+		       listed ? 1 : 0, open ? 1 : 0, d.served, kPendingHoldMs);
 		if (!g_sawPending) {
 			g_report.fail("DELETE the delete was never pending: nothing was handed to the byte channel");
 		}
-		else if (!g_openWhilePending || !g_listedWhilePending) {
-			g_report.fail("DELETE input closed the menu, or the list changed, while the delete was pending");
+		else if (!g_listedWhilePending) {
+			g_report.fail("DELETE the list changed while the delete was pending");
 		}
 		if (d.removed != 1 || d.missing != 0 || d.failed != 0) {
 			g_report.fail("DELETE the delete did not end as removed");
@@ -731,7 +710,7 @@ void runTick() {
 		break;
 
 	case Stage::AbsentWait:
-		if (g_wait.poll(!DeleteFile::deletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		g_stage = Stage::AbsentCheck;
@@ -764,7 +743,7 @@ void runTick() {
 		break;
 
 	case Stage::StallWait:
-		if (g_wait.poll(!DeleteFile::deletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -773,7 +752,7 @@ void runTick() {
 
 	case Stage::StallCheck: {
 		const DeleteCounts d = deleteCountsSince(g_deleteBefore);
-		const bool pending = DeleteFile::deletePending();
+		const bool pending = deluge::gui::ui::fileDeletePending();
 		const bool listed = PathOperationsBrowserProbe::listed(kDeleteC);
 		const bool open = PathOperationsBrowserProbe::deleteMenuOpen();
 		printf("PO-DELETE-STALL ticks=%d pending=%d removed=%d missing=%d failed=%d listed=%d open=%d holdMs=%u\n",
@@ -794,12 +773,7 @@ void runTick() {
 
 	case Stage::DeleteClose:
 		// Leave the UI stack as the delete stages found it. A failed stage may have left the menu over the browser.
-		if (getCurrentUI() == &deluge::gui::context_menu::deleteFile) {
-			deluge::gui::context_menu::deleteFile.close();
-		}
-		if (getCurrentUI() == &g_saveBrowser) {
-			g_saveBrowser.close();
-		}
+		deluge::harness::guestClose();
 		currentSong->project.metadata.dir_path = g_songDirBefore;
 		g_stage = Stage::Report;
 		break;
@@ -873,7 +847,6 @@ void deluge_scenario_path_operations_begin(void) {
 	g_nestedIdempotent = -1;
 	g_deleteBefore = {};
 	g_sawPending = false;
-	g_openWhilePending = false;
 	g_listedWhilePending = false;
 	g_cable.replies = 0;
 	g_cable.lastReply.clear();

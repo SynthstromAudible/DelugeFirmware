@@ -499,6 +499,10 @@ bool browserTakesRecord() {
 	return false;
 }
 
+bool patternBrowserTakesPlay() {
+	return false;
+}
+
 bool recorderTakesRecord(bool on) {
 	(void)on;
 	return false;

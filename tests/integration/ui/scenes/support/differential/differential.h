@@ -103,6 +103,7 @@ struct Mask {
 	uint16_t pads_d_row = 0;            ///< the D-row the masked pads stand for
 	uint16_t oled_d_row = 0;            ///< non-zero: the OLED is left out, for this D-row
 	uint16_t model_d_row = 0;           ///< non-zero: the model digest is left out, for this D-row
+	uint16_t popups_d_row = 0;          ///< non-zero: the popups are left out, for this D-row
 
 	/// @brief Leave pad (@p x, @p y) out, for @p d_row.
 	/// @param x The column. @param y The row. @param d_row The D-row number.
@@ -211,7 +212,7 @@ struct Divergence {
 	if (mask.model_d_row == 0 && legacy.model != scene.model) {
 		return "model";
 	}
-	if (legacy.popups != scene.popups) {
+	if (mask.popups_d_row == 0 && legacy.popups != scene.popups) {
 		return "popups";
 	}
 	return {};
