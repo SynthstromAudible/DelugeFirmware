@@ -23,6 +23,7 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/save/save_job.h"
@@ -487,15 +488,15 @@ void registerJobs() {
 	// The pattern browser's reads are the same kind of machine, and a load from Enter lands after the browser has
 	// closed. They share this job: one job per UI surface. It runs when either is asked for a load, when a storage
 	// channel answers, and at the time their waits ask for -- see InstrumentLoad::armNextRun and
-	// LoadPatternUI::loadRoutine.
+	// PatternLoader::routine.
 	deluge::gui::instrumentLoad.jobId = appLoop.add(
 	    "instrument load",
 	    [] {
 		    deluge::gui::instrumentLoad.routine();
-		    loadPatternUI.loadRoutine();
+		    deluge::gui::patternLoader.routine();
 	    },
 	    kNever, DELUGE_WAKE_STORAGE);
-	loadPatternUI.jobId = deluge::gui::instrumentLoad.jobId;
+	deluge::gui::patternLoader.jobId = deluge::gui::instrumentLoad.jobId;
 	// The boot song is built before the job exists, and a blank one asks for its first preset from the job's run.
 	deluge::gui::instrumentLoad.songMadeCurrent();
 	// Drives whatever a settings read or write handed to the byte channel: a request/collect state machine whose

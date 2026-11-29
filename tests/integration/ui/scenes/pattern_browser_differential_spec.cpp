@@ -30,6 +30,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/load_pattern_ui.h"
+#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/save/save_job.h"
@@ -573,8 +574,8 @@ private:
 				getCurrentUI()->graphicsRoutine();
 				busy = true;
 			}
-			if (jobs && loadPatternUI.loadInFlight()) {
-				loadPatternUI.loadRoutine();
+			if (jobs && deluge::gui::patternLoader.inFlight()) {
+				deluge::gui::patternLoader.routine();
 				busy = true;
 			}
 			if (jobs && deluge::gui::instrumentLoad.inFlight()) {

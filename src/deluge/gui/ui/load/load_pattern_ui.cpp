@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/root_ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
@@ -64,9 +65,6 @@ bool LoadPatternUI::opened() {
 	(void)createFoldersRecursiveIfNotExists(PATTERN_RHYTHMIC_DRUM_DEFAULT_FOLDER);
 	(void)createFoldersRecursiveIfNotExists(PATTERN_MELODIC_DEFAULT_FOLDER);
 
-	actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-	overwriteExisting = true;
-
 	if (getCurrentOutputType() == OutputType::KIT) {
 		if (getRootUI()->getAffectEntire()) {
 			defaultDir = PATTERN_RHYTHMIC_KIT_DEFAULT_FOLDER;
@@ -107,36 +105,24 @@ bool LoadPatternUI::opened() {
 }
 
 void LoadPatternUI::setupLoadPatternUI(bool overwriteExistingState, bool noScalingState) {
-	overwriteExisting = overwriteExistingState;
-	noScaling = noScalingState;
+	using deluge::gui::PatternPasteMode;
+	const PatternPasteMode mode = noScalingState            ? PatternPasteMode::NoScaling
+	                              : !overwriteExistingState ? PatternPasteMode::NoOverwrite
+	                                                        : PatternPasteMode::Plain;
+	deluge::gui::patternLoader.onEnded = &LoadPatternUI::patternEnded;
+	deluge::gui::patternLoader.begin(mode, selectedDrumOnly);
 	previewOnly = true;
-	if (!overwriteExisting) {
+	if (!overwriteExistingState) {
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NOOVERWRITE));
 	}
-	if (noScaling) {
-		instrumentClipView.patternClear();
+	if (noScalingState) {
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NOSCALING));
 	}
 	performLoad();
 }
 
-void LoadPatternUI::selectEncoderAction(int8_t offset) {
-	if (noScaling) {
-		instrumentClipView.patternClear();
-	}
-	LoadUI::selectEncoderAction(offset);
-}
-
 void LoadPatternUI::currentFileChanged(int32_t movementDirection) {
-	if (!overwriteExisting && actionLogger.firstAction[BEFORE]
-	    && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
-		actionLogger.revert(BEFORE);
-		// Create a new Action where the Events can be added
-		actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-	}
-	if (noScaling) {
-		instrumentClipView.patternClear();
-	}
+	deluge::gui::patternLoader.scrolled();
 }
 
 // Computes the icon state and currentDir, and returns the filename to search for within it (always
@@ -226,11 +212,7 @@ ActionResult LoadPatternUI::buttonAction(deluge::hid::Button b, bool on) {
 			// don't allow navigation backwards if we're in the default folder
 			if (!strcmp(currentDir.c_str(), defaultDir.c_str())) {
 				// Undo all Changes made during Pattern Preview
-				if (actionLogger.firstAction[BEFORE]
-				    && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
-					actionLogger.closeAction(ActionType::PATTERN_PASTE);
-					actionLogger.revert(BEFORE, false, false);
-				}
+				deluge::gui::patternLoader.undoAll();
 				close();
 				return ActionResult::DEALT_WITH;
 			}
@@ -261,75 +243,19 @@ Error LoadPatternUI::performLoad() {
 		return Error::NONE;
 	}
 
-	if (!previewOnly && !noScaling) {
-		if (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
-			actionLogger.closeAction(ActionType::PATTERN_PASTE);
-			actionLogger.revert(BEFORE, false, false);
-		}
-		actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-	}
-
 	std::string fileName;
 	fileName = currentDir.c_str();
 	fileName.append("/");
 	fileName.append(enteredText.c_str());
 	fileName.append(".XML");
 
-	requestRead({.path = std::move(fileName),
-	             .previewOnly = previewOnly,
-	             .overwriteExisting = overwriteExisting,
-	             .noScaling = noScaling,
-	             .selectedDrumOnly = selectedDrumOnly});
+	deluge::gui::patternLoader.request({.path = std::move(fileName), .preview_only = previewOnly});
 	return Error::NONE;
 }
 
-void LoadPatternUI::requestRead(PatternRead read) {
-	// The newest request wins.
-	dropRead();
-	active_ = std::move(read);
-	// Before boot the read is inline and lands here; after it, this issues the first channel request.
-	loadRoutine();
-	// The run above may have been made outside the loop's pass, where a time it asked for wakes nothing.
-	if (active_.has_value()) {
-		deluge::runtime::appLoop.request(jobId);
-	}
-}
-
-void LoadPatternUI::dropRead() {
-	// Safe mid-read: releaseStaging() keeps a buffer the channel is still reading into until the read has finished.
-	StorageManager::releaseStaging(&staging_);
-	active_.reset();
-}
-
-void LoadPatternUI::loadRoutine() {
-	if (!active_.has_value()) {
-		return;
-	}
-	// The staged open points activeDeserializer at the staged bytes, which are freed below.
-	FileDeserializer* const previous = activeDeserializer;
-	const StorageManager::StagedOpen opened =
-	    StorageManager::openDocumentStaged(active_->path.c_str(), "pattern", "", &staging_);
-	if (opened == StorageManager::StagedOpen::Deferred) {
-		const uint64_t next = StorageManager::stagingNextRunUs(staging_);
-		if (next == 0) {
-			deluge::runtime::appLoop.request(jobId);
-		}
-		else {
-			deluge::runtime::appLoop.requestAt(jobId, next);
-		}
-		return;
-	}
-	const PatternRead read = *active_;
-	Error error = Error::FILE_NOT_FOUND;
-	if (opened == StorageManager::StagedOpen::Opened) {
-		error = StorageManager::parsePatternDocument(read.overwriteExisting, read.noScaling, read.previewOnly,
-		                                             read.selectedDrumOnly);
-	}
-	activeDeserializer = previous;
-	dropRead();
-
+void LoadPatternUI::patternEnded(Error error, bool /*previewOnly*/) {
 	if (error != Error::NONE) {
-		display->displayError(currentLabelLoadError);
+		display->displayError(loadPatternUI.currentLabelLoadError);
 		return;
 	}
 	renderingNeededRegardlessOfUI();
@@ -337,8 +263,6 @@ void LoadPatternUI::loadRoutine() {
 
 void LoadPatternUI::close() {
 	// A load from Enter lands after the browser closes; a preview does not.
-	if (active_.has_value() && active_->previewOnly) {
-		dropRead();
-	}
+	deluge::gui::patternLoader.dropPreview();
 	LoadUI::close();
 }
