@@ -20,13 +20,19 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
 
 #include "pool_fake_chain.h"
 
 #include <array>
 #include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <map>
 #include <span>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 #include "support/spec_main.h"
 
@@ -36,6 +42,79 @@ static_assert(pool_stage<pool_fake::Ramp>);
 static_assert(pool_stage<pool_fake::Gate>);
 static_assert(!has_finished<pool_fake::Ramp>);
 static_assert(has_release<pool_fake::Gate> && has_fade<pool_fake::Gate> && has_finished<pool_fake::Gate>);
+
+namespace {
+
+using Pool = VoicePool<pool_fake::Chain, 16, 32>;
+using deluge::dsp::f32;
+constexpr std::size_t kBlock = 32;
+
+/// The controls every part gets: its step from its note, its gain from its unison part.
+void controls(const Pool::Part& part, Pool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	std::get<0>(blocks).step = part.on.note * 0.001f;
+	std::get<1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
+}
+
+/// One part rendered alone through the chain in Mono: the reference a pooled part must equal bit for bit.
+class Solo {
+public:
+	Solo(const Pool::Shared& shared, const Pool::Part& part) : shared_{shared}, part_{part} {
+		using pool_fake::Gate;
+		using pool_fake::Ramp;
+		rc_ = Ramp::coefficients(std::get<0>(shared_), part.on);
+		rs_ = Ramp::start(std::get<0>(shared_), part.on);
+		gc_ = Gate::coefficients(std::get<1>(shared_), part.on);
+		gs_ = Gate::start(std::get<1>(shared_), part.on);
+	}
+	void release() { pool_fake::Gate::release(std::get<1>(shared_), gs_); }
+	void fade() { pool_fake::Gate::fade(std::get<1>(shared_), gs_); }
+	[[nodiscard]] std::array<f32, kBlock> block() {
+		Pool::Blocks blocks{};
+		controls(part_, blocks);
+		std::array<f32, kBlock> io{};
+		pool_fake::Ramp::render_block(std::get<0>(shared_), rc_, std::get<0>(blocks), rs_, std::span<f32>{io});
+		pool_fake::Gate::render_block(std::get<1>(shared_), gc_, std::get<1>(blocks), gs_, std::span<f32>{io});
+		return io;
+	}
+
+private:
+	Pool::Shared shared_;
+	Pool::Part part_;
+	pool_fake::Ramp::CoefficientsT<f32> rc_{};
+	pool_fake::Ramp::StateT<f32> rs_{};
+	pool_fake::Gate::CoefficientsT<f32> gc_{};
+	pool_fake::Gate::StateT<f32> gs_{};
+};
+
+/// Runs a pool and a Solo per part side by side: each block, every live part's output must equal its Solo's.
+struct Harness {
+	Pool pool;
+	Pool::Shared shared{pool_fake::Ramp::Shared{.scale = 0.5f},
+	                    pool_fake::Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+	std::map<std::pair<Pool::VoiceId, uint32_t>, Solo> solos;
+	std::size_t mismatches = 0;
+	std::size_t compared = 0;
+
+	Harness() { pool.set_shared(shared); }
+
+	void block() {
+		pool.render(kBlock, controls);
+		pool.for_each_part([&](std::size_t slot, const Pool::Part& part) {
+			const auto key = std::pair{part.voice, part.on.unison_part};
+			auto entry = solos.try_emplace(key, shared, part).first;
+			const std::array<f32, kBlock> want = entry->second.block();
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				++compared;
+				if (pool.output(slot, i) != want[i]) {
+					++mismatches;
+				}
+			}
+		});
+	}
+};
+
+} // namespace
 
 // clang-format off
 describe voice_pool_spec_body("float voice pool", ${
@@ -64,6 +143,38 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(io[2]).not_().to_equal(0.f); // the third sample still sounds
 			expect(io[3]).to_equal(0.f);        // three samples after the release it is silent
 			expect(Gate::finished(gs)).to_equal(true);
+		});
+	});
+	context("placement and render", _ {
+		it("renders one part in a Mono bank equal to the part alone", _ {
+			Harness h;
+			std::ignore = h.pool.note_on({.note = 60.f, .velocity = 0.8f}, 1);
+			for (int b = 0; b < 4; ++b) { h.block(); }
+			expect(h.pool.shapes() == shapes_for(1)).to_equal(true);
+			expect(h.compared).to_equal(std::size_t{4 * kBlock});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("grows through Poly2, Poly4 and two banks with every part equal to itself alone", _ {
+			Harness h;
+			uint32_t order = 1;
+			for (int b = 0; b < 12; ++b) {
+				if (b % 2 == 0) { std::ignore = h.pool.note_on({.note = 48.f + static_cast<f32>(b), .velocity = 0.6f}, order++); }
+				h.block();
+			}
+			expect(h.pool.live_parts()).to_equal(std::size_t{6});
+			expect(h.pool.shapes() == shapes_for(6)).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("places a voice's unison parts across banks", _ {
+			Harness h;
+			std::ignore = h.pool.note_on({.note = 60.f, .unison_count = 3}, 1);
+			h.block();
+			std::ignore = h.pool.note_on({.note = 64.f, .unison_count = 3}, 2);
+			h.block();
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{6});
+			expect(h.pool.shapes() == shapes_for(6)).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 	});
 });

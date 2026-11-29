@@ -1,0 +1,391 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/stage.h"
+
+#include <array>
+#include <cassert>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <tuple>
+#include <utility>
+
+/// @file
+/// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
+namespace deluge::synth::fp {
+
+template <class Chain, std::size_t kMaxParts, std::size_t kMaxBlock = 128>
+class VoicePool;
+
+/// @brief A float sound's voice parts: one mono lane each, in Poly4 banks plus one remainder bank.
+/// @details **Tiers.** note_on, release and cull edit the pool between renders, under the host's exclusion; render is
+/// their only reader. **Block edge.** render first retires the parts that finished or faded, admits the parts noted on
+/// since, lays the banks out for the live count (moving lanes only when the shapes change), writes every live part's
+/// block controls, then renders each live bank stage by stage over the whole block. **Capacity** is kMaxParts parts;
+/// the banks are members, so nothing is allocated.
+/// @tparam Stages The chain, first stage the generator.
+/// @tparam kMaxParts The most parts the pool holds.
+/// @tparam kMaxBlock The longest block, in samples.
+template <pool_stage... Stages, std::size_t kMaxParts, std::size_t kMaxBlock>
+class VoicePool<std::tuple<Stages...>, kMaxParts, kMaxBlock> {
+public:
+	using VoiceId = uint32_t;                                                 ///< A note's voice.
+	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's, per stage.
+	using Blocks = std::tuple<typename Stages::template BlockT<dsp::f32>...>; ///< One part's block controls.
+
+	/// @brief Where a part's lane is.
+	struct Address {
+		Width width = Width::NONE; ///< NONE while unplaced.
+		uint8_t bank = 0;          ///< The Poly4 bank's index; 0 for MONO and POLY2.
+		uint8_t lane = 0;          ///< The lane in the bank.
+	};
+
+	/// @brief One voice part.
+	struct Part {
+		NoteOn on{};           ///< What it started from.
+		VoiceId voice = 0;     ///< Its voice.
+		uint32_t order = 0;    ///< When its note started, across every sound (the steal order).
+		bool released = false; ///< Its note is off.
+		bool leaving = false;  ///< Stolen or culled: it fades over one block, then retires.
+		bool faded = false;    ///< Its fade block has rendered.
+		Address at{};          ///< Its lane.
+	};
+
+	/// @brief An empty pool; @p costs are its chain's cycles per sample per bank width.
+	explicit VoicePool(CostTable costs = {}) : costs_{costs} {
+		for (auto& bank : poly4_) {
+			bank.part.fill(kEmpty);
+		}
+		poly2_.part.fill(kEmpty);
+		mono_.part.fill(kEmpty);
+	}
+
+	/// @brief The sound's settings for every stage, which every bank reads.
+	void set_shared(const Shared& shared) { shared_ = shared; }
+
+	/// @brief Starts a voice of @p on.unison_count parts, admitted at the next block edge.
+	/// @param on The note; each part gets its own unison_part.
+	/// @param order When the note started, across every sound.
+	/// @return The voice, for release.
+	VoiceId note_on(NoteOn on, uint32_t order) {
+		assert(on.unison_count >= 1 && on.unison_count <= kMaxParts);
+		const VoiceId voice = ++last_voice_;
+		for (uint32_t u = 0; u < on.unison_count; ++u) {
+			assert(waiting_count_ < kMaxParts);
+			NoteOn part_on = on;
+			part_on.unison_part = u;
+			waiting_[waiting_count_++] = Part{.on = part_on, .voice = voice, .order = order};
+		}
+		return voice;
+	}
+
+	/// @brief Renders one block of @p n samples. See the class description for the edge's steps.
+	/// @param controls `controls(const Part&, Blocks&)`: fills a part's block controls.
+	template <class Controls>
+	void render(std::size_t n, const Controls& controls) {
+		assert(n <= kMaxBlock);
+		admit();
+		layout();
+		write_controls(controls);
+		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
+			render_bank(poly4_[b], n);
+		}
+		if (shapes_.remainder == Width::POLY2) {
+			render_bank(poly2_, n);
+		}
+		else if (shapes_.remainder == Width::MONO) {
+			render_bank(mono_, n);
+		}
+	}
+
+	/// @brief Calls `f(slot, part)` for each live part.
+	template <class F>
+	void for_each_part(const F& f) const {
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (live_[s]) {
+				f(s, parts_[s]);
+			}
+		}
+	}
+
+	/// @brief Sample @p i of the last block of the part in @p slot.
+	[[nodiscard]] dsp::f32 output(std::size_t slot, std::size_t i) const {
+		const Address at = parts_[slot].at;
+		switch (at.width) {
+		case Width::POLY4:
+			return poly4_[at.bank].buffer[i].get(at.lane);
+		case Width::POLY2:
+			return poly2_.buffer[i].get(at.lane);
+		case Width::MONO:
+			return mono_.buffer[i];
+		case Width::NONE:
+			break;
+		}
+		return 0.f;
+	}
+
+	/// @return The banks the last render used.
+	[[nodiscard]] Shapes shapes() const { return shapes_; }
+	/// @return The live parts.
+	[[nodiscard]] std::size_t live_parts() const { return live_count_; }
+
+private:
+	static constexpr int16_t kEmpty = -1;
+	static constexpr std::size_t kPoly4Banks = (kMaxParts + 3) / 4;
+
+	/// One lane's every stage part, as scalars: what a lane move copies.
+	struct Lane {
+		std::tuple<typename Stages::template CoefficientsT<dsp::f32>...> coefficients{};
+		std::tuple<typename Stages::template BlockT<dsp::f32>...> block{};
+		std::tuple<typename Stages::template StateT<dsp::f32>...> state{};
+	};
+
+	/// A bank of kLanes lanes over V.
+	template <class V, std::size_t kLanes>
+	struct Bank {
+		std::tuple<typename Stages::template CoefficientsT<V>...> coefficients{};
+		std::tuple<typename Stages::template BlockT<V>...> block{};
+		std::tuple<typename Stages::template StateT<V>...> state{};
+		std::array<V, kMaxBlock> buffer{};
+		std::array<int16_t, kLanes> part{}; ///< The slot in each lane, or kEmpty.
+	};
+
+	/// Writes scalar @p scalar into lane @p lane of @p packed (a plain copy for a Mono bank).
+	template <class S, class P>
+	static void put(P& packed, std::size_t lane, const S& scalar) {
+		if constexpr (std::same_as<P, S>) {
+			assert(lane == 0);
+			packed = scalar;
+		}
+		else {
+			dsp::set_lane(packed, lane, scalar);
+		}
+	}
+	/// Lane @p lane of @p packed as a scalar (a plain copy for a Mono bank).
+	template <class S, class P>
+	[[nodiscard]] static S take(const P& packed, std::size_t lane) {
+		if constexpr (std::same_as<P, S>) {
+			assert(lane == 0);
+			return packed;
+		}
+		else {
+			return dsp::get_lane<S>(packed, lane);
+		}
+	}
+
+	template <class B>
+	static void write_lane(B& bank, std::size_t lane, const Lane& from) {
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(put(std::get<I>(bank.coefficients), lane, std::get<I>(from.coefficients)), ...);
+			(put(std::get<I>(bank.block), lane, std::get<I>(from.block)), ...);
+			(put(std::get<I>(bank.state), lane, std::get<I>(from.state)), ...);
+		}(std::index_sequence_for<Stages...>{});
+	}
+	template <class B>
+	[[nodiscard]] static Lane read_lane(const B& bank, std::size_t lane) {
+		Lane to;
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			((std::get<I>(to.coefficients) =
+			      take<std::tuple_element_t<I, decltype(to.coefficients)>>(std::get<I>(bank.coefficients), lane)),
+			 ...);
+			((std::get<I>(to.block) = take<std::tuple_element_t<I, decltype(to.block)>>(std::get<I>(bank.block), lane)),
+			 ...);
+			((std::get<I>(to.state) = take<std::tuple_element_t<I, decltype(to.state)>>(std::get<I>(bank.state), lane)),
+			 ...);
+		}(std::index_sequence_for<Stages...>{});
+		return to;
+	}
+
+	/// Calls `f(bank)` on the bank @p at names.
+	template <class F>
+	void with_bank(Address at, const F& f) {
+		switch (at.width) {
+		case Width::POLY4:
+			f(poly4_[at.bank]);
+			break;
+		case Width::POLY2:
+			f(poly2_);
+			break;
+		case Width::MONO:
+			f(mono_);
+			break;
+		case Width::NONE:
+			break;
+		}
+	}
+
+	/// A started part's lane: every stage's coefficients and start state for its note.
+	[[nodiscard]] Lane started(const Part& part) const {
+		Lane lane;
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			((std::get<I>(lane.coefficients) = Stages::coefficients(std::get<I>(shared_), part.on)), ...);
+			((std::get<I>(lane.state) = Stages::start(std::get<I>(shared_), part.on)), ...);
+		}(std::index_sequence_for<Stages...>{});
+		return lane;
+	}
+
+	/// Moves waiting parts into free slots, unplaced, with their started lanes held until layout places them.
+	void admit() {
+		std::size_t kept = 0;
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			const std::size_t slot = free_slot();
+			if (slot == kMaxParts) {
+				waiting_[kept++] = waiting_[w];
+				continue;
+			}
+			parts_[slot] = waiting_[w];
+			parts_[slot].at = {};
+			pending_[slot] = started(parts_[slot]);
+			live_[slot] = true;
+			++live_count_;
+		}
+		waiting_count_ = kept;
+	}
+
+	[[nodiscard]] std::size_t free_slot() const {
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (!live_[s]) {
+				return s;
+			}
+		}
+		return kMaxParts;
+	}
+
+	/// Whether a lane at @p at survives into @p target.
+	[[nodiscard]] static bool survives(Address at, Shapes target) {
+		if (at.width == Width::POLY4) {
+			return at.bank < target.poly4_banks();
+		}
+		return at.width != Width::NONE && at.width == target.remainder;
+	}
+
+	/// Vacates @p at: the lane gets the quiet value-initialised parts.
+	void vacate(Address at) {
+		with_bank(at, [&](auto& bank) {
+			write_lane(bank, at.lane, Lane{});
+			bank.part[at.lane] = kEmpty;
+		});
+	}
+
+	/// The next free lane in @p target, in order: Poly4 banks, then the remainder bank.
+	[[nodiscard]] Address free_lane(Shapes target) const {
+		for (std::size_t b = 0; b < target.poly4_banks(); ++b) {
+			for (std::size_t l = 0; l < 4; ++l) {
+				if (poly4_[b].part[l] == kEmpty) {
+					return {.width = Width::POLY4, .bank = static_cast<uint8_t>(b), .lane = static_cast<uint8_t>(l)};
+				}
+			}
+		}
+		if (target.remainder == Width::POLY2) {
+			for (std::size_t l = 0; l < 2; ++l) {
+				if (poly2_.part[l] == kEmpty) {
+					return {.width = Width::POLY2, .lane = static_cast<uint8_t>(l)};
+				}
+			}
+		}
+		if (target.remainder == Width::MONO && mono_.part[0] == kEmpty) {
+			return {.width = Width::MONO};
+		}
+		assert(false && "the target shapes hold every live part");
+		return {};
+	}
+
+	/// Lays the banks out for the live count: parts in surviving banks stay, the rest move into free lanes, new parts
+	/// are placed; a bank that is not rendered keeps no part.
+	void layout() {
+		const Shapes target = shapes_for(live_count_);
+		std::array<Lane, kMaxParts> moving{};
+		std::array<bool, kMaxParts> moves{};
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (!live_[s]) {
+				continue;
+			}
+			Part& part = parts_[s];
+			if (part.at.width == Width::NONE) {
+				moving[s] = pending_[s];
+				moves[s] = true;
+			}
+			else if (!survives(part.at, target)) {
+				with_bank(part.at, [&](auto& bank) { moving[s] = read_lane(bank, part.at.lane); });
+				vacate(part.at);
+				part.at = {};
+				moves[s] = true;
+			}
+		}
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (!moves[s]) {
+				continue;
+			}
+			const Address at = free_lane(target);
+			with_bank(at, [&](auto& bank) {
+				write_lane(bank, at.lane, moving[s]);
+				bank.part[at.lane] = static_cast<int16_t>(s);
+			});
+			parts_[s].at = at;
+		}
+		shapes_ = target;
+	}
+
+	template <class Controls>
+	void write_controls(const Controls& controls) {
+		for (std::size_t s = 0; s < kMaxParts; ++s) {
+			if (!live_[s]) {
+				continue;
+			}
+			Blocks blocks{};
+			controls(std::as_const(parts_[s]), blocks);
+			with_bank(parts_[s].at, [&](auto& bank) {
+				[&]<std::size_t... I>(std::index_sequence<I...>) {
+					(put(std::get<I>(bank.block), parts_[s].at.lane, std::get<I>(blocks)), ...);
+				}(std::index_sequence_for<Stages...>{});
+			});
+		}
+	}
+
+	template <class B>
+	void render_bank(B& bank, std::size_t n) {
+		auto io = std::span{bank.buffer.data(), n};
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(Stages::render_block(std::get<I>(shared_), std::get<I>(bank.coefficients), std::get<I>(bank.block),
+			                      std::get<I>(bank.state), io),
+			 ...);
+		}(std::index_sequence_for<Stages...>{});
+	}
+
+	CostTable costs_;
+	Shared shared_{};
+	std::array<Part, kMaxParts> parts_{};
+	std::array<bool, kMaxParts> live_{};
+	std::array<Lane, kMaxParts> pending_{}; ///< An admitted part's started lane until layout places it.
+	std::size_t live_count_ = 0;
+	std::array<Part, kMaxParts> waiting_{}; ///< Parts noted on since the last edge, in order.
+	std::size_t waiting_count_ = 0;
+	VoiceId last_voice_ = 0;
+	Shapes shapes_{};
+	std::array<Bank<dsp::Pack<dsp::f32, 4>, 4>, kPoly4Banks> poly4_{};
+	Bank<dsp::Pack<dsp::f32, 2>, 2> poly2_{};
+	Bank<dsp::f32, 1> mono_{};
+};
+
+} // namespace deluge::synth::fp
