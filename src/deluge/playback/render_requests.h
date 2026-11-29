@@ -20,6 +20,7 @@
 
 class Clip;
 class Song;
+class Output;
 
 /// The render's hand-over of interaction-owned work.
 ///
@@ -44,6 +45,21 @@ void songSwappedOut(Song* outgoing);
 /// @brief [render] or [interaction] A repeat of the armed launch has passed and more remain: show how many
 ///        (Session::showLaunchRepeatsRemaining()) -- at once on the interaction tier, by request on the render.
 void launchRepeatCounted();
+
+/// @brief [render] or [interaction] Arrangement recording inserted a ClipInstance at @p index into @p output's
+///        clipInstances: move the arranger's held pad along (ArrangementInsertHooks::inserted) -- at once on the
+///        interaction tier, by request on the render.
+void arrangementClipInstanceInserted(Output* output, int32_t index);
+
+/// The arranger's side of arrangementClipInstanceInserted(), registered by the arranger so playback names no UI.
+struct ArrangementInsertHooks {
+	/// A ClipInstance went in at the index into the output's clipInstances.
+	void (*inserted)(Output* output, int32_t index) = nullptr;
+	/// Some went in where is no longer known (a dropped request).
+	void (*movedUnknown)() = nullptr;
+};
+/// @brief [interaction] Register the arranger's handlers; until then the requests do nothing.
+void setArrangementInsertHooks(ArrangementInsertHooks hooks);
 
 /// @brief [interaction] Do, in order, everything the render has asked for since the last call.
 ///

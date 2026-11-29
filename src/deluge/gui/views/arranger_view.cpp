@@ -74,6 +74,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
+#include "playback/render_requests.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -114,6 +115,10 @@ void pointKnobsAtRow(Output& output) {
 
 ArrangerView::ArrangerView() {
 	doingAutoScrollNow = false;
+	deluge::playback::setArrangementInsertHooks({
+	    .inserted = [](Output* output, int32_t index) { arrangerView.clipInstanceInsertedElsewhere(output, index); },
+	    .movedUnknown = [] { arrangerView.clipInstancesMovedUnknown(); },
+	});
 
 	lastInteractedOutputIndex = 0;
 	lastInteractedPos = -1;
@@ -1299,6 +1304,18 @@ void ArrangerView::clipInstanceInsertedElsewhere(Output* output, int32_t index) 
 		lastInteractedClipInstance =
 		    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
 	}
+}
+
+void ArrangerView::clipInstancesMovedUnknown() {
+	if (lastInteractedClipInstance == nullptr) {
+		return;
+	}
+	Output* output = currentSong->getOutputFromIndex(lastInteractedOutputIndex);
+	ClipInstance* clipInstance =
+	    output != nullptr ? output->clipInstances.tryGet(output->clipInstances.firstAtOrAfter(lastInteractedPos))
+	                      : nullptr;
+	lastInteractedClipInstance =
+	    (clipInstance != nullptr && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
 }
 
 void ArrangerView::rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance) {
