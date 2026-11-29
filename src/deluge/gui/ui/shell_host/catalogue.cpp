@@ -1,4 +1,6 @@
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/instrument/instrument.h"
+#include "model/song/song.h"
 #include "storage/file_catalogue.h"
 #include "storage/file_item.h"
 #include "storage/storage_manager.h"
@@ -6,6 +8,7 @@
 
 #include <cstddef>
 #include <new>
+#include <optional>
 #include <string>
 
 namespace deluge::gui::shell_host {
@@ -52,6 +55,21 @@ int32_t direction_of(SearchFrom from) {
 }
 
 /// The card's one file catalogue, which this answers for as `FileCatalogue`'s statics.
+std::optional<OutputType> output_type_of(deluge::ui::scenes::bind::SongInstruments which) {
+	using deluge::ui::scenes::bind::SongInstruments;
+	switch (which) {
+	case SongInstruments::SYNTH:
+		return OutputType::SYNTH;
+	case SongInstruments::KIT:
+		return OutputType::KIT;
+	case SongInstruments::MIDI:
+		return OutputType::MIDI_OUT;
+	case SongInstruments::NONE:
+		break;
+	}
+	return std::nullopt;
+}
+
 class HostCatalogue final : public deluge::ui::scenes::bind::Catalogue {
 public:
 	[[nodiscard]] bool claim(const void* owner) override { return FileCatalogue::claim(owner); }
@@ -74,7 +92,10 @@ public:
 			return std::nullopt;
 		}
 		const FileItem& item = FileCatalogue::fileItems[index];
-		return CatalogueEntry{.name = item.filename, .folder = item.isFolder};
+		return CatalogueEntry{.name = item.filename,
+		                      .folder = item.isFolder,
+		                      .in_song = item.instrument != nullptr,
+		                      .maybe_on_card = item.maybeExistsOnCard};
 	}
 
 	[[nodiscard]] SearchHit search(std::string_view name) override {
@@ -149,6 +170,38 @@ private:
 		return Error::BUG;
 	}
 
+	/// @brief Add the song's instruments of the listing's type whose folder is the one listed, live ones then
+	///        hibernating ones, as the legacy browser's read adds them: a song instrument's name is taken whether or
+	///        not it is on the card, and the sort after puts each beside its file, which the duplicate pass drops.
+	static Error add_song_instruments(const ListingSpec& spec) {
+		const std::optional<OutputType> type = output_type_of(spec.song_instruments);
+		if (!type || currentSong == nullptr) {
+			return Error::NONE;
+		}
+		for (const bool hibernating : {false, true}) {
+			Output* output = hibernating ? currentSong->live.media.first_hibernating_instrument
+			                             : currentSong->live.media.first_output;
+			for (; output != nullptr; output = output->next) {
+				if (output->type != *type) {
+					continue;
+				}
+				auto* const instrument = static_cast<Instrument*>(output);
+				if (instrument->dirPath != FileCatalogue::currentDir) {
+					continue;
+				}
+				FileItem* const item = FileCatalogue::getNewFileItem(spec.interpret_note_names);
+				if (item == nullptr) {
+					return Error::INSUFFICIENT_RAM;
+				}
+				const Error error = item->setupWithInstrument(instrument, hibernating);
+				if (error != Error::NONE) {
+					return error;
+				}
+			}
+		}
+		return Error::NONE;
+	}
+
 	/// @brief Read the catalogue's folder from @p start_at, falling back to the default folder, which is made when
 	///        it is missing, then sort and drop the shadowed entries.
 	static Error list_current_dir(const ListingSpec& spec, std::string_view start_at) {
@@ -184,6 +237,10 @@ private:
 				error = read(nullptr, CATALOG_SEARCH_RIGHT);
 			}
 		}
+		if (error != Error::NONE) {
+			return error;
+		}
+		error = add_song_instruments(spec);
 		if (error != Error::NONE) {
 			return error;
 		}
