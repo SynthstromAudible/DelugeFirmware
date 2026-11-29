@@ -154,6 +154,22 @@ public:
 		(void)instrumentClipView.padAction(kDisplayWidth + 1, y, velocity);
 	}
 	void vertical(int32_t offset) override { (void)instrumentClipView.verticalEncoderAction(offset); }
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
+		// `LoadInstrumentPresetUI::renderSidebar`: over the keyboard, the clip view's sidebar.
+		if (getRootUI() != &keyboardScreen) {
+			return std::nullopt;
+		}
+		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, nullptr);
+		deluge::ui::scenes::bind::ClipSidebar pads{};
+		for (size_t y = 0; y < pads.size(); ++y) {
+			for (size_t x = 0; x < pads[y].size(); ++x) {
+				const RGB& c = image[y][kDisplayWidth + x];
+				pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
+			}
+		}
+		return pads;
+	}
 
 private:
 	/// @return The snapshot a load of @p target is asked for with, read off the catalogue now.

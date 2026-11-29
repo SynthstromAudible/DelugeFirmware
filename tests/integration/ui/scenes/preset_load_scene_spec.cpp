@@ -8,6 +8,7 @@
 #include "support/fake_song_ports.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
@@ -230,6 +231,18 @@ describe preset_load_scene("the preset load browser", $ {
 		expect(error_queued(Error::FILE_CORRUPTED)).to_be_true();
 		expect(closes(o.pad(16, 0, 64))).to_be_true();
 		expect(pl::preset_load_scene().greyout_mask().cols).to_equal(uint32_t{0b10});
+	});
+
+	it("draws the clip's sidebar over a view whose own is another, and leaves the sidebar to a clip view", _ {
+		Opened o{bind::PresetLoadRow::Synth, true};
+		expect(static_cast<int>(pl::preset_load_scene().pad_regions())).to_equal(static_cast<int>(deluge::ui::shell::PadRegions::Main));
+		o.load.sidebar = bind::ClipSidebar{};
+		(*o.load.sidebar)[3][1] = {.r = 10, .g = 20, .b = 30};
+		deluge::ui::test::GridRig rig;
+		pl::preset_load_scene().render_grid(rig.frame);
+		expect(static_cast<int>(pl::preset_load_scene().pad_regions())).to_equal(static_cast<int>(deluge::ui::shell::PadRegions::All));
+		const RGB c = rig.frame.peek(17, 3);
+		expect(static_cast<int>(c.g)).to_equal(20);
 	});
 
 	it("greys every column and leaves on the audition column when no clip is beneath", _ {

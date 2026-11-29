@@ -77,9 +77,12 @@ public:
 	std::optional<uint32_t> next_timer() const override;
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
-	/// The main pads alone: the sidebar is drawn by the view beneath (`LoadInstrumentPresetUI::renderSidebar`), and
-	/// its pads are this browser's to answer.
-	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
+	/// The main pads, and the sidebar only over a view whose own sidebar is not the clip's (the keyboard's), where the
+	/// browser draws the clip's (`LoadInstrumentPresetUI::renderSidebar`). The sidebar's pads are this browser's to
+	/// answer either way.
+	deluge::ui::shell::PadRegions pad_regions() const override {
+		return sidebar_.has_value() ? deluge::ui::shell::PadRegions::All : deluge::ui::shell::PadRegions::Main;
+	}
 	deluge::ui::shell::GridPadClaim grid_pad_claim() const override { return deluge::ui::shell::GridPadClaim::All; }
 	bool occludes_grid() const override { return false; }
 	/// `LoadInstrumentPresetUI` is a plain `UI`: the playhead stops under the browser.
@@ -171,6 +174,8 @@ private:
 	deluge::ui::widgets::core::ScrollText row_scroll_{};
 	bool back_blink_restart_ = true;
 	uint32_t last_render_ms_ = 0;
+	/// The clip's sidebar, over the keyboard; read each grid pass.
+	std::optional<bind::ClipSidebar> sidebar_;
 };
 
 /// @return The preset load browser.

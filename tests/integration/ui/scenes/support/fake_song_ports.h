@@ -190,6 +190,8 @@ struct FakePresetLoad final : bind::PresetLoad {
 		calls.emplace_back(std::string{"audition("} + std::to_string(y) + (velocity > 0 ? ",down)" : ",up)"));
 	}
 	void vertical(int32_t offset) override { calls.emplace_back("vertical(" + std::to_string(offset) + ")"); }
+	std::optional<bind::ClipSidebar> sidebar; ///< what `clip_sidebar` answers
+	[[nodiscard]] std::optional<bind::ClipSidebar> clip_sidebar() override { return sidebar; }
 
 	/// @brief The load out ends, with @p with_error when given.
 	void land(std::optional<int16_t> with_error = std::nullopt) {

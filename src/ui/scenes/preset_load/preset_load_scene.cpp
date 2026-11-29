@@ -152,6 +152,7 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 	cursor_blink_ = {};
 	row_scroll_ = {};
 	back_blink_restart_ = true;
+	sidebar_.reset();
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 
@@ -647,6 +648,15 @@ void PresetLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	last_render_ms_ = f.now_ms();
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);
 	favourites_.render(f, true);
+	sidebar_ = is_open() ? ctx_.ports.preset_load->clip_sidebar() : std::nullopt;
+	if (sidebar_.has_value()) {
+		for (size_t y = 0; y < sidebar_->size(); ++y) {
+			for (size_t x = 0; x < (*sidebar_)[y].size(); ++x) {
+				const bind::SidebarPad& p = (*sidebar_)[y][x];
+				(void)f.pad(static_cast<int32_t>(kMuteColumn + x), static_cast<int32_t>(y), RGB{p.r, p.g, p.b});
+			}
+		}
+	}
 	if (backspace_due_ms_.has_value()) {
 		const int32_t due = static_cast<int32_t>(*backspace_due_ms_ - last_render_ms_);
 		f.gate().request_repaint_after(static_cast<uint32_t>(due > 0 ? due : 0), last_render_ms_);

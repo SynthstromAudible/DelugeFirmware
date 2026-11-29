@@ -9,6 +9,7 @@
 /// visit started from. The loader shows a load's error itself, as it ends; the browser takes the outcome to know
 /// whether to close.
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -49,6 +50,15 @@ struct PresetLoadOutcome {
 	LoadEnd end = LoadEnd::Loaded;
 	std::optional<int16_t> error; ///< as a notice error code; none when it landed
 };
+
+/// @brief One pad of the clip's sidebar, as the clip's view lights it.
+struct SidebarPad {
+	uint8_t r = 0;
+	uint8_t g = 0;
+	uint8_t b = 0;
+};
+/// @brief The clip's sidebar: eight rows from the bottom, the mute column then the audition column.
+using ClipSidebar = std::array<std::array<SidebarPad, 2>, 8>;
 
 /// @brief The preset loader, bound to what it loads into.
 class PresetLoad {
@@ -102,6 +112,9 @@ public:
 	virtual void audition(uint8_t y, int32_t velocity) = 0;
 	/// @brief The vertical encoder, for the clip's view.
 	virtual void vertical(int32_t offset) = 0;
+	/// @return The clip's sidebar, which the browser draws over a view whose own sidebar is another (the keyboard's
+	///         layout pads); none over a view that draws the clip's itself.
+	[[nodiscard]] virtual std::optional<ClipSidebar> clip_sidebar() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind
