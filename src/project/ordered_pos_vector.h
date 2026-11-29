@@ -57,6 +57,9 @@ class OrderedPosVector {
 	/// What an insert or erase at a caller's index reports: an element type that sets kIndexedEditsAreCompound (the
 	/// automation node) has its index ops checked for an enclosing compound edit.
 	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NODES_AT_INDEX : kEdit;
+	/// What a change of storage alone (a reserve) reports: the probe still hears of it, since the elements may move,
+	/// but the elements and their order stay, so it is no change of the topology.
+	static constexpr ModelEdit kStorageEdit = kEdit == ModelEdit::TOPOLOGY ? ModelEdit::NODES : kEdit;
 
 public:
 	OrderedPosVector() = default;
@@ -144,7 +147,7 @@ public:
 	/// @param numAdditionalElementsNeeded Number of extra elements to make room for.
 	/// @return Success, or AllocError::OUT_OF_MEMORY.
 	std::expected<void, AllocError> reserveExtra(int32_t numAdditionalElementsNeeded) {
-		EditGuard guard{kEdit};
+		EditGuard guard{kStorageEdit};
 		try {
 			elements_.reserve(elements_.size() + numAdditionalElementsNeeded);
 		} catch (...) {

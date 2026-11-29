@@ -98,6 +98,8 @@
 #include <string_view>
 #include <vector>
 
+#include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 
@@ -131,6 +133,32 @@ void check_topology(const char* when) {
 	}
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
+		failures++;
+	}
+	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
+	const std::optional<deluge::model::TopologySnapshot> records =
+	    deluge::model::build_topology_snapshot(currentSong->project.topology, *currentSong);
+	if (published == nullptr || !records || !(*published == *records)) {
+		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
+		failures++;
+	}
+	// Equivalence: the incremental publication equals a rebuild from the runtime. Only when every instance carries an
+	// id: the rebuild then mints none, so neither the song's runtime nor its records are touched.
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		for (const ClipInstance& instance : output->clipInstances) {
+			if (!instance.id) {
+				std::fprintf(io.err, "EQUIVALENCE FAIL after %s: an instance carries no id\n", when);
+				failures++;
+				return;
+			}
+		}
+	}
+	deluge::project::Topology scratch_ids = currentSong->project.topology;
+	const std::optional<deluge::model::TopologySnapshot> rebuilt =
+	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids), *currentSong);
+	if (published == nullptr || !rebuilt || !(*published == *rebuilt)) {
+		std::fprintf(io.err, "EQUIVALENCE FAIL after %s: the published snapshot is not one rebuilt from scratch\n",
+		             when);
 		failures++;
 	}
 }
@@ -172,6 +200,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 		return nullptr;
 	}
 	currentSong = song;
+	deluge::bridge::mark_topology_dirty(); // as the app's song change does: the next publish point publishes it
 	song->setCurrentClip(nullptr);
 	return song;
 }

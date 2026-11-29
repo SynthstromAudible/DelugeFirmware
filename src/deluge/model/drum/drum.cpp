@@ -17,6 +17,7 @@
 
 #include "model/drum/drum.h"
 #include "dsp/core/fixed_point.h"
+#include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"
 
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
@@ -29,6 +30,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
 #include "project/doc_drum.h" // complete DocDrum type — the authoritative store for the drum name
@@ -190,4 +192,12 @@ justSend:
 	}
 
 	expressionValueChangesMustBeDoneSmoothly = false;
+}
+
+void Drum::setId(uint32_t id) {
+	AudioExcludedSection section; // the render's lists count only the members with an id
+	if (!id_) {
+		deluge::bridge::mark_topology_dirty();
+	}
+	id_ = id;
 }

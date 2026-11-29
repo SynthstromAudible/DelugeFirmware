@@ -69,10 +69,12 @@
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
+#include "scenarios/slot_coherence.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -314,6 +316,9 @@ void stepCapturing() {
 }
 
 void report() {
+	if (const std::string shadow = deluge::harness::topology_shadow_failure("RP"); !shadow.empty()) {
+		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
+	}
 	const uint32_t released = deluge_host_midi_script_released();
 	printf("RP-MIDI events=%d released=%u\n", std::max(g_midiEvents, 0), released);
 	if (g_midiEvents > 0 && released != static_cast<uint32_t>(g_midiEvents)) {

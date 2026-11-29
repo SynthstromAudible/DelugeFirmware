@@ -135,6 +135,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
@@ -1303,6 +1304,9 @@ void report() {
 	printf("RS-TOPOLOGY coherent=%d %s\n", topology.empty() ? 1 : 0, topology.c_str());
 	if (!topology.empty()) {
 		g_report.fail("TOPOLOGY the records differ from the song's lists");
+	}
+	if (const std::string shadow = deluge::harness::topology_shadow_failure("RS"); !shadow.empty()) {
+		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
 	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {

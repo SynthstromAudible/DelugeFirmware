@@ -48,7 +48,7 @@ public:
 
 	std::expected<void, Error> reserveExtra(int32_t numAdditionalElementsNeeded) {
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
-		noteEdit();
+		note_storage_edit();
 		try {
 			clips_.reserve(clips_.size() + numAdditionalElementsNeeded);
 		} catch (deluge::exception&) {
@@ -80,6 +80,9 @@ public:
 	/// @param a Index of the first clip.
 	/// @param b Index of the second clip.
 	void swapClips(int32_t a, int32_t b) {
+		if (a == b) {
+			return; // no change
+		}
 		AudioExcludedSection section; // the render walks this container: see noteEdit()
 		noteEdit();
 		std::swap(clips_[a], clips_[b]);
@@ -104,6 +107,9 @@ private:
 	/// marks the MIDI mapping index stale: it offers a session clip's mute command at the clip's place in the session.
 	/// Another song's (one a load is building) is indexed once it is made current, which marks the index itself.
 	void noteEdit() const;
+	/// A change of storage alone (a reserve): reported to the probe, since the clips may move, but the list's order
+	/// and contents stay, so neither the mapping index nor the topology is marked.
+	void note_storage_edit() const;
 
 	deluge::fast_vector<Clip*> clips_{};
 };

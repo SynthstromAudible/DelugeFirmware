@@ -114,6 +114,7 @@
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
 #include "instruments/classic/state_access.h"
+#include "model/topology/topology_publication.h"
 #include "processing/engines/render_domain.h"
 
 namespace params = deluge::modulation::params;
@@ -1000,6 +1001,12 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// A new block: advance the lifetime epoch, then let go of everything retired since the last one -- before any
 	// walk below can reach it.
 	renderRetirementStep();
+#ifdef DELUGE_HOST
+	// The published topology snapshot, held to the lists this block walks
+	if (currentSong != nullptr) {
+		deluge::model::check_topology_shadow(*currentSong);
+	}
+#endif
 
 	bool offline = stemExport.processStarted && stemExport.renderOffline;
 
@@ -2261,9 +2268,21 @@ deluge::util::SnapshotDomain& renderDomain() {
 	return renderDomain_;
 }
 
+/// The published topology snapshot may name what is being retired: it is withdrawn first, so it is retired no later
+/// than the object, and the next publish point publishes one without it.
+namespace {
+void withdraw_topology_naming(const void* object) {
+	deluge::model::clear_published_topology();
+#ifdef DELUGE_HOST
+	deluge::model::check_retired_unnamed(object);
+#endif
+}
+} // namespace
+
 void retire(SoundDrum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
+	withdraw_topology_naming(drum);
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
 		auto* d = static_cast<SoundDrum*>(p);
 		checkLetGoBeforeDestroy(nullptr, d);
@@ -2276,6 +2295,7 @@ void retire(SoundDrum* drum) {
 void retire(Output* output) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
+	withdraw_topology_naming(output);
 	handOver(RetireRequest{.output = output}, output, [](void* p) {
 		auto* o = static_cast<Output*>(p);
 		checkLetGoBeforeDestroy(o, nullptr);
@@ -2308,6 +2328,7 @@ void retire(Clip* clip) {
 		}
 	}
 	view.releaseKnobsIfOn(*clip);
+	withdraw_topology_naming(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);
 		void* memory = dynamic_cast<void*>(c);
@@ -2327,6 +2348,12 @@ void retire(Song* song) {
 	// the old song and no request is left naming it once it is freed.
 	deluge::playback::applyRenderRequests();
 	view.releaseKnobsIfOnSong(*song);
+	withdraw_topology_naming(song);
+#ifdef DELUGE_HOST
+	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		deluge::model::check_retired_unnamed(output);
+	}
+#endif
 	handOver(RetireRequest{.song = song}, song, [](void* p) {
 		auto* s = static_cast<Song*>(p);
 		for (Output* first :

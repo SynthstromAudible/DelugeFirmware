@@ -261,6 +261,8 @@ fn table_row(name: &str) -> Option<&'static Scenario> {
 // libdeluge ABI that bindgen covers.
 unsafe extern "C" {
     fn deluge_unguarded_structural_edits_total() -> u32;
+    fn deluge_topology_mismatches() -> u32;
+    fn deluge_topology_retired_while_named() -> u32;
     fn deluge_scenario_find(name: *const c_char) -> *const Scenario;
 }
 
@@ -840,6 +842,27 @@ fn hard_exit(mut code: i32) -> ! {
     let unguarded = unsafe { deluge_unguarded_structural_edits_total() };
     if unguarded != 0 {
         println!("GUARD-UNGUARDED total={unguarded}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Blocks whose published topology snapshot differed from the render's lists with every noted change published
+    // (`model/topology/topology_publication.h`). Any fails an otherwise passing run (exit 3); nothing is printed on a
+    // clean run.
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let topology_mismatches = unsafe { deluge_topology_mismatches() };
+    if topology_mismatches != 0 {
+        println!("TOPOLOGY-MISMATCH n={topology_mismatches}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Objects retired while the published topology snapshot still named them: one could be freed before the snapshot
+    // (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let retired_while_named = unsafe { deluge_topology_retired_while_named() };
+    if retired_while_named != 0 {
+        println!("TOPOLOGY-RETIRED-NAMED n={retired_while_named}");
         if code == 0 {
             code = 3;
         }

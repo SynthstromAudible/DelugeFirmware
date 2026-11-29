@@ -38,6 +38,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound.h"
@@ -509,6 +510,23 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 		}
 	}
 	return failures;
+}
+
+std::string topology_shadow_failure(const char* prefix) {
+	const model::TopologyShadowCounts counts = model::topology_shadow_counts();
+	std::printf("%s-TOPOLOGY-SHADOW agreed=%u mismatches=%u stale=%u longest_stale_run=%u\n", prefix,
+	            static_cast<unsigned>(counts.agreed), static_cast<unsigned>(counts.mismatches),
+	            static_cast<unsigned>(counts.stale), static_cast<unsigned>(counts.longest_stale_run));
+	if (counts.mismatches != 0) {
+		return "the published snapshot differed from the render's lists";
+	}
+	if (counts.agreed == 0) {
+		return "no block found a published snapshot that matched, so nothing was compared";
+	}
+	if (counts.longest_stale_run > kLongestStaleRun) {
+		return "the published snapshot stayed behind a noted change for too many blocks";
+	}
+	return {};
 }
 
 } // namespace deluge::harness

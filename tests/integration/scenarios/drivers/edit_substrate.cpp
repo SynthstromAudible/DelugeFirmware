@@ -59,6 +59,7 @@
 #include "instruments/classic/state_access.h"
 #include "io/midi/mapping_index.h"
 #include "model/drum/drum.h"
+#include "model/drum/gate_drum.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/set_chain_view.h"
@@ -80,6 +81,8 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 #include "processing/audio_output.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
@@ -1351,6 +1354,23 @@ void testTwoOutputsOneIdInFile() {
 		          && topology.tracks[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
 		      "topology: the tracks are in the output list's order");
 	}
+	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,
+	      "topology: reading the runtime again gives the records the load made");
+	const std::optional<deluge::model::TopologySnapshot> snapshot =
+	    deluge::model::build_topology_snapshot(topology, *song);
+	check(snapshot.has_value(), "snapshot: every recorded id names a runtime object");
+	if (snapshot && snapshot->tracks.size() == 2) {
+		check(snapshot->tracks[0].runtime == synths[0] && snapshot->tracks[1].runtime == synths[1],
+		      "snapshot: the tracks are the output list's outputs, in order");
+		std::vector<Clip*> session;
+		for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {
+			session.push_back(song->live.clips.session_clips[i]);
+		}
+		check(snapshot->session_clips == session, "snapshot: the session clips are the song's, in order");
+	}
+	else {
+		check(false, "snapshot: two tracks");
+	}
 	// A clip moved to another output already in the song changes no list: only its own mark reaches the records
 	InstrumentClip* moved = nullptr;
 	for (size_t i = 0; i < song->live.clips.session_clips.size(); ++i) {
@@ -1378,6 +1398,50 @@ void testTwoOutputsOneIdInFile() {
 		}
 		deluge::bridge::refresh_topology_if_dirty(*song);
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow an added instance");
+	}
+	{
+		// Room for an instance is storage, not an instance
+		const uint32_t before = deluge::model::topology_generation();
+		(void)synths[0]->clipInstances.reserveExtra(1);
+		check(deluge::model::topology_generation() == before,
+		      "topology: reserving room for an output's instances does not mark the topology");
+	}
+	{
+		// A first id makes a drum one the topology counts; a second changes nothing it counts
+		GateDrum drum;
+		const uint32_t before = deluge::model::topology_generation();
+		drum.setId(1);
+		check(deluge::model::topology_generation() != before, "topology: a drum's first id marks the topology");
+		const uint32_t after = deluge::model::topology_generation();
+		drum.setId(2);
+		check(deluge::model::topology_generation() == after, "topology: a drum's later id does not mark it again");
+	}
+	check(currentSong != nullptr && !currentSong->live.clips.session_clips.empty(),
+	      "topology: the current song has a session clip to check its marks with");
+	if (currentSong != nullptr && !currentSong->live.clips.session_clips.empty()) {
+		// A reserve moves storage, not the order: the interaction tier reserves every pass, and each mark republishes
+		ClipArray& clips = currentSong->live.clips.session_clips;
+		const uint32_t before = deluge::model::topology_generation();
+		(void)clips.reserveExtra(1);
+		check(deluge::model::topology_generation() == before,
+		      "topology: reserving room in the current song's clips does not mark the topology");
+		clips.swapClips(0, 0);
+		check(deluge::model::topology_generation() == before,
+		      "topology: swapping a clip with itself does not mark the topology");
+		// A real edit, undone at once: the clip is added at the end and taken off again
+		const int32_t end = static_cast<int32_t>(clips.size());
+		if (clips.insertClipAt(clips[0], end)) {
+			(void)clips.erase(clips.begin() + end);
+		}
+		check(deluge::model::topology_generation() != before,
+		      "topology: an edit of the current song's clips marks the topology");
+		// A retire withdraws the snapshot with nothing noted (an object the topology never held): the next publish
+		// point publishes again all the same
+		deluge::bridge::refresh_topology_if_dirty();
+		deluge::model::clear_published_topology();
+		deluge::bridge::refresh_topology_if_dirty();
+		check(deluge::model::published_topology() != nullptr,
+		      "topology: a withdrawn snapshot is published again at the next publish point");
 	}
 	check(synths[0]->id() != synths[1]->id(), "read ids: the second synth on one id takes an id of its own");
 	for (SoundInstrument* synth : synths) {
