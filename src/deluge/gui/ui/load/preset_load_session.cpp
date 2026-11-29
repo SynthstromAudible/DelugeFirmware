@@ -139,10 +139,12 @@ bool PresetLoadSession::changeToCv() {
 }
 
 void PresetLoadSession::revert() {
-	// Only a visit that changed the instrument in one of the two ways, not both, is put back.
-	if (changedInstrumentForClip_ == replacedWholeInstrument_) {
+	if (!changedInstrumentForClip_ && !replacedWholeInstrument_) {
 		return;
 	}
+	// A visit that moved the clip off an instrument it shared moves it back, whatever it replaced after: the first
+	// instrument stayed in the song with its other clips.
+	const bool replaceWhole = replacedWholeInstrument_ && !changedInstrumentForClip_;
 
 	Availability availabilityRequirement{};
 	bool oldInstrumentShouldBeReplaced = true;
@@ -155,7 +157,7 @@ void PresetLoadSession::revert() {
 	}
 
 	// Replacing the whole instrument, where that is not allowed, is a no-go.
-	if (replacedWholeInstrument_ && !oldInstrumentShouldBeReplaced) {
+	if (replaceWhole && !oldInstrumentShouldBeReplaced) {
 		return;
 	}
 
@@ -214,7 +216,7 @@ void PresetLoadSession::revert() {
 				                                         .outputType = initialOutputType_,
 				                                         .clip = clip_,
 				                                         .instrumentToReplace = instrumentToReplace_,
-				                                         .replaceWhole = replacedWholeInstrument_,
+				                                         .replaceWhole = replaceWhole,
 				                                         .needToAdd = true}});
 				return;
 			}
@@ -225,7 +227,7 @@ void PresetLoadSession::revert() {
 	swapRevert({.outputType = initialOutputType_,
 	            .clip = clip_,
 	            .instrumentToReplace = instrumentToReplace_,
-	            .replaceWhole = replacedWholeInstrument_,
+	            .replaceWhole = replaceWhole,
 	            .needToAdd = needToAddInstrumentToSong},
 	           initialInstrument);
 }

@@ -12,6 +12,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
 #include "ui/scenes/bind/ports/catalogue.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
@@ -129,6 +130,26 @@ describe preset_load_port("the host's preset loader", $ {
 		expect(static_cast<int>(out->end)).to_equal(static_cast<int>(bind::LoadEnd::Cloned));
 		expect(out->error.has_value()).to_be_false();
 		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT001 2"});
+	});
+
+	it("puts a clip it moved off a shared instrument back on it, though a later load replaced the whole instrument", _ {
+		Scope scope;
+		InstrumentClip* const other = fx::detail::make_session_clip(scope.song.song);
+		ParamManagerForTimeline params;
+		(void)params.cloneParamCollectionsFrom(&scope.song.clip->paramManager, false, true);
+		other->setAudioInstrument(scope.song.instrument, scope.song.song, true, &params);
+		other->activeIfNoSolo = false; // two active session clips may not share an instrument, so a revert onto it waits
+		scope.song.song->setCurrentClip(scope.song.clip);
+		(void)scope.port.scroll_load(Scope::at("SYNT001")); // the clip alone moves: the instrument is shared
+		run_out();
+		expect(scope.song.clip->output).not_().to_equal(static_cast<Output*>(scope.song.instrument));
+		(void)scope.port.scroll_load(Scope::at("SYNT002")); // the clip's own instrument now, replaced whole
+		run_out();
+		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT002"});
+		scope.port.revert(Scope::at("SYNT002"));
+		run_out();
+		expect(scope.song.clip->output).to_equal(static_cast<Output*>(scope.song.instrument));
+		expect(other->output).to_equal(static_cast<Output*>(scope.song.instrument));
 	});
 
 	it("drops nothing when no load is out", _ {

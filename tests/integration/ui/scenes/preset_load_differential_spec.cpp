@@ -740,6 +740,7 @@ const std::vector<CaseSpec>& cases() {
 		s.clear();
 
 		// Revert after a session both changed the clip's instrument (it shared it) and replaced the whole instrument.
+		// Both clips are active, so neither side may put the clip back on the shared instrument (D222).
 		turn(s, EncoderRole::Select, 1);
 		turn(s, EncoderRole::Select, 1);
 		click(s, ButtonId::Back);
