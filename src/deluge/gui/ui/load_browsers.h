@@ -24,6 +24,14 @@ bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentCl
 /// @return Whether it is open.
 bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex);
 
+/// @brief How the pattern load browser pastes, as the clip view's LOAD + X picks it with CROSS SCREEN or SCALE held.
+enum class PatternPaste : uint8_t { Plain, NoOverwrite, NoScaling };
+
+/// @brief Open the pattern load browser on the current clip: a melodic clip's, a kit's whole (affect-entire), or its
+///        selected drum's; pasting as @p paste says.
+/// @return Whether it is open.
+bool openPatternLoadBrowser(PatternPaste paste);
+
 /// @brief Open the file browser on the MIDI device definition row for the current clip's MIDI track, as its menu's
 ///        LINKED does.
 /// @return Whether it is open.

@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
@@ -388,19 +387,13 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 				return ActionResult::DEALT_WITH;
 			}
 
-			openUI(&loadPatternUI);
-			if (Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT)) {
-				// Setup for gently pasting notes
-				loadPatternUI.setupLoadPatternUI(false, false);
-			}
-			else if (Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)) {
-				// Setup for keeping original Scale on paste
-				loadPatternUI.setupLoadPatternUI(true, true);
-			}
-			else {
-				// Default Load
-				loadPatternUI.setupLoadPatternUI();
-			}
+			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
+			using deluge::gui::ui::PatternPaste;
+			const PatternPaste paste =
+			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
+			    : Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
+			                                                                     : PatternPaste::Plain;
+			(void)deluge::gui::ui::openPatternLoadBrowser(paste);
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			currentUIMode = UI_MODE_NONE;

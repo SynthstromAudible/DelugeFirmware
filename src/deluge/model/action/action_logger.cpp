@@ -17,7 +17,6 @@
 #include "model/action/action_logger.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -111,7 +110,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for the pattern load browser, which pastes into the clip's note rows
 	if ((getCurrentUI() != getRootUI())
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && (getCurrentUI() != &loadPatternUI)) {
+	    && !deluge::gui::ui::patternLoadOpen()) {
 		return nullptr;
 	}
 

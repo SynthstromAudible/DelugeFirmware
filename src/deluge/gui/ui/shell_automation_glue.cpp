@@ -47,6 +47,7 @@
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/transition.h"
+#include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
@@ -375,6 +376,11 @@ bool browserTakesRecord() {
 	       && browser.browser_id() == deluge::ui::scenes::browser::BrowserId::Sample
 	       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE && getCurrentClip() != nullptr
 	       && getCurrentClip()->type != ClipType::AUDIO;
+}
+
+bool patternBrowserTakesPlay() {
+	return &deluge::gui::ui::shellRuntime().shell().stack().input_top()
+	       == &deluge::ui::scenes::pattern_load::pattern_load_scene();
 }
 
 bool recorderTakesRecord(bool on) {

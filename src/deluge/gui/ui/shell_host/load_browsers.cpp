@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -12,6 +13,7 @@
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "model/clip/clip.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
@@ -72,6 +74,28 @@ bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentCl
 bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex) {
 	deluge::gui::shell_host::bind_preset_load_kit_row(&kit, &clip, drum, &row, rowIndex);
 	return open_browser();
+}
+
+bool openPatternLoadBrowser(PatternPaste paste) {
+	namespace pt = deluge::ui::scenes::pattern_load;
+	namespace bind = deluge::ui::scenes::bind;
+	Output* const output = getCurrentOutput();
+	if (output == nullptr || output->type == OutputType::AUDIO) {
+		return false;
+	}
+	// `LoadPatternUI::opened`: a kit's pattern is the whole kit's under affect-entire, else the selected drum's.
+	const bool kit = output->type == OutputType::KIT;
+	const bind::PatternRow row = !kit                             ? bind::PatternRow::Melodic
+	                             : getRootUI()->getAffectEntire() ? bind::PatternRow::Kit
+	                                                              : bind::PatternRow::Drum;
+	const bind::PasteMode mode = paste == PatternPaste::NoOverwrite ? bind::PasteMode::NoOverwrite
+	                             : paste == PatternPaste::NoScaling ? bind::PasteMode::NoScaling
+	                                                                : bind::PasteMode::Plain;
+	deluge::gui::shell_host::bind_pattern_load(row, mode);
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	pt::pattern_load_scene().open(ctx);
+	return open_scene({.kind = pt::kPatternLoadSceneKind, .arg = 0}, [] { pt::pattern_load_scene().cancel_open(); });
 }
 
 bool patternLoadOpen() {

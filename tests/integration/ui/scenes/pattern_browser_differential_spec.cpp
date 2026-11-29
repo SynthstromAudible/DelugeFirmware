@@ -1,16 +1,15 @@
 /// @file
 /// @brief The pattern and MIDI device browsers against legacy's own.
 ///
-/// Legacy's side is frozen (`tests/golden/ui/pattern_browser_oracle/`): each case makes a song whose current clip
-/// holds what the case needs, opens one of the four legacy browsers as the clip view's gesture does, plays the case's
-/// steps, and records the OLED page, the pads as they are sent, the popups and errors, the browser's digest and the
-/// model's (`support/pattern_browser_answers.h`) after each. Reads and saves run for real, off
-/// `tests/fixtures/card-pattern.card`, whose patterns and definitions the setup writes once. The freezer writes the
-/// files only when `PATTERN_BROWSER_ORACLE_OUT` names a directory.
+/// Legacy's side is frozen (`tests/golden/ui/pattern_browser_oracle/`): for each case, the OLED page, the pads as they
+/// were sent, the popups and errors, the browser's digest and the model's (`support/pattern_browser_answers.h`) after
+/// each step of the four legacy browsers, opened as the clip view's gestures opened them (the pattern load's open-time
+/// preview made as `main`, which lists synchronously, made it). Each case is replayed here into its scene, on a shell
+/// over the fake surfaces with the app's hosts beneath, and compared frame by frame. Reads, loads and saves run for
+/// real, off `tests/fixtures/card-pattern.card`, whose patterns and definitions `support/pattern_card.h` writes.
 ///
-/// UI timers never fire in this harness, so the side drives what they would: the listing's ticks, the pattern read's
-/// and the instrument load's jobs and the save job after every step, and the long-press timer once where a case holds
-/// a button.
+/// UI timers never fire in this harness, so a side drives what they would: the pattern read's, the instrument load's
+/// and the save job's runs after every step, and the long-press time once where a case holds a button.
 
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
@@ -27,10 +26,8 @@
 #include "fakes.h"
 #include "gui/context_menu/delete_file.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/load_pattern_ui.h"
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save/document_jobs.h"
@@ -38,8 +35,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -236,7 +231,7 @@ std::string popups_and_errors(const std::vector<deluge::ui::scenes::spec::PopupE
 	return out;
 }
 
-// --- legacy's side --------------------------------------------------------------------------------------
+// --- the LEDs a digest lists ---------------------------------------------------------------------------
 
 struct LedName {
 	IndicatorLED led;
@@ -258,234 +253,10 @@ constexpr std::array kLeds{
     LedName{IndicatorLED::CROSS_SCREEN_EDIT, "CROSS_SCREEN_EDIT"},
 };
 
-std::string legacy_leds() {
-	std::string out;
-	for (const LedName& l : kLeds) {
-		const bool blinking = indicator_leds::getLedBlinkerIndex(l.led) != 255;
-		const bool on = indicator_leds::ledStates[static_cast<uint8_t>(l.led)];
-		if (!out.empty()) {
-			out += ' ';
-		}
-		out += std::format("{}={}", l.name, blinking ? "blink" : (on ? "on" : "off"));
-	}
-	return out;
-}
-
 /// @brief Legacy's full greyout (`PadLEDs::doGreyoutInstantly`'s 1 x 6500000), the shell's `kGreyoutAmountFull`.
 constexpr int32_t kGreyoutFull = 6500000;
 
-/// @brief The browser state a digest reads that `Browser` keeps to itself.
-struct Peek : Browser {
-	[[nodiscard]] static int32_t selected() { return fileIndexSelected; }
-};
-
-/// @return Which screen is up, as the digest names it.
-std::string_view top_name() {
-	UI* const ui = getCurrentUI();
-	if (ui == &loadPatternUI) {
-		return "load_pattern";
-	}
-	if (ui == &deluge::gui::context_menu::deleteFile) {
-		return "delete_menu";
-	}
-	return "none";
-}
-
-deluge::hid::Button legacy_button(ButtonId b) {
-	using namespace deluge::hid::button;
-	switch (b) {
-	case ButtonId::SelectEnc:
-		return SELECT_ENC;
-	case ButtonId::Load:
-		return LOAD;
-	case ButtonId::Save:
-		return SAVE;
-	case ButtonId::Shift:
-		return SHIFT;
-	case ButtonId::Play:
-		return PLAY;
-	case ButtonId::XEnc:
-		return X_ENC;
-	case ButtonId::Back:
-	default:
-		return BACK;
-	}
-}
-
-/// @brief One of the legacy load browsers, opened over the clip view as the clip view's gesture opens it.
-class LegacySide final : public diff::Side {
-public:
-	LegacySide(const CaseSpec& spec, SongScope& song) : spec_(spec), song_(song) {}
-	~LegacySide() override {
-		settle(true);
-		// Whatever the case left up is closed as the user would close it, so no listing or typed name carries into the
-		// next case: a menu first, then the browser beneath (`Browser::close` empties its listing).
-		for (int32_t i = 0; i < 4 && top_name() != "none"; ++i) {
-			UI* const ui = getCurrentUI();
-			if (ui == &loadPatternUI) {
-				loadPatternUI.close();
-			}
-			else {
-				ui->close();
-			}
-			settle(true);
-		}
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-	}
-	LegacySide(const LegacySide&) = delete;
-	LegacySide& operator=(const LegacySide&) = delete;
-
-	void enter() override {
-		steps_ = 0;
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipView);
-		// The clip view has drawn its sidebar before a browser opens over it.
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
-		for (const LedName& l : kLeds) {
-			indicator_leds::stopLedBlinking(l.led);
-			indicator_leds::setLedState(l.led, false);
-		}
-		switch (spec_.opens) {
-		case Opens::LoadPattern:
-			// `InstrumentClipMinder::buttonAction`'s LOAD + X: the browser opens, then its paste mode is set up while
-			// the opening listing is still out.
-			if (openUI(&loadPatternUI)) {
-				switch (spec_.mode) {
-				case Mode::Plain:
-					loadPatternUI.setupLoadPatternUI();
-					break;
-				case Mode::NoOverwrite:
-					loadPatternUI.setupLoadPatternUI(false, false);
-					break;
-				case Mode::NoScaling:
-					loadPatternUI.setupLoadPatternUI(true, true);
-					break;
-				}
-			}
-			break;
-		case Opens::LoadMidi:
-		case Opens::SavePattern:
-		case Opens::SaveMidi:
-			// The scenes' cases: `SaveSide` and `MidiLoadSide`.
-			break;
-		}
-		settle(true);
-		if (spec_.opens == Opens::LoadPattern) {
-			// `main` lists synchronously, so `setupLoadPatternUI`'s preview finds the entry the listing lands on; here
-			// the listing ends a tick later, and the preview is asked for again once it has, as `main` would have made
-			// it.
-			(void)loadPatternUI.performLoad();
-			settle(true);
-		}
-	}
-
-	void feed(const diff::Step& s, uint32_t /*at_ms*/) override {
-		++steps_;
-		UI* const ui = getCurrentUI();
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			(void)Buttons::buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == EncoderRole::Select) {
-				ui->selectEncoderAction(static_cast<int8_t>(s.detents));
-			}
-			else if (s.encoder == EncoderRole::Horizontal) {
-				(void)ui->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == EncoderRole::Vertical) {
-				(void)ui->verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-		if (spec_.hold_after != 0 && steps_ == spec_.hold_after) {
-			(void)getCurrentUI()->timerCallback();
-		}
-		settle(true);
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame f;
-		const std::string_view top = top_name();
-		if (top != "none") {
-			deluge::hid::display::OLED::main.clear();
-			// As the device composes the panel: a UI that shows the one beneath (a context menu) draws over it.
-			if (getCurrentUI()->oledShowsUIUnderneath && getUIUpOneLevel() != nullptr) {
-				getUIUpOneLevel()->renderOLED(deluge::hid::display::OLED::main);
-			}
-			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
-			const auto& canvas = deluge::hid::display::OLED::main;
-			f.oled = page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
-			// The pads as they are sent (`PadLEDs::prepareColour`): the greyout the UIs ask for, at its full amount.
-			const auto [cols, rows] = getUIGreyoutColsAndRows();
-			for (size_t y = 0; y < f.pads.size(); ++y) {
-				for (size_t x = 0; x < f.pads[y].size(); ++x) {
-					RGB c = PadLEDs::image[y][x];
-					const bool greyed = ((rows >> y) & 1U) != 0 || ((cols >> (f.pads[y].size() - 1 - x)) & 1U) != 0;
-					if (greyed) {
-						c = c.greyOut(kGreyoutFull);
-					}
-					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
-				}
-			}
-		}
-		// A closed browser's frame is the model alone: what legacy leaves in its browser state and the view's LEDs
-		// after it closes is no browser's.
-		f.model = top == "none" ? closed_digest(spec_, song_)
-		                        : fx::browser_digest(top, model_digest(spec_, song_), legacy_leds(),
-		                                             Browser::currentDir, QwertyUI::enteredText, Peek::selected());
-		f.popups = popups_and_errors(popups_.events());
-		popups_.clear();
-		return f;
-	}
-
-private:
-	/// @brief Run the listing's ticks, and with @p jobs the pattern read's, the instrument load's and the save job,
-	///        until all are idle.
-	static void settle(bool jobs) {
-		for (int32_t i = 0; i < 20000; ++i) {
-			bool busy = false;
-			if (Browser::isListingInProgress()) {
-				getCurrentUI()->graphicsRoutine();
-				busy = true;
-			}
-			if (jobs && deluge::gui::patternLoader.inFlight()) {
-				deluge::gui::patternLoader.routine();
-				busy = true;
-			}
-			if (jobs && deluge::gui::instrumentLoad.inFlight()) {
-				deluge::gui::instrumentLoad.routine();
-				busy = true;
-			}
-			if (jobs && deluge::gui::save::anySaveInFlight()) {
-				deluge::gui::save::saveRoutine();
-				busy = true;
-			}
-			if (!busy) {
-				return;
-			}
-		}
-	}
-
-	const CaseSpec& spec_;
-	SongScope& song_;
-	PopupCapture popups_;
-	size_t steps_ = 0;
-};
-
 // --- the scenes' side ---------------------------------------------------------------------------------
-
-/// @return Whether a case opens a scene (a save row, or the file browser's MIDI device definition row), compared
-///         against the frozen files rather than recorded from legacy.
-[[nodiscard]] bool on_scene(Opens opens) {
-	return opens == Opens::SavePattern || opens == Opens::SaveMidi || opens == Opens::LoadMidi
-	       || opens == Opens::LoadPattern;
-}
 
 /// @return The save row a case opens, from the clip it runs over.
 sv::SaveTarget save_row(const CaseSpec& spec) {
@@ -1028,49 +799,9 @@ const std::vector<CaseSpec>& cases() {
 
 // clang-format off
 describe pattern_browser_differential_body("the pattern and MIDI device browsers against legacy's", $ {
-	it("records the legacy load browsers' frames: written when PATTERN_BROWSER_ORACLE_OUT names a directory, else matching the files", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		write_card();
-		const char* const out_dir = std::getenv("PATTERN_BROWSER_ORACLE_OUT");
-		for (const CaseSpec& spec : cases()) {
-			// The pattern load's legacy is still here, and its cases are recorded from it.
-			if (on_scene(spec.opens) && spec.opens != Opens::LoadPattern) {
-				continue;
-			}
-			// A case starts from the card as the setup wrote it: a save or a delete by an earlier case is undone.
-			write_card();
-			SongScope song{spec};
-			std::vector<diff::Frame> frames;
-			{
-				LegacySide legacy{spec, song};
-				frames = diff::record(spec.c, legacy);
-			}
-			const std::string text = diff::frozen_encode(frames);
-			const std::optional<std::vector<diff::Frame>> back = diff::frozen_decode(text);
-			expect(back.has_value()).to_be_true(spec.c.name + " decodes");
-			if (back.has_value()) {
-				expect(diff::frozen_encode(*back)).to_equal(text, spec.c.name + " decodes to what it recorded");
-			}
-			if (out_dir != nullptr && *out_dir != '\0') {
-				std::ofstream file{std::filesystem::path{out_dir} / diff::frozen_file_name(spec.c.name),
-				                   std::ios::binary};
-				file << text;
-			}
-			else {
-				const std::filesystem::path path = fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name);
-				std::ifstream file{path, std::ios::binary};
-				const std::string frozen{std::istreambuf_iterator<char>{file}, {}};
-				expect(frozen).to_equal(text, spec.c.name + " is what legacy recorded");
-			}
-		}
-	});
-
-	it("draws and does what legacy's pattern and MIDI device save browsers and MIDI device load did, for every case", _ {
+	it("draws and does what legacy's pattern and MIDI device browsers did, for every case", _ {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		for (const CaseSpec& spec : cases()) {
-			if (!on_scene(spec.opens)) {
-				continue;
-			}
 			const std::optional<std::string> text =
 			    diff::read_file(fx::pattern_browser_oracle_dir() / diff::frozen_file_name(spec.c.name));
 			const std::optional<std::vector<diff::Frame>> frames =
