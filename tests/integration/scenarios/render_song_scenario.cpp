@@ -195,10 +195,10 @@ Stage g_stage = Stage::Open;
 ScenarioReport g_report{"RS"};
 /// The wait of the load.
 Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
-/// Ticks the scenario spends before the load begins. The rendered output depends on the tick the song's load starts
-/// on, and the PCM baselines (tests/golden/arrangement_take) are of a load begun on the fifth.
-constexpr int32_t kTicksBeforeLoad = 4;
-/// Ticks spent in the open stage so far.
+/// The render's pre-roll: ticks run before the song's load begins. Every render baseline is of a load begun on the
+/// fourth tick, and the rendered output depends on the tick the load starts on.
+constexpr int32_t kPreRollTicks = 3;
+/// Pre-roll ticks run so far.
 int32_t g_openTicks = 0;
 int32_t g_ticks = 0;
 
@@ -1093,7 +1093,7 @@ void stepOpen() {
 	if (g_openTicks == 0) {
 		currentSong->setSongFullPath(g_songPath.c_str());
 	}
-	if (g_openTicks++ < kTicksBeforeLoad) {
+	if (g_openTicks++ < kPreRollTicks) {
 		return;
 	}
 	songLoader.beginLoad(g_songPath);
