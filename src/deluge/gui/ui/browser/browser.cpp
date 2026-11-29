@@ -1819,9 +1819,11 @@ ActionResult Browser::padAction(int32_t x, int32_t y, int32_t on) {
 				break;
 			}
 			if (Buttons::isShiftButtonPressed()) {
-				std::string filePath = getCurrentFilePath();
 				if (favouritesManager.isEmpty(x)) {
-					if (!getCurrentFileItem()->isFolder) {
+					// No file item when the folder is empty
+					FileItem const* currentFileItem = getCurrentFileItem();
+					if (currentFileItem != nullptr && !currentFileItem->isFolder) {
+						std::string filePath = getCurrentFilePath();
 						favouritesManager.setFavorite(x, FavouritesManager::favouriteDefaultColor, filePath.c_str());
 						favouritesChanged();
 					}
