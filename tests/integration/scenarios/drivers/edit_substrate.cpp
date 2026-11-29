@@ -81,6 +81,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 #include "processing/audio_output.h"
@@ -1701,6 +1702,105 @@ void testSaveLeavesRecordsCoherent(deluge::edits::Context& ctx) {
 	check(deluge::harness::expectSongCoherent(ctx.song, "after a save") == 0, "save: every sound is coherent");
 }
 
+/// The render may walk the published snapshot only when it is the song's, current and whole.
+void test_render_topology(deluge::edits::Context& ctx) {
+	namespace model = deluge::model;
+	deluge::bridge::refresh_topology_if_dirty(); // a job's end
+	check(model::render_topology(ctx.song) != nullptr
+	          && model::render_topology(ctx.song) == model::published_topology(),
+	      "render topology: the current song's published snapshot is the render's");
+
+	// Another song's snapshot is not this one's
+	void* memory = GeneralMemoryAllocator::get().alloc(sizeof(Song));
+	Song* other = new (memory) Song();
+	check(model::render_topology(*other) == nullptr, "render topology: another song walks its own lists");
+	other->~Song();
+	delugeDealloc(memory);
+
+	// A noted change not yet published leaves the render on the lists until the next publish point
+	deluge::bridge::mark_topology_dirty();
+	check(model::render_topology(ctx.song) == nullptr, "render topology: a stale snapshot is not walked");
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: the republished snapshot is walked");
+
+	// A drum with no id has no record, so the snapshot leaves it out: the lists hold more, and they are walked
+	ParamManagerForTimeline kit_params;
+	Instrument* kit_output = StorageManager::createNewInstrument(OutputType::KIT, &kit_params);
+	ctx.song.addOutput(kit_output);
+	auto& kit = *static_cast<Kit*>(kit_output);
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: a kit with no rows is whole");
+	GateDrum drum;
+	{
+		AudioExcludedSection section;
+		drum.next = kit.firstDrum;
+		kit.firstDrum = &drum;
+		deluge::bridge::mark_topology_dirty();
+	}
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) == nullptr, "render topology: a snapshot missing a drum is not walked");
+	drum.setId(0x7e570001);
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: once the drum has an id, it is whole again");
+	{
+		AudioExcludedSection section;
+		kit.firstDrum = drum.next;
+		drum.next = nullptr;
+		deluge::bridge::mark_topology_dirty();
+	}
+	ctx.song.removeOutputFromMainList(kit_output);
+	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names the drum or the kit now
+	void* kit_memory = dynamic_cast<void*>(kit_output);
+	kit_output->~Instrument();
+	delugeDealloc(kit_memory);
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
+
+	// Two outputs on one id resolve to one: the counts agree, the objects do not, and the lists are walked
+	ParamManagerForTimeline first_params;
+	ParamManagerForTimeline second_params;
+	Instrument* first = StorageManager::createNewInstrument(OutputType::KIT, &first_params);
+	Instrument* second = StorageManager::createNewInstrument(OutputType::KIT, &second_params);
+	ctx.song.addOutput(first);
+	ctx.song.addOutput(second);
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: two kits on their own ids are whole");
+	const uint32_t second_id = second->id().value_or(0);
+	second->setId(first->id().value_or(0));
+	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) == nullptr,
+	      "render topology: a snapshot naming one output twice and another not at all is not walked");
+	second->setId(second_id);
+	for (Instrument* instrument : {first, second}) {
+		ctx.song.removeOutputFromMainList(instrument);
+	}
+	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names them now
+	for (Instrument* instrument : {first, second}) {
+		void* instrument_memory = dynamic_cast<void*>(instrument);
+		instrument->~Instrument();
+		delugeDealloc(instrument_memory);
+	}
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the two kits");
+
+	// A walk over the snapshot whose visitor changes the lists is counted: it would not see the change
+	check(ctx.song.live.media.first_output != nullptr, "render topology: the song has an output to walk");
+	const uint32_t changed_before = model::render_walk_counts().changed_mid_walk;
+	check(changed_before == 0, "render topology: no walk before this one changed the lists");
+	bool marked = false;
+	model::for_each_output(ctx.song, [&](Output& /*output*/) {
+		if (!marked) {
+			deluge::bridge::mark_topology_dirty();
+			marked = true;
+		}
+	});
+	check(model::render_walk_counts().changed_mid_walk == changed_before + 1,
+	      "render topology: a change noted during a snapshot walk is counted");
+	model::discount_deliberate_changed_walk(); // this one was on purpose: the harness fails a run with any other
+	deluge::bridge::refresh_topology_if_dirty();
+}
+
 int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
 
@@ -1745,6 +1845,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	testTwoOutputsOneIdInFile();
 	testTwoHostOwnersOneIdInFile();
 	testHostOwnerDestroyedDropsRecord(ctx);
+	test_render_topology(ctx);
 	testChainRecordOwnsState(ctx);
 	testGestureOnUndoHeldOwner(ctx);
 	testDrumIdsAreUnique(ctx);

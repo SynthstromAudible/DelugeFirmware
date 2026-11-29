@@ -345,6 +345,7 @@ Song::~Song() {
 #include "model/project_bridge/param_serialization.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/render_walk.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -2615,29 +2616,27 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	AudioEngine::logAction("Start output render");
-	for (Output *output = live.media.first_output, *next; output; output = next) {
-		// Read alongside inValidState (same cache line): rendering this Output often evicts it
-		next = output->next;
-		if (!output->inValidState) {
-			continue;
+	deluge::model::for_each_output(*this, [&](Output& output) {
+		if (!output.inValidState) {
+			return;
 		}
 
 		bool isClipActiveNow =
-		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
-		if (output->shouldRenderInSong()) {
+		    (output.getActiveClip() && isClipActive(output.getActiveClip()->getClipBeingRecordedFrom()));
+		if (output.shouldRenderInSong()) {
 			// Masks nothing on the device's audio tier, where an output can take a millisecond and the USB interrupt
 			// (control requests and MIDI) must not wait that long. Offline export renders on the interaction tier,
 			// where this is what keeps the other tiers out.
 			AudioExcludedSection renderSection;
-			output->renderOutput(modelStack, outputBuffer, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
-			                     !isClipActiveNow, isClipActiveNow);
+			output.renderOutput(modelStack, outputBuffer, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
+			                    !isClipActiveNow, isClipActiveNow);
 		}
 #if DO_AUDIO_LOG
 		char buf[64];
-		snprintf(buf, sizeof(buf), "complete: %s", output->name.c_str());
+		snprintf(buf, sizeof(buf), "complete: %s", output.name.c_str());
 		AudioEngine::logAction(buf);
 #endif
-	}
+	});
 	AudioEngine::logAction("done rendering outputs");
 	// If recording the "MIX", this is the place where we want to grab it - before any master FX or volume applied
 	// Go through each SampleRecorder, feeding them audio

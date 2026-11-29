@@ -319,6 +319,9 @@ void report() {
 	if (const std::string shadow = deluge::harness::topology_shadow_failure("RP"); !shadow.empty()) {
 		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
 	}
+	if (const std::string walk = deluge::harness::render_walk_failure("RP"); !walk.empty()) {
+		g_report.fail("TOPOLOGY-WALK %s", walk.c_str());
+	}
 	const uint32_t released = deluge_host_midi_script_released();
 	printf("RP-MIDI events=%d released=%u\n", std::max(g_midiEvents, 0), released);
 	if (g_midiEvents > 0 && released != static_cast<uint32_t>(g_midiEvents)) {

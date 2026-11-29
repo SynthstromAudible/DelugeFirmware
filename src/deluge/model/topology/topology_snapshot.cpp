@@ -126,6 +126,31 @@ template <class T>
 	return view;
 }
 
+/// Whether @p snapshot holds exactly the outputs on @p song's list, in its order, and exactly each kit's drums, in
+/// theirs: the same objects, not only as many (two outputs on one id resolve to one).
+[[nodiscard]] bool holds_every_object(const TopologySnapshot& snapshot, const ::Song& song) {
+	const Output* output = song.live.media.first_output;
+	for (const TrackView& track : snapshot.tracks) {
+		if (output == nullptr || track.runtime != output) {
+			return false;
+		}
+		if (output->type == OutputType::KIT) {
+			const Drum* drum = static_cast<const ::Kit*>(output)->firstDrum;
+			for (const Drum* row : track.rows) {
+				if (drum == nullptr || row != drum) {
+					return false;
+				}
+				drum = drum->next;
+			}
+			if (drum != nullptr) {
+				return false;
+			}
+		}
+		output = output->next;
+	}
+	return output == nullptr;
+}
+
 } // namespace
 
 std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
@@ -146,6 +171,8 @@ std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology&
 	}
 	snapshot.session_clips = std::move(*session);
 	snapshot.arrangement_only_clips = std::move(*arrangement_only);
+	snapshot.song = &song;
+	snapshot.complete = holds_every_object(snapshot, song);
 	return snapshot;
 }
 

@@ -263,6 +263,7 @@ unsafe extern "C" {
     fn deluge_unguarded_structural_edits_total() -> u32;
     fn deluge_topology_mismatches() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
+    fn deluge_render_walks_changed() -> u32;
     fn deluge_scenario_find(name: *const c_char) -> *const Scenario;
 }
 
@@ -863,6 +864,16 @@ fn hard_exit(mut code: i32) -> ! {
     let retired_while_named = unsafe { deluge_topology_retired_while_named() };
     if retired_while_named != 0 {
         println!("TOPOLOGY-RETIRED-NAMED n={retired_while_named}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Walks over the published topology snapshot during which a change to the lists it stands for was noted: the walk
+    // missed the change (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let walks_changed = unsafe { deluge_render_walks_changed() };
+    if walks_changed != 0 {
+        println!("TOPOLOGY-WALK-CHANGED n={walks_changed}");
         if code == 0 {
             code = 3;
         }

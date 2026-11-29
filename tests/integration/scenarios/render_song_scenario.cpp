@@ -1292,6 +1292,9 @@ void report() {
 	if (const std::string shadow = deluge::harness::topology_shadow_failure("RS"); !shadow.empty()) {
 		g_report.fail("TOPOLOGY-SHADOW %s", shadow.c_str());
 	}
+	if (const std::string walk = deluge::harness::render_walk_failure("RS"); !walk.empty()) {
+		g_report.fail("TOPOLOGY-WALK %s", walk.c_str());
+	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {
 		voices[tier] = deluge_sim_voice_render_count(tier) - g_voiceBase[tier];

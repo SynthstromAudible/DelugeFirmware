@@ -21,6 +21,7 @@
 
 #include <cstdint>
 
+class Output;
 class Song;
 
 namespace deluge::model {
@@ -42,7 +43,19 @@ void clear_published_topology();
 [[nodiscard]] const TopologySnapshot* published_topology() noexcept;
 
 /// @brief [audio] [interaction] The generation of noted changes the published snapshot reflects.
+/// @return The generation.
 [[nodiscard]] uint32_t published_generation() noexcept;
+
+/// @brief [audio] [interaction] The head of @p song's output list, for walks that do not see the song's definition.
+/// @param song The song.
+/// @return Its first output, or nullptr.
+[[nodiscard]] Output* first_output(const ::Song& song) noexcept;
+
+/// @brief [audio] [interaction] The published snapshot when the render may walk it in place of @p song's lists: it is
+///        @p song's, it reflects every noted change, and it holds every runtime output and drum.
+/// @param song The song the caller would otherwise walk.
+/// @return The snapshot, or nullptr: walk the lists.
+[[nodiscard]] const TopologySnapshot* render_topology(const ::Song& song) noexcept;
 
 #ifdef DELUGE_HOST
 /// What the shadow check has seen, block by block.

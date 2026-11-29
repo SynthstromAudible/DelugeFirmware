@@ -18,6 +18,7 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
 #include "processing/engines/audio_engine.h"
@@ -82,6 +83,21 @@ const TopologySnapshot* published_topology() noexcept {
 
 uint32_t published_generation() noexcept {
 	return published_gen.load(std::memory_order_acquire);
+}
+
+Output* first_output(const ::Song& song) noexcept {
+	return song.live.media.first_output;
+}
+
+const TopologySnapshot* render_topology(const ::Song& song) noexcept {
+	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
+	const uint32_t noted = topology_generation();
+	const uint32_t published = published_generation();
+	if (published != noted) {
+		return nullptr; // a noted change is not published yet: the lists hold it
+	}
+	const TopologySnapshot* snapshot = published_topology();
+	return snapshot != nullptr && snapshot->song == &song && snapshot->complete ? snapshot : nullptr;
 }
 
 #ifdef DELUGE_HOST
@@ -203,6 +219,39 @@ uint32_t topology_retired_while_named() noexcept {
 ///        exit check.
 extern "C" uint32_t deluge_topology_retired_while_named(void) {
 	return deluge::model::topology_retired_while_named();
+}
+
+namespace deluge::model {
+namespace {
+std::atomic<uint32_t> walks_snapshot{0};
+std::atomic<uint32_t> walks_lists{0};
+std::atomic<uint32_t> walks_changed{0};
+} // namespace
+
+void note_render_walk(bool snapshot, bool changed) noexcept {
+	(snapshot ? walks_snapshot : walks_lists).fetch_add(1, std::memory_order_relaxed);
+	if (changed) {
+		walks_changed.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+RenderWalkCounts render_walk_counts() noexcept {
+	return {
+	    .snapshot = walks_snapshot.load(std::memory_order_relaxed),
+	    .lists = walks_lists.load(std::memory_order_relaxed),
+	    .changed_mid_walk = walks_changed.load(std::memory_order_relaxed),
+	};
+}
+
+void discount_deliberate_changed_walk() noexcept {
+	walks_changed.fetch_sub(1, std::memory_order_relaxed);
+}
+
+} // namespace deluge::model
+
+/// @brief [task] Snapshot walks during which a change to the lists was noted, for the golden harness's exit check.
+extern "C" uint32_t deluge_render_walks_changed(void) {
+	return deluge::model::render_walk_counts().changed_mid_walk;
 }
 
 /// @brief [task] Blocks whose topology snapshot differed from the render's lists with nothing unpublished, for the
