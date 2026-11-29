@@ -46,8 +46,7 @@ namespace deluge::ui::scenes::context_menu {
 /// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
 /// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
 /// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
-/// from the legacy views and browsers in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`,
-/// `deleteFile` from `gui/ui/browser/`.
+/// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -67,7 +66,7 @@ enum class DescriptorId : uint16_t {
 	SampleBrowserKit,
 	/// `context_menu::sample_browser::synth`: LOAD FILES, {MULTISAMPLES, BASIC, SINGLE-CYCLE, WAVETABLE}.
 	SampleBrowserSynth,
-	/// `context_menu::deleteFile` (`gui/context_menu/delete_file.{h,cpp}`), opened by the sample browser's
+	/// `context_menu::deleteFile` (`origin/main:src/deluge/gui/context_menu/delete_file.cpp`), opened by a browser's
 	/// Shift+SAVE: "DELETE?", {OK}.
 	DeleteFile,
 	/// `context_menu::clearSong` (`origin/main:src/deluge/gui/context_menu/clear_song.cpp`), opened by SHIFT+LOAD in a

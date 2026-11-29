@@ -158,7 +158,7 @@ enum class String : size_t {
 	STRING_FOR_SINGLE_CYCLE,
 	STRING_FOR_WAVETABLE,
 
-	// gui/context_menu/delete_file.cpp
+	// the delete menu (ui/scenes/context_menu)
 	STRING_FOR_ERROR_DELETING_FILE,
 	STRING_FOR_FILE_DELETED,
 

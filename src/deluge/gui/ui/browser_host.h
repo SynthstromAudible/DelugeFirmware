@@ -149,6 +149,19 @@ enum class FileDeleteOutcome : uint8_t {
 /// @param outcome How it ended.
 void shellFileDeleteDone(std::string_view path, FileDeleteOutcome outcome);
 
+/// @brief The deletions the browser scenes' delete menus have ended since boot, by how: for gates.
+struct FileDeleteTally {
+	int32_t removed = 0; ///< the file was removed
+	int32_t missing = 0; ///< the file was already gone
+	int32_t failed = 0;  ///< the card refused, or never answered within its stall bound
+};
+
+/// @return How the deletions ended so far.
+[[nodiscard]] FileDeleteTally fileDeleteTally();
+
+/// @return Whether a deletion handed to the card has not been answered yet.
+[[nodiscard]] bool fileDeletePending();
+
 /// @brief Delete @p path from the card for a browser scene's delete menu, through the installed deleter; the card's
 ///        answer arrives through `shellFileDeleteDone`.
 void deleteFileForBrowser(std::string_view path);

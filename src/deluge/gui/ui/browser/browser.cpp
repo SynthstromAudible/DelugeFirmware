@@ -18,7 +18,6 @@
 #include "gui/ui/browser/browser.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/context_menu/delete_file.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/default_name.h"
 #include "gui/ui_timer_manager.h"
@@ -1783,22 +1782,6 @@ ActionResult Browser::buttonAction(deluge::hid::Button b, bool on) {
 		return mainButtonAction(on);
 	}
 
-	// Save button, to delete file
-	else if (b == SAVE && Buttons::isShiftButtonPressed()) {
-		if (!currentUIMode && on) {
-			FileItem* currentFileItem = getCurrentFileItem();
-			if (currentFileItem) {
-				if (currentFileItem->isFolder) {
-					display->displayPopup(
-					    deluge::l10n::get(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
-					return ActionResult::DEALT_WITH;
-				}
-				// deletes the underlying item
-				goIntoDeleteFileContextMenu();
-			}
-		}
-	}
-
 	// Back button
 	else if (b == BACK) {
 		if (on && !currentUIMode) {
@@ -1939,15 +1922,6 @@ ActionResult Browser::backButtonAction() {
 // Virtual function - may be overridden, by child classes that need to do more stuff on exit.
 void Browser::exitAction() {
 	close();
-}
-
-void Browser::goIntoDeleteFileContextMenu() {
-	using namespace gui;
-	bool available = context_menu::deleteFile.setupAndCheckAvailability();
-
-	if (available) {
-		openUI(&context_menu::deleteFile);
-	}
 }
 
 Error Browser::setEnteredTextFromCurrentFilename() {

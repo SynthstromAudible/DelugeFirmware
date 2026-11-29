@@ -195,7 +195,6 @@ protected:
 	virtual Error arrivedInNewFolder(int32_t direction, char const* filenameToStartAt = nullptr,
 	                                 char const* defaultDir = nullptr);
 	bool predictExtendedText(std::optional<int32_t> editPosOnFailure = std::nullopt) override;
-	void goIntoDeleteFileContextMenu();
 	ActionResult mainButtonAction(bool on);
 	virtual void exitAction();
 	virtual ActionResult backButtonAction();

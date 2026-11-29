@@ -321,7 +321,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	});
 
 	it("gives the delete-file menu main's heading and option, as a saving menu", _ {
-		// `context_menu::DeleteFile` (`gui/context_menu/delete_file.cpp`), a `ContextMenuForSaving`.
+		// `context_menu::DeleteFile` (`origin/main:src/deluge/gui/context_menu/delete_file.cpp`), a `ContextMenuForSaving`.
 		const Descriptor& del = context_menu::descriptor(DescriptorId::DeleteFile);
 		expect(static_cast<int>(del.title)).to_equal(static_cast<int>(String::STRING_FOR_DELETE_QMARK));
 		expect(del.options.size()).to_equal(size_t(1));

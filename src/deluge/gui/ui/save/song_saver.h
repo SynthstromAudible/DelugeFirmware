@@ -182,7 +182,7 @@ private:
 	///
 	/// The song save's work before its document write: the existence check on the target name, then
 	/// the sample collection.
-	/// Separate from SaveUI::SavePhase deliberately: the song save's flow differs enough that one
+	/// Separate from DocumentSaver's phases deliberately: the song save's flow differs enough that one
 	/// shared enum would make both harder to read.
 	enum class CollectPhase : uint8_t {
 		NONE,     ///< No collection in flight.

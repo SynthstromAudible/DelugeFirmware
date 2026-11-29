@@ -178,15 +178,4 @@ ActionResult ContextMenu::padAction(int32_t x, int32_t y, int32_t on) {
 	return ActionResult::DEALT_WITH;
 }
 
-void ContextMenuForSaving::focusRegained() {
-	indicator_leds::setLedState(IndicatorLED::LOAD, false);
-	indicator_leds::blinkLed(IndicatorLED::SAVE);
-	ContextMenu::focusRegained();
-}
-
-void ContextMenuForLoading::focusRegained() {
-	indicator_leds::setLedState(IndicatorLED::SAVE, false);
-	indicator_leds::blinkLed(IndicatorLED::LOAD);
-	ContextMenu::focusRegained();
-}
 } // namespace deluge::gui
