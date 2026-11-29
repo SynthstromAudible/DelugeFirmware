@@ -44,6 +44,12 @@ void clear_published_topology();
 /// @brief [audio] [interaction] The generation of noted changes the published snapshot reflects.
 [[nodiscard]] uint32_t published_generation() noexcept;
 
+/// @brief [audio] [interaction] The published snapshot when the render may walk it in place of @p song's lists: it is
+///        @p song's, it reflects every noted change, and it holds every runtime output and drum.
+/// @param song The song the caller would otherwise walk.
+/// @return The snapshot, or nullptr: walk the lists.
+[[nodiscard]] const TopologySnapshot* render_topology(const ::Song& song) noexcept;
+
 #ifdef DELUGE_HOST
 /// What the shadow check has seen, block by block.
 struct TopologyShadowCounts {

@@ -25,6 +25,8 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <unordered_map>
 #include <utility>
 
@@ -126,6 +128,28 @@ template <class T>
 	return view;
 }
 
+/// Whether @p snapshot holds every output on @p song's list and every drum on each kit's, in the lists' numbers.
+[[nodiscard]] bool holds_every_object(const TopologySnapshot& snapshot, const ::Song& song) {
+	std::size_t outputs = 0;
+	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		outputs++;
+	}
+	if (outputs != snapshot.tracks.size()) {
+		return false;
+	}
+	return std::ranges::all_of(snapshot.tracks, [](const TrackView& track) {
+		if (track.runtime->type != OutputType::KIT) {
+			return true;
+		}
+		std::size_t drums = 0;
+		for (const Drum* drum = static_cast<const ::Kit*>(track.runtime)->firstDrum; drum != nullptr;
+		     drum = drum->next) {
+			drums++;
+		}
+		return drums == track.rows.size();
+	});
+}
+
 } // namespace
 
 std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
@@ -146,6 +170,8 @@ std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology&
 	}
 	snapshot.session_clips = std::move(*session);
 	snapshot.arrangement_only_clips = std::move(*arrangement_only);
+	snapshot.song = &song;
+	snapshot.complete = holds_every_object(snapshot, song);
 	return snapshot;
 }
 

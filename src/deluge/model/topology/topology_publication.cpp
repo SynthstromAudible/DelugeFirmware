@@ -84,6 +84,15 @@ uint32_t published_generation() noexcept {
 	return published_gen.load(std::memory_order_acquire);
 }
 
+const TopologySnapshot* render_topology(const ::Song& song) noexcept {
+	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
+	if (published_generation() != topology_generation()) {
+		return nullptr; // a noted change is not published yet: the lists hold it
+	}
+	const TopologySnapshot* snapshot = published_topology();
+	return snapshot != nullptr && snapshot->song == &song && snapshot->complete ? snapshot : nullptr;
+}
+
 #ifdef DELUGE_HOST
 namespace {
 
