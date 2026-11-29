@@ -31,6 +31,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
@@ -187,24 +188,26 @@ void Output::pickAnActiveClipIfPossible(ModelStack* modelStack, bool searchSessi
 void Output::pickAnActiveClipForArrangementPos(ModelStack* modelStack, int32_t arrangementPos,
                                                PgmChangeSend maySendMIDIPGMs) {
 
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*modelStack->song, *this);
+
 	// First, see if there's an earlier-starting ClipInstance that's still going at this pos
-	int32_t i = clipInstances.firstAtOrAfter(arrangementPos + 1) - 1;
-	ClipInstance* instance = clipInstances.tryGet(i);
-	if (instance && instance->clip && instance->pos + instance->length > arrangementPos) {
-		instance->clip->activeIfNoSolo = true;
+	int32_t i = instances.first_at_or_after(arrangementPos + 1) - 1;
+	Clip* clip = i >= 0 ? instances[i].clip : nullptr;
+	if (clip && instances[i].pos + instances[i].length > arrangementPos) {
+		clip->activeIfNoSolo = true;
 yesSetActiveClip:
-		setActiveClip(modelStack->addTimelineCounter(instance->clip), maySendMIDIPGMs);
+		setActiveClip(modelStack->addTimelineCounter(clip), maySendMIDIPGMs);
 	}
 
 	// If not, see if there's a later one we can just have
 	else {
 		while (true) {
 			i++;
-			instance = clipInstances.tryGet(i);
-			if (!instance) {
+			if (i >= instances.size()) {
 				break;
 			}
-			if (instance->clip) {
+			clip = instances[i].clip;
+			if (clip) {
 				goto yesSetActiveClip;
 			}
 		}
@@ -618,7 +621,10 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 		}
 
 		// But if we're not overlapping the next ClipInstance...
-		const ClipInstance* nextClipInstance = clipInstances.tryGet(clipInstances.firstAtOrAfter(takePos + 1));
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
+		const int32_t next = instances.first_at_or_after(takePos + 1);
+		const std::optional<deluge::model::InstanceView> nextClipInstance =
+		    next < instances.size() ? std::optional{instances[next]} : std::nullopt;
 		if (nextClipInstance) {
 			if (nextClipInstance->pos < quantizedEndPos) {
 
@@ -674,12 +680,12 @@ void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t t
 	if (!recordingInArrangement) {
 
 		// See if a ClipInstance was already playing
-		int32_t i = clipInstances.firstAtOrAfter(actualEndPos) - 1;
-		ClipInstance* clipInstance = clipInstances.tryGet(i);
-		if (clipInstance && clipInstance->clip) {
-			int32_t endPos = clipInstance->pos + clipInstance->length;
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
+		const int32_t i = instances.first_at_or_after(actualEndPos) - 1;
+		if (i >= 0 && instances[i].clip) {
+			const int32_t endPos = instances[i].pos + instances[i].length;
 			if (endPos > actualEndPos) {
-				clipInstance->clip->expectNoFurtherTicks(song);
+				instances[i].clip->expectNoFurtherTicks(song);
 			}
 		}
 	}

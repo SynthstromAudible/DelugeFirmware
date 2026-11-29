@@ -12,6 +12,7 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT doc()->current_value (undo does not restore the store scalar).
 
+#include "gui/views/arranger_view.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -2044,6 +2045,42 @@ std::vector<InstanceRecord> instances_of(Song* song) {
 	return all;
 }
 
+/// The arranger holds a pad on an instance; another instance goes in before it: the held pad still names the same
+/// instance, by its id, with nothing moving an index along. Undoing the insert keeps it named.
+void held_instance_survives_insert_target(Song* song) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->clipInstances.empty() || output->clipInstances[0].pos < 2) {
+			continue;
+		}
+		std::fprintf(io.out, "# target held-instance\n");
+		actionLogger.deleteAllLogs();
+		ClipInstance& held = output->clipInstances[0];
+		const int32_t held_pos = held.pos;
+		const int32_t held_length = held.length;
+		arrangerView.press_instance(*output, held);
+		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{0}, "held-instance: held at index 0");
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::AddInstance add{deluge::project::TrackId{output->id().value_or(0)},
+		                               {.clip = std::nullopt, .pos = 0, .length = std::min(held_pos, 24)}};
+		constexpr deluge::edits::StepOpening kInsertStep{.type = ActionType::CLIP_INSTANCE_EDIT,
+		                                                 .addition = ActionAddition::NOT_ALLOWED};
+		check(deluge::edits::apply(ctx, add, kInsertStep) == Error::NONE, "held-instance: the insert applies");
+		check_topology("an insert before a held pad");
+		const ClipInstance* now = arrangerView.pressed_instance();
+		check(now != nullptr && now->pos == held_pos && now->length == held_length,
+		      "held-instance: the held pad still names its instance");
+		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{1}, "held-instance: now at index 1");
+		revert_checked(BEFORE, false, false);
+		now = arrangerView.pressed_instance();
+		check(now != nullptr && now->pos == held_pos, "held-instance: undoing the insert keeps it named");
+		arrangerView.release_pressed_instance();
+		check(arrangerView.pressed_instance() == nullptr, "held-instance: no pad held, none named");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+	std::fprintf(io.out, "# no-instance-to-hold\n");
+}
+
 /// A take's start clears the arrangement from its position (instances, their arrangement-only clips, the tail of the
 /// one before): undone, every instance is back under its id with its clip; redone, cleared again.
 void clear_beyond_target(Song* song) {
@@ -3054,6 +3091,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	instance_edits_target(song);
 	instance_with_clip_target(song);
 	clear_beyond_target(song);
+	held_instance_survives_insert_target(song);
 	budget_target(song);
 	whole_steps_target(song);
 	tempo_join_target(song);

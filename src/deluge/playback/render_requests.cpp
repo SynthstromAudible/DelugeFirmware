@@ -43,7 +43,7 @@ namespace {
 /// Work on interaction-owned state the render asks the interaction tier to do.
 struct RenderRequest {
 	/// NOTHING: host only, a filler the harness floods the queue with.
-	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, ARRANGEMENT_INSTANCE_INSERTED, NOTHING };
+	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, NOTHING };
 	Kind kind = Kind::SONG_SWAPPED_OUT;
 	/// Made on the render, so applied after other interaction work may have run since: changes only what still names
 	/// the objects the request names. Made on the interaction tier, it is applied at the swap itself.
@@ -51,9 +51,6 @@ struct RenderRequest {
 	/// SONG_SWAPPED_OUT made on the interaction tier: the outgoing song. Posted, the request is only a marker of where
 	/// the swap falls among the others; the outgoing song travels in g_pendingSwap.
 	Song* song = nullptr;
-	/// ARRANGEMENT_INSTANCE_INSERTED: the output and the index the ClipInstance went in at.
-	Output* output = nullptr;
-	int32_t index = 0;
 };
 
 /// [render] -> [interaction] The render's requests, in order. A song swap posts one, and an armed launch one per repeat
@@ -63,13 +60,9 @@ struct RenderRequest {
 deluge::util::SpscRing<RenderRequest, 16> g_requests;
 /// [render] -> [interaction] Set when a request found the queue full and was dropped. The interaction tier can no
 /// longer tell what it named, so it does the conservative part of every request: it releases the gold knobs' focus,
-/// forgets every MIDI follow stored clip not of the current song, and has the arranger find its last-touched
-/// ClipInstance again by position. A song swap is never lost this way: see
+/// and forgets every MIDI follow stored clip not of the current song. A song swap is never lost this way: see
 /// g_pendingSwap.
 std::atomic<bool> g_requestsOverflowed{false};
-
-/// [interaction] The arranger's handlers for ClipInstances inserted elsewhere, set by the arranger itself.
-ArrangementInsertHooks g_arrangementInsertHooks{};
 
 /// [render] -> [interaction] A swap the render made whose interaction side has not run yet, in a slot of its own so it
 /// can never be dropped: the outgoing song's auditioning must be stopped (an external instrument's note-off) whatever
@@ -165,11 +158,6 @@ void applyRequest(RenderRequest const& request) {
 	case RenderRequest::Kind::LAUNCH_REPEAT_COUNTED:
 		session.showLaunchRepeatsRemaining();
 		break;
-	case RenderRequest::Kind::ARRANGEMENT_INSTANCE_INSERTED:
-		if (g_arrangementInsertHooks.inserted != nullptr) {
-			g_arrangementInsertHooks.inserted(request.output, request.index);
-		}
-		break;
 	case RenderRequest::Kind::NOTHING:
 		break;
 	}
@@ -226,14 +214,6 @@ void launchRepeatCounted() {
 	request({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
 }
 
-void setArrangementInsertHooks(ArrangementInsertHooks hooks) {
-	g_arrangementInsertHooks = hooks;
-}
-
-void arrangementClipInstanceInserted(Output* output, int32_t index) {
-	request({.kind = RenderRequest::Kind::ARRANGEMENT_INSTANCE_INSERTED, .output = output, .index = index});
-}
-
 void applyRenderRequests() {
 	// The queue's one consumer.
 	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
@@ -249,9 +229,6 @@ void applyRenderRequests() {
 	if (g_requestsOverflowed.exchange(false, std::memory_order_acq_rel)) {
 		view.releaseActiveModControllable();
 		midiFollow.forgetClipsNotOfCurrentSong();
-		if (g_arrangementInsertHooks.movedUnknown != nullptr) {
-			g_arrangementInsertHooks.movedUnknown();
-		}
 	}
 	deluge::modulation::applyLaneRequests();
 }

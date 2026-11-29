@@ -28,6 +28,8 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -38,6 +40,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include <iterator>
+#include <optional>
 
 extern "C" {}
 
@@ -137,12 +140,13 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 	int32_t nearestArpTickTime = 2147483647;
 
 	for (uint8_t iPass = 0; iPass < 2; iPass++) {
-		// Go through all Outputs
-		for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+		// Go through all Outputs, each with its instances as the published snapshot has them
+		deluge::model::for_each_track(*currentSong, [&](Output& track, deluge::model::InstanceList instances) {
+			Output* output = &track;
 
 			if (output->needsEarlyPlayback() == (iPass == 1)) {
-				continue; // First time through, skip anything but priority clips, which must take effect first
-				          // 2nd time through, skip the priority clips already actioned.
+				return; // First time through, skip anything but priority clips, which must take effect first
+				        // 2nd time through, skip the priority clips already actioned.
 			}
 
 			// If recording, we only stop when we hit the next ClipInstance
@@ -151,11 +155,9 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 				if (!posIncrement) {
 					searchPos++; // If first, 0-length tick, don't look at the one that starts here.
 				}
-				int32_t nextI = output->clipInstances.firstAtOrAfter(searchPos);
-
-				ClipInstance* nextClipInstance = output->clipInstances.tryGet(nextI);
-				if (nextClipInstance) {
-					int32_t ticksTilStart = nextClipInstance->pos - lastProcessedPos;
+				const int32_t nextI = instances.first_at_or_after(searchPos);
+				if (nextI < instances.size()) {
+					int32_t ticksTilStart = instances[nextI].pos - lastProcessedPos;
 
 					// If it starts right now...
 					if (!ticksTilStart) {
@@ -182,10 +184,9 @@ notRecording:
 				// Or if inactive (and not recording), just check when final ClipInstance ends
 				if (!currentSong->isOutputActiveInArrangement(output)) {
 
-					ClipInstance* lastClipInstance =
-					    output->clipInstances.tryGet(std::ssize(output->clipInstances) - 1);
-					if (lastClipInstance) {
-						int32_t endPos = lastClipInstance->pos + lastClipInstance->length;
+					if (!instances.empty()) {
+						const deluge::model::InstanceView lastClipInstance = instances[instances.size() - 1];
+						int32_t endPos = lastClipInstance.pos + lastClipInstance.length;
 
 						if (lastProcessedPos < endPos) {
 							int32_t ticksTilEnd = endPos - lastProcessedPos;
@@ -199,15 +200,15 @@ notRecording:
 
 				else {
 					// See if a ClipInstance was already playing
-					int32_t i = output->clipInstances.firstAtOrAfter(lastProcessedPos) - 1;
-					if (i >= 0 && i < std::ssize(output->clipInstances)) {
+					int32_t i = instances.first_at_or_after(lastProcessedPos) - 1;
+					if (i >= 0 && i < instances.size()) {
 
-						ClipInstance* clipInstance = &output->clipInstances[i];
-						Clip* thisClip = clipInstance->clip;
+						const deluge::model::InstanceView clipInstance = instances[i];
+						Clip* thisClip = clipInstance.clip;
 
 						if (thisClip) {
 
-							int32_t endPos = clipInstance->pos + clipInstance->length;
+							int32_t endPos = clipInstance.pos + clipInstance.length;
 
 							// If it's ended right now...
 							if (endPos == lastProcessedPos) {
@@ -243,20 +244,20 @@ notRecording:
 					}
 
 					// Look to the next ClipInstance that has a Clip, if there is one...
-					ClipInstance* nextClipInstance;
+					deluge::model::InstanceView nextClipInstance;
 					Clip* thisClip;
 
 					do {
 						i++;
-						if (i >= std::ssize(output->clipInstances)) {
+						if (i >= instances.size()) {
 							goto justDoArp;
 						}
-						nextClipInstance = &output->clipInstances[i];
-						thisClip = nextClipInstance->clip;
+						nextClipInstance = instances[i];
+						thisClip = nextClipInstance.clip;
 					} while (!thisClip);
 
 					// And just see when it starts
-					int32_t ticksTilStart = nextClipInstance->pos - lastProcessedPos;
+					int32_t ticksTilStart = nextClipInstance.pos - lastProcessedPos;
 
 					// Maybe it starts right now!
 					if (!ticksTilStart) {
@@ -294,7 +295,7 @@ notRecording:
 
 						// Make sure we come back here when the clipInstance ends
 						playbackHandler.swungTicksTilNextEvent =
-						    std::min(playbackHandler.swungTicksTilNextEvent, nextClipInstance->length);
+						    std::min(playbackHandler.swungTicksTilNextEvent, nextClipInstance.length);
 					}
 
 					// Or if it starts later...
@@ -316,7 +317,7 @@ justDoArp:
 
 			int32_t ticksTilNextArpEvent = output->doTickForwardForArp(modelStack, posForArp);
 			nearestArpTickTime = std::min(ticksTilNextArpEvent, nearestArpTickTime);
-		}
+		});
 	}
 
 	if (anyChangeToSessionClipsPlaying) {
@@ -358,11 +359,11 @@ void Arrangement::resetPlayPos(int32_t newPos, bool doingComplete, int32_t butto
 	afterMoveToPos(newPos, doingComplete, buttonPressLatency);
 }
 
-/// @return The clip instance of @p output playing at @p pos, or nullptr.
-static ClipInstance* clipInstancePlayingAt(Output* output, int32_t pos) {
-	int32_t i = output->clipInstances.firstAtOrAfter(pos + 1) - 1;
-	ClipInstance* clipInstance = output->clipInstances.tryGet(i);
-	return (clipInstance && clipInstance->pos + clipInstance->length > pos) ? clipInstance : nullptr;
+/// @return The instance of @p output playing at @p pos, or nullopt.
+static std::optional<deluge::model::InstanceView> instance_playing_at(const Output& output, int32_t pos) {
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
+	const std::optional<int32_t> at = instances.playing_at(pos);
+	return at ? std::optional{instances[*at]} : std::nullopt;
 }
 
 void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
@@ -389,8 +390,8 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 		if (!currentSong->isOutputActiveInArrangement(output)) {
 			continue;
 		}
-		if (ClipInstance* clipInstance = clipInstancePlayingAt(output, newPos)) {
-			resumeClipInstancePlayback(clipInstance, doingComplete);
+		if (const std::optional<deluge::model::InstanceView> playing = instance_playing_at(*output, newPos)) {
+			resumeClipInstancePlayback(*playing, doingComplete);
 		}
 	}
 }
@@ -402,7 +403,7 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 
 	// An output with no clip instance here may make one and do a spot of linear recording
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
-		if (!currentSong->isOutputActiveInArrangement(output) || clipInstancePlayingAt(output, newPos) != nullptr
+		if (!currentSong->isOutputActiveInArrangement(output) || instance_playing_at(*output, newPos).has_value()
 		    || !output->wantsToBeginArrangementRecording()) {
 			continue;
 		}
@@ -415,13 +416,13 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 }
 
 // After unmuting, or creating, lengthening or changing the Clip of a ClipInstance
-void Arrangement::resumeClipInstancePlayback(ClipInstance* clipInstance, bool doingComplete,
+void Arrangement::resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete,
                                              bool mayActuallyResumeClip) {
-	Clip* thisClip = clipInstance->clip;
+	Clip* thisClip = instance.clip;
 
 	if (thisClip) {
-		int32_t clipPos = lastProcessedPos - clipInstance->pos; // Use just the currentPos, not the "actual" pos,
-		                                                        // because a multi-tick-forward is probably coming
+		int32_t clipPos = lastProcessedPos - instance.pos; // Use just the currentPos, not the "actual" pos, because a
+		                                                   // multi-tick-forward is probably coming
 
 		// Must set this before calling setPos, otherwise, ParamManagers won't know to expectEvent()
 		thisClip->activeIfNoSolo = true;
@@ -461,10 +462,13 @@ void Arrangement::reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mus
 	deluge::playback::MoveSection section{"Arrangement::reSyncClip"};
 	int32_t actualPos = getLivePos();
 
-	int32_t i = output->clipInstances.firstAtOrAfter(actualPos + 1) - 1;
-	ClipInstance* clipInstance = output->clipInstances.tryGet(i);
-	if (clipInstance && clipInstance->clip == clip && clipInstance->pos + clipInstance->length > actualPos + 1) {
-		resumeClipInstancePlayback(clipInstance, true, mayResumeClip);
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
+	const int32_t i = instances.first_at_or_after(actualPos + 1) - 1;
+	if (i >= 0) {
+		const deluge::model::InstanceView clipInstance = instances[i];
+		if (clipInstance.clip == clip && clipInstance.pos + clipInstance.length > actualPos + 1) {
+			resumeClipInstancePlayback(clipInstance, true, mayResumeClip);
+		}
 	}
 }
 
@@ -485,10 +489,10 @@ void Arrangement::reversionDone() {
 			continue;
 		}
 
-		int32_t i = output->clipInstances.firstAtOrAfter(actualPos + 1) - 1;
-		ClipInstance* clipInstance = output->clipInstances.tryGet(i);
-		if (clipInstance && clipInstance->pos + clipInstance->length > actualPos + 1) {
-			resumeClipInstancePlayback(clipInstance);
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
+		const int32_t i = instances.first_at_or_after(actualPos + 1) - 1;
+		if (i >= 0 && instances[i].pos + instances[i].length > actualPos + 1) {
+			resumeClipInstancePlayback(instances[i]);
 		}
 		else {
 			output->cutAllSound(); // I'd kinda prefer to "release" all voices...
@@ -509,9 +513,9 @@ bool Arrangement::isOutputAvailable(Output* output) {
 		return true;
 	}
 
-	int32_t i = output->clipInstances.firstAtOrAfter(lastProcessedPos + 1) - 1;
-	ClipInstance* clipInstance = output->clipInstances.tryGet(i);
-	return (!clipInstance || clipInstance->pos + clipInstance->length <= lastProcessedPos);
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
+	const int32_t i = instances.first_at_or_after(lastProcessedPos + 1) - 1;
+	return (i < 0 || instances[i].pos + instances[i].length <= lastProcessedPos);
 }
 
 // For the purpose of stopping or starting sounds during playback if we edited the stuff
@@ -527,7 +531,7 @@ void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Cl
 		}
 
 		if (clipInstanceAdded) {
-			resumeClipInstancePlayback(clipInstanceAdded);
+			resumeClipInstancePlayback(deluge::model::view_of(*clipInstanceAdded));
 		}
 	}
 
@@ -591,13 +595,14 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 
 	Clip* clip = (Clip*)modelStack->getTimelineCounter();
 
-	int32_t i = clip->output->clipInstances.firstAtOrAfter(lastProcessedPos + 1) - 1;
-	ClipInstance* clipInstance = clip->output->clipInstances.tryGet(i);
-	if (!clipInstance || clipInstance->clip != clip) {
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *clip->output);
+	const int32_t i = instances.first_at_or_after(lastProcessedPos + 1) - 1;
+	if (i < 0 || instances[i].clip != clip) {
 		return clip->currentlyPlayingReversed ? (-2147483648) : 2147483647; // This shouldn't normally happen right?
 	}
+	const deluge::model::InstanceView clipInstance = instances[i];
 
-	int32_t cutPos = clipInstance->length - clip->loopLength() * clip->repeatCount;
+	int32_t cutPos = clipInstance.length - clip->loopLength() * clip->repeatCount;
 	if (cutPos == clip->loopLength()) { // If cutting right at the end of the current repeat...
 
 		if (clip->currentlyPlayingReversed) {
@@ -605,10 +610,10 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 		}
 
 		// See if the next ClipInstance has the same Clip and begins right as this one ends
-		ClipInstance* nextClipInstance = clip->output->clipInstances.tryGet(i + 1);
-		if (nextClipInstance) {
-			if (nextClipInstance->clip == clip && nextClipInstance->pos == clipInstance->pos + clipInstance->length) {
-				int32_t toAdd = nextClipInstance->length;
+		if (i + 1 < instances.size()) {
+			const deluge::model::InstanceView nextClipInstance = instances[i + 1];
+			if (nextClipInstance.clip == clip && nextClipInstance.pos == clipInstance.pos + clipInstance.length) {
+				int32_t toAdd = nextClipInstance.length;
 				if (clip->currentlyPlayingReversed) {
 					toAdd = -toAdd;
 				}
@@ -618,7 +623,7 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 	}
 	else {
 		if (clip->currentlyPlayingReversed) {
-			cutPos = clipInstance->length - cutPos;
+			cutPos = clipInstance.length - cutPos;
 			if (cutPos > 0 && cutPos >= clip->getLivePos()) { // Same reasoning as comment below.
 				cutPos = -2147483648;
 			}
@@ -657,29 +662,30 @@ bool Arrangement::willClipLoopAtSomePoint(ModelStackWithTimelineCounter const* m
 
 	Clip* clip = (Clip*)modelStack->getTimelineCounter();
 
-	int32_t i = clip->output->clipInstances.firstAtOrAfter(lastProcessedPos + 1) - 1;
-	ClipInstance* clipInstance = clip->output->clipInstances.tryGet(i);
-	if (!clipInstance || clipInstance->clip != clip) {
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *clip->output);
+	const int32_t i = instances.first_at_or_after(lastProcessedPos + 1) - 1;
+	if (i < 0 || instances[i].clip != clip) {
 		return false;
 	}
+	const deluge::model::InstanceView clipInstance = instances[i];
 
 	// If we're still not too near the end of this Instance, it'll loop
-	int32_t instanceEndPos = clipInstance->pos + clipInstance->length;
+	int32_t instanceEndPos = clipInstance.pos + clipInstance.length;
 	int32_t distanceFromInstanceEnd = instanceEndPos - lastProcessedPos;
 	if (distanceFromInstanceEnd > clip->loopLength()) {
 		return true;
 	}
 
 	// See if the next ClipInstance has the same Clip and begins right as this one ends
-	ClipInstance* nextClipInstance = clip->output->clipInstances.tryGet(i + 1);
-	if (nextClipInstance) {
-		if (nextClipInstance->clip == clip && nextClipInstance->pos == instanceEndPos) {
+	if (i + 1 < instances.size()) {
+		const deluge::model::InstanceView nextClipInstance = instances[i + 1];
+		if (nextClipInstance.clip == clip && nextClipInstance.pos == instanceEndPos) {
 			return true;
 		}
 	}
 
 	// Ok, we're near the end of the ClipInstance, but perhaps the last remaining bit contains a Clip loop-end-point?
-	return (clipInstance->length > clip->loopLength() * (clip->repeatCount + 1));
+	return (clipInstance.length > clip->loopLength() * (clip->repeatCount + 1));
 }
 
 void Arrangement::endAnyLinearRecording() {

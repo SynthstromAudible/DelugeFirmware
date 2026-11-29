@@ -1002,7 +1002,7 @@ name = "render-audio-stretch-arranged"
 template = "render-song"
 gates = "stretched audio clips render as recorded from arrangement instances that end without looping"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
-env = { RENDER_GENERATED = "RS_AUDIO_STRETCH_ARRANGED", RENDER_ALLOC_MAX = "6" }
+env = { RENDER_EXPECT_SNAPSHOT_INSTANCES = "1", RENDER_GENERATED = "RS_AUDIO_STRETCH_ARRANGED", RENDER_ALLOC_MAX = "6" }
 
 [[harness]]
 name = "render-audio-stretch-edges"
@@ -1032,7 +1032,7 @@ name = "render-audio-stretch-late"
 template = "render-song"
 gates = "playback started part-way through stretched arrangement instances renders as recorded, each clip starting late"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
-env = { RENDER_GENERATED = "RS_AUDIO_STRETCH_LATE", RENDER_PLAY_FROM = "200", RENDER_UNDERRUN_WAIT_MAX = "1" }
+env = { RENDER_EXPECT_SNAPSHOT_INSTANCES = "1", RENDER_GENERATED = "RS_AUDIO_STRETCH_LATE", RENDER_PLAY_FROM = "200", RENDER_UNDERRUN_WAIT_MAX = "1" }
 
 [[harness]]
 name = "render-audio-track-fx"
@@ -1062,7 +1062,7 @@ override = ["markers"]
 gates = "the song master's automation plays in the arranger"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 markers = ["RS-LOADED", "RS-SONGPARAMS", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-CAPTURE"]
-env = { RENDER_GENERATED = "RS_MASTER_ARRANGER", RENDER_SONG_AUTOMATED = "1" }
+env = { RENDER_EXPECT_SNAPSHOT_INSTANCES = "1", RENDER_GENERATED = "RS_MASTER_ARRANGER", RENDER_SONG_AUTOMATED = "1" }
 
 [[harness]]
 name = "render-master-grain-off"
@@ -2183,6 +2183,20 @@ status = "gate"
 gates = "raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink"
 areas = ["all"]
 run = ["python3", "scripts/check_fixed_point_raw.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 2
+
+[[harness]]
+name = "render-instance-reads"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "arrangement playback reads its instances through the snapshot reader, never Output::clipInstances"
+areas = ["model", "render-data"]
+run = ["python3", "scripts/check_render_instance_reads.py"]
 tier = "pr"
 job = "tooling"
 runtime_s = 2
