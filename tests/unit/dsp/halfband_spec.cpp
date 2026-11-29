@@ -21,10 +21,12 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/float/filter/halfband.h"
 
+#include <array>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <numbers>
+#include <span>
 #include <vector>
 
 #include "warp_spec_support.h"
@@ -101,6 +103,26 @@ describe halfband_spec_body("half-band decimator", ${
 			}
 			expect(static_cast<double>(y[m])).to_be_within(1e-6).of(acc);
 		}
+	});
+	it("gives the same output, bit for bit, whatever the block sizes", _ {
+		std::vector<f32> x(1024);
+		for (std::size_t i = 0; i < x.size(); ++i) {
+			x[i] = static_cast<f32>(std::sin(0.11 * static_cast<double>(i)) + 0.3 * std::sin(1.9 * static_cast<double>(i)));
+		}
+		fp::HalfbandDecimator<f32> whole;
+		std::vector<f32> once(x.size() / 2);
+		whole.decimate(x, once);
+		// Blocks shorter than, equal to and longer than the history, in an uneven order.
+		constexpr std::array<std::size_t, 9> kBlocks{2, 6, 46, 48, 94, 128, 256, 2, 442};
+		fp::HalfbandDecimator<f32> chunked;
+		std::vector<f32> pieces(x.size() / 2);
+		std::size_t at = 0;
+		for (std::size_t block : kBlocks) {
+			chunked.decimate(std::span<const f32>{x}.subspan(at, block), std::span<f32>{pieces}.subspan(at / 2, block / 2));
+			at += block;
+		}
+		expect(at).to_equal(x.size());
+		for (std::size_t m = 0; m < once.size(); ++m) { expect(pieces[m]).to_equal(once[m]); }
 	});
 	it("runs every lane as the scalar decimator, bit for bit", _ {
 		constexpr std::size_t kIn = 256;
