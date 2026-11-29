@@ -601,7 +601,7 @@ kind = "property"
 gates = "Which clip deletions free a clip the render still points at"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "clip_lifetime"
-markers = ["CL-EPOCH0", "CL-PROBE", "CL-WINDOW", "CL-DANGLING", "CL-FREED", "CL-SESSIONDELETE", "CL-DISCARD", "CL-ARRANGERDELETE", "CL-SWAPTYPE", "CL-UNDO", "CL-UNDODELETE", "CL-ARRANGERNOUNDO", "CL-RECORDSOURCE", "CL-SYNCSCALE", "CL-SAVE", "CL-SAVEKIT", "CL-CLEARED", "CL-AFTER", "CL-SONGCLEAR", "CL-LOADED", "CL-SONGLOAD", "CL-SONGSWAP", "CL-BURST", "CL-LETGO", "CL-BURSTSONG", "CL-CLEARSAMPLE", "CL-CLEARPLAYING", "CL-RECLAIM", "CL-WONTSOUND"]
+markers = ["CL-EPOCH0", "CL-PROBE", "CL-WINDOW", "CL-DANGLING", "CL-FREED", "CL-FOLLOW", "CL-SESSIONDELETE", "CL-DISCARD", "CL-ARRANGERDELETE", "CL-SWAPTYPE", "CL-UNDO", "CL-UNDODELETE", "CL-ARRANGERNOUNDO", "CL-RECORDSOURCE", "CL-SYNCSCALE", "CL-SAVE", "CL-SAVEKIT", "CL-CLEARED", "CL-AFTER", "CL-SONGCLEAR", "CL-LOADED", "CL-SONGLOAD", "CL-SONGSWAP", "CL-BURST", "CL-LETGO", "CL-BURSTSONG", "CL-CLEARSAMPLE", "CL-CLEARPLAYING", "CL-RECLAIM", "CL-WONTSOUND"]
 result = "CL-RESULT failures=0"
 check = "tests/integration/checks/clip_lifetime.py"
 tier = "nightly"

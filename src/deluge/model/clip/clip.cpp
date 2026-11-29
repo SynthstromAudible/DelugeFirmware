@@ -22,6 +22,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -157,6 +158,9 @@ Clip::~Clip() {
 		FREEZE_WITH_ERROR("E471");
 	}
 #endif
+	// AudioEngine::retire() already took a deleted clip out of MIDI follow's held-note table; this covers the clips
+	// destroyed without a retire (discarded during creation, a song torn down whole).
+	midiFollow.removeClip(this);
 	// Drop this clip's DOM structural record so the tree store doesn't accumulate dead entries. Guarded on
 	// the record being currentSong's: a whole song is torn down with currentSong null or already another song (whose
 	// clip ids may collide with this one's), and its entire project (clip_structure included) goes with it, so no

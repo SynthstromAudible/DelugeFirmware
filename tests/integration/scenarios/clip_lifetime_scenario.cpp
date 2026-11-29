@@ -102,6 +102,9 @@
 
 DELUGE_SCENARIO_DECLARE(clip_lifetime);
 
+/// MIDI follow's held-note table (io/midi/midi_follow.cpp): the clip each held note was sent to.
+extern Clip* clipForLastNoteReceived[kMaxMIDIValue + 1];
+
 /// Called right after deluge_app_init() (scenario_table.h's `onAppInit`): EPOCH0, clearing the song at boot, before the
 /// render has run a block. It does nothing when `CLIP_LIFETIME_FROM` names a later leg.
 extern "C" void deluge_scenario_clip_lifetime_boot(void);
@@ -1181,6 +1184,10 @@ void runTick() {
 		// The handlers stay in until the report: what the deletion leaves dangling is read by the blocks after it.
 		installHandlers();
 		(void)AudioEngine::retireDrainMicrosMax(true);
+		if (isClipLeg(g_leg)) {
+			// A note held on a MIDI controller that MIDI follow sent to the clip: its note-off would go to this clip.
+			clipForLastNoteReceived[kNote] = g_victim;
+		}
 		deleteLeg();
 		// A clear has built the new song by now; a load has only opened its browser.
 		g_pendingAfterDelete = static_cast<int32_t>(AudioEngine::retiredPending());
@@ -1300,6 +1307,8 @@ void runTick() {
 			AudioEngine::reclaimRetired();
 			printf("CL-FREED leg=%s pending=%u\n", legName(g_leg),
 			       static_cast<unsigned>(AudioEngine::retiredPending()));
+			printf("CL-FOLLOW leg=%s held=%d\n", legName(g_leg),
+			       std::ranges::contains(clipForLastNoteReceived, g_victim) ? 1 : 0);
 			g_step = "report";
 		}
 		const int32_t clips = Clip::clipsDestroyedWhileReferenced() - g_clipsBefore;

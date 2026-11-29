@@ -91,6 +91,9 @@ after it:
                     currentClip or the gold knobs' focus still names the retired clip. Required 0 and 0.
     CL-FREED        per clip leg, before its leg line: the scenario renders a few blocks and reclaims, so the retired
                     clip is destroyed (and ~Clip()'s check runs) inside its own leg; pending= is what is still waiting.
+    CL-FOLLOW       per clip leg, after CL-FREED: held=1 when MIDI follow's held-note table still names the freed clip.
+                    The scenario puts the clip in the table just before the deletion, as a note held on a MIDI
+                    controller would. Required held=0: the note-off would otherwise go through the freed clip.
     CL-RECLAIM      printed twice: once after the other legs and before WONTSOUND, and once more after WONTSOUND has
                     run, each time AudioEngine::retiredPending() once the render has run and reclaimRetired() has been
                     called. The first is report-only; the final one (the last CL-RECLAIM line) is required pending=0.
@@ -306,6 +309,8 @@ def _required_failures(lines: list[str]) -> str:
         elif f"CL-FREED leg={leg} pending=0" not in lines:
             # The clip was never freed inside the leg, so ~Clip()'s check never ran on it: a 0 would prove nothing.
             failed += f"{leg}(not-freed) "
+        elif f"CL-FOLLOW leg={leg} held=0" not in lines:
+            failed += f"{leg}(follow) "
     # Just after the deletion, before any block: the interaction tier must no longer see the retired clip as the
     # current clip or the view's active one (AudioEngine::retire(Clip*) clears them itself).
     for leg in ("SESSIONDELETE", "ARRANGERNOUNDO"):
