@@ -23,6 +23,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
@@ -371,5 +372,10 @@ private:
 
 /// @brief The warp voice: the warp source, an SVF, an envelope amplifier.
 using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
+
+/// @brief One bank of the warp voice (a saw with FM phase from a triangle and a fold, through the SVF and amplifier),
+/// cycles per sample on the A9 at n = 128: the `float_pool_warp` bench list (`fp_pool_warp_1`, 2 × `fp_pool_warp_2`,
+/// 4 × `fp_pool_warp_4`), measured 2026-11-29; docs/dev/a9_dsp_performance.md.
+inline constexpr CostTable kWarpVoiceCosts{.mono = 729.93f, .poly2 = 986.26f, .poly4 = 1667.60f};
 
 } // namespace deluge::synth::fp
