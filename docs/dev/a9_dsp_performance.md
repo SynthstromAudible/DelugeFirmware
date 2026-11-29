@@ -1130,8 +1130,14 @@ region. Cycles per voice-sample, mean ± sd over three runs, 2026-11-29.
 - **Against the BLEP voice:** Poly4 416.90 against 49.00, 8.5×.
 - **Against W0's parts:** W0's figures for the same work sum to about 74.5 (a dry 2× oscillator) + 109.8 (phase
   modulation at 2×) + 51.9 (the decimator) + up to 51 (the fold) + about 40 (the SVF and amplifier, from the BLEP pool)
-  ≈ 330 per voice-sample, against 392 measured. The rest (the stage's chunking at 32, its mix pass, the scratch round
-  trips) is not yet profiled: it is the first thing to look at before W2.
+  ≈ 330 per voice-sample, against 392 measured. **The gap is the data cache, not the stage's code** (a throwaway probe
+  list on `spike/warp-voice-profile`, Poly4, n = 128, per voice-sample): the stage alone costs 361, its per-block
+  configure 19, the SVF and amplifier 23, and the pool around them about 14. Rendered dry at 2×, the stage runs the
+  same 137 instructions whatever its pitches, but costs 182 when every lane reads one table band (dc_stall 0.2),
+  203 with two saws over four bands (21.5) and 281 with a saw and a triangle over eight (97.6, 2.7 L1D refills): every
+  band is 2,049 floats (8 KB), and two oscillators over four lanes touch up to eight of them, about 66 KB against the
+  A9's 32 KB L1D. The stage's own work is under W0's sum (182 against about 204 for two oscillators and a decimator);
+  the extra is the tables' working set.
 - **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 206.74, 50 % less.
 - **The census workload** (as for the BLEP voice): adaptive banks 994.8 cycles per sample on average, against 1,747.6
   for Poly4 banks only, 43 % less: with a voice this costly, a lone part in a Mono bank matters more.
