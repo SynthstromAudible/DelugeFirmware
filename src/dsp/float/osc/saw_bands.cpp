@@ -26,18 +26,12 @@ namespace deluge::dsp::fp {
 
 namespace detail {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): written once, by build_saw_bands().
-// The 90 KB set lives in SDRAM on the device: on-chip it did not fit the bench image's link. It is all-zero until
+// The 38 KB set lives in SDRAM on the device: on-chip it did not fit the bench image's link. It is all-zero until
 // build_saw_bands() fills it at run time, so placing it in the zeroed .sdram_bss section is legal.
-PLACE_SDRAM_BSS std::array<f32, kSawBands*(kSawBandSize + 1)> saw_band_storage;
+PLACE_SDRAM_BSS std::array<f32, kBandSetSize> saw_band_storage;
 bool saw_bands_built = false;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace detail
-
-namespace {
-
-constexpr std::size_t kBandStride = kSawBandSize + 1;
-
-} // namespace
 
 void build_saw_bands() {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -48,16 +42,16 @@ void build_saw_bands() {
 	// image's life.
 	const detail::QuarterSine sine;
 	const double scale = -2.0 / std::numbers::pi;
-	for (std::size_t i = 0; i < kBandStride; ++i) {
-		// Band 10 holds harmonic 1; band b adds the harmonics above 2^(9 − b) up to 2^(10 − b).
-		double sum = 0.0;
-		std::size_t h = 1;
-		for (std::size_t band = kSawBands; band-- > 0;) {
-			const std::size_t top = std::size_t{1} << (kSawBands - 1 - band);
-			for (; h <= top; ++h) {
-				sum += sine.at((h * i) % kSawBandSize) / static_cast<double>(h);
+	for (std::size_t band = 0; band < kSawBands; ++band) {
+		const std::size_t top = std::size_t{1} << (kSawBands - 1 - band);
+		const std::size_t size = band_size(band);
+		const std::size_t step = kSawBandSize / size; // the sine table's stride for this band's samples
+		for (std::size_t i = 0; i <= size; ++i) {
+			double sum = 0.0;
+			for (std::size_t h = 1; h <= top; ++h) {
+				sum += sine.at((h * i * step) % kSawBandSize) / static_cast<double>(h);
 			}
-			detail::saw_band_storage[(band * kBandStride) + i] = static_cast<f32>(scale * sum);
+			detail::saw_band_storage[band_offset(band) + i] = static_cast<f32>(scale * sum);
 		}
 	}
 	detail::saw_bands_built = true;

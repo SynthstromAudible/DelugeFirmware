@@ -221,8 +221,10 @@ private:
 	template <class V>
 	[[nodiscard]] static V sine_at(dsp::fp::U32Of<V> phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const dsp::fp::U32Of<V> band{static_cast<uint32_t>((dsp::fp::kSawBands - 1) * (dsp::fp::kSawBandSize + 1))};
-		return dsp::fp::read_band<V>(dsp::fp::saw_bands(), band, phase) * V{-std::numbers::pi_v<dsp::f32> / 2.f};
+		constexpr std::size_t kSine = dsp::fp::kSawBands - 1;
+		const dsp::fp::U32Of<V> band{static_cast<uint32_t>(dsp::fp::band_offset(kSine))};
+		const dsp::fp::U32Of<V> bits{dsp::fp::band_bits(kSine)};
+		return dsp::fp::read_band<V>(dsp::fp::saw_bands(), band, bits, phase) * V{-std::numbers::pi_v<dsp::f32> / 2.f};
 	}
 
 	/// Step 1: the dry renders the routing reads, the hard syncs' masters with them; marks the oscillators whose own
