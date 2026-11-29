@@ -204,3 +204,10 @@ and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with i
 voice-sample. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
 `BENCH-INFO` lines first, as `float_warp` does. The figures, and the voice's cost table
 `synth::fp::kBlepVoiceCosts`, are in `docs/dev/a9_dsp_performance.md`.
+
+**Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
+image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
+and `DELUGE_DSP_BENCH_SKIP` drops those whose names contain it (the calibration loop always runs); a case left out is
+not built. A list too large for one image runs as two: `float_voice` does not fit whole, and runs as
+`DELUGE_DSP_BENCH_ONLY=ladder` and `DELUGE_DSP_BENCH_SKIP=ladder`. `tools/bench_image.py` keeps the filters in the
+build cache like the case list, so reset them after (`./dbt configure -DDELUGE_DSP_BENCH_ONLY= -DDELUGE_DSP_BENCH_SKIP=`).
