@@ -60,7 +60,9 @@ struct Setup {
 	warp::Shape shape = warp::Shape::SAW;
 	warp::Rate rate = warp::Rate::X1;
 	std::array<warp::Mode, 2> modes{warp::Mode::OFF, warp::Mode::OFF};
-	bool feedback = false; ///< Slot 0 is FM_PHASE with feedback.
+	bool feedback = false;                        ///< Slot 0 is FM_PHASE with feedback.
+	bool feedback1 = false;                       ///< Slot 1 is FM_PHASE with feedback.
+	std::size_t super_count = warp::kSuperCopies; ///< SUPER's copies.
 	warp::OscSettings osc{};
 	std::array<warp::SlotSettings, 2> slots{};
 };
@@ -72,7 +74,8 @@ struct Setup {
 	osc.set_shape(s.shape);
 	osc.set_rate(s.rate);
 	osc.set_slot(0, s.modes[0], s.feedback);
-	osc.set_slot(1, s.modes[1]);
+	osc.set_slot(1, s.modes[1], s.feedback1);
+	osc.set_super_count(s.super_count);
 	osc.configure(0, s.osc, s.slots);
 	osc.reset();
 	std::vector<f32> out(n);
@@ -106,6 +109,83 @@ constexpr std::array kAllModes{warp::Mode::FM_LINEAR,  warp::Mode::FM_PHASE, war
 		h = (h ^ std::bit_cast<uint32_t>(x)) * 16777619U;
 	}
 	return h;
+}
+
+constexpr std::array kShapes{warp::Shape::SAW, warp::Shape::TRIANGLE, warp::Shape::SINE, warp::Shape::PULSE};
+/// The other slot beside SUPER: off, each phasor warp, each read warp and each output warp.
+constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR,  warp::Mode::SYNC_HARD,
+                                  warp::Mode::FM_PHASE,    warp::Mode::PW_SQUEEZE, warp::Mode::PW_ASYM,
+                                  warp::Mode::PW_HARMONIC, warp::Mode::RING,       warp::Mode::AM,
+                                  warp::Mode::FOLD,        warp::Mode::DRIVE};
+
+/// @p s with its SUPER slot off: the plain oscillator it must equal at one copy or wet 0.
+[[nodiscard]] Setup plain_of(Setup s) {
+	for (warp::Mode& m : s.modes) {
+		if (m == warp::Mode::SUPER) {
+			m = warp::Mode::OFF;
+		}
+	}
+	return s;
+}
+
+/// SUPER's reference for @p s (SUPER in slot 0; slot 1 off, a phasor warp or a read warp, no feedback): each copy
+/// rendered alone by the plain oscillator, at its increment, SUPER's band and its starting phases, then scaled by its
+/// gain and summed in copy order, as SUPER sums.
+[[nodiscard]] std::vector<f32> super_reference(const Setup& s, std::size_t n, std::span<const f32> signal,
+                                               std::span<const uint32_t> master) {
+	const warp::OscModes modes{
+	    .shape = s.shape, .rate = s.rate, .slot = s.modes, .super_count = static_cast<uint8_t>(s.super_count)};
+	const warp::OscBlockT<f32> block = warp::osc_block(modes, s.osc, s.slots);
+	warp::OscModes plain = modes;
+	plain.slot[0] = warp::Mode::OFF;
+	warp::Inputs<f32> in;
+	in.signal = {signal, signal};
+	in.master = {master, master};
+	std::vector<f32> sum(n);
+	std::vector<f32> y(n);
+	std::vector<uint32_t> phase(n);
+	std::vector<uint32_t> dry(n);
+	for (std::size_t k = 0; k < s.super_count; ++k) {
+		warp::OscBlockT<f32> b = block;
+		b.inc = block.super_inc[k];
+		warp::OscStateT<f32> st{};
+		if (k > 0) {
+			st.phase = supersaw::side_phase(0, k - 1);
+			st.dry_phase = st.phase;
+		}
+		warp::render_osc(plain, b, st, std::span<f32>{y}, std::span<uint32_t>{phase}, in, std::span<uint32_t>{dry});
+		for (std::size_t i = 0; i < n; ++i) {
+			sum[i] = k == 0 ? block.super_gain[k] * y[i] : sum[i] + (block.super_gain[k] * y[i]);
+		}
+	}
+	return sum;
+}
+
+/// @p x through slot @p s's output warp under @p setup, as the oscillator applies it, the modulator at @p signal.
+[[nodiscard]] f32 output_warp(const Setup& setup, std::size_t s, f32 x, f32 signal) {
+	const warp::OscModes modes{.shape = setup.shape, .rate = setup.rate, .slot = setup.modes};
+	const warp::OscBlockT<f32> b = warp::osc_block(modes, setup.osc, setup.slots);
+	switch (setup.modes[s]) {
+	case warp::Mode::RING:
+		return warp::ring(x, signal);
+	case warp::Mode::AM:
+		return warp::am(x, signal, b.slot[s].depth);
+	case warp::Mode::FOLD:
+		return warp::fold(x, b.slot[s].depth);
+	case warp::Mode::DRIVE:
+		return warp::drive(x, b.slot[s].depth);
+	default:
+		return x;
+	}
+}
+
+/// A master phasor at 0.0057 cycles per sample, @p n samples.
+[[nodiscard]] std::vector<uint32_t> master_phasor(std::size_t n) {
+	std::vector<uint32_t> master(n);
+	for (std::size_t i = 0; i < n; ++i) {
+		master[i] = static_cast<uint32_t>(i + 1) * increment_of(0.0057f);
+	}
+	return master;
 }
 
 /// Every pinned render: each mode alone at 1x and 2x, slot order both ways, feedback, each shape with no slots, and a
@@ -376,6 +456,94 @@ describe warp_osc_spec_body("warped oscillator", ${
 		for (std::size_t i = 0; i + 1 < warp::kSuperCopies; ++i) {
 			expect(st.super_phase[i]).to_equal(supersaw::side_phase(0, i));
 			expect(st.super_dry_phase[i]).to_equal(supersaw::side_phase(0, i));
+		}
+	});
+	it("renders SUPER at one copy or wet 0 as the plain oscillator, in every shape beside every mode", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const std::vector<uint32_t> master = master_phasor(512);
+		for (warp::Shape sh : kShapes) {
+			for (warp::Mode other : kBesideSuper) {
+				for (f32 other_wet : {1.f, 0.5f}) {
+					const Setup s{.shape = sh, .rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, other},
+					              .osc = {.frequency = 0.013f, .pulse_width = 0.3f},
+					              .slots = {{{.depth = 0.7f}, {.depth = 0.6f, .ratio = 3.f, .wet = other_wet}}}};
+					const std::vector<f32> plain = render(plain_of(s), 512, signal, master);
+					Setup one = s;
+					one.super_count = 1;
+					expect(render(one, 512, signal, master) == plain).to_equal(true);
+					Setup dry = s;
+					dry.slots[0].wet = 0.f;
+					expect(render(dry, 512, signal, master) == plain).to_equal(true);
+				}
+			}
+		}
+	});
+	it("renders SUPER as its copies rendered alone and summed, bit for bit", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const std::vector<uint32_t> master = master_phasor(512);
+		for (warp::Shape sh : kShapes) {
+			for (warp::Mode other : kBesideSuper) {
+				if (warp::is_output_warp(other)) { continue; }
+				for (f32 other_wet : {1.f, 0.5f}) {
+					for (std::size_t count : {std::size_t{3}, warp::kSuperCopies}) {
+						const Setup s{.shape = sh, .rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, other},
+						              .super_count = count, .osc = {.frequency = 0.013f, .pulse_width = 0.3f},
+						              .slots = {{{.depth = 0.7f, .wet = 0.8f},
+						                         {.depth = 0.6f, .ratio = 3.f, .wet = other_wet}}}};
+						const std::vector<f32> got = render(s, 512, signal, master);
+						const std::vector<f32> want = super_reference(s, 512, signal, master);
+						for (std::size_t i = 0; i < 512; ++i) { expect(got[i]).to_equal(want[i]); }
+					}
+				}
+			}
+		}
+	});
+	it("runs an output warp beside SUPER once, on the copies' sum", _ {
+		const std::vector<f32> signal = sine(0.0031, 512);
+		for (warp::Mode other : {warp::Mode::RING, warp::Mode::AM, warp::Mode::FOLD, warp::Mode::DRIVE}) {
+			const Setup s{.rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, other},
+			              .osc = {.frequency = 0.013f}, .slots = {{{.depth = 0.7f}, {.depth = 0.6f}}}};
+			Setup alone = s;
+			alone.modes[1] = warp::Mode::OFF;
+			const std::vector<f32> sum = render(alone, 512, signal);
+			const std::vector<f32> got = render(s, 512, signal);
+			for (std::size_t i = 0; i < 512; ++i) { expect(got[i]).to_equal(output_warp(s, 1, sum[i], signal[i])); }
+		}
+	});
+	it("runs every lane of SUPER as the scalar stage, bit for bit", _ {
+		constexpr std::size_t kN = 256;
+		for (warp::Mode other : kBesideSuper) {
+			warp::Osc<Pack<f32, 4>> packed;
+			packed.set_shape(warp::Shape::PULSE);
+			packed.set_rate(warp::Rate::X2);
+			packed.set_slot(0, warp::Mode::SUPER);
+			packed.set_slot(1, other);
+			packed.set_super_count(5);
+			std::vector<Pack<f32, 4>> signal_packed(kN);
+			std::array<std::vector<f32>, 4> signal;
+			std::array<Setup, 4> setups;
+			for (std::size_t l = 0; l < 4; ++l) {
+				const auto lane = static_cast<f32>(l + 1);
+				setups[l] = {.shape = warp::Shape::PULSE, .rate = warp::Rate::X2,
+				             .modes = {warp::Mode::SUPER, other}, .super_count = 5,
+				             .osc = {.frequency = 0.01f * lane, .pulse_width = 0.3f},
+				             .slots = {{{.depth = 0.2f * lane, .wet = 0.2f * lane}, {.depth = 0.5f, .wet = 0.2f * lane}}}};
+				packed.configure(l, setups[l].osc, setups[l].slots);
+				signal[l] = sine(0.003 * static_cast<double>(l + 1), kN);
+				for (std::size_t i = 0; i < kN; ++i) { signal_packed[i].set(l, signal[l][i]); }
+			}
+			packed.reset();
+			std::vector<Pack<f32, 4>> out(kN);
+			std::vector<U32Pack<4>> phase(kN);
+			std::vector<U32Pack<4>> dry(kN);
+			warp::Inputs<Pack<f32, 4>> in;
+			const std::span<const Pack<f32, 4>> packed_signal{signal_packed};
+			in.signal = {packed_signal, packed_signal};
+			packed.render(out, phase, in, dry);
+			for (std::size_t l = 0; l < 4; ++l) {
+				const std::vector<f32> scalar = render(setups[l], kN, signal[l]);
+				for (std::size_t i = 0; i < kN; ++i) { expect(out[i].get(l)).to_equal(scalar[i]); }
+			}
 		}
 	});
 });

@@ -49,6 +49,8 @@
 /// depths and ratios are each lane's. **Rate.** At 2× the caller decimates (warp::Decimator) after mixing.
 /// **Wet.** Each slot's dry/wet blends in its domain (a read warp's phase displacement, an output warp's samples, the
 /// phasor warps against a dry phasor's read); a slot at wet 1 in every lane takes the fully wet path unchanged.
+/// **SUPER** runs its copies copy-major through the phasor, read-warp and read passes, summing at each copy's gain;
+/// the output warps then act on the sum.
 namespace deluge::dsp::fp::warp {
 
 /// @brief The wave a slot-free oscillator reads.
@@ -535,6 +537,142 @@ struct OscRender {
 		}
 	}
 
+	/// SUPER: copy @p k's phasor @p ph one sample on, sample @p i: its increment (FM linear scales it), the step, and a
+	/// hard sync's reset, which every copy takes at once.
+	/// @return The phase the copy reads at.
+	static P super_step(const M& m, const C& c, const S& st, P& ph, std::size_t k, const Inputs<V>& in, std::size_t i) {
+		P inc = c.super_inc[k];
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (m.slot[s] == Mode::FM_LINEAR) {
+				inc = fm_linear(inc, signal_at(in, s, i), c.slot[s].depth);
+			}
+		}
+		ph = ph + inc;
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (m.slot[s] != Mode::SYNC_HARD) {
+				continue;
+			}
+			// The trigger from the inputs alone, so each copy sees the same one; the state's last values at i = 0.
+			if (in.master[s].empty()) {
+				const V before = i == 0 ? st.signal_previous[s] : signal_at(in, s, i - 1);
+				ph = sync_reset(ph, rising(before, signal_at(in, s, i)));
+			}
+			else {
+				const P before = i == 0 ? st.master_previous[s] : in.master[s][i - 1];
+				ph = sync_reset(ph, wrapped(before, in.master[s][i]));
+			}
+		}
+		return ph;
+	}
+
+	/// SUPER: a hard sync's last master and signal, carried once every copy has run the block.
+	static void super_carry_sync(const M& m, S& st, const Inputs<V>& in, std::size_t n) {
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (m.slot[s] != Mode::SYNC_HARD || n == 0) {
+				continue;
+			}
+			if (in.master[s].empty()) {
+				st.signal_previous[s] = signal_at(in, s, n - 1);
+			}
+			else {
+				st.master_previous[s] = in.master[s][n - 1];
+			}
+		}
+	}
+
+	/// SUPER: copy reads added to @p out at @p gain (@p first: written, not added), each blended first against its dry
+	/// phasor's read by @p phasor_wet when @p dry_phase is given.
+	template <Shape Sh>
+	static void super_add_each(const C& c, std::span<V> out, std::span<const P> phase, std::span<const P> dry_phase,
+	                           V phasor_wet, V gain, bool first) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			V y = read_shape<Sh>(c, phase[i]);
+			if (!dry_phase.empty()) {
+				const V d = read_shape<Sh>(c, dry_phase[i]);
+				y = d + ((y - d) * phasor_wet);
+			}
+			out[i] = first ? gain * y : out[i] + (gain * y);
+		}
+	}
+
+	/// super_add_each, the shape dispatched once.
+	static void super_add(const M& m, const C& c, std::span<V> out, std::span<const P> phase,
+	                      std::span<const P> dry_phase, V phasor_wet, V gain, bool first) {
+		switch (m.shape) {
+		case Shape::SAW:
+			super_add_each<Shape::SAW>(c, out, phase, dry_phase, phasor_wet, gain, first);
+			break;
+		case Shape::TRIANGLE:
+			super_add_each<Shape::TRIANGLE>(c, out, phase, dry_phase, phasor_wet, gain, first);
+			break;
+		case Shape::SINE:
+			super_add_each<Shape::SINE>(c, out, phase, dry_phase, phasor_wet, gain, first);
+			break;
+		case Shape::PULSE:
+			super_add_each<Shape::PULSE>(c, out, phase, dry_phase, phasor_wet, gain, first);
+			break;
+		}
+	}
+
+	/// SUPER: copy @p k's phasor pass into @p phase, and its dry phasor's into @p dry_phase (when given) while another
+	/// phasor warp is on (@p other_phasor), so the dry phasors run as the plain oscillator's does.
+	static void super_advance(const M& m, const C& c, S& st, std::size_t k, std::span<P> phase, std::span<P> dry_phase,
+	                          bool other_phasor, const Inputs<V>& in) {
+		P& ph = k == 0 ? st.phase : st.super_phase[k - 1];
+		P& dry = k == 0 ? st.dry_phase : st.super_dry_phase[k - 1];
+		for (std::size_t i = 0; i < phase.size(); ++i) {
+			if (other_phasor) {
+				dry = dry + c.super_inc[k];
+				if (!dry_phase.empty()) {
+					dry_phase[i] = dry;
+				}
+			}
+			phase[i] = super_step(m, c, st, ph, k, in, i);
+		}
+	}
+
+	/// The read-domain warps' passes over @p phase, in slot order, each at its wet.
+	static void read_warps(const M& m, const C& c, std::span<P> phase, const Inputs<V>& in) {
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (!is_read_warp(m.slot[s])) {
+				continue;
+			}
+			const bool partial = any(c.slot[s].wet < V{1.f});
+			for (std::size_t i = 0; i < phase.size(); ++i) {
+				const P w = warp_read(m, c, s, phase[i], signal_at(in, s, i));
+				phase[i] = partial ? toward(phase[i], w, c.slot[s].wet) : w;
+			}
+		}
+	}
+
+	/// SUPER, copy-major over the one @p phase buffer: each copy's phasor pass, the other slot's read warp, then its
+	/// read added to @p out at its gain. A phasor warp below full wet blends per copy against that copy's dry phasor
+	/// (in @p dry_phase), so one copy is the plain oscillator bit for bit.
+	static void render_super(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase, const Inputs<V>& in,
+	                         std::span<P> dry_phase) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		assert(m.feedback_slot < 0); // the fused form is render_super_fused
+		bool other_phasor = false;
+		V phasor_wet{1.f};
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (is_phasor_warp(m.slot[s]) && m.slot[s] != Mode::SUPER) {
+				other_phasor = true;
+				phasor_wet = phasor_wet * c.slot[s].wet;
+			}
+		}
+		const bool blend = any(phasor_wet < V{1.f});
+		assert(!blend || dry_phase.size() == out.size());
+		const std::span<P> dry = blend ? dry_phase : std::span<P>{};
+		const std::size_t count = std::clamp<std::size_t>(m.super_count, 1, kSuperCopies);
+		for (std::size_t k = 0; k < count; ++k) {
+			super_advance(m, c, st, k, phase, dry, other_phasor, in);
+			read_warps(m, c, phase, in);
+			super_add(m, c, out, phase, dry, phasor_wet, c.super_gain[k], k == 0);
+		}
+		super_carry_sync(m, st, in, out.size());
+	}
+
 	/// The read-domain warps and the read as one per-sample loop, for a feedback slot. Feedback is the mean of the last
 	/// two outputs, which keeps it from hunting at high depth.
 	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
@@ -563,7 +701,8 @@ struct OscRender {
 } // namespace detail
 
 /// @brief Renders @p out (render-rate samples) under @p modes from @p block, carrying @p state; @p phase is scratch
-/// of at least out.size(), and @p dry_phase too when a phasor slot's wet is below 1 in some lane.
+/// of at least out.size(), and @p dry_phase too when a phasor slot's wet is below 1 in some lane (SUPER's own wet
+/// needs none).
 template <class V>
 void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& state, std::span<V> out,
                 std::span<U32Of<V>> phase, const Inputs<V>& in, std::span<U32Of<V>> dry_phase = {}) {
@@ -576,34 +715,39 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		assert(dry_phase.size() >= out.size());
 		dry_phase = dry_phase.first(out.size());
 	}
-	R::advance(modes, block, state, phase, in, dry_phase);
-	if (modes.feedback_slot >= 0) {
-		R::read_fused(modes, block, state, out, phase, in);
+	if (super_slot(modes) >= 0) {
+		R::render_super(modes, block, state, out, phase, in, dry_phase);
 	}
 	else {
-		for (std::size_t s = 0; s < R::kSlots; ++s) {
-			if (is_read_warp(modes.slot[s])) {
-				const bool partial = any(block.slot[s].wet < V{1.f});
-				for (std::size_t i = 0; i < phase.size(); ++i) {
-					const P w = R::warp_read(modes, block, s, phase[i], R::signal_at(in, s, i));
-					phase[i] = partial ? toward(phase[i], w, block.slot[s].wet) : w;
+		R::advance(modes, block, state, phase, in, dry_phase);
+		if (modes.feedback_slot >= 0) {
+			R::read_fused(modes, block, state, out, phase, in);
+		}
+		else {
+			for (std::size_t s = 0; s < R::kSlots; ++s) {
+				if (is_read_warp(modes.slot[s])) {
+					const bool partial = any(block.slot[s].wet < V{1.f});
+					for (std::size_t i = 0; i < phase.size(); ++i) {
+						const P w = R::warp_read(modes, block, s, phase[i], R::signal_at(in, s, i));
+						phase[i] = partial ? toward(phase[i], w, block.slot[s].wet) : w;
+					}
 				}
 			}
+			R::read_all(modes, block, out, phase);
 		}
-		R::read_all(modes, block, out, phase);
-	}
-	// The phasor warps compose into one phasor: they blend, together, against the dry phasor's read
-	V phasor_wet{1.f};
-	for (std::size_t s = 0; s < R::kSlots; ++s) {
-		if (is_phasor_warp(modes.slot[s])) {
-			phasor_wet = phasor_wet * block.slot[s].wet;
+		// The phasor warps compose into one phasor: they blend, together, against the dry phasor's read
+		V phasor_wet{1.f};
+		for (std::size_t s = 0; s < R::kSlots; ++s) {
+			if (is_phasor_warp(modes.slot[s])) {
+				phasor_wet = phasor_wet * block.slot[s].wet;
+			}
 		}
-	}
-	if (any(phasor_wet < V{1.f})) {
-		assert(dry_phase.size() == out.size());
-		for (std::size_t i = 0; i < out.size(); ++i) {
-			const V d = R::read(modes, block, dry_phase[i]);
-			out[i] = d + ((out[i] - d) * phasor_wet);
+		if (any(phasor_wet < V{1.f})) {
+			assert(dry_phase.size() == out.size());
+			for (std::size_t i = 0; i < out.size(); ++i) {
+				const V d = R::read(modes, block, dry_phase[i]);
+				out[i] = d + ((out[i] - d) * phasor_wet);
+			}
 		}
 	}
 	for (std::size_t s = 0; s < R::kSlots; ++s) {
