@@ -48,6 +48,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
+#include "base/notify/notice_queue.h"
 #include "gui/ui/load/cancel_result.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/document_saver.h"
@@ -55,6 +56,7 @@
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/walks/next_song_listing.h"
+#include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
@@ -70,12 +72,14 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
+#include "scenarios/guest_drive.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/song_load/song_load_scene.h"
 #include <cstdio>
 #include <string>
 
@@ -199,6 +203,9 @@ enum class Stage : uint8_t {
 	NextLandingWait,
 	NextStemExport,
 	NextStemExportWait,
+	NextYield,
+	NextYieldBrowserWait,
+	NextYieldLoadWait,
 	NextUnsaved,
 	NextClear,
 	Final,
@@ -255,6 +262,11 @@ std::string g_nextExpected;
 deluge::gui::shell_host::HostLister g_nextFixtureLister{deluge::gui::shell_host::HostLister::Role::Walk};
 deluge::gui::shell_host::NextSongListing g_nextFixtureListing;
 int32_t g_tierBefore = 0;
+/// Where the wait for a started load goes on to.
+Stage g_afterSelect = Stage::NextLanding;
+/// SL-NEXT-YIELD: the yields counted before it, and the error notices raised while it ran.
+int32_t g_yieldsBefore = 0;
+int32_t g_errorNotices = 0;
 /// How long the directory channel holds each open in the next-song legs: long enough to see LIST waiting on it.
 constexpr uint32_t kNextHoldMs = 200;
 /// The virtual time a held listing must take at least: most of the hold.
@@ -685,7 +697,7 @@ void runTick() {
 		if (loaded == WaitState::Pending) {
 			break;
 		}
-		g_stage = Stage::NextLanding;
+		g_stage = g_afterSelect;
 		break;
 	}
 	case Stage::NextLanding: {
@@ -737,10 +749,76 @@ void runTick() {
 			g_report.fail("NEXT-STEM a listing that landed under a stem export still started a load");
 		}
 		deluge_file_directory_set_latency_ms(0);
-		g_stage = Stage::NextUnsaved;
+		g_stage = Stage::NextYield;
+		break;
+	}
+	case Stage::NextYield: {
+		// The song browser opens and lists while NEXT_SONG asks: the next song's lister must give it the channel, so
+		// the browser's listing lands unharmed and NEXT_SONG's after it.
+		if (currentSong->project.metadata.name != kSaveName) {
+			g_report.fail("NEXT-YIELD %s is not the current song", kSaveName);
+		}
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		deluge_file_directory_set_latency_ms(kNextHoldMs);
+		changeRootUI(&sessionView); // the clip views draw the current audio clip as an instrument clip
+		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
+		deluge::harness::guestTick();
+		g_errorNotices = 0;
+		deluge::base::notify::set_notice_observer(
+		    [](const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
+			    if (turn == deluge::base::notify::NoticeTurn::Pushed
+			        && n.kind == deluge::base::notify::Notice::Kind::Error) {
+				    ++g_errorNotices;
+			    }
+		    });
+		g_yieldsBefore = deluge::gui::shell_host::HostLister::yields();
+		currentSong->loadNextSong();
+		g_nextWait = Wait{g_report, "the song browser's listing beside NEXT_SONG's", kMaxLoadTicks};
+		g_stage = Stage::NextYieldBrowserWait;
+		break;
+	}
+	case Stage::NextYieldBrowserWait: {
+		deluge::harness::guestTick();
+		const WaitState listed = g_nextWait.poll(!deluge::ui::scenes::song_load::song_load_scene().defers_input());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		const bool browserUp = deluge::harness::guestTop(deluge::ui::scenes::song_load::kSongLoadSceneKind);
+		const int32_t yields = deluge::gui::shell_host::HostLister::yields() - g_yieldsBefore;
+		printf("SL-NEXT-YIELD-BROWSER browserUp=%d errors=%d yields=%d\n", browserUp ? 1 : 0, g_errorNotices, yields);
+		if (listed == WaitState::Expired || !browserUp || g_errorNotices != 0 || yields < 1) {
+			g_report.fail("NEXT-YIELD the song browser's listing did not land unharmed while NEXT_SONG waited on it");
+		}
+		deluge::harness::guestClose();
+		g_nextWait = Wait{g_report, "NEXT_SONG's listing after the browser's", kMaxLoadTicks};
+		g_stage = Stage::NextYieldLoadWait;
+		break;
+	}
+	case Stage::NextYieldLoadWait: {
+		const WaitState listed = g_nextWait.poll(!songLoader.listingNextSong());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		const std::string want = std::string{kSaveDir} + "/" + g_nextExpected;
+		const std::string& path = SongLoadChannelProbe::stagingPath();
+		const bool started = songLoader.loadInFlight() && path == want;
+		printf("SL-NEXT-YIELD started=%d path=%s want=%s errors=%d\n", started ? 1 : 0, path.c_str(), want.c_str(),
+		       g_errorNotices);
+		if (!started || g_errorNotices != 0) {
+			g_report.fail("NEXT-YIELD NEXT_SONG's load did not start on the song after the current one once the "
+			              "browser's listing had landed");
+		}
+		deluge::base::notify::set_notice_observer(nullptr);
+		deluge_file_directory_set_latency_ms(0);
+		playbackHandler.endPlayback(); // swapped in as soon as it is read
+		g_nextWait = Wait{g_report, "NEXT_SONG's load after the browser", kMaxLoadTicks};
+		g_stage = Stage::NextSelectWait;
+		g_afterSelect = Stage::NextUnsaved;
 		break;
 	}
 	case Stage::NextUnsaved: {
+		// Playing, so the refusal is the missing folder's and not the stopped clock's.
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
 		const std::string dirBefore = currentSong->project.metadata.dir_path;
 		currentSong->project.metadata.dir_path.clear();
 		currentSong->loadNextSong();
@@ -755,6 +833,9 @@ void runTick() {
 	}
 	case Stage::NextClear: {
 		// Last: the clear leaves a blank song and no playback.
+		if (!playbackHandler.isEitherClockActive()) {
+			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		}
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
@@ -816,6 +897,9 @@ void deluge_scenario_song_load_channel_begin(void) {
 	g_nextSteps = 0;
 	g_nextExpected.clear();
 	g_tierBefore = 0;
+	g_yieldsBefore = 0;
+	g_errorNotices = 0;
+	g_afterSelect = Stage::NextLanding;
 }
 
 bool deluge_scenario_song_load_channel_complete(void) {
