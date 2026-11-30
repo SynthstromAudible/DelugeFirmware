@@ -492,16 +492,16 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 
 						if (clip->output->type == OutputType::KIT) {
 							Kit* kit = (Kit*)clip->output;
-							Drum* currentSelectedDrum = kit->selectedDrum;
+							Drum* currentSelectedDrum = kit->selected_drum();
 							if (action->clipStates[i].selectedDrumIndex == -1) {
-								kit->selectedDrum = NULL;
+								kit->select_drum(NULL);
 							}
 							else {
-								kit->selectedDrum = kit->getDrumFromIndex(action->clipStates[i].selectedDrumIndex);
+								kit->select_drum(kit->getDrumFromIndex(action->clipStates[i].selectedDrumIndex));
 							}
 							// if affect entire is disabled and we've updated drum selection
 							// need to update the mod controllable context that the gold knobs are editing
-							if (!instrumentClip->affectEntire && currentSelectedDrum != kit->selectedDrum) {
+							if (!instrumentClip->affectEntire && currentSelectedDrum != kit->selected_drum()) {
 								view.setActiveModControllableTimelineCounter(instrumentClip);
 							}
 						}

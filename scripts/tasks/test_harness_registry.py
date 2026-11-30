@@ -793,7 +793,7 @@ runtime_s = 1
     def test_the_registry_holds_the_corpus_gates(self):
         root = Path(__file__).resolve().parents[2]
         corpus = [h for h in hr.load_registry(root) if h.runner == "corpus"]
-        self.assertEqual(len(corpus), 17)
+        self.assertEqual(len(corpus), 18)
         self.assertTrue(all(h.job == "model" and h.alone for h in corpus))
 
     def test_every_tracked_file_has_an_area(self):

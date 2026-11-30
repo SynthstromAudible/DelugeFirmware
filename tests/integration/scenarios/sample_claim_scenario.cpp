@@ -731,7 +731,7 @@ void frontClip(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum) {
 		static_cast<InstrumentClip*>(clip)->affectEntire = false;
 		instrumentClipView.setSelectedDrum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 		printf("SC-PROBE leg=%s rootOnTop=%d selected=%d\n", leg, getCurrentUI() == rootUI ? 1 : 0,
-		       kit->selectedDrum == drum ? 1 : 0);
+		       kit->selected_drum() == drum ? 1 : 0);
 	}
 }
 
@@ -822,7 +822,7 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	}
 	const bool onTop = getCurrentUI() == &instrumentClipView;
 	printf("SC-SETUP leg=%s clipViewOnTop=%d selected=%d mode=%d\n", leg, onTop ? 1 : 0,
-	       (drum != nullptr && kit->selectedDrum == drum) ? 1 : 0, (int)currentUIMode);
+	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0, (int)currentUIMode);
 	return onTop || setupFailed(leg, "the clip view could not be made current");
 }
 

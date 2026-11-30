@@ -192,7 +192,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
-		kit->selectedDrum = drum;
+		kit->select_drum(drum);
 		f.clip->affectEntire = false;
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const ui::controls::KnobFocus row{.owner = ui::controls::SoundFocus{
@@ -331,7 +331,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		SoundDrum* other = spec::add_drum<SoundDrum>(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
-		kit->selectedDrum = drum;
+		kit->select_drum(drum);
 		f.clip->affectEntire = false;
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		expect(view.knobsOnClip(*f.song, *f.clip)).to_be_true();
@@ -511,7 +511,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_kit_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-		static_cast<Kit*>(f.instrument)->selectedDrum = drum;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
 		f.song->project.mod_knob_mode = 3;
 		f.song->project.output_structure.find(*f.instrument->id())->mod_knob_mode = 5;
@@ -819,7 +819,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_kit_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-		static_cast<Kit*>(f.instrument)->selectedDrum = drum;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		(void)deluge::edits::learnKnobFor(drum, volume, &MIDIDeviceManager::dinMIDIPorts, 75, 1);

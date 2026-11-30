@@ -87,7 +87,18 @@ void noteDrumListEdit(const Song* song) {
 Kit::Kit() : Instrument(OutputType::KIT), arpeggiator(), defaultArpSettings() {
 	defaultArpSettings.numOctaves = 1;
 	firstDrum = nullptr;
-	selectedDrum = nullptr;
+}
+
+void Kit::select_drum(Drum* drum) {
+	selected_drum_ = drum;
+	if (docOutput_ != nullptr) {
+		docOutput_->selected_drum = drum != nullptr ? drum->id() : std::nullopt;
+	}
+}
+
+void Kit::resolve_selected_drum() {
+	selected_drum_ =
+	    docOutput_ != nullptr && docOutput_->selected_drum ? drumWithId(*docOutput_->selected_drum) : nullptr;
 }
 
 Kit::~Kit() {
@@ -355,7 +366,7 @@ moveOn:
 
 void Kit::writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* paramManagerForDrum, bool savingSong,
                           int32_t* selectedDrumIndex, int32_t* drumIndex, Song* song) {
-	if (thisDrum == selectedDrum) {
+	if (thisDrum == selected_drum()) {
 		*selectedDrumIndex = *drumIndex;
 	}
 
@@ -442,7 +453,7 @@ doReadDrum:
 	}
 
 	if (selectedDrumIndex != -1) {
-		selectedDrum = getDrumFromIndex(selectedDrumIndex);
+		select_drum(getDrumFromIndex(selectedDrumIndex));
 	}
 	deluge::model::readEffectsFromElement(*effectsOwner(), *element, song->getInputTickMagnitude());
 
@@ -579,8 +590,9 @@ void Kit::drumRemoved(Drum* drum) {
 		drum->docDrum_ = nullptr;
 	}
 
-	if (selectedDrum == drum) {
-		selectedDrum = nullptr;
+	// The runtime lets go of the drum; the record's selection is the model's, which a rebuilt drum takes back
+	if (selected_drum_ == drum) {
+		selected_drum_ = nullptr;
 	}
 
 	// The Drum is usually about to be deallocated, so it must not stay in the render list, or
@@ -1484,7 +1496,7 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
                               Drum* thisDrum) {
 	InstrumentClip* instrumentClip = (InstrumentClip*)modelStack->getTimelineCounterAllowNull(); // Yup it might be NULL
 
-	// do we need to update the selectedDrum?
+	// do we need to update the selected_drum()?
 	possiblySetSelectedDrumAndRefreshUI(thisDrum);
 
 	bool recordingNoteOnEarly = false;
@@ -2123,7 +2135,7 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
                                                               bool forEdit) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
-	if (selectedDrum && selectedDrum->type == DrumType::SOUND) { // no automation for MIDI or CV kit drum types
+	if (selected_drum() && selected_drum()->type == DrumType::SOUND) { // no automation for MIDI or CV kit drum types
 
 		ModelStackWithNoteRow* modelStackWithNoteRow = ((InstrumentClip*)clip)->getNoteRowForSelectedDrum(modelStack);
 

@@ -22,6 +22,8 @@
 /// Configured from the environment, so each gate is a registry entry:
 ///   - `RENDER_SONG`: the song's card path (required).
 ///   - `RENDER_BLOCKS`: the 128-frame blocks to render after playback starts (default 3000, about 8.7 s).
+///   - `RENDER_REBUILD_DRUMS`: `1` replaces every drum with one built from its record once the song has loaded
+///     (`harness::rebuild_every_drum`), so the render must be the loaded drums' (`drum-rebuild`).
 ///   - `RENDER_PCM_OUT`: where the harness writes the captured output (see `audio/host.rs`).
 ///   - `RENDER_FILL_DELAY_MS`, `RENDER_FILL_READ_US`: the storage model while playing -- how long the fill task waits
 ///   to
@@ -101,6 +103,7 @@
 ///     render_preset counts its own; a gate may hold it to a ceiling (`RENDER_ALLOC_MAX`, read by the check).
 ///   - `RS-RESULT failures=<n>`.
 
+#include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -1229,6 +1232,13 @@ void stepLoading() {
 		g_report.fail("LOADED the song asked for is not the song loaded");
 		g_stage = Stage::Report;
 		return;
+	}
+	if (const char* rebuild = std::getenv("RENDER_REBUILD_DRUMS"); rebuild != nullptr && *rebuild == '1') {
+		const deluge::harness::DrumRebuildCounts counts = deluge::harness::rebuild_every_drum(*currentSong);
+		printf("RS-REBUILT drums=%d failed=%d\n", static_cast<int>(counts.rebuilt), static_cast<int>(counts.failed));
+		if (counts.failed != 0) {
+			g_report.fail("REBUILT a drum could not be built from its record");
+		}
 	}
 	g_stage = Stage::Play;
 }

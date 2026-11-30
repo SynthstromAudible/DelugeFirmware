@@ -196,7 +196,7 @@ describe document_saver("the document saver", $ {
 		expect(g_events.size()).to_equal(std::size_t{1});
 		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Saved));
 		expect(std::string{drum->name()}).to_equal(std::string{"ROWSOUND"});
-		expect(drum->path).to_equal(std::string{"SYNTHS"});
+		expect(drum->path()).to_equal(std::string{"SYNTHS"});
 		expect(on_card("SYNTHS/ROWSOUND.XML")).to_be_true();
 		fx::make_current(saved);
 	});

@@ -23,10 +23,49 @@
 #include "project/arp_codec.h"
 #include "storage/storage_manager.h"
 
+#include <array>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace deluge::bridge {
+
+namespace {
+
+static_assert(project::kArpLockedValueCount == RANDOMIZER_LOCK_MAX_SAVED_VALUES);
+static_assert(project::kArpNotePatternLength == PATTERN_MAX_BUFFER_SIZE);
+
+/// Each randomizer set of @p settings (last locked value, locked values), in the order its file holds them.
+template <class Settings>
+auto locked_sets(Settings& settings) {
+	return std::array{
+	    std::pair{&settings.lastLockedNoteProbabilityParameterValue, &settings.lockedNoteProbabilityValues},
+	    std::pair{&settings.lastLockedBassProbabilityParameterValue, &settings.lockedBassProbabilityValues},
+	    std::pair{&settings.lastLockedSwapProbabilityParameterValue, &settings.lockedSwapProbabilityValues},
+	    std::pair{&settings.lastLockedGlideProbabilityParameterValue, &settings.lockedGlideProbabilityValues},
+	    std::pair{&settings.lastLockedReverseProbabilityParameterValue, &settings.lockedReverseProbabilityValues},
+	    std::pair{&settings.lastLockedChordProbabilityParameterValue, &settings.lockedChordProbabilityValues},
+	    std::pair{&settings.lastLockedRatchetProbabilityParameterValue, &settings.lockedRatchetProbabilityValues},
+	    std::pair{&settings.lastLockedSpreadVelocityParameterValue, &settings.lockedSpreadVelocityValues},
+	    std::pair{&settings.lastLockedSpreadGateParameterValue, &settings.lockedSpreadGateValues},
+	    std::pair{&settings.lastLockedSpreadOctaveParameterValue, &settings.lockedSpreadOctaveValues},
+	};
+}
+static_assert(std::tuple_size_v<decltype(locked_sets(std::declval<ArpeggiatorSettings&>()))>
+              == project::kArpLockedSetCount);
+
+} // namespace
+
+project::ArpGenerated generatedOf(const ArpeggiatorSettings& settings) {
+	project::ArpGenerated generated;
+	const auto sets = locked_sets(settings);
+	for (std::size_t i = 0; i < sets.size(); ++i) {
+		generated.last_locked[i] = *sets[i].first;
+		generated.locked[i] = *sets[i].second;
+	}
+	generated.note_pattern = settings.notePattern;
+	return generated;
+}
 
 project::ArpRecord arpRecordOf(const ArpeggiatorSettings& settings, bool hostValues) {
 	project::ArpRecord record{
@@ -42,6 +81,9 @@ project::ArpRecord arpRecordOf(const ArpeggiatorSettings& settings, bool hostVal
 	    .randomizer_lock = settings.randomizerLock,
 	    .kit_arp = settings.includeInKitArp,
 	};
+	if (settings.generated_read) {
+		record.generated = generatedOf(settings);
+	}
 	if (hostValues) {
 		// The host values are the engine's numbers: word + 2^31 for every value but the gate and the rate.
 		for (const arp::Param& p : arp::kParams) {
@@ -50,6 +92,38 @@ project::ArpRecord arpRecordOf(const ArpeggiatorSettings& settings, bool hostVal
 		}
 	}
 	return record;
+}
+
+void applyArpRecord(ArpeggiatorSettings& settings, const project::ArpRecord& record, bool hostValues) {
+	settings.mode = static_cast<ArpMode>(record.mode);
+	settings.octaveMode = static_cast<ArpOctaveMode>(record.octave_mode);
+	settings.noteMode = static_cast<ArpNoteMode>(record.note_mode);
+	settings.mpeVelocity = static_cast<ArpMpeModSource>(record.mpe_velocity);
+	settings.numOctaves = record.num_octaves;
+	settings.numStepRepeats = record.step_repeat;
+	settings.chordTypeIndex = record.chord_type;
+	settings.syncLevel = plugin::sync_level_from_index(record.sync_level);
+	settings.syncType = static_cast<SyncType>(record.sync_type);
+	settings.randomizerLock = record.randomizer_lock;
+	settings.includeInKitArp = record.kit_arp;
+	settings.updatePresetFromCurrentSettings();
+	if (record.generated) {
+		const auto sets = locked_sets(settings);
+		for (std::size_t i = 0; i < sets.size(); ++i) {
+			*sets[i].first = record.generated->last_locked[i];
+			*sets[i].second = record.generated->locked[i];
+		}
+		settings.notePattern = record.generated->note_pattern;
+		settings.generated_read = true;
+	}
+	if (hostValues) {
+		for (const arp::Param& p : arp::kParams) {
+			if (const std::optional<int32_t> field =
+			        project::host_value(record, std::string{"arpeggiator/"} + std::string{p.setting_name})) {
+				settings.values.set(p.info.id, arp::word_of_field(p.info.id, *field));
+			}
+		}
+	}
 }
 
 void seedArpRecord(std::optional<project::ArpRecord>& record, const ArpeggiatorSettings& settings, bool hostValues) {

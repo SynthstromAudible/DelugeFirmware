@@ -715,11 +715,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		Drum* const row_drum = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
 		Drum* const other = row_drum == first ? static_cast<Drum*>(second) : static_cast<Drum*>(first);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
-		kit->selectedDrum = other;
+		kit->select_drum(other);
 		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
 
 		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth, 1, 1)).to_be_true();
-		expect(kit->selectedDrum).to_equal(other);
+		expect(kit->selected_drum()).to_equal(other);
 	});
 
 	it("a main pad on a kit y with no NoteRow creates no row and leaves the selected drum alone -- editPadAction's "
@@ -733,7 +733,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		fx.clip->yScroll = 0; // `note_bridge_spec.cpp`'s kit example says why
 		auto* drum = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
-		kit->selectedDrum = drum;
+		kit->select_drum(drum);
 		const auto rows = std::ssize(fx.clip->noteRows);
 		expect(fx.clip->getNoteRowOnScreen(1, currentSong)).to_be_null();
 		LegacyViewGuard::audition_row(0);
@@ -743,7 +743,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.pressed.push_back({0, 1});
 
 		expect(std::ssize(fx.clip->noteRows)).to_equal(rows);
-		expect(kit->selectedDrum).to_equal(drum);
+		expect(kit->selected_drum()).to_equal(drum);
 	});
 
 	it("a vertical turn past the kit's last row with that row auditioning does not scroll -- scrollVertical's "
@@ -796,7 +796,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		Drum* const row0 = fx.clip->getNoteRowOnScreen(0, currentSong)->drum;
 		Drum* const row1 = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
-		kit->selectedDrum = row0;
+		kit->select_drum(row0);
 		// The clip already active on its kit, as a booted session has it: otherwise the audition's
 		// `makeCurrentClipActiveOnInstrumentIfPossible` runs
 		// `Kit::setActiveClip`, which services the audio routine for a SOUND drum (`model/instrument/kit.cpp`)
@@ -809,7 +809,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 
 		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
-		expect(kit->selectedDrum).to_equal(row1);
+		expect(kit->selected_drum()).to_equal(row1);
 		expect(knobs_move(deluge::model::owner_of(*row1))).to_be_true();
 	});
 
@@ -901,11 +901,11 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		Drum* const row_drum = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
 		Drum* const other = row_drum == first ? static_cast<Drum*>(second) : static_cast<Drum*>(first);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
-		kit->selectedDrum = other;
+		kit->select_drum(other);
 		expect(menu_on_guest_stack()).to_be_false();
 
 		instrumentClipView.mutePadPress(1);
-		expect(kit->selectedDrum).to_equal(row_drum);
+		expect(kit->selected_drum()).to_equal(row_drum);
 	});
 
 	it("action_logger.cpp: menu closed, getNewAction allows under the root and refuses under any other current UI", _ {

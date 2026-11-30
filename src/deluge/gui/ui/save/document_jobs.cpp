@@ -113,7 +113,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 		if (job.drum != nullptr) {
 			deluge::edits::laneSettingFor(*job.drum, "name",
 			                              deluge::serialization::Value::makeScalar(std::string{request.enteredText}));
-			job.drum->path = request.dirPath;
+			job.drum->set_path(request.dirPath);
 		}
 		preset_saved();
 		return;

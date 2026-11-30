@@ -65,6 +65,9 @@ private:
 				               entry.set("min", Value::makeNumber(shape.rule.min));
 				               entry.set("max", Value::makeNumber(shape.rule.max));
 			               }
+			               if (shape.codec->form == "hex") {
+				               entry.set("bytes", Value::makeNumber(shape.rule.max)); // a byte array's length
+			               }
 		               },
 		               [&](const RecordShape& shape) {
 			               record(*shape.record);

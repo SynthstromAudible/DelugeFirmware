@@ -41,13 +41,13 @@ void ActionClipState::grabFromClip(Clip* thisClip) {
 		}
 		else {
 			Kit* kit = (Kit*)thisClip->output;
-			if (!kit->selectedDrum) {
+			if (!kit->selected_drum()) {
 				selectedDrumIndex = -1;
 			}
 			else {
-				selectedDrumIndex = kit->getDrumIndex(kit->selectedDrum);
+				selectedDrumIndex = kit->getDrumIndex(kit->selected_drum());
 				if (selectedDrumIndex == -1) {
-					kit->selectedDrum = nullptr;
+					kit->select_drum(nullptr);
 				}
 			}
 		}

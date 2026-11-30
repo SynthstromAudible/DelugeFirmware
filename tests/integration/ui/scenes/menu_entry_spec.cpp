@@ -286,7 +286,7 @@ struct LatchedKit {
 		(void)instrumentClipView.padAction(0, 0, 64);
 		(void)instrumentClipView.padAction(0, 0, 0);
 		// An audition selects the drum's row again; the audition column never reaches the shortcut entry.
-		static_cast<Kit*>(f.instrument)->selectedDrum = drum;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
 	}
 };
 
@@ -1410,7 +1410,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		f.clip->affectEntire = false; // AFFECT ENTIRE turned off, which writes nothing
 		// An audition selects the drum's row again; the audition column never reaches the shortcut entry.
-		static_cast<Kit*>(f.instrument)->selectedDrum = drum;
+		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		(void)instrumentClipView.buttonAction(deluge::hid::button::SELECT_ENC, true);
 		(void)instrumentClipView.buttonAction(deluge::hid::button::SELECT_ENC, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();

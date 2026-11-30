@@ -97,7 +97,7 @@ inline std::vector<TablesRoot>& roots() {
 		{ // kit row with a SoundDrum
 			static spec::SongFixture kit = spec::make_kit_song();
 			static SoundDrum* drum = spec::add_drum<SoundDrum>(kit);
-			static_cast<Kit*>(kit.instrument)->selectedDrum = drum;
+			static_cast<Kit*>(kit.instrument)->select_drum(drum);
 			r.push_back({"drum", &nodes::root_drum,
 			             spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, false),
 			             kit.song});
@@ -111,7 +111,7 @@ inline std::vector<TablesRoot>& roots() {
 		{ // kit row with a MIDIDrum, and one with a GateDrum
 			static spec::SongFixture midi_kit = spec::make_kit_song();
 			static MIDIDrum* midi_drum = spec::add_drum<MIDIDrum>(midi_kit);
-			static_cast<Kit*>(midi_kit.instrument)->selectedDrum = midi_drum;
+			static_cast<Kit*>(midi_kit.instrument)->select_drum(midi_drum);
 			r.push_back(
 			    {"midi drum", &nodes::root_midi_drum,
 			     spec::ctx_of(*midi_kit.song, deluge::gui::menuViewOf(midi_kit.clip), 0, false, false, false, false),
@@ -119,7 +119,7 @@ inline std::vector<TablesRoot>& roots() {
 
 			static spec::SongFixture gate_kit = spec::make_kit_song();
 			static GateDrum* gate_drum = spec::add_drum<GateDrum>(gate_kit);
-			static_cast<Kit*>(gate_kit.instrument)->selectedDrum = gate_drum;
+			static_cast<Kit*>(gate_kit.instrument)->select_drum(gate_drum);
 			r.push_back(
 			    {"gate drum", &nodes::root_gate_drum,
 			     spec::ctx_of(*gate_kit.song, deluge::gui::menuViewOf(gate_kit.clip), 0, false, false, false, false),

@@ -28,7 +28,7 @@ deluge::ui::scenes::services::MenuView menuViewOf(::Clip* clip) {
 		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 		view.affect_entire = instrumentClip->affectEntire;
 		if (clip->output->type == OutputType::KIT) {
-			const Drum* selected = static_cast<Kit*>(clip->output)->selectedDrum;
+			const Drum* selected = static_cast<Kit*>(clip->output)->selected_drum();
 			if (selected != nullptr && selected->id()) {
 				view.selected_row = *selected->id();
 				view.selected_row_type = selected->type;

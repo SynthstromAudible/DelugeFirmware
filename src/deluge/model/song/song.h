@@ -276,6 +276,12 @@ public:
 	///
 	/// @param drum The drum to bind.
 	void adoptDrum(Drum* drum);
+	/// @brief Bind @p drum to the record its id names, which already holds its state: nothing is minted or seeded from
+	/// the drum, a sound's state is handed to the record unchanged (the sound plays it already, Sound::play_record),
+	/// and its parked params are found under its id.
+	/// @param drum The drum, with the id of a record in project.drum_structure.
+	/// @return False when no record holds the id.
+	bool bind_drum_record(Drum& drum);
 	/// @brief Whether this song's own file is being read: its bindings go into its table once every id is final.
 	[[nodiscard]] bool isReadingFromFile() const { return readingFromFile_; }
 	/// @brief Drop a drum's structural record when the drum is genuinely destroyed, so the store doesn't accumulate

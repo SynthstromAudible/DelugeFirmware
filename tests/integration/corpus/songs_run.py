@@ -37,6 +37,12 @@ Gate song-roundtrip:
     committed synthetic songs always, the corpus songs when DELUGE_SONG_CORPUS has them) is loaded, saved, reloaded and
     saved again; the two saves must be identical (the canonical fixed point) and the first must hash to its fixture. A
     changed hash is a change to the saved project model, to justify and re-record (./dbt test --update song-roundtrip)
+
+Gate drum-rebuild:
+    a song saves the same with every drum rebuilt from its record: song-roundtrip with DRUM_REBUILD=1, so each load
+    replaces every kit's drums with ones model::build_drum makes from their records (harness::rebuild_every_drum) before
+    it saves, and each fixtured song must still hash to its fixture. A drum built from its record is how the kit-row
+    reconciler makes drums: a state its record lacks shows here as a changed save
 """
 
 import argparse

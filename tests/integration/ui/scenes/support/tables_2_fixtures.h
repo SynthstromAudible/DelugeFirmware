@@ -131,7 +131,7 @@ inline KitRig& kit_fixture() {
 		r.song = spec::make_kit_song();
 		r.drum_a = spec::add_drum<SoundDrum>(r.song);
 		r.drum_b = spec::add_drum<SoundDrum>(r.song);
-		static_cast<Kit*>(r.song.instrument)->selectedDrum = r.drum_a;
+		static_cast<Kit*>(r.song.instrument)->select_drum(r.drum_a);
 		r.ctx = spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false, false,
 		                     /*kit_global_fx=*/false);
 		return r;
@@ -141,7 +141,7 @@ inline KitRig& kit_fixture() {
 
 /// @brief Re-resolve the kit context with @p drum selected, and install it.
 inline MenuContext select_drum(KitRig& k, Drum* drum, bool affect_entire_held = false) {
-	static_cast<Kit*>(k.song.instrument)->selectedDrum = drum;
+	static_cast<Kit*>(k.song.instrument)->select_drum(drum);
 	currentSong = k.song.song; // a context binds the app's facts and sink over the current song only
 	MenuContext ctx = spec::ctx_of(*k.song.song, deluge::gui::menuViewOf(k.song.clip), 0, false, false, false,
 	                               /*kit_global_fx=*/false);

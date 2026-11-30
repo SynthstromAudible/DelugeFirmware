@@ -30,6 +30,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "instruments/classic/deluge_synth.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
@@ -1346,6 +1347,9 @@ void Song::assignMissingIds() {
 				// minting again.
 				adoptDrum(d);
 			}
+			// Its selection reaches its record once every drum has its id
+			auto* kit = static_cast<Kit*>(o);
+			kit->select_drum(kit->selected_drum());
 		}
 	}
 }
@@ -1380,6 +1384,9 @@ void Song::adoptDrum(Drum* drum) {
 		d.channel = 2;
 	}
 	drum->bindDocDrum(&d);
+	if (drum->type == DrumType::SOUND) {
+		static_cast<SoundDrum*>(drum)->take_unbound_path(); // a preset read before the song held it
+	}
 	if (!d.arp) {
 		d.arp = deluge::bridge::arpRecordOf(drum->arpSettings, drum->type != DrumType::SOUND);
 	}
@@ -1402,6 +1409,22 @@ void Song::adoptDrum(Drum* drum) {
 		deluge::bridge::recordArrivingDrum(*drum, *this);
 	}
 	live.param_backup.adopt(*drum); // its backups, made before it had its id here, go under its id now
+}
+
+bool Song::bind_drum_record(Drum& drum) {
+	deluge::project::DocDrum* record = drum.id() ? project.drum_structure.find(*drum.id()) : nullptr;
+	if (record == nullptr) {
+		return false;
+	}
+	drum.bindDocDrum(record);
+	if (drum.type == DrumType::SOUND && record->instrument) {
+		auto* state = record->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
+		if (state != nullptr) {
+			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, record->instrument->routing);
+		}
+	}
+	live.param_backup.adopt(drum);
+	return true;
 }
 
 // Drop a drum's structural record on genuine destruction. Callers guard on currentSong && drum->docDrum_
@@ -1462,6 +1485,10 @@ void Song::adoptOutput(Output* output) {
 		if (sound->arpRead()) {
 			d.arp = deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
 		}
+	}
+	if (output->type == OutputType::KIT) {
+		auto* kit = static_cast<Kit*>(output);
+		kit->select_drum(kit->selected_drum()); // its selection is its record's
 	}
 	// A preset's samples load before it is added, and a kit's drums were bound while it was read: the record and the
 	// slot take what the runtime holds.

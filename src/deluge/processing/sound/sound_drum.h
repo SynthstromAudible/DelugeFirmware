@@ -29,8 +29,15 @@ class ModelStackWithTimelineCounter;
 
 class SoundDrum final : public Sound, public Drum, public RenderingDrumsLink {
 public:
-	std::string path{};
 	bool nameIsDiscardable = false;
+
+	/// @brief The folder its preset came from (`path`): its record's once it is part of a song.
+	[[nodiscard]] const std::string& path() const;
+	/// @brief Set the folder its preset came from: its record's once it is part of a song, else its own until then.
+	/// @param path The folder.
+	void set_path(std::string path);
+	/// @brief Hand the folder held while unbound to the record the drum is now bound to, where it holds none.
+	void take_unbound_path();
 
 	SoundDrum() : Drum(DrumType::SOUND) {}
 	~SoundDrum() override;
@@ -67,4 +74,8 @@ public:
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = nullptr) override { return &arpSettings; }
 	void resetTimeEnteredState();
 	const char* getName() override { return name().c_str(); }
+
+private:
+	/// The preset folder while the drum has no record to hold it (a preset being read, before the song adopts it).
+	std::string unbound_path_;
 };

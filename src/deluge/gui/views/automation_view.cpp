@@ -161,7 +161,7 @@ constexpr ParamTarget kPortamento =
 	if (clip->output->type == OutputType::SYNTH) {
 		return static_cast<SoundInstrument*>(clip->output);
 	}
-	Drum* drum = clip->output->type == OutputType::KIT ? static_cast<Kit*>(clip->output)->selectedDrum : nullptr;
+	Drum* drum = clip->output->type == OutputType::KIT ? static_cast<Kit*>(clip->output)->selected_drum() : nullptr;
 	return drum != nullptr && drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum) : nullptr;
 }
 
@@ -646,12 +646,13 @@ void AutomationView::performActualRender(RGB image[][kDisplayWidth + kSideBarWid
 		// you're not in a kit where you haven't selected a drum and you haven't selected affect entire either
 		// you're not in a kit where no sound drum has been selected and you're not editing velocity
 		// you're in a kit where midi or CV sound drum has been selected and you're editing velocity
-		if (onArrangerView || !(outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selectedDrum)) {
+		if (onArrangerView
+		    || !(outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selected_drum())) {
 			bool isMIDICVDrum = false;
 			if (outputType == OutputType::KIT && !getAffectEntire()) {
-				isMIDICVDrum = (((Kit*)output)->selectedDrum
-				                && ((((Kit*)output)->selectedDrum->type == DrumType::MIDI)
-				                    || (((Kit*)output)->selectedDrum->type == DrumType::GATE)));
+				isMIDICVDrum = (((Kit*)output)->selected_drum()
+				                && ((((Kit*)output)->selected_drum()->type == DrumType::MIDI)
+				                    || (((Kit*)output)->selected_drum()->type == DrumType::GATE)));
 			}
 
 			// if parameter has been selected, show Automation Editor
@@ -927,7 +928,7 @@ void AutomationView::renderAutomationOverviewDisplay(deluge::hid::display::oled_
 
 	// display Automation Overview
 	char const* overviewText;
-	if (!onArrangerView && (outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selectedDrum)) {
+	if (!onArrangerView && (outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selected_drum())) {
 		overviewText = l10n::get(l10n::String::STRING_FOR_SELECT_A_ROW_OR_AFFECT_ENTIRE);
 		deluge::hid::display::OLED::drawPermanentPopupLookingText(overviewText);
 	}
@@ -1776,7 +1777,7 @@ bool AutomationView::shortcutPadAction(ModelStackWithAutoParam* modelStackWithPa
 				// make sure the context is valid for selecting a parameter
 				// can't select a parameter in a kit if you haven't selected a drum
 				if (onArrangerView
-				    || !(outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selectedDrum)
+				    || !(outputType == OutputType::KIT && !getAffectEntire() && !((Kit*)output)->selected_drum())
 				    || (outputType == OutputType::KIT && getAffectEntire())) {
 
 					handleParameterSelection(clip, output, outputType, x, y);
@@ -1801,8 +1802,8 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 	// potentially select a regular automatable parameter
 	if (!onArrangerView
 	    && (outputType == OutputType::SYNTH
-	        || (outputType == OutputType::KIT && !getAffectEntire() && ((Kit*)output)->selectedDrum
-	            && ((Kit*)output)->selectedDrum->type == DrumType::SOUND))
+	        || (outputType == OutputType::KIT && !getAffectEntire() && ((Kit*)output)->selected_drum()
+	            && ((Kit*)output)->selected_drum()->type == DrumType::SOUND))
 	    && params::kSoundParamShortcuts[xDisplay][yDisplay]) {
 		const ParamTarget cell = *params::kSoundParamShortcuts[xDisplay][yDisplay];
 		// don't allow automation of portamento in kit's, nor of a parked engine's params
@@ -1863,8 +1864,8 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 	// expression params, so sounds or midi/cv, or a single drum
 	else if ((util::one_of(outputType, {OutputType::MIDI_OUT, OutputType::CV, OutputType::SYNTH})
 	          // selected a single sound drum
-	          || ((outputType == OutputType::KIT && !getAffectEntire() && ((Kit*)output)->selectedDrum
-	               && ((Kit*)output)->selectedDrum->type == DrumType::SOUND)))
+	          || ((outputType == OutputType::KIT && !getAffectEntire() && ((Kit*)output)->selected_drum()
+	               && ((Kit*)output)->selected_drum()->type == DrumType::SOUND)))
 	         && params::expressionShortcut(xDisplay, yDisplay)) {
 		const RuntimeParam selected = soundParam(*params::expressionShortcut(xDisplay, yDisplay));
 		clip->selectedParam = deluge::bridge::pluginParamOf(selected.kind, selected.index);
@@ -1924,7 +1925,7 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 				if (outputType == OutputType::KIT) {
 					if (modelStackWithNoteRow->getNoteRowAllowNull()) {
 						Drum* drum = modelStackWithNoteRow->getNoteRow()->drum;
-						if (((Kit*)output)->selectedDrum != drum) {
+						if (((Kit*)output)->selected_drum() != drum) {
 							if (!getAffectEntire()) {
 								initParameterSelection();
 							}
@@ -2018,7 +2019,7 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 		// overview
 		if (modelStackWithNoteRowOnCurrentClip->getNoteRowAllowNull()) {
 			drum = modelStackWithNoteRowOnCurrentClip->getNoteRow()->drum;
-			Drum* selectedDrum = ((Kit*)output)->selectedDrum;
+			Drum* selectedDrum = ((Kit*)output)->selected_drum();
 			if (selectedDrum != drum) {
 				selectedDrumChanged = true;
 			}
@@ -2284,7 +2285,7 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 /// if they're not in sync, we'll sync them up by performing a vertical scroll
 void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* clip, Output* output) {
 	int32_t noteRowIndex;
-	Drum* selectedDrum = ((Kit*)output)->selectedDrum;
+	Drum* selectedDrum = ((Kit*)output)->selected_drum();
 	if (selectedDrum) {
 		NoteRow* noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
 		if (noteRow) {
@@ -2521,8 +2522,8 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 		}
 		// if you're a synth or a kit (with affect entire off and a sound drum selected)
 		else if (outputType == OutputType::SYNTH
-		         || (outputType == OutputType::KIT && ((Kit*)output)->selectedDrum
-		             && ((Kit*)output)->selectedDrum->type == DrumType::SOUND)) {
+		         || (outputType == OutputType::KIT && ((Kit*)output)->selected_drum()
+		             && ((Kit*)output)->selected_drum()->type == DrumType::SOUND)) {
 			selectNonGlobalParam(offset, clip);
 		}
 		// don't have patch cable blinking logic figured out yet
@@ -2903,8 +2904,8 @@ void AutomationView::getLastSelectedParamArrayPosition(Clip* clip) {
 		}
 		// if you're a synth or a kit (with affect entire off and a drum selected)
 		else if (outputType == OutputType::SYNTH
-		         || (outputType == OutputType::KIT && ((Kit*)output)->selectedDrum
-		             && ((Kit*)output)->selectedDrum->type == DrumType::SOUND)) {
+		         || (outputType == OutputType::KIT && ((Kit*)output)->selected_drum()
+		             && ((Kit*)output)->selected_drum()->type == DrumType::SOUND)) {
 			getLastSelectedNonGlobalParamArrayPosition(clip);
 		}
 	}

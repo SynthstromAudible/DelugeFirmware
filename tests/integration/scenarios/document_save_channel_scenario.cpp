@@ -106,7 +106,7 @@ public:
 		        .output_type = OutputType::SYNTH,
 		        .drum = &drum,
 		        .params = &params};
-		dir_ = drum.path.empty() ? std::string{getInstrumentFolder(OutputType::SYNTH)} : drum.path;
+		dir_ = drum.path().empty() ? std::string{getInstrumentFolder(OutputType::SYNTH)} : drum.path();
 	}
 	static void typeName(const char* name) { name_ = name; }
 	static std::string targetPath() { return dir_ + "/" + name_ + ".XML"; }
@@ -636,7 +636,7 @@ void runTick() {
 		{
 			const bool closed = g_lastEvent == DocumentSaveEvent::Saved;
 			const bool named = g_kitDrum != nullptr && g_kitDrum->name() == kKitRowName;
-			const char* path = g_kitDrum != nullptr ? g_kitDrum->path.c_str() : "";
+			const char* path = g_kitDrum != nullptr ? g_kitDrum->path().c_str() : "";
 			printf("DS-KITFINISHED closed=%d named=%d path=%s\n", (int)closed, (int)named, path);
 			if (!closed || !named) {
 				g_report.fail("KITFINISHED the kit row was written but the save never finished");

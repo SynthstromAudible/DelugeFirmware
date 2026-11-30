@@ -974,6 +974,13 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_KIT_FX" }
 
 [[harness]]
+name = "render-kit-fx-rebuilt"
+template = "render-song"
+gates = "a kit renders as recorded with every drum rebuilt from its record (model::build_drum)"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_FX", RENDER_REBUILD_DRUMS = "1" }
+
+[[harness]]
 name = "render-kit-filters"
 template = "render-song"
 gates = "a kit's filter chain renders as recorded"
@@ -1461,6 +1468,17 @@ tier = "nightly"
 runtime_s = 30
 
 [[harness]]
+name = "render-song-corpus-rebuilt"
+template = "render-song"
+override = ["tier", "runtime_s"]
+gates = "Cordae, its 19 sampled drums rebuilt from their records (model::build_drum), renders as recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "render-data"]
+env = { RENDER_SONG = "SONGS/Cordae.json", GOLDEN_FIXTURE = "cordae", RENDER_REBUILD_DRUMS = "1" }
+requires = ["song-corpus"]
+tier = "nightly"
+runtime_s = 30
+
+[[harness]]
 name = "golden-synth"
 template = "render-preset"
 kind = "differential"
@@ -1868,6 +1886,17 @@ kind = "regression"
 gates = "what a song saves as must not change unexplained"
 areas = ["platform", "host-app", "storage", "model", "synth", "effects", "corpus-driver"]
 corpus_runner = "songs"
+baseline = ["tests/golden/songs/fixtures.json"]
+runtime_s = 10
+
+[[harness]]
+name = "drum-rebuild"
+template = "corpus"
+kind = "property"
+gates = "a song saves the same with every drum rebuilt from its record (model::build_drum) as loaded"
+areas = ["platform", "host-app", "storage", "model", "synth", "corpus-driver"]
+corpus_runner = "songs"
+env = { DRUM_REBUILD = "1" }
 baseline = ["tests/golden/songs/fixtures.json"]
 runtime_s = 10
 

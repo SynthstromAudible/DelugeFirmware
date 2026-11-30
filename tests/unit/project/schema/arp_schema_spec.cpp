@@ -60,13 +60,13 @@ describe arp_schema("the arp's schema", ${
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 	});
 
-	it("writes the settings in row order, then every host value, null where none is held", _ {
+	it("writes the settings in row order, then every host value, null where none is held, then what it generated", _ {
 		const Value written = sch::encode(kArpSchema, full_arp());
 		expect(keys(written)).to_equal(std::vector<std::string>{"arpMode", "octaveMode", "noteMode", "mpeVelocity",
 		    "numOctaves", "stepRepeat", "chordType", "syncLevel", "syncType", "randomizerLock", "kitArp", "gate", "rate",
 		    "rhythm", "sequenceLength", "chordPolyphony", "ratchetAmount", "noteProbability", "bassProbability",
 		    "swapProbability", "glideProbability", "reverseProbability", "chordProbability", "ratchetProbability",
-		    "spreadVelocity", "spreadGate", "spreadOctave"});
+		    "spreadVelocity", "spreadGate", "spreadOctave", "generated"});
 		expect(written.find("arpMode")->str()).to_equal(std::string{"arp"});
 		expect(written.find("syncType")->str()).to_equal(std::string{"10"});
 		expect(written.find("kitArp")->str()).to_equal(std::string{"false"});
@@ -89,6 +89,20 @@ describe arp_schema("the arp's schema", ${
 		expect(sch::member_at<bool>(kArpSchema, arp, "kitArp")).to_equal(&arp.kit_arp);
 		expect(sch::member_at<uint8_t>(kArpSchema, arp, "preset")).to_be_null();
 		expect(sch::member_at<uint8_t>(kArpSchema, arp, "gate")).to_be_null();
+	});
+
+	it("round-trips what an arp generated, each byte array as the song file writes it", _ {
+		ArpRecord arp = full_arp();
+		ArpGenerated& generated = arp.generated.emplace();
+		generated.note_pattern[3] = -7;
+		generated.locked[9][15] = 42;
+		generated.last_locked[2] = 0x7FFFFFFF;
+		const Value written = sch::encode(kArpSchema, arp);
+		expect(written.find("generated")->find("notePattern")->str())
+		    .to_equal(std::string{"000000F9000000000000000000000000"});
+		const auto back = sch::decode(kArpSchema, *parseJson(write_json(written)));
+		expect(back).to_have_value();
+		expect(back->value).to_equal(arp);
 	});
 
 	it("round-trips generated arps", _ {

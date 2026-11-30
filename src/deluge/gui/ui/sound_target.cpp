@@ -79,7 +79,7 @@ ModelStackWithThreeMainThings* modelStackFor(const SoundTarget& target, void* me
 	NoteRow* noteRow = nullptr;
 	int32_t noteRowIndex;
 	if (instrument->type == OutputType::KIT) {
-		Drum* selectedDrum = static_cast<Kit*>(instrument)->selectedDrum;
+		Drum* selectedDrum = static_cast<Kit*>(instrument)->selected_drum();
 		if (selectedDrum) {
 			noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
 		}

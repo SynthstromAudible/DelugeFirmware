@@ -1138,7 +1138,7 @@ void InstrumentClipView::copyNotes(Serializer* writer, bool selectedDrumOnly) {
 			if (!auditionPadIsPressed[noteRowYDisplay])
 				continue;
 		}
-		if (getCurrentOutputType() == OutputType::KIT && thisNoteRow->drum != getCurrentKit()->selectedDrum
+		if (getCurrentOutputType() == OutputType::KIT && thisNoteRow->drum != getCurrentKit()->selected_drum()
 		    && selectedDrumOnly) {
 			continue;
 		}
@@ -1399,7 +1399,7 @@ ramError:
 			if (selectedDrumOnly) {
 				// Paste into the selected drum's NoteRow. Its index in the Kit's drum list is not a NoteRow index
 				// (the two orders differ, and it's -1 with no drum selected).
-				Drum* selectedDrum = getCurrentKit()->selectedDrum;
+				Drum* selectedDrum = getCurrentKit()->selected_drum();
 				if (!selectedDrum || !getCurrentInstrumentClip()->getNoteRowForDrum(selectedDrum, &noteRowId)) {
 					break;
 				}
@@ -2031,7 +2031,7 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSamples() {
 	for (int32_t i = 0; i < kDisplayHeight; i++) {
 		request.auditionPadIsPressed[i] = auditionPadIsPressed[i];
 	}
-	request.selectedDrum = kit->selectedDrum;
+	request.selectedDrum = kit->selected_drum();
 
 	// Card-free eligibility: is there at least one candidate row whose drum could be randomized at all? This decides
 	// the gesture's ActionResult without touching the card. If nothing is eligible, behave exactly as before this
@@ -5046,10 +5046,10 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 	// is the drum the same as the currently selected drum in the kit?
 	// if so, no need to reselect it or redraw the clip or resend midi feedback
 	// if no, update selected drum
-	if (kit->selectedDrum != drum) {
+	if (kit->selected_drum() != drum) {
 		if ((!deluge::gui::ui::menuCurrent() || inNoteOrNoteRowEditor) && !deluge::gui::ui::drumSelectionFrozen()) {
 
-			kit->selectedDrum = drum;
+			kit->select_drum(drum);
 			drumSelectionChanged = true;
 		}
 	}
@@ -5655,8 +5655,8 @@ void InstrumentClipView::drawNoteCode(uint8_t yDisplay) {
 	else {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		Kit* thisKit = (Kit*)clip->output;
-		if (thisKit->selectedDrum != nullptr) {
-			drawDrumName(thisKit->selectedDrum);
+		if (thisKit->selected_drum() != nullptr) {
+			drawDrumName(thisKit->selected_drum());
 		}
 	}
 }
@@ -6070,7 +6070,7 @@ drawNormally:
 			}
 
 			NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong);
-			if (noteRow != nullptr && noteRow->drum != nullptr && noteRow->drum == getCurrentKit()->selectedDrum) {
+			if (noteRow != nullptr && noteRow->drum != nullptr && noteRow->drum == getCurrentKit()->selected_drum()) {
 
 				int32_t totalColour =
 				    (uint16_t)rowColour[yDisplay][0] + rowColour[yDisplay][1] + rowColour[yDisplay][2]; // max 765
@@ -7384,7 +7384,7 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 
 		Kit* kit = (Kit*)output;
 
-		if (kit->selectedDrum && kit->selectedDrum->type != DrumType::SOUND) {
+		if (kit->selected_drum() && kit->selected_drum()->type != DrumType::SOUND) {
 
 			// The active Clip gets dereferenced below
 			if (!kit->getActiveClip()) {
@@ -7397,9 +7397,9 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 			ModelStackWithNoteRow* modelStackWithNoteRow =
 			    ((InstrumentClip*)kit->getActiveClip())
 			        ->getNoteRowForDrum(modelStackWithTimelineCounter,
-			                            kit->selectedDrum); // The NoteRow probably doesn't get referred to...
+			                            kit->selected_drum()); // The NoteRow probably doesn't get referred to...
 
-			NonAudioDrum* drum = (NonAudioDrum*)kit->selectedDrum;
+			NonAudioDrum* drum = (NonAudioDrum*)kit->selected_drum();
 
 			ParamManagerForTimeline* paramManager = nullptr;
 			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();

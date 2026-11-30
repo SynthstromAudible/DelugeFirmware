@@ -40,6 +40,8 @@ struct DocDrum {
 	uint8_t channel{0};
 	uint8_t note{0};
 	std::string name;
+	/// A sound kit row's preset folder (`path`): where its preset came from, and where it is saved to by default.
+	std::string path;
 	/// The instrument a sound kit row plays; absent for every other kind.
 	std::optional<InstrumentSlot> instrument;
 	/// A sound kit row's mod knobs and learned MIDI knobs, each pointed at a param of its instrument.
@@ -49,10 +51,10 @@ struct DocDrum {
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the identity fields, the instrument, the controls and the arp are.
+	/// Equal when the identity fields (the path among them), the instrument, the controls and the arp are.
 	bool operator==(const DocDrum& other) const {
 		return drum_type == other.drum_type && channel == other.channel && note == other.note && name == other.name
-		       && instrument == other.instrument && controls == other.controls && arp == other.arp
+		       && path == other.path && instrument == other.instrument && controls == other.controls && arp == other.arp
 		       && extras == other.extras;
 	}
 };

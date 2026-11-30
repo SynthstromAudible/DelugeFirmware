@@ -19,6 +19,7 @@
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "scenarios/drum_rebuild.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
@@ -71,6 +72,18 @@ long load_then_save(char* xml, size_t xmlLen, deluge::storage::DocumentFormat fo
 	if (!song->live.param_backup.pending.empty()) {
 		*loadErr = Error::BUG;
 		return -2;
+	}
+
+	// DRUM_REBUILD=1: every drum is replaced by one built from its record before the save (drum-rebuild), which must
+	// then save what the loaded drums did
+	if (const char* rebuild = std::getenv("DRUM_REBUILD"); rebuild != nullptr && std::strcmp(rebuild, "1") == 0) {
+		const deluge::harness::DrumRebuildCounts counts = deluge::harness::rebuild_every_drum(*song);
+		std::fprintf(stderr, "DRUM-REBUILD rebuilt=%d failed=%d\n", static_cast<int>(counts.rebuilt),
+		             static_cast<int>(counts.failed));
+		if (counts.failed != 0) {
+			*loadErr = Error::BUG;
+			return -2;
+		}
 	}
 
 	// Clear the transient view selection before saving: writeToFile() otherwise serializes
@@ -128,10 +141,7 @@ int song_roundtrip_main(int argc, char** argv, Io io) {
 
 	bool settled = (n1 == n2) && (std::memcmp(gen1, gen2, n1) == 0);
 	std::fprintf(io.err, "in=%ld gen1=%ld gen2=%ld %s\n", fileLen, n1, n2, settled ? "SETTLED" : "MISMATCH");
-	if (!settled) {
-		return 3;
-	}
-
+	// gen1 is written whether or not it settled, so a mismatch can be looked at; the exit code is the verdict
 	if (outPath) {
 		FILE* of = std::fopen(outPath, "wb");
 		if (!of || std::fwrite(gen1, 1, n1, of) != (size_t)n1) {
@@ -140,7 +150,7 @@ int song_roundtrip_main(int argc, char** argv, Io io) {
 		}
 		std::fclose(of);
 	}
-	return 0;
+	return settled ? 0 : 3;
 }
 
 } // namespace

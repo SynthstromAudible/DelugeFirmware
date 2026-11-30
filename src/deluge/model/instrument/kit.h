@@ -140,7 +140,14 @@ public:
 	char const* getXMLTag() override { return "kit"; }
 
 	Drum* firstDrum;
-	Drum* selectedDrum;
+
+	/// @brief The selected row's drum, or nullptr.
+	[[nodiscard]] Drum* selected_drum() const { return selected_drum_; }
+	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
+	/// @param drum The drum, one of this kit's, or nullptr.
+	void select_drum(Drum* drum);
+	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
+	void resolve_selected_drum();
 
 	RenderingDrums renderingDrums; ///< the drums rendering now: the render walks them every block
 
@@ -196,4 +203,7 @@ private:
 	                                ParamManager* paramManager, std::span<StereoSample> output);
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = nullptr);
 	void renderNonAudioArpPostOutput(std::span<StereoSample> output);
+
+	/// The selected row's drum, as the kit's record names it (`DocOutput::selected_drum`).
+	Drum* selected_drum_{nullptr};
 };

@@ -222,6 +222,11 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			decode_mappings(*drum.node, DrumOwner{id}, document.mappings);
 			entry.drums.push_back({.id = id, .element = std::string(drum_element(document.drums[id].drum_type))});
 		}
+		// The file names the selected row by its place among the drums
+		if (auto index = int_of(output.node->find("selectedDrumIndex"));
+		    index && *index >= 0 && *index < std::ssize(entry.drums)) {
+			record.selected_drum = entry.drums[static_cast<size_t>(*index)].id;
+		}
 	}
 	document.output_order.push_back(std::move(entry));
 	return recordingIndex;
@@ -453,6 +458,12 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 				sources.append(boxed(drum.element, std::move(drumElement)));
 			}
 			element.set("soundSources", std::move(sources));
+			if (output.selected_drum) {
+				const auto at = std::ranges::find(entry.drums, *output.selected_drum, &SongDocument::DrumEntry::id);
+				if (at != entry.drums.end()) {
+					element.set("selectedDrumIndex", Value::makeNumber(at - entry.drums.begin()));
+				}
+			}
 		}
 		instruments.append(boxed(entry.element, std::move(element)));
 	}

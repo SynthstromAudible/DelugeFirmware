@@ -77,7 +77,7 @@ SoundDrum* add_drum_without_note_row(spec::SongFixture& f) {
 	drum->setupAsSample(&params);
 	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
 	kit->addDrum(drum);
-	kit->selectedDrum = drum;
+	kit->select_drum(drum);
 	return drum;
 }
 
@@ -154,7 +154,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		SoundDrum* mono = spec::add_drum<SoundDrum>(f);
 		MIDIDrum* midi = spec::add_drum<MIDIDrum>(f);
 		GateDrum* gate = spec::add_drum<GateDrum>(f);
-		static_cast<Kit*>(f.instrument)->selectedDrum = poly;
+		static_cast<Kit*>(f.instrument)->select_drum(poly);
 		set_polyphony(*poly, "poly");
 		set_polyphony(*mono, "mono");
 		const int before = deluge::instruments::classic::voicing(mono->state()).max_voices;
@@ -179,7 +179,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		make_sample(*first);
 		make_sample(*unloaded);
 		deluge::edits::settingFor(*saw, "osc1/type", Value::makeScalar("saw"));
-		static_cast<Kit*>(f.instrument)->selectedDrum = first;
+		static_cast<Kit*>(f.instrument)->select_drum(first);
 		const MenuContext ctx = whole_kit(f);
 		const uint32_t refused = deluge::gui::shell_host::edit_refusals();
 		sink_write(menu::nodes::sample0_reverse, ctx, 1);
@@ -198,7 +198,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		for (SoundDrum* drum : {saw, sampled}) {
 			deluge::edits::settingFor(*drum, "mode", Value::makeScalar("fm"));
 		}
-		static_cast<Kit*>(f.instrument)->selectedDrum = saw;
+		static_cast<Kit*>(f.instrument)->select_drum(saw);
 		const MenuContext ctx = whole_kit(f);
 		sink_write(menu::nodes::synth_mode, ctx,
 		           menu_of("mode", std::to_underlying(deluge::instruments::classic::SynthMode::SUBTRACTIVE)));
@@ -212,7 +212,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		SoundDrum* both = spec::add_drum<SoundDrum>(f);
 		SoundDrum* lpf_off = spec::add_drum<SoundDrum>(f);
 		deluge::edits::effectSettingFor(lpf_off, "lpfMode", Value::makeScalar("Off"));
-		static_cast<Kit*>(f.instrument)->selectedDrum = both;
+		static_cast<Kit*>(f.instrument)->select_drum(both);
 		const MenuContext ctx = whole_kit(f);
 		const auto before = lpf_off->effects().filter.route;
 		const auto& row = *deluge::plugin::find_setting(deluge::effects::kEffectSettings, "filterRoute");
@@ -233,7 +233,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 			SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 			deluge::edits::settingFor(*drum, "osc1/type", Value::makeScalar("saw"));
 			auto* kit = static_cast<Kit*>(f.instrument);
-			kit->selectedDrum = drum;
+			kit->select_drum(drum);
 			OutputPeek::active_clip(*kit) = f.clip; // the kit plays the clip, so its arpeggiator holds the note
 			int32_t index = 0;
 			(void)f.clip->getNoteRowForDrum(drum, &index);
@@ -254,7 +254,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* midi = spec::add_drum<MIDIDrum>(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
-		kit->selectedDrum = midi;
+		kit->select_drum(midi);
 		OutputPeek::active_clip(*kit) = f.clip;
 		int32_t index = 0;
 		(void)f.clip->getNoteRowForDrum(midi, &index);
@@ -294,7 +294,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* other = spec::add_drum<SoundDrum>(f);
 		SoundDrum* selected = spec::add_drum<SoundDrum>(f);
-		static_cast<Kit*>(f.instrument)->selectedDrum = selected;
+		static_cast<Kit*>(f.instrument)->select_drum(selected);
 		const auto before = deluge::instruments::classic::source_type(other->state(), deluge::instruments::classic::SourceId::A);
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		ctx.affect_entire_held = true;

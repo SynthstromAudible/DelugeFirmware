@@ -556,7 +556,7 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 			// Auditioning drum
 			if (output->type == OutputType::KIT) {
 				Kit* kit = (Kit*)output;
-				if (kit->selectedDrum) {
+				if (kit->selected_drum()) {
 					exitAuditionMode();
 
 					alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -565,7 +565,7 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 					    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 					ModelStackWithNoteRow* modelStackWithNoteRow =
-					    instrumentClip->getNoteRowForDrum(modelStack, kit->selectedDrum);
+					    instrumentClip->getNoteRowForDrum(modelStack, kit->selected_drum());
 
 					instrumentClipView.enterDrumCreator(modelStackWithNoteRow, false);
 				}

@@ -764,9 +764,9 @@ ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStac
 		InstrumentClip* instrumentClip = (InstrumentClip*)kit->getActiveClip();
 		modelStackWithNoteRow = instrumentClip->getNoteRowForDrumName(modelStackWithTimelineCounter, "SNAR");
 		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (kit->selectedDrum) {
+			if (kit->selected_drum()) {
 				modelStackWithNoteRow =
-				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selectedDrum);
+				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selected_drum());
 			}
 			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 				modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, &instrumentClip->noteRows[0]);
@@ -783,7 +783,7 @@ ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStac
 Drum* ArrangerView::getDrumForAudition(Kit* kit) {
 	Drum* drum = kit->getDrumFromName("SNAR");
 	if (!drum) {
-		drum = kit->selectedDrum;
+		drum = kit->selected_drum();
 		if (!drum) {
 			drum = kit->firstDrum;
 		}

@@ -1169,8 +1169,8 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForSelectedDrum(ModelStackWithT
 	NoteRow* noteRow = nullptr;
 	if (output->type == OutputType::KIT) {
 		Kit* kit = (Kit*)output;
-		if (kit->selectedDrum) {
-			noteRow = getNoteRowForDrum(kit->selectedDrum, &noteRowId);
+		if (kit->selected_drum()) {
+			noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowId);
 		}
 	}
 	return modelStack->addNoteRow(noteRowId, noteRow);
@@ -4120,7 +4120,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 		int32_t maxScroll = (int32_t)getNumNoteRows() - kDisplayHeight;
 		maxScroll = std::max(0_i32, maxScroll);
 		yScroll = std::min(yScroll, maxScroll);
-		((Kit*)newInstrument)->selectedDrum = nullptr;
+		((Kit*)newInstrument)->select_drum(nullptr);
 	}
 
 	outputChanged(modelStack, newInstrument);
@@ -4154,7 +4154,7 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 	ParamManagerForTimeline* currentParamManager = nullptr;
 
 	if (output->type == OutputType::KIT && !affectEntire) {
-		Drum* selectedDrum = ((Kit*)output)->selectedDrum;
+		Drum* selectedDrum = ((Kit*)output)->selected_drum();
 
 		// If a SoundDrum is selected...
 		if (selectedDrum) {
@@ -4617,14 +4617,14 @@ void InstrumentClip::getActiveModControllable(ModelStackWithTimelineCounter* mod
 	    && getRootUI() != &arrangerView) {
 		Kit* kit = (Kit*)output;
 
-		if (!kit->selectedDrum || kit->selectedDrum->type != DrumType::SOUND) {
+		if (!kit->selected_drum() || kit->selected_drum()->type != DrumType::SOUND) {
 returnNull:
 			modelStack->setTimelineCounter(nullptr);
 			modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
 		}
 		else {
 			int32_t noteRowIndex;
-			NoteRow* noteRow = getNoteRowForDrum(kit->selectedDrum, &noteRowIndex);
+			NoteRow* noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowIndex);
 
 			// Ensure that the selected drum in fact has a NoteRow in this Clip. It may have been deleted.
 			if (!noteRow) {
@@ -4632,7 +4632,7 @@ returnNull:
 			}
 
 			modelStack->addNoteRow(noteRowIndex, noteRow)
-			    ->addOtherTwoThings((SoundDrum*)kit->selectedDrum, &noteRow->paramManager);
+			    ->addOtherTwoThings((SoundDrum*)kit->selected_drum(), &noteRow->paramManager);
 		}
 	}
 

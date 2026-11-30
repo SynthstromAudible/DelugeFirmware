@@ -229,7 +229,7 @@ struct Songs {
 	/// The kit's clip current, with affect-entire @p entire and @p rowA the selected row.
 	void useKit(bool entire) const {
 		kit.clip->affectEntire = entire;
-		static_cast<Kit*>(kit.instrument)->selectedDrum = rowA;
+		static_cast<Kit*>(kit.instrument)->select_drum(rowA);
 		song->setCurrentClip(kit.clip);
 	}
 	[[nodiscard]] ParamAddress synthLpf() const {

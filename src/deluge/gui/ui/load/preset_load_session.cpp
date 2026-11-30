@@ -90,7 +90,7 @@ PresetOpening PresetLoadSession::opening(OutputType type) const {
 			at.entered = soundDrumToReplace_->name();
 			searchName = soundDrumToReplace_->name();
 		}
-		at.dir = soundDrumToReplace_->path;
+		at.dir = soundDrumToReplace_->path();
 	}
 	else if (clip_ != nullptr && type != OutputType::MIDI_OUT) {
 		const auto index = static_cast<size_t>(type);
@@ -425,7 +425,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	auto* const kitToLoadFor = static_cast<Kit*>(instrumentToReplace_);
 	SoundDrum* const oldDrum = soundDrumToReplace_;
 
-	newDrum->path = request.target.dirPath;
+	newDrum->set_path(request.target.dirPath);
 
 	// Steal the param manager that loading backed up, so its emptied backup entry leaves the song. Take it out of
 	// the backups first: setDrum() backs up the old param manager, which can move the backups around.
@@ -486,7 +486,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	}
 
 	soundDrumToReplace_ = newDrum;
-	kitToLoadFor->selectedDrum = newDrum;
+	kitToLoadFor->select_drum(newDrum);
 	kitToLoadFor->beenEdited();
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);

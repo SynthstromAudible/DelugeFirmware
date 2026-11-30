@@ -2189,7 +2189,7 @@ getOut:
 		// Kit-specific stuff
 		if (outputType == OutputType::KIT) {
 			clip->ensureScrollWithinKitBounds();
-			((Kit*)newInstrument)->selectedDrum = nullptr;
+			((Kit*)newInstrument)->select_drum(nullptr);
 		}
 
 		RootUI* rootUI = getRootUI();

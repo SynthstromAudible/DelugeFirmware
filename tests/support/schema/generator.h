@@ -153,6 +153,9 @@ private:
 		if (form == "real") {
 			return real();
 		}
+		if (form == "hex") {
+			return Value::makeScalar(hex(shape.rule.max)); // a byte array, its rule's max its byte count
+		}
 		return Value::makeNumber(integer(shape.rule));
 	}
 
@@ -194,6 +197,15 @@ private:
 		std::array<char, 32> digits{};
 		const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
 		return Value::makeScalar(std::string{digits.data(), end}, ScalarKind::NUMBER);
+	}
+
+	std::string hex(int64_t bytes) {
+		static constexpr std::string_view kDigits = "0123456789ABCDEF";
+		std::string made;
+		for (int64_t n = 2 * bytes; n > 0; --n) {
+			made += kDigits[static_cast<std::size_t>(pick(0, 15))];
+		}
+		return made;
 	}
 
 	std::string text() {

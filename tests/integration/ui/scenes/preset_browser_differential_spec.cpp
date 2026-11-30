@@ -125,7 +125,7 @@ struct SongScope {
 		if (spec.saves == Saves::KitRow) {
 			drum = fx::add_drum<SoundDrum>(song);
 			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
-			drum->path = spec.dir;
+			drum->set_path(spec.dir);
 			NoteRow* const row = song.clip->getNoteRowForDrum(drum);
 			drum_params = row != nullptr ? &row->paramManager : nullptr;
 		}

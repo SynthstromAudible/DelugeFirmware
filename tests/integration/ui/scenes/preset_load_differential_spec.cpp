@@ -137,7 +137,7 @@ struct SongScope {
 		}
 		if (spec.opens == Opens::SynthToRow) {
 			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
-			drum->path = spec.dir;
+			drum->set_path(spec.dir);
 			row = song.clip->getNoteRowForDrum(drum, &row_index);
 			song.instrument->name = "KIT000";
 			song.instrument->dirPath = "KITS";
@@ -240,7 +240,7 @@ std::string song_digest(const SongScope& s) {
 	if (s.row != nullptr) {
 		if (s.row->drum != nullptr && s.row->drum->type == DrumType::SOUND) {
 			const auto* d = static_cast<const SoundDrum*>(s.row->drum);
-			row = std::format("{}@{}", d->name(), d->path);
+			row = std::format("{}@{}", d->name(), d->path());
 		}
 		else {
 			row = "none";

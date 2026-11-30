@@ -957,15 +957,15 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		auto* a = spec::add_drum<SoundDrum>(fx);
 		auto* b = spec::add_drum<SoundDrum>(fx);
 		auto* kit = static_cast<Kit*>(fx.instrument);
-		kit->selectedDrum = a;
+		kit->select_drum(a);
 		setRootUILowLevel(&instrumentClipView);
 		instrumentClipView.setSelectedDrum(b, false); // no menu: the selection moves
-		expect(kit->selectedDrum).to_equal(b);
-		kit->selectedDrum = a;
+		expect(kit->selected_drum()).to_equal(b);
+		kit->select_drum(a);
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_true();
 		instrumentClipView.setSelectedDrum(b, false);
-		expect(kit->selectedDrum).to_equal(a);
+		expect(kit->selected_drum()).to_equal(a);
 	});
 
 	it("freezes the selection under exactly the scenes that stand in for main's three UIs", _ {
@@ -997,7 +997,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		auto* b = spec::add_drum<SoundDrum>(fx);
 		auto* kit = static_cast<Kit*>(fx.instrument);
 		fx.clip->affectEntire = false;
-		kit->selectedDrum = a;
+		kit->select_drum(a);
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
 		namespace rename = deluge::ui::scenes::rename;
 		rename::rename_scene().open(menu_scene().menu_context());
@@ -1006,7 +1006,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		    .to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_false();
 		instrumentClipView.setSelectedDrum(b, false);
-		expect(kit->selectedDrum).to_equal(a);
+		expect(kit->selected_drum()).to_equal(a);
 
 		shellHostUI.shell().stack().pop(deluge::ui::shell::SceneKind::Null);
 		rename::rename_scene().open(menu_scene().menu_context());
@@ -1014,7 +1014,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		           SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Clip)}))
 		    .to_be_true();
 		instrumentClipView.setSelectedDrum(b, false);
-		expect(kit->selectedDrum).to_equal(b);
+		expect(kit->selected_drum()).to_equal(b);
 	});
 
 	it("on a kit row's item that uses it, AFFECT ENTIRE holds; elsewhere it toggles the clip's affect-entire", _ {
@@ -1025,7 +1025,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		spec::SongFixture fx = spec::make_kit_song();
 		auto* a = spec::add_drum<SoundDrum>(fx);
 		(void)spec::add_drum<SoundDrum>(fx);
-		static_cast<Kit*>(fx.instrument)->selectedDrum = a;
+		static_cast<Kit*>(fx.instrument)->select_drum(a);
 		fx.clip->affectEntire = false;
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true(); // the row's FILTER page
 		shellHostUI.shell().tick(1);
