@@ -1,0 +1,36 @@
+# Accidentals in the boot clip view's scale-mode synth clip (main #5345). A held note moved a semitone with SHIFT +
+# vertical leaves the scale and is drawn, washed out, on the in-scale row it hangs off; an in-scale note beside it on
+# that row keeps its own colour; SHIFT + vertical with no note held still shifts the clip colour; a screen transpose
+# (X held + vertical) keeps the accidental beside its row; a new root (SCALE + audition pad) can move it to the row
+# above (a flat key); a short press on its washed-out square deletes it.
+# card: content/bare.img
+# card: content/card.img
+100   snapshot boot
+300   pad 2 3 down
+600   button Shift down
+700   encoder Vertical +1
+800   button Shift up
+1400  snapshot moved-while-held
+1600  pad 2 3 up
+2300  snapshot accidental-drawn
+2600  pad 5 3 down
+2650  pad 5 3 up
+3300  snapshot beside-in-scale-note
+3600  button Shift down
+3700  encoder Vertical +1
+3800  button Shift up
+4500  snapshot colour-shift-without-note
+4800  button XEnc down
+4900  encoder Vertical +1
+5000  button XEnc up
+5700  snapshot screen-transposed
+6000  button Scale down
+6100  pad 17 5 down
+6200  pad 17 5 up
+6300  button Scale up
+7000  snapshot new-root
+7300  pad 2 4 down
+7350  pad 2 4 up
+7400  pad 2 3 down
+7450  pad 2 3 up
+8100  snapshot after-presses
