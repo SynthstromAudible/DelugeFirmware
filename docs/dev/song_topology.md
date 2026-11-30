@@ -167,6 +167,14 @@ is a write that did not publish, and fails the run and the golden harness), ever
 records (`RS-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`), and the render songs that play an arrangement
 fail if no render-tier read took the table (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
+Each clip row's record (`project::DocNoteRow`) carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
+bound (a load, a new row, a clone's copy), and not saved: an id names a row while the song is open. A kit clip's row
+also links to its kit row, `kit_row`, the id of the drum it plays (`project::KitRowId`); the row's runtime object
+writes the link whenever its drum changes (`NoteRow::sync_kit_row`). The file names a kit row's drum the same way, as
+`drumId`, and the load finds the drum by that id (`Kit::drumWithId`); a row naming an id its kit lacks plays no drum.
+Files that named the drum by its position (`drumIndex`) are converted by the upgrader's drum-ids pass
+(`tools/deluge-upgrade/src/passes/drum_ids.rs`), which gives each drum an id first.
+
 The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the
 output's instances when it is needed. An insert, removal or move of another instance leaves the handle naming its
 instance, so nothing moves an index along after a take inserts one.
