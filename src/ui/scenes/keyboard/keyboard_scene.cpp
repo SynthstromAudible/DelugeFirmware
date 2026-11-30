@@ -1,6 +1,8 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "project/device_settings.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/views/oled/clip_name.h"
@@ -45,6 +47,8 @@ void KeyboardScene::reset() {
 	keyboard_held_ = false;
 	keyboard_used_ = false;
 	x_enc_held_ = false;
+	scale_held_ = false;
+	scale_toggle_ = false;
 	for (Layout* l : layouts_) {
 		l->velocity = 64;
 	}
@@ -200,6 +204,9 @@ void KeyboardScene::enter_scale_mode(std::optional<int8_t> root) {
 	if (ports_->clip_edits != nullptr) {
 		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, root);
 	}
+	if (ports_->clip_screen != nullptr) {
+		ports_->clip_screen->show_key();
+	}
 	(void)refresh(nullptr);
 	state_ = kept;
 	evaluate();
@@ -330,7 +337,12 @@ Result KeyboardScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
 	if (dead) {
 		pressed_[*dead].dead = true;
 	}
-	play_changes();
+	if (scale_held_) {
+		scale_root_from_pad(); // the notes are not played while SCALE is held
+	}
+	else {
+		play_changes();
+	}
 	store();
 	return repainted();
 }
@@ -344,12 +356,35 @@ Result KeyboardScene::turn(const UiEvent& event, const UiContext& ctx) {
 			store();
 			return repainted();
 		}
+		if (scale_held_ && ctx_.clip.in_scale_mode && ctx_.clip.kind != project::TrackKind::KIT) {
+			scale_toggle_ = false;
+			// A fast turn can go more than an octave down: wrapped into 0-11.
+			const auto root = static_cast<int8_t>(((ctx_.clip.root_note + event.delta) % kOctave + kOctave) % kOctave);
+			if (ports_->clip_edits != nullptr) {
+				(void)ports_->clip_edits->change_root_note(ctx_.clip.clip, root);
+			}
+			(void)refresh(nullptr);
+			root_popup(root, ctx_.clip.spelling);
+			layout().horizontal(0, false, pressed_, x_enc_held_);
+			layout().precalculate();
+			store();
+			return repainted();
+		}
 		controls_.select_turn(static_cast<int8_t>(event.delta), ctx);
 		layout().horizontal(0, false, pressed_, x_enc_held_);
 		layout().precalculate();
 		store();
 		return repainted();
 	case EncoderRole::Vertical:
+		if (ctx.shift && !auditioning() && !scale_held_) {
+			// SHIFT: the clip's colours move instead.
+			if (ports_->clip_edits != nullptr) {
+				ports_->clip_edits->shift_colour(ctx_.clip.clip, event.delta);
+			}
+			(void)refresh(nullptr);
+			layout().precalculate();
+			return repainted();
+		}
 		layout().vertical(event.delta);
 		if (pads_only()) {
 			evaluate();
@@ -381,6 +416,19 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 	case ButtonId::XEnc:
 		x_enc_held_ = event.on;
 		break;
+	case ButtonId::Scale:
+		return scale_button(event.on, ctx);
+	case ButtonId::SelectEnc:
+		if (event.on && scale_held_ && ctx_.clip.in_scale_mode) {
+			scale_toggle_ = false;
+			if (ports_->clip_edits != nullptr) {
+				(void)ports_->clip_edits->cycle_scale();
+			}
+			(void)refresh(nullptr);
+			layout().precalculate();
+			return repainted();
+		}
+		break;
 	default:
 		break;
 	}
@@ -388,6 +436,78 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 		return repainted();
 	}
 	return {};
+}
+
+Result KeyboardScene::scale_button(bool on, const UiContext& ctx) {
+	if (ctx_.clip.kind == project::TrackKind::KIT) {
+		deluge::base::notify::notice_string(
+		    static_cast<uint16_t>(l10n::String::STRING_FOR_KEYBOARD_VIEW_CANT_ENTER_SCALE)); // kits have no scales
+		return handled();
+	}
+	const bool in_scale = ctx_.clip.in_scale_mode;
+	if (on) {
+		if (!auditioning()) {
+			if (ctx.shift && in_scale) {
+				if (ports_->clip_screen != nullptr) {
+					(void)ports_->clip_screen->open_scale_list();
+				}
+			}
+			else {
+				scale_held_ = true;
+				scale_toggle_ = true;
+				scale_pressed_ms_ = ctx.now_ms;
+				if (in_scale && ports_->clip_screen != nullptr) {
+					ports_->clip_screen->show_key();
+				}
+			}
+		}
+		else if (notes_.count == 1 && !in_scale) {
+			// One note held: scale mode straight away, on that note.
+			const uint8_t root = notes_.notes[0].note;
+			release_pads();
+			enter_scale_mode(static_cast<int8_t>(root));
+		}
+	}
+	else {
+		scale_held_ = false;
+		if (scale_toggle_ && ctx.now_ms - scale_pressed_ms_ < ctx_.hold_ms) {
+			scale_toggle_ = false;
+			if (in_scale) {
+				deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
+				exit_scale_mode();
+			}
+			else {
+				enter_scale_mode(static_cast<int8_t>(ctx_.clip.root_note));
+			}
+		}
+	}
+	store();
+	return repainted();
+}
+
+void KeyboardScene::release_pads() {
+	pressed_ = {};
+	evaluate();
+	play_changes();
+}
+
+void KeyboardScene::scale_root_from_pad() {
+	if (ctx_.clip.kind == project::TrackKind::KIT || last_notes_.count != 0 || notes_.count != 1) {
+		return;
+	}
+	scale_toggle_ = false;
+	const auto root = static_cast<int8_t>(notes_.notes[0].note);
+	if (!ctx_.clip.in_scale_mode) {
+		enter_scale_mode(root);
+		return;
+	}
+	if (ports_->clip_edits != nullptr) {
+		(void)ports_->clip_edits->change_root_note(ctx_.clip.clip, root);
+	}
+	if (ports_->clip_screen != nullptr) {
+		ports_->clip_screen->show_key();
+	}
+	(void)refresh(nullptr);
 }
 
 Result KeyboardScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -424,8 +544,30 @@ views::grid::NoteKeyboardPads KeyboardScene::present_pads() {
 	return out;
 }
 
+views::grid::Playhead KeyboardScene::present_playhead() const {
+	const bind::TickSquare square = ports_ != nullptr && ports_->keyboard != nullptr
+	                                    ? ports_->keyboard->recording_tick_square()
+	                                    : bind::TickSquare{};
+	const auto cursor = bind::read_device<project::FlashCursor>(ports_ != nullptr ? ports_->device : nullptr,
+	                                                            project::device_path::kPlayCursor);
+	views::grid::Playhead d{
+	    .per_row = {},
+	    .paint = cursor == project::FlashCursor::SLOW && square.x != widgets::grid::kNoTickSquare,
+	    .muted = RGB{}, // the muted colour is never asked for: legacy hands the keyboard's squares 0 or 2
+	    .flash = true,  // legacy hands the squares over every frame; the latch flashes only a moved one
+	    .fast = cursor == project::FlashCursor::FAST,
+	};
+	d.per_row[kHeight - 1] = widgets::grid::TickSquare{
+	    .col = square.x,
+	    .colour = square.linear ? widgets::grid::TickColour::Red : widgets::grid::TickColour::Normal,
+	};
+	return d;
+}
+
 void KeyboardScene::render_grid(widgets::grid::GridFrame& frame) {
 	views::grid::note_keyboard_pads(frame, present_pads());
+	// Last, over the whole image, as the driver applies legacy's tick squares on the way out.
+	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 }
 
 void KeyboardScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {

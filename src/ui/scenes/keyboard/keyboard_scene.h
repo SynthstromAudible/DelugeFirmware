@@ -21,6 +21,7 @@
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_keyboard.h"
+#include "ui/views/grid/playhead.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
@@ -68,6 +69,9 @@ public:
 
 	/// @brief The pads as drawn now (a spec reads it).
 	[[nodiscard]] views::grid::NoteKeyboardPads present_pads();
+	/// @brief The recording tick square: the top row's, red while recording linearly, as the play cursor setting
+	///        shows it (legacy's `graphicsRoutine`).
+	[[nodiscard]] views::grid::Playhead present_playhead() const;
 	/// @brief The notes the held pads play now.
 	[[nodiscard]] const NotesState& notes() const { return notes_; }
 
@@ -87,10 +91,18 @@ private:
 	void exit_scale_mode();
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief SCALE: refused on a kit; a tap toggles scale mode, a hold lets a pad set the root and SELECT turn the
+	/// root
+	///        or (pressed) the scale; with SHIFT in scale mode, the scale list.
+	shell::Result scale_button(bool on, const shell::UiContext& ctx);
+	/// @brief Let go of every held pad, ending their notes (legacy's `exitAuditionMode`).
+	void release_pads();
+	/// @brief The first note pressed while SCALE is held: the song's root, or scale mode entered on it.
+	void scale_root_from_pad();
 	[[nodiscard]] bool auditioning() const { return notes_.count != 0; }
 	/// @brief Whether nothing but playing pads is going on (legacy's `padActionUIModes`: none, auditioning, the
 	///        count-in), so a scroll re-plays the held pads and SHIFT reaches the layout.
-	[[nodiscard]] bool pads_only() const { return true; }
+	[[nodiscard]] bool pads_only() const { return !scale_held_; }
 
 	/// @brief Bind the sidebar to the state, the ports and the modifiers of @p ctx (null: keep the last ones).
 	void bind_sidebar(const shell::UiContext* ctx);
@@ -122,6 +134,14 @@ private:
 	bool keyboard_held_ = false; ///< KEYBOARD down: SELECT cycles the layout
 	bool keyboard_used_ = false; ///< KEYBOARD's hold did something, so its release does not leave
 	bool x_enc_held_ = false;
+	bool scale_held_ = false;   ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
+	bool scale_toggle_ = false; ///< SCALE's release toggles scale mode: nothing else used the hold
+	uint32_t scale_pressed_ms_ = 0;
+	std::array<uint8_t, kHeight> flashed_ticks_ = [] {
+		std::array<uint8_t, kHeight> a{};
+		a.fill(widgets::grid::kNoTickSquare);
+		return a;
+	}(); ///< the PIC's flash latch: each row's square at its last flash
 	widgets::core::ScrollText name_scroll_{};
 	widgets::core::ScrollText info_scroll_{};
 };

@@ -117,6 +117,12 @@ public:
 		}
 	}
 
+	void shift_colour(project::ClipAddress clip, int32_t offset) override {
+		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
+			ic->setColourOffset(ic->colourOffset() + offset);
+		}
+	}
+
 	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) override {
 		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
 			deluge::gui::ui::keyboard::from_project(state, ic->keyboardState);

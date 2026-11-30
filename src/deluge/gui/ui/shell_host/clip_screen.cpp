@@ -10,6 +10,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
@@ -120,6 +121,10 @@ public:
 		}
 		return deluge::gui::ui::openPresetLoadBrowser(new_type, *static_cast<Instrument*>(clip->output), clip);
 	}
+
+	void show_key() override { currentSong->displayCurrentRootNoteAndScaleName(); }
+
+	bool open_scale_list() override { return deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }
 
 	bool open_menu() override {
 		// Site 6 of `gui/ui/menu_entry.cpp`'s table: the kit's global FX when affect-entire.

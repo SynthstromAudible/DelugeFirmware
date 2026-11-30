@@ -495,7 +495,7 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 
 ActionResult KeyboardScreen::verticalEncoderAction(int32_t offset) {
 	if (Buttons::isShiftButtonPressed() && currentUIMode == UI_MODE_NONE) {
-		getCurrentInstrumentClip()->setColourOffset(getCurrentInstrumentClip()->colourOffset() + offset);
+		deluge::gui::shell_host::clip_edits().shift_colour(clipAddress(), offset);
 		layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->precalculate();
 	}
 	else {

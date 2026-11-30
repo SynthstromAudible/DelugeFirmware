@@ -75,6 +75,8 @@ private:
 
 /// @brief "C#3": the popup a melodic pad's own note shows, its octave counted so MIDI note 60 is C3.
 void note_popup(int32_t note, music::Spelling spelling);
+/// @brief A popup of the pitch class of @p root (0-11), without an octave: the root SCALE + SELECT chooses.
+void root_popup(int32_t root, music::Spelling spelling);
 
 /// @brief "C#M7", or "C#M7 - SO WHAT" for a named voicing, in the song's spelling: the popup a chord press shows.
 void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::Spelling spelling);

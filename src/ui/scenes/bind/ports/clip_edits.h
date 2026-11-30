@@ -41,6 +41,9 @@ public:
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
 	/// @brief Mark @p clip as shown on the keyboard (saved with the song: a reload opens it there).
 	virtual void set_on_keyboard(project::ClipAddress clip, bool on) = 0;
+	/// @brief Move @p clip's colours along the hue wheel by @p offset (SHIFT + a vertical turn); no undo step, as
+	/// legacy.
+	virtual void shift_colour(project::ClipAddress clip, int32_t offset) = 0;
 	/// @brief Keep @p state as @p clip's keyboard state. Saved with the clip; no undo step.
 	virtual void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) = 0;
 };

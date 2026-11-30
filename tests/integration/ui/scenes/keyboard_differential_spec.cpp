@@ -203,10 +203,16 @@ std::vector<LedgerCase> cases() {
 	        .release(ButtonId::XEnc));
 	// The cases the scene plays: these run against it, the rest against legacy alone.
 	for (LedgerCase& lc : out) {
-		for (const std::string_view name :
-		     {"layouts_synth", "layouts_midi", "layouts_cv", "velocity_drums", "one_note", "three_notes", "ten_notes",
-		      "held_scroll", "held_horizontal", "shift_pad", "kit_notes", "midi_notes", "cv_notes", "stored_columns",
-		      "saved_layout_unsupported"}) {
+		for (const std::string_view name : {"layouts_synth",     "layouts_midi",       "layouts_cv",
+		                                    "velocity_drums",    "one_note",           "three_notes",
+		                                    "ten_notes",         "held_scroll",        "held_horizontal",
+		                                    "shift_pad",         "kit_notes",          "midi_notes",
+		                                    "cv_notes",          "stored_columns",     "saved_layout_unsupported",
+		                                    "record_synth",      "record_kit",         "scale_toggle",
+		                                    "scale_root_turn",   "scale_root_pad",     "scale_undo",
+		                                    "scale_kit_refused", "layout_needs_scale", "columns",
+		                                    "chord_memory",      "velocity_column",    "mod_column",
+		                                    "colour_offset",     "x_enc_held"}) {
 			lc.ported = lc.ported || lc.c.name == name;
 		}
 	}

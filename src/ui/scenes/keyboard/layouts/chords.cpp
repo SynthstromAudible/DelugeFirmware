@@ -67,6 +67,15 @@ void note_popup(int32_t note, music::Spelling spelling) {
 	Layout::popup(text);
 }
 
+void root_popup(int32_t root, music::Spelling spelling) {
+	const bool sharps = spelling == music::Spelling::Sharps;
+	std::string text(1, music::note_letter(root, sharps));
+	if (music::is_accidental(root)) {
+		text += sharps ? '#' : '\x81'; // the display font's flat
+	}
+	Layout::popup(text);
+}
+
 void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::Spelling spelling) {
 	const bool sharps = spelling == music::Spelling::Sharps;
 	std::string text(1, music::note_letter(root, sharps));
