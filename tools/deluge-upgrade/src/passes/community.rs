@@ -117,7 +117,11 @@ const NOT_FILL: u8 = 1;
 const DEFAULT_LIFT: u8 = 64;
 
 /// One note's old probability byte: a probability, or (as 0 and 128) fill and not-fill, or (just above the
-/// probabilities) an iterance preset. Gives (probability, iterance, fill).
+/// probabilities) an iterance. Gives (probability, iterance, fill).
+///
+/// `PROBABILITY_VALUES + n` named the old firmware's iterance n (from 1: 1 of 2, 2 of 2, 1 of 3, ...), which is
+/// `ITERANCE_PRESETS[n + 1]`, as the table opens with first and last; a byte past the table names none. The firmware's
+/// `iterance_of_legacy_probability` reads them the same way.
 fn old_probability(byte: u8) -> (u8, u16, u8) {
     match byte {
         0 => (PROBABILITY_VALUES, 0, FILL),
@@ -125,12 +129,10 @@ fn old_probability(byte: u8) -> (u8, u16, u8) {
         b if b > PROBABILITY_VALUES
             && usize::from(b) <= usize::from(PROBABILITY_VALUES) + ITERANCE_PRESETS.len() =>
         {
-            let (divisor, steps) = ITERANCE_PRESETS[usize::from(b - PROBABILITY_VALUES - 1)];
-            (
-                PROBABILITY_VALUES,
-                u16::from(divisor) << 8 | u16::from(steps),
-                0,
-            )
+            let iterance = ITERANCE_PRESETS
+                .get(usize::from(b - PROBABILITY_VALUES) + 1)
+                .map_or(0, |&(divisor, steps)| u16::from(divisor) << 8 | u16::from(steps));
+            (PROBABILITY_VALUES, iterance, 0)
         }
         b => (b, 0, 0),
     }
