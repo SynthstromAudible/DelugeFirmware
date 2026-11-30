@@ -22,12 +22,15 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "modulation/params/param_set.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
+#include "project/param_automation.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
 
@@ -143,11 +146,53 @@ namespace {
 	return std::nullopt;
 }
 
+/// Whether a row of one of @p kit's clips plays the kit row @p id.
+[[nodiscard]] bool any_row_plays(Context& ctx, const ::Kit& kit, project::KitRowId id) {
+	for (ClipArray* clips : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
+		for (int32_t c = 0; c < std::ssize(*clips); c++) {
+			Clip* clip = (*clips)[c];
+			if (clip->output != &kit || clip->type != ClipType::INSTRUMENT) {
+				continue;
+			}
+			for (const NoteRow& row : static_cast<::InstrumentClip*>(clip)->noteRows) {
+				if (row.doc_kit_row() == id) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+/// The heap a kit row's record holds beyond its own bytes: its strings, its controls and what its arp generated.
+[[nodiscard]] std::size_t record_heap_bytes(const project::DocDrum& drum) noexcept {
+	std::size_t bytes =
+	    drum.name.capacity() + drum.path.capacity() + drum.controls.capacity() * sizeof(project::ControllerMapping);
+	if (drum.arp && drum.arp->generated.has_value()) {
+		bytes += sizeof(project::ArpGenerated);
+	}
+	return bytes;
+}
+
+/// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
+[[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
+	std::size_t bytes = sizeof(NoteRow) + row.notes.size() * sizeof(Note);
+	if (ExpressionParamSet* set = row.paramManager.getExpressionParamSet(); set != nullptr) {
+		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
+		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
+			for (const project::DocAutoParam& lane : store->params) {
+				bytes += sizeof(lane) + std::ranges::distance(lane.nodes) * sizeof(project::ParamNode);
+			}
+		}
+	}
+	return bytes;
+}
+
 } // namespace
 
 AddKitRow::~AddKitRow() {
-	if (!applied_ && lets_go_ && id_ && currentSong != nullptr && currentSong->live.drum_hibernation.holds(*id_)) {
-		currentSong->live.drum_hibernation.let_go(*currentSong, *id_);
+	if (!applied_ && song_ != nullptr && id_ && song_->live.drum_hibernation.holds(*id_)) {
+		song_->live.drum_hibernation.let_go(*song_, *id_);
 	}
 }
 
@@ -167,10 +212,9 @@ std::expected<Inverse, Error> AddKitRow::apply(Context& ctx) {
 }
 
 std::size_t AddKitRow::memory_bytes() const noexcept {
-	const std::size_t hibernated = !applied_ && lets_go_ && id_ && currentSong != nullptr
-	                                   ? currentSong->live.drum_hibernation.memory_bytes(*id_)
-	                                   : 0;
-	return sizeof(*this) + drum_.name.capacity() + hibernated;
+	const std::size_t hibernated =
+	    !applied_ && song_ != nullptr && id_ ? song_->live.drum_hibernation.memory_bytes(*id_) : 0;
+	return sizeof(*this) + record_heap_bytes(drum_) + hibernated;
 }
 
 std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
@@ -179,7 +223,7 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	project::DocDrum* record = ctx.model.drum_structure.find(std::to_underlying(id_));
 	const auto at =
 	    rows != nullptr ? std::ranges::find(rows->rows, id_, &project::KitRow::id) : decltype(rows->rows.end()){};
-	if (rows == nullptr || record == nullptr || at == rows->rows.end()) {
+	if (rows == nullptr || record == nullptr || at == rows->rows.end() || any_row_plays(ctx, *kit, id_)) {
 		return std::unexpected(Error::BUG);
 	}
 	// What its arp generated as it played reaches its record, which the undo re-adds the row from
@@ -189,7 +233,7 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	Inverse inverse =
 	    make_inverse<AddKitRow>(kit_, static_cast<int32_t>(at - rows->rows.begin()), *record, std::optional{id_});
 	if (inverse) {
-		static_cast<AddKitRow*>(inverse.get())->lets_go_of_hibernated();
+		static_cast<AddKitRow*>(inverse.get())->lets_go_of_hibernated(ctx.song);
 	}
 	writes::remove_kit_row(ctx, *kit, id_);
 	return inverse;
@@ -248,7 +292,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 }
 
 std::size_t AddNoteRow::memory_bytes() const noexcept {
-	return sizeof(*this) + (held_ ? sizeof(NoteRow) + held_->notes.size() * sizeof(Note) : 0);
+	return sizeof(*this) + (held_ ? held_row_bytes(*held_) : 0);
 }
 
 std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {

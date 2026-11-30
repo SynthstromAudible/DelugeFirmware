@@ -2379,6 +2379,20 @@ void kitRowEditsTarget(Song* song) {
 	    [&] { return addRow.id() && row_index(*addRow.id()) && clip->noteRows[*row_index(*addRow.id())].drum == drum; },
 	    [&] { return !row_index(*addRow.id()); });
 	const deluge::project::NoteRowId newRow = *addRow.id();
+	deluge::edits::RemoveKitRow played{track, kitRow};
+	check(deluge::edits::apply(ctx, played, nullptr) == Error::BUG && kit->drumWithId(drumId) == drum,
+	      "kit-remove: refused while a clip row plays it");
+	{
+		// A kit row gone from under a row that plays it (a write with no guard): the row plays no drum, never the
+		// hibernated one; the kit row and the link put back
+		const deluge::project::DocDrum record = *song->project.drum_structure.find(drumId);
+		deluge::edits::writes::remove_kit_row(ctx, *kit, kitRow);
+		check(clip->noteRows[*row_index(newRow)].drum == nullptr, "kit-row gone under a row: it plays none");
+		check(deluge::edits::writes::add_kit_row(ctx, *kit, INT32_MAX, record, kitRow).has_value(),
+		      "kit-row gone under a row: put back");
+		(void)deluge::edits::writes::set_note_row_kit_row(ctx, *clip, newRow, kitRow);
+		check(clip->noteRows[*row_index(newRow)].drum == drum, "kit-row gone under a row: its drum back");
+	}
 
 	// A new lowest row keeps the others' colours; its undo puts the clip's colour offset back
 	const int16_t colour = clip->colourOffset();

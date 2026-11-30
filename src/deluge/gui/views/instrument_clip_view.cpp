@@ -133,9 +133,16 @@ using namespace deluge::gui;
 
 namespace {
 
-/// One gesture's kit-row Edits, recorded as one undo step: the first opens it, the rest record into it.
+/// One gesture's kit-row Edits on a clip, recorded as one undo step: the first opens it, the rest record into it. The
+/// step records the clip's scroll as the gesture leaves it (at the gesture's end), which a redo restores.
 class KitRowGesture {
 public:
+	/// @param clip The clip the gesture edits and scrolls.
+	explicit KitRowGesture(InstrumentClip* clip) : clip_(clip) {}
+	KitRowGesture(const KitRowGesture&) = delete;
+	KitRowGesture& operator=(const KitRowGesture&) = delete;
+	~KitRowGesture() { record_scroll(); }
+
 	/// @brief Applies @p edit as the gesture's next part.
 	/// @return The edit's error, with nothing changed; or Error::NONE.
 	Error apply(edits::ReversibleEdit& edit) {
@@ -143,29 +150,30 @@ public:
 		if (opened_) {
 			return edits::apply(ctx, edit, step_);
 		}
-		const Action* const newest = actionLogger.firstAction[BEFORE];
+		// No step opens outside a root view: the gesture is then not undoable
 		const Error error =
-		    edits::apply(ctx, edit, edits::StepOpening{ActionType::KIT_ROW_EDIT, ActionAddition::NOT_ALLOWED});
-		if (error == Error::NONE) {
-			opened_ = true;
-			// No step opens outside a root view: the gesture is then not undoable
-			step_ = actionLogger.firstAction[BEFORE] != newest ? actionLogger.firstAction[BEFORE] : nullptr;
-		}
+		    edits::apply(ctx, edit, edits::StepOpening{ActionType::KIT_ROW_EDIT, ActionAddition::NOT_ALLOWED}, &step_);
+		opened_ = error == Error::NONE;
 		return error;
 	}
+	/// @brief Applies @p edit, a temporary, as the gesture's next part.
+	/// @return The edit's error, with nothing changed; or Error::NONE.
 	template <std::derived_from<edits::ReversibleEdit> E>
 	Error apply(E&& edit) {
 		return apply(static_cast<edits::ReversibleEdit&>(edit));
 	}
 
-	/// @brief The step records the clip's scroll as the gesture leaves it.
-	void scrolled(InstrumentClip* clip) {
+	/// @brief The step records the clip's scroll as it is now.
+	void record_scroll() {
 		if (step_ != nullptr) {
-			step_->updateYScrollClipViewAfter(clip);
+			step_->updateYScrollClipViewAfter(clip_);
 		}
 	}
+	/// @return The gesture's undo step, or null when it opened none.
+	[[nodiscard]] Action* step() const { return step_; }
 
 private:
+	InstrumentClip* clip_;
 	Action* step_{nullptr};
 	bool opened_{false};
 };
@@ -206,7 +214,6 @@ NoteRow* addEmptyKitNoteRow(KitRowGesture& gesture, int32_t yDisplay, int32_t* g
 	}
 	if (atStart) {
 		clip->yScroll++;
-		gesture.scrolled(clip);
 	}
 	if (getIndex) {
 		*getIndex = index;
@@ -693,7 +700,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 					}
 
 					// One undo step; its drum stays in the kit (a save prunes it)
-					KitRowGesture gesture;
+					KitRowGesture gesture{clip};
 					const std::optional<project::NoteRowId> rowId = clip->noteRows[noteRowIndex].row_id();
 					if (!rowId || gesture.apply(edits::RemoveNoteRow{clip_id(*clip), *rowId}) != Error::NONE) {
 						break;
@@ -715,7 +722,6 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 							clip->yScroll--;
 						}
 					}
-					gesture.scrolled(clip);
 
 					setSelectedDrum(nullptr, true);
 
@@ -749,7 +755,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 			}
 			else {
 				// One undo step, from the end down, keeping one row
-				KitRowGesture gesture;
+				KitRowGesture gesture{clip};
 				for (int32_t i = std::ssize(clip->noteRows) - 1; i >= 0; i--) {
 					NoteRow* noteRow = &clip->noteRows[i];
 					if (noteRow->hasNoNotes() && std::ssize(clip->noteRows) > 1 && noteRow->row_id()) {
@@ -758,7 +764,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 				}
 
 				clip->yScroll = 0; // Reset scroll position
-				gesture.scrolled(clip);
+				gesture.record_scroll();
 
 				setSelectedDrum(nullptr, true);
 
@@ -861,7 +867,7 @@ doCancelPopup:
 							InstrumentClip* clip = getCurrentInstrumentClip();
 							const int32_t from = yDisplay + clip->yScroll;
 							if (from >= 0 && from < std::ssize(clip->noteRows) && clip->noteRows[from].row_id()) {
-								KitRowGesture gesture;
+								KitRowGesture gesture{clip};
 								(void)gesture.apply(edits::MoveNoteRow{clip_id(*clip), *clip->noteRows[from].row_id(),
 								                                       lastAuditionedYDisplay + clip->yScroll});
 							}
@@ -1034,7 +1040,11 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 
 	// A MIDI or gate drum's row and kit row are one undo step; a sound drum ends in a preset load, which clears the
 	// history
-	KitRowGesture gesture;
+	Kit* kit = getCurrentKit();
+	if (drumType != DrumType::SOUND && !kit->id()) {
+		return; // the records hold no rows for a kit with no id
+	}
+	KitRowGesture gesture{getCurrentInstrumentClip()};
 	if (drumType == DrumType::SOUND) {
 		actionLogger.deleteAllLogs();
 	}
@@ -1073,7 +1083,6 @@ ramError:
 		reassessAuditionStatus(lastAuditionedYDisplay);
 	}
 
-	Kit* kit = getCurrentKit();
 	if (drumType == DrumType::SOUND) {
 		SoundDrum* drum;
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
@@ -1090,15 +1099,22 @@ ramError:
 	else {
 
 		// A kit row of the drum's kind, and the row playing it
-		edits::AddKitRow addEdit{project::TrackId{kit->id().value_or(0)}, INT32_MAX,
+		edits::AddKitRow addEdit{project::TrackId{*kit->id()}, INT32_MAX,
 		                         project::DocDrum{.drum_type = drumType,
 		                                          .channel = static_cast<uint8_t>(drumType == DrumType::GATE ? 2 : 0)}};
 		if (gesture.apply(addEdit) != Error::NONE || !addEdit.id() || !noteRow->row_id()) {
 			goto ramError;
 		}
-		(void)gesture.apply(
-		    edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(), addEdit.id()});
+		// A failure leaves what was done in the gesture's step, which undoes it
+		if (gesture.apply(
+		        edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(), addEdit.id()})
+		    != Error::NONE) {
+			goto ramError;
+		}
 		Drum* newDrum = kit->drumWithId(std::to_underlying(*addEdit.id()));
+		if (newDrum == nullptr) {
+			goto ramError; // its drum could not be built
+		}
 		drawDrumName(newDrum);
 		setSelectedDrum(newDrum, true);
 	}
@@ -4440,6 +4456,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	bool currentClipIsActive = currentSong->isClipActive(clip);
 
+	Action* dragStep = nullptr;
 	// Switch off any auditioned notes. But leave on the one whose NoteRow we're moving, if we are
 	scrollVertical_potentiallySwitchOffAuditionedNotes(draggingNoteRow, modelStack, clip, currentClipIsActive);
 
@@ -4452,12 +4469,15 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 		// Shift the selected NoteRow, if that's what we're doing. We know we're in Kit mode then
 		if (draggingNoteRow) {
-			scrollVertical_dragSelectedNoteRow(clip, output, isKit, noteRowToShiftI, noteRowToSwapWithI);
+			dragStep = scrollVertical_dragSelectedNoteRow(clip, output, isKit, noteRowToShiftI, noteRowToSwapWithI);
 		}
 	}
 
 	// Do actual scroll
 	clip->yScroll += scrollAmount;
+	if (dragStep != nullptr) {
+		dragStep->updateYScrollClipViewAfter(clip); // a redo of the drag scrolls with it
+	}
 
 	// Don't render - we'll do that after we've dealt with presses (potentially creating Notes)
 	recalculateColours();
@@ -4639,13 +4659,15 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 	}
 }
 
-void InstrumentClipView::scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
-                                                            int32_t noteRowToShiftI, int32_t noteRowToSwapWithI) {
+Action* InstrumentClipView::scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
+                                                               int32_t noteRowToShiftI, int32_t noteRowToSwapWithI) {
+	Action* step = nullptr;
 	clip->noteRows[noteRowToShiftI].setY(-32768); // Need to remember not to try and use the yNote value
 	                                              // of this NoteRow if we switch back out of Kit mode
 	if (const std::optional<project::NoteRowId> rowId = clip->noteRows[noteRowToShiftI].row_id(); isKit && rowId) {
-		KitRowGesture gesture; // each step of the drag is one undo step
+		KitRowGesture gesture{clip}; // each step of the drag is one undo step
 		(void)gesture.apply(edits::MoveNoteRow{clip_id(*clip), *rowId, noteRowToSwapWithI});
+		step = gesture.step();
 	}
 	else {
 		actionLogger.deleteAllLogs(); // Can't undo past this!
@@ -4664,6 +4686,7 @@ void InstrumentClipView::scrollVertical_dragSelectedNoteRow(InstrumentClip* clip
 		}
 		((Kit*)output)->arpeggiator.reset();
 	}
+	return step;
 }
 
 void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
@@ -5041,12 +5064,16 @@ doRenderRow:
 		}
 
 		if (newDrum != oldDrum && noteRow->row_id()) {
-			KitRowGesture gesture;
-			(void)gesture.apply(
-			    edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(), kit_row_of(newDrum)});
+			KitRowGesture gesture{getCurrentInstrumentClip()};
+			if (gesture.apply(edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(),
+			                                          kit_row_of(newDrum)})
+			    != Error::NONE) {
+				display->displayError(Error::BUG);
+				goto doRenderRow;
+			}
 		}
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-		setSelectedDrum(newDrum, true);
+		setSelectedDrum(noteRow->drum, true);
 		goto doRenderRow;
 	}
 

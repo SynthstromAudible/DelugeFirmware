@@ -52,6 +52,8 @@ public:
 	/// @brief Let go of the drum kept for @p id: its record, backed-up params, automation owner and mappings go with
 	///        it, and the drum is retired. Nothing when none is kept.
 	void let_go(::Song& song, project::KitRowId id);
+	/// @brief Let go of every drum kept for a row of @p kit: the kit goes, and nothing can re-add its rows.
+	void let_go_kit(::Song& song, const ::Kit& kit);
 	/// @brief Let go of every drum kept: the song goes.
 	void let_go_all(::Song& song);
 	/// @brief The memory the drum kept for @p id holds, for the undo budget; 0 when none is kept.
@@ -69,10 +71,12 @@ private:
 ///        replaced) brings its own, which the records take from its list as when they first see a kit.
 void forget_kit_rows(::Song& song, project::TrackId track);
 
-/// @brief [interaction] Makes @p kit's list follow its records: a row with no drum in the list takes the drum the
-///        hibernation keeps for it, else one built from its record (build_drum); a drum in the list whose row is gone
-///        is detached into the hibernation; the list is put in the records' order; a clip row whose link names a drum
-///        of the list it does not hold takes that drum (NoteRow::setDrum). A drum with no id stays where it is.
+/// @brief [interaction] Makes @p kit's list follow its records: first a drum in the list whose row is gone is detached
+///        into the hibernation; then a row with no drum in the list takes the drum the hibernation keeps for it, else
+///        one built from its record (build_drum; a failed build leaves the row with no drum until the next record
+///        write); the list is put in the records' order; then a clip row whose link names a drum of the list it does
+///        not hold takes that drum (NoteRow::setDrum), and one playing a drum the list no longer holds plays none. A
+///        drum with no id stays in the list, after the rowed drums.
 void reconcile_kit(::Song& song, ::Kit& kit);
 
 /// @brief [interaction] reconcile_kit for every kit of @p song; run at the end of the outermost record write.

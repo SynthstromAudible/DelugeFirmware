@@ -184,9 +184,10 @@ drum's kind, name, preset path, arp (with what it generated: its locked sets and
 selected drum is `DocOutput::selected_drum`. The records take a kit's rows from its list the first time they see the
 kit (`model::kit_record`). From then the rows are written only through the kit-row writes (`edits::writes::add_kit_row`,
 `remove_kit_row`, `move_kit_row`, `set_note_row_kit_row`) and the Edits over them, and the list follows: at the end of
-each record write the reconciler (`model::reconcile_kit`, `model/instrument/kit_reconciler.h`) gives each row with no
-drum the drum kept for it, or one built from its record (`model::build_drum`), detaches each drum whose row is gone,
-puts the list in the rows' order, and points each clip row whose link names a drum it does not hold at that drum. The
+each record write the reconciler (`model::reconcile_kit`, `model/instrument/kit_reconciler.h`) first detaches each drum
+whose row is gone, then gives each row with no drum the drum kept for it, or one built from its record
+(`model::build_drum`), puts the list in the rows' order (a drum with no id after them), and points each clip row whose
+link names a drum it does not hold at that drum, and a row still playing a detached drum at none. The
 list itself is spliced only inside the reconciler (`Kit::relink_drums`); the script gate `kit-row-writes` holds the
 other splices to a shrinking count. The load still reads drums from the file and the reconciler links them;
 `drum-rebuild` holds every drum built from its record to the drum the load read.
@@ -194,7 +195,8 @@ other splices to a shrinking count. The load still reads drums from the file and
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
 params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
 let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
-the undo record that could is dropped unapplied, or the song goes. A save prunes drums no row plays the same way.
+the undo record that could is dropped unapplied, its kit is replaced or deleted, or the song goes. A save prunes drums
+no row plays the same way.
 
 The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the
 output's instances when it is needed. An insert, removal or move of another instance leaves the handle naming its
@@ -210,13 +212,14 @@ walk (the walk would have missed it); the golden harness fails any scenario on t
 ### Undo
 
 An Edit that undoes by model data is a `ReversibleEdit` (`src/deluge/model/edits/reversible_edit.h`): its `apply`
-returns its inverse, another `ReversibleEdit`, made from the state it replaced. The dispatch records that inverse in
-the undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
-redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns,
-which redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the
-step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`. The arrangement's instances are edited the same way
-(`model/edits/instance_edits.h`): each Edit names its instance by `InstanceId` and keeps that id, a drag to another row
-and an undo's re-creation included. Ids are not saved; load mints them in output order, then position.
+returns its inverse, another `ReversibleEdit`, made from the state it replaced. The dispatch records that inverse in the
+undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
+redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
+redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the step
+keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`. The
+arrangement's instances are edited the same way (`model/edits/instance_edits.h`): each Edit names its instance by
+`InstanceId` and keeps that id, a drag to another row and an undo's re-creation included. Ids are not saved; load mints
+them in output order, then position.
 
 A kit's rows and its clips' rows are edited the same way (`model/edits/kit_row_edits.h`): `AddKitRow`, `RemoveKitRow`,
 `AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow` and `SetNoteRowKitRow`, each naming its kit by its track, its clip by id
@@ -227,16 +230,17 @@ where the re-added row finds them again. The legacy records of a kit clip's rows
 the selected drum) find their row by its `NoteRowId`, so they survive rows moving. In the clip view, deleting a row or
 the unused rows, reordering rows by audition pad or drag, flipping a row's drum and adding a MIDI or gate drum are each
 one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
-load, which clears the history as before.
+load, which clears the history.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
 
 Every record reports its bytes. When a step closes and undo and redo together hold more than
-`ActionLogger::kUndoBudgetBytes`, the oldest whole undo steps are dropped, never the newest; if that is not enough,
-the redo list goes too. A deletion's record counts only itself, not the detached clip or output it keeps alive. A record that cannot be made marks the history broken, and the whole history is
-dropped at the next point where no gesture holds a step (the next undo or redo, or the end of the job), since a step
-missing a record would undo into a state that never existed.
+`ActionLogger::kUndoBudgetBytes`, the oldest whole undo steps are dropped, never the newest; if that is not enough, the
+redo list goes too. A deletion's record counts only itself, not the detached clip or output it keeps alive; a kit row's
+re-add counts the hibernated drum it would let go of. A record that cannot be made marks the history broken, and the
+whole history is dropped at the next point where no gesture holds a step (the next undo or redo, or the end of the job),
+since a step missing a record would undo into a state that never existed.
 
 ### What the render produces while recording
 

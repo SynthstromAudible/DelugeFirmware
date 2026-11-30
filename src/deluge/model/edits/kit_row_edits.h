@@ -31,6 +31,7 @@
 class InstrumentClip;
 class Kit;
 class NoteRow;
+class Song;
 
 /// Writes to a kit's rows and to the links of its clips' rows that record no undo. Each writes the records only, in a
 /// RecordOperation: at its outermost end the kit-row reconciler makes the drums follow (model/instrument/
@@ -74,18 +75,19 @@ public:
 	AddKitRow(const AddKitRow&) = delete;
 	AddKitRow& operator=(const AddKitRow&) = delete;
 	/// Lets go of the drum the hibernation keeps for its row when it was never applied and holds that right
-	/// (lets_go_of_hibernated): nothing can re-add the row any more.
+	/// (lets_go_of_hibernated): nothing can re-add the row any more. Its song outlives it: the undo history is cleared
+	/// before a song goes.
 	~AddKitRow() override;
 
 	/// @return A RemoveKitRow of it.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its bytes, its record's, and the hibernated drum's it may re-add.
+	/// @return Its bytes, its record's heap, and the hibernated drum's it may re-add.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return The id it added the row under, once applied.
 	[[nodiscard]] std::optional<project::KitRowId> id() const noexcept { return id_; }
-	/// @brief This is the undo of a row's removal: dropped unapplied, it lets go of the drum its row's removal
-	///        hibernated.
-	void lets_go_of_hibernated() noexcept { lets_go_ = true; }
+	/// @brief This is the undo of a row's removal in @p song: dropped unapplied, it lets go of the drum its row's
+	///        removal hibernated.
+	void lets_go_of_hibernated(::Song& song) noexcept { song_ = &song; }
 
 private:
 	project::TrackId kit_;
@@ -93,10 +95,10 @@ private:
 	project::DocDrum drum_;
 	std::optional<project::KitRowId> id_;
 	bool applied_{false};
-	bool lets_go_{false};
+	::Song* song_{nullptr}; ///< The song whose hibernated drum it lets go of when dropped unapplied; null for none.
 };
 
-/// @brief Removes a row from a kit (no row of any clip may play it). Its drum hibernates.
+/// @brief Removes a row from a kit; no row of the kit's clips may play it (Error::BUG). Its drum hibernates.
 class RemoveKitRow final : public ReversibleEdit {
 public:
 	/// @param kit The kit's track.
@@ -149,7 +151,8 @@ private:
 };
 
 /// @brief Removes a row from a kit clip; its notes and expression go with the undo, its params to the song's backup
-///        under its drum and clip (as a row's deletion does), where the undo's row finds them again.
+///        under its drum and clip (as a row's deletion does), where the undo's row finds them again. An undo dropped
+///        unapplied leaves that backup, as a row's deletion does, until its drum goes.
 class RemoveNoteRow final : public ReversibleEdit {
 public:
 	/// @param clip The clip.

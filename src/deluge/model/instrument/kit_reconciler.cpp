@@ -17,6 +17,7 @@
 
 #include "model/instrument/kit_reconciler.h"
 
+#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -62,7 +63,8 @@ void stop_drum(::Kit& kit, Drum* drum) {
 }
 
 /// Gives each row of @p kit's clips the drum its link names where it plays another: a drum of @p drums, or none for a
-/// row whose link was cleared (a row playing a drum with no id holds no link, and keeps it).
+/// row whose link was cleared or that plays a drum not in @p drums (a row playing a listed drum with no id holds no
+/// link, and keeps it).
 void relink_rows(::Song& song, ::Kit& kit, std::span<Drum* const> drums) {
 	const auto drum_for = [&](project::KitRowId id) -> Drum* {
 		const auto at =
@@ -81,7 +83,9 @@ void relink_rows(::Song& song, ::Kit& kit, std::span<Drum* const> drums) {
 				const std::optional<project::KitRowId> link = row.doc_kit_row();
 				Drum* target = link ? drum_for(*link) : nullptr;
 				const bool cleared = !link && row.drum != nullptr && row.drum->id().has_value();
-				if ((target == nullptr && !cleared) || row.drum == target) {
+				// A row still playing a drum the list no longer holds (its kit row gone) plays none
+				const bool gone = row.drum != nullptr && !std::ranges::contains(drums, row.drum);
+				if ((target == nullptr && !cleared && !gone) || row.drum == target) {
 					continue;
 				}
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -124,6 +128,18 @@ void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
 		drum->docDrum_ = nullptr;
 	}
 	destroy_drum(drum);
+}
+
+void DrumHibernation::let_go_kit(::Song& song, const ::Kit& kit) {
+	std::vector<project::KitRowId> ids;
+	for (const auto& [id, drum] : drums_) {
+		if (drum->kit == &kit) {
+			ids.push_back(id);
+		}
+	}
+	for (const project::KitRowId id : ids) {
+		let_go(song, id);
+	}
 }
 
 void DrumHibernation::let_go_all(::Song& song) {
@@ -197,6 +213,16 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
 		listed.push_back(drum);
 	}
+	// Detach first: a drum whose row is gone hibernates before any drum is built
+	for (Drum*& drum : listed) {
+		if (drum == nullptr || !drum->id()
+		    || std::ranges::contains(record->rows, project::KitRowId{*drum->id()}, &project::KitRow::id)) {
+			continue;
+		}
+		stop_drum(kit, drum);
+		song.live.drum_hibernation.keep(project::KitRowId{*drum->id()}, drum);
+		drum = nullptr;
+	}
 	std::vector<Drum*> next;
 	next.reserve(record->rows.size() + listed.size());
 	bool built_any = false;
@@ -215,21 +241,21 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 			drum = *built;
 			built_any = true;
 		}
+		else {
+			// The row plays no drum; the next record write tries again
+			D_PRINTLN("reconcile_kit: no drum for kit row %u (error %d)", std::to_underlying(row.id),
+			          static_cast<int>(built.error()));
+		}
 		if (drum != nullptr) {
 			drum->kit = &kit;
 			next.push_back(drum);
 		}
 	}
+	// The records hold no row for a drum with no id: it stays in the list, after the rowed drums
 	for (Drum* drum : listed) {
-		if (drum == nullptr) {
-			continue;
+		if (drum != nullptr) {
+			next.push_back(drum);
 		}
-		if (!drum->id()) {
-			next.push_back(drum); // the records hold no row for a drum with no id: it stays where it is
-			continue;
-		}
-		stop_drum(kit, drum);
-		song.live.drum_hibernation.keep(project::KitRowId{*drum->id()}, drum);
 	}
 	kit.relink_drums(next, song);
 	relink_rows(song, kit, next);

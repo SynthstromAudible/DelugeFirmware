@@ -3685,6 +3685,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		newOutput->setId(generateNewOutputId());
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
+	// The kit replaced takes its hibernated drums with it: nothing can re-add its rows
+	if (oldOutput->type == OutputType::KIT) {
+		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(oldOutput));
+	}
 	// A kit put on a track (its id one another kit held) brings its own rows: the records take them from it
 	if (newOutput->type == OutputType::KIT && newOutput->id()) {
 		deluge::model::forget_kit_rows(*this, deluge::project::TrackId{*newOutput->id()});
@@ -3896,6 +3900,9 @@ void Song::retargetRecordingFromReferences(Output* oldOutput, Output* newOutput)
 
 void Song::deleteOutput(Output* output) {
 	clearRecordingFromReferencesTo(output);
+	if (output->type == OutputType::KIT) {
+		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
+	}
 	for (int y = 0; y < 8; y++) {
 		auto& m = project.arrangement.session_macros[y];
 		if (m.kind == SessionMacroKind::OUTPUT_CYCLE && m.output_id.has_value() && m.output_id == output->id()) {

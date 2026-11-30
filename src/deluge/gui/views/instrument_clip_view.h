@@ -156,8 +156,10 @@ public:
 	                                                        ModelStackWithTimelineCounter* modelStack,
 	                                                        InstrumentClip* clip, bool currentClipIsActive);
 	void scrollVertical_grabNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip);
-	void scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit, int32_t noteRowToShiftI,
-	                                        int32_t noteRowToSwapWithI);
+	/// @brief Moves the dragged row to its neighbour's place; in a kit, as an undo step of its own.
+	/// @return The step (its scroll to be recorded once the view has scrolled), or null.
+	Action* scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
+	                                           int32_t noteRowToShiftI, int32_t noteRowToSwapWithI);
 	void scrollVertical_potentiallySwitchOnAuditionedNotes(bool draggingNoteRow,
 	                                                       ModelStackWithTimelineCounter* modelStack,
 	                                                       InstrumentClip* clip, Output* output, OutputType outputType,
