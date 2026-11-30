@@ -77,6 +77,7 @@
 #include "util/string.h"
 #include "util/try.h"
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <iterator>
 #include <new>
@@ -1178,10 +1179,29 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineC
 }
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
+	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
 
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+	// A SoundDrum has at most one row in a clip, so if the row where it was last found still has it, it is the one: a
+	// kit looks up every sounding drum's row on every render (main #5385). Not for other drums: a song from before V2.0
+	// can have two rows on one gate channel's GateDrum, and many rows can have no drum at all; for those the first
+	// row is the one to find.
+	const bool useHint = drum != nullptr && drum->type == DrumType::SOUND;
+	if (useHint) {
+		const int32_t hint = std::atomic_ref{drum->noteRowIndexHint}.load(std::memory_order_relaxed);
+		if (hint >= 0 && hint < numRows && noteRows[hint].drum == drum) {
+			if (getIndex) {
+				*getIndex = hint;
+			}
+			return &noteRows[hint];
+		}
+	}
+
+	for (int32_t i = 0; i < numRows; i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		if (thisNoteRow->drum == drum) {
+			if (useHint) {
+				std::atomic_ref{drum->noteRowIndexHint}.store(static_cast<int16_t>(i), std::memory_order_relaxed);
+			}
 			if (getIndex) {
 				*getIndex = i;
 			}

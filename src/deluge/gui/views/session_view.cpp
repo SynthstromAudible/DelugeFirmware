@@ -2157,9 +2157,7 @@ ramError:
 void SessionView::graphicsRoutine() {
 	potentiallyUpdateCompressorLEDs();
 
-	if (view.potentiallyRenderVUMeter(PadLEDs::image)) {
-		PadLEDs::sendOutSidebarColours();
-	}
+	view.potentiallyRenderAndSendVUMeter();
 
 	displayPotentialTempoChange(this);
 
@@ -5149,6 +5147,7 @@ void SessionView::gridPulseSelectedClip() {
 	// update grid image with new colour for the pulsed clip pad
 	PadLEDs::set(pad, gridSelectedClipRenderedColour);
 
-	// action the colour change / render the pulse on the grid
-	PadLEDs::sendOutMainPadColours();
+	// action the colour change / render the pulse on the grid; only this pad has changed, so only its columns go
+	// (main #5385)
+	PadLEDs::sendOutMainPadColoursForColumn(pad.x);
 }

@@ -171,8 +171,9 @@ private:
 	Clip* getSelectedOrActiveClip();
 	Clip* getSelectedClip();
 	Clip* getActiveClip(ModelStack* modelStack);
-	[[nodiscard]] const size_t getTrackCount() const;
-	Output* getTrackFromIndex(uint32_t trackIndex, uint32_t maxTrack);
+	using Tracks = std::array<Output*, kNumMIDIFollowChannelTrackTypes>;
+	size_t getTracks(Tracks& tracks) const;
+	[[nodiscard]] bool anyTrackChannelMatches(MIDICable& cable, int32_t channel) const;
 
 	using Target = std::optional<deluge::project::ParamTarget>;
 	/// A write follow made moved the param at @p address on @p clip: refresh the editor or view showing it, and show

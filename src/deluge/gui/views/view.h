@@ -274,6 +274,7 @@ public:
 
 	// vu meter rendering
 	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
+	void potentiallyRenderAndSendVUMeter();
 	/// @brief Did the last render draw the VU meter in the sidebar?
 	[[nodiscard]] bool vuMeterRendered() const { return renderedVUMeter; }
 
@@ -322,6 +323,7 @@ private:
 	int32_t cachedMaxYDisplayForVUMeterR;
 	void renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth]);
 	bool renderedVUMeter;
+	bool vuMeterImageChanged{false}; // since potentiallyRenderAndSendVUMeter() last sent it
 
 	// Timing constants for display arbitration in displayModEncoderValuePopup (in AudioEngine sample units)
 	static constexpr uint32_t MIN_DISPLAY_OWNERSHIP_TIME = kSampleRate; // 1 second (minimum juggling time)

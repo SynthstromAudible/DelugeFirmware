@@ -1349,6 +1349,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 			// save the VU meter rendering status so that grid can be refreshed later if required
 			// (e.g. if you switch mod buttons or turn off affect entire)
 			renderedVUMeter = true;
+			vuMeterImageChanged = true;
 		}
 
 		PadLEDs::renderingLock = false;
@@ -1362,6 +1363,15 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
+}
+
+/// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only
+/// if that changed it; most of the time the level has not moved a pad (main #5385).
+void View::potentiallyRenderAndSendVUMeter() {
+	if (potentiallyRenderVUMeter(PadLEDs::image) && vuMeterImageChanged) {
+		vuMeterImageChanged = false;
+		PadLEDs::sendOutSidebarColours();
+	}
 }
 
 // lookup table for the min value of each pad's value range used to display vu meter on the grid

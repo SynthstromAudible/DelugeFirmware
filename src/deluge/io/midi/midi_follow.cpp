@@ -63,6 +63,7 @@
 #include "util/notify.h"
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 using namespace deluge;
 using namespace gui;
@@ -444,36 +445,34 @@ Clip* MidiFollow::getActiveClip(ModelStack* modelStack) {
 	return output->getActiveClip();
 }
 
-/// used to forward midi messages to specific tracks
-const size_t MidiFollow::getTrackCount() const {
+/// The outputs the Track1-16 channels forward messages to, in channel order: each output with an active clip, counting
+/// back from the end of the song's list, so Track1 is the last one. One walk of the list, keeping the last
+/// kNumMIDIFollowChannelTrackTypes (main #5385, where each message walked it once per track).
+/// @return How many there are, up to kNumMIDIFollowChannelTrackTypes.
+size_t MidiFollow::getTracks(Tracks& tracks) const {
+	Tracks lastOutputs{};
 	size_t count = 0;
-	Output* currentTrack = currentSong->live.media.first_output;
-	while (currentTrack != nullptr) {
-		if (currentTrack->getActiveClip() != nullptr) {
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->getActiveClip() != nullptr) {
+			lastOutputs[count % kNumMIDIFollowChannelTrackTypes] = output;
 			++count;
 		}
-		currentTrack = currentTrack->next;
 	}
-
-	return count;
+	const size_t numTracks = std::min<size_t>(count, kNumMIDIFollowChannelTrackTypes);
+	for (size_t i = 0; i < numTracks; ++i) {
+		tracks[i] = lastOutputs[(count - 1 - i) % kNumMIDIFollowChannelTrackTypes];
+	}
+	return numTracks;
 }
 
-/// used to forward midi messages to specific tracks
-Output* MidiFollow::getTrackFromIndex(uint32_t track_index, uint32_t maxTrack) {
-	uint32_t count = 0;
-	Output* currentTrack = currentSong->live.media.first_output;
-	while (currentTrack != nullptr) {
-		if (currentTrack->getActiveClip() != nullptr) {
-			if (((maxTrack - 1) - count) == track_index) {
-				return currentTrack;
-			}
-
-			++count;
+/// Whether a message on @p cable and @p channel is on any of the Track1-16 channels.
+bool MidiFollow::anyTrackChannelMatches(MIDICable& cable, int32_t channel) const {
+	for (int32_t i = kNumMIDIFollowChannelTypes; i < kNumMIDIFollowChannelTypesIncludingTracks; ++i) {
+		if (midiEngine.midiFollowChannelType[i].checkMatch(&cable, channel) != MIDIMatchType::NO_MATCH) {
+			return true;
 		}
-		currentTrack = currentTrack->next;
 	}
-
-	return nullptr;
+	return false;
 }
 
 void MidiFollow::displayParamControlError(Target sound, Target global) {
@@ -579,24 +578,20 @@ void MidiFollow::noteMessageReceived(MIDICable& cable, bool on, int32_t channel,
 	Output* selected_track = noteMessageReceivedForSelectedOrActiveClip(
 	    cable, on, channel, note, velocity, doingMidiThru, shouldRecordNotesNowNow, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process note received through track midi follow channels (Track1-16)
-				noteMessageReceivedForSpecificTrack(cable, on, channel, note, velocity, doingMidiThru,
-				                                    shouldRecordNotesNowNow, modelStack, track, track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels; most messages are on none of
+	// them, so check before walking the song's outputs (main #5385)
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks{};
+	const size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; std::cmp_less(track_index, track_count); ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process note received through track midi follow channels (Track1-16)
+			noteMessageReceivedForSpecificTrack(cable, on, channel, note, velocity, doingMidiThru,
+			                                    shouldRecordNotesNowNow, modelStack, track, track_index);
 		}
 	}
 }
@@ -717,24 +712,20 @@ void MidiFollow::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNum
 	Output* selected_track =
 	    midiCCReceivedForSelectedOrActiveClip(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process cc received through track midi follow channels (Track1-16)
-				midiCCReceivedForSpecificTrack(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack, track,
-				                               track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels; most messages are on none of
+	// them, so check before walking the song's outputs (main #5385)
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks{};
+	const size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; std::cmp_less(track_index, track_count); ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process cc received through track midi follow channels (Track1-16)
+			midiCCReceivedForSpecificTrack(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack, track,
+			                               track_index);
 		}
 	}
 }
@@ -983,23 +974,13 @@ MIDIFollowChannelType MidiFollow::getChannelTypeForTrackFeedback() {
 		// get track
 		Output* selected_track = clip->output;
 
-		// get number of tracks
-		auto track_count = getTrackCount();
-
-		if (track_count != 0) {
-			// iterate through all the instruments
-			for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-				// ignore track outputs > maximum number of midi follow track channels we have
-				if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-					break;
-				}
-				Output* track = getTrackFromIndex(track_index, track_count);
-				// if track is not null and track is the selected track
-				if (track != nullptr && track == selected_track) {
-					auto i = kNumMIDIFollowChannelTypes + track_index;
-					if (i < kNumMIDIFollowChannelTypesIncludingTracks) {
-						return static_cast<MIDIFollowChannelType>(i);
-					}
+		Tracks tracks{};
+		const size_t track_count = getTracks(tracks);
+		for (int32_t track_index = 0; std::cmp_less(track_index, track_count); ++track_index) {
+			if (tracks[track_index] == selected_track) {
+				auto i = kNumMIDIFollowChannelTypes + track_index;
+				if (i < kNumMIDIFollowChannelTypesIncludingTracks) {
+					return static_cast<MIDIFollowChannelType>(i);
 				}
 			}
 		}
@@ -1213,24 +1194,20 @@ void MidiFollow::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t da
 	Output* selected_track =
 	    pitchBendReceivedForSelectedOrActiveClip(cable, channel, data1, data2, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process pitch bend received through track midi follow channels (Track1-16)
-				pitchBendReceivedForSpecificTrack(cable, channel, data1, data2, doingMidiThru, modelStack, track,
-				                                  track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels; most messages are on none of
+	// them, so check before walking the song's outputs (main #5385)
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks{};
+	const size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; std::cmp_less(track_index, track_count); ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process pitch bend received through track midi follow channels (Track1-16)
+			pitchBendReceivedForSpecificTrack(cable, channel, data1, data2, doingMidiThru, modelStack, track,
+			                                  track_index);
 		}
 	}
 }
@@ -1312,24 +1289,20 @@ void MidiFollow::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t v
 	Output* selected_track =
 	    aftertouchReceivedForSelectedOrActiveClip(cable, channel, value, noteCode, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process after touch received through track midi follow channels (Track1-16)
-				aftertouchReceivedForSpecificTrack(cable, channel, value, noteCode, doingMidiThru, modelStack, track,
-				                                   track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels; most messages are on none of
+	// them, so check before walking the song's outputs (main #5385)
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks{};
+	const size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; std::cmp_less(track_index, track_count); ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process after touch received through track midi follow channels (Track1-16)
+			aftertouchReceivedForSpecificTrack(cable, channel, value, noteCode, doingMidiThru, modelStack, track,
+			                                   track_index);
 		}
 	}
 }

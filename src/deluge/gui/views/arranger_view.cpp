@@ -3297,9 +3297,7 @@ void ArrangerView::graphicsRoutine() {
 
 	sessionView.potentiallyUpdateCompressorLEDs();
 
-	if (view.potentiallyRenderVUMeter(PadLEDs::image)) {
-		PadLEDs::sendOutSidebarColours();
-	}
+	view.potentiallyRenderAndSendVUMeter();
 
 	sessionView.displayPotentialTempoChange(this);
 
