@@ -1,0 +1,170 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "dsp/float/wavetable/table_builder.h"
+
+#include "dsp/float/fft/real_dft.h"
+
+#include <algorithm>
+#include <bit>
+#include <cassert>
+#include <cmath>
+
+namespace deluge::dsp::fp::wavetable {
+
+namespace {
+
+constexpr int32_t kMinCycle = 8;
+constexpr int32_t kMaxCycle = 65536;
+
+/// @brief Whether a build of @p source as @p kind maps its frames.
+[[nodiscard]] bool maps_frames(Source source, Kind kind) {
+	return source.cycles > 1
+	       && (frame_cutoff(kind, source.cycles) > 0.f || frames_for(kind, source.cycles) != source.cycles);
+}
+
+} // namespace
+
+BuildError check(Source source) {
+	if (source.cycle_size < kMinCycle || source.cycle_size > kMaxCycle || source.cycles == 0) {
+		return BuildError::NOT_LOADABLE;
+	}
+	if (!std::has_single_bit(static_cast<uint32_t>(source.cycle_size)) && source.cycles > 1) {
+		return BuildError::NOT_LOADABLE;
+	}
+	return BuildError::NONE;
+}
+
+ScratchSizes scratch_sizes(Source source, Kind kind) {
+	const std::size_t frames = frames_for(kind, source.cycles);
+	const bool maps = maps_frames(source, kind);
+	const auto size = static_cast<std::size_t>(source.cycle_size);
+	return {.spectra_in = source.cycles * kSpectrumFloats,
+	        .spectra_out = maps ? frames * kSpectrumFloats : 0,
+	        .weights = maps ? std::max(frames * source.cycles, frames * frames) : 0,
+	        .cycle = std::max(size, std::size_t{2048}),
+	        .bins = std::max((size / 2) + 1, std::size_t{1025})};
+}
+
+TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformFor transforms)
+    : source_{source}, kind_{kind}, scratch_{scratch}, transforms_{transforms} {
+	assert(check(source) == BuildError::NONE);
+}
+
+std::span<f32> TableBuilder::cycle_input() const {
+	return scratch_.cycle.first(static_cast<std::size_t>(source_.cycle_size));
+}
+
+BuildError TableBuilder::add_cycle() {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	assert(added_ < source_.cycles);
+	auto n = static_cast<std::size_t>(source_.cycle_size);
+	std::size_t bin_step = 1; // bins per harmonic
+	if (std::has_single_bit(n)) {
+		if (n == kMinCycle) {
+			// Below the smallest transform: two periods, whose harmonic h is bin 2h.
+			std::copy_n(scratch_.cycle.data(), n, scratch_.cycle.data() + n);
+			n *= 2;
+			bin_step = 2;
+		}
+		const fft::RealFft* transform = transforms_(std::countr_zero(n));
+		if (transform == nullptr) {
+			return BuildError::NO_TRANSFORM;
+		}
+		transform->forward(scratch_.cycle.first(n), scratch_.bins.first((n / 2) + 1));
+	}
+	else {
+		fft::real_dft(scratch_.cycle.first(n), scratch_.bins.first(std::min(n / 2, kTopHarmonic) + 1));
+	}
+	// Harmonic h's complex amplitude: 2X/N, but X/N for a Nyquist bin (the real DFT weights it once).
+	f32* out = spectrum(scratch_.spectra_in, added_);
+	std::fill_n(out, kSpectrumFloats, 0.f);
+	const std::size_t harmonics = std::min((n / bin_step) / 2, kTopHarmonic);
+	const f32 scale = 2.f / static_cast<f32>(n);
+	for (std::size_t h = 1; h <= harmonics; ++h) {
+		const fft::Complex x = scratch_.bins[h * bin_step];
+		const bool nyquist = (h * bin_step * 2 == n);
+		const f32 s = nyquist ? scale * 0.5f : scale;
+		out[2 * h] = x.r * s;
+		out[(2 * h) + 1] = x.i * s;
+	}
+	added_++;
+	return BuildError::NONE;
+}
+
+BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBands> gains) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	assert(added_ == source_.cycles);
+	const uint32_t frames = frames_for(kind_, source_.cycles);
+	assert(table.size() >= table_samples(frames));
+	std::fill(table.begin(), table.begin() + static_cast<std::ptrdiff_t>(table_samples(frames)), int16_t{0});
+	const std::span<f32> spectra = scratch_.spectra_in;
+
+	std::array<f32, kSawBands> peaks{};
+	for (std::size_t b = 0; b < kSawBands; ++b) {
+		const std::size_t size = band_size(b);
+		const std::size_t top = top_harmonic(b);
+		const fft::RealFft* transform = transforms_(static_cast<int32_t>(band_bits(b)));
+		if (transform == nullptr) {
+			return BuildError::NO_TRANSFORM;
+		}
+		const std::span<f32> samples = scratch_.cycle.first(size);
+		const auto synthesise = [&](uint32_t frame) {
+			const f32* in = spectrum(spectra, frame);
+			std::span<fft::Complex> bins = scratch_.bins.first((size / 2) + 1);
+			std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
+			// The unscaled inverse makes x_n = Σ Re(2X_h e^(2πihn/N)): each amplitude halves into X_h.
+			for (std::size_t h = 1; h <= top; ++h) {
+				bins[h] = {.r = in[2 * h] * 0.5f, .i = in[(2 * h) + 1] * 0.5f};
+			}
+			transform->inverse(bins, samples);
+		};
+		f32 peak = 0.f;
+		for (uint32_t j = 0; j < frames; ++j) {
+			synthesise(j);
+			for (f32 x : samples) {
+				peak = std::max(peak, std::fabs(x));
+			}
+		}
+		peaks[b] = peak;
+		if (peak == 0.f) {
+			continue;
+		}
+		const f32 to_q15 = 32767.f / peak;
+		const std::size_t row = row_samples(b);
+		int16_t* band = table.data() + band_offset(frames, b);
+		for (uint32_t j = 0; j < frames; ++j) {
+			synthesise(j);
+			int16_t* out = band + (j * row);
+			for (std::size_t n = 0; n < size; ++n) {
+				const long q = std::lround(samples[n] * to_q15);
+				out[n] = static_cast<int16_t>(std::clamp(q, -32767L, 32767L));
+			}
+			out[size] = out[0];
+		}
+		if (frames == 1) {
+			std::copy_n(band, row, band + row);
+		}
+	}
+	const f32 loudest = *std::ranges::max_element(peaks);
+	for (std::size_t b = 0; b < kSawBands; ++b) {
+		gains[b] = loudest > 0.f ? (peaks[b] / loudest) * (32768.f / 32767.f) : 0.f;
+	}
+	return BuildError::NONE;
+}
+
+} // namespace deluge::dsp::fp::wavetable
