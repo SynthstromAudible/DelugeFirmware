@@ -487,6 +487,13 @@ Here is a list of general improvements that have been made, ordered from newest 
     - Enter the Song menu while in Song or Arranger View by pressing :key[Select] and entering the `SONG > THRESHOLD RECORDING (THRE) > MODE` submenu
   - Note: `THRESHOLD RECORDING` only applies to audio recorded to kit rows and to the first “tempoless” audio clip.
     - For the first "tempoless" audio clip, the tempo will be set from the time the recorded audio first exceeds the threshold to the time the recording is ended.
+  - (#5229) <Badge text="c1.4" variant="tip" /> On OLED, recording with a threshold shows a level meter for the left
+    and right inputs, so you can see how close the signal is to triggering:
+    - While waiting, the screen shows `WAITING...` and a blinking dotted line on the meter marks the threshold level.
+    - Once the threshold is reached, the screen shows `RECORDING` with a blinking record dot, and the meter stays up
+      for the rest of the take.
+    - A dotted line near the right of the meter marks where the input gets loud. If either input goes past it, a `!`
+      warns that the input may be too hot.
 
 ### 3.34 - Polyphony / Voice Count
 
@@ -1248,6 +1255,38 @@ For a detailed description of this feature, please refer to the feature document
   (and also base note for drums) that will be sent at the same time as the sound triggers.
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
+
+### 4.5.13 - Supersaw Oscillator <Badge text="c1.4" variant="tip" />
+
+- (#5198) Added a `SUPERSAW` oscillator type (`OSCILLATOR 1 / 2 > TYPE > SUPERSAW`, `SSAW` on 7SEG), right after
+  `ANALOG SAW`. It plays a stack of up to seven extra detuned sawtooth waves from a single oscillator.
+  - `WAVE-INDEX` (the `WAVETABLE` shortcut pad) sets the spread. At 0 the saws are all in tune. Turning it up detunes
+    them further apart and brings the outer saws up in the mix.
+  - `PULSE WIDTH` (the `PW` shortcut pad) sets how many saws play. At 0 all seven play, and turning it up removes
+    them one at a time, down to a single saw at the top.
+  - `RETRIGGER PHASE` affects every saw in the stack so it can be used to make very percussive attacks
+
+### 4.5.15 - Envelope Modes and Curve <Badge text="c1.4" variant="tip" />
+
+- (#5296) Each envelope (`ENVELOPE 1` to `ENVELOPE 4`) has new `MODE` and `CURVE` settings, after the attack, decay,
+  sustain and release settings (on OLED, on the envelope menu's second page). The names of the other settings and the
+  envelope graph change to match the mode, and on the gold knobs too.
+  - `MODE`:
+    - `ADSR`: attack, decay, sustain and release, as before. This is the default.
+    - `AHD`: attack, then hold at full level, then decay to zero. It plays through once and ignores note-offs, which
+      makes it good for drums and plucks. The decay setting becomes `HOLD` and the release setting becomes `DECAY`,
+      so the release gold knob still sets how long the sound lasts.
+    - `AR`: while the note is held, the envelope rises to its `LEVEL` (the sustain setting) at the attack rate, and
+      releases to zero at note-off. With `LEVEL` at maximum it's a simple attack/release envelope. Automating
+      `LEVEL`, or patching something to it, makes the envelope glide smoothly to each new level, rising at the attack
+      rate and falling at the release rate.
+    - `MPE`: like `AR`, but the envelope also follows an expression input, chosen with the new `FOLLOW` setting:
+      `PRESSURE (Z)` (MPE pressure or aftertouch) or `MOD WHEEL (Y)` (the mod wheel or MPE Y). With no expression it
+      rests at `LEVEL`. With full expression it rises to the maximum.
+  - `CURVE` (-50 to 50) sets the shape of the attack, decay and release. 0 is a straight line. Positive values move
+    fastest at the start of each stage, like an analog envelope. Negative values start slowly and speed up. The
+    default of 32 is the classic Deluge shape.
+  - In a kit hold :key[AffectEntire] while changing `MODE`, `CURVE` or `FOLLOW` to change it for every sound row.
 
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
