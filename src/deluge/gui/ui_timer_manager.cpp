@@ -52,6 +52,7 @@ UITimerManager::UITimerManager() {
 }
 
 void UITimerManager::routine() {
+	view.handleParamAutomationNotice(); // the render's automation changes arm their timers here (main #5362)
 
 	int32_t timeTilNextEvent = (uint32_t)(timeNextEvent - AudioEngine::audioSampleTimer);
 	if (timeTilNextEvent >= 0) {

@@ -1250,24 +1250,40 @@ void View::setModLedStates() {
 }
 
 void View::notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels) {
-	if ((paramManager != nullptr && paramManager == knobParamManager_.load(std::memory_order_relaxed))
-	    || (deluge::gui::ui::soundMenuOpen() && paramManager == deluge::gui::ui::soundMenuParamManager())) {
+	if (paramManager == nullptr) {
+		return;
+	}
+	const uint8_t modLevels = updateModLevels ? kParamNoticeModLevels : 0;
+	if (paramManager == knobParamManager_.load(std::memory_order_relaxed)) {
+		paramAutomationNotice_.fetch_or(kParamNoticeKnobs | modLevels, std::memory_order_relaxed);
+	}
+	else if (paramManager == deluge::gui::ui::soundMenuParamManager()) {
+		paramAutomationNotice_.fetch_or(kParamNoticeSoundMenu | modLevels, std::memory_order_relaxed);
+	}
+}
 
-		// If timer wasn't set yet, set it now
-		if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
-			pendingParamAutomationUpdatesModLevels = updateModLevels;
-			uiTimerManager.setTimer(TimerName::DISPLAY_AUTOMATION, 25);
-		}
+void View::handleParamAutomationNotice() {
+	const uint8_t notice = paramAutomationNotice_.exchange(0, std::memory_order_relaxed);
+	if (notice == 0) {
+		return;
+	}
+	// A change to the sound menu's params only counts while the menu is showing
+	if ((notice & kParamNoticeKnobs) == 0 && !deluge::gui::ui::soundMenuOpen()) {
+		return;
+	}
+	const bool updateModLevels = (notice & kParamNoticeModLevels) != 0;
 
-		else {
-			if (updateModLevels) {
-				pendingParamAutomationUpdatesModLevels = true;
-			}
-		}
+	// If timer wasn't set yet, set it now
+	if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
+		pendingParamAutomationUpdatesModLevels = updateModLevels;
+		uiTimerManager.setTimer(TimerName::DISPLAY_AUTOMATION, 25);
+	}
+	else if (updateModLevels) {
+		pendingParamAutomationUpdatesModLevels = true;
+	}
 
-		if (!uiTimerManager.isTimerSet(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION)) {
-			uiTimerManager.setTimer(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION, 25);
-		}
+	if (!uiTimerManager.isTimerSet(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION)) {
+		uiTimerManager.setTimer(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION, 25);
 	}
 }
 

@@ -149,7 +149,13 @@ public:
 	/// @brief [interaction] Let go of the knobs if they are on @p song or anything it owns, which is about to go.
 	void releaseKnobsIfOnSong(const Song& song);
 	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0);
+	/// @brief [audio] An automated value of @p paramManager's changed during playback. Only records it, for the UI
+	///        routine to arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read
+	///        or written on the render tier (main #5362).
 	void notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels = true);
+	/// @brief [interaction] Arms the automation display and MIDI feedback timers for the changes recorded since the
+	///        last call; a change to the sound menu's params counts only while the menu is still open.
+	void handleParamAutomationNotice();
 	void displayAutomation();
 	void displayOutputName(Output* output, bool doBlink = true, Clip* clip = nullptr);
 	void instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument);
@@ -314,6 +320,12 @@ private:
 	bool knobsOnClipContext_{};
 	/// The param manager of the owner the knobs move, as an identity: the render compares an automation's against it.
 	std::atomic<const ParamManager*> knobParamManager_{};
+	static constexpr uint8_t kParamNoticeKnobs = 1;
+	static constexpr uint8_t kParamNoticeSoundMenu = 2;
+	static constexpr uint8_t kParamNoticeModLevels = 4;
+	/// The automation changes the render recorded and the UI routine has not taken: the render ORs bits in and the UI
+	/// routine exchanges them for 0, so neither loses the other's.
+	std::atomic<uint8_t> paramAutomationNotice_{};
 
 	void clearMelodicInstrumentMonoExpressionIfPossible();
 
