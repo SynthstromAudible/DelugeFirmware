@@ -18,10 +18,13 @@
 /// @file
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
+#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/views/instrument_clip_view.h"
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
 #include "hid/display/display.h"
@@ -83,6 +86,27 @@ public:
 	void enter_macros_config() override { sessionView.enterMacrosConfigMode(); }
 	void exit_macros_config() override { sessionView.exitMacrosConfigMode(); }
 
+	void select_scale(uint8_t scale) override {
+		const auto chosen = static_cast<Scale>(scale);
+		if (currentSong == nullptr || chosen == currentSong->project.scale.key.getCurrentScale()) {
+			return;
+		}
+		// Both views are InstrumentClipMinders, which show the new scale's name (or that it can't be used); the one
+		// beneath then redraws with the new colours
+		const bool inKeyboard = getRootUI() == &keyboardScreen;
+		InstrumentClipMinder* minder = inKeyboard ? static_cast<InstrumentClipMinder*>(&keyboardScreen)
+		                                          : static_cast<InstrumentClipMinder*>(&instrumentClipView);
+		if (!minder->setScale(chosen)) {
+			return;
+		}
+		if (inKeyboard) {
+			keyboardScreen.onScaleChanged();
+		}
+		else {
+			instrumentClipView.onScaleChanged();
+		}
+	}
+
 	std::optional<std::string_view> selected_macro_kind() const override {
 		if (sessionView.selectedMacro == -1 || currentSong == nullptr) {
 			return std::nullopt;
@@ -95,6 +119,8 @@ public:
 } // namespace
 
 void clearSong() {
+	// A MIDI next song still listing its folder gives way to the clear.
+	songLoader.dropNextSongListing();
 	// Nothing that checks the UI mode may start a gesture on either song while one replaces the other.
 	const UiModeScope gate{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES};
 	if (playbackHandler.playbackState

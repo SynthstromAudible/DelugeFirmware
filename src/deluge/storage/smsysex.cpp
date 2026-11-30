@@ -698,7 +698,9 @@ bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 	if (fp == nullptr || !fp->fileOpen) {
 		errCode = FsWireStatus::NotEnabled;
 	}
-	uint8_t* srcAddr = (uint8_t*)addr;
+	// What the reply sends, set only once a read lands in the buffer: nothing is sent from the request's address
+	// (main #5385)
+	uint8_t* srcAddr = nullptr;
 	if (errCode == FsWireStatus::Ok) {
 		if (!readBlockBuffer && fp) {
 			readBlockBuffer = (uint8_t*)deluge::memory::alloc_sdram(blockBufferMax);
@@ -729,6 +731,11 @@ bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 				size = 0;
 			}
 			errCode = toWireStatus(*outcome);
+		}
+		else {
+			// No buffer to read into: say so, and send nothing
+			errCode = FsWireStatus::NotEnoughCore;
+			size = 0;
 		}
 	}
 	else {

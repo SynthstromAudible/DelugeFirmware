@@ -30,7 +30,8 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 
 /// @brief What makes successive edits fold into one undo step, the step keeping the oldest state.
 enum class MergeKey : uint8_t {
-	SWING, ///< The swing amount: a knob turned on and on is one step.
+	SWING,          ///< The swing amount: a knob turned on and on is one step.
+	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -55,6 +56,10 @@ public:
 
 	/// @return The key shared by edits that merge into one undo step, or nullopt for an edit that never merges.
 	[[nodiscard]] virtual std::optional<MergeKey> merge_key() const noexcept { return std::nullopt; }
+	/// @brief Takes in @p newer, the inverse of a later edit of this one's merge key in the same step, so that this one
+	///        alone still undoes both. The default keeps this one as it is: its state is the oldest, all undo needs.
+	/// @return False when there was no room: the step can then no longer undo exactly.
+	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
 };
 
 /// @brief Makes an inverse in SDRAM.
@@ -91,6 +96,9 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 struct StepOpening {
 	ActionType type;         ///< The step's type.
 	ActionAddition addition; ///< Whether the edit may join the newest step of that type.
+	/// When no step can open (a menu is up, the arrangement records), break the history rather than leave the edit
+	/// with no undo while older steps stay: for an edit after which older steps would undo onto the wrong things.
+	bool break_history_without_step = false;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

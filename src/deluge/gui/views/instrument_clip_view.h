@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "gui/views/accidental_rows.h"
 #include "gui/views/clip_view.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -26,6 +27,7 @@
 #include "modulation/params/param_node.h"
 #include "project/iterance.h"
 #include "util/c_string.h"
+#include <optional>
 #include <span>
 
 class InstrumentClip;
@@ -63,7 +65,15 @@ struct EditPadPress {
 	StolenParamNodes stolenMPE[kNumExpressionDimensions]{};
 	uint32_t intendedPos{};    // For "blurred squares", means start of square
 	uint32_t intendedLength{}; // For "blurred squares", means length of square
+	/// If set, the press is on the NoteRow of this pitch (an accidental hidden behind yDisplay, see AccidentalRows)
+	/// rather than on the NoteRow shown at yDisplay.
+	std::optional<int16_t> yNoteOverride;
 };
+
+/// How long an edit pad must have been down to count as held rather than part of a quick tap or chord: 80 ms, in
+/// samples (about 44 per ms). Only once held does another press to its right on the same row edit the note's length,
+/// and do the mod encoders edit the held step's automation.
+constexpr int32_t kEditPadHoldTime = 80 * 44;
 
 #define MPE_RECORD_LENGTH_FOR_NOTE_EDITING 3
 #define MPE_RECORD_INTERVAL_TIME (kSampleRate >> 2) // 250ms
@@ -129,8 +139,10 @@ public:
 	/// Learn notes from current clip + scale mode clips as USER scale.
 	/// Enters scale mode if wasn't in it already. LEARN + SCALE.
 	ActionResult commandLearnUserScale();
-	/// Cycle through preset scales. SHIFT + SCALE in scale mode.
-	ActionResult commandCycleThroughScales();
+	/// Picks a scale from a popup list: SHIFT + SCALE in scale mode.
+	ActionResult commandSelectScale();
+	/// The song's scale was changed: redraw with the new colours.
+	void onScaleChanged();
 	/// Flash the current root note. Part of SCALE down.
 	ActionResult commandFlashRootNote();
 	/// Enter scale mode with selected root. AUDITION + SCALE or SCALE + AUDITION in schromatic mode.
@@ -165,7 +177,13 @@ public:
 	                                                       InstrumentClip* clip, Output* output, OutputType outputType,
 	                                                       bool isKit, bool currentClipIsActive, bool renderDisplay,
 	                                                       bool updateDrumSelection);
-	void scrollVertical_placeNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, bool isKit);
+	void scrollVertical_placeNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, bool isKit,
+	                                      bool keepYNoteOverride = false);
+	/// Hold note pads + SHIFT + vertical encoder in a scale-mode clip: moves the held notes a semitone, out of the
+	/// scale (an accidental) if need be. Nothing moves if any note could not.
+	void nudgeHeldNotesBySemitone(int32_t offset);
+	/// Accidentals of a scale-mode clip, shown on a neighbouring row.
+	AccidentalRows accidentalRows{};
 
 	/// OTHER uncategorized (yet)
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);

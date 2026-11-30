@@ -14,4 +14,16 @@ NoteSet ScaleChange::applyTo(NoteSet notes) const {
 	return newSet;
 }
 
+bool ScaleChange::is_identity() const {
+	if (letter_mapping) {
+		return false;
+	}
+	for (int8_t offset : degreeOffset) {
+		if (offset != 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace deluge::music

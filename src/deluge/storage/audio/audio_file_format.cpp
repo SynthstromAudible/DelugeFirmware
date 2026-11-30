@@ -247,6 +247,11 @@ std::expected<SampleHeader, Error> parseSampleHeader(AudioByteSource& src) {
 	if (!header) {
 		return std::unexpected(header.error());
 	}
+	// An AIFF's SSND offset can put the audio past the end of the file, which the chunk walk does not check: the
+	// Sample would then index clusters the file does not have (main #5384).
+	if (header->audio_data_start_pos_bytes > src.size()) {
+		return std::unexpected(Error::FILE_CORRUPTED);
+	}
 	return SampleHeader{
 	    .numChannels = header->num_channels,
 	    .byteDepth = header->byte_depth,

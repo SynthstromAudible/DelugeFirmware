@@ -37,7 +37,8 @@ namespace deluge::project {
 inline std::ostream& operator<<(std::ostream& os, const DocNote& note) {
 	return os << "{pos " << note.pos << ", length " << note.length << ", velocity " << int{note.velocity}
 	          << ", probability " << int{note.probability} << ", iterance 0x" << std::hex << note.iterance << std::dec
-	          << ", fill " << int{note.fill} << ", lift " << int{note.lift} << '}';
+	          << ", fill " << int{note.fill} << ", lift " << int{note.lift} << ", anchor " << int{note.anchor.byte()}
+	          << '}';
 }
 
 } // namespace deluge::project

@@ -15,8 +15,6 @@
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
 #include "util/functions.h"
 
 #include <string>

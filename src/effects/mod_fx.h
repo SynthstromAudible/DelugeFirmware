@@ -91,6 +91,15 @@ struct ModFxInputs {
 	}
 }
 
+/// @brief How long @p type rings on once its input stops, in frames: a comb type's tail (a chorus's or a dimension's
+/// ring, a feedback type's longer), 0 for NONE and GRAIN (the granular processor reports its own).
+[[nodiscard]] constexpr int32_t mod_fx_tail_frames(ModFXType type) {
+	if (type == ModFXType::NONE || type == ModFXType::GRAIN) {
+		return 0;
+	}
+	return dsp::fixed::ModFx<>::tail_frames(mod_fx_mode(type, true));
+}
+
 /// @brief An owner's mod FX: the DSP library mod FX kernel, the 4 KB ring it reads through an allocator, the soft off
 /// and the pass-through of a ring type that holds no ring.
 ///
@@ -185,6 +194,9 @@ private:
 	/// by committing a freshly zeroed one. While set, the ring is treated as freed: a
 	/// ring type's render zeroes the ring first, and clearMemory clears the phaser's memories.
 	bool soft_off_ = false;
+	/// The frames rendered since sound last came in, held once past the longest tail: a tail rings on until its
+	/// length has passed (main #5385).
+	int32_t frames_without_input_ = 0;
 };
 
 } // namespace deluge::effects

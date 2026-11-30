@@ -1075,6 +1075,17 @@ void sendOutMainPadColours() {
 	AudioEngine::logAction("sendOutMainPadColours 2");
 }
 
+// Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes of
+// sendOutMainPadColours() (main #5385). Anything already waiting to go out still goes with the next full send.
+void sendOutMainPadColoursForColumn(int32_t x) {
+	if (x < 0 || x >= kDisplayWidth || deluge_control_pad_output_space() <= kNumBytesInColUpdateMessage) {
+		sendOutMainPadColoursSoon();
+		return;
+	}
+	sortLedsForCol(x);
+	deluge_control_flush();
+}
+
 void sendOutMainPadColoursSoon() {
 	needToSendOutMainPadColours = true;
 	setTimerForSoon();

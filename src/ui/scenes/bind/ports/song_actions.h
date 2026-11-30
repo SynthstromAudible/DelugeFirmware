@@ -35,6 +35,9 @@ public:
 	virtual void exit_macros_config() = 0;
 	/// @return The selected song macro's kind, as the session view names it, or nothing when no macro is selected.
 	[[nodiscard]] virtual std::optional<std::string_view> selected_macro_kind() const = 0;
+	/// @brief Change the song's scale to preset @p scale (music::Scale; USER_SCALE for the song's user scale), as one
+	///        undo step, and redraw the view beneath with the new colours.
+	virtual void select_scale(uint8_t scale) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

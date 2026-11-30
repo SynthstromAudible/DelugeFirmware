@@ -96,6 +96,10 @@ enum class DescriptorId : uint16_t {
 	/// preset load browser's long press: "LOAD PRESET", {CLONE}. CLONE loads a copy; the menu stays up until it lands,
 	/// which closes the browser with it.
 	LoadPreset,
+	/// main #5345's `context_menu::selectScale` (the scale list), opened by
+	/// SHIFT + SCALE in a scale-mode clip or the keyboard: "SCALE", the song's active scales and its user scale, the
+	/// current one listed and highlighted even if switched off; SELECT changes to it, BACK cancels.
+	SelectScale,
 	Count,
 };
 
@@ -251,10 +255,10 @@ const Descriptor& descriptor(DescriptorId id);
 
 /// @brief The most options one descriptor may carry.
 ///
-/// Nine, which is `AudioInputSelector`'s option count -- the widest legacy context menu there is
-/// -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates, so the
-/// ceiling has to be a number.
-inline constexpr size_t kMaxOptions = 9;
+/// Seventeen, the scale list's option count (the sixteen preset scales and the user scale) -- the widest context menu
+/// there is -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates,
+/// so the ceiling has to be a number.
+inline constexpr size_t kMaxOptions = 17;
 
 /// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.
 ///

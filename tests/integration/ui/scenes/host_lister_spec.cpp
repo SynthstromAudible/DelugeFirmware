@@ -1,16 +1,15 @@
 /// @file
-/// @brief The host lister against legacy's catalogue on the same card: the same entries in the same order for each
-///        kind and step, the default folder fallen back to and made, BY_PATH present and missing, UP_LEVEL at the top,
-///        a request replaced and dropped. On `tests/fixtures/card-pattern.card`, with a folder each example writes;
-///        specs never finish booting, so each open is direct and the listing lands on its first poll.
+/// @brief The host lister on one card: the entries legacy's catalogue listed, in its order, for each kind and step;
+///        the default folder fallen back to and made; BY_PATH present and missing; UP_LEVEL at the top; a request
+///        replaced and dropped; a walk's request refused while the browsers' lister lists. On
+///        `tests/fixtures/card-pattern.card`, with a folder each example writes; specs never finish booting, so each
+///        open is direct and the listing lands on its first poll.
 
 #include "support/pattern_card.h"
 
-#include "gui/ui/shell_host/listing_kinds.h"
+#include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include "cppspec.hpp"
@@ -50,33 +49,8 @@ void write_folder() {
 	touch(std::format("{}/SUB/INNER.XML", kDir));
 }
 
-/// @return Legacy's catalogue's entries for @p spec's folder, a folder's marked with `/`; or its error as `!<code>`.
-/// The
-///        reference: the read, sort and duplicate pass legacy's browsers list with, over a folder smaller than its
-///        window.
-std::vector<std::string> through_catalogue(const bind::ListingSpec& spec) {
-	using deluge::storage::FileCatalogue;
-	FileCatalogue::currentDir = spec.path;
-	const Error error = FileCatalogue::readFileItemsForFolder(
-	    nullptr, spec.allow_folders, host::extensions_of(spec.kinds), nullptr, FILE_ITEMS_MAX_NUM_ELEMENTS,
-	    CATALOG_SEARCH_RIGHT, spec.interpret_note_names);
-	std::vector<std::string> out;
-	if (error != Error::NONE) {
-		out.emplace_back(std::format("!{}", static_cast<int>(error)));
-		return out;
-	}
-	FileCatalogue::sortFileItems(spec.interpret_note_names);
-	if (!spec.allow_folders_sharing_name_with_file) {
-		FileCatalogue::deleteFolderAndDuplicateItems(Availability::ANY);
-	}
-	for (const FileItem& item : FileCatalogue::fileItems) {
-		out.emplace_back(item.filename + (item.isFolder ? "/" : ""));
-	}
-	FileCatalogue::emptyFileItems();
-	return out;
-}
-
-/// @return The lister's entries for @p spec, as `through_catalogue` spells them; @p outcome gets its outcome.
+/// @return The lister's entries for @p spec, a folder's marked with `/`; or its error as `!<code>`; @p outcome gets its
+/// outcome.
 std::vector<std::string> through_lister(const bind::ListingSpec& spec, bind::ListingOutcome* outcome = nullptr,
                                         std::string* dir = nullptr) {
 	bind::Lister& l = host::lister();
@@ -117,30 +91,28 @@ bind::ListingSpec open_of(std::string path, bind::FileKinds kinds) {
 describe host_lister("the host lister", $ {
 	before_each([] { write_folder(); });
 
-	it("lists XML files and folders as the catalogue does, dropping the folder named as a file", _ {
+	it("lists XML files and folders as legacy's catalogue did, dropping the folder named as a file", _ {
 		const bind::ListingSpec spec = open_of(std::string{kDir}, bind::FileKinds::XML);
-		expect(through_lister(spec)).to_equal(through_catalogue(spec));
 		expect(through_lister(spec)).to_equal(std::vector<std::string>{"B.XML", "song000.XML", "SONG002.XML", "SUB/"});
 	});
 
-	it("keeps the folder named as a file when the browser allows it, as the catalogue does", _ {
+	it("keeps the folder named as a file when the browser allows it, as legacy's catalogue did", _ {
 		bind::ListingSpec spec = open_of(std::string{kDir}, bind::FileKinds::XML);
 		spec.allow_folders_sharing_name_with_file = true;
-		expect(through_lister(spec)).to_equal(through_catalogue(spec));
+		expect(through_lister(spec)).to_equal(std::vector<std::string>{"B/", "B.XML", "song000.XML", "SONG002.XML", "SUB/"});
 	});
 
-	it("lists audio files in note order when asked, as the catalogue does", _ {
+	it("lists audio files in note order when asked, as legacy's catalogue did", _ {
 		bind::ListingSpec spec = open_of(std::string{kDir}, bind::FileKinds::AUDIO);
 		spec.interpret_note_names = true;
-		expect(through_lister(spec)).to_equal(through_catalogue(spec));
+		expect(through_lister(spec)).to_equal(std::vector<std::string>{"a3.WAV", "C4.WAV", "B/", "SUB/"});
 		spec.interpret_note_names = false;
-		expect(through_lister(spec)).to_equal(through_catalogue(spec));
+		expect(through_lister(spec)).to_equal(std::vector<std::string>{"a3.WAV", "B/", "C4.WAV", "SUB/"});
 	});
 
-	it("lists SysEx banks, and no folders when they are not wanted, as the catalogue does", _ {
+	it("lists SysEx banks, and no folders when they are not wanted, as legacy's catalogue did", _ {
 		bind::ListingSpec spec = open_of(std::string{kDir}, bind::FileKinds::SYX);
 		spec.allow_folders = false;
-		expect(through_lister(spec)).to_equal(through_catalogue(spec));
 		expect(through_lister(spec)).to_equal(std::vector<std::string>{"BANK.SYX"});
 	});
 
@@ -194,7 +166,7 @@ describe host_lister("the host lister", $ {
 		bind::ListingSpec spec = open_of("NO_SUCH_FOLDER", bind::FileKinds::XML);
 		spec.default_dir = std::string{kDir};
 		std::string dir;
-		expect(through_lister(spec, nullptr, &dir)).to_equal(through_catalogue(open_of(std::string{kDir}, bind::FileKinds::XML)));
+		expect(through_lister(spec, nullptr, &dir)).to_equal(through_lister(open_of(std::string{kDir}, bind::FileKinds::XML)));
 		expect(dir).to_equal(std::string{kDir});
 	});
 
@@ -217,7 +189,7 @@ describe host_lister("the host lister", $ {
 		bind::ListingSpec spec;
 		spec.step = bind::ListingStep::RELOAD;
 		spec.base_dir = std::string{kDir};
-		expect(through_lister(spec)).to_equal(through_catalogue(open_of(std::string{kDir}, bind::FileKinds::XML)));
+		expect(through_lister(spec)).to_equal(through_lister(open_of(std::string{kDir}, bind::FileKinds::XML)));
 	});
 
 	it("answers Idle with nothing asked, and after a request is dropped", _ {
@@ -227,6 +199,106 @@ describe host_lister("the host lister", $ {
 		l.request(open_of(std::string{kDir}, bind::FileKinds::XML));
 		l.drop();
 		expect(static_cast<int>(l.poll())).to_equal(static_cast<int>(bind::ListerPoll::Idle));
+	});
+
+	it("lists a folder of three hundred files whole, in order", _ {
+		(void)deluge::io::mkdir("LISTBIG");
+		fx::empty_folder("LISTBIG");
+		for (int i = 0; i < 300; ++i) {
+			touch(std::format("LISTBIG/SONG{:03}.XML", i));
+		}
+		const std::vector<std::string> names = through_lister(open_of("LISTBIG", bind::FileKinds::XML));
+		expect(names.size()).to_equal(std::size_t{300});
+		expect(names.front()).to_equal(std::string{"SONG000.XML"});
+		expect(names.back()).to_equal(std::string{"SONG299.XML"});
+	});
+
+	it("refuses a walk's request while the browsers' lister has a job out, and counts it", _ {
+		write_folder();
+		host::HostLister walk;
+		bind::Lister& browsers = host::lister();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t before = host::HostLister::collisions();
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Failed));
+		expect(static_cast<int>(walk.outcome().error.value_or(0))).to_equal(static_cast<int>(Error::BUG));
+		expect(host::HostLister::collisions()).to_equal(before + 1);
+		browsers.drop();
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(before + 1);
+	});
+
+	it("never refuses the browsers' lister, whatever a walk has out", _ {
+		write_folder();
+		host::HostLister walk;
+		bind::Lister& browsers = host::lister();
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t before = host::HostLister::collisions();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(browsers.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)browsers.take();
+		expect(host::HostLister::collisions()).to_equal(before);
+		walk.drop();
+	});
+
+	it("holds a yielding request while the browsers' lister has a job out, and lists once that one ends", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		bind::Lister& browsers = host::lister();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(browsers.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)browsers.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
+	});
+
+	it("holds a yielding request while a walk's job is out", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		host::HostLister walk{host::HostLister::Role::Walk};
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)walk.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
+	});
+
+	it("lets a yielding job go when the browsers' lister starts one, counts the yield, and lists after it", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		bind::Lister& browsers = host::lister();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t yieldsBefore = host::HostLister::yields();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(host::HostLister::yields()).to_equal(yieldsBefore + 1);
+		expect(static_cast<int>(browsers.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)browsers.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+	});
+
+	it("lets a yielding job go when a walk starts listing, the walk not refused on its account", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		host::HostLister walk{host::HostLister::Role::Walk};
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t yieldsBefore = host::HostLister::yields();
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(host::HostLister::yields()).to_equal(yieldsBefore + 1);
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)walk.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
 	});
 
 	it("shows every file name it passes to the observer, folders not", _ {

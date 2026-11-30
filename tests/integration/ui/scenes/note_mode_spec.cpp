@@ -57,7 +57,7 @@
 #include "support/spec_main.h"
 
 // `gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
-// `ui.h` does not export. Declared here the way `file_catalogue_spec.cpp` reaches its own globals.
+// `ui.h` does not export, declared here.
 extern uint32_t whichMainRowsNeedRendering;
 extern uint32_t whichSideRowsNeedRendering;
 

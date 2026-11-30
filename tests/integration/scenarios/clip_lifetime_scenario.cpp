@@ -42,7 +42,6 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host/shell_host.h"

@@ -23,6 +23,7 @@
 #include "modulation/arpeggiator.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -88,6 +89,11 @@ public:
 	uint8_t lastMIDIChannelAuditioned; // Primarily for MPE purposes
 
 	int8_t lastExpressionInputsReceived[2][kNumExpressionDimensions]{};
+
+	/// Where InstrumentClip::getNoteRowForDrum last found this drum's row (main #5385). Only a hint, checked before
+	/// use, so it can be stale or from another clip. The render and the UI both look rows up, so it is read and written
+	/// through a relaxed std::atomic_ref.
+	alignas(std::atomic_ref<int16_t>::required_alignment) int16_t noteRowIndexHint{-1};
 
 	Drum* next;
 

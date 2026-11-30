@@ -18,16 +18,15 @@ void InverseDelete::operator()(ReversibleEdit* edit) const noexcept {
 
 namespace {
 
-/// @return Whether @p step already holds an inverse that edits keyed @p key merge into.
-bool holds_merge_key(const Action& step, MergeKey key) {
-	for (const Consequence* consequence = step.firstConsequence; consequence != nullptr;
-	     consequence = consequence->next) {
+/// @return The inverse in @p step that edits keyed @p key merge into, or null.
+ReversibleEdit* merge_target(const Action& step, MergeKey key) {
+	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		if (consequence->type == Consequence::CONSEQUENCE_EDIT
-		    && static_cast<const ConsequenceEdit*>(consequence)->merge_key() == key) {
-			return true;
+		    && static_cast<ConsequenceEdit*>(consequence)->merge_key() == key) {
+			return static_cast<ConsequenceEdit*>(consequence)->inverse();
 		}
 	}
-	return false;
+	return nullptr;
 }
 
 /// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
@@ -39,8 +38,14 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	if (step == nullptr) {
 		return Error::NONE;
 	}
-	if (const std::optional<MergeKey> key = edit.merge_key(); key && holds_merge_key(*step, *key)) {
-		return Error::NONE; // the step's oldest state is the one undo restores
+	if (const std::optional<MergeKey> key = edit.merge_key()) {
+		if (ReversibleEdit* target = merge_target(*step, *key)) {
+			// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
+			if (!*inverse || !target->absorb(**inverse)) {
+				actionLogger.note_record_failed();
+			}
+			return Error::NONE;
+		}
 	}
 	if (!*inverse) {
 		actionLogger.note_record_failed();
@@ -71,6 +76,9 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	const Error error = apply_and_record(ctx, edit, opened);
 	if (error != Error::NONE && opened != nullptr && opened != newest) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
+	}
+	if (error == Error::NONE && opened == nullptr && opening.break_history_without_step) {
+		actionLogger.note_record_failed(); // done with no undo: older steps must not replay onto it
 	}
 	if (step != nullptr) {
 		*step = error == Error::NONE ? opened : nullptr;

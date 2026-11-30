@@ -326,8 +326,8 @@ bool printReportLine() {
 }
 
 /// Mirrors SongLoader::LoadPhase.
-constexpr std::array<const char*, 8> kLoadPhaseNames{"none", "stage",  "begin",  "essential",
-                                                     "arm",  "finish", "settle", "await_arm"};
+constexpr std::array<const char*, 9> kLoadPhaseNames{"none",   "stage",  "begin",     "essential", "arm",
+                                                     "finish", "settle", "await_arm", "list"};
 
 /// One load phase's steps: how many, their total time, and the span from the first's start to the last's end.
 struct LoadPhaseTime {

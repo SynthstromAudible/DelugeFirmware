@@ -382,11 +382,13 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				uint32_t velocitySumThisSquare = 0;
 				uint32_t numNotesThisSquare = 0;
 
-				int32_t noteI = noteRow->notes.firstAtOrAfter(instrumentClipView.editPadPresses[i].intendedPos);
-				Note* note = &noteRow->notes[noteI];
-				while (note
-				       && note->pos - instrumentClipView.editPadPresses[i].intendedPos
-				              < instrumentClipView.editPadPresses[i].intendedLength) {
+				// The square's notes, stopping at the row's last: an index past it names no note
+				for (int32_t noteI = noteRow->notes.firstAtOrAfter(instrumentClipView.editPadPresses[i].intendedPos);
+				     noteI < std::ssize(noteRow->notes)
+				     && noteRow->notes[noteI].pos - instrumentClipView.editPadPresses[i].intendedPos
+				            < instrumentClipView.editPadPresses[i].intendedLength;
+				     noteI++) {
+					Note* note = &noteRow->notes[noteI];
 					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
 					                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
@@ -394,9 +396,6 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 
 					numNotesThisSquare++;
 					velocitySumThisSquare += note->getVelocity();
-
-					noteI++;
-					note = &noteRow->notes[noteI];
 				}
 
 				// Rohan: Get the average. Ideally we'd have done this when first selecting the note too, but I
@@ -451,20 +450,16 @@ void AutomationEditorLayoutNoteVelocity::setVelocityRamp(ModelStackWithNoteRow* 
 			if (rowSquareInfo[i].numNotes > 1) {
 				int32_t intendedLength = rowSquareInfo[i].squareEndPos - intendedPos;
 
-				int32_t noteI = noteRow->notes.firstAtOrAfter(intendedPos);
-
-				Note* note = &noteRow->notes[noteI];
-
-				while (note && note->pos - intendedPos < intendedLength) {
+				// The square's notes, stopping at the row's last: an index past it names no note
+				for (int32_t noteI = noteRow->notes.firstAtOrAfter(intendedPos);
+				     noteI < std::ssize(noteRow->notes) && noteRow->notes[noteI].pos - intendedPos < intendedLength;
+				     noteI++) {
+					const Note* note = &noteRow->notes[noteI];
 					int32_t intendedVelocity =
 					    std::clamp<int32_t>(startVelocity + (velocityIncrement * squaresProcessed), 1, 127);
 
 					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
 					                                     CORRESPONDING_NOTES_SET_VELOCITY, intendedVelocity);
-
-					noteI++;
-
-					note = &noteRow->notes[noteI];
 				}
 			}
 			// one note in square

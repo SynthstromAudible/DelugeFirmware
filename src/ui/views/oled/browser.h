@@ -18,10 +18,10 @@ namespace deluge::ui::views::oled {
 ///
 /// Legacy: `textStartX = 14`, `iconStartX = 1`, each stepped by one `kTextSpacingX` when
 /// `FlashStorage::accessibilityMenuHighlighting == MenuHighlighting::NO_INVERSION`
-/// (`Browser::renderOLED` in `gui/ui/browser/browser.cpp`). That setting is what this toolkit spells as
-/// `Style::highlighting == Highlighting::NoInversion` -- the same mapping `list`, `columns`, `popup` and `text_edit`
-/// already make -- so the view reads the profile rather than the flash byte, and both shipped
-/// profiles ship `PartialInversion`, so this stays on the `!= NoInversion` arm.
+/// (`Browser::renderOLED` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`). That setting is what this toolkit
+/// spells as `Style::highlighting == Highlighting::NoInversion` -- the same mapping `list`, `columns`, `popup` and
+/// `text_edit` already make -- so the view reads the profile rather than the flash byte, and both shipped profiles ship
+/// `PartialInversion`, so this stays on the `!= NoInversion` arm.
 /// @{
 inline constexpr int32_t kBrowserRowTextX = 14;
 inline constexpr int32_t kBrowserRowIconX = 1;

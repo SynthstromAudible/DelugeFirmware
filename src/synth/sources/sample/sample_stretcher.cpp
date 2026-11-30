@@ -329,8 +329,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 }
 
 void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& context, const Part& part,
-                                 std::span<dsp::Q<31>> segment, std::span<dsp::Q<31>> to_part_end, int32_t frames,
-                                 HeadLevel level) {
+                                 std::span<dsp::Q<31>> segment, int32_t frames, HeadLevel level) {
 	Heads h = heads();
 	const bool older_audible = h.older && !h.ramp.done();
 	HeadGain newer_gain{.level = level.level, .step = level.step};
@@ -345,8 +344,7 @@ void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& contex
 	}
 	if (h.older) {
 		if (auto* tail = std::get_if<ts::CacheTail>(&h.older_head); tail != nullptr && older_audible) {
-			// A stereo tail into a mono output runs on past the segment, as the legacy's did (C4's quirk)
-			tail->mix_into(to_part_end, frames, part.out_channels, older_gain.level, older_gain.step);
+			tail->mix_into(segment, frames, part.out_channels, older_gain.level, older_gain.step);
 		}
 		else {
 			// The older head's read; a plain begin's shadow copy reads here once at level 0 (X3)
@@ -386,8 +384,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 
 		const std::span<dsp::Q<31>> segment =
 		    out.subspan(done * part.out_channels, static_cast<size_t>(frames) * part.out_channels);
-		read_heads(port, context, part, segment, out.subspan(done * part.out_channels), frames,
-		           segment_level(amplitude, part.writing_cache));
+		read_heads(port, context, part, segment, frames, segment_level(amplitude, part.writing_cache));
 
 		position_.advance(combined, frames, part.motion.direction);
 		if (!part.writing_cache && part.loop == LoopType::NONE && !sounding()) {

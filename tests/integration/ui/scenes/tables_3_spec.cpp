@@ -1009,12 +1009,12 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 			}
 			expect(e.path + " probed " + probed).to_equal(e.path + " probed " + expected);
 		}
-		// 363 probes over 117 nodes, across the (root, path) pairs with a `set` hook -- a node reachable from three
+		// 361 probes over 116 nodes, across the (root, path) pairs with a `set` hook -- a node reachable from three
 		// roots is driven three times, on three different fixtures. main's DX7 engine feature (two probes) is gone: the
-		// DX7 is built in. A node bound to a target has no `set` hook: the
+		// DX7 is built in; and so is USE SHARPS (two probes): note names follow the song's key (main #5345). A node bound to a target has no `set` hook: the
 		// binding library's specs drive it instead. A change in either number means the loop reaches other hooks.
-		expect(exercised).to_equal(size_t(363));
-		expect(covered.size()).to_equal(size_t(117));
+		expect(exercised).to_equal(size_t(361));
+		expect(covered.size()).to_equal(size_t(116));
 	});
 
 	it("drives the port hook of every node the write rows leave out", _ {

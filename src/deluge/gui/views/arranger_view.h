@@ -222,7 +222,7 @@ private:
 	///        completeNewInstrument(), which applies what it acquired).
 	///
 	/// This is the pad press's own `if (!output)` branch (auditionPadAction), factored out so the
-	/// song-preview A/B harness's BrowserListingAbProbe can drive the SAME gesture entry point a pad
+	/// song-preview A/B harness's SongPreviewAcquireProbe can drive the SAME gesture entry point a pad
 	/// press uses, rather than restating it. `yPressedEffective` is always written (the clamp runs
 	/// before dispatch) and captured into the request as `yPressed` -- the completion must not read
 	/// the member back. `outputsOnScreen[yPressedEffective]` is left untouched by
@@ -255,7 +255,7 @@ private:
 	void recordEditPadPress(Output* output, const deluge::model::InstanceView& clipInstance, int32_t x, int32_t y,
 	                        int32_t xScroll);
 
-	friend class BrowserListingAbProbe;
+	friend class SongPreviewAcquireProbe;
 	friend class PresetAcquireProbe; // the preset-load gate's AQ legs drive the row audition's navigation
 };
 

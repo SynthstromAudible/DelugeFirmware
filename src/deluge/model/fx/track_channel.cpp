@@ -18,6 +18,7 @@
 #include "model/fx/track_channel.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
+#include "effects/mod_fx.h"
 #include "memory/stack_guard.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/channel_setup.h"
@@ -146,21 +147,9 @@ int32_t TrackChannel::samplesUntilTailsEnd(ParamManager& paramManager) {
 	if (modFXType == ModFXType::NONE && core().compressor().dsp().threshold() <= dsp::Q<31>{}) {
 		return 0;
 	}
-	int32_t modFXSamples = 0;
-	switch (modFXType) {
-	case ModFXType::NONE:
-		break;
-	case ModFXType::CHORUS:
-		[[fallthrough]];
-	case ModFXType::CHORUS_STEREO:
-		modFXSamples = 20 * 44;
-		break;
-	case ModFXType::GRAIN:
-		modFXSamples = core().granular().samplesToShutdown();
-		break;
-	default:
-		modFXSamples = 90 * 441;
-	}
+	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
+	const int32_t modFXSamples = modFXType == ModFXType::GRAIN ? core().granular().samplesToShutdown()
+	                                                           : deluge::effects::mod_fx_tail_frames(modFXType);
 	return std::max(modFXSamples, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
 }
 

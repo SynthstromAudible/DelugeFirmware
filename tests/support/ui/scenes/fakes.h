@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/param_info.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/views/waveform/peaks.h"
 
@@ -317,6 +318,19 @@ struct FakeMidiDevices final : MidiDevices {
 	/// @param device      The device that connects.
 	/// @param device_name What `name` answers for it.
 	void connect(midi::DeviceId device, std::string_view device_name);
+};
+
+/// @brief SongActions that records the scales it is asked to set, and does nothing else.
+struct RecordingSongActions final : SongActions {
+	std::vector<uint8_t> scales; ///< every select_scale, in order
+	void clear_song() override {}
+	void cancel_stem_export() override {}
+	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
+	void exit_midi_learn() override {}
+	void enter_macros_config() override {}
+	void exit_macros_config() override {}
+	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override { return std::nullopt; }
+	void select_scale(uint8_t scale) override { scales.push_back(scale); }
 };
 
 /// @brief DeviceActions that records every action, in order.
@@ -728,6 +742,14 @@ struct FakeFavourites final : Favourites {
 	}
 };
 
+/// @brief One entry a spec lands through `FakeLister::land_entries`: a name, and what stands behind it.
+struct FakeEntry {
+	std::string name;
+	bool folder{};
+	bool inSong{};
+	uint64_t instrument{}; ///< a song instrument as the host's lister names one; 0 for a card file
+};
+
 /// @brief A Lister a spec drives: it records each request and answers `Waiting` until the spec lands or fails it.
 struct FakeLister final : Lister {
 	std::vector<ListingSpec> requested; ///< every request, in order
@@ -736,12 +758,18 @@ struct FakeLister final : Lister {
 	bool waiting{false};                ///< a request is out
 	int polls_before_landing{0};        ///< polls that answer Waiting before a set landing is answered
 	int dropped{0};                     ///< how many times `drop` found a request out
+	/// Folders answered as soon as they are asked for, as a listing before boot lands on its first poll: a request
+	/// whose path is here lands these entries without a `land`.
+	std::map<std::string, std::vector<FakeEntry>> answers;
 
 	void request(const ListingSpec& spec) override {
 		requested.push_back(spec);
 		waiting = true;
 		ready.reset();
 		result = {};
+		if (const auto answer = answers.find(spec.path); answer != answers.end()) {
+			land_entries(answer->first, answer->second);
+		}
 	}
 	[[nodiscard]] ListerPoll poll() override;
 	[[nodiscard]] FolderListing take() override;
@@ -753,8 +781,12 @@ struct FakeLister final : Lister {
 		waiting = false;
 		ready.reset();
 	}
-	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case.
+	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case; its observer is
+	///        shown each file.
 	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
+	/// @brief The request out lands with @p entries in @p dir, sorted ignoring case, a song instrument first among
+	///        equal names, its observer shown each card file. Nothing is dropped: a spec lands exactly what it means.
+	void land_entries(std::string dir, const std::vector<FakeEntry>& entries);
 	/// @brief The request out fails with @p error.
 	void fail(int16_t error) { result.error = error; }
 };

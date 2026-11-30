@@ -346,7 +346,7 @@ kind = "differential"
 gates = "the Rust prefix channel draws the same song artwork, and reports the same decode outcome and error, as the same file decoded synchronously"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "song_preview_ab"
-markers = ["SP-WINDOW", "SP-SWAP-BEFORE", "SP-EJECT", "SP-SWAP-SUMMARY", "SP-LISTING-SUMMARY", "SP-PREDICT-SUMMARY", "SP-NEWNAME", "SP-SLOT", "SP-VARIATION", "SP-ACQUIRE-SUMMARY", "SP-BYPATH", "SP-LISTING-STALL", "SP-RELOAD", "SP-RELOAD-STALL", "SP-PREVIEW-STALL", "SP-OPEN-SCROLL", "SP-DX", "SP-DX-STALL", "SP-REFERENCE", "SP-TIER"]
+markers = ["SP-WINDOW", "SP-SWAP-BEFORE", "SP-EJECT", "SP-SWAP-SUMMARY", "SP-ACQUIRE-SUMMARY", "SP-PREVIEW-STALL", "SP-OPEN-SCROLL", "SP-DX", "SP-DX-STALL", "SP-REFERENCE", "SP-TIER"]
 result = "SP-RESULT failures=0"
 check = "tests/integration/checks/song_preview_ab.py"
 tier = "nightly"
@@ -561,7 +561,7 @@ kind = "property"
 gates = "synth and kit presets written through the firmware's serialisers, each naming samples of its own, must load through the real preset browser"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "preset_load"
-markers = ["PL-SETUP", "PL-LISTING-EDGE", "PL-SELECT", "PL-SYNTH", "PL-KIT", "PL-ROW", "PL-CLONE", "PL-TIER", "PL-LISTING-TIER", "PL-RACE", "PL-SUPERSEDE", "PL-GATE", "PL-STALL", "AQ-NEW", "AQ-CHANGE", "AQ-CHANGE-TIER", "AQ-CHANGE-NAMED", "AQ-CHANGE-NEXT", "AQ-CHANGE-MISSING", "AQ-CHANGE-STALL", "AQ-NAVIGATE", "AQ-NAV-TIER", "AQ-NAV-WRAP", "AQ-NAV-ADD", "AQ-NAV-PILE", "AQ-NAV-STALL", "AQ-SUPERSEDE", "AQ-REFUSE", "AQ-CLONE", "AQ-TAP", "AQ-STALL", "AQ-SLOT", "AQ-SLOT-STALL", "AQ-EXT", "AQ-TIER", "RV-CARD", "RV-MEMORY", "RV-STALL", "MD-BROWSER", "BS-BOOT", "BS-CLEAR", "BS-EDITED", "PW-WALK-FOUND", "PW-WALK-DEPTH", "PW-WALK-PAGED", "PW-WALK-EXHAUST", "PW-WALK-TIER"]
+markers = ["PL-SETUP", "PL-SELECT", "PL-SYNTH", "PL-KIT", "PL-ROW", "PL-CLONE", "PL-TIER", "PL-LISTING-TIER", "PL-RACE", "PL-SUPERSEDE", "PL-GATE", "PL-STALL", "AQ-NEW", "AQ-CHANGE", "AQ-CHANGE-TIER", "AQ-CHANGE-NAMED", "AQ-CHANGE-NEXT", "AQ-CHANGE-MISSING", "AQ-CHANGE-STALL", "AQ-NAVIGATE", "AQ-NAV-TIER", "AQ-NAV-WRAP", "AQ-NAV-ADD", "AQ-NAV-PILE", "AQ-NAV-STALL", "AQ-SUPERSEDE", "AQ-REFUSE", "AQ-CLONE", "AQ-TAP", "AQ-STALL", "AQ-SLOT", "AQ-SLOT-STALL", "AQ-TIER", "RV-CARD", "RV-MEMORY", "RV-STALL", "MD-BROWSER", "BS-BOOT", "BS-CLEAR", "BS-EDITED", "PW-WALK-FOUND", "PW-WALK-DEPTH", "PW-WALK-REREAD", "PW-WALK-EXHAUST", "PW-WALK-TIER"]
 result = "PL-RESULT failures=0"
 check = "tests/integration/checks/preset_load.py"
 env = { GOLDEN_VIRTUAL_BUDGET_MS = "180000" }
@@ -731,7 +731,7 @@ gates = "the song load must read its bytes through the storage channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "song_load_channel"
 result = "SL-RESULT failures=0"
-markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-SUMMARY"]
+markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-NEXT-FIXTURE", "SL-NEXT-LIST", "SL-NEXT-CANCEL", "SL-NEXT-SELECT", "SL-NEXT-LANDING", "SL-NEXT-STEM", "SL-NEXT-ANIMATION", "SL-NEXT-RENAME", "SL-NEXT-STALL", "SL-NEXT-YIELD-BROWSER", "SL-NEXT-YIELD", "SL-NEXT-UNSAVED", "SL-NEXT-CLEAR", "SL-SUMMARY"]
 check = "tests/integration/checks/song_load_channel.py"
 tier = "nightly"
 job = "app"
@@ -787,7 +787,7 @@ kind = "property"
 gates = "real SysEx path requests get their replies, no browser folder creation or delete runs on the interaction tier, and browser deletes go through the byte channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "path_operations"
-markers = ["PO-SYSEX", "PO-MKDIRALL", "PO-DELETE", "PO-DELETE-ABSENT", "PO-DELETE-STALL", "PO-MKFOLDER", "PO-LISTING", "PO-LISTING-TIER", "PO-CHANNEL", "PO-TIER", "PO-ILLEGAL", "PO-QUEUE"]
+markers = ["PO-SYSEX", "PO-MKDIRALL", "PO-DELETE", "PO-DELETE-ABSENT", "PO-DELETE-STALL", "PO-MKFOLDER", "PO-LISTING", "PO-LISTING-TIER", "PO-LISTING-MOUNT", "PO-LISTING-STALL", "PO-CHANNEL", "PO-TIER", "PO-ILLEGAL", "PO-QUEUE"]
 result = "PO-RESULT failures=0"
 check = "tests/integration/checks/path_operations.py"
 tier = "nightly"
@@ -855,7 +855,7 @@ gates = "an audio-input recording take must leave the rest of the app running, a
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "recorder_take"
 check = "tests/integration/checks/recorder_take.py"
-markers = ["RT-OPEN", "RT-TAKE", "RT-ATTACH", "RT-REFUSED", "RT-CLOSED", "RT-SECOND", "RT-NULLED", "RT-REPLACED", "RT-NEXT-RUN", "RT-NEXT-ATTACH", "RT-NEXT"]
+markers = ["RT-OPEN", "RT-TAKE", "RT-ATTACH", "RT-REFUSED", "RT-CLOSED", "RT-SECOND", "RT-NULLED", "RT-REPLACED", "RT-NEXT-LANDING", "RT-NEXT-RUN", "RT-NEXT-ATTACH", "RT-NEXT"]
 result = "RT-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -1756,6 +1756,18 @@ scenario = "patch_routing"
 tier = "pr"
 job = "model"
 runtime_s = 2
+
+[[harness]]
+name = "scale-change"
+template = "scenario-driver"
+kind = "unit"
+gates = "scale changes on a scale-mode clip keep the scale, move notes by their anchors and undo exactly"
+areas = ["platform", "host-app", "storage", "model", "synth", "effects"]
+scenario = "scale_change"
+tier = "pr"
+job = "model"
+runtime_s = 2
+variants = ["asan"]
 
 [[harness]]
 name = "document-version"

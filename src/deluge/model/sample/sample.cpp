@@ -1501,11 +1501,11 @@ int32_t Sample::getValueSpan() {
 
 void Sample::finalizeAfterLoad(uint32_t fileSize) {
 
-	audioDataLengthBytes = std::min<uint64_t>(audioDataLengthBytes, fileSize - audioDataStartPosBytes);
+	// The audio holds no more than the file has after its start, and none when it starts past the end.
+	const uint64_t bytesAfterStart = fileSize > audioDataStartPosBytes ? fileSize - audioDataStartPosBytes : 0;
+	audioDataLengthBytes = std::min<uint64_t>(audioDataLengthBytes, bytesAfterStart);
 
 	uint32_t bytesPerSample = byteDepth * numChannels;
-
-	audioDataLengthBytes = std::min<uint64_t>(audioDataLengthBytes, fileSize - audioDataStartPosBytes);
 
 	lengthInSamples = audioDataLengthBytes / bytesPerSample;
 	audioDataLengthBytes = lengthInSamples * bytesPerSample; // Make sure it's an exact number of samples

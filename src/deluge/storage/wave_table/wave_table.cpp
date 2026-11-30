@@ -28,6 +28,7 @@
 #include "storage/wave_table/wave_table_cycle_reader.h"
 #include "util/functions.h"
 #include <algorithm>
+#include <limits>
 
 using deluge::dsp::fixed::BandBuilder;
 using deluge::dsp::fixed::BandGeometry;
@@ -70,9 +71,14 @@ Error layOutBands(deluge::fast_vector<WaveTableBand>& bands, const BandGeometry&
 		}
 	}
 	for (WaveTableBand& band : bands) {
-		// Every band holds 16-bit samples, even when the source file is 8-bit.
-		band.samples =
-		    BandSamples::allocate(numCycles * (band.cycleSizeNoDuplicates + kWavetableDuplicateSamplesAtCycleEnd));
+		// Every band holds 16-bit samples, even when the source file is 8-bit. Sized in 64 bits: a file of over about
+		// a gigabyte would overflow the count and allocate far too little (main #5385).
+		const int64_t numSamples =
+		    int64_t{numCycles} * (band.cycleSizeNoDuplicates + kWavetableDuplicateSamplesAtCycleEnd);
+		if (numSamples * static_cast<int64_t>(sizeof(int16_t)) > std::numeric_limits<int32_t>::max() / 2) {
+			return Error::FILE_TOO_BIG;
+		}
+		band.samples = BandSamples::allocate(static_cast<std::size_t>(numSamples));
 		if (!band.samples) {
 			return Error::INSUFFICIENT_RAM;
 		}

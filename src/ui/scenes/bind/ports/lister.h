@@ -108,7 +108,8 @@ public:
 	///        instrument's comes first, so `drop_shadowed` always finds the card file behind it.
 	void sort();
 	/// @brief Drop what a sorted listing shadows: a folder whose name is a file's beside it less one extension, and a
-	///        card file beside a song instrument of the same name (`FileCatalogue::deleteFolderAndDuplicateItems`).
+	///        card file beside a song instrument of the same name, as main's `Browser::deleteFolderAndDuplicateItems`
+	///        drops them.
 	void drop_shadowed();
 
 	[[nodiscard]] std::string_view dir() const { return dir_; }

@@ -746,7 +746,7 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 
 		ParamManager* drumParamManager;
 		NoteRow* thisNoteRow = nullptr;
-		int32_t noteRowIndex;
+		int32_t noteRowIndex = 0;
 
 		if (activeClip) {
 			thisNoteRow = ((InstrumentClip*)activeClip)->getNoteRowForDrum(thisDrum, &noteRowIndex);

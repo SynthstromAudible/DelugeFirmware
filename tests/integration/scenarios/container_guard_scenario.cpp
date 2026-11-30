@@ -671,7 +671,7 @@ int32_t ownersWithDelayOn() {
 NoteRow* rowFor(int32_t note, int32_t* index) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
-	ModelStackWithNoteRow* row = g_clip->getOrCreateNoteRowForYNote(note, ms, nullptr);
+	ModelStackWithNoteRow* row = g_clip->getOrCreateNoteRowForYNote(note, ms);
 	if (row == nullptr || row->getNoteRowAllowNull() == nullptr) {
 		setupFailed("no note row");
 		return nullptr;
@@ -925,8 +925,7 @@ bool setupLeg() {
 		return (g_row != nullptr) ? true : setupFailed("the kit clip has no note row for its drum");
 	}
 	case Leg::BigRow:
-		// Straight into the row vector: the song is in scale mode, where getOrCreateNoteRowForYNote() recalculates the
-		// scale for an out-of-scale row and discards empty rows.
+		// Straight into the row vector, kBigRowCount empty rows at once, none of them bound to the document.
 		for (int32_t n = 1; n <= kBigRowCount; n++) {
 			if (g_clip->noteRows.insertNoteRowAtY(n) == nullptr) {
 				return setupFailed("no memory for a note row");

@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -40,6 +39,7 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/note_regrouper.h"
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
@@ -72,12 +72,14 @@
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/note_spelling.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
+#include "music/scale_changes.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -597,28 +599,17 @@ bool Song::ensureAtLeastOneSessionClip() {
    If chromatic == true, offset is measured in semitones.
    if not, offset is measured in steps in the current modeNotes array.
    */
-void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic) {
+void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRowsSink* sink) {
 	int32_t semitones;
-	int32_t yNoteOnBottomRow, ys2;
+	int32_t yNoteOnBottomRow;
 
 	if (!chromatic) {
-		int8_t octaves;
-		int8_t rootIndex;
-		MusicalKey oldKey = project.scale.key;
-		uint8_t noteCount = project.scale.key.modeNotes.count();
-
-		if (offset < 0) {
-			octaves = ((offset + 1) / noteCount) - 1;
-			rootIndex = ((offset + 1) % noteCount) + noteCount - 1;
-		}
-		else {
-			octaves = (offset / noteCount);
-			rootIndex = offset % noteCount;
-		}
-		int8_t newModeRoot = project.scale.key.modeNotes[rootIndex];
-
-		semitones = 12 * octaves + newModeRoot;
-		rotateMusicalMode(offset);
+		const MusicalKey oldKey = project.scale.key;
+		// The mode is rotated, then every note and the root shifted, so that accidentals keep their place beside their
+		// anchors; their markers are chosen against the key as it will be once shifted.
+		const deluge::music::InKeyTranspose inKey = deluge::music::in_key_transpose(oldKey.modeNotes, offset);
+		semitones = inKey.semitones;
+		(void)replaceMusicalMode(inKey.change, false, deluge::music::AccidentalHandling::FollowAnchor, semitones, sink);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -706,20 +697,46 @@ NoteSet Song::notesInScaleModeClips() {
 	return notes;
 }
 
+NoteSet Song::anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip) {
+	NoteSet notes;
+	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
+		if (instrumentClip != clipToSkip && instrumentClip->isScaleModeClip()) {
+			instrumentClip->seeWhatAnchorsWithinOctaveArePresent(notes, project.scale.key, lineageKey);
+		}
+	}
+	return notes;
+}
+
 void Song::setRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor) {
-	// Setting the new root affects interpretation of existing notes done by notesInScaleModeClips(),
-	// so we need to do it before anything else.
+	changeRootNote(newRootNote, clipToAvoidAdjustingScrollFor, nullptr);
+}
+
+void Song::setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip) {
+	changeRootNote(newRootNote, &clip, &clip);
+}
+
+void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
+                          InstrumentClip* clipEnteringScaleMode) {
+	// Setting the new root affects how anchorsInScaleModeClips() reads the notes, so it comes first. Accidentals
+	// (notes outside the old key) must not influence the new scale: they count as the old key's notes they hang off.
 	int32_t oldRootNote = project.scale.key.rootNote;
+	const MusicalKey oldKey = project.scale.key;
 	project.scale.key.rootNote = newRootNote;
 
 	int32_t oldNumModeNotes = project.scale.key.modeNotes.count();
-	NoteSet notesWithinOctavePresent = notesInScaleModeClips();
+	NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
+	if (clipEnteringScaleMode != nullptr) {
+		// A clip entering scale mode takes on the key: its notes outside it become accidentals rather than changing
+		// the scale. They are judged against the new root, the key the clip is entering.
+		clipEnteringScaleMode->seeWhatAnchorsWithinOctaveArePresent(notesWithinOctavePresent, project.scale.key,
+		                                                            project.scale.key);
+	}
 
-	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale.
-	// Check if the previously set scale could fit the notes present in the clips
-	// If so, we need no check at all, we can directly go back to previous scale safely
-	bool previousScaleFits = project.scale.key.getCurrentScale() < NUM_PRESET_SCALES
-	                         && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
+	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale. If the previous scale fits the
+	// notes present in the clips, go back to it. Entering scale mode keeps a user scale too.
+	bool previousScaleFits =
+	    (project.scale.key.getCurrentScale() < NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
+	    && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
 	if (!previousScaleFits) {
 		project.scale.key.modeNotes = notesWithinOctavePresent.toImpliedScale();
 		// If this is not a preset, save as the current user scale.
@@ -757,33 +774,21 @@ void Song::setRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjusting
     intervals rotated    [2 1 2 2 2 1  2]
     new mode (Dorian)=  [0,2,3,5,7,9,10](12)
     */
-void Song::rotateMusicalMode(int8_t change) {
-	int8_t j;
-	int16_t newRoot;
-	uint8_t noteCount = project.scale.key.modeNotes.count();
-	ScaleChange changes;
-	changes.source = project.scale.key.modeNotes;
-
-	int8_t steps = (change % noteCount + noteCount) % noteCount;
-	newRoot = project.scale.key.modeNotes[steps];
-	for (int8_t i = 0; i < noteCount; i++) {
-		changes[i] = (project.scale.key.modeNotes[(i + steps) % noteCount] - newRoot) - project.scale.key.modeNotes[i];
-		if (i >= noteCount - steps) {
-			changes[i] += 12;
-		}
-	}
-
-	changes.target = changes.applyTo(changes.source);
-	replaceMusicalMode(changes, false);
+void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose, DetachedRowsSink* sink) {
+	(void)replaceMusicalMode(deluge::music::mode_rotation(project.scale.key.modeNotes, change), false,
+	                         deluge::music::AccidentalHandling::FollowAnchor, pendingTranspose, sink);
 }
 
 /* Changes the musical mode of all scale mode clips, by
    supplying an array of deltas in semitones */
-void Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose) {
+Error Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose,
+                               deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose,
+                               DetachedRowsSink* sink) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
+	Error error = Error::NONE;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (!affectMIDITranspose && instrumentClip->output->type == OutputType::MIDI_OUT
 		    && ((NonAudioInstrument*)instrumentClip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
@@ -791,57 +796,25 @@ void Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspo
 			continue;
 		}
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
-
-		instrumentClip->replaceMusicalMode(changes, modelStackWithTimelineCounter);
+		std::vector<NoteRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
+		const std::expected<bool, Error> done = instrumentClip->replaceMusicalMode(
+		    changes, modelStackWithTimelineCounter, accidentalHandling, pendingTranspose, detached);
+		if (!done && error == Error::NONE) {
+			error = done.error(); // that clip's notes stay where they were: in the new key they are accidentals
+		}
 	}
 
-	project.scale.key.modeNotes = changes.applyTo(project.scale.key.modeNotes);
+	project.scale.key.modeNotes = changes.target;
+	if (error != Error::NONE) {
+		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
+	}
+	return error;
 }
 
-// Flattens or sharpens a given note-within-octave in the current scale
-void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change) {
-
-	ScaleChange changes;
-	changes.source = project.scale.key.modeNotes;
-	changes[yVisualWithinOctave] += change;
-	changes.target = changes.applyTo(changes.source);
-
-	replaceMusicalMode(changes, true);
-}
-
-bool Song::isYNoteAllowed(int32_t yNote, bool inKeyMode) {
-	if (!inKeyMode) {
-		return true;
-	}
-	return project.scale.key.modeNotes.has(project.scale.key.intervalOf(yNote));
-}
-
-void Song::removeYNoteFromMode(int32_t yNoteWithinOctave) {
-
-	// Why did I get rid of this again?
-
-	/*
-	int32_t i = 0;
-	while (i < key.modeNotes.count) {
-	    if (key.modeNotes[i] == yNoteWithinOctave) goto foundIt;
-	    i++;
-	}
-
-	return;
-
-	foundIt:
-
-	key.modeNotes.count--;
-	while (i < key.modeNotes.count) {
-	    key.modeNotes[i] = key.modeNotes[i + 1];
-	    i++;
-	}
-
-	*/
-
-	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
-		instrumentClip->noteRemovedFromMode(yNoteWithinOctave, this);
-	}
+// Flattens or sharpens a given note-within-octave in the current scale. Accidentals keep their pitch.
+void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change, DetachedRowsSink* sink) {
+	(void)replaceMusicalMode(deluge::music::degree_change(project.scale.key.modeNotes, yVisualWithinOctave, change),
+	                         true, deluge::music::AccidentalHandling::KeepPitch, 0, sink);
 }
 
 bool Song::areAllClipsInSectionPlaying(int32_t section) {
@@ -3177,7 +3150,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 	}
 }
 
-Scale Song::cycleThroughScales() {
+Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
 	auto startScale = project.scale.key.getCurrentScale();
 	auto currentScale = startScale;
 	auto newScale = currentScale;
@@ -3186,20 +3159,20 @@ Scale Song::cycleThroughScales() {
 	do {
 		newScale = static_cast<Scale>(mod(newScale + 1, NUM_PRESET_SCALES + 1));
 		if (newScale == USER_SCALE || !project.scale.disabled_preset_scales[newScale]) {
-			currentScale = setScale(newScale);
+			currentScale = setScale(newScale, sink);
 		}
 	} while (newScale != currentScale && newScale != startScale);
 	return newScale;
 }
 
 /// Returns CUSTOM_SCALE_WITH_MORE_THAN_7_NOTES we can't use the newScale
-Scale Song::setScale(Scale newScale) {
+Scale Song::setScale(Scale newScale, DetachedRowsSink* sink) {
 	// Make sure newScale is a legal one
-	if (0 <= newScale && newScale < NUM_PRESET_SCALES && setScaleNotes(presetScaleNotes[newScale])) {
+	if (0 <= newScale && newScale < NUM_PRESET_SCALES && setScaleNotes(presetScaleNotes[newScale], sink)) {
 		return newScale;
 	}
 	else if (newScale == NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
-	         && setScaleNotes(project.scale.user_scale_notes)) {
+	         && setScaleNotes(project.scale.user_scale_notes, sink)) {
 		return newScale;
 	}
 	else {
@@ -3207,27 +3180,21 @@ Scale Song::setScale(Scale newScale) {
 	}
 }
 
-bool Song::setScaleNotes(NoteSet newScaleNotes) {
+bool Song::setScaleNotes(NoteSet newScaleNotes, DetachedRowsSink* sink) {
 	newScaleNotes.add(0); // ensure root
 
-	// Always count the root note as present, to avoid changing the root note when cycling scales.
-	//
-	// Note: it is important we always use the actual notes, instead of eg. picking all scale notes
-	// when transforming between scales of same size - otherwise scale transformations don't necessarily
-	// remain reversible across sizes, even if the user didn't change the notes used.
-	NoteSet notesWithinOctavePresent = notesInScaleModeClips();
-	notesWithinOctavePresent.add(0);
-
-	// If the new scale cannot fit the notes from the old one, we can't change scale
-	if (notesWithinOctavePresent.scaleSize() > newScaleNotes.scaleSize()) {
+	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
+	// lacks keep their pitch (music/degree_letters.h). Larger user scales go through the mapper, counting each note as
+	// its anchor, so accidentals do not alter the mapping.
+	const deluge::music::NotesInUse inUse{.anchors = anchorsInScaleModeClips(project.scale.key),
+	                                      .pitches = notesInScaleModeClips()};
+	const std::optional<ScaleChange> changes =
+	    deluge::music::scale_change_to(project.scale.key, newScaleNotes, inUse, project.scale.scale_mapper);
+	if (!changes) {
 		return false;
 	}
 
-	ScaleChange changes;
-	project.scale.scale_mapper.computeChangeFrom(notesWithinOctavePresent, project.scale.key.modeNotes, newScaleNotes,
-	                                             changes);
-
-	replaceMusicalMode(changes, true);
+	(void)replaceMusicalMode(*changes, true, deluge::music::AccidentalHandling::FollowAnchor, 0, sink);
 
 	project.scale.key.modeNotes = newScaleNotes;
 
@@ -3911,7 +3878,6 @@ void Song::deleteOutput(Output* output) {
 	}
 
 	output->deleteBackedUpParamManagers(this);
-	Browser::forgetOutput(output);
 
 	// The destructor runs later (retire, below: no earlier than two render blocks from now), so undo here what it would
 	// otherwise undo late on other objects: detach a sample recorder, give up a monitoring claim on the output this one
@@ -5777,10 +5743,11 @@ int32_t Song::countAudioVoices() const {
 			// to be rendering, the audio output must have:
 			// a) an active clip; and
 			// b) is monitoring and/or has a voice sample assigned
-			if (!(AudioOutput*)output->isSkippingRendering()) {
+			if (!output->isSkippingRendering()) {
 				AudioClip* clip = (AudioClip*)output->getActiveClip();
-				// this seems to be the only way to find whether the voice is sounding
-				if (isClipActive(clip)) {
+				// this seems to be the only way to find whether the voice is sounding; a sampler or looper track can
+				// be rendering with no active clip (main #5385)
+				if (clip != nullptr && isClipActive(clip)) {
 					i++;
 				}
 			}
@@ -5829,6 +5796,13 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 
 	if (oldClip == runtimeView.currentClip) {
 		runtimeView.currentClip = newClip;
+	}
+
+	// A clip-launch macro launches the clip that replaces its clip (main #5377).
+	for (auto& macro : project.arrangement.session_macros) {
+		if (macro.kind == SessionMacroKind::CLIP_LAUNCH && macro.clip_id == oldClip->id()) {
+			macro.clip_id = newClip->id();
+		}
 	}
 
 	deleteClipObject(oldClip);
@@ -6068,59 +6042,10 @@ void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable
 	}
 }
 
-Error Song::addInstrumentsToFileItems(deluge::gui::browser::FileListing& into, OutputType outputType) {
-	bool doingHibernatingOnes;
-	Output* thisOutput;
-	if (false) {
-doHibernatingInstruments:
-		thisOutput = live.media.first_hibernating_instrument;
-		doingHibernatingOnes = true;
-	}
-	else {
-		thisOutput = live.media.first_output;
-		doingHibernatingOnes = false;
-	}
-
-	// First, check all other Instruments in memory, in case the next one in line isn't saved
-	for (; thisOutput; thisOutput = thisOutput->next) {
-
-		if (thisOutput->type != outputType) {
-			continue;
-		}
-
-		Instrument* thisInstrument = (Instrument*)thisOutput;
-
-		// If different path, it's not relevant.
-		// The folder being READ, not where the browser is: this merge runs from inside readFolder, and a
-		// walk reading a subfolder must not pick up Instruments from the browser's own directory.
-		if (!(thisInstrument->dirPath == into.dir())) {
-			continue;
-		}
-
-		FileItem* thisItem = into.newItem();
-
-		if (!thisItem) {
-			return Error::INSUFFICIENT_RAM;
-		}
-
-		Error error = thisItem->setupWithInstrument(thisInstrument, doingHibernatingOnes);
-
-		if (error != Error::NONE) {
-			return error;
-		}
-	}
-
-	if (!doingHibernatingOnes) {
-		goto doHibernatingInstruments;
-	}
-
-	return Error::NONE;
-}
-
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural);
+	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural, true, songSpelling());
 
 	buffer.append(noteName);
 	buffer.append(" ");

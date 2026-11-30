@@ -37,6 +37,8 @@ public:
 	KeyboardScreen();
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
+	/// The song's scale was changed: redo the layout and redraw.
+	void onScaleChanged();
 	ActionResult buttonAction(deluge::hid::Button b, bool on) override;
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	ActionResult horizontalEncoderAction(int32_t offset) override;

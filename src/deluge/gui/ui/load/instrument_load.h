@@ -19,10 +19,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/confirm_preset.h"
-#include "gui/ui/load/preset_navigation.h"
-#include "gui/ui/load/preset_walk.h"
-#include "gui/ui/load/slot_name_scan.h"
+#include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/walks/confirm_preset.h"
+#include "gui/ui/shell_host/walks/preset_navigation.h"
+#include "gui/ui/shell_host/walks/preset_walk.h"
+#include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "playback/render_requests.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
@@ -125,7 +126,7 @@ struct InstrumentLoadDecision {
 	std::string clonedName;          ///< A clone's name.
 };
 
-/// @brief What an acquisition's walk found, copied off the walk's own listing on the interaction tier.
+/// @brief What an acquisition's walk found, copied off its hit on the interaction tier.
 struct AcquireSnapshot {
 	Error error = Error::NONE;
 	std::string path;    ///< The preset's full path.
@@ -240,12 +241,8 @@ public:
 	[[nodiscard]] Error lastError() const { return lastError_; }
 	/// @brief Navigate walks begun -- the preset scroll.
 	[[nodiscard]] int32_t navigationsRun() const { return navigationsRun_; }
-	/// @brief Navigates that hit the machine's read backstop: only a pile that keeps reading one window does.
-	[[nodiscard]] int32_t navigationGiveUps() const { return navigation_.giveUps(); }
 	/// @brief Confirm walks begun -- the SYNTH/KIT change-type.
 	[[nodiscard]] int32_t confirmsRun() const { return confirmsRun_; }
-	/// @brief Confirms that hit the machine's read backstop; required 0.
-	[[nodiscard]] int32_t confirmGiveUps() const { return confirm_.giveUps(); }
 	/// @}
 
 private:
@@ -342,13 +339,14 @@ private:
 	/// The walk out has been armed and not yet ticked: routine() ticks it at its start, so the next run must come at
 	/// once.
 	bool walkUnticked_{false};
-	/// The Unlaunched search, a folder at a time. Holds its OWN listing, so it reads folders without
-	/// touching what the browser is showing.
+	/// The Unlaunched search, a folder at a time.
 	PresetWalk walk_machine_{};
-	/// The UnusedSlot walk: one folder read naming a new instrument's slot. Like @ref walk_machine_, it holds its own
-	/// listing.
+	/// The walks' lister. A walk runs only from a view, when no browser is up, so it never lists while the browsers'
+	/// lister does; `HostLister` counts a walk's request made while it does, and refuses it in alpha and beta builds.
+	deluge::gui::shell_host::HostLister walkLister_{};
+	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
 	SlotNameScan slot_scan_{};
-	/// The Navigate walk: the preset scroll, a window at a time, into its own listing.
+	/// The Navigate walk: the preset turn.
 	PresetNavigation navigation_{};
 	/// The Confirm walk: the SYNTH/KIT change-type.
 	ConfirmPreset confirm_{};

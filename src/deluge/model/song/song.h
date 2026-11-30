@@ -16,11 +16,11 @@
  */
 
 #pragma once
+#include "music/accidentals.h"
 
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "effects/words.h"
-#include "gui/ui/browser/file_listing.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -56,6 +56,7 @@ class Clip;
 class AudioClip;
 class Instrument;
 class InstrumentClip;
+class DetachedRowsSink;
 class Synth;
 class ParamManagerForTimeline;
 class Instrument;
@@ -124,11 +125,20 @@ public:
 	/// no write: the incoming song's is clear.
 	std::atomic<bool> soundsDeletedForSwap{false};
 	void transposeAllScaleModeClips(int32_t interval);
-	void transposeAllScaleModeClips(int32_t offset, bool chromatic);
+	/// Transposes every scale-mode clip: in key (@p chromatic false) by @p offset scale steps, the mode rotated and
+	/// accidentals following their anchors; else by @p offset semitones. Merged-away rows go to @p sink when given.
+	void transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRowsSink* sink = nullptr);
 	bool anyScaleModeClips();
-	void changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change);
-	void rotateMusicalMode(int8_t change);
-	void replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose);
+	/// Flattens or sharpens one degree of the scale in all scale mode clips. Accidentals keep their pitch.
+	void changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change, DetachedRowsSink* sink = nullptr);
+	/// Rotates the scale's intervals by @p change scale steps. @p pendingTranspose is a uniform shift in semitones the
+	/// caller applies to every row and to the root afterwards, so accidentals are marked for the key as it will be.
+	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
+	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
+	/// the change's target. @return The first clip's error, whose notes then stay where they were.
+	Error replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose,
+	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
+	                         DetachedRowsSink* sink = nullptr);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
 	void setupPatchingForAllParamManagersForDrum(SoundDrum* drum);
 	void setupPatchingForAllParamManagersForInstrument(SoundInstrument* sound);
@@ -143,21 +153,30 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	Scale cycleThroughScales();
+	Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
 	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
 	/// could not be completed.
-	Scale setScale(Scale newScale);
+	Scale setScale(Scale newScale, DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(NoteSet newScale);
+	bool setScaleNotes(NoteSet newScale, DetachedRowsSink* sink = nullptr);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
 	/// can result in a new user scale being set.
 	void setRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor = nullptr);
-	/// Returns a NoteSet with all notes currently in used in scale mdoe clips.
+	/// Sets the root for a clip being put into scale mode. The clip takes on the key: its notes outside it become
+	/// accidentals, and the scale is kept whenever the notes counted fit it (even a user scale), so entering scale mode
+	/// does not change the scale. The clip's scroll is left to the caller.
+	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
+	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
+	/// root.
 	NoteSet notesInScaleModeClips();
+	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
+	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
+	/// note it hangs off. @p clipToSkip, if given, is not counted.
+	NoteSet anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
@@ -326,13 +345,11 @@ public:
 	/// @return The master chain's inputs for the half before the reverb, read before that tick.
 	deluge::effects::MasterChainInputs renderAudio(std::span<StereoSample> outputBuffer,
 	                                               deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending);
-	bool isYNoteAllowed(int32_t yNote, bool inKeyMode);
 	void setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction = false);
 	bool hasAnySwing();
 	void resyncLFOs(bool reset_state = false);
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Sound* sound);
 	bool areAllClipsInSectionPlaying(int32_t section);
-	void removeYNoteFromMode(int32_t yNoteWithinOctave);
 	void turnSoloingIntoJustPlaying(bool getRidOfArmingToo = true);
 	void reassessWhetherAnyClipsSoloing();
 	float getTimePerTimerTickFloat();
@@ -467,9 +484,6 @@ public:
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
 	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);
-	/// @brief Merge this song's own Instruments for @p outputType into @p into, for the folder that
-	///        listing was read from.
-	Error addInstrumentsToFileItems(deluge::gui::browser::FileListing& into, OutputType outputType);
 
 	uint32_t getQuarterNoteLength();
 	uint32_t getBarLength();
@@ -548,6 +562,8 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
+	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
 	Error readClipsFromFile(Deserializer& reader, ClipArray* clipArray);
 	void addInstrumentToHibernationList(Instrument* instrument);

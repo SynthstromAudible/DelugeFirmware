@@ -2099,12 +2099,34 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		view.releaseActiveModControllable();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		view.notifyParamAutomationOccurred(&row->paramManager);
+		// The render only records the change; the UI routine arms the timer (main #5362)
+		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		view.handleParamAutomationNotice();
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		view.knobFocus() = savedFocus;
 		view.knobFocusChanged();
 		closeGuest();
 	});
+	it("arms nothing for the menu's params once the menu has closed before the UI routine runs", _ {
+		RootUIGuard root_guard;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
+		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
+		NoteRow* row = static_cast<InstrumentClip*>(kit.clip)->getNoteRowForDrum(drum);
+		setRootUILowLevel(&instrumentClipView);
+		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
+		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
+		view.releaseActiveModControllable();
+		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		view.notifyParamAutomationOccurred(&row->paramManager);
+		closeGuest();
+		view.handleParamAutomationNotice();
+		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		view.knobFocus() = savedFocus;
+		view.knobFocusChanged();
+	});
+
 	it("clears the published owner and params when a song swap resets the menu's context", _ {
 		// `MenuScene::on_model_changed`'s `SongSwapped` arm drops the context, whose addresses named the old song; the
 		// published pair goes with it rather than outliving the song.

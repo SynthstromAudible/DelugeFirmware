@@ -597,11 +597,8 @@ inline constexpr Node default_use_last_clip_type =
 inline constexpr const Node* kDefaultClipTypeChildren[] = {&default_new_clip_type, &default_use_last_clip_type};
 inline constexpr Node default_clip_type = submenu(sid(String::STRING_FOR_DEFAULT_CLIP_TYPE), kDefaultClipTypeChildren);
 
-inline constexpr Node default_use_sharps =
-    setting_item(sid(String::STRING_FOR_DEFAULT_UI_SHARPS), Kind::Toggle, device_row(project::device_path::kUseSharps));
-
 inline constexpr const Node* kDefaultUiChildren[] = {&default_accessibility, &default_ui_session, &default_ui_keyboard,
-                                                     &default_clip_type, &default_use_sharps};
+                                                     &default_clip_type};
 inline constexpr Node default_ui = submenu(sid(String::STRING_FOR_DEFAULT_UI), kDefaultUiChildren);
 
 inline constexpr Node default_automation_interpolate =
@@ -632,7 +629,7 @@ inline constexpr Node default_automation = submenu(sid(String::STRING_FOR_AUTOMA
 
 /// `IntegerRange::getText` (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`), which is `intToString` per end;
 /// `KeyRange::getText` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`), the note letter plus an accidental,
-/// spelled as the device's `defaults/useSharps` row says. @p hook_ctx is the menu's `MenuContext`, or null. Bodies in
+/// spelled as the song's key is. @p hook_ctx is the menu's `MenuContext`, or null. Bodies in
 /// the `.cpp`.
 /// @{
 std::string_view format_range_integer(int32_t value, const void* hook_ctx, std::span<char> scratch);

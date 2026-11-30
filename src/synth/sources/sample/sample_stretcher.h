@@ -135,7 +135,7 @@ private:
 	void hop(SampleStretchPort& port, StretchContext& context, const Part& part);
 	/// @brief One segment's reads: the newer head, then the older, at the crossfade's gains (X2, X3, C4).
 	void read_heads(SampleStretchPort& port, StretchContext& context, const Part& part, std::span<dsp::Q<31>> segment,
-	                std::span<dsp::Q<31>> to_part_end, int32_t frames, HeadLevel level);
+	                int32_t frames, HeadLevel level);
 	void give_back_tail(StretchContext& context);
 	void remember(SampleStretchPort& port, PercChunk chunk);
 	void keep_hop_back(SampleStretchPort& port, const SourceFacts& facts, int64_t position_frames,

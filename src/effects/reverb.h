@@ -79,6 +79,10 @@ public:
 	void prepare(ReverbModel model);
 	/// @brief Inside the owner's AudioExcludedSection: the render renders the prepared model from its next block.
 	void commit();
+	/// @brief Render: empties the model's memory and resets it, its knobs kept, so a tail left in it when the engine
+	/// stopped running the reverb cannot play when it starts again (main #5385). Nothing while a model change is under
+	/// way, whose prepare zeroes the memory itself.
+	void clear();
 	/// @brief Inside the owner's AudioExcludedSection: @p settings, which the render configures from at its next block.
 	/// @param settings The knobs.
 	void publish(const Settings& settings);
@@ -144,9 +148,11 @@ private:
 		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays): as freeverb
 		float plate[Plate::kMemoryFloats];
 	};
-	/// @brief Configures the prepared model from the settings last published. At render time prepared_ is model_: they
-	/// differ only between prepare and commit, while rebuilding_ holds the render off.
-	void configure();
+	/// @brief Configures @p model from the settings last published.
+	void configure(ReverbModel model);
+	/// @brief Zeroes @p model's memory and resets it, configured from the settings last published: prepare's work on
+	/// the changing tier, and clear's on the render.
+	void reset_model(ReverbModel model);
 	/// @brief Zeroes the buffer as Freeverb's lines, making them the union's active member.
 	void zero_freeverb();
 	/// @brief Zeroes the buffer as the plate's ring, making it the union's active member.

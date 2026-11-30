@@ -594,7 +594,27 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 		expect(cm::context_menu_scene().next_timer().has_value()).to_be_false();
 	});
 });
+
+describe audio_source_chain("AudioOutput::canRecordFrom", $ {
+	it("records from a chain of eight tracks, and refuses a ninth (main #5385)", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		std::vector<AudioOutput*> chain;
+		for (int32_t i = 0; i < AudioOutput::kMaxRecordFromChain + 1; i++) {
+			chain.push_back(f.song->createNewAudioOutput());
+		}
+		// chain[i] records from chain[i + 1], so recording from chain[k] puts 9 - k tracks behind the recorder
+		for (size_t i = 0; i + 1 < chain.size(); i++) {
+			chain[i]->setOutputRecordingFrom(chain[i + 1]);
+		}
+		expect(chain[0]->getOutputRecordingFrom() == chain[1]).to_equal(true, "the chain's links");
+		expect(f.output->canRecordFrom(chain[1])).to_equal(true, "a source with eight tracks behind it");
+		expect(f.output->canRecordFrom(chain[0])).to_equal(false, "a source with nine tracks behind it");
+		for (AudioOutput* link : chain) {
+			link->setOutputRecordingFrom(nullptr);
+		}
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(audio_source_spec, audio_source_table, audio_source_seed, audio_source_move, audio_source_sink,
-            audio_source_pixels)
+            audio_source_pixels, audio_source_chain)

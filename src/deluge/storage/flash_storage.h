@@ -90,8 +90,6 @@ extern ThresholdRecordingMode defaultThresholdRecordingMode;
 
 extern deluge::instruments::classic::Polarity defaultPatchCablePolarity;
 
-extern bool defaultUseSharps;
-
 /// @brief The two shortcut layouts' values of flash byte 60: the pre-3.0 layout and the current one.
 inline constexpr uint8_t kShortcutsVersion1 = 0;
 inline constexpr uint8_t kShortcutsVersion3 = 1;

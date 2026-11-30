@@ -35,6 +35,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
@@ -45,6 +46,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/scale/preset_scales.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -155,7 +157,6 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	    .consumer = consumer,
 	    .outputType = newOutputType,
 	    .isDx = is_dx,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    // Snapshotted, not re-read by the completion: the clip current when the completion runs may
 	    // not be the clip this gesture was made on. `oldInstrument` doubles as the liveness guard
 	    // PresetAcquirer's follow-up already applies to every other clip-bearing consumer -- if `clip`'s
@@ -540,16 +541,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 }
 
 void InstrumentClipMinder::calculateDefaultRootNote() {
-	// If there are any other Clips in scale-mode, we use their root note
-	if (currentSong->anyScaleModeClips()) {
-		defaultRootNote = currentSong->project.scale.key.rootNote;
-
-		// Otherwise, intelligently guess the root note
-	}
-	else {
-		defaultRootNote =
-		    getCurrentInstrumentClip()->guessRootNote(currentSong, currentSong->project.scale.key.rootNote);
-	}
+	// Entering scale mode keeps the song's key: the root changes only when the user picks one (audition pad + scale).
+	// Guessing it from the clip's notes would let notes outside the scale (accidentals) change the key.
+	defaultRootNote = currentSong->project.scale.key.rootNote;
 }
 
 void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
@@ -563,18 +557,20 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(noteCode, noteName, &isNatural);
+	noteCodeToString(noteCode, noteName, &isNatural, true, songSpelling());
 
 	display->popupTextTemporary(noteName);
 }
 
 void InstrumentClipMinder::cycleThroughScales() {
-	displayScaleName(currentSong->cycleThroughScales());
+	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{});
+	displayScaleName(currentSong->project.scale.key.getCurrentScale());
 }
 
 // Returns if the scale could be changed or not
 bool InstrumentClipMinder::setScale(Scale newScale) {
-	Scale result = currentSong->setScale(newScale);
+	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
+	const Scale result = error == Error::NONE ? newScale : NO_SCALE;
 	if (result == NO_SCALE) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE));
 		return false;

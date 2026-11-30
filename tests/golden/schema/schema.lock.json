@@ -1550,6 +1550,16 @@
       "notFill",
       "fill"
      ]
+    },
+    {
+     "key": "anchor",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": -128,
+      "max": 127
+     }
     }
    ]
   },

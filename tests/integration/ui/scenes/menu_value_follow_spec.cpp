@@ -141,6 +141,7 @@ describe menu_value_follow("View::displayAutomation under the menu scene", $ {
 		view.setActiveModControllableTimelineCounter(fx.clip, false);
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		expect(knob_write(fx, 0)).to_be_true();
+		view.handleParamAutomationNotice(); // the UI routine takes the write's notice (main #5362)
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 	});

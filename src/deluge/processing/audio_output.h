@@ -94,16 +94,19 @@ public:
 
 	Output* getOutputRecordingFrom() override { return outputRecordingFrom; }
 	void clearRecordingFrom() override { setOutputRecordingFrom(nullptr); }
+	/// The most tracks a chain of record-from links may hold behind a track: each renders the one it records from
+	/// inside its own render, so a long chain overflows the stack as a cycle does (main #5385).
+	static constexpr int32_t kMaxRecordFromChain = 8;
 	// Specific-track recording only makes sense from another audio-capable output, and never from one that (directly or
-	// through a chain of tracks) records from us - rendering a cycle recurses until the stack overflows.
+	// through a chain of tracks) records from us - rendering a cycle recurses until the stack overflows - or that would
+	// put more than kMaxRecordFromChain tracks behind us.
 	bool canRecordFrom(Output* source) const {
 		if (!source || source->type == OutputType::MIDI_OUT || source->type == OutputType::CV) {
 			return false;
 		}
-		// Bounded in case a cycle already exists further along the chain
 		Output* link = source;
-		for (int32_t depth = 0; link && depth < 256; depth++) {
-			if (link == this) {
+		for (int32_t depth = 0; link != nullptr; depth++) {
+			if (link == this || depth >= kMaxRecordFromChain) {
 				return false;
 			}
 			link = link->getOutputRecordingFrom();

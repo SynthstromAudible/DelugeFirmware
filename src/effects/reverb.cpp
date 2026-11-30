@@ -32,6 +32,13 @@ void Reverb::begin_change() {
 
 void Reverb::prepare(ReverbModel model) {
 	prepared_ = model;
+	reset_model(model);
+	// The render configures again at its first block: a publish that lands while this runs (the audio tier's, in a
+	// launch-time song swap) is never lost to the configure in reset_model.
+	settings_dirty_ = true;
+}
+
+void Reverb::reset_model(ReverbModel model) {
 	if (model == ReverbModel::FREEVERB) {
 		zero_freeverb();
 		freeverb_.reset();
@@ -42,13 +49,10 @@ void Reverb::prepare(ReverbModel model) {
 		plate_.reset();
 		plate_.on<&Plate::set_memory>(memory_.plate);
 	}
-	configure();
+	configure(model);
 	if (model != ReverbModel::FREEVERB) {
 		plate_.on<&Plate::start>();
 	}
-	// The render configures again at its first block: a publish that lands while this runs (the audio tier's, in a
-	// launch-time song swap) is never lost to the configure above.
-	settings_dirty_ = true;
 }
 
 void Reverb::zero_freeverb() {
@@ -65,6 +69,16 @@ void Reverb::zero_plate() {
 	}
 }
 
+void Reverb::clear() {
+	if (rebuilding_) {
+		return;
+	}
+	// No change is under way, and none starts while the render runs (begin_change is inside an excluded section), so
+	// the model's memory and state are the render's alone. prepared_ is not written: the interaction tier reads it
+	// (model()) without excluding the render.
+	reset_model(model_);
+}
+
 void Reverb::commit() {
 	model_ = prepared_;
 	rebuilding_ = false;
@@ -75,12 +89,12 @@ void Reverb::publish(const Settings& settings) {
 	settings_dirty_ = true;
 }
 
-void Reverb::configure() {
-	if (prepared_ == ReverbModel::FREEVERB) {
+void Reverb::configure(ReverbModel model) {
+	if (model == ReverbModel::FREEVERB) {
 		freeverb_.configure({.room_size = settings_.room_size, .damping = settings_.damping, .width = settings_.width});
 	}
 	else {
-		plate_.configure({.mode = prepared_ == ReverbModel::DIGITAL ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
+		plate_.configure({.mode = model == ReverbModel::DIGITAL ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
 		                  .room_size = settings_.room_size,
 		                  .damping = settings_.damping,
 		                  .width = settings_.width,
@@ -96,7 +110,7 @@ void Reverb::render(std::span<dsp::StereoSample> block, std::span<const dsp::Q<3
 		return; // a model change is under way: the render adds no reverb until commit
 	}
 	if (settings_dirty_) {
-		configure();
+		configure(model_);
 	}
 	switch (model_) {
 	case ReverbModel::FREEVERB:

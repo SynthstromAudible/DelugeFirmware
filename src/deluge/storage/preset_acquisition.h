@@ -35,10 +35,8 @@ namespace deluge::storage {
 /// FOR. Same device as `changingOutputType_`, which tells one Open listing's follow-up from
 /// another's in the shared onBrowserOpened() hook.
 ///
-/// This is also the ONLY thing that selects which directory reader the op runs: the follow-up calls
-/// its own existing reader (PresetWalk, which replaced the retired synchronous walk,
-/// ConfirmPreset, PresetNavigation or Browser::getUnusedSlot()) down its own
-/// unchanged call chain. There is deliberately no separate "which query" field: one existed, was set
+/// This is also the ONLY thing that selects which walk the op runs (PresetWalk, ConfirmPreset,
+/// PresetNavigation or SlotNameScan). There is deliberately no separate "which query" field: one existed, was set
 /// at all eleven dispatch sites and read nowhere, and implied the op dispatched on the query rather
 /// than on the consumer.
 enum class PresetConsumer : uint8_t {
@@ -157,9 +155,8 @@ constexpr bool isNavigateConsumer(PresetConsumer consumer) {
 /// @brief Everything an acquisition needs, captured at dispatch time.
 ///
 /// @note This is the snapshot. Once dispatched, the op reads ONLY these fields for anything that
-///       crosses its yield points -- never live Browser or view state, which the UI task can
-///       mutate or free while the op is yielded. `oldInstrument` is safe because it is Song-owned;
-///       a FileItem* would not be.
+///       crosses its yield points -- never live view state, which the UI task can mutate or free while
+///       the op is yielded. `oldInstrument` is safe because it is Song-owned.
 struct PresetRequest {
 	PresetConsumer consumer{PresetConsumer::ArrangerNewInstrument};
 	OutputType outputType{OutputType::SYNTH};
@@ -208,13 +205,6 @@ struct PresetRequest {
 	///        should be FM (DX7).
 	bool isDx{};
 
-	/// @brief Browser::currentDir at dispatch -- the op sets currentDir from THIS, unconditionally.
-	/// @note Most readers immediately overwrite it as they descend (PresetNavigation from
-	///       oldInstrument->dirPath, createNewInstrument() from getInstrumentFolder()), and that is
-	///       their business. This is the FLOOR: without it the op would inherit whatever the UI task
-	///       last happened to leave in that static, which is the one thing between the two tiers here.
-	std::string dirPath;
-
 	/// @brief The instrument navigated away from, or being replaced. Song-owned, so it stays valid
 	///        across the op's yields.
 	Instrument* oldInstrument{};
@@ -243,24 +233,17 @@ enum class AcquireWalk : uint8_t {
 	Unlaunched, ///< PresetWalk: the first preset nobody in the song uses.
 	Confirm,    ///< ConfirmPreset: a named preset if it may be used, or the next one that may.
 	Navigate,   ///< PresetNavigation: the next preset along from a named one, either way.
-	UnusedSlot, ///< Browser::getUnusedSlot(): a name no preset of the type has. Nothing is loaded.
+	UnusedSlot, ///< SlotNameScan: a name no preset of the type has. Nothing is loaded.
 };
 
 /// @brief Where a preset turn's walk landed: what main's `doPresetNavigation` still holds when it takes the detents
 ///        that piled up meanwhile and moves on by them.
 struct NavigationPile {
-	std::string dirPath;    ///< The folder the landing is in.
-	std::string listedFrom; ///< The search name (extension included) of the read that held the landing; empty for a
-	                        ///< read from the folder's far end.
-	bool listedRight{true}; ///< That read's direction.
-	std::string landed;     ///< The landed entry's display name.
+	std::string dirPath; ///< The folder the landing is in.
+	std::string landed;  ///< The landed entry's name, its extension included.
 	/// The landed entry's Instrument, when it is one already in memory: it is found by that, not by name.
 	Instrument* landedInstrument{};
-	/// Main's `oldNameString` after the landing, which a move past the window's trimmed edge reads again from: the
-	/// landed file's name, or, on an Instrument, the name the walk held before it (the last file landed on, the
-	/// preset moved on from, or empty after a read from the far end).
-	std::string oldName;
-	/// Main's `wrapped` at the landing: the wraps made in its window, which a pile moved from it keeps.
+	/// Main's `wrapped` at the landing: the wraps the landing made, which a pile moved from it goes on from.
 	int32_t wraps{};
 };
 

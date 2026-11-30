@@ -69,7 +69,7 @@ ROOT_UI_GLOBALS = (
     "renameMidiCCUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
-# named here for the same reason `CATALOGUE_DISPATCH_CALLS` is: `--audit-symbols` checks each is a
+# named here for the same reason `LEGACY_WAVEFORM_GLOBALS` is: `--audit-symbols` checks each is a
 # method the source really declares (`StemExport`, `processing/stem_export/stem_export.h`).
 #
 # Why this needs a row of its own, and why it is the only arm of `dispatchShellActions` that does.
@@ -83,8 +83,8 @@ ROOT_UI_GLOBALS = (
 # allowed include. The export's seven options are DEVICE rows the host stores on `stemExport`, so the
 # menu reaches them through the device port, not the global.
 #
-# The split is `CATALOGUE_DISPATCH_CALLS`' split, for the same reason: the *settings* stay readable
-# and writable, the calls that START, RUN, STOP or ABORT the export are the wiring layer's.
+# The *settings* stay readable and writable; the calls that START, RUN, STOP or ABORT the export are the wiring
+# layer's.
 #
 # The other public methods (`startOutputRecordingUntilLoopEndAndSilence`, `stopPlayback`,
 # `stopOutputRecording`, `checkForLoopEnd` and `checkForSilence` among them) are deliberately NOT
@@ -109,17 +109,6 @@ STEM_EXPORT_PROCESS_CALLS = (
 # `scenes-no-root-ui` is: `scenes-includes-gui` already forbids the header, so the way a regression
 # would actually be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
-# The `FileCatalogue` entry points that DISPATCH a listing -- they read the card, refill or
-# re-order the single shared `FileCatalogue::fileItems`, and so may only be called by legacy's browsers, under the
-# catalogue's single-flight claim (`storage/file_catalogue.h`, `claim`/`release`). A scene lists through the lister.
-CATALOGUE_DISPATCH_CALLS = (
-    "readFileItemsForFolder",
-    "sortFileItems",
-    "cullSomeFileItems",
-    "deleteSomeFileItems",
-    "deleteFolderAndDuplicateItems",
-    "getNewFileItem",
-)
 # The legacy HID OUTPUT DRIVERS the `scenes-no-legacy-hid-drivers` row forbids -- the five
 # spellings by which legacy code lights an LED, arms a UI timer, or asks for a redraw. Named
 # here, like `ROOT_UI_GLOBALS`, so `--audit-symbols` can check each is a real symbol.
@@ -152,8 +141,7 @@ LEGACY_HID_DRIVERS = (
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
 #
-# `PadLEDs::flashCursor` is excluded BY NAME, on exactly the argument that keeps `fileItems` out
-# of `CATALOGUE_DISPATCH_CALLS`: it is not a driver call, it is the persisted SETTING BYTE that
+# `PadLEDs::flashCursor` is excluded BY NAME: it is not a driver call, it is the persisted SETTING BYTE that
 # `flash::Status::readCurrentValue`/`writeCurrentValue`
 # read and write, ported as a value in `menu/nodes/settings.cpp` and recorded there
 # (the `hid/` state note in `nodes/settings.h`). Excluding the spelling rather than the file keeps the other four
@@ -625,20 +613,6 @@ RULES = [
         "2026-08-26-ui-migration-design.md",
     ),
     (
-        # Listing through the lister, stated as a rule. A scene lists a folder through the lister port
-        # (`bind::Lister`), whose host opens through the directory channel; a scene calling
-        # `FileCatalogue::readFileItemsForFolder` for itself would read the card on the interaction tier and refill
-        # legacy's shared `fileItems` with no claim held.
-        #
-        # Same ratchet-not-proof caveat as the rows above: a dispatch reached through some other
-        # spelling (a member function pointer, say) slips past. It catches the habit.
-        "scenes-listing-through-the-seam",
-        ("src/ui/scenes/**",),
-        "symbol",
-        r"\b(" + "|".join(CATALOGUE_DISPATCH_CALLS) + r")\b",
-        "2026-08-26-ui-scenes-menus-design.md",
-    ),
-    (
         # The waveform split, scenes side. See `LEGACY_WAVEFORM_GLOBALS` above for why the
         # split exists and why this must be a symbol row.
         "scenes-no-legacy-waveform",
@@ -901,7 +875,6 @@ def load_baseline() -> dict[tuple[str, str], int]:
 AUDITED_SYMBOLS = (
     ("scenes-no-root-ui", (*ROOT_UI_GLOBALS, *UI_STACK_CALLS), "src/deluge/gui"),
     ("scenes-no-legacy-waveform", LEGACY_WAVEFORM_GLOBALS, "src/deluge/gui/waveform"),
-    ("scenes-listing-through-the-seam", CATALOGUE_DISPATCH_CALLS, "src/deluge/storage"),
     (
         "scenes-no-stem-export-process",
         STEM_EXPORT_PROCESS_CALLS,

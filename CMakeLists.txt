@@ -11,7 +11,7 @@ endif()
 
 project(Deluge
     LANGUAGES CXX C ASM
-    VERSION 1.3.0
+    VERSION 1.4.0
 )
 include(FetchContent)
 include(ProcessorCount)

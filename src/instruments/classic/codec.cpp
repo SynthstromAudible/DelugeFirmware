@@ -869,7 +869,8 @@ std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSo
 			if (value.isMap()) {
 				for (const auto& [unison_key, unison_value] : value.entries()) {
 					if (unison_key == "num") {
-						state.num_unison = static_cast<uint8_t>(std::clamp(intOf(unison_value), 0, kMaxUnisonVoices));
+						// A sound plays one voice at least: a file's 0 reads as 1 (main #5385)
+						state.num_unison = static_cast<uint8_t>(std::clamp(intOf(unison_value), 1, kMaxUnisonVoices));
 					}
 					else if (unison_key == "detune") {
 						state.unison_detune = static_cast<int8_t>(std::clamp(intOf(unison_value), 0, kMaxUnisonDetune));

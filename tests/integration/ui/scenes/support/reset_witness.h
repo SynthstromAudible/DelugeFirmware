@@ -5,7 +5,7 @@
 ///        under.
 ///
 /// One global per subsystem, chosen so that each reset moves its own and leaves the others alone:
-///  - `midi_thru` / `analog_in_ppqn` / `use_sharps`: `FlashStorage::resetSettings`, and nothing else writes them;
+///  - `midi_thru` / `analog_in_ppqn`: `FlashStorage::resetSettings`, and nothing else writes them;
 ///  - `follow_root_note` / `follow_display_param`: `MidiFollow::factoryReset`, which `resetSettings` does not touch;
 ///  - `drum_randomizer`: `RuntimeFeatureSettings::factoryReset`.
 /// Every reset is run from `kPerturbed`, where each field is off the value its own reset writes, so "the reset ran" and
@@ -29,43 +29,38 @@
 
 namespace deluge::ui::scenes::spec::reset {
 
-/// @brief The six globals a reset is identified by.
+/// @brief The five globals a reset is identified by.
 struct ResetWitness {
 	bool midi_thru;
 	uint32_t analog_in_ppqn;
-	bool use_sharps;
 	uint8_t follow_root_note;
 	bool follow_display_param;
 	uint32_t drum_randomizer;
 	bool operator==(const ResetWitness&) const = default;
 };
 
-/// @brief Prints the six globals by name, as numbers, so a failed CppSpec comparison shows which reset moved which.
+/// @brief Prints the five globals by name, as numbers, so a failed CppSpec comparison shows which reset moved which.
 /// @param os The stream to print to.
 /// @param w The witness.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const ResetWitness& w) {
-	return os << std::format("{{midi_thru {:d}, analog_in_ppqn {}, use_sharps {:d}, follow_root_note {}, "
-	                         "follow_display_param {:d}, drum_randomizer {}}}",
-	                         w.midi_thru, w.analog_in_ppqn, w.use_sharps, w.follow_root_note, w.follow_display_param,
+	return os << std::format("{{midi_thru {:d}, analog_in_ppqn {}, follow_root_note {}, follow_display_param {:d}, "
+	                         "drum_randomizer {}}}",
+	                         w.midi_thru, w.analog_in_ppqn, w.follow_root_note, w.follow_display_param,
 	                         w.drum_randomizer);
 }
 
-/// @brief The six globals as they are now.
+/// @brief The five globals as they are now.
 inline ResetWitness witness() {
-	return ResetWitness{midiEngine.midiThru,
-	                    playbackHandler.analogInTicksPPQN,
-	                    FlashStorage::defaultUseSharps,
-	                    midiEngine.midiFollowKitRootNote,
+	return ResetWitness{midiEngine.midiThru, playbackHandler.analogInTicksPPQN, midiEngine.midiFollowKitRootNote,
 	                    midiEngine.midiFollowDisplayParam,
 	                    runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer)};
 }
 
-/// @brief Put the six globals back to @p w.
+/// @brief Put the five globals back to @p w.
 inline void restore(const ResetWitness& w) {
 	midiEngine.midiThru = w.midi_thru;
 	playbackHandler.analogInTicksPPQN = w.analog_in_ppqn;
-	FlashStorage::defaultUseSharps = w.use_sharps;
 	midiEngine.midiFollowKitRootNote = w.follow_root_note;
 	midiEngine.midiFollowDisplayParam = w.follow_display_param;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::DrumRandomizer, w.drum_randomizer);
@@ -75,29 +70,24 @@ inline void restore(const ResetWitness& w) {
 inline constexpr ResetWitness kPerturbed{
     /*midi_thru=*/true,                                                        // resetSettings writes false
     /*analog_in_ppqn=*/99,                                                     // ...24
-    /*use_sharps=*/false,                                                      // ...true
     /*follow_root_note=*/99,                                                   // MidiFollow::factoryReset writes 36
     /*follow_display_param=*/true,                                             // ...false
     /*drum_randomizer=*/static_cast<uint32_t>(RuntimeFeatureStateToggle::Off), // ...On
 };
 
 /// @brief The reference table's column for each witness field, in `witness_values` order.
-inline constexpr std::array<std::string_view, 6> kWitnessColumns{
-    "midi_thru", "analog_in_ppqn", "use_sharps", "follow_root_note", "follow_display_param", "drum_randomizer"};
+inline constexpr std::array<std::string_view, 5> kWitnessColumns{"midi_thru", "analog_in_ppqn", "follow_root_note",
+                                                                 "follow_display_param", "drum_randomizer"};
 
 /// @brief @p w as the table's numbers, in `kWitnessColumns` order; a flag is 0 or 1.
 inline std::array<uint32_t, kWitnessColumns.size()> witness_values(const ResetWitness& w) {
-	return {w.midi_thru ? 1u : 0u,
-	        w.analog_in_ppqn,
-	        w.use_sharps ? 1u : 0u,
-	        w.follow_root_note,
-	        w.follow_display_param ? 1u : 0u,
+	return {w.midi_thru ? 1u : 0u, w.analog_in_ppqn, w.follow_root_note, w.follow_display_param ? 1u : 0u,
 	        w.drum_randomizer};
 }
 
 /// @brief The witness the table's numbers @p v stand for, in `kWitnessColumns` order.
 inline ResetWitness witness_of(const std::array<uint32_t, kWitnessColumns.size()>& v) {
-	return ResetWitness{v[0] != 0, v[1], v[2] != 0, static_cast<uint8_t>(v[3]), v[4] != 0, v[5]};
+	return ResetWitness{v[0] != 0, v[1], static_cast<uint8_t>(v[2]), v[3] != 0, v[4]};
 }
 
 /// @brief @p text as a whole unsigned number; nothing when any of it is not one.

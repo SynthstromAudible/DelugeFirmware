@@ -395,6 +395,14 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 		int i = 0;
 		bool changed = true;
 
+		// Formats candidate i in @p folder into @p path. A name too long to fit would cut its number off, so every try
+		// gave the same name and, once that file existed, the search ran forever (main #5385): false then, and after
+		// the last three-digit-plus number worth trying.
+		auto formatPath = [&](char* path, size_t pathSize, const char* folder) {
+			const int length = snprintf(path, pathSize, "%s/%s/%s_%03d.wav", folder, songName->c_str(), channelName, i);
+			return length >= 0 && static_cast<size_t>(length) < pathSize && i < 10000;
+		};
+
 		// Advances `path` (formatted as "<folder>/<songName>/<channelName>_%03d.wav") past every
 		// candidate known to be taken, updating the caller's `i` and `changed` as it goes. Returns
 		// once `path` names a candidate that is genuinely free (std::nullopt), or Error::SD_CARD the
@@ -410,7 +418,9 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 				case deluge::storage::Presence::Present:
 					break; // taken -- advance and retry
 				}
-				snprintf(path, pathSize, "%s/%s/%s_%03d.wav", folder, songName->c_str(), channelName, i);
+				if (!formatPath(path, pathSize, folder)) {
+					return Error::UNSPECIFIED;
+				}
 				i++;
 				changed = true;
 			}
@@ -419,15 +429,16 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(std::string& filePath, s
 		// iterate through the main and temp folders until we find a path that's free in both
 		while (changed) {
 			changed = false;
-			snprintf(namedPath, sizeof(namedPath), "%s/%s/%s_%03d.wav", filePath.c_str(), songName->c_str(),
-			         channelName, i);
+			if (!formatPath(namedPath, sizeof(namedPath), filePath.c_str())) {
+				return Error::UNSPECIFIED;
+			}
 			if (auto err = advanceUntilFree(namedPath, sizeof(namedPath), filePath.c_str())) {
 				return *err;
 			}
 			if (doingTempFolder) {
-				snprintf(tempPath, sizeof(tempPath), "%s/%s/%s_%03d.wav", tempFilePathForRecording->c_str(),
-				         songName->c_str(), channelName, i);
-
+				if (!formatPath(tempPath, sizeof(tempPath), tempFilePathForRecording->c_str())) {
+					return Error::UNSPECIFIED;
+				}
 				if (auto err = advanceUntilFree(tempPath, sizeof(tempPath), tempFilePathForRecording->c_str())) {
 					return *err;
 				}

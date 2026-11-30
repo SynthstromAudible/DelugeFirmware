@@ -1,4 +1,5 @@
 #pragma once
+#include "music/spelling.h"
 #include <cstdint>
 #include <expected>
 #include <string>
@@ -14,7 +15,9 @@ namespace deluge::string {
 std::string fromInt(int32_t number, size_t min_num_digits = 1);
 std::string fromFloat(float number, int32_t precision);
 std::string fromSlot(int32_t slot, int32_t sub_slot, size_t min_num_digits = 1);
-std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot = nullptr, bool appendOctaveNo = true);
+/// @param spelling Sharps or flats for a black key: the song's (songSpelling()) wherever a song's note is named.
+std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot = nullptr, bool appendOctaveNo = true,
+                         deluge::music::Spelling spelling = deluge::music::Spelling::Sharps);
 
 bool caselessEquals(std::string_view a, std::string_view b);
 

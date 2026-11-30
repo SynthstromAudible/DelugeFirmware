@@ -46,6 +46,32 @@ constexpr uint8_t kAlways = static_cast<uint8_t>(kProbabilityValueCount);
 
 // clang-format off
 describe note_codec("a note row's notes", ${
+	it("reads noteAnchors onto the notes in order", _ {
+		const auto notes = notes_of(R"(<noteRow noteDataWithSplitProb="0x)" + record("00000000", "00000018", "64", "40", "14", "0000", "00")
+		                            + record("00000018", "00000018", "64", "40", "14", "0000", "00") + R"(" noteAnchors="0x00F1"/>)");
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(notes[0].anchor.is_derived()).to_equal(true);
+		expect(int{notes[1].anchor.byte()}).to_equal(int{static_cast<int8_t>(0xF1)});
+	});
+
+	it("leaves every marker derived when noteAnchors does not hold one per note", _ {
+		const auto notes = notes_of(R"(<noteRow noteDataWithSplitProb="0x)" + record("00000000", "00000018", "64", "40", "14", "0000", "00")
+		                            + record("00000018", "00000018", "64", "40", "14", "0000", "00") + R"(" noteAnchors="0x05"/>)");
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(notes[0].anchor.is_derived()).to_equal(true);
+		expect(notes[1].anchor.is_derived()).to_equal(true);
+	});
+
+	it("drops a note's marker with the note, keeping the others' on theirs", _ {
+		// The second note starts inside the first, so the reader drops it
+		const auto notes = notes_of(R"(<noteRow noteDataWithSplitProb="0x)" + record("00000000", "00000018", "64", "40", "14", "0000", "00")
+		                            + record("0000000C", "00000006", "64", "40", "14", "0000", "00")
+		                            + record("00000030", "00000006", "64", "40", "14", "0000", "00") + R"(" noteAnchors="0x010203"/>)");
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(int{notes[0].anchor.byte()}).to_equal(1);
+		expect(int{notes[1].anchor.byte()}).to_equal(3);
+	});
+
 	it("reads every field of the current form", _ {
 		const auto notes = notes_of(split_row(record("00000060", "00000018", "64", "40", "14", "0402", "02")));
 		expect(notes).to_equal(std::vector<DocNote>{{.pos = 96, .length = 24, .velocity = 100, .probability = 20,
@@ -65,6 +91,14 @@ describe note_codec("a note row's notes", ${
 		const auto notes = notes_of(split_row(record("00000000", "00000000", "00", "C8", "95", "0000", "07")));
 		expect(notes).to_equal(std::vector<DocNote>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
 		                                              .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+	});
+
+	it("reads a probability of 0, alone or following the previous roll, as always (main #5385)", _ {
+		const auto notes = notes_of(split_row(record("00000000", "00000001", "64", "40", "00", "0000", "00")
+		                                      + record("00000001", "00000001", "64", "40", "80", "0000", "00")));
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(int{notes[0].probability}).to_equal(int{kAlways});
+		expect(int{notes[1].probability}).to_equal(int{kAlways});
 	});
 
 	it("keeps a probability that follows the previous roll", _ {

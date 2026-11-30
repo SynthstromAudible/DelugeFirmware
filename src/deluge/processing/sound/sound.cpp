@@ -27,6 +27,7 @@
 #include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
 #include "effects/filter_slots.h"
+#include "effects/mod_fx.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
 #include "gui/views/view.h"
@@ -1451,21 +1452,12 @@ doCutModFXTail:
 						goto yupStartSkipping;
 					}
 
-					int32_t waitSamplesModfx = 0;
-					switch (renderEffects().mod_fx.type) {
-					case ModFXType::NONE: // the compressor's release alone
-						break;
-					case ModFXType::CHORUS:
-						[[fallthrough]];
-					case ModFXType::CHORUS_STEREO:
-						waitSamplesModfx = 20 * 44;
-						break;
-					case ModFXType::GRAIN:
-						waitSamplesModfx = core().granular().samplesToShutdown();
-						break;
-					default:
-						waitSamplesModfx = (90 * 441);
-					}
+					// NONE leaves the compressor's release alone; a dimension rings on as briefly as a chorus (main
+					// #5385)
+					const ModFXType modFXType = renderEffects().mod_fx.type;
+					const int32_t waitSamplesModfx = modFXType == ModFXType::GRAIN
+					                                     ? core().granular().samplesToShutdown()
+					                                     : deluge::effects::mod_fx_tail_frames(modFXType);
 					int32_t waitSamples =
 					    std::max(waitSamplesModfx, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
 					startSkippingRenderingAtTime = AudioEngine::audioSampleTimer + waitSamples;

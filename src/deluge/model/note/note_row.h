@@ -151,6 +151,10 @@ public:
 	// the defaulted move-assign, which correctly frees the old param manager / notes / drum-name list. Needed
 	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable.
 	NoteRow& operator=(NoteRow const& other);
+
+	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
+	///         scale change's undo knows a row by, across the row leaving its clip and coming back.
+	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void renderRow(TimelineView* editorScreen, RGB, RGB, RGB, RGB* image, uint8_t[], bool, uint32_t,
 	               bool allowNoteTails, int32_t imageWidth, int32_t xScroll, uint32_t xZoom, int32_t xStart = 0,
 	               int32_t xEnd = kDisplayWidth, bool drawRepeats = false);
@@ -161,7 +165,7 @@ public:
 	                     int32_t numRepeatsRounded, Action* action);
 	void toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAndPlaybackIsOn);
 	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
-	bool hasNoNotes();
+	bool hasNoNotes() const;
 	void resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound);
 	/// @brief Writes the row; a kit row names its drum by @p drum_id (none for a row with no drum).
 	void writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, InstrumentClip* clip);
@@ -175,9 +179,12 @@ public:
 	///
 	/// No-op when this row is not bound to a DocNoteRow.
 	void rebuildDocNotes();
+	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
+	///        is marked; nothing when none is.
+	void writeNoteAnchors(Serializer& writer);
 	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
-	inline int32_t getNoteCode() { return y(); }
+	inline int32_t getNoteCode() const { return y(); }
 	void writeToFlash();
 	void readFromFlash(InstrumentClip* parentClip);
 	uint32_t getNumNotes();
@@ -267,6 +274,8 @@ public:
 	/// persistence store for the scalars above). Bound at create/clone/load by InstrumentClip; nullptr until bound,
 	/// when the scalar accessors fall back to the engine caches.
 	deluge::project::DocNoteRow* docNoteRow_{nullptr};
+	uint32_t serial_{nextSerial()}; ///< See serial().
+	static uint32_t nextSerial();
 	void bindDocNoteRow(deluge::project::DocNoteRow* d) { docNoteRow_ = d; }
 	// values for whole row
 	uint8_t probabilityValue;

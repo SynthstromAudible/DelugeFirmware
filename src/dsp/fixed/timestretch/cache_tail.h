@@ -83,16 +83,16 @@ public:
 	CacheTail(std::span<Q<31>> storage, int32_t frames, int32_t channels, int32_t position)
 	    : storage_(storage), frames_(frames), channels_(channels), position_(position) {}
 
-	/// @brief The output words a mix of @p frames writes from a tail of @p tail_channels: the legacy's loop ends after
-	/// frames times the tail's channels of output words, whatever the output's width (C4's quirk), so a stereo tail
-	/// mixed into a mono output mixes twice @p frames frames.
-	[[nodiscard]] static constexpr int32_t words_written(int32_t frames, int32_t tail_channels) {
-		return frames * tail_channels;
+	/// @brief The output words a mix of @p frames writes into an output of @p out_channels: one frame of the output per
+	/// frame mixed, whatever the tail's width (main #5377 bounds the window by the output's channels; before it, a
+	/// stereo tail mixed into a mono output ran on for twice @p frames frames).
+	[[nodiscard]] static constexpr int32_t words_written(int32_t frames, int32_t out_channels) {
+		return frames * out_channels;
 	}
 
 	/// @brief Mixes the tail into @p out at @p level, stepping it by @p level_step before each frame (C4), over
-	/// words_written() words of @p out; it stops writing at @p out's end rather than pass it, but its read position
-	/// moves on as the legacy's loop did, a frame per output frame of all words_written() words. Each
+	/// words_written() words of @p out; it stops writing at @p out's end rather than pass it, and its read position
+	/// moves on a frame per output frame of all words_written() words. Each
 	/// product's high word is floored, where the heads' reads round (C4's quirk). Past the tail's frames it reads
 	/// silence. A stereo tail mixed into a mono output is halved per channel and summed. A tail of no frames mixes
 	/// nothing.
@@ -101,7 +101,7 @@ public:
 		if (frames_ == 0) {
 			return 0;
 		}
-		const auto all = static_cast<std::size_t>(words_written(frames, channels_));
+		const auto all = static_cast<std::size_t>(words_written(frames, out_channels));
 		const auto words = std::min(all, out.size());
 		const int32_t start = position_;
 		auto it = out.begin();

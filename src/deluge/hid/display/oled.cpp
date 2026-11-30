@@ -305,6 +305,14 @@ bool OLED::isWorkingAnimationPresent() {
 	return working_animation_count != 0;
 }
 
+namespace {
+uint32_t g_workingAnimationRaises = 0;
+} // namespace
+
+uint32_t OLED::workingAnimationRaises() {
+	return g_workingAnimationRaises;
+}
+
 void copyRowWithMask(uint8_t destMask, uint8_t sourceRow[], uint8_t destRow[], int32_t minX, int32_t maxX) {
 	uint8_t sourceMask = ~destMask;
 	uint8_t* __restrict__ source = &sourceRow[minX];
@@ -774,6 +782,7 @@ void updateWorkingAnimation() {
 void OLED::displayWorkingAnimation(char const* word) {
 	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::LoadingAnimation);
 	loading = !strcmp(word, "Loading");
+	++g_workingAnimationRaises;
 	if (working_animation_count) {
 		uiTimerManager.unsetTimer(TimerName::LOADING_ANIMATION);
 	}

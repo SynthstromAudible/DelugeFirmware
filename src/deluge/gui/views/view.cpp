@@ -83,7 +83,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
@@ -1251,24 +1250,40 @@ void View::setModLedStates() {
 }
 
 void View::notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels) {
-	if ((paramManager != nullptr && paramManager == knobParamManager_.load(std::memory_order_relaxed))
-	    || (deluge::gui::ui::soundMenuOpen() && paramManager == deluge::gui::ui::soundMenuParamManager())) {
+	if (paramManager == nullptr) {
+		return;
+	}
+	const uint8_t modLevels = updateModLevels ? kParamNoticeModLevels : 0;
+	if (paramManager == knobParamManager_.load(std::memory_order_relaxed)) {
+		paramAutomationNotice_.fetch_or(kParamNoticeKnobs | modLevels, std::memory_order_relaxed);
+	}
+	else if (paramManager == deluge::gui::ui::soundMenuParamManager()) {
+		paramAutomationNotice_.fetch_or(kParamNoticeSoundMenu | modLevels, std::memory_order_relaxed);
+	}
+}
 
-		// If timer wasn't set yet, set it now
-		if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
-			pendingParamAutomationUpdatesModLevels = updateModLevels;
-			uiTimerManager.setTimer(TimerName::DISPLAY_AUTOMATION, 25);
-		}
+void View::handleParamAutomationNotice() {
+	const uint8_t notice = paramAutomationNotice_.exchange(0, std::memory_order_relaxed);
+	if (notice == 0) {
+		return;
+	}
+	// A change to the sound menu's params only counts while the menu is showing
+	if ((notice & kParamNoticeKnobs) == 0 && !deluge::gui::ui::soundMenuOpen()) {
+		return;
+	}
+	const bool updateModLevels = (notice & kParamNoticeModLevels) != 0;
 
-		else {
-			if (updateModLevels) {
-				pendingParamAutomationUpdatesModLevels = true;
-			}
-		}
+	// If timer wasn't set yet, set it now
+	if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
+		pendingParamAutomationUpdatesModLevels = updateModLevels;
+		uiTimerManager.setTimer(TimerName::DISPLAY_AUTOMATION, 25);
+	}
+	else if (updateModLevels) {
+		pendingParamAutomationUpdatesModLevels = true;
+	}
 
-		if (!uiTimerManager.isTimerSet(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION)) {
-			uiTimerManager.setTimer(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION, 25);
-		}
+	if (!uiTimerManager.isTimerSet(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION)) {
+		uiTimerManager.setTimer(TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION, 25);
 	}
 }
 
@@ -1350,6 +1365,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 			// save the VU meter rendering status so that grid can be refreshed later if required
 			// (e.g. if you switch mod buttons or turn off affect entire)
 			renderedVUMeter = true;
+			vuMeterImageChanged = true;
 		}
 
 		PadLEDs::renderingLock = false;
@@ -1363,6 +1379,15 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
+}
+
+/// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only
+/// if that changed it; most of the time the level has not moved a pad (main #5385).
+void View::potentiallyRenderAndSendVUMeter() {
+	if (potentiallyRenderVUMeter(PadLEDs::image) && vuMeterImageChanged) {
+		vuMeterImageChanged = false;
+		PadLEDs::sendOutSidebarColours();
+	}
 }
 
 // lookup table for the min value of each pad's value range used to display vu meter on the grid
@@ -1865,7 +1890,6 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	    .outputType = outputType,
 	    .offset = offset,
 	    .doBlink = doBlink,
-	    .dirPath = ((Instrument*)clip->output)->dirPath,
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};
@@ -2242,7 +2266,6 @@ bool View::changeOutputType(OutputType newOutputType, ModelStackWithTimelineCoun
 	    .outputType = newOutputType,
 	    .availability = Availability::ANY,
 	    .doBlink = doBlink,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};

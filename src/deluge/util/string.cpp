@@ -75,7 +75,8 @@ std::string fromSlot(int32_t slot, int32_t subSlot, size_t minNumDigits) {
 	return buffer;
 }
 
-std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool appendOctaveNo) {
+std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool appendOctaveNo,
+                         deluge::music::Spelling spelling) {
 	std::string output;
 	// Floor division / positive modulo so negative note codes land in the right octave
 	int32_t noteCodeWithinOctave = noteCode % 12;
@@ -85,9 +86,10 @@ std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool app
 		octave--;
 	}
 
-	output += noteCodeToNoteLetter[noteCodeWithinOctave];
+	const bool sharps = spelling == deluge::music::Spelling::Sharps;
+	output += sharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];
 	if (noteCodeIsSharp[noteCodeWithinOctave]) {
-		output += '#';
+		output += sharps ? '#' : FLAT_CHAR;
 	}
 	if (appendOctaveNo) {
 		output += std::to_string(octave);
