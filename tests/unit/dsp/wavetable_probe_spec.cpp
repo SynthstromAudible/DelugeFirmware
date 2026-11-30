@@ -202,9 +202,11 @@ bool pack_reads_match(uint32_t frames) {
 
 template <Layout L>
 bool every_form_matches() {
-	return scalar_reads_match<L, Gather::STAGED>(6) && scalar_reads_match<L, Gather::LANES>(64)
-	       && pack_reads_match<L, Gather::STAGED>(6) && pack_reads_match<L, Gather::LANES>(6)
-	       && pack_reads_match<L, Gather::STAGED>(64) && pack_reads_match<L, Gather::LANES>(64);
+	return scalar_reads_match<L, Gather::STAGED>(1) && pack_reads_match<L, Gather::STAGED>(1)
+	       && pack_reads_match<L, Gather::LANES>(1) && scalar_reads_match<L, Gather::STAGED>(6)
+	       && scalar_reads_match<L, Gather::LANES>(64) && pack_reads_match<L, Gather::STAGED>(6)
+	       && pack_reads_match<L, Gather::LANES>(6) && pack_reads_match<L, Gather::STAGED>(64)
+	       && pack_reads_match<L, Gather::LANES>(64);
 }
 
 /// f0/fs of lane @p lane at 44.1 kHz: 110 Hz · 1.5^lane, as the bench's lanes play.
@@ -393,10 +395,19 @@ describe wavetable_probe_spec_body("wavetable probe", ${
 			for (std::size_t i = 0; i < 4; ++i) {
 				set_lane(bands, i, b);
 			}
-			const Pack<f32, 4> got =
+			const Pack<f32, 4> high_lanes =
 			    read_bilinear<Layout::FRAME_MAJOR, Gather::LANES, Pack<f32, 4>>(view, bands, U32Pack<4>{at1}, Pack<f32, 4>{0.f});
+			const Pack<f32, 4> low_lanes =
+			    read_bilinear<Layout::FRAME_MAJOR, Gather::LANES, Pack<f32, 4>>(view, bands, U32Pack<4>{at0}, Pack<f32, 4>{0.f});
+			const Pack<f32, 4> high_staged =
+			    read_bilinear<Layout::FRAME_MAJOR, Gather::STAGED, Pack<f32, 4>>(view, bands, U32Pack<4>{at1}, Pack<f32, 4>{0.f});
+			const Pack<f32, 4> low_staged =
+			    read_bilinear<Layout::FRAME_MAJOR, Gather::STAGED, Pack<f32, 4>>(view, bands, U32Pack<4>{at0}, Pack<f32, 4>{0.f});
 			for (std::size_t i = 0; i < 4; ++i) {
-				expect(got.get(i)).to_equal(32767.f * 0x1p-15f);
+				expect(high_lanes.get(i)).to_equal(32767.f * 0x1p-15f);
+				expect(low_lanes.get(i)).to_equal(-1.f);
+				expect(high_staged.get(i)).to_equal(32767.f * 0x1p-15f);
+				expect(low_staged.get(i)).to_equal(-1.f);
 			}
 		});
 		it("mirrors into the unit interval", _ {

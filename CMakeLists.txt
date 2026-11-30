@@ -332,10 +332,10 @@ set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain d
                                                            physical macro layered_drum analog_drum)
 
 # A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
-# names contain DELUGE_DSP_BENCH_SKIP (empty: none); the calibration loop always. The rest are not built, so a list too
-# large for one image runs as two.
+# names contain an entry of DELUGE_DSP_BENCH_SKIP, a comma-separated list (empty: none); the calibration loop always.
+# The rest are not built, so a list too large for one image runs as two.
 set(DELUGE_DSP_BENCH_ONLY "" CACHE STRING "Build only the bench cases whose names contain this")
-set(DELUGE_DSP_BENCH_SKIP "" CACHE STRING "Skip the bench cases whose names contain this")
+set(DELUGE_DSP_BENCH_SKIP "" CACHE STRING "Skip the bench cases whose names contain any entry of this comma-separated list")
 
 # The streaming benchmark (src/deluge/bench/stream_bench.h). Off by default; enable with -DDELUGE_STREAM_BENCH=ON. A device
 # image built with it loads the first song after boot, plays it, loads the second while playing, and prints where each

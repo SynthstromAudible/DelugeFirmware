@@ -196,15 +196,17 @@ are in `docs/dev/a9_dsp_performance.md`.
 
 The `float_wavetable` list is the float warp engine's wavetable layout probe (T0 of
 `docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`, `dsp::fp::wt_probe`): a synthetic int16 table read
-at 1× over four voices (110 Hz · 1.5^lane) and one, by the flat loop (WAVETABLE) in frame-major, phase-pair and
-frame-pair layouts at 8, 64 and 256 frames, and by the rotated loop (WAVETABLE_2D) in frame-major and 4 × 4 tiles at
-256 frames (20°, 45°, 90°, with and without a prefetch eight samples ahead) and in 2 × 2 quads at 64, each in two
-gather forms (`staged`: scalar loads through a stack array; `lanes`: Argon lane loads), beside the table saw and the two
-controls. The table (about 4.8 MiB) is one SDRAM static, rewritten at each case's setup. Cycles are per voice-sample.
-It runs as three images: `DELUGE_DSP_BENCH_ONLY=wt_flat`; `DELUGE_DSP_BENCH_ONLY=f256` with
-`DELUGE_DSP_BENCH_SKIP=wt_flat` (rotated, 256 frames); and `DELUGE_DSP_BENCH_ONLY=wt_rot` with
-`DELUGE_DSP_BENCH_SKIP=f256` (rotated, 64 frames). The figures are in `docs/dev/a9_dsp_performance.md`, "Float
-wavetable".
+at 1×, over four voices (110 Hz · 1.5^lane) unless a case ends in `_mono`. The flat loop (WAVETABLE) reads frame-major,
+phase-pair and frame-pair layouts at 64 frames in both gather forms, and frame-major at 256 (both forms) and 8
+(staged). The rotated loop (WAVETABLE_2D) reads frame-major and 4 × 4 tiles at 256 frames (45° and 90° in both forms,
+20° and 0° with lane loads, and with a prefetch of each lane's cell eight samples ahead at 45° and 90°), and 2 × 2 quads,
+frame-major and tiles at 64. The gather forms: `staged` is Argon's gathers with 32-bit offsets
+(`LoadGatherOffsetBytes[Widen]`, a scalar load per lane on NEON) at the layout's entry width; `lanes` is Argon lane
+loads (`vld1`/`vld2`/`vld4` to a lane). One voice has no lane form, so the `_mono` cases are staged. The table (about
+4.8 MiB) is one SDRAM static, rewritten at each case's setup. Cycles are per voice-sample. It runs as three images, each
+keeping the table saw and the two controls: `DELUGE_DSP_BENCH_SKIP=wt_rot` (flat); `DELUGE_DSP_BENCH_SKIP=wt_flat,f64`
+(rotated, 256 frames); `DELUGE_DSP_BENCH_SKIP=wt_flat,f256` (rotated, 64 frames). The figures go into
+`docs/dev/a9_dsp_performance.md` when the list has run on the rig.
 
 The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
@@ -221,7 +223,8 @@ and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with i
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
-and `DELUGE_DSP_BENCH_SKIP` drops those whose names contain it (the calibration loop always runs); a case left out is
+and `DELUGE_DSP_BENCH_SKIP` (a comma-separated list) drops those whose names contain any of its entries (the
+calibration loop always runs); a case left out is
 not built. A list too large for one image runs as two: `float_voice` does not fit whole, and runs as
 `DELUGE_DSP_BENCH_ONLY=ladder` and `DELUGE_DSP_BENCH_SKIP=ladder`. `tools/bench_image.py` keeps the filters in the
 build cache like the case list, so reset them after (`./dbt configure -DDELUGE_DSP_BENCH_ONLY= -DDELUGE_DSP_BENCH_SKIP=`).

@@ -2738,8 +2738,9 @@ enum class CaseList : uint8_t {
 	/// the chain list, as in the delay list.
 	FLOAT_WARP,
 	/// The calibration loop, the float table saw for reference, the wavetable layout probe (T0 of the float warp
-	/// wavetable design): the flat read in three layouts and the rotated read in three, each in two gather forms, at
-	/// 8, 64 and 256 frames, at 1×, then the feedback chain's two cases from the chain list, as in the delay list.
+	/// wavetable design) at 1×: the flat read in three layouts and the rotated read in three, in staged and lane
+	/// gathers (docs/dev/device_benchmarking.md lists the cases), then the feedback chain's two cases from the chain
+	/// list, as in the delay list.
 	FLOAT_WAVETABLE,
 	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
 	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two

@@ -200,7 +200,8 @@ inline void write_layout(Layout layout, uint32_t frames, std::span<std::byte> ou
 
 /// @brief How a read gets each lane's samples into a vector.
 enum class Gather : uint8_t {
-	STAGED, ///< Scalar loads per lane into a stack array, then one vector load (as U32Pack::gather_at).
+	STAGED, ///< Argon's gathers with 32-bit offsets (LoadGatherOffsetBytes[Widen]) at the layout's entry width: on NEON
+	        ///< a scalar load per lane, assembled into the vector; scalar loads for one lane.
 	LANES,  ///< Argon lane loads (vld1/vld2/vld4 .16 to a lane) from each lane's address; Pack<f32, 4> only.
 };
 
@@ -271,10 +272,16 @@ template <std::size_t N>
 	return x.get(i);
 }
 
+/// @brief The int16 at @p p, which is 2-byte aligned (one ldrsh: a memcpy from a byte pointer would be two byte loads
+/// under the device's -mno-unaligned-access).
 [[nodiscard]] [[gnu::always_inline]] inline int32_t load16(const std::byte* p) {
-	int16_t v = 0;
-	std::memcpy(&v, p, sizeof v);
-	return v;
+	return *static_cast<const int16_t*>(__builtin_assume_aligned(p, 2));
+}
+
+/// @brief The two int16 of the 4-byte-aligned entry at @p p (one ldr), first and second.
+[[nodiscard]] [[gnu::always_inline]] inline std::pair<int32_t, int32_t> load16x2(const std::byte* p) {
+	const uint32_t w = *static_cast<const uint32_t*>(__builtin_assume_aligned(p, 4));
+	return {static_cast<int16_t>(w & 0xFFFFU), static_cast<int16_t>(w >> 16)};
 }
 
 /// @brief N int16 values (held as int32) as Q15 f32.
@@ -308,7 +315,8 @@ struct CellOffsets {
 	P d11; ///< s11 minus at (TILES).
 };
 
-/// @brief The cell's samples by scalar loads per lane, staged through arrays.
+/// @brief The cell's samples by scalar loads per lane at each layout's entry width (16 bits, or 32 for a pair or
+/// half a quad), staged through arrays.
 template <Layout L, class V>
 [[nodiscard]] [[gnu::always_inline]] inline Cell<V> load_staged(const std::byte* base, const CellOffsets<U32Of<V>>& o) {
 	constexpr std::size_t kN = kLanesOf<V>;
@@ -319,23 +327,23 @@ template <Layout L, class V>
 	for (std::size_t i = 0; i < kN; ++i) {
 		const std::byte* p = base + lane_of(o.at, i);
 		const std::byte* q = base + lane_of(o.at, i) + lane_of(o.d10, i);
-		if constexpr (L == Layout::FRAME_MAJOR || L == Layout::PHASE_PAIRS) {
+		if constexpr (L == Layout::FRAME_MAJOR) {
 			a00[i] = load16(p);
 			a01[i] = load16(p + 2);
 			a10[i] = load16(q);
 			a11[i] = load16(q + 2);
 		}
+		else if constexpr (L == Layout::PHASE_PAIRS) {
+			std::tie(a00[i], a01[i]) = load16x2(p);
+			std::tie(a10[i], a11[i]) = load16x2(q);
+		}
 		else if constexpr (L == Layout::FRAME_PAIRS) {
-			a00[i] = load16(p);
-			a10[i] = load16(p + 2);
-			a01[i] = load16(p + 4);
-			a11[i] = load16(p + 6);
+			std::tie(a00[i], a10[i]) = load16x2(p);
+			std::tie(a01[i], a11[i]) = load16x2(p + 4);
 		}
 		else if constexpr (L == Layout::QUADS) {
-			a00[i] = load16(p);
-			a01[i] = load16(p + 2);
-			a10[i] = load16(p + 4);
-			a11[i] = load16(p + 6);
+			std::tie(a00[i], a01[i]) = load16x2(p);
+			std::tie(a10[i], a11[i]) = load16x2(p + 4);
 		}
 		else {
 			a00[i] = load16(p);
@@ -345,6 +353,65 @@ template <Layout L, class V>
 		}
 	}
 	return {.s00 = from_q15(a00), .s01 = from_q15(a01), .s10 = from_q15(a10), .s11 = from_q15(a11)};
+}
+
+/// @brief Four int16 samples, one per lane at a byte offset from @p base, as Q15 f32: Argon's widening gather with
+/// 32-bit offsets (on NEON a scalar load per lane, assembled into the vector; on MVE vldrh), then the fixed-point
+/// convert.
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> gather_q15(const std::byte* base, U32Pack<4> offsets) {
+	const Argon<uint32_t> offs{std::bit_cast<Argon<uint32_t>::vector_type>(offsets.v)};
+	const Argon<int32_t> v =
+	    Argon<int32_t>::LoadGatherOffsetBytesWiden<int16_t>(reinterpret_cast<const int16_t*>(base), offs);
+	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(v.ConvertTo<float, 15>().vec())};
+}
+
+/// @brief Four 32-bit entries holding two int16 each, one per lane at a byte offset from @p base: a 32-bit gather,
+/// then each half as Q15 f32. The first int16 (the low half) is shifted to the top and converted with 31
+/// fraction bits; the second is shifted down and converted with 15. Both exact.
+[[nodiscard]] [[gnu::always_inline]] inline std::pair<Pack<f32, 4>, Pack<f32, 4>> gather_pair_q15(const std::byte* base,
+                                                                                                  U32Pack<4> offsets) {
+	// Argon's LoadGatherOffsetBytes would do; its NEON path steps the lanes with utility::constexpr_for, which the
+	// app's -fno-inline-functions leaves an out-of-line call. This is its widening gather's NEON shape, which inlines.
+	std::array<int32_t, 4> words{};
+	for (std::size_t i = 0; i < 4; ++i) {
+		words[i] = *static_cast<const int32_t*>(__builtin_assume_aligned(base + offsets.get(i), 4));
+	}
+	const Argon<int32_t> w = Argon<int32_t>::Load(words.data());
+	const auto as_pack = [](Argon<float> f) __attribute__((always_inline)) {
+		return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(f.vec())};
+	};
+	return {as_pack((w << 16).ConvertTo<float, 31>()), as_pack((w >> 16).ConvertTo<float, 15>())};
+}
+
+/// @brief The cell's samples over four lanes by Argon's gathers (Gather::STAGED), at each layout's entry width:
+/// a widening 16-bit gather per sample (FRAME_MAJOR, TILES), or a 32-bit gather per pair (PHASE_PAIRS, FRAME_PAIRS,
+/// and QUADS' two halves).
+template <Layout L>
+[[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_staged_x4(const std::byte* base,
+                                                                              const CellOffsets<U32Pack<4>>& o) {
+	using P = U32Pack<4>;
+	if constexpr (L == Layout::FRAME_MAJOR || L == Layout::TILES) {
+		const P d11 = L == Layout::TILES ? o.d11 : o.d10 + P{uint32_t{2}};
+		return {.s00 = gather_q15(base, o.at),
+		        .s01 = gather_q15(base, o.at + o.d01),
+		        .s10 = gather_q15(base, o.at + o.d10),
+		        .s11 = gather_q15(base, o.at + d11)};
+	}
+	else if constexpr (L == Layout::PHASE_PAIRS) {
+		const auto [s00, s01] = gather_pair_q15(base, o.at);
+		const auto [s10, s11] = gather_pair_q15(base, o.at + o.d10);
+		return {.s00 = s00, .s01 = s01, .s10 = s10, .s11 = s11};
+	}
+	else if constexpr (L == Layout::FRAME_PAIRS) {
+		const auto [s00, s10] = gather_pair_q15(base, o.at);
+		const auto [s01, s11] = gather_pair_q15(base, o.at + P{uint32_t{4}});
+		return {.s00 = s00, .s01 = s01, .s10 = s10, .s11 = s11};
+	}
+	else {
+		const auto [s00, s01] = gather_pair_q15(base, o.at);
+		const auto [s10, s11] = gather_pair_q15(base, o.at + P{uint32_t{4}});
+		return {.s00 = s00, .s01 = s01, .s10 = s10, .s11 = s11};
+	}
 }
 
 /// @brief Four int16 lanes as Q15 f32: each zipped into the top half of an int32 lane (a lane move, not a widening
@@ -473,6 +540,9 @@ template <Layout L, Gather G, class V>
 	if constexpr (G == Gather::LANES && std::same_as<V, Pack<f32, 4>>) {
 		c = detail::load_lanes<L>(t.base, at.o);
 	}
+	else if constexpr (std::same_as<V, Pack<f32, 4>>) {
+		c = detail::load_staged_x4<L>(t.base, at.o);
+	}
 	else {
 		c = detail::load_staged<L, V>(t.base, at.o);
 	}
@@ -521,6 +591,7 @@ struct StateT {
 /// @brief The flat read (WAVETABLE): per sample, the phase steps, then the read at (phase, position).
 template <Layout L, Gather G, class V>
 void render_flat(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> out) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	for (V& o : out) {
 		st.phase = st.phase + c.inc;
 		o = read_bilinear<L, G, V>(t, c.band, st.phase, c.position);
@@ -529,7 +600,8 @@ void render_flat(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> 
 
 /// @brief The rotated read (WAVETABLE_2D): per sample, the phase steps, then u = phase − ½,
 /// x = phase + phase_of(u · (cos θ − 1)), y = mirror(position + u · sin θ), and the read at (x, y).
-/// @tparam kPrefetch Whether each sample also prefetches every lane's cell eight samples ahead.
+/// @tparam kPrefetch Whether each sample also prefetches every lane's cell eight samples ahead: its first entry, and
+/// its second row where that is another entry.
 template <Layout L, Gather G, bool kPrefetch, class V>
 void render_rotated(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> out) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -547,6 +619,10 @@ void render_rotated(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<
 			const detail::Located<V> next = detail::locate<L, V>(t, c.band, x8, y8);
 			for (std::size_t i = 0; i < kLanesOf<V>; ++i) {
 				__builtin_prefetch(t.base + detail::lane_of(next.o.at, i));
+				if constexpr (L == Layout::FRAME_MAJOR || L == Layout::PHASE_PAIRS || L == Layout::TILES) {
+					// The cell's second row: another line (FRAME_MAJOR, PHASE_PAIRS; TILES at a tile row's edge).
+					__builtin_prefetch(t.base + detail::lane_of(next.o.at + next.o.d10, i));
+				}
 			}
 		}
 		o = read_bilinear<L, G, V>(t, c.band, x, y);

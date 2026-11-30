@@ -569,12 +569,31 @@ constexpr std::string_view kBenchOnly = DELUGE_DSP_BENCH_ONLY;
 #else
 constexpr std::string_view kBenchOnly;
 #endif
-/// @brief The DELUGE_DSP_BENCH_SKIP filter: a case whose name contains it is not built (empty skips none).
+/// @brief The DELUGE_DSP_BENCH_SKIP filter: a comma-separated list; a case whose name contains any entry is not built
+/// (empty skips none).
 #if defined(DELUGE_DSP_BENCH_SKIP)
 constexpr std::string_view kBenchSkip = DELUGE_DSP_BENCH_SKIP;
 #else
 constexpr std::string_view kBenchSkip;
 #endif
+
+/// @brief Whether @p name contains any entry of the comma-separated @p entries (empty entries match nothing).
+[[nodiscard]] constexpr bool contains_any(std::string_view name, std::string_view entries) {
+	while (!entries.empty()) {
+		const std::size_t comma = entries.find(',');
+		const std::string_view entry = entries.substr(0, comma);
+		if (!entry.empty() && name.find(entry) != std::string_view::npos) {
+			return true;
+		}
+		entries = comma == std::string_view::npos ? std::string_view{} : entries.substr(comma + 1);
+	}
+	return false;
+}
+static_assert(!contains_any("fp_wt_rot_quads_lanes_a45_f64_poly4", ""));
+static_assert(contains_any("fp_wt_flat_fm_staged_f64_poly4", "wt_flat"));
+static_assert(contains_any("fp_wt_rot_quads_lanes_a45_f64_poly4", "wt_flat,f64"));
+static_assert(!contains_any("fp_table_saw_poly4", "wt_flat,f64"));
+static_assert(!contains_any("delay_feedback_chain_analog", "wt_flat,,f256"));
 
 /// @brief Whether the case named @p name is built: the calibration loop always, the rest as the filters say.
 [[nodiscard]] constexpr bool case_kept(std::string_view name) {
@@ -582,7 +601,7 @@ constexpr std::string_view kBenchSkip;
 		return true;
 	}
 	const bool only = kBenchOnly.empty() || name.find(kBenchOnly) != std::string_view::npos;
-	const bool skip = !kBenchSkip.empty() && name.find(kBenchSkip) != std::string_view::npos;
+	const bool skip = contains_any(name, kBenchSkip);
 	return only && !skip;
 }
 
@@ -1148,7 +1167,7 @@ std::span<const Case> float_wavetable_list() {
 		constexpr Layout kTiles = Layout::TILES;
 		constexpr Gather kStaged = Gather::STAGED;
 		constexpr Gather kLanes = Gather::LANES;
-		CaseArray<37> list;
+		CaseArray<36> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
 		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f64_poly4,
@@ -1171,8 +1190,6 @@ std::span<const Case> float_wavetable_list() {
 		                  FloatWavetableCase<kFm, kStaged, false, false, 4>{{.frames = 8}});
 		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f64_mono,
 		                  FloatWavetableCase<kFm, kStaged, false, false, 1>{{.frames = 64}});
-		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_lanes_f64_mono,
-		                  FloatWavetableCase<kFm, kLanes, false, false, 1>{{.frames = 64}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_staged_a45_f256_poly4,
 		                  FloatWavetableCase<kFm, kStaged, true, false, 4>{{.frames = 256, .angle = 45.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_staged_a90_f256_poly4,
@@ -1203,8 +1220,8 @@ std::span<const Case> float_wavetable_list() {
 		                  FloatWavetableCase<kTiles, kLanes, true, true, 4>{{.frames = 256, .angle = 90.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a0_f256_poly4,
 		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 256, .angle = 0.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a45_f256_mono,
-		                  FloatWavetableCase<kFm, kLanes, true, false, 1>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_staged_a45_f256_mono,
+		                  FloatWavetableCase<kFm, kStaged, true, false, 1>{{.frames = 256, .angle = 45.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_staged_a45_f64_poly4,
 		                  FloatWavetableCase<kQuads, kStaged, true, false, 4>{{.frames = 64, .angle = 45.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_staged_a90_f64_poly4,
