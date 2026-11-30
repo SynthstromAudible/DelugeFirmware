@@ -73,7 +73,7 @@ SamplePreviewer& shellPreviewer();
 /// Both members point **into the caller's path**; neither owns storage. The `BrowserChoice` the
 /// host splits outlives every use of the target inside the request.
 struct SampleClaimTarget {
-	/// The directory, as `Browser::currentDir` spells it: empty for a file at the card root.
+	/// The directory, as a listing's `FolderListing::dir` spells it: empty for a file at the card root.
 	std::string_view dir;
 	/// The filename, extension included.
 	std::string_view name;

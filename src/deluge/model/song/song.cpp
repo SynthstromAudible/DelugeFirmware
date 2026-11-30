@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -3832,7 +3831,6 @@ void Song::deleteOutput(Output* output) {
 	}
 
 	output->deleteBackedUpParamManagers(this);
-	Browser::forgetOutput(output);
 
 	// The destructor runs later (retire, below: no earlier than two render blocks from now), so undo here what it would
 	// otherwise undo late on other objects: detach a sample recorder, give up a monitoring claim on the output this one
@@ -5987,55 +5985,6 @@ void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable
 	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		thisOutput->offerBendRangeUpdate(modelStack, cable, channelOrZone, whichBendRange, bendSemitones);
 	}
-}
-
-Error Song::addInstrumentsToFileItems(deluge::gui::browser::FileListing& into, OutputType outputType) {
-	bool doingHibernatingOnes;
-	Output* thisOutput;
-	if (false) {
-doHibernatingInstruments:
-		thisOutput = live.media.first_hibernating_instrument;
-		doingHibernatingOnes = true;
-	}
-	else {
-		thisOutput = live.media.first_output;
-		doingHibernatingOnes = false;
-	}
-
-	// First, check all other Instruments in memory, in case the next one in line isn't saved
-	for (; thisOutput; thisOutput = thisOutput->next) {
-
-		if (thisOutput->type != outputType) {
-			continue;
-		}
-
-		Instrument* thisInstrument = (Instrument*)thisOutput;
-
-		// If different path, it's not relevant.
-		// The folder being READ, not where the browser is: this merge runs from inside readFolder, and a
-		// walk reading a subfolder must not pick up Instruments from the browser's own directory.
-		if (!(thisInstrument->dirPath == into.dir())) {
-			continue;
-		}
-
-		FileItem* thisItem = into.newItem();
-
-		if (!thisItem) {
-			return Error::INSUFFICIENT_RAM;
-		}
-
-		Error error = thisItem->setupWithInstrument(thisInstrument, doingHibernatingOnes);
-
-		if (error != Error::NONE) {
-			return error;
-		}
-	}
-
-	if (!doingHibernatingOnes) {
-		goto doHibernatingInstruments;
-	}
-
-	return Error::NONE;
 }
 
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {

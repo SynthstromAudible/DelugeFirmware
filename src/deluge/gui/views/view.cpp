@@ -83,7 +83,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
@@ -1865,7 +1864,6 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	    .outputType = outputType,
 	    .offset = offset,
 	    .doBlink = doBlink,
-	    .dirPath = ((Instrument*)clip->output)->dirPath,
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};
@@ -2242,7 +2240,6 @@ bool View::changeOutputType(OutputType newOutputType, ModelStackWithTimelineCoun
 	    .outputType = newOutputType,
 	    .availability = Availability::ANY,
 	    .doBlink = doBlink,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};

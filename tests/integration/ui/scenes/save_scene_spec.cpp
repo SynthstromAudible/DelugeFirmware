@@ -156,6 +156,26 @@ describe save_scene("the save browser", $ {
 		expect(sv::save_scene().file_index()).to_equal(-1);
 	});
 
+	it("offers a song never saved SONG1 in a folder with no song in it", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
+		Opened o{""};
+		Opened::held_lister = nullptr;
+		lister.land("SONGS", {});
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG1"});
+	});
+
+	it("passes over a SONG name with no digits when it finds the folder's highest slot", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
+		Opened o{""};
+		Opened::held_lister = nullptr;
+		lister.land("SONGS", {{"SONG001.XML", false}, {"SONG002.XML", false}, {"SONGZZZ.XML", false}});
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG003"});
+	});
+
 	it("asks the card for a folder of the typed name, waits for it, and goes into it once made", _ {
 		deluge::ui::scenes::bind::test::FakeLister lister;
 		Opened::held_lister = &lister;
@@ -195,9 +215,9 @@ describe save_scene("the save browser", $ {
 		Opened o;
 		Opened::held_lister = nullptr;
 		// A folder named as the typed name, in another case: the card compares names caselessly.
-		lister.land("SONGS", {{"SONG001.XML", false}, {"song1", true}});
+		lister.land("SONGS", {{"SONG001.XML", false}, {"song001a", true}});
 		(void)sv::save_scene().after_render();
-		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG1"});
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG001A"});
 		deluge::base::notify::Notice stale;
 		while (deluge::base::notify::notices().pop(stale)) {}
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();

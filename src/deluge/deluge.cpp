@@ -17,7 +17,6 @@
 
 #include "deluge.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/keyboard/keyboard_screen.h"

@@ -742,6 +742,14 @@ struct FakeFavourites final : Favourites {
 	}
 };
 
+/// @brief One entry a spec lands through `FakeLister::land_entries`: a name, and what stands behind it.
+struct FakeEntry {
+	std::string name;
+	bool folder{};
+	bool inSong{};
+	uint64_t instrument{}; ///< a song instrument as the host's lister names one; 0 for a card file
+};
+
 /// @brief A Lister a spec drives: it records each request and answers `Waiting` until the spec lands or fails it.
 struct FakeLister final : Lister {
 	std::vector<ListingSpec> requested; ///< every request, in order
@@ -750,12 +758,18 @@ struct FakeLister final : Lister {
 	bool waiting{false};                ///< a request is out
 	int polls_before_landing{0};        ///< polls that answer Waiting before a set landing is answered
 	int dropped{0};                     ///< how many times `drop` found a request out
+	/// Folders answered as soon as they are asked for, as a listing before boot lands on its first poll: a request
+	/// whose path is here lands these entries without a `land`.
+	std::map<std::string, std::vector<FakeEntry>> answers;
 
 	void request(const ListingSpec& spec) override {
 		requested.push_back(spec);
 		waiting = true;
 		ready.reset();
 		result = {};
+		if (const auto answer = answers.find(spec.path); answer != answers.end()) {
+			land_entries(answer->first, answer->second);
+		}
 	}
 	[[nodiscard]] ListerPoll poll() override;
 	[[nodiscard]] FolderListing take() override;
@@ -767,8 +781,12 @@ struct FakeLister final : Lister {
 		waiting = false;
 		ready.reset();
 	}
-	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case.
+	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case; its observer is
+	///        shown each file.
 	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
+	/// @brief The request out lands with @p entries in @p dir, sorted ignoring case, a song instrument first among
+	///        equal names, its observer shown each card file. Nothing is dropped: a spec lands exactly what it means.
+	void land_entries(std::string dir, const std::vector<FakeEntry>& entries);
 	/// @brief The request out fails with @p error.
 	void fail(int16_t error) { result.error = error; }
 };

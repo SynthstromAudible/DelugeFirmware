@@ -6,7 +6,6 @@ browser_scene_spec tests/fixtures/scenes_spec/browser_scene
 browser_choice_spec tests/fixtures/scenes_spec/browser_choice
 menu_scripts_spec tests/fixtures/scenes_spec/menu_scripts
 recorder_scene_spec none
-file_catalogue_trio_spec tests/fixtures/scenes_spec/file_catalogue_trio
 sample_preview_spec tests/fixtures/scenes_spec/browser_scene
 dx_cartridge_spec tests/fixtures/scenes_spec/dx_cartridge
 song_browser_differential_spec tests/fixtures/card-song-browsers.card
@@ -27,3 +26,4 @@ pattern_load_port_spec tests/fixtures/card-pattern.card
 pattern_load_scene_spec tests/fixtures/card-pattern.card
 host_lister_spec tests/fixtures/card-pattern.card
 song_instruments_lister_spec tests/fixtures/card-preset-load.card
+preset_walks_spec tests/fixtures/card-preset-load.card

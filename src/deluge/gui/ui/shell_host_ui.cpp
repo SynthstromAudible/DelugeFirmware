@@ -1128,8 +1128,8 @@ ActionResult ShellHostUI::exitUI() {
 	// ACTIONED_AND_CAUSED_CHANGE;`
 	// (`gui/ui/rename/rename_ui.cpp`), `SampleMarkerEditor::exitUI` is the same two lines
 	// (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), `Browser::exitUI` is `exitAction()` and the same
-	// value (`gui/ui/browser/browser.h`), and `exitCompletely` calls `close()`. A guest that only returned a value
-	// would trap the user inside itself, because nothing on the other end acts on it.
+	// value (`origin/main:src/deluge/gui/ui/browser/browser.h`), and `exitCompletely` calls `close()`. A guest that
+	// only returned a value would trap the user inside itself, because nothing on the other end acts on it.
 	//
 	// @par The two readers of the return value, measured
 	//

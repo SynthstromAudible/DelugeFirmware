@@ -40,7 +40,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/file_item.h"
 #include "storage/tree_document.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"

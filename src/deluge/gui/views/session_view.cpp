@@ -82,7 +82,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/file_item.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/cfunctions.h"
@@ -636,7 +635,6 @@ doActualSimpleChange:
 								    .consumer = deluge::storage::PresetConsumer::SessionChangeType,
 								    .outputType = newOutputType,
 								    .availability = Availability::INSTRUMENT_UNUSED,
-								    .dirPath = getInstrumentFolder(newOutputType),
 								    .oldInstrument = instrument,
 								};
 								// A dropped gesture leaves the clip on its existing Instrument and the row
@@ -901,7 +899,6 @@ removePendingOverdub:
 						    // Snapshotted here rather than read live in the completion, which runs
 						    // after a card read.
 						    .shiftHeld = Buttons::isShiftButtonPressed(),
-						    .dirPath = getInstrumentFolder(toCreate),
 						};
 						// A refused gesture creates nothing, which is what the pad already showed, and its press
 						// must not stand in for the one still waiting on its own completion. See
@@ -1327,7 +1324,6 @@ void SessionView::commandChangeClipPreset(int8_t offset) {
 			    .availability = Availability::INSTRUMENT_UNUSED,
 			    .offset = offset,
 			    .doBlink = true,
-			    .dirPath = ((Instrument*)oldOutput)->dirPath,
 			    .oldInstrument = (Instrument*)oldOutput,
 			};
 			// A dropped gesture leaves the clip on the preset it already had; nothing to undo, and the
@@ -3884,7 +3880,6 @@ void SessionView::gridClonePad(uint32_t sourceX, uint32_t sourceY, uint32_t targ
 		    .outputType = sourceClip->output->type,
 		    .availability = Availability::INSTRUMENT_UNUSED,
 		    .targetSection = targetSection,
-		    .dirPath = getInstrumentFolder(sourceClip->output->type),
 		    // Set purely so `sourceClip` gets a liveness re-check: PresetAcquirer's follow-up gates every
 		    // follow-up on PresetAcquirer::isStillLive(oldInstrument), and without this the completion
 		    // could dereference a source clip deleted while the acquisition was in flight. The type test
@@ -3970,7 +3965,6 @@ void SessionView::finishGridNewTrackClip() {
 		    .availability = Availability::INSTRUMENT_UNUSED,
 		    .packedXY = packedXY,
 		    .padStillPressed = padStillPressed,
-		    .dirPath = getInstrumentFolder(toCreate),
 		};
 		// A dropped gesture creates nothing; the picker is already closed and the press already ended,
 		// so there is nothing left half-applied. See PresetAcquirer::dispatch()'s doc.

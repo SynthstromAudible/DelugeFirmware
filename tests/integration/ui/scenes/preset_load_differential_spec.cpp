@@ -26,7 +26,6 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/save/document_saver.h"
 #include "gui/ui/shell_host/shell_host.h"

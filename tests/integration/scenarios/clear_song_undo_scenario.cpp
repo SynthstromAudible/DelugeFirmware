@@ -28,7 +28,6 @@
 #include "scenarios/support/scenario_report.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/reversion.h"

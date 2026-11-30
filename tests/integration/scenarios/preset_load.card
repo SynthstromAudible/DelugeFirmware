@@ -20,9 +20,8 @@ sine SAMPLES/PL/PLRACE.WAV ch=1 frames=22050 hz=660
 # The nested preset's sample. Its preset lives in a subfolder of SYNTHS, reachable only by descending: no other gate
 # covers the walk's recursion.
 sine SAMPLES/PL/PLNEST.WAV ch=1 frames=22050 hz=770
-# 24 empty subfolders plus the one holding the preset: more than FILE_ITEMS_MAX_NUM_ELEMENTS (20), so the folder pass
-# culls and the walk must page to see the last entry. ZNEST sorts after every W##, so the walk first returns from 24
-# empty descents -- the path a change to the walk is most likely to break.
+# 24 empty subfolders plus the one holding the preset. ZNEST sorts after every W##, so the walk first returns from 24
+# empty descents, listing SYNTHS/WALK again after each -- the path a change to the walk is most likely to break.
 dir SYNTHS/WALK/W01
 dir SYNTHS/WALK/W02
 dir SYNTHS/WALK/W03

@@ -133,9 +133,8 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
 * **No wall clock** (`shell-no-clock`): the frame's `now_ms()` and `tick(dt)` are the only time a
   scene knows, and `next_timer()` is how it asks to be woken.
 * **No input lock** (`scenes-no-input-lock`): no scene files `Action::Kind::LockInput`.
-* **A folder is listed only through the lister port** (`scenes-listing-through-the-seam`): no scene names
-  `FileCatalogue`'s six dispatching entry points; a scene lists through `bind::Lister`, whose host
-  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel.
+* **A folder is listed only through the lister port**: a scene lists through `bind::Lister`, whose host
+  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel. It is the tree's only listing.
 * **A service never claims the OLED from its timer** (`services-no-oled-timer-claim`).
 * **No heap in library code.** Static footprint is the thing to watch instead: the node-id registry
   is two arrays sized by `kMaxNodes` (1024), 8 KB on the device.
@@ -585,12 +584,19 @@ then `take()`. What lands is a `bind::FolderListing`, a value holding the whole 
 (`browser::FileBrowse`) owns it for the visit, and walking, typing, searching and deleting work on it in memory, so
 only a folder change waits.
 
-* **The host lister** (`gui/ui/shell_host/lister.cpp`) opens through the directory channel (`storage::DirectoryOpen`,
-  shared with legacy `Browser`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
+* **The host lister** (`gui/ui/shell_host/host_lister.h`) opens through the directory channel
+  (`storage::DirectoryOpen`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
   legacy's order and drops the shadowed entries. A missing folder falls back to the default folder, then to the
   default folder made by the channel as it opens. Before boot the open is direct and a listing lands on its first poll.
+  Each folder it opens collects the card's mount edge (`StorageManager::noticeCardMount`).
 * **One listing at a time.** A newer request replaces one still out, as the channel's single slot does; `drop()`
   forgets one a closing browser leaves behind.
+* **Two listers.** The browsers list through `shell_host::lister()`; the preset walks a view starts (the select
+  encoder's preset turn, SYNTH/KIT change-type, a new track's preset, a new instrument's slot name; in
+  `gui/ui/shell_host/walks/`) list through the one `InstrumentLoad` owns. A walk runs only when no browser is up; one
+  that asks while the browsers' lister has a job out is counted (`HostLister::collisions`) and, in alpha and beta
+  builds, refused with `Error::BUG`. The browsers' lister is never refused: the channel keys answers by path, so a displaced
+  open asks again.
 * **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
   a tick every `kListingPollMs` while one is out.
 * A song instrument's entry carries an instrument id (`ListingEntry::instrument`) the host resolves

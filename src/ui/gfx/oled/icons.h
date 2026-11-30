@@ -63,7 +63,7 @@ extern const Icon arrowRight;
 /// @name File-browser row icons (`ui/scenes/browser/browser_scene.h`)
 ///
 /// 8 columns wide -- exactly the `iconWidth` `Browser::renderOLED` blits them at
-/// (`gui/ui/browser/browser.cpp`) -- except `browserMidiEdge`, which is the MIDI plug's ninth
+/// (`origin/main:src/deluge/gui/ui/browser/browser.cpp`) -- except `browserMidiEdge`, which is the MIDI plug's ninth
 /// column drawn on its own.
 /// @note Legacy icon `OLED::folderIcon`.
 extern const Icon browserFolder;

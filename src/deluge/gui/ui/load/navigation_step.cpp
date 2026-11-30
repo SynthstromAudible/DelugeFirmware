@@ -19,42 +19,25 @@
 
 namespace deluge::gui {
 
-NavigationDecision decideNavigation(const NavigationWindow& window, int32_t offset, bool skipInSong, bool haveName,
-                                    int32_t wrapsSoFar) {
-	const auto size = static_cast<int32_t>(window.items.size());
-	// reachedEnd: nothing on this side of the old name, or only the old instrument itself.
-	if (size == 0 || (size == 1 && window.items[0].isOld)) {
-		if (haveName) {
-			return FromEnd{.wraps = 1}; // clear the name and read again: a wrap, counted as one
-		}
-		return GetOut{};
+namespace {
+
+/// From @p i, on by @p offset while the entry is a preset in the song being skipped: past the end to the start and
+/// before the start to the end, each a wrap, the skipping ending at the second.
+Land walkFrom(std::span<const NavigationItem> items, int32_t i, int32_t offset, bool skipInSong, int32_t wraps) {
+	const auto size = static_cast<int32_t>(items.size());
+	if (offset == 0) {
+		offset = 1; // a stride of nothing would never leave a preset in the song
 	}
-	int32_t wraps = 0;
-	int32_t i = (offset >= 0) ? 0 : size - 1; // the read already put the old name behind the window
 	for (;;) {
 		if (i < 0) {
-			if (window.deletedAtStart > 0) {
-				// From the first entry the window SHOWS. Not FileListing::firstRemaining: that entry is taken off the
-				// window after the read, and a read from its name would exclude it, so it would never be offered.
-				return PageOn{.from = std::string{window.items.front().name}, .wraps = wraps};
-			}
-			wraps++;
-			if (window.deletedAtEnd > 0) {
-				return FromEnd{.wraps = wraps};
-			}
+			++wraps;
 			i = size - 1;
 		}
 		else if (i >= size) {
-			if (window.deletedAtEnd > 0) {
-				return PageOn{.from = std::string{window.items.back().name}, .wraps = wraps}; // see the backward case
-			}
-			wraps++;
-			if (window.deletedAtStart > 0) {
-				return FromEnd{.wraps = wraps};
-			}
+			++wraps;
 			i = 0;
 		}
-		if (skipInSong && window.items[i].inSong && wrapsSoFar + wraps < 2) {
+		if (skipInSong && items[i].inSong && wraps < 2) {
 			i += offset;
 			continue;
 		}
@@ -62,46 +45,50 @@ NavigationDecision decideNavigation(const NavigationWindow& window, int32_t offs
 	}
 }
 
-PileDecision movePile(const NavigationWindow& window, int32_t i, int32_t offset, bool skipInSong, int32_t wrapped) {
-	const auto size = static_cast<int32_t>(window.items.size());
-	for (;;) {
-		if (i < 0) {
-			if (window.deletedAtStart > 0) {
-				return ReadAgain{};
-			}
-			wrapped++;
-			if (window.deletedAtEnd > 0) {
-				return FromEnd{.wraps = wrapped};
-			}
-			i = size - 1;
-		}
-		else if (i >= size) {
-			if (window.deletedAtEnd > 0) {
-				return ReadAgain{};
-			}
-			wrapped++;
-			if (window.deletedAtStart > 0) {
-				return FromEnd{.wraps = wrapped};
-			}
-			i = 0;
-		}
-		if (skipInSong && window.items[i].inSong && wrapped < 2) {
-			i += offset;
-			continue;
-		}
-		return Land{.index = i, .wraps = wrapped};
-	}
-}
+} // namespace
 
-PileDecision startPileWindow(const NavigationWindow& window, int32_t offset, bool skipInSong, bool haveName) {
-	const auto size = static_cast<int32_t>(window.items.size());
-	if (size == 0 || (size == 1 && window.items[0].isOld)) {
-		if (haveName) {
-			return FromEnd{.wraps = 1};
+NavigationDecision decideNavigation(std::span<const NavigationItem> items, int32_t start, bool startListed,
+                                    int32_t offset, bool skipInSong, bool otherSide) {
+	const auto size = static_cast<int32_t>(items.size());
+	const bool forward = offset >= 0;
+	if (offset == 0) {
+		offset = 1;
+	}
+	// Main's first read: the entries past the name, the name itself left out.
+	const int32_t begin = forward ? (startListed ? start + 1 : start) : 0;
+	const int32_t end = forward ? size : start;
+	const bool onlyOld = end - begin == 1 && items[begin].isOld;
+	if (begin < end && !onlyOld) {
+		int32_t wraps = 0;
+		int32_t i = forward ? begin : end - 1;
+		for (;;) {
+			if (i < begin || i >= end) {
+				if (otherSide) {
+					break; // main reads the whole folder again from its far end
+				}
+				++wraps;
+				i = forward ? begin : end - 1;
+			}
+			if (skipInSong && items[i].inSong && wraps < 2) {
+				i += offset;
+				continue;
+			}
+			return Land{.index = i, .wraps = wraps};
 		}
+	}
+	// The whole folder, from its far end, its wraps counted afresh.
+	if (size == 0 || (size == 1 && items[0].isOld)) {
 		return GetOut{};
 	}
-	return movePile(window, (offset >= 0) ? 0 : size - 1, offset, skipInSong, 0);
+	return walkFrom(items, forward ? 0 : size - 1, offset, skipInSong, 0);
+}
+
+NavigationDecision movePile(std::span<const NavigationItem> items, int32_t landed, int32_t offset, bool skipInSong,
+                            int32_t wrapped) {
+	if (items.empty()) {
+		return GetOut{};
+	}
+	return walkFrom(items, landed + offset, offset, skipInSong, wrapped);
 }
 
 } // namespace deluge::gui

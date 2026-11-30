@@ -570,9 +570,26 @@ FolderListing FakeLister::take() {
 }
 
 void FakeLister::land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries) {
-	FolderListing listing{std::move(dir), &caseless, false};
+	std::vector<FakeEntry> files;
+	files.reserve(entries.size());
 	for (const auto& [name, folder] : entries) {
-		(void)listing.add(name, folder);
+		files.push_back({.name = name, .folder = folder});
+	}
+	land_entries(std::move(dir), files);
+}
+
+void FakeLister::land_entries(std::string dir, const std::vector<FakeEntry>& entries) {
+	FolderListing listing{std::move(dir), &caseless, false};
+	// The request's observer is shown every card file landed, as the host's lister shows it every file it reads.
+	NameObserver* const observer = requested.empty() ? nullptr : requested.back().observer;
+	if (observer != nullptr) {
+		observer->restart();
+	}
+	for (const FakeEntry& e : entries) {
+		(void)listing.add(e.name, e.folder, e.inSong, true, e.instrument);
+		if (observer != nullptr && !e.folder && e.instrument == 0) {
+			observer->observe(e.name);
+		}
 	}
 	listing.sort();
 	ready = std::move(listing);

@@ -61,7 +61,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/clip_settings/new_clip_type.h" // the picker's chosen type, set by the grid ENTER probe
-#include "gui/ui/browser/browser.h"                       // the Browser the listing stages drive
 #include "gui/ui/browser/dx_cartridge_bank.h"             // dxCartridgeBank, the bank the DX stage reads back
 #include "gui/ui/browser/dx_cartridge_read.h"             // dxCartridgeRead, the read the DX stage waits on
 #include "gui/ui/load/preset_acquirer.h"                  // the acquire stage's inert counter
@@ -89,7 +88,6 @@
 #include "storage/DX7Cartridge.h"              // the bank's layout and checksum
 #include "storage/audio/audio_file_manager.h"
 #include "storage/byte_channel.h"
-#include "storage/file_item.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/menu/menu_scene.h"  // the cartridge page the read lands on
@@ -209,135 +207,10 @@ private:
 	static inline Error error_{Error::NONE};
 };
 
-/// A legacy browser on songs, for the listing stages: the `Browser` whose listings, typing prediction, by-path opens
-/// and reloads they drive, opened on the current song's folder as the song browsers open. It draws no preview -- the
-/// preview cases read the port above.
-class ListingLoadBrowser final : public Browser {
+/// Reaches the views' acquisition gestures. Declared a friend by `SessionView` and `ArrangerView`; defined here
+/// because this is the gate that drives them.
+class SongPreviewAcquireProbe {
 public:
-	ListingLoadBrowser() {
-		qwertyAlwaysVisible = false;
-		filePrefix = "SONG";
-		title = "Load song";
-	}
-	bool opened() override {
-		qwertyAlwaysVisible = false;
-		outputTypeToLoad = OutputType::NONE;
-		currentDir = currentSong->project.metadata.dir_path;
-		if (!Browser::opened()) {
-			display->displayError(Error::UNSPECIFIED);
-			return false;
-		}
-		std::string searchFilename = currentSong->project.metadata.name;
-		if (!searchFilename.empty()) {
-			searchFilename.append(currentSong->project.metadata.file_extension);
-		}
-		beginListingOrRetryLater({.action = ListingAction::Open,
-		                          .direction = 0,
-		                          .filenameToStartAt = searchFilename,
-		                          .defaultDir = "SONGS"});
-		return true;
-	}
-	UIType getUIType() override { return UIType::LOAD_SONG; }
-	std::string getCurrentFilePath() override { return currentDir + "/" + enteredText + ".XML"; }
-
-protected:
-	void enterKeyPress() override {}
-};
-
-/// A legacy browser on songs that offers a brand-new name, for the new-name stages: without
-/// `mayDefaultToBrandNewNameOnEntry` a listing never reaches `pickBrandNewName` at all.
-class ListingSaveBrowser final : public Browser {
-public:
-	ListingSaveBrowser() {
-		filePrefix = "SONG";
-		title = "Save song";
-		mayDefaultToBrandNewNameOnEntry = true;
-	}
-	UIType getUIType() override { return UIType::SAVE_SONG; }
-	std::string getCurrentFilePath() override { return currentDir + "/" + enteredText + ".XML"; }
-
-protected:
-	void enterKeyPress() override {}
-};
-
-namespace {
-ListingLoadBrowser g_loadBrowser;
-ListingSaveBrowser g_saveBrowser;
-} // namespace
-
-/// Reaches Browser's listing internals. Declared a friend by `Browser`; defined here because this
-/// is the only gate that drives them.
-class BrowserListingAbProbe {
-public:
-	/// Start a listing of `dir`, exactly as opening a browser on it does.
-	///
-	/// `filenameToStartAt` must be mid-folder AND absent, and both halves were found by running it:
-	///
-	/// - With no search string at all, the cull deletes from the RIGHT of the window, so
-	///   numFileItemsDeletedAtStart stays 0 and arrivedInNewFolder's re-read never fires. opens=1.
-	/// - With a search string that matches EXACTLY, arrivedInNewFolder jumps straight to
-	///   setEnteredTextAndUseFoundFile and never reaches the re-read either. Also opens=1.
-	///
-	/// Only a name that sorts into the middle of the folder and is not there takes `noExactFileFound`
-	/// with entries culled from the start, which is the condition the second open exists for.
-	static void beginOpenListing(const char* dir, const char* filenameToStartAt, const char* defaultDir = "") {
-		Browser::currentDir = dir;
-		Browser::enteredText.clear();
-		// What Browser::opened() sets, which this path skips by calling beginListing() directly. Without this
-		// explicit set, a cold boot leaves allowedFileExtensions at its initial nullptr (the boot's preset walk
-		// restores the filter rather than leaving XML set behind it), and the extension match would
-		// dereference it.
-		Browser::allowedFileExtensions = allowedFileExtensionsXML;
-		(void)g_loadBrowser.beginListing({.action = Browser::ListingAction::Open,
-		                                  .direction = 0,
-		                                  .filenameToStartAt = filenameToStartAt,
-		                                  .defaultDir = defaultDir,
-		                                  .folderOrPath = ""});
-	}
-	/// Start the SAVE browser's listing of `dir`, to be driven by @ref tickSave.
-	///
-	/// The save browser, not the load browser: only it sets `mayDefaultToBrandNewNameOnEntry`, and without it a listing
-	/// never reaches `pickBrandNewName` at all.
-	///
-	/// `filenameToStartAt` is the song being saved over, as the save browser opens on the current song's name; empty
-	/// for a song that has none.
-	static void beginSaveListing(const char* dir, const char* filenameToStartAt = "") {
-		Browser::currentDir = dir;
-		Browser::allowedFileExtensions = allowedFileExtensionsXML; // what opened() sets; see beginOpenListing
-		Browser::enteredText.clear();                              // the pickBrandNewName precondition
-		(void)g_saveBrowser.beginListing({.action = Browser::ListingAction::Open,
-		                                  .direction = 0,
-		                                  .filenameToStartAt = filenameToStartAt,
-		                                  .defaultDir = "",
-		                                  .folderOrPath = ""});
-	}
-	static void tick() { g_loadBrowser.graphicsRoutine(); }
-	static void tickSave() { g_saveBrowser.graphicsRoutine(); }
-	static bool inProgress() { return Browser::isListingInProgress(); }
-	/// Whether the finished listing matched its search string EXACTLY. For a ByPath listing this IS
-	/// the existence answer: whether the named file is actually there.
-	static bool foundExactMatch() { return Browser::listing_.foundExactMatch; }
-
-	/// Start the REAL predictExtendedText on `dir`, typed as far as `prefix`, to be finished by @ref tick. Never a
-	/// restatement of its loop: a probe that reimplemented it would pass against a browser that never re-asks.
-	///
-	/// It searches whatever list the browser already holds, as a keystroke does.
-	static void beginPrediction(const char* dir, const char* prefix, std::optional<int32_t> undoPos) {
-		Browser::currentDir = dir;
-		Browser::enteredText = prefix;
-		Browser::enteredTextEditPos = static_cast<int32_t>(strlen(prefix));
-		(void)g_loadBrowser.predictExtendedText(undoPos);
-	}
-	/// Whether a prediction is still running. One that suspended stays active until the tick finishes it.
-	static bool predicting() { return Browser::prediction_.active; }
-	/// enteredTextEditPos afterwards -- what the retraction cases assert on.
-	static int32_t editPos() { return Browser::enteredTextEditPos; }
-
-	/// How many times the listing that just finished suspended.
-	static int32_t deferrals() { return Browser::listing_.deferrals; }
-	/// `Browser::fileIndexSelected` is protected; the snapshot needs it, and it is half of what
-	/// "the listing finished the same way" means.
-	static int32_t selectedIndex() { return Browser::fileIndexSelected; }
 	/// Drives ArrangerView's REAL new-instrument pad gesture, rather than restating its callee
 	/// (createNewInstrument) directly. Starts an InstrumentLoad acquisition, which runs on the interaction tier
 	/// over later ticks; see runAcquireTick()'s *Check states for why the result isn't readable until then.
@@ -406,9 +279,8 @@ public:
 		return view.changeOutputType(newOutputType, modelStack, true);
 	}
 
-	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the one
-	/// preset reader NEVER covers (Browser::getUnusedSlot(), not one of the preset acquirer's
-	/// three readers) and a slot scan that must not reach the directory channel from the interaction
+	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the walk
+	/// that names a new instrument's slot (SlotNameScan), which must not reach the card from the interaction
 	/// tier. Reads getCurrentInstrumentClip() live, exactly as the real
 	/// gesture (handleInstrumentChange() -> createNewInstrument()) does -- no clip parameter, to keep
 	/// this a faithful call of the production entry point rather than a reimplementation of it.
@@ -475,8 +347,7 @@ public:
 	/// picker leaves behind and going through exitTrackCreation()'s real funnel.
 	///
 	/// The picker itself is NOT opened: setupTrackCreation() calls openUI() on a context menu, and
-	/// this stage runs with no UI stack for one to be pushed onto (the same reason the listing stage
-	/// starts its listings with beginListing rather than opening a browser). Everything under
+	/// this stage runs with no UI stack for one to be pushed onto. Everything under
 	/// test lives below that -- finishGridNewTrackClip() -> dispatch ->
 	/// completeNewTrackGridEnter() -> gridNewTrackClipEntered() -- so the pending state the picker
 	/// would have set is written directly and the funnel is entered for real.
@@ -686,20 +557,7 @@ constexpr int32_t kMaxCaseTicks = 2000;
 // ── State ───────────────────────────────────────────────────────────────────
 
 /// Which stage `dispatch_step` is in, in order.
-enum class Stage : uint8_t {
-	Cases,
-	Window,
-	CorpusCount,
-	Corpus,
-	Swap,
-	Listing,
-	Acquire,
-	OpenScroll,
-	Dx,
-	PreviewStall,
-	ByPath,
-	Done
-};
+enum class Stage : uint8_t { Cases, Window, CorpusCount, Corpus, Swap, Acquire, OpenScroll, Dx, PreviewStall, Done };
 Stage g_stage = Stage::Cases;
 
 /// Where the swap stage is in the sequence above.
@@ -1393,209 +1251,12 @@ void runSwapTick() {
 /// Print the per-run facts that are EXPECTED to differ between the two builds, and assert the one
 /// thing each build must independently be able to say about itself: that the backing it was built
 /// with is the backing that actually ran.
-// ── Stage: listing ──────────────────────────────────────────────────────────
-//
-// A folder listing performs up to four directory opens and a typing prediction up to five reads, and every one of
-// them goes through the directory channel: the open is requested, the run suspends until the channel answers, and it
-// resumes at the open it was waiting for. Each run below is a step of this scenario's own tick machine, so the
-// channel's driver really answers between ticks; a tight loop here would never yield to it.
-//
-// Every run is checked twice over: its RESULT against what the fixture implies, and that it RESUMED rather than
-// restarted. A run that restarts asks again for opens it has already made, so requests must equal opens. A hold on
-// every open keeps each one pending across several ticks, so every run resumes from PENDING as well as UNKNOWN.
+// ── Fixtures and bounds shared by the stages below ──────────────────────────
 
-/// Everything a finished listing leaves behind that a caller can observe.
-struct ListingSnapshot {
-	std::string dir;
-	std::string entered;
-	int32_t selected = -1;
-	deluge::vector<std::string> names;
-};
-
-/// The fixture directory. More than FILE_ITEMS_MAX_NUM_ELEMENTS (20) entries, because that is what makes
-/// `cullSomeFileItems` fire and `arrivedInNewFolder`'s numFileItemsDeletedAtStart re-read happen: the SECOND open.
-constexpr const char* kListingDir = "LISTTEST";
-constexpr int32_t kListingEntries = 25;
-/// Mid-folder AND deliberately absent -- see beginOpenListing for why both halves matter.
-constexpr const char* kListingStartAt = "SONG012Z.XML";
-static_assert(kListingEntries > FILE_ITEMS_MAX_NUM_ELEMENTS,
-              "the fixture must overflow the file-item window, or no re-read is ever provoked");
-
-/// The fallback's CREATE case: a default directory deliberately not present, so the fallback has to make it. Removed
-/// before the case runs -- a leftover from a previous run would let the fallback's first attempt succeed.
-constexpr const char* kMakeDir = "MADEDIR";
-
-/// EMPTY on purpose: `pickBrandNewName` is only reached when a listing finds no files at all, and it is the path whose
-/// getUnusedSlot read defers from INSIDE the listing.
-constexpr const char* kEmptyDir = "EMPTYDIR";
-
-/// A directory comfortably past the ~230 entries that once panicked the readdir snapshot arena and bricked the device
-/// on open. The channel holds that snapshot across a request/collect gap, which is exactly what makes the arena's
-/// window longer.
-constexpr const char* kBigDir = "BIGLIST";
-constexpr int32_t kBigEntries = 300;
-static_assert(kBigEntries > 230, "the case must exceed the arena threshold it exists to guard");
-
-/// What a listing of LISTTEST or BIGLIST from its start holds: the fixture's first nine songs, in order, with the
-/// first selected. Measured with the read's edge trims in place. Without them the window held
-/// SONG000-009 and then SONG020-023: entries read after a cull that sorted into the region it had just deleted.
-constexpr std::array<const char*, 9> kReferenceNames = {"SONG000.XML", "SONG001.XML", "SONG002.XML",
-                                                        "SONG003.XML", "SONG004.XML", "SONG005.XML",
-                                                        "SONG006.XML", "SONG007.XML", "SONG008.XML"};
-
-/// Reaching prediction's SECOND read takes a big folder, and that is the point rather than an awkwardness of the
-/// fixture. The re-read happens when a search runs off the end of the CACHED window. In the 300-entry folder the
-/// window holds twenty, so the extra-zeroes branch (which clears `doneNewRead`) walks the extended string off the
-/// cached end and reads again -- exactly the case the re-read exists for.
-constexpr const char* kPredictDir = kBigDir;
-constexpr const char* kPredictPrefix = "SONG0129";
-/// Where that prediction lands from the list the reference listing leaves, measured: the first entry of
-/// its final window.
-constexpr const char* kPredictText = "SONG281";
-constexpr int32_t kPredictSelected = 0;
-/// Fewer reads than this and the prediction never resumed across a second read.
-constexpr int32_t kPredictMinReads = 2;
-/// Matches nothing however many zeroes are appended, so the prediction FAILS -- which is what the retraction cases
-/// need.
-constexpr const char* kMissingPrefix = "ZZZZNOPE";
-
-/// The name the save browser gives a brand-new song in EMPTYDIR, and the opens it takes: the listing's read, the
-/// slot-naming read from inside its selection, and the re-read for the new name. Measured against the fixture.
-constexpr const char* kNewName = "SONG1";
-constexpr int32_t kNewNameOpens = 3;
-
-/// The slot-naming fixture: two numbered songs, and one whose name sorts AFTER getUnusedSlot's "SONG:" search key.
-/// The save browser entered on it finds no exact match and names a brand-new song (`pickBrandNewName`), whose read
-/// keeps only what sorts before the key and numbers the next slot from the last entry kept: the one-sided trim is what
-/// keeps SONGZZZ from being that entry. Without it the slot comes out as SONG1.
-constexpr const char* kSlotDir = "SLOTTEST";
-constexpr const char* kSlotExpected = "SONG003";
-
-/// The variation fixture: a family "JAM", "JAM 2" .. "JAM 12" between ten names that sort before it and ten that sort
-/// after, 33 files, so the listing culls to a window around the name being saved over. The save browser entered on
-/// "JAM 11" must propose the family's next number. Probing "JAM 2", "JAM 3", ... against the window proposed "JAM 2",
-/// which is on the card: the low members had sorted out of the window.
-constexpr const char* kVariationDir = "VARTEST";
-constexpr const char* kVariationStartAt = "JAM 11.XML";
-constexpr const char* kVariationExpected = "JAM 13";
-
-/// How long every directory open is held in flight while the listing and by-path stages run, in milliseconds of the
-/// harness's virtual clock. Long enough that each open is still pending when it is asked for again on the next ticks.
-constexpr uint32_t kDirectoryHoldMs = 5;
 /// Ticks one run gets before it is called wedged. A run here takes a few dozen.
 constexpr int32_t kMaxRunTicks = 400;
 /// Ticks the DX cartridge page gets to land once the read has ended: the menu reaches it on the ticks after.
 constexpr int32_t kMaxDxLandTicks = 16;
-
-enum class ListingStep : uint8_t {
-	Fixture,
-	Reference,
-	Predict,
-	RetractUndone,
-	RetractKept,
-	BigFolder,
-	Fallback,
-	Create,
-	NewName,
-	SlotName,
-	Variation,
-	/// Unmounts the card, then lists: the tick after the new-name run.
-	Unmount,
-	Mount,
-	Finished,
-};
-ListingStep g_listingStep = ListingStep::Fixture;
-bool g_listingRunning = false;                                           ///< a run is in flight and being ticked
-Wait g_listingWait{g_report, "the listing run finishing", kMaxRunTicks}; ///< the bound on the run in flight
-int32_t g_listingRuns = 0;                                               ///< runs that finished
-int32_t g_runRequestsBefore = 0; ///< Browser::directoryRequests() when the run in flight began
-int32_t g_runOpensBefore = 0;    ///< Browser::totalDirectoryOpens() when the run in flight began
-int32_t g_slotCallsBefore = 0;   ///< Browser::unusedSlotCalls() when the new-name run began
-uint32_t g_mountNoticesBefore = 0;
-/// How many items the list held when the run in flight started. A suspended listing must not blank the list it is
-/// replacing -- but only where there WAS one, so a listing with nothing to preserve is not counted as a violation.
-size_t g_itemsWhenRunBegan = 0;
-/// Set if a suspended listing was ever seen with an empty list it should have been preserving.
-bool g_sawBlankWhileSuspended = false;
-
-/// Build kSlotDir. Idempotent, like buildFixtureDir: a reused image already has the files.
-void buildSlotFixture() {
-	(void)deluge::io::mkdir(kSlotDir);
-	for (const char* name : {"SONG001.XML", "SONG002.XML", "SONGZZZ.XML"}) {
-		char path[64];
-		snprintf(path, sizeof(path), "%s/%s", kSlotDir, name);
-		auto file = deluge::io::File::open(path, DELUGE_FILE_WRITE_CREATE_NEW);
-		if (!file.has_value()) {
-			continue; // already present from a previous run
-		}
-		const char body[] = "<song firmwareVersion=\"c1.3.0\"></song>";
-		(void)file->write(std::as_bytes(std::span{body, sizeof(body) - 1}));
-		(void)file->close();
-	}
-}
-
-/// Build kVariationDir. Idempotent, like buildSlotFixture.
-void buildVariationFixture() {
-	(void)deluge::io::mkdir(kVariationDir);
-	std::vector<std::string> names;
-	for (int32_t i = 0; i < 10; i++) {
-		char name[16];
-		snprintf(name, sizeof(name), "AAA%03d.XML", static_cast<int>(i));
-		names.emplace_back(name);
-		snprintf(name, sizeof(name), "ZED%03d.XML", static_cast<int>(i));
-		names.emplace_back(name);
-	}
-	names.emplace_back("JAM.XML");
-	for (int32_t i = 2; i <= 12; i++) {
-		names.push_back("JAM " + std::to_string(i) + ".XML");
-	}
-	for (const std::string& name : names) {
-		const std::string path = std::string{kVariationDir} + "/" + name;
-		auto file = deluge::io::File::open(path.c_str(), DELUGE_FILE_WRITE_CREATE_NEW);
-		if (!file.has_value()) {
-			continue; // already present from a previous run
-		}
-		const char body[] = "<song firmwareVersion=\"c1.3.0\"></song>";
-		(void)file->write(std::as_bytes(std::span{body, sizeof(body) - 1}));
-		(void)file->close();
-	}
-}
-
-ListingSnapshot takeListingSnapshot() {
-	ListingSnapshot snap;
-	snap.dir = Browser::currentDir;
-	snap.entered = Browser::enteredText;
-	snap.selected = BrowserListingAbProbe::selectedIndex();
-	for (const FileItem& item : Browser::listing.items()) {
-		snap.names.push_back(item.filename);
-	}
-	return snap;
-}
-
-/// The names in `snap`, comma-separated, for a failure message.
-std::string joinNames(const ListingSnapshot& snap) {
-	std::string all;
-	for (const std::string& name : snap.names) {
-		if (!all.empty()) {
-			all += ',';
-		}
-		all += name;
-	}
-	return all;
-}
-
-/// Whether `snap` lists exactly kReferenceNames.
-bool listsReferenceNames(const ListingSnapshot& snap) {
-	if (snap.names.size() != kReferenceNames.size()) {
-		return false;
-	}
-	for (size_t i = 0; i < kReferenceNames.size(); i++) {
-		if (snap.names[i] != kReferenceNames[i]) {
-			return false;
-		}
-	}
-	return true;
-}
 
 /// Create a directory of `count` tiny song files. Idempotent: a re-run of the harness against a
 /// reused image finds them already there.
@@ -1612,12 +1273,11 @@ bool buildFixtureDir(const char* dir, int32_t count) {
 		(void)file->write(std::as_bytes(std::span{body, sizeof(body) - 1}));
 		(void)file->close();
 	}
-	// Prove the fixture is what the case needs rather than assuming it. A directory that came back
-	// short would make the big-folder case stop exercising the arena threshold while still reporting
-	// a green run -- the "gate that covers nothing" shape.
+	// Prove the fixture is what the case needs rather than assuming it: a directory that came back short would leave
+	// a case reporting green over a fixture it never had.
 	auto opened = deluge::io::Directory::open(dir);
 	if (!opened.has_value()) {
-		g_report.fail("LISTING could not open fixture %s", dir);
+		g_report.fail("FIXTURE could not open %s", dir);
 		return false;
 	}
 	int32_t counted = 0;
@@ -1631,374 +1291,10 @@ bool buildFixtureDir(const char* dir, int32_t count) {
 		}
 	}
 	if (counted < count) {
-		g_report.fail("LISTING fixture %s has %d entries, needs %d", dir, counted, count);
+		g_report.fail("FIXTURE %s has %d entries, needs %d", dir, counted, count);
 		return false;
 	}
 	return true;
-}
-
-/// Note where the counters stand, so a finished run's own requests and opens can be told from everything before it.
-void markCounters() {
-	g_runRequestsBefore = Browser::directoryRequests();
-	g_runOpensBefore = Browser::totalDirectoryOpens();
-}
-
-int32_t runRequests() {
-	return Browser::directoryRequests() - g_runRequestsBefore;
-}
-
-int32_t runOpens() {
-	return Browser::totalDirectoryOpens() - g_runOpensBefore;
-}
-
-/// Require the finished run to have RESUMED at every open: exactly one channel request per open, and at least one
-/// open. A run that restarted from the top asks again for the opens it had already made.
-void checkResumed(const char* label) {
-	const int32_t requests = runRequests();
-	const int32_t opens = runOpens();
-	if (opens == 0) {
-		g_report.fail("LISTING %s made no open at all", label);
-	}
-	else if (requests != opens) {
-		g_report.fail("LISTING %s made %d request(s) for %d open(s) -- an open was asked for again, so the run "
-		              "restarted instead of resuming",
-		              label, requests, opens);
-	}
-}
-
-/// Begin the run for `step`. Call immediately BEFORE starting it: a prediction makes its first request inline.
-void beginRun(ListingStep step) {
-	g_listingStep = step;
-	markCounters();
-	g_itemsWhenRunBegan = Browser::listing.size();
-	g_listingWait.restart();
-	g_listingRunning = true;
-}
-
-/// End the stage, releasing the hold so nothing after it runs with its opens delayed.
-void finishListingStage() {
-	deluge_file_directory_set_latency_ms(0);
-	g_listingRunning = false;
-	g_listingStep = ListingStep::Finished;
-}
-
-/// The marker name of a listing step.
-const char* listingStepName(ListingStep step) {
-	switch (step) {
-	case ListingStep::Fixture:
-		return "fixture";
-	case ListingStep::Reference:
-		return "reference";
-	case ListingStep::Predict:
-		return "predict";
-	case ListingStep::RetractUndone:
-		return "retraction(undone)";
-	case ListingStep::RetractKept:
-		return "retraction(kept)";
-	case ListingStep::BigFolder:
-		return "big";
-	case ListingStep::Fallback:
-		return "fallback";
-	case ListingStep::Create:
-		return "create";
-	case ListingStep::NewName:
-		return "newname";
-	case ListingStep::SlotName:
-		return "slotname";
-	case ListingStep::Variation:
-		return "variation";
-	case ListingStep::Unmount:
-		return "unmount";
-	case ListingStep::Mount:
-		return "mount";
-	case ListingStep::Finished:
-		return "finished";
-	}
-	return "?";
-}
-
-/// One tick of the run in flight. @return Whether it has finished.
-bool tickRun() {
-	switch (g_listingStep) {
-	case ListingStep::Predict:
-	case ListingStep::RetractUndone:
-	case ListingStep::RetractKept:
-		// A prediction that suspended stays active until the load browser's tick finishes it.
-		if (BrowserListingAbProbe::predicting()) {
-			BrowserListingAbProbe::tick();
-		}
-		return !BrowserListingAbProbe::predicting();
-	case ListingStep::NewName:
-	case ListingStep::SlotName:
-	case ListingStep::Variation:
-		if (BrowserListingAbProbe::inProgress()) {
-			BrowserListingAbProbe::tickSave();
-		}
-		return !BrowserListingAbProbe::inProgress();
-	default:
-		// Checked BEFORE the tick, so it observes the state a user would see between frames.
-		if (g_itemsWhenRunBegan > 0 && BrowserListingAbProbe::inProgress() && Browser::listing.empty()) {
-			g_sawBlankWhileSuspended = true;
-		}
-		if (BrowserListingAbProbe::inProgress()) {
-			BrowserListingAbProbe::tick();
-		}
-		return !BrowserListingAbProbe::inProgress();
-	}
-}
-
-/// Check the run that just finished, then start the next one.
-void finishRun() {
-	const ListingSnapshot got = takeListingSnapshot();
-	switch (g_listingStep) {
-	case ListingStep::Reference: {
-		const int32_t deferrals = BrowserListingAbProbe::deferrals();
-		printf("SP-LISTING reference entries=%zu opens=%d requests=%d deferrals=%d\n", got.names.size(), runOpens(),
-		       runRequests(), deferrals);
-		checkResumed("reference");
-		if (runOpens() < 2) {
-			g_report.fail("LISTING reference made only %d open(s) -- the re-read after the cull never happened",
-			              runOpens());
-		}
-		// Each request is one UNKNOWN answer, and so one deferral. Deferrals beyond that are PENDING answers: an open
-		// still in flight when asked again. None at all means the hold kept nothing pending and resuming from PENDING
-		// went untested.
-		if (deferrals <= runRequests()) {
-			g_report.fail("LISTING reference deferred %d time(s) for %d request(s) -- no open was ever still pending "
-			              "when asked again",
-			              deferrals, runRequests());
-		}
-		if (!listsReferenceNames(got) || got.entered != "SONG000" || got.selected != 0) {
-			g_report.fail("LISTING reference listed %s entered=%s sel=%d, wanted SONG000-008 entered=SONG000 sel=0",
-			              joinNames(got).c_str(), got.entered.c_str(), got.selected);
-		}
-		// A prediction searches the list a listing leaves, as a keystroke does, so it runs straight after this one.
-		beginRun(ListingStep::Predict);
-		BrowserListingAbProbe::beginPrediction(kPredictDir, kPredictPrefix, std::nullopt);
-		return;
-	}
-
-	case ListingStep::Predict:
-		printf("SP-PREDICT text=%s selected=%d reads=%d requests=%d\n", got.entered.c_str(), got.selected, runOpens(),
-		       runRequests());
-		checkResumed("predict");
-		if (got.entered != kPredictText || got.selected != kPredictSelected || runOpens() < kPredictMinReads) {
-			g_report.fail("PREDICT text=%s selected=%d reads=%d, wanted %s selected=%d reads>=%d", got.entered.c_str(),
-			              got.selected, runOpens(), kPredictText, kPredictSelected, kPredictMinReads);
-		}
-		// Only the pad-typing caller undoes. Its undo must happen even when the prediction fails on a LATER tick, long
-		// after that caller returned true and moved on.
-		beginRun(ListingStep::RetractUndone);
-		BrowserListingAbProbe::beginPrediction(kPredictDir, kMissingPrefix,
-		                                       static_cast<int32_t>(strlen(kMissingPrefix)) - 1);
-		return;
-
-	case ListingStep::RetractUndone: {
-		const int32_t wanted = static_cast<int32_t>(strlen(kMissingPrefix)) - 1;
-		printf("SP-PREDICT retraction undone editPos=%d wanted=%d reads=%d requests=%d\n",
-		       BrowserListingAbProbe::editPos(), wanted, runOpens(), runRequests());
-		checkResumed("retraction(undone)");
-		if (BrowserListingAbProbe::editPos() != wanted) {
-			g_report.fail("PREDICT the pad site's failure left editPos=%d, wanted %d", BrowserListingAbProbe::editPos(),
-			              wanted);
-		}
-		beginRun(ListingStep::RetractKept);
-		BrowserListingAbProbe::beginPrediction(kPredictDir, kMissingPrefix, std::nullopt);
-		return;
-	}
-
-	case ListingStep::RetractKept: {
-		const int32_t wanted = static_cast<int32_t>(strlen(kMissingPrefix));
-		printf("SP-PREDICT retraction kept editPos=%d wanted=%d reads=%d requests=%d\n",
-		       BrowserListingAbProbe::editPos(), wanted, runOpens(), runRequests());
-		checkResumed("retraction(kept)");
-		if (BrowserListingAbProbe::editPos() != wanted) {
-			g_report.fail("PREDICT a non-pad failure moved editPos to %d, wanted %d", BrowserListingAbProbe::editPos(),
-			              wanted);
-		}
-		printf("SP-PREDICT-SUMMARY runs=3\n");
-		// Surviving the open at all is the property of the next run: >230 entries once panicked the snapshot arena on
-		// open and bricked the device.
-		beginRun(ListingStep::BigFolder);
-		BrowserListingAbProbe::beginOpenListing(kBigDir, kListingStartAt);
-		return;
-	}
-
-	case ListingStep::BigFolder:
-		printf("SP-LISTING big entries=%d listed=%zu requests=%d deferrals=%d\n", kBigEntries, got.names.size(),
-		       runRequests(), BrowserListingAbProbe::deferrals());
-		checkResumed("big");
-		if (!listsReferenceNames(got) || got.entered != "SONG000" || got.selected != 0) {
-			g_report.fail("LISTING big listed %s entered=%s sel=%d, wanted SONG000-008 entered=SONG000 sel=0",
-			              joinNames(got).c_str(), got.entered.c_str(), got.selected);
-		}
-		// The missing-folder fallback, landing on a directory big enough to CULL, entered WITH a search string. All
-		// three matter. The fallback drops the search string, and dropping it without also resetting
-		// catalogSearchDirection sends the cull into a search for a name that is no longer there. So this case covers
-		// both halves: that the fallback happens at all, and that it does not take that fault with it.
-		beginRun(ListingStep::Fallback);
-		BrowserListingAbProbe::beginOpenListing("NOSUCHDIR", kListingStartAt, kBigDir);
-		return;
-
-	case ListingStep::Fallback:
-		printf("SP-LISTING fallback dir=%s listed=%zu requests=%d deferrals=%d\n", got.dir.c_str(), got.names.size(),
-		       runRequests(), BrowserListingAbProbe::deferrals());
-		checkResumed("fallback");
-		if (!deluge::string::caselessEquals(got.dir, kBigDir) || !listsReferenceNames(got)) {
-			g_report.fail("LISTING fallback landed on dir=%s listing %s, wanted %s listing SONG000-008",
-			              got.dir.c_str(), joinNames(got).c_str(), kBigDir);
-		}
-		// Now the same fallback against a default directory that does NOT exist, so it has to be created. After boot
-		// the creation rides the channel's request, on the storage tier, with the open.
-		(void)deluge::io::unlink(kMakeDir);
-		if (deluge::io::Directory::open(kMakeDir).has_value()) {
-			g_report.fail("LISTING fixture: %s still exists, the create case would test nothing", kMakeDir);
-			finishListingStage();
-			return;
-		}
-		beginRun(ListingStep::Create);
-		BrowserListingAbProbe::beginOpenListing("NOSUCHDIR2", kListingStartAt, kMakeDir);
-		return;
-
-	case ListingStep::Create: {
-		const bool exists = deluge::io::Directory::open(kMakeDir).has_value();
-		printf("SP-LISTING create dir=%s exists=%d requests=%d deferrals=%d\n", got.dir.c_str(), exists ? 1 : 0,
-		       runRequests(), BrowserListingAbProbe::deferrals());
-		checkResumed("create");
-		if (!exists || !deluge::string::caselessEquals(got.dir, kMakeDir) || !got.names.empty()) {
-			g_report.fail("LISTING create: landed on %s listing %zu entries, %s exists=%d", got.dir.c_str(),
-			              got.names.size(), kMakeDir, exists ? 1 : 0);
-		}
-		// A listing that finds NO files names a brand-new slot, and naming it reads the folder again (getUnusedSlot)
-		// from INSIDE the listing. A deferral there must SUSPEND the listing, not fail it and not restart it --
-		// `pickBrandNewName`'s `enteredText.empty()` guard is what stops a resumption naming twice.
-		g_slotCallsBefore = Browser::unusedSlotCalls();
-		beginRun(ListingStep::NewName);
-		BrowserListingAbProbe::beginSaveListing(kEmptyDir);
-		return;
-	}
-
-	case ListingStep::NewName:
-		// slotCalls is reported, not asserted: a naming read that deferred and was then re-run is legitimately two
-		// calls. It is here because it is what first exposed a restart, when an open count that reset on re-arm could
-		// not see one.
-		printf("SP-NEWNAME name=%s opens=%d requests=%d slotCalls=%d deferrals=%d\n", got.entered.c_str(), runOpens(),
-		       runRequests(), Browser::unusedSlotCalls() - g_slotCallsBefore, BrowserListingAbProbe::deferrals());
-		checkResumed("newname");
-		if (got.entered != kNewName || runOpens() != kNewNameOpens) {
-			g_report.fail("NEWNAME the save browser named %s in %d open(s), wanted %s in %d", got.entered.c_str(),
-			              runOpens(), kNewName, kNewNameOpens);
-		}
-		// The same naming in a folder that already holds numbered songs, as a user saving a new song there sees it.
-		buildSlotFixture();
-		beginRun(ListingStep::SlotName);
-		BrowserListingAbProbe::beginSaveListing(kSlotDir);
-		return;
-
-	case ListingStep::SlotName:
-		printf("SP-SLOT dir=%s name=%s\n", kSlotDir, got.entered.c_str());
-		checkResumed("slotname");
-		if (got.entered != kSlotExpected) {
-			g_report.fail("SLOT named %s, wanted %s -- an entry sorting after the search key stayed in the read, "
-			              "and the slot was numbered from it",
-			              got.entered.c_str(), kSlotExpected);
-		}
-		// Saving over a song whose family runs past the listing's window.
-		buildVariationFixture();
-		beginRun(ListingStep::Variation);
-		BrowserListingAbProbe::beginSaveListing(kVariationDir, kVariationStartAt);
-		return;
-
-	case ListingStep::Variation:
-		printf("SP-VARIATION dir=%s name=%s opens=%d\n", kVariationDir, got.entered.c_str(), runOpens());
-		checkResumed("variation");
-		if (got.entered != kVariationExpected) {
-			g_report.fail("VARIATION saving over %s proposed %s, wanted %s -- the name's family was judged from the "
-			              "listing's window, not the whole folder",
-			              kVariationStartAt, got.entered.c_str(), kVariationExpected);
-		}
-		g_listingStep = ListingStep::Unmount;
-		return;
-
-	case ListingStep::Mount: {
-		// One notice, not zero and not two. Zero is the hazard the mount generation exists for: a driver that mounts
-		// silently leaves the filesystem mounted, and an edge detector that sampled a one-off mounted/unmounted
-		// flag around its own mount call would skip the notification forever. Two is the other side of it -- both
-		// initSD() and the tick surface noticing the same mount.
-		const uint32_t notices = StorageManager::cardMountNotices() - g_mountNoticesBefore;
-		printf("SP-LISTING mount listed=%zu notices=%u requests=%d deferrals=%d\n", got.names.size(), notices,
-		       runRequests(), BrowserListingAbProbe::deferrals());
-		checkResumed("mount");
-		if (!listsReferenceNames(got)) {
-			g_report.fail("LISTING mount: listed %s from an unmounted card, wanted SONG000-008",
-			              joinNames(got).c_str());
-		}
-		if (notices != 1) {
-			g_report.fail("LISTING mount: the mount edge fired %u times, wanted exactly 1", notices);
-		}
-		if (g_sawBlankWhileSuspended) {
-			g_report.fail("LISTING a suspended listing blanked the folder it was replacing");
-		}
-		printf("SP-LISTING-SUMMARY runs=%d big=%d blanked=%d\n", g_listingRuns, kBigEntries,
-		       g_sawBlankWhileSuspended ? 1 : 0);
-		finishListingStage();
-		return;
-	}
-
-	case ListingStep::Fixture:
-	case ListingStep::Unmount:
-	case ListingStep::Finished:
-		finishListingStage();
-		return;
-	}
-}
-
-void runListingTick() {
-	if (g_listingRunning) {
-		const bool finished = tickRun();
-		switch (g_listingWait.poll(finished)) {
-		case WaitState::Pending:
-			return; // still waiting on the channel; the tick surface runs it again
-		case WaitState::Expired:
-			printf("SP-LISTING-WEDGED step=%s\n", listingStepName(g_listingStep));
-			finishListingStage();
-			return;
-		case WaitState::Met:
-			break;
-		}
-		g_listingRunning = false;
-		g_listingRuns++;
-		finishRun();
-		return;
-	}
-
-	switch (g_listingStep) {
-	case ListingStep::Fixture:
-		// Every fixture up front: the prediction runs straight after the reference listing and searches BIGLIST.
-		if (!buildFixtureDir(kListingDir, kListingEntries) || !buildFixtureDir(kEmptyDir, 0)
-		    || !buildFixtureDir(kBigDir, kBigEntries)) {
-			finishListingStage();
-			return;
-		}
-		deluge_file_directory_set_latency_ms(kDirectoryHoldMs);
-		beginRun(ListingStep::Reference);
-		BrowserListingAbProbe::beginOpenListing(kListingDir, kListingStartAt);
-		return;
-
-	case ListingStep::Unmount:
-		// Now with the filesystem UNMOUNTED. Mounting is real card I/O, so it belongs to the channel's driver, not to
-		// StorageManager::initSD() on the interaction tier. The listing has to succeed anyway, and -- the half that is
-		// invisible in its result -- the unmounted->mounted edge has to reach firstCardRead() exactly once, even though
-		// nothing in C++ did the mounting.
-		g_mountNoticesBefore = StorageManager::cardMountNotices();
-		deluge_efatfs_unmount();
-		beginRun(ListingStep::Mount);
-		BrowserListingAbProbe::beginOpenListing(kListingDir, kListingStartAt);
-		return;
-
-	default:
-		return;
-	}
 }
 
 // ---- Acquire stage -------------------------------------------------------
@@ -2090,7 +1386,7 @@ bool buildPresetFixture(const char* dir, const char* namePrefix, int32_t count) 
 // state after it -- reading in the SAME tick as the gesture would see the state before it, not a race
 // so much as a guarantee that the walk has not run yet.
 //
-// The recursive descent (`PresetWalk::stepScanFiles`, then `PresetWalk::stepDescend` in `gui/ui/load/preset_walk.cpp`;
+// The recursive descent (`PresetWalk::scan` in `gui/ui/shell_host/walks/preset_walk.cpp`;
 // main's `LoadInstrumentPresetUI::findAnUnlaunchedPresetIncludingWithinSubfolders` in
 // `origin/main:src/deluge/gui/ui/load/load_instrument_preset_ui.cpp`) is only reached once the TOP LEVEL is exhausted
 // -- a preset sitting at the top level is always returned first, however many subfolders sit alongside it. So the
@@ -2210,8 +1506,7 @@ constexpr int32_t kAcqEnterY = kGridHeight - 1;
 // rather than skipping quietly.
 int32_t g_acqAuditionRow = -1;
 
-/// The instrument name an acquisition settled on, or "" if it failed. Reads the Output's name
-/// rather than any FileItem -- a FileItem does not survive emptyFileItems().
+/// The instrument name an acquisition settled on, or "" if it failed: the Output's own name.
 std::string acquiredName(Output* output) {
 	return (output != nullptr) ? output->name : std::string{};
 }
@@ -2220,7 +1515,7 @@ std::string acquiredName(Output* output) {
 /// dispatches has not run by the time this returns (see the doc above AcquireStep). Callers read the
 /// outcome via currentAcquiredName() from their step's own `*Check` state, one tick later.
 void dispatchAcquisitionGesture() {
-	BrowserListingAbProbe::beginNewInstrumentAcquisition(kAcqRow);
+	SongPreviewAcquireProbe::beginNewInstrumentAcquisition(kAcqRow);
 }
 
 /// Whether @p step reads a dispatched gesture's outcome, and so must wait for its acquisition to end: a change-type
@@ -2408,7 +1703,7 @@ void runAcquireTick() {
 		// the wrong reason, the same same-tick trap the rest of this stage avoids. So the
 		// counter is read one tick later, in NonAudioCheck, like every other dispatched gesture here.
 		g_acqNonAudioBefore = acqDispatches();
-		BrowserListingAbProbe::changeOutputType(OutputType::CV);
+		SongPreviewAcquireProbe::changeOutputType(OutputType::CV);
 		g_acquireStep = AcquireStep::NonAudioCheck;
 		break;
 	}
@@ -2437,7 +1732,7 @@ void runAcquireTick() {
 		}
 		g_acqViewNameBefore = acquiredName(g_viewClip->output);
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::navigateThroughPresetsForInstrumentClip(g_viewClip, 1);
+		SongPreviewAcquireProbe::navigateThroughPresetsForInstrumentClip(g_viewClip, 1);
 		g_acquireStep = AcquireStep::ViewNavigateCheck;
 		break;
 	}
@@ -2469,7 +1764,7 @@ void runAcquireTick() {
 		// SAME tick, unlike every dispatched gesture above -- see AcquireStep::NonAudio's doc for why
 		// that's legitimate only for the synchronous arm.
 		g_acqViewBefore = acqDispatches();
-		const bool ok = BrowserListingAbProbe::changeOutputType(g_viewClip, OutputType::CV);
+		const bool ok = SongPreviewAcquireProbe::changeOutputType(g_viewClip, OutputType::CV);
 		printf("SP-ACQUIRE view-changetype-cv ok=%d type=%d\n", ok ? 1 : 0, static_cast<int>(g_viewClip->output->type));
 		if (!ok || g_viewClip->output->type != OutputType::CV) {
 			g_report.fail("ACQUIRE View::changeOutputType(CV) did not complete synchronously");
@@ -2503,7 +1798,7 @@ void runAcquireTick() {
 		// so this is not a narrower proof, just a safer one. Recorded here rather than silently
 		// substituted.
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::changeOutputType(g_viewClip, OutputType::SYNTH);
+		SongPreviewAcquireProbe::changeOutputType(g_viewClip, OutputType::SYNTH);
 		g_acquireStep = AcquireStep::ViewChangeTypeSynthCheck;
 		break;
 	}
@@ -2525,13 +1820,13 @@ void runAcquireTick() {
 		// The MIDI/CV fast path for SessionView's Grid output-type button: it must
 		// call completeChangeOutputType() INLINE, reading no card. Readable in the SAME tick precisely
 		// because it is the synchronous arm -- see AcquireStep::NonAudio's doc.
-		if (!BrowserListingAbProbe::aimGridPressAt(g_viewClip)) {
+		if (!SongPreviewAcquireProbe::aimGridPressAt(g_viewClip)) {
 			g_report.fail("ACQUIRE grid coordinates do not resolve back to the session clip");
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::sessionButtonChangeOutputType(deluge::hid::button::CV);
+		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::hid::button::CV);
 		printf("SP-ACQUIRE session-changetype-cv type=%d\n", static_cast<int>(g_viewClip->output->type));
 		if (g_viewClip->output->type != OutputType::CV) {
 			g_report.fail("ACQUIRE SessionView's Grid changeOutputType(CV) did not complete synchronously");
@@ -2552,13 +1847,13 @@ void runAcquireTick() {
 		// CV -> SYNTH, so the type really does change and an unwired SessionChangeType arm leaves the
 		// clip on CV. SYNTH rather than KIT for the same reason AcquireStep::ViewChangeTypeSynth gives:
 		// the two share this code path exactly, and only SYNTH has a fixture proven safe to load.
-		if (!BrowserListingAbProbe::aimGridPressAt(g_viewClip)) {
+		if (!SongPreviewAcquireProbe::aimGridPressAt(g_viewClip)) {
 			g_report.fail("ACQUIRE grid coordinates do not resolve back to the session clip");
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::sessionButtonChangeOutputType(deluge::hid::button::SYNTH);
+		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::hid::button::SYNTH);
 		g_acquireStep = AcquireStep::SessionChangeTypeSynthCheck;
 		break;
 	}
@@ -2583,7 +1878,7 @@ void runAcquireTick() {
 		// gesture ABOVE them, so this drives the gesture.
 		g_acqNewTrackClipsBefore = std::ssize(currentSong->live.clips.session_clips);
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::pressEmptyPad(kAcqNewTrackX, kAcqNewTrackY);
+		SongPreviewAcquireProbe::pressEmptyPad(kAcqNewTrackX, kAcqNewTrackY);
 		// Nothing may have been created yet: the op is only ENQUEUED here.
 		if (std::ssize(currentSong->live.clips.session_clips) != g_acqNewTrackClipsBefore) {
 			g_report.fail("ACQUIRE the empty-pad gesture created a clip synchronously; it reads the card");
@@ -2624,7 +1919,7 @@ void runAcquireTick() {
 		if (currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
 			g_report.fail("ACQUIRE the created clip was not left held -- completeNewTrack()'s tail did not run");
 		}
-		if (BrowserListingAbProbe::newTrackPressHeld()) {
+		if (SongPreviewAcquireProbe::newTrackPressHeld()) {
 			g_report.fail("ACQUIRE the new-track held marker outlived its gesture");
 		}
 		g_acquireStep = AcquireStep::SessionNavigate;
@@ -2646,14 +1941,14 @@ void runAcquireTick() {
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
-		if (!BrowserListingAbProbe::aimGridPressAt(g_acqNewTrackClip)) {
+		if (!SongPreviewAcquireProbe::aimGridPressAt(g_acqNewTrackClip)) {
 			g_report.fail("ACQUIRE grid coordinates do not resolve back to the created clip");
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
 		g_acqViewNameBefore = acquiredName(g_acqNewTrackClip->output);
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::commandChangeClipPreset(1);
+		SongPreviewAcquireProbe::commandChangeClipPreset(1);
 		g_acquireStep = AcquireStep::SessionNavigateCheck;
 		break;
 	}
@@ -2684,12 +1979,12 @@ void runAcquireTick() {
 		// against it. The check below asserts the held outcome the synchronous version produced.
 		g_acqNewTrackClipsBefore = std::ssize(currentSong->live.clips.session_clips);
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::beginGridNewTrackEnter(kAcqEnterX, kAcqEnterY);
+		SongPreviewAcquireProbe::beginGridNewTrackEnter(kAcqEnterX, kAcqEnterY);
 		if (std::ssize(currentSong->live.clips.session_clips) != g_acqNewTrackClipsBefore) {
 			g_report.fail("ACQUIRE the grid ENTER gesture created a clip synchronously; it reads the card");
 		}
 		// The caller's tail, which is what resets the coordinates the completion must NOT re-read.
-		BrowserListingAbProbe::endGridPress();
+		SongPreviewAcquireProbe::endGridPress();
 		g_acquireStep = AcquireStep::SessionNewTrackEnterCheck;
 		break;
 	}
@@ -2718,8 +2013,8 @@ void runAcquireTick() {
 		break;
 	}
 	case AcquireStep::ViewNewInstrument: {
-		// The shift/FM new-instrument gesture: a DIFFERENT card read from every step above (Browser::
-		// getUnusedSlot(), not one of the preset acquirer's three readers). Deliberately LAST: it
+		// The shift/FM new-instrument gesture: a DIFFERENT card read from every step above (the slot name's
+		// SlotNameScan, not the Unlaunched search). Deliberately LAST: it
 		// creates a genuinely new "SYNT<N>"-named Instrument and adds
 		// it to the live Song (createNewInstrument() -> currentSong->addOutput()), which earlier steps'
 		// Unlaunched scans would otherwise pick up as an
@@ -2738,7 +2033,7 @@ void runAcquireTick() {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		g_acqViewNameBefore = acquiredName(clip->output);
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::createNewInstrument(OutputType::SYNTH, false);
+		SongPreviewAcquireProbe::createNewInstrument(OutputType::SYNTH, false);
 		g_acquireStep = AcquireStep::ViewNewInstrumentCheck;
 		break;
 	}
@@ -2752,9 +2047,9 @@ void runAcquireTick() {
 			              "expected 1",
 			              dispatched);
 		}
-		// The real outcome: getUnusedSlot() names the new instrument from the "SYNT:"-prefixed slot
-		// search (browser.cpp), which nothing in this fixture's SYNTHS folder collides with, so a
-		// working ViewNewInstrument arm MUST land on a freshly minted "SYNT"-prefixed name -- proving
+		// The real outcome: SlotNameScan names the new instrument from the slot before "SYNT:", which nothing in this
+		// fixture's SYNTHS folder collides with, so a working ViewNewInstrument arm MUST land on a freshly minted
+		// "SYNT"-prefixed name -- proving
 		// InstrumentClipMinder::createNewInstrument() actually ran the card read AND
 		// InstrumentClipView::completeNewInstrument() actually ran the swap, not merely that the op
 		// executed (a dispatch-count-only check would pass identically with the switch arm still an
@@ -2762,7 +2057,7 @@ void runAcquireTick() {
 		if (nameAfter == g_acqViewNameBefore || !nameAfter.starts_with("SYNT")) {
 			g_report.fail("ACQUIRE createNewInstrument did not create a new, unused-slot-named "
 			              "instrument -- ViewNewInstrument's switch arm may not be wired, or "
-			              "Browser::getUnusedSlot() never ran");
+			              "its slot name was never read");
 		}
 		g_acquireStep = AcquireStep::ArrangerAuditionPad;
 		break;
@@ -2781,7 +2076,7 @@ void runAcquireTick() {
 		// this stage leave it wherever their own gestures left it (SessionNewTrackEnter leaves a clip
 		// held), and auditionPadAction() only takes the new-press branch from UI_MODE_NONE.
 		currentUIMode = UI_MODE_NONE;
-		g_acqAuditionRow = BrowserListingAbProbe::firstEmptyArrangerRow();
+		g_acqAuditionRow = SongPreviewAcquireProbe::firstEmptyArrangerRow();
 		if (g_acqAuditionRow < 0) {
 			g_report.fail("ACQUIRE no empty arranger row left to press -- the new-instrument branch is "
 			              "unreachable, so this step would pass without covering it");
@@ -2789,7 +2084,7 @@ void runAcquireTick() {
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/true);
+		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/true);
 		// The press must NOT have entered the audition mode yet: on this backing the Output does not
 		// exist, so anything the handler did with it here would be acting on a row it has not filled.
 		if (currentUIMode != UI_MODE_NONE) {
@@ -2822,7 +2117,7 @@ void runAcquireTick() {
 		// released row matches yPressedActual, so this also proves the completion left that member
 		// pointing at the pad that was actually pressed rather than at whatever an earlier gesture left
 		// there. Without it the stage would also walk away leaving a note sounding.
-		BrowserListingAbProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/false);
+		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/false);
 		if (currentUIMode != UI_MODE_NONE) {
 			g_report.fail("ACQUIRE releasing the audition pad left mode %d -- the completion's "
 			              "yPressedActual does not match the pad that was pressed",
@@ -2842,15 +2137,15 @@ void runAcquireTick() {
 		// during the queue drain after this function returns (see the doc above AcquireStep), which is
 		// exactly the ordering a real fast tap produces.
 		currentUIMode = UI_MODE_NONE;
-		g_acqAuditionRow = BrowserListingAbProbe::firstEmptyArrangerRow();
+		g_acqAuditionRow = SongPreviewAcquireProbe::firstEmptyArrangerRow();
 		if (g_acqAuditionRow < 0) {
 			g_report.fail("ACQUIRE no empty arranger row left for the release-during-flight press");
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		BrowserListingAbProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/true);
-		BrowserListingAbProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/false);
+		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/true);
+		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/false);
 		g_acquireStep = AcquireStep::ArrangerAuditionReleaseCheck;
 		break;
 	}
@@ -2879,513 +2174,18 @@ void runAcquireTick() {
 	}
 }
 
-// ── Stage: listing by path ──────────────────────────────────────────────────
-//
-// A ByPath listing must answer "is this file still there?" -- not with a StorageManager::fileExists()
-// pre-flight, which would be a blocking card open before every favourite open. The absent case is the one that
-// matters: a `fileIndexSelected > fileItems.size()` test cannot catch a missing file: `searchFileItems` returns an
-// INSERTION POINT, always <= size, so a deleted file falls straight through and the browser opens whatever sorted
-// into its place.
-//
-// Through a load browser that is really on the UI stack, because whether a failed listing leaves it open is part of
-// what is checked. After the acquire and DX stages: the DX stage closes the one browser it opened, so nothing this
-// stage relies on changes.
+// ── Stall bounds ────────────────────────────────────────────────────────────
 
-/// A song the fixture made, the name opening it by path must select, and a song it never made.
-constexpr const char* kByPathPresent = "LISTTEST/SONG005.XML";
-constexpr const char* kByPathPresentName = "SONG005";
-constexpr const char* kByPathAbsent = "LISTTEST/SONG999.XML";
-
-/// How long the stall cases hold every directory open, in milliseconds of the harness's virtual clock.
+/// How long the stall cases hold every open, in milliseconds of the harness's virtual clock.
 constexpr uint32_t kStallHoldMs = 30000;
 /// The margin a stall case waits past the bound it proves before calling the give-up missing.
 constexpr uint64_t kStallMarginUs = 2'000'000;
-/// How long, in virtual time, a listing stall case waits for the browser to give up: its bound and a margin.
-constexpr uint64_t kListingStallWindowUs = Browser::kDirectoryStallUs + kStallMarginUs;
 /// How long the DX stall case waits for the cartridge load to give up: its bound and a margin.
 constexpr uint64_t kDxStallWindowUs = deluge::gui::ui::DxCartridgeRead::kStallUs + kStallMarginUs;
 /// How long the preview stall case waits for the preview to give up: its bound and a margin.
 constexpr uint64_t kPreviewStallWindowUs = deluge::gui::shell_host::kSongPreviewStallUs + kStallMarginUs;
-static_assert(uint64_t{kStallHoldMs} * 1000 > kListingStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs
-                  && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
+static_assert(uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
               "every hold must outlast the wait for the give-up it holds for");
-
-/// Turns the forward reload may take to reach the window's edge: LISTTEST holds 25 songs against a 20-entry window, so
-/// no position in the window is more than 20 turns from its last entry. Not a Wait: it counts encoder turns, not
-/// ticks, and the reload check judges what its exhaustion leaves.
-constexpr int32_t kMaxReloadTurns = 25;
-/// The folder's first song, where a turn UP wraps round and has to reload from the other end.
-constexpr const char* kReloadFirst = "LISTTEST/SONG000.XML";
-constexpr const char* kReloadFirstName = "SONG000";
-/// The folder's last song, which that wrap must land on.
-constexpr const char* kReloadLastName = "SONG024";
-static_assert(kListingEntries == 25, "kReloadLastName names LISTTEST's last song");
-
-enum class ByPathStep : uint8_t {
-	Open,
-	OpenWait,
-	Present,
-	PresentWait,
-	Absent,
-	AbsentWait,
-	ReloadForward,
-	ReloadForwardWait,
-	ReloadWrapSeek,
-	ReloadWrapSeekWait,
-	ReloadWrap,
-	ReloadWrapWait,
-	ReloadWrapDown,
-	ReloadWrapDownWait,
-	ReloadStall,
-	ReloadStallWait,
-	StallInside,
-	StallInsideWait,
-	StallEntry,
-	StallEntryWait,
-	Finished,
-};
-ByPathStep g_byPathStep = ByPathStep::Open;
-/// Ticks the stall legs have waited, printed in their evidence lines; their bound is a virtual-time window.
-int32_t g_byPathTicks = 0;
-/// The bound on the listing in flight, and what it awaits: a leg that waits for a different listing starts a fresh one.
-Wait g_byPathWait{g_report, "", kMaxRunTicks};
-std::string_view g_byPathWaitFor;
-int32_t g_listingFailuresBefore = 0;
-/// What the load browser showed before a listing that is expected to fail, to check that it is put back.
-ListingSnapshot g_byPathBefore;
-/// The reload legs' state: turns taken toward the edge, what the browser showed before the turn that began the reload,
-/// whether it still showed that while the reload was pending, and the reload counters as they were before it.
-int32_t g_reloadTurns = 0;
-ListingSnapshot g_reloadBefore;
-bool g_reloadKeptWhilePending = false;
-int32_t g_reloadsRunBefore = 0;
-
-/// Whether two snapshots show the same listing: directory, entered text, selection and names.
-bool sameListing(const ListingSnapshot& a, const ListingSnapshot& b) {
-	return a.dir == b.dir && a.entered == b.entered && a.selected == b.selected && a.names == b.names;
-}
-
-/// End the stage, releasing the hold.
-void finishByPathStage() {
-	deluge_file_directory_set_latency_ms(0);
-	g_byPathStep = ByPathStep::Finished;
-}
-
-/// Start the next poll of byPathListingSettled() with a fresh wait, even for the listing it last awaited.
-void restartByPathWait() {
-	g_byPathWaitFor = {};
-}
-
-/// Tick the load browser while its listing runs. @return Whether the listing has finished; ends the stage itself when
-/// its wait expires.
-/// @param what What the listing is, as a literal: a different @p what than the last poll's starts a fresh wait.
-bool byPathListingSettled(const char* what) {
-	if (g_byPathWaitFor != what) {
-		g_byPathWait = Wait{g_report, what, kMaxRunTicks};
-		g_byPathWaitFor = what;
-	}
-	bool settled = !BrowserListingAbProbe::inProgress();
-	if (!settled) {
-		BrowserListingAbProbe::tick();
-		settled = !BrowserListingAbProbe::inProgress();
-	}
-	switch (g_byPathWait.poll(settled)) {
-	case WaitState::Pending:
-		return false;
-	case WaitState::Met:
-		return true;
-	case WaitState::Expired:
-		finishByPathStage();
-		return false;
-	}
-	return false;
-}
-
-/// The number in a fixture song's entered name -- "SONG005" is 5 -- or -1 for anything else.
-int32_t songNumber(const std::string& entered) {
-	if (entered.size() != 7 || entered.rfind("SONG", 0) != 0) {
-		return -1;
-	}
-	return std::atoi(entered.c_str() + 4);
-}
-
-/// Turn the load browser's select encoder by @p offset, as a user does. @return Whether the turn began a listing, which
-/// for a turn is always a reload.
-bool beginReloadTurn(int8_t offset) {
-	g_reloadBefore = takeListingSnapshot();
-	markCounters();
-	g_reloadsRunBefore = Browser::reloadsRun();
-	g_loadBrowser.selectEncoderAction(offset);
-	const bool began = BrowserListingAbProbe::inProgress();
-	printf("SP-PROBE reload turn=%d offset=%d from=%s entered=%s mode=%d began=%d\n", g_reloadTurns,
-	       static_cast<int>(offset), g_reloadBefore.entered.c_str(), Browser::enteredText.c_str(),
-	       static_cast<int>(currentUIMode), began ? 1 : 0);
-	if (began) {
-		// Nothing a pending reload does may reach the screen: the window it is replacing stays until it lands.
-		g_reloadKeptWhilePending = sameListing(takeListingSnapshot(), g_reloadBefore);
-	}
-	return began;
-}
-
-/// Report a reload that has landed, against the song it must have landed on.
-void reportReload(const char* kase, const std::string& want) {
-	const int32_t run = Browser::reloadsRun() - g_reloadsRunBefore;
-	const bool open = getCurrentUI() == &g_loadBrowser;
-	printf("SP-RELOAD case=%s from=%s entered=%s want=%s run=%d kept=%d opens=%d requests=%d open=%d turns=%d\n", kase,
-	       g_reloadBefore.entered.c_str(), Browser::enteredText.c_str(), want.c_str(), run,
-	       g_reloadKeptWhilePending ? 1 : 0, runOpens(), runRequests(), open ? 1 : 0, g_reloadTurns);
-	checkResumed(kase);
-	if (Browser::enteredText != want || run != 1 || !g_reloadKeptWhilePending || !open) {
-		g_report.fail("RELOAD case=%s entered=%s want=%s run=%d kept=%d open=%d: a reload must run once, keep the "
-		              "window it replaces on screen until it lands, and land on %s",
-		              kase, Browser::enteredText.c_str(), want.c_str(), run, g_reloadKeptWhilePending ? 1 : 0,
-		              open ? 1 : 0, want.c_str());
-	}
-}
-
-void runByPathTick() {
-	switch (g_byPathStep) {
-	case ByPathStep::Open:
-		// openUI() needs a root UI beneath it, and this harness boots without one.
-		changeRootUI(&arrangerView);
-		deluge_file_directory_set_latency_ms(kDirectoryHoldMs);
-		restartByPathWait();
-		if (!openUI(&g_loadBrowser)) {
-			g_report.fail("BYPATH the load browser did not open");
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::OpenWait;
-		return;
-
-	case ByPathStep::OpenWait:
-		// Its own listing first: a second listing begun over one still in flight would take over its machine.
-		if (!byPathListingSettled("the load browser's own listing")) {
-			return;
-		}
-		if (g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		if (getCurrentUI() != &g_loadBrowser) {
-			g_report.fail("BYPATH the load browser's own listing failed (error %d) and closed it",
-			              static_cast<int>(Browser::lastListingFailure()));
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::Present;
-		return;
-
-	case ByPathStep::Present:
-		markCounters();
-		restartByPathWait();
-		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathPresent);
-		g_byPathStep = ByPathStep::PresentWait;
-		return;
-
-	case ByPathStep::PresentWait: {
-		if (!byPathListingSettled("the present file's listing") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		const bool exact = BrowserListingAbProbe::foundExactMatch();
-		const bool open = getCurrentUI() == &g_loadBrowser;
-		printf("SP-BYPATH present exact=%d entered=%s open=%d opens=%d requests=%d\n", exact ? 1 : 0,
-		       Browser::enteredText.c_str(), open ? 1 : 0, runOpens(), runRequests());
-		checkResumed("bypath(present)");
-		if (!exact || Browser::enteredText != kByPathPresentName || !open) {
-			g_report.fail("BYPATH a file that exists did not open by path: exact=%d entered=%s open=%d", exact ? 1 : 0,
-			              Browser::enteredText.c_str(), open ? 1 : 0);
-		}
-		if (!open) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::Absent;
-		return;
-	}
-
-	case ByPathStep::Absent:
-		markCounters();
-		restartByPathWait();
-		g_listingFailuresBefore = Browser::listingFailures();
-		g_byPathBefore = takeListingSnapshot();
-		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathAbsent);
-		g_byPathStep = ByPathStep::AbsentWait;
-		return;
-
-	case ByPathStep::AbsentWait: {
-		if (!byPathListingSettled("the absent file's listing") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
-		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &g_loadBrowser;
-		const bool restored = sameListing(takeListingSnapshot(), g_byPathBefore);
-		printf("SP-BYPATH absent failed=%d error=%d open=%d restored=%d opens=%d requests=%d\n", failed,
-		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, runOpens(), runRequests());
-		checkResumed("bypath(absent)");
-		if (failed != 1 || error != Error::FILE_NOT_FOUND || !open || !restored) {
-			g_report.fail(
-			    "BYPATH a file that does not exist was not refused in place: failed=%d error=%d open=%d "
-			    "restored=%d, wanted one FILE_NOT_FOUND with the browser still open on the listing it had -- it must "
-			    "neither open whatever sorted into the missing file's place nor throw the user out of the browser",
-			    failed, static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0);
-		}
-		if (!open) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadForward;
-		return;
-	}
-
-	case ByPathStep::ReloadForward:
-		// SP-RELOAD fwd. One turn per tick, each settled before the next, until a turn begins a listing: that turn went
-		// past the window's last entry, and the listing it began is the reload.
-		if (!byPathListingSettled("a turn toward the window's edge") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		if (++g_reloadTurns > kMaxReloadTurns) {
-			g_report.fail("RELOAD case=fwd %d turns and none began a reload", kMaxReloadTurns);
-			finishByPathStage();
-			return;
-		}
-		restartByPathWait();
-		if (!beginReloadTurn(+1)) {
-			return; // still inside the window: turn again next tick
-		}
-		// A second turn while the reload is out. Refused, so the reload still lands one past the file it left.
-		g_loadBrowser.selectEncoderAction(+1);
-		g_byPathStep = ByPathStep::ReloadForwardWait;
-		return;
-
-	case ByPathStep::ReloadForwardWait: {
-		if (!byPathListingSettled("the forward reload") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		char want[16];
-		snprintf(want, sizeof(want), "SONG%03d", static_cast<int>(songNumber(g_reloadBefore.entered) + 1));
-		reportReload("fwd", want);
-		if (getCurrentUI() != &g_loadBrowser) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadWrapSeek;
-		return;
-	}
-
-	case ByPathStep::ReloadWrapSeek:
-		restartByPathWait();
-		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kReloadFirst);
-		g_byPathStep = ByPathStep::ReloadWrapSeekWait;
-		return;
-
-	case ByPathStep::ReloadWrapSeekWait:
-		if (!byPathListingSettled("the seek to the folder's first song") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		if (Browser::enteredText != kReloadFirstName || Browser::listing.numDeletedAtEnd() == 0) {
-			// Not a reload failure: without songs culled from the END, turning up from the first wraps within the
-			// window and no reload happens, so the leg would prove nothing.
-			g_report.fail("RELOAD case=wrap the seek left entered=%s culledAtEnd=%d, wanted %s with songs culled "
-			              "from the end",
-			              Browser::enteredText.c_str(), static_cast<int>(Browser::listing.numDeletedAtEnd()),
-			              kReloadFirstName);
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadWrap;
-		return;
-
-	case ByPathStep::ReloadWrap:
-		// SP-RELOAD wrap. Up from the folder's first song, with songs culled from the end: the browser must reload
-		// from the far end and land on the last song.
-		g_reloadTurns = 1;
-		restartByPathWait();
-		if (!beginReloadTurn(-1)) {
-			g_report.fail("RELOAD case=wrap turning up from %s began no reload", kReloadFirstName);
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadWrapWait;
-		return;
-
-	case ByPathStep::ReloadWrapWait:
-		if (!byPathListingSettled("the wrap reload") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		reportReload("wrap", kReloadLastName);
-		if (getCurrentUI() != &g_loadBrowser) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadWrapDown;
-		return;
-
-	case ByPathStep::ReloadWrapDown:
-		// SP-RELOAD wrapdown. Down from the folder's last song wraps back to the start, which is a reload: onto the
-		// folder's first song.
-		//
-		// BEFORE the stall, never after it. The channel samples the hold once per open and sleeps it out, so the
-		// stalled open of this same folder stays in flight for the whole hold after the browser has given up on it,
-		// and a reload asking for the folder in that time is answered PENDING until it ends.
-		g_reloadTurns = 1;
-		restartByPathWait();
-		if (!beginReloadTurn(+1)) {
-			g_report.fail("RELOAD case=wrapdown turning down from %s began no reload", g_reloadBefore.entered.c_str());
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadWrapDownWait;
-		return;
-
-	case ByPathStep::ReloadWrapDownWait:
-		if (!byPathListingSettled("the wrap-down reload") || g_byPathStep == ByPathStep::Finished) {
-			return;
-		}
-		reportReload("wrapdown", kReloadFirstName);
-		if (getCurrentUI() != &g_loadBrowser) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadStall;
-		return;
-
-	case ByPathStep::ReloadStall:
-		// SP-RELOAD-STALL. Up from the folder's first song, with songs culled from the end, is a reload. With every
-		// open held past the browser's bound it must give up with the card error and put the window it replaced back.
-		deluge_file_directory_set_latency_ms(kStallHoldMs);
-		g_reloadTurns = 1;
-		g_byPathTicks = 0;
-		g_stallStartUs = deluge::runtime::nowUs();
-		g_listingFailuresBefore = Browser::listingFailures();
-		if (!beginReloadTurn(-1)) {
-			g_report.fail("RELOAD-STALL turning up from %s began no reload", kReloadFirstName);
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::ReloadStallWait;
-		return;
-
-	case ByPathStep::ReloadStallWait: {
-		if (BrowserListingAbProbe::inProgress()) {
-			BrowserListingAbProbe::tick();
-			if (BrowserListingAbProbe::inProgress()) {
-				++g_byPathTicks;
-				if (stallWindowPassed(kListingStallWindowUs)) {
-					g_report.fail("RELOAD-STALL still waiting after %d ticks -- it never gave up", g_byPathTicks);
-					finishByPathStage();
-				}
-				return;
-			}
-		}
-		deluge_file_directory_set_latency_ms(kDirectoryHoldMs);
-		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
-		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &g_loadBrowser;
-		const bool restored = sameListing(takeListingSnapshot(), g_reloadBefore);
-		printf("SP-RELOAD-STALL failed=%d error=%d open=%d restored=%d entered=%s ticks=%d\n", failed,
-		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, Browser::enteredText.c_str(), g_byPathTicks);
-		if (failed != 1 || error != Error::SD_CARD || !open || !restored) {
-			g_report.fail("RELOAD-STALL failed=%d error=%d open=%d restored=%d, wanted one SD_CARD with the browser "
-			              "still open on the window it had",
-			              failed, static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0);
-		}
-		if (!open) {
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::StallInside;
-		return;
-	}
-
-	case ByPathStep::StallInside:
-		// SP-LISTING-STALL, inside. A favourite opened from inside the browser, with every directory open held far past
-		// the browser's bound: the listing must give up with the card error and leave the browser open on what it had.
-		deluge_file_directory_set_latency_ms(kStallHoldMs);
-		g_byPathTicks = 0;
-		g_stallStartUs = deluge::runtime::nowUs();
-		g_listingFailuresBefore = Browser::listingFailures();
-		g_byPathBefore = takeListingSnapshot();
-		(void)g_loadBrowser.setFileByFullPath(OutputType::NONE, kByPathPresent);
-		g_byPathStep = ByPathStep::StallInsideWait;
-		return;
-
-	case ByPathStep::StallInsideWait: {
-		if (BrowserListingAbProbe::inProgress()) {
-			BrowserListingAbProbe::tick();
-			if (BrowserListingAbProbe::inProgress()) {
-				++g_byPathTicks;
-				if (stallWindowPassed(kListingStallWindowUs)) {
-					g_report.fail("LISTING-STALL inside: still waiting after %d ticks -- it never gave up",
-					              g_byPathTicks);
-					finishByPathStage();
-				}
-				return;
-			}
-		}
-		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
-		const Error error = Browser::lastListingFailure();
-		const bool open = getCurrentUI() == &g_loadBrowser;
-		const bool restored = sameListing(takeListingSnapshot(), g_byPathBefore);
-		printf("SP-LISTING-STALL inside failed=%d error=%d open=%d restored=%d ticks=%d\n", failed,
-		       static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0, g_byPathTicks);
-		if (failed != 1 || error != Error::SD_CARD || !open || !restored) {
-			g_report.fail("LISTING-STALL inside: failed=%d error=%d open=%d restored=%d, wanted one SD_CARD with the "
-			              "browser still open on the listing it had",
-			              failed, static_cast<int>(error), open ? 1 : 0, restored ? 1 : 0);
-		}
-		g_byPathStep = ByPathStep::StallEntry;
-		return;
-	}
-
-	case ByPathStep::StallEntry:
-		// SP-LISTING-STALL, entry. The browser closed and opened again with the hold still on: the listing that opens
-		// it has nothing to fall back to, so it must give up with the card error and close the browser.
-		if (getCurrentUI() == &g_loadBrowser) {
-			g_loadBrowser.close();
-		}
-		g_byPathTicks = 0;
-		g_stallStartUs = deluge::runtime::nowUs();
-		g_listingFailuresBefore = Browser::listingFailures();
-		if (!openUI(&g_loadBrowser)) {
-			g_report.fail("LISTING-STALL entry: the load browser did not open");
-			finishByPathStage();
-			return;
-		}
-		g_byPathStep = ByPathStep::StallEntryWait;
-		return;
-
-	case ByPathStep::StallEntryWait: {
-		if (BrowserListingAbProbe::inProgress()) {
-			BrowserListingAbProbe::tick();
-			if (BrowserListingAbProbe::inProgress()) {
-				++g_byPathTicks;
-				if (stallWindowPassed(kListingStallWindowUs)) {
-					g_report.fail("LISTING-STALL entry: still waiting after %d ticks -- it never gave up",
-					              g_byPathTicks);
-					finishByPathStage();
-				}
-				return;
-			}
-		}
-		const int32_t failed = Browser::listingFailures() - g_listingFailuresBefore;
-		const Error error = Browser::lastListingFailure();
-		const bool closed = getCurrentUI() != &g_loadBrowser;
-		printf("SP-LISTING-STALL entry failed=%d error=%d closed=%d ticks=%d\n", failed, static_cast<int>(error),
-		       closed ? 1 : 0, g_byPathTicks);
-		if (failed != 1 || error != Error::SD_CARD || !closed) {
-			g_report.fail("LISTING-STALL entry: failed=%d error=%d closed=%d, wanted one SD_CARD and a closed "
-			              "browser",
-			              failed, static_cast<int>(error), closed ? 1 : 0);
-		}
-		finishByPathStage();
-		return;
-	}
-
-	case ByPathStep::Finished:
-		return;
-	}
-}
 
 // ── Stage: the DX cartridge load ────────────────────────────────────────────
 //
@@ -3489,9 +2289,7 @@ void runDxTick() {
 		return;
 
 	case DxStep::Open: {
-		// The menu needs a root UI beneath it, and the acquire stage before this one runs without one. Before the
-		// by-path stage, not after: its stall cases leave a 30 s directory-channel hold in flight, and the DX
-		// browser's listing would queue behind it.
+		// The menu needs a root UI beneath it, and the acquire stage before this one runs without one.
 		changeRootUI(&arrangerView);
 		g_dxListingWait.restart();
 		Clip* clip = makeDxClip();
@@ -3521,8 +2319,7 @@ void runDxTick() {
 			break;
 		}
 		if (!browserOnTop()) {
-			g_report.fail("DX the DX browser's listing failed (error %d) and closed it",
-			              static_cast<int>(Browser::lastListingFailure()));
+			g_report.fail("DX the DX browser's listing failed and closed it");
 			finishDxStage();
 			return;
 		}
@@ -3634,8 +2431,7 @@ void runDxTick() {
 //
 // SP-PREVIEW-STALL. A song's prefix read held far past the preview's bound: the port must give up with the card error,
 // answer it, and owe nothing afterwards -- a read given up on that answered later would paint a stale song over
-// whatever the browser shows next. After the DX stage, which leaves prefix reads alone or held; before the by-path
-// stage, which uses only the directory channel.
+// whatever the browser shows next. After the DX stage, which leaves prefix reads alone or held.
 
 enum class PreviewStallStep : uint8_t { Start, Wait, Finished };
 PreviewStallStep g_previewStallStep = PreviewStallStep::Start;
@@ -3817,25 +2613,6 @@ void deluge_scenario_song_preview_ab_begin(void) {
 	g_summaryPrinted = false;
 	g_deferralsByCase.fill(0);
 	g_deferralsByCorpusCase.fill(0);
-	g_listingStep = ListingStep::Fixture;
-	g_listingRunning = false;
-	g_listingWait.restart();
-	g_listingRuns = 0;
-	g_runRequestsBefore = 0;
-	g_runOpensBefore = 0;
-	g_slotCallsBefore = 0;
-	g_mountNoticesBefore = 0;
-	g_itemsWhenRunBegan = 0;
-	g_sawBlankWhileSuspended = false;
-	g_byPathStep = ByPathStep::Open;
-	g_byPathTicks = 0;
-	restartByPathWait();
-	g_listingFailuresBefore = 0;
-	g_byPathBefore = {};
-	g_reloadTurns = 0;
-	g_reloadBefore = {};
-	g_reloadKeptWhilePending = false;
-	g_reloadsRunBefore = 0;
 	g_dxStep = DxStep::Fixture;
 	g_dxTicks = 0;
 	g_dxListingWait.restart();
@@ -3886,12 +2663,6 @@ void deluge_scenario_song_preview_ab_dispatch_step(void) {
 		runSwapTick();
 		if (g_swapStep == SwapStep::Finished) {
 			finishSwapStage();
-			g_stage = Stage::Listing;
-		}
-		break;
-	case Stage::Listing:
-		runListingTick();
-		if (g_listingStep == ListingStep::Finished) {
 			g_stage = Stage::Acquire;
 		}
 		break;
@@ -3916,12 +2687,6 @@ void deluge_scenario_song_preview_ab_dispatch_step(void) {
 	case Stage::PreviewStall:
 		runPreviewStallTick();
 		if (g_previewStallStep == PreviewStallStep::Finished) {
-			g_stage = Stage::ByPath;
-		}
-		break;
-	case Stage::ByPath:
-		runByPathTick();
-		if (g_byPathStep == ByPathStep::Finished) {
 			g_stage = Stage::Done;
 			printSummary();
 			g_summaryPrinted = true;

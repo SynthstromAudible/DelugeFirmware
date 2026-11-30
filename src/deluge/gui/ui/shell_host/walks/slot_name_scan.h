@@ -18,47 +18,43 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/file_listing.h"
 
 #include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
 
-namespace deluge::gui {
+namespace deluge::ui::scenes::bind {
+class Lister;
+}
 
-class PresetFolderReader;
+namespace deluge::gui {
 
 /// @brief Where a @ref SlotNameScan has got to.
 enum class ScanPhase : uint8_t { Idle, Read, Done, Failed };
 
 /// @brief The name a new blank instrument takes: the slot after the highest-numbered preset of its type.
 ///
-/// One folder read, made through the browser's resumable readFolder into a listing of its OWN, so the scan never
-/// moves the browser's folder or touches its list. A read that is not ready leaves the scan in Read, and the next
-/// tick asks for the same open again.
-///
-/// The read keeps song instruments in the listing (includeSongInstruments): a numbered synth that exists only in
-/// memory still takes its slot.
+/// One folder listed whole through a walk's lister, the song's instruments of the type beside the card's files: a
+/// numbered synth that exists only in memory still takes its slot. The highest-numbered entry is the last one before
+/// "<thing>:", the colon sorting after every digit. The scan waits while the lister does.
 class SlotNameScan {
 public:
-	/// @brief Start a scan of @p dir for @p outputType's next slot name.
-	void arm(PresetFolderReader& ui, std::string_view dir, OutputType outputType);
+	/// @brief Start a scan of @p dir for @p outputType's next slot name, listing through @p lister.
+	void arm(deluge::ui::scenes::bind::Lister& lister, std::string_view dir, OutputType outputType);
 
 	/// @brief Advance the scan.
-	/// @return Whether it is still waiting on its folder open.
+	/// @return Whether it is still waiting on its listing.
 	bool tick();
 
 	[[nodiscard]] bool running() const { return phase_ == ScanPhase::Read; }
 
-	/// @brief The slot name, or the error the read ended with. Meaningful once @ref running is false.
+	/// @brief The slot name, or the error the listing ended with. Meaningful once @ref running is false.
 	[[nodiscard]] std::expected<std::string, Error> result() const { return result_; }
 
 private:
 	ScanPhase phase_{ScanPhase::Idle};
-	deluge::gui::browser::FileListing listing_;
-	PresetFolderReader* ui_{};
-	std::string dir_;
+	deluge::ui::scenes::bind::Lister* lister_{};
 	OutputType outputType_{OutputType::SYNTH};
 	std::expected<std::string, Error> result_{std::unexpected{Error::UNSPECIFIED}};
 };

@@ -9,12 +9,13 @@
 /// a song browser asks for its pads). The core never draws, never names a scene and never reaches the app: it lists
 /// through the lister port, and that is all.
 ///
-/// The rules are legacy `Browser`'s (`gui/ui/browser/browser.cpp`) and `QwertyUI`'s (`gui/ui/qwerty_ui.cpp`): how a
-/// landed listing picks its entry (`arrivedInNewFolder`, `applyListingSelection`), the select encoder's walk and its
-/// window reloads at either end (`selectEncoderAction`, `reloadImpl`), and typing with prediction (`padAction`,
-/// `predictExtendedText`). The listing is the whole folder, a value this owns: a request goes to the lister, the scene
-/// keeps rendering, `advance()` polls the lister each tick, and `collect()` applies the folder once it lands. Walking,
-/// typing and searching work on the held listing and never list again; only a folder change waits.
+/// The rules are legacy `Browser`'s (`origin/main:src/deluge/gui/ui/browser/browser.cpp`) and `QwertyUI`'s
+/// (`gui/ui/qwerty_ui.cpp`): how a landed listing picks its entry (`arrivedInNewFolder`, `applyListingSelection`), the
+/// select encoder's walk and its window reloads at either end (`selectEncoderAction`, `reloadImpl`), and typing with
+/// prediction (`padAction`, `predictExtendedText`). The listing is the whole folder, a value this owns: a request goes
+/// to the lister, the scene keeps rendering, `advance()` polls the lister each tick, and `collect()` applies the folder
+/// once it lands. Walking, typing and searching work on the held listing and never list again; only a folder change
+/// waits.
 
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"

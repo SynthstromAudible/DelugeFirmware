@@ -506,8 +506,8 @@ std::optional<SampleClaimTarget> sampleClaimTargetFor(std::string_view path) {
 		return SampleClaimTarget{.dir = {}, .name = path};
 	}
 	// A trailing separator names a directory, not a file. `BrowserScene::enter_key_press` cannot build one --
-	// it appends `item->filename`, which a `FileItem` never has empty -- so this is defence in depth against a caller
-	// that is not the scene, in the same spirit as `openPerformanceView`'s `DISABLED` arm
+	// it appends the entry's name, which a listing entry never has empty -- so this is defence in depth against a
+	// caller that is not the scene, in the same spirit as `openPerformanceView`'s `DISABLED` arm
 	// (`gui/ui/shell_action_dispatch.cpp`) and unreachable for the same kind of reason.
 	const std::string_view name = path.substr(slash + 1);
 	if (name.empty()) {

@@ -17,7 +17,6 @@
 #include "libdeluge/file_prefix.h"
 #include "model/song/song.h"
 #include "storage/document_format.h"
-#include "storage/file_catalogue.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"

@@ -76,7 +76,7 @@ add_library(deluge_ui_scenes STATIC
     context_menu/context_menu_scene.cpp
     context_menu/present_window.cpp
     # the async listing seam. Not a scene -- a request/poll object a scene owns, sitting
-    # between the tick-driven shell and `storage::Owner`/`storage::FileCatalogue`.
+    # between the tick-driven shell and the host's lister.
     # the save browsers' name variations, pure functions.
     browser/naming.cpp
     # what every file browser does with the card's listing: the selection, the folders, the typed name.

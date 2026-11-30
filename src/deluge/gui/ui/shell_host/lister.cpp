@@ -1,12 +1,13 @@
 /// @file
 /// @brief The host's `bind::Lister`: one folder listed through the directory channel, walked whole from its snapshot,
-///        merged with the song's instruments, sorted and de-duplicated as the legacy catalogue lists.
+///        merged with the song's instruments, sorted and de-duplicated as main's browser lists.
 ///
 /// A listing is a job of up to three opens: the folder asked for; when it is missing the default folder; when that is
 /// missing too the default folder made and opened. A poll goes on through every open answered at once and stops at one
 /// the channel has not answered, so a resumed job never redoes an open it made. Only the open waits on the card: the
 /// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
+#include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/listing_kinds.h"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -15,8 +16,10 @@
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "runtime/app_loop.h"
 #include "storage/directory_open.h"
-#include "storage/file_catalogue.h"
+#include "storage/make_folder.h"
+#include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/name_compare.h"
 #include "util/string.h"
@@ -36,7 +39,7 @@ using deluge::ui::scenes::bind::ListingOutcome;
 using deluge::ui::scenes::bind::ListingSpec;
 using deluge::ui::scenes::bind::ListingStep;
 
-/// The names' order: legacy's `strcmpspecial`, octaves from C, note names as the listing asks.
+/// The names' order: `strcmpspecial`, as main's browser sorts, octaves from C, note names as the listing asks.
 int name_order(const char* a, const char* b, bool note_names) {
 	shouldInterpretNoteNames = note_names;
 	octaveStartsFromA = false;
@@ -76,7 +79,8 @@ int name_order(const char* a, const char* b, bool note_names) {
 			if (instrument->dirPath != dir) {
 				continue;
 			}
-			if (!listing.add(instrument->name + ".XML", false, /*in_song=*/true, instrument->mightExistOnCard,
+			// A hibernating instrument is out of the song, as main's `FileItem::setupWithInstrument` lists it.
+			if (!listing.add(instrument->name + ".XML", false, /*in_song=*/!hibernating, instrument->mightExistOnCard,
 			                 reinterpret_cast<uintptr_t>(instrument))) {
 				return false;
 			}
@@ -85,57 +89,70 @@ int name_order(const char* a, const char* b, bool note_names) {
 	return true;
 }
 
-class HostLister final : public deluge::ui::scenes::bind::Lister {
-public:
-	void request(const ListingSpec& spec) override;
-	[[nodiscard]] ListerPoll poll() override;
-	[[nodiscard]] FolderListing take() override {
-		FolderListing out = landed_.has_value() ? std::move(*landed_) : FolderListing{};
-		landed_.reset();
-		return out;
-	}
-	[[nodiscard]] ListingOutcome outcome() const override { return outcome_; }
-	void drop() override {
-		job_.reset();
-		landed_.reset();
-	}
+/// Whether the browsers' lister has a job out: a walk's request then collides with it.
+bool g_browsers_listing = false;
+/// Walk requests that collided with it.
+int32_t g_collisions = 0;
 
-private:
-	/// Where a job is: which open it makes next.
-	enum class Stage : uint8_t {
-		Asked,   ///< the folder asked for
-		Default, ///< the default folder, the asked-for one missing
-		Create,  ///< the default folder, made as it opens
-	};
-	/// One listing in progress.
-	struct Job {
-		ListingSpec spec;
-		Stage stage = Stage::Asked;
-		std::string dir; ///< the folder the next open opens
-		storage::DirectoryOpen open{storage::kDirectoryStallUs};
-	};
+} // namespace
 
-	/// @brief The job ends in failure with @p error.
-	ListerPoll fail(Error error) {
-		job_.reset();
-		outcome_.error = static_cast<int16_t>(error);
-		return ListerPoll::Failed;
+HostLister::~HostLister() {
+	endJob();
+}
+
+void HostLister::startJob(Job job) {
+	job_.emplace(std::move(job));
+	if (role_ == Role::Browsers) {
+		g_browsers_listing = true;
 	}
-	/// @brief Walk @p folder's snapshot into a listing of @p job's folder, and finish it.
-	ListerPoll land(Job& job, deluge::io::Directory& folder);
+}
 
-	std::optional<Job> job_;
-	std::optional<FolderListing> landed_;
-	ListingOutcome outcome_;
-	/// A request that failed before any open: answered by the next poll.
-	std::optional<Error> refused_;
-};
+void HostLister::endJob() {
+	if (job_.has_value() && role_ == Role::Browsers) {
+		g_browsers_listing = false;
+	}
+	job_.reset();
+}
+
+ListerPoll HostLister::fail(Error error) {
+	endJob();
+	outcome_.error = static_cast<int16_t>(error);
+	return ListerPoll::Failed;
+}
+
+FolderListing HostLister::take() {
+	FolderListing out = landed_.has_value() ? std::move(*landed_) : FolderListing{};
+	landed_.reset();
+	return out;
+}
+
+void HostLister::drop() {
+	endJob();
+	landed_.reset();
+}
+
+uint64_t HostLister::waitDeadlineUs() const {
+	return job_.has_value() ? job_->open.deadlineUs() : deluge::runtime::kNever;
+}
+
+int32_t HostLister::collisions() {
+	return g_collisions;
+}
 
 void HostLister::request(const ListingSpec& spec) {
-	job_.reset();
+	endJob();
 	landed_.reset();
 	refused_.reset();
 	outcome_ = {};
+	if (role_ == Role::Walk && g_browsers_listing) {
+		// Counted in every build. Refused where errors are surfaced; a release build lists anyway, the displaced open
+		// asking again.
+		++g_collisions;
+		if (ALPHA_OR_BETA_VERSION) {
+			refused_ = Error::BUG;
+			return;
+		}
+	}
 	std::string dir;
 	switch (spec.step) {
 	case ListingStep::OPEN:
@@ -168,7 +185,7 @@ void HostLister::request(const ListingSpec& spec) {
 		dir = spec.base_dir;
 		break;
 	}
-	job_.emplace(Job{.spec = spec, .dir = std::move(dir)});
+	startJob(Job{.spec = spec, .dir = std::move(dir)});
 }
 
 ListerPoll HostLister::poll() {
@@ -182,18 +199,18 @@ ListerPoll HostLister::poll() {
 	}
 	Job& job = *job_;
 	// One open per stage. A stage whose open is answered at once (before boot, where the open is direct) moves straight
-	// on to the next in this poll, as legacy's listing fell back within one read; one the channel has not answered
+	// on to the next in this poll, as main's listing falls back within one read; one the channel has not answered
 	// waits for the next poll.
 	while (true) {
 		const bool create = job.stage == Stage::Create;
 		if (create && !storage::usingDirectoryChannel()) {
 			// Before boot the open is direct and makes nothing itself: the folder is made here, where blocking is
 			// legal.
-			(void)storage::FileCatalogue::makeFolder(job.dir);
+			(void)storage::makeFolders(job.dir);
 		}
 		auto opened = job.open.poll(job.dir.c_str(), create);
 		if (opened.has_value()) {
-			return land(job, *opened);
+			return land(*opened);
 		}
 		const Error error = opened.error();
 		if (error == Error::LISTING_DEFERRED) {
@@ -215,7 +232,11 @@ ListerPoll HostLister::poll() {
 	}
 }
 
-ListerPoll HostLister::land(Job& job, deluge::io::Directory& folder) {
+ListerPoll HostLister::land(deluge::io::Directory& folder) {
+	// The mount edge, collected wherever a folder opens: the channel's driver mounts the card on the storage tier and
+	// tells no one, so this is what runs `firstCardRead()` after a mount it made.
+	StorageManager::noticeCardMount();
+	const Job& job = *job_;
 	const ListingSpec& spec = job.spec;
 	FolderListing listing{job.dir, &name_order, spec.interpret_note_names};
 	char const** const extensions = extensions_of(spec.kinds);
@@ -225,7 +246,7 @@ ListerPoll HostLister::land(Job& job, deluge::io::Directory& folder) {
 	while (true) {
 		auto read = folder.read();
 		if (!read.has_value() || !read->has_value()) {
-			break; // the end, or an entry the snapshot cannot give: what was read is listed, as legacy lists it
+			break; // the end, or an entry the snapshot cannot give: what was read is listed, as main lists it
 		}
 		const DelugeDirEntry& entry = **read;
 		if (entry.name[0] == '.') {
@@ -253,18 +274,16 @@ ListerPoll HostLister::land(Job& job, deluge::io::Directory& folder) {
 	if (spec.step == ListingStep::BY_PATH && !listing.search(outcome_.entered_text).exact) {
 		return fail(Error::FILE_NOT_FOUND);
 	}
-	job_.reset();
+	endJob();
 	landed_ = std::move(listing);
 	return ListerPoll::Landed;
 }
-
-} // namespace
 
 deluge::ui::scenes::bind::Lister& lister() {
 	// Never destroyed: a scene's browse, itself a static, may drop its listing from a destructor that runs after this
 	// function's statics are gone.
 	alignas(HostLister) static std::byte storage[sizeof(HostLister)];
-	static HostLister* const host = new (storage) HostLister;
+	static HostLister* const host = new (storage) HostLister{HostLister::Role::Browsers};
 	return *host;
 }
 

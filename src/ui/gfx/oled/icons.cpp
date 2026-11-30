@@ -885,7 +885,7 @@ DEFINE_ICON(arrowRight, 1, //<
 /// @name File-browser row icons
 ///
 /// The four bitmaps `Browser::renderOLED` blits at the left of every row
-/// (`gui/ui/browser/browser.cpp`), where they are `OLED::folderIcon` / `OLED::waveIcon` /
+/// (`origin/main:src/deluge/gui/ui/browser/browser.cpp`), where they are `OLED::folderIcon` / `OLED::waveIcon` /
 /// `OLED::midiIcon` / `OLED::midiIconPt2` (`hid/display/oled_icons.cpp`) drawn with
 /// `drawGraphicMultiLine(graphic, x, y, iconWidth)` at width 8 -- which is exactly their own column
 /// count, so an `Icon` of this shape draws the same pixels.

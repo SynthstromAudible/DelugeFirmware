@@ -294,7 +294,8 @@ const std::array<Descriptor, static_cast<size_t>(BrowserId::Count)> kDescriptors
     },
     // `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`: the MIDI plug
     // (two pieces), "Load midi device", and the base class's XML extensions
-    // (`Browser::opened`, `gui/ui/browser/browser.cpp`) with note names off and folder/file name sharing
+    // (`Browser::opened`, `origin/main:src/deluge/gui/ui/browser/browser.cpp`) with note names off and folder/file name
+    // sharing
     // disallowed.
     {
         .title = "Load midi device",
@@ -1026,7 +1027,8 @@ Result BrowserScene::after_render() {
 	// Read and cleared up front, so every early return below drops this tick's keystroke rather
 	// than acting on it a tick later against a catalogue that has since been replaced. That is
 	// legacy's own answer too: `padAction` opens with `if (listingInProgress_) return
-	// ActionResult::DEALT_WITH;` (`gui/ui/browser/browser.cpp`), which swallows the press outright.
+	// ActionResult::DEALT_WITH;` (`origin/main:src/deluge/gui/ui/browser/browser.cpp`), which swallows the press
+	// outright.
 	const deluge::ui::widgets::core::Response resp = resp_;
 	resp_ = {};
 	const bool grid_pass = grid_pass_;
@@ -1299,8 +1301,8 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			return r;
 		}
 		if (event.button == ButtonId::Back) {
-			// `Browser::buttonAction`'s BACK arm (`gui/ui/browser/browser.cpp`): a press, with no UI mode up (a Select
-			// hold or a held X_ENC is one). Claimed either way.
+			// `Browser::buttonAction`'s BACK arm (`origin/main:src/deluge/gui/ui/browser/browser.cpp`): a press, with
+			// no UI mode up (a Select hold or a held X_ENC is one). Claimed either way.
 			if (event.on && !mode_up()) {
 				return back();
 			}
@@ -1309,8 +1311,9 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			return r;
 		}
 		if (event.button == ButtonId::SelectEnc) {
-			// `Browser::mainButtonAction` (`gui/ui/browser/browser.cpp`): the press, with no UI mode up, starts a hold
-			// and the release of that hold enters. The sample browser answers a hold that lasts `kLongPressMs`
+			// `Browser::mainButtonAction` (`origin/main:src/deluge/gui/ui/browser/browser.cpp`): the press, with no UI
+			// mode up, starts a hold and the release of that hold enters. The sample browser answers a hold that lasts
+			// `kLongPressMs`
 			// (`after_render`); a release after that answer, or one with no press before it, does nothing.
 			Result r;
 			r.handled = true;

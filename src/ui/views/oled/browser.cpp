@@ -23,12 +23,12 @@ int32_t browser_text_x(const widgets::core::Style& style) {
 
 void browser_list(widgets::oled::OledFrame& f, const BrowserList& d, widgets::oled::TextEditState& edit,
                   widgets::core::ScrollText& row_scroll) {
-	// `canvas.drawScreenTitle(title)` (`Browser::renderOLED` in `gui/ui/browser/browser.cpp`).
+	// `canvas.drawScreenTitle(title)` (`Browser::renderOLED` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 	widgets::oled::title(f, d.title);
 
-	// `gui/ui/browser/browser.cpp`. The `NO_INVERSION` step is `Style::highlighting == Highlighting::
-	// NoInversion` here -- the same mapping `list`, `columns`, `popup` and `text_edit` already
-	// make for the same flash setting.
+	// `origin/main:src/deluge/gui/ui/browser/browser.cpp`. The `NO_INVERSION` step is `Style::highlighting ==
+	// Highlighting:: NoInversion` here -- the same mapping `list`, `columns`, `popup` and `text_edit` already make for
+	// the same flash setting.
 	const int32_t icon_x = f.style.highlighting != Highlighting::NoInversion ? kBrowserRowIconX : f.style.inset_x;
 	const int32_t text_x = browser_text_x(f.style);
 	const int32_t width = f.bounds().w;
