@@ -493,12 +493,8 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 						if (clip->output->type == OutputType::KIT) {
 							Kit* kit = (Kit*)clip->output;
 							Drum* currentSelectedDrum = kit->selected_drum();
-							if (action->clipStates[i].selectedDrumIndex == -1) {
-								kit->select_drum(NULL);
-							}
-							else {
-								kit->select_drum(kit->getDrumFromIndex(action->clipStates[i].selectedDrumIndex));
-							}
+							const std::optional<uint32_t> selected = action->clipStates[i].selected_drum;
+							kit->select_drum(selected ? kit->drumWithId(*selected) : nullptr);
 							// if affect entire is disabled and we've updated drum selection
 							// need to update the mod controllable context that the gold knobs are editing
 							if (!instrumentClip->affectEntire && currentSelectedDrum != kit->selected_drum()) {
@@ -948,12 +944,16 @@ bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
 		// noteRowId - if the most recent Consequence is something else, there's no "mini action" boundary to find.
 		Consequence* nextForSameNoteRow = nullptr;
 		if (firstConsequence->type == Consequence::NOTE_ARRAY_CHANGE) {
-			int32_t firstNoteRowId = static_cast<ConsequenceNoteArrayChange*>(firstConsequence)->noteRowId;
+			const auto& first = *static_cast<ConsequenceNoteArrayChange*>(firstConsequence);
+			// The same row: by the records' row ids where both hold one
+			const auto sameRow = [&](const ConsequenceNoteArrayChange& other) {
+				return first.rowId && other.rowId ? first.rowId == other.rowId : first.noteRowId == other.noteRowId;
+			};
 
 			for (Consequence* thisConsequence = firstConsequence->next; thisConsequence;
 			     thisConsequence = thisConsequence->next) {
 				if (thisConsequence->type == Consequence::NOTE_ARRAY_CHANGE
-				    && static_cast<ConsequenceNoteArrayChange*>(thisConsequence)->noteRowId == firstNoteRowId) {
+				    && sameRow(*static_cast<ConsequenceNoteArrayChange*>(thisConsequence))) {
 					nextForSameNoteRow = thisConsequence;
 					break;
 				}

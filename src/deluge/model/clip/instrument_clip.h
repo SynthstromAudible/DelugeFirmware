@@ -96,6 +96,14 @@ public:
 	void setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne);
 	void restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack);
 	int32_t getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex);
+	/// @brief The id of the row the ModelStack names by @p stack_id (a kit's row index, a synth's y), for a record that
+	///        must find its row again after the rows move.
+	/// @return The row's id; none when no row is named or it has none.
+	[[nodiscard]] std::optional<deluge::project::NoteRowId> row_id_at(int32_t stack_id);
+	/// @brief Bring @p stack_id up to date with the row @p row_id names: its index or y now. A record without a row id
+	///        (a row made before ids, which never moves) keeps @p stack_id.
+	/// @return False when the row is gone.
+	[[nodiscard]] bool follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id);
 	NoteRow* getNoteRowFromId(int32_t id);
 	/// Return true if successfully shifted. Instrument clips always succeed
 	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,

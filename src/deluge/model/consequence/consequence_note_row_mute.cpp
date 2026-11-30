@@ -25,9 +25,13 @@
 ConsequenceNoteRowMute::ConsequenceNoteRowMute(InstrumentClip* newClip, int32_t newNoteRowId) {
 	noteRowId = newNoteRowId;
 	clip = newClip;
+	rowId = clip->row_id_at(noteRowId);
 }
 
 Error ConsequenceNoteRowMute::revert(TimeType time, ModelStack* modelStack) {
+	if (!clip->follow_row_id(noteRowId, rowId)) {
+		return Error::BUG;
+	}
 	NoteRow* noteRow = clip->getNoteRowFromId(noteRowId);
 	if (!noteRow) {
 		return Error::BUG;

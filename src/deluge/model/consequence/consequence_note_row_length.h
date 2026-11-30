@@ -17,14 +17,19 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "model/consequence/consequence.h"
 
 class Action;
 class ModelStackWithNoteRow;
 
+class InstrumentClip;
 class ConsequenceNoteRowLength final : public Consequence {
 public:
-	ConsequenceNoteRowLength(int32_t newNoteRowId, int32_t newLength);
+	ConsequenceNoteRowLength(InstrumentClip& clip, int32_t newNoteRowId, int32_t newLength);
 	Error revert(TimeType time, ModelStack* modelStack) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -32,4 +37,6 @@ public:
 	                   bool hadIndependentPlayPosBefore);
 	int32_t backedUpLength;
 	int32_t noteRowId;
+	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	std::optional<deluge::project::NoteRowId> rowId;
 };

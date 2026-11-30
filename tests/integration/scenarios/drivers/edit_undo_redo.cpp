@@ -2346,6 +2346,60 @@ void kitRowWritesTarget(Song* song) {
 	check(!song->live.drum_hibernation.holds(*added), "kit-row-writes: the drum was let go of");
 }
 
+/// A note's removal is undone onto its row after the rows moved: the note-row records name their row by its id. The
+/// kit's first two rows are swapped between the removal and its undo (as a drag does), and the note comes back to the
+/// row it was removed from, which the other row does not take.
+void kitNoteAcrossMoveTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* cl = song->live.clips.session_clips[c];
+		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
+		    && std::ssize(((InstrumentClip*)cl)->noteRows) >= 2 && !((InstrumentClip*)cl)->noteRows[1].notes.empty()) {
+			clip = (InstrumentClip*)cl;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-kit-clip-for-note-across-move\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-note-across-move\n");
+	song->setCurrentClip(clip);
+	NoteRow* moving = &clip->noteRows[1];
+	const std::optional<deluge::project::NoteRowId> movingId = moving->row_id();
+	const std::optional<deluge::project::NoteRowId> otherId = clip->noteRows[0].row_id();
+	const int32_t pos = moving->notes[0].pos;
+	const int32_t otherNotes = static_cast<int32_t>(std::ssize(clip->noteRows[0].notes));
+	const int32_t movingNotes = static_cast<int32_t>(std::ssize(moving->notes));
+
+	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithNoteRow* ms =
+	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(moving, 1), moving);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	deluge::edits::RemoveNote rem{deluge::edits::noteRowAddressFor(*ms), pos, ms};
+	check(apply_checked(ctx, rem) == Error::NONE, "note-across-move: the note is removed");
+	{
+		AudioExcludedSection section;
+		clip->noteRows.swapRows(0, 1);
+	}
+	revert_checked(BEFORE, false, false);
+	const auto row_with = [&](std::optional<deluge::project::NoteRowId> id) -> NoteRow* {
+		for (NoteRow& row : clip->noteRows) {
+			if (row.row_id() == id) {
+				return &row;
+			}
+		}
+		return nullptr;
+	};
+	NoteRow* back = row_with(movingId);
+	NoteRow* other = row_with(otherId);
+	check(back != nullptr && std::ssize(back->notes) == movingNotes && noteAtPos(back, pos),
+	      "note-across-move: the undo restores the note to its own row");
+	check(other != nullptr && std::ssize(other->notes) == otherNotes, "note-across-move: the other row is untouched");
+	song->setCurrentClip(nullptr);
+}
+
 /// A song save leaves a kit as it wrote it: a row no clip plays, added and moved to the front, is dropped (its drum let
 /// go of), and the list and the records follow the first clip's rows.
 void kitSaveTarget(Song* song) {
@@ -3269,6 +3323,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	kitAddTarget(song);
 	kitRemoveTarget(song);
 	kitRowWritesTarget(song);
+	kitNoteAcrossMoveTarget(song);
 	kitSaveTarget(song);
 	arrangementTarget(song);
 	launchStyleTarget(song);

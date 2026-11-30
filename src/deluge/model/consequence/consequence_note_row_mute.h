@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "model/consequence/consequence.h"
 
 class ConsequenceNoteRowMute final : public Consequence {
@@ -27,5 +31,7 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	int32_t noteRowId;
+	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	std::optional<deluge::project::NoteRowId> rowId;
 	InstrumentClip* clip;
 };

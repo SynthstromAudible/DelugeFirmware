@@ -33,7 +33,7 @@ Error ShiftNoteRow::apply(Context& /*ctx*/) {
 		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteRowHorizontalShift));
 		if (consMemory != nullptr) {
 			auto* consequence = new (consMemory) ConsequenceNoteRowHorizontalShift(
-			    engineStack_->noteRowId, shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
+			    *clip, engineStack_->noteRowId, shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
 			action->addConsequence(consequence);
 		}
 		else {

@@ -27,6 +27,7 @@ ConsequenceNoteArrayChange::ConsequenceNoteArrayChange(InstrumentClip* newClip, 
 	type = Consequence::NOTE_ARRAY_CHANGE;
 	clip = newClip;
 	noteRowId = newNoteRowId;
+	rowId = clip->row_id_at(noteRowId);
 
 	// Either steal the data...
 	if (stealData) {
@@ -45,7 +46,9 @@ ConsequenceNoteArrayChange::ConsequenceNoteArrayChange(InstrumentClip* newClip, 
 }
 
 Error ConsequenceNoteArrayChange::revert(TimeType time, ModelStack* modelStack) {
-
+	if (!clip->follow_row_id(noteRowId, rowId)) {
+		return Error::BUG;
+	}
 	NoteRow* noteRow = clip->getNoteRowFromId(noteRowId);
 	if (!noteRow) {
 		return Error::BUG;

@@ -27,6 +27,7 @@ ConsequenceNoteExistence::ConsequenceNoteExistence(InstrumentClip* newClip, int3
                                                    ExistenceChangeType newType) {
 	clip = newClip;
 	noteRowId = newNoteRowId;
+	rowId = clip->row_id_at(noteRowId);
 	pos = note->pos;
 	length = note->getLength();
 	velocity = note->getVelocity();
@@ -39,6 +40,9 @@ ConsequenceNoteExistence::ConsequenceNoteExistence(InstrumentClip* newClip, int3
 }
 
 Error ConsequenceNoteExistence::revert(TimeType time, ModelStack* modelStack) {
+	if (!clip->follow_row_id(noteRowId, rowId)) {
+		return Error::BUG;
+	}
 	NoteRow* noteRow = clip->getNoteRowFromId(noteRowId);
 	if (!noteRow) {
 		return Error::BUG;

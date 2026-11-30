@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include <cstdint>
 
 class Clip;
@@ -32,5 +34,6 @@ public:
 	bool affectEntire{};
 	bool wrapEditing{};
 	uint32_t wrapEditLevel{};
-	int32_t selectedDrumIndex{}; // -1 means none
+	/// The kit's selected row, by its drum's id: it names the same row after the kit's rows move. None for no row.
+	std::optional<uint32_t> selected_drum;
 };

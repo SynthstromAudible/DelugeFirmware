@@ -3710,6 +3710,31 @@ int32_t InstrumentClip::getDistanceToNextNote(Note* givenNote, ModelStackWithNot
 }
 
 // Make sure noteRow not NULL before you call!
+std::optional<deluge::project::NoteRowId> InstrumentClip::row_id_at(int32_t stack_id) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return stack_id >= 0 && stack_id < std::ssize(noteRows) ? noteRows[stack_id].row_id() : std::nullopt;
+	}
+	for (const NoteRow& row : noteRows) {
+		if (row.y() == stack_id) {
+			return row.row_id();
+		}
+	}
+	return std::nullopt;
+}
+
+bool InstrumentClip::follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id) {
+	if (!row_id) {
+		return true;
+	}
+	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+		if (noteRows[i].row_id() == row_id) {
+			stack_id = getNoteRowId(&noteRows[i], i);
+			return true;
+		}
+	}
+	return false;
+}
+
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 	if (!noteRow) {
 		FREEZE_WITH_ERROR("E380");

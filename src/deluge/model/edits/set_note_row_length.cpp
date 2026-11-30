@@ -1,4 +1,5 @@
 #include "model/edits/set_note_row_length.h"
+#include "model/clip/instrument_clip.h"
 
 #include "memory/heaps.h" // alloc_sdram
 #include "model/action/action.h"
@@ -19,7 +20,8 @@ Error SetNoteRowLength::apply(Context& /*ctx*/) {
 	if (consMemory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	auto* consequence = new (consMemory) ConsequenceNoteRowLength(engineStack_->noteRowId, newLength_);
+	auto* consequence = new (consMemory) ConsequenceNoteRowLength(
+	    *static_cast<InstrumentClip*>(engineStack_->getTimelineCounter()), engineStack_->noteRowId, newLength_);
 	action->addConsequence(consequence);
 	consequence->performChange(engineStack_, action, oldPos_, hadIndependentPlayPosBefore_);
 	return Error::NONE;
