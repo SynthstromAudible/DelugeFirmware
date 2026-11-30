@@ -99,8 +99,12 @@ public:
 	/// @return The id.
 	[[nodiscard]] InstanceId mint_instance();
 
-	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance id it
-	///        has held, @p other's included.
+	/// @brief A new kit clip row id, never handed out before by this topology.
+	/// @return The id.
+	[[nodiscard]] NoteRowId mint_note_row();
+
+	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance and note
+	///        row id it has held, @p other's included.
 	/// @param other The lists to take.
 	void assign_lists(Topology&& other);
 
@@ -111,6 +115,7 @@ public:
 
 private:
 	uint32_t next_instance_{1};
+	uint32_t next_note_row_{1};
 };
 
 } // namespace deluge::project

@@ -178,12 +178,19 @@ public:
 	             InstrumentClip* favourClipForCloningParamManager = nullptr, ParamManager* paramManager = nullptr,
 	             bool backupOldParamManager = true);
 
-	/// @brief Write this row's DocNoteRow.drum_id from the current `drum` member (nullopt if null).
-	///
-	/// No-op until bound.
+	/// @brief Writes this row's record link (DocNoteRow::kit_row) from the current `drum` member: its drum's id, or
+	///        nullopt for none (or a drum with no id yet). No-op until bound.
 	/// @pre `drum` holds a real pointer (or nullptr), never a load-time sentinel int: call it only after a real drum
 	///      (re)assignment, never from readFromTree.
-	void syncDrumId();
+	void sync_kit_row();
+	/// @return The kit row this row's record links it to, or nullopt (none, or not bound).
+	[[nodiscard]] std::optional<deluge::project::KitRowId> doc_kit_row() const {
+		return docNoteRow_ != nullptr ? docNoteRow_->kit_row : std::nullopt;
+	}
+	/// @return This row's durable id, or nullopt while it is not bound to a record.
+	[[nodiscard]] std::optional<deluge::project::NoteRowId> row_id() const {
+		return docNoteRow_ != nullptr ? docNoteRow_->row_id : std::nullopt;
+	}
 
 	int32_t getDistanceToNextNote(int32_t pos, ModelStackWithNoteRow const* modelStack, bool reversed = false);
 

@@ -33,4 +33,7 @@ enum class ClipId : uint32_t {};
 /// @brief An arrangement instance's id, minted by the model.
 enum class InstanceId : uint32_t {};
 
+/// @brief A kit clip row's id, minted by the model and kept by every edit; not saved.
+enum class NoteRowId : uint32_t {};
+
 } // namespace deluge::project

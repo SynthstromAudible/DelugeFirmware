@@ -3690,7 +3690,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	}
 
 	drum = newDrum;
-	syncDrumId(); // `drum` is now the real newDrum (or nullptr) — mirror it into the DOM shadow.
+	sync_kit_row(); // `drum` is now the real newDrum (or nullptr) — mirror it into the DOM shadow.
 
 	if (drum) {
 		drum->noteRowAssignedTemp = true;
@@ -3722,13 +3722,13 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	}
 }
 
-// Writes the DOM record's drum_id from the current `drum` member. Reads `drum` directly, so
-// callers MUST ensure it is a real pointer or nullptr (never a load-time sentinel int stashed by readFromTree).
-void NoteRow::syncDrumId() {
+// Reads `drum` directly, so callers must ensure it is a real pointer or nullptr (never a load-time sentinel int).
+void NoteRow::sync_kit_row() {
 	if (docNoteRow_ == nullptr) {
 		return;
 	}
-	docNoteRow_->drum_id = (drum != nullptr) ? drum->id() : std::nullopt;
+	const std::optional<uint32_t> id = drum != nullptr ? drum->id() : std::nullopt;
+	docNoteRow_->kit_row = id ? std::optional{deluge::project::KitRowId{*id}} : std::nullopt;
 }
 
 void NoteRow::rememberDrumName() {

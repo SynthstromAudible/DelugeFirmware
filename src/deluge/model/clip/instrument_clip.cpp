@@ -242,6 +242,10 @@ deleteClipAndGetOut:
 				continue;
 			}
 			deluge::project::DocNoteRow& d = newClip->docClip_->note_rows.emplace_back(*src);
+			// A clone's row is a new row: its own id
+			if (newClip->topology_ != nullptr) {
+				d.row_id = newClip->topology_->mint_note_row();
+			}
 			newClip->noteRows[n].bindDocNoteRow(&d);
 		}
 	}
@@ -1362,10 +1366,13 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	d.colour_offset = nr.colourOffset();
 	d.sequence_direction = nr.sequenceDirectionMode();
 	d.muted = nr.muted();
-	// Seed the drum_id shadow. `nr.drum` is a real pointer/nullptr here (bind runs at create/clone
-	// or pre-readFromTree, never while a load sentinel is stashed); a later setDrum/reconnection corrects it.
-	d.drum_id = (nr.drum != nullptr) ? nr.drum->id() : std::nullopt;
+	// A new record, so a new id (a cloned row is a new row); the link from the row's drum, which is a real pointer or
+	// nullptr here (bind runs at create/clone or before a load reads the row) and is kept in step from then on
+	if (topology_ != nullptr) {
+		d.row_id = topology_->mint_note_row();
+	}
 	nr.bindDocNoteRow(&d);
+	nr.sync_kit_row();
 }
 
 // On note-row delete, erase its DocNoteRow from the pool and unbind, keeping the pool size ==
@@ -2794,7 +2801,7 @@ someError:
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 			thisNoteRow->drum = nullptr;
-			thisNoteRow->syncDrumId(); // phony sentinel cleared to real nullptr — safe to mirror
+			thisNoteRow->sync_kit_row(); // phony sentinel cleared to real nullptr — safe to mirror
 		}
 
 		return error;
@@ -4204,7 +4211,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 			// Maybe we (cryptically) marked it as "no drum".
 			if ((uintptr_t)thisNoteRow->drum == 0xFFFFFFFF) {
 				thisNoteRow->drum = nullptr;
-				thisNoteRow->syncDrumId(); // sentinel resolved to real nullptr — safe to mirror
+				thisNoteRow->sync_kit_row(); // sentinel resolved to real nullptr — safe to mirror
 			}
 
 			// Or a gate drum from a pre-V2.0 Song file...
@@ -4213,7 +4220,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 				int32_t gateChannel = 0xFFFFFFFE - (uintptr_t)thisNoteRow->drum;
 
 				thisNoteRow->drum = kit->getGateDrumForChannel(gateChannel);
-				thisNoteRow->syncDrumId(); // sentinel resolved to a real gate drum (or nullptr) — safe to mirror
+				thisNoteRow->sync_kit_row(); // sentinel resolved to a real gate drum (or nullptr) — safe to mirror
 
 				if (!thisNoteRow->drum) {
 					void* drumMemory = deluge::memory::alloc_fast(sizeof(GateDrum));
@@ -4226,7 +4233,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					// Set the channel after addDrum binds the DocDrum (setChannel writes the model).
 					newDrum->setChannel(gateChannel);
 					thisNoteRow->drum = newDrum;
-					thisNoteRow->syncDrumId(); // freshly-created real gate drum — safe to mirror
+					thisNoteRow->sync_kit_row(); // freshly-created real gate drum — safe to mirror
 				}
 				thisNoteRow->giveMidiCommandsToDrum();
 				// A gate drum's row holds its own arp's set, starting at its drum's values.
@@ -4271,7 +4278,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 				// Cool ok, we found our Drum!
 				thisNoteRow->drum = drumFromIndex;
-				thisNoteRow->syncDrumId(); // sentinel index resolved to the real Drum* — safe to mirror
+				thisNoteRow->sync_kit_row(); // sentinel index resolved to the real Drum* — safe to mirror
 				thisNoteRow->giveMidiCommandsToDrum();
 
 				// If we didn't get a paramManager (means pre-September-2016 song). TODO: this whole section would lead
@@ -4303,7 +4310,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 							FREEZE_WITH_ERROR("E011");
 haveNoDrum:
 							thisNoteRow->drum = nullptr;
-							thisNoteRow->syncDrumId(); // drum released to real nullptr — safe to mirror
+							thisNoteRow->sync_kit_row(); // drum released to real nullptr — safe to mirror
 						}
 					}
 				}
@@ -4341,7 +4348,7 @@ haveNoDrum:
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 			thisNoteRow->drum = nullptr;
-			thisNoteRow->syncDrumId(); // any stashed sentinel is now cleared to real nullptr — safe to mirror
+			thisNoteRow->sync_kit_row(); // any stashed sentinel is now cleared to real nullptr — safe to mirror
 		}
 
 		// And...

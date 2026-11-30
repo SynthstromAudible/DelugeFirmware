@@ -38,7 +38,6 @@ SongDocument song_with_clips() {
 	DocNoteRow& row = kit.note_rows.emplace_back();
 	row.y = -32768;
 	row.bend_range = 12;
-	row.drum_id = 7;
 	row.sequence_direction = SequenceDirection::OBEY_PARENT;
 	song.clip_order.push_back({.id = 4, .in_kit = true});
 	DocClip& audio = song.clips[9];
