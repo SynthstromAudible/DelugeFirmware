@@ -186,6 +186,24 @@ std::vector<LedgerCase> cases() {
 	add("song_exit", K::Synth, 19, Steps{}.tap(ButtonId::Session));
 	add("clip_button", K::Synth, 20, Steps{}.tap(ButtonId::Clip));
 	add("kit_drum_creator", K::Kit, 22, Steps{}.down(0, 0).tap(ButtonId::Load).up(0, 0));
+	// A held note ends on each way out the view itself takes: a layout change, an instrument change, an undo, a load.
+	add("held_cycle", K::Synth, 18, Steps{}.down(3, 3).cycle().up(3, 3));
+	{
+		// D245: back on a layout it left with a note held, legacy still lights that note's pads (here every G#, the
+		// isomorphic layout's 68 = 50 + x + 5y in its octaves); the scene lights none.
+		diff::Case c{.name = "stale_highlight", .steps = Steps{}.down(3, 3).cycle().up(3, 3).cycle(-1).s, .mask = {}};
+		for (size_t y = 0; y < 8; ++y) {
+			for (size_t x = 0; x < 16; ++x) {
+				if ((50 + x + 5 * y) % 12 == 8) {
+					c.mask.mask_pad(x, y, 245);
+				}
+			}
+		}
+		out.push_back({std::move(c), K::Synth, 18, true});
+	}
+	add("held_instrument", K::Synth, 66, Steps{}.down(3, 3).tap(ButtonId::Midi).up(3, 3));
+	add("held_undo", K::Synth, 15, Steps{}.tap(ButtonId::Scale).down(3, 3).tap(ButtonId::Back).up(3, 3).pad(4, 4));
+	add("held_kit_creator", K::Kit, 22, Steps{}.down(0, 0).down(1, 0).tap(ButtonId::Kit).up(1, 0).up(0, 0));
 	// K61-K66: the minder's arms.
 	add("affect_entire", K::Kit, 64, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
 	add("select_menu", K::Synth, 63, Steps{}.tap(ButtonId::SelectEnc));
@@ -212,7 +230,11 @@ std::vector<LedgerCase> cases() {
 		                                    "scale_root_turn",   "scale_root_pad",     "scale_undo",
 		                                    "scale_kit_refused", "layout_needs_scale", "columns",
 		                                    "chord_memory",      "velocity_column",    "mod_column",
-		                                    "colour_offset",     "x_enc_held"}) {
+		                                    "colour_offset",     "x_enc_held",         "keyboard_exit",
+		                                    "keyboard_used",     "clip_button",        "held_cycle",
+		                                    "held_instrument",   "held_undo",          "held_kit_creator",
+		                                    "kit_drum_creator",  "affect_entire",      "select_menu",
+		                                    "select_presets",    "instrument_buttons", "clear_clip"}) {
 			lc.ported = lc.ported || lc.c.name == name;
 		}
 	}

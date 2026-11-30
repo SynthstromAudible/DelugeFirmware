@@ -50,6 +50,22 @@ public:
 	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
 	void instrument_changed(bool synth, bool dx);
+
+	/// @name What the code outside the view asks of it (legacy's `KeyboardScreen` members its callers keep).
+	/// @{
+	/// @brief Let go of every held pad, ending its notes (`exitAuditionMode`).
+	void exit_audition();
+	/// @brief The song's scale or root changed under the view: the layout's colours again (`onScaleChanged`).
+	void scale_changed();
+	/// @brief The clip's kind may have changed: a layout it can show, and the scale mode that layout needs
+	///        (`completeLayoutRefresh`).
+	void refresh_layout();
+	/// @brief The view opened behind something else: the clip marked as on the keyboard and the scroll put in range
+	///        (`openedInBackground`).
+	void opened_in_background();
+	/// @brief Column @p x's held top pad does nothing more until released (`killColumnSwitchKey`).
+	void kill_column_switch_key(int32_t x);
+	/// @}
 	/// @brief Forget the held pads and notes, as a fresh boot finds the scene.
 	void reset();
 
@@ -95,7 +111,7 @@ private:
 	/// root
 	///        or (pressed) the scale; with SHIFT in scale mode, the scale list.
 	shell::Result scale_button(bool on, const shell::UiContext& ctx);
-	/// @brief Let go of every held pad, ending their notes (legacy's `exitAuditionMode`).
+	/// @brief Let go of every held pad, ending their notes.
 	void release_pads();
 	/// @brief The first note pressed while SCALE is held: the song's root, or scale mode entered on it.
 	void scale_root_from_pad();

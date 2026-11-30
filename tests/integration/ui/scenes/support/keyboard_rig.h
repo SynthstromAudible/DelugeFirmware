@@ -25,6 +25,7 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/keyboard/keyboard_state_bridge.h"
 #include "gui/ui/keyboard/layout.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -45,6 +46,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
+#include "util/sound_menu_open.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -284,6 +286,9 @@ public:
 	void enter() override {
 		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
 		display->cancelPopup();
+		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
+		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -296,9 +301,11 @@ public:
 		::PadLEDs::greyoutRows = 0;
 		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
 		// Each layout's velocity is the layout's own, not the clip's: as a fresh boot finds it, as the scene's reset.
+		// So are its notes: a layout left with a note held keeps it until it next evaluates (D245).
 		for (deluge::gui::ui::keyboard::KeyboardLayout* l : deluge::gui::ui::keyboard::layout_list) {
 			if (l != nullptr) {
 				l->velocity = 64;
+				l->getNotesState() = {};
 			}
 		}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
@@ -390,6 +397,9 @@ public:
 	void enter() override {
 		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
 		display->cancelPopup();
+		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
+		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}

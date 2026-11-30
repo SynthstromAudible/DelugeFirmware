@@ -5,6 +5,7 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -24,6 +25,16 @@ struct PressedPad {
 	bool active = false;          ///< down now
 	bool dead = false;            ///< its column's function changed under it: it does nothing until released
 };
+
+/// @brief Mark the held pad at (@p x, @p y) among @p pressed dead: it does nothing more until released.
+inline void kill_pad(std::span<PressedPad> pressed, int32_t x, int32_t y) {
+	for (PressedPad& p : pressed) {
+		if (p.active && p.x == x && p.y == y) {
+			p.dead = true;
+			return;
+		}
+	}
+}
 
 /// @brief A note a layout plays.
 struct NoteState {

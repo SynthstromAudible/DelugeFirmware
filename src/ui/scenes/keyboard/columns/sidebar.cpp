@@ -79,12 +79,7 @@ KeyboardColumn Sidebar::step(KeyboardColumn from, KeyboardColumn skip, int32_t o
 }
 
 void Sidebar::kill_switch_key(int32_t x) {
-	for (PressedPad& p : b_.pressed) {
-		if (p.x == x && p.y == kSwitchRow) {
-			p.dead = true;
-			return;
-		}
-	}
+	kill_pad(b_.pressed, x, kSwitchRow);
 }
 
 void Sidebar::evaluate(std::span<const PressedPad> presses, Layout& layout) {

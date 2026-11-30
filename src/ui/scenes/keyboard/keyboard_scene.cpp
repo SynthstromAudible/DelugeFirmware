@@ -105,6 +105,46 @@ void KeyboardScene::bind_sidebar(const UiContext* ctx) {
 	});
 }
 
+void KeyboardScene::exit_audition() {
+	if (!refresh(nullptr)) {
+		return;
+	}
+	release_pads();
+	store();
+}
+
+void KeyboardScene::scale_changed() {
+	if (refresh(nullptr)) {
+		layout().precalculate();
+	}
+}
+
+void KeyboardScene::refresh_layout() {
+	if (!refresh(nullptr)) {
+		return;
+	}
+	select_layout(0);
+	store();
+}
+
+void KeyboardScene::opened_in_background() {
+	if (!refresh(nullptr)) {
+		return;
+	}
+	if (ports_->clip_edits != nullptr) {
+		ports_->clip_edits->set_on_keyboard(ctx_.clip.clip, true);
+	}
+	layout().horizontal(0, false, pressed_, x_enc_held_);
+	layout().precalculate();
+	store();
+}
+
+void KeyboardScene::kill_column_switch_key(int32_t x) {
+	if (x == kWidth || x == kWidth + 1) {
+		kill_pad(pressed_, x, kHeight - 1);
+	}
+}
+
 void KeyboardScene::instrument_changed(bool synth, bool dx) {
 	if (!refresh(nullptr)) {
 		return;
@@ -418,6 +458,32 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 		break;
 	case ButtonId::Scale:
 		return scale_button(event.on, ctx);
+	case ButtonId::Session:
+		if (event.on && !auditioning() && !scale_held_ && ports_->root_views != nullptr) {
+			ports_->root_views->to_session_or_arranger();
+			return handled();
+		}
+		break;
+	case ButtonId::Back:
+		// The keyboard keeps X_ENC to itself, so its hold is not the clip screens' "clear the clip": BACK goes on to
+		// the shell's chain, as legacy's falls to the view.
+		if (x_enc_held_) {
+			return {};
+		}
+		break;
+	case ButtonId::Load:
+	case ButtonId::Kit:
+		// A kit pad held: LOAD or KIT makes a new row for the auditioned drum, unless a recording counts in.
+		if (auditioning()
+		    && (ports_->transport == nullptr || !ports_->transport->clocks_active()
+		        || ports_->transport->count_in_visual() == 0)) {
+			if (event.on && ctx_.clip.kind == project::TrackKind::KIT && ports_->clip_edits != nullptr) {
+				release_pads();
+				(void)ports_->clip_edits->add_kit_row(ctx_.clip.clip);
+			}
+			return repainted();
+		}
+		break;
 	case ButtonId::SelectEnc:
 		if (event.on && scale_held_ && ctx_.clip.in_scale_mode) {
 			scale_toggle_ = false;

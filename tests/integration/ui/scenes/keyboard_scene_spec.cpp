@@ -1,29 +1,42 @@
 /// @file
-/// @brief What the keyboard scene draws that legacy hands to the PIC rather than the pad image, so the differential
-///        driver cannot compare it: the recording tick square.
+/// @brief What of the keyboard scene the differential driver cannot compare: the recording tick square, which legacy
+///        hands to the PIC rather than the pad image, and the requests whose effect only the root host carries out.
 
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/profile.h"
+
+#include "fakes.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 #include <array>
+#include <string>
 
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
 namespace grid = deluge::ui::widgets::grid;
 
-/// @brief Facts with nothing on screen but a recording tick square.
+/// @brief Facts with a synth clip on screen, or none, and a recording tick square.
 struct TickFacts final : bind::KeyboardFacts {
 	bind::TickSquare square;
+	bool has_clip = false;
 	std::array<uint8_t, 128> none{};
-	[[nodiscard]] std::optional<bind::KeyboardClip> current() const override { return std::nullopt; }
+	[[nodiscard]] std::optional<bind::KeyboardClip> current() const override {
+		if (!has_clip) {
+			return std::nullopt;
+		}
+		bind::KeyboardClip clip{};
+		clip.kind = deluge::project::TrackKind::SYNTH;
+		return clip;
+	}
 	[[nodiscard]] std::optional<deluge::project::KeyboardState>
 	keyboard_state(deluge::project::ClipAddress) const override {
-		return std::nullopt;
+		return has_clip ? std::optional<deluge::project::KeyboardState>{deluge::project::KeyboardState{}}
+		                : std::nullopt;
 	}
 	[[nodiscard]] bind::PadColour note_colour(deluge::project::ClipAddress, int32_t) const override { return {}; }
 	[[nodiscard]] std::span<const uint8_t> highlighted_notes() const override { return none; }
@@ -32,6 +45,18 @@ struct TickFacts final : bind::KeyboardFacts {
 	[[nodiscard]] bool note_in_open_range(int32_t) const override { return false; }
 	[[nodiscard]] bind::KeyboardSettings settings() const override { return {}; }
 	[[nodiscard]] bind::TickSquare recording_tick_square() const override { return square; }
+};
+
+/// @brief Note play that records each start and end.
+struct RecordingNotes final : bind::ClipNotes {
+	std::string log;
+	bool note_on(bind::PadNote note, uint8_t, std::array<int16_t, 3>, bind::NoteOnCause) override {
+		log += "on " + std::to_string(note.note) + ";";
+		return true;
+	}
+	void note_off(bind::PadNote note) override { log += "off " + std::to_string(note.note) + ";"; }
+	void select_drum(bind::PadNote) override {}
+	void set_auditioning(bool) override {}
 };
 
 } // namespace
@@ -57,6 +82,57 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 		const deluge::ui::views::grid::Playhead basic = scene.present_playhead();
 		expect(static_cast<int>(basic.per_row.back().col)).to_equal(9);
 		expect(static_cast<int>(basic.per_row.back().colour)).to_equal(static_cast<int>(grid::TickColour::Normal));
+		scene.set_ports(nullptr);
+	});
+
+	it("asks the root host for song view on SESSION", _ {
+		using deluge::ui::shell::ButtonId;
+		using deluge::ui::shell::UiEvent;
+		TickFacts facts;
+		facts.has_clip = true;
+		bind::test::RecordingRootViews views;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.root_views = &views;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Session}, ctx);
+		std::string calls;
+		for (const std::string& call : views.calls) {
+			calls += call + ";";
+		}
+		expect(calls).to_equal(std::string{"session;"});
+		scene.set_ports(nullptr);
+	});
+
+	it("ends every held note when the code outside asks (exitAuditionMode)", _ {
+		using deluge::ui::shell::UiEvent;
+		TickFacts facts;
+		facts.has_clip = true;
+		RecordingNotes notes;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.clip_notes = &notes;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 64, .on = true}, ctx);
+		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 5, .y = 3, .velocity = 64, .on = true}, ctx);
+		expect(notes.log).to_equal(std::string{"on 68;on 70;"});
+		notes.log.clear();
+		scene.exit_audition();
+		// Both end, in whichever order the held set lists them.
+		const bool both = notes.log == "off 68;off 70;" || notes.log == "off 70;off 68;";
+		expect(both ? std::string{"off 68 and off 70"} : notes.log).to_equal(std::string{"off 68 and off 70"});
+		expect(static_cast<int>(scene.notes().count)).to_equal(0);
+		scene.reset();
 		scene.set_ports(nullptr);
 	});
 
