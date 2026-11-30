@@ -578,4 +578,13 @@ void FakeLister::land(std::string dir, const std::vector<std::pair<std::string, 
 	ready = std::move(listing);
 }
 
+void FakeLister::land_entries(std::string dir, const std::vector<FakeEntry>& entries) {
+	FolderListing listing{std::move(dir), &caseless, false};
+	for (const FakeEntry& e : entries) {
+		(void)listing.add(e.name, e.folder, e.inSong, true, e.instrument);
+	}
+	listing.sort();
+	ready = std::move(listing);
+}
+
 } // namespace deluge::ui::scenes::bind::test

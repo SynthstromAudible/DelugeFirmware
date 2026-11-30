@@ -729,6 +729,14 @@ struct FakeFavourites final : Favourites {
 };
 
 /// @brief A Lister a spec drives: it records each request and answers `Waiting` until the spec lands or fails it.
+/// @brief One entry a spec lands through `FakeLister::land_entries`: a name, and what stands behind it.
+struct FakeEntry {
+	std::string name;
+	bool folder{};
+	bool inSong{};
+	uint64_t instrument{}; ///< a song instrument as the host's lister names one; 0 for a card file
+};
+
 struct FakeLister final : Lister {
 	std::vector<ListingSpec> requested; ///< every request, in order
 	std::optional<FolderListing> ready; ///< what the next poll lands, once `land` sets it
@@ -755,6 +763,9 @@ struct FakeLister final : Lister {
 	}
 	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case.
 	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
+	/// @brief The request out lands with @p entries in @p dir, sorted ignoring case, a song instrument first among
+	///        equal names. Nothing is dropped: a spec lands exactly what it means.
+	void land_entries(std::string dir, const std::vector<FakeEntry>& entries);
 	/// @brief The request out fails with @p error.
 	void fail(int16_t error) { result.error = error; }
 };

@@ -92,13 +92,20 @@ describe song_instruments_lister("a lister listing with the song's instruments",
 		const auto unsaved = named(l, "ZED");
 		expect(unsaved.size()).to_equal(std::size_t{1});
 		expect(unsaved[0].maybe_on_card).to_be_false();
-		const auto asleep = named(l, "SYNT001");
-		expect(asleep.size()).to_equal(std::size_t{1});
-		expect(asleep[0].in_song).to_be_true();
+		expect(named(l, "SYNT001").size()).to_equal(std::size_t{1});
 		const auto file = named(l, "SYNT002");
 		expect(file.size()).to_equal(std::size_t{1});
 		expect(file[0].in_song).to_be_false();
 		expect(named(l, "LEAD1").empty()).to_be_true();
+	});
+
+	it("lists a hibernating instrument as out of the song, as legacy's setupWithInstrument does", _ {
+		Scope scope;
+		const FolderListing l = listed(ListingSpec{.path = "SYNTHS", .song_instruments = SongInstruments::SYNTH});
+		const auto asleep = named(l, "SYNT001");
+		expect(asleep.size()).to_equal(std::size_t{1});
+		expect(asleep[0].in_song).to_be_false();
+		expect(asleep[0].instrument).not_().to_equal(uint64_t{0});
 	});
 
 	it("names each song instrument so the host can find it again", _ {
