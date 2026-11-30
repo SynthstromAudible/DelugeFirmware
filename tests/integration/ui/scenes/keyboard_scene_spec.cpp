@@ -2,6 +2,8 @@
 /// @brief What of the keyboard scene the differential driver cannot compare: the recording tick square, which legacy
 ///        hands to the PIC rather than the pad image, and the requests whose effect only the root host carries out.
 
+#include "support/differential/differential.h"
+#include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -47,6 +49,8 @@ struct TickFacts final : bind::KeyboardFacts {
 	[[nodiscard]] bool note_in_open_range(int32_t) const override { return false; }
 	[[nodiscard]] bind::KeyboardSettings settings() const override { return {}; }
 	[[nodiscard]] bind::TickSquare recording_tick_square() const override { return square; }
+	[[nodiscard]] bool note_names_shown() const override { return names_shown; }
+	bool names_shown = true;
 };
 
 /// @brief Note play that records each start and end.
@@ -211,6 +215,33 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 		const bool both = notes.log == "off 68;off 70;" || notes.log == "off 70;off 68;";
 		expect(both ? std::string{"off 68 and off 70"} : notes.log).to_equal(std::string{"off 68 and off 70"});
 		expect(static_cast<int>(scene.notes().count)).to_equal(0);
+		scene.reset();
+		scene.set_ports(nullptr);
+	});
+
+	it("names a played note only while the view is the current UI, not under a menu", _ {
+		using deluge::ui::shell::UiEvent;
+		TickFacts facts;
+		facts.has_clip = true;
+		RecordingNotes notes;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.clip_notes = &notes;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		const auto popups = [&](bool shown) {
+			facts.names_shown = shown;
+			deluge::ui::scenes::spec::PopupCapture capture{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
+			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 64, .on = true}, ctx);
+			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 0, .on = false}, ctx);
+			return deluge::ui::test::differential::popups_text(capture.events());
+		};
+		expect(popups(true)).to_equal(std::string{"popup G#3\ncancel\n"});
+		expect(popups(false)).to_equal(std::string{"cancel\n"});
 		scene.reset();
 		scene.set_ports(nullptr);
 	});

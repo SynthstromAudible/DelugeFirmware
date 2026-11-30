@@ -554,7 +554,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(shellRuntime().shell().lowering().shift()).to_be_false();
 	});
 
-	it("shows the menu's SHIFT overlay over the keyboard while SHIFT is held", _ {
+	it("shows the menu's SHIFT overlay over the keyboard while SHIFT is held, and the keyboard once it is let go", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
@@ -565,9 +565,10 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		(void)keyboardScreen.timerCallback();
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback();
+		// What the pads show under the menu: the menu owns none, so the root view's copy of the shell's grid.
 		RGB before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)shellHostUI.renderMainPads(0xFF, before, occupancy, true);
+		(void)keyboardScreen.renderMainPads(0xFF, before, occupancy, true);
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
 		(void)shellHostUI.timerCallback();
 		RGB shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
@@ -579,7 +580,19 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 			}
 		}
 		expect(changed).to_be_greater_than(0);
+		// Let go: the menu hands the pads back, and the keyboard is what they show again.
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		(void)shellHostUI.timerCallback();
+		(void)shellHostUI.timerCallback();
+		RGB after[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)keyboardScreen.renderMainPads(0xFF, after, occupancy, true);
+		int32_t still = 0;
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				still += after[y][x] == before[y][x] ? 0 : 1;
+			}
+		}
+		expect(still).to_equal(0);
 		shellHostUI.closeNow();
 	});
 

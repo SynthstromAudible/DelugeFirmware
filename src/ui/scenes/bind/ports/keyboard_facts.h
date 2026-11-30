@@ -84,6 +84,9 @@ public:
 	[[nodiscard]] virtual KeyboardSettings settings() const = 0;
 	/// @brief The recording playhead's square on the pads' top row (legacy's `graphicsRoutine` rule).
 	[[nodiscard]] virtual TickSquare recording_tick_square() const = 0;
+	/// @brief Whether a played note's name may show: only while a clip screen is the current UI, not a menu or
+	///        browser over the view (legacy's `drawNoteCode` gate).
+	[[nodiscard]] virtual bool note_names_shown() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

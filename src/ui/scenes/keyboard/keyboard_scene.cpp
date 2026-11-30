@@ -327,10 +327,10 @@ void KeyboardScene::play_changes() {
 			continue; // its row is playing its sequence
 		}
 		if (cause != bind::NoteOnCause::Retrigger) {
-			// The note's name, a melodic pad's own; the chord layouts name the chord instead.
+			// The note's name, a melodic pad's own (the chord layouts name the chord instead), and none under a menu.
 			if (!n.generated && ctx_.clip.kind != project::TrackKind::KIT
 			    && state_.layout != project::KeyboardLayout::Chord
-			    && state_.layout != project::KeyboardLayout::ChordLibrary) {
+			    && state_.layout != project::KeyboardLayout::ChordLibrary && ctx_.facts->note_names_shown()) {
 				note_popup(n.note, ctx_.clip.spelling);
 			}
 			port->set_auditioning(true);

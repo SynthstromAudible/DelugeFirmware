@@ -144,6 +144,8 @@ public:
 		        .chord_layouts = on(RuntimeFeatureSettingType::DisplayChordKeyboard)};
 	}
 
+	[[nodiscard]] bool note_names_shown() const override { return getCurrentUI()->toClipMinder() != nullptr; }
+
 	[[nodiscard]] TickSquare recording_tick_square() const override {
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		return clip != nullptr ? keyboard_tick_square(*clip) : TickSquare{};
