@@ -779,6 +779,38 @@ struct FakeCatalogue final : Catalogue {
 	void clear() override { entries.clear(); }
 };
 
+/// @brief A Lister a spec drives: it records each request and answers `Waiting` until the spec lands or fails it.
+struct FakeLister final : Lister {
+	std::vector<ListingSpec> requested; ///< every request, in order
+	std::optional<FolderListing> ready; ///< what the next poll lands, once `land` sets it
+	ListingOutcome result;              ///< what `outcome` answers
+	bool waiting{false};                ///< a request is out
+	int polls_before_landing{0};        ///< polls that answer Waiting before a set landing is answered
+	int dropped{0};                     ///< how many times `drop` found a request out
+
+	void request(const ListingSpec& spec) override {
+		requested.push_back(spec);
+		waiting = true;
+		ready.reset();
+		result = {};
+	}
+	[[nodiscard]] ListerPoll poll() override;
+	[[nodiscard]] FolderListing take() override;
+	[[nodiscard]] ListingOutcome outcome() const override { return result; }
+	void drop() override {
+		if (waiting) {
+			++dropped;
+		}
+		waiting = false;
+		ready.reset();
+	}
+	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case as `FakeCatalogue`
+	///        searches.
+	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
+	/// @brief The request out fails with @p error.
+	void fail(int16_t error) { result.error = error; }
+};
+
 /// @brief One of every fake, and the Ports that point at them: a spec's whole host.
 struct FakeHost {
 	FakeAudioFacts audio;                        ///< the audio port's fake
@@ -806,6 +838,7 @@ struct FakeHost {
 	RecordingRootViews root_views;               ///< the root views' recorder
 	FakeSessionMacros macros;                    ///< the session macros' fake
 	FakeCatalogue catalogue;                     ///< the card catalogue's fake
+	FakeLister lister;                           ///< the lister's fake
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
 	/// The wipe, the drum's name, the tick clear, the take's begin and the audition end, in the order they came.
@@ -847,6 +880,7 @@ struct FakeHost {
 		        .root_views = &root_views,
 		        .macros = &macros,
 		        .catalogue = &catalogue,
+		        .lister = &lister,
 		        .card_actions = &card_actions,
 		        .favourites = &favourites};
 	}

@@ -4,6 +4,8 @@
 /// @brief The card's file listing a browser shows: one catalogue for the whole program, listed one folder at a time
 ///        and owned by one listing at a time.
 
+#include "ui/scenes/bind/ports/lister.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -12,82 +14,12 @@
 
 namespace deluge::ui::scenes::bind {
 
-/// @brief Which files a listing keeps, besides folders.
-enum class FileKinds : uint8_t {
-	XML,   ///< presets, songs and MIDI device definitions: `.XML` and `.json`
-	AUDIO, ///< samples: `.WAV`, `.AIFF` and `.AIF`
-	SYX,   ///< DX7 SysEx banks: `.SYX`
-};
-
-/// @brief Which of the song's instruments a listing shows beside the folder's files: those of one type whose folder
-///        is the one listed, saved or not, hibernating or not.
-enum class SongInstruments : uint8_t {
-	NONE,  ///< none: the listing is the card's alone
-	SYNTH, ///< the song's synths
-	KIT,   ///< the song's kits
-	MIDI,  ///< the song's MIDI instruments
-};
-
-/// @brief Which entries a listing reads, relative to the name it starts at.
-enum class SearchFrom : uint8_t {
-	LEFT,  ///< the entries before the name
-	RIGHT, ///< the name and the entries after it
-	BOTH,  ///< a window either side of the name
-};
-
-/// @brief What a listing does to the catalogue's folder before it reads.
-enum class ListingStep : uint8_t {
-	OPEN,        ///< list `path`, or the current folder when `path` is empty
-	INTO_FOLDER, ///< go into the folder `path` names, below the current one
-	UP_LEVEL,    ///< go to the parent folder, starting at the folder left
-	BY_PATH,     ///< list the folder holding the file `path` names, starting at that file
-	RELOAD,      ///< list the current folder again
-};
-
-/// @brief Sees every file name a listing reads, whatever the listing keeps: what a save browser's name survey needs.
-class NameObserver {
-public:
-	virtual ~NameObserver() = default;
-	/// @brief The read is starting over: forget what it passed before.
-	virtual void restart() = 0;
-	/// @brief One file the read passed (folders are not passed).
-	virtual void observe(std::string_view file_name) = 0;
-};
-
-/// @brief One listing request.
-struct ListingSpec {
-	ListingStep step = ListingStep::OPEN; ///< what happens to the folder before the read
-	std::string path;                     ///< OPEN: the folder; INTO_FOLDER: the child folder's name; BY_PATH: the file
-	std::string start_at;                 ///< the name the read starts at; empty starts at the folder's first entry
-	std::string default_dir;              ///< the folder tried, and made, when the requested one does not exist
-	FileKinds kinds = FileKinds::XML;     ///< which files the listing keeps
-	bool allow_folders = true;            ///< whether folders are listed
-	bool allow_folders_sharing_name_with_file = false; ///< whether a folder named as a file is kept beside it
-	bool interpret_note_names = false;                 ///< whether names sort note names in pitch order
-	std::optional<SearchFrom> search;                  ///< empty: BOTH when there is a name to start at, else RIGHT
-	NameObserver* observer = nullptr;                  ///< shown every file the read passes, or null
-	SongInstruments song_instruments = SongInstruments::NONE; ///< the song's instruments listed beside the files
-};
-
-/// @brief A listing's result: the name a caller cannot read back from the catalogue, and its error.
-struct ListingOutcome {
-	/// @brief The error a failed listing announces, as `base::notify::notice_error_code` takes it; empty on success.
-	std::optional<int16_t> error;
-	std::string entered_text; ///< UP_LEVEL: the folder left; BY_PATH: the file's name, which the caller selects
-};
-
 /// @brief One entry of the listed folder.
 struct CatalogueEntry {
 	std::string_view name; ///< the file's name with its extension, or the folder's; valid until the catalogue changes
 	bool folder = false;   ///< whether the entry is a folder
 	bool in_song = false;  ///< whether one of the song's instruments stands behind the entry
 	bool maybe_on_card = true; ///< false only for a song instrument never saved: no file behind it
-};
-
-/// @brief Where a name sorts among the listed entries.
-struct SearchHit {
-	std::size_t index = 0; ///< the first entry not before the name; the count when every entry is before it
-	bool exact = false;    ///< whether the entry at `index` is the name
 };
 
 /// @brief The card's file catalogue: one for the whole program, owned by one listing at a time.
