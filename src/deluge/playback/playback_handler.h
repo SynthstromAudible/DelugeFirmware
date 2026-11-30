@@ -95,6 +95,9 @@ public:
 	/// @brief Forget a held next-song: the user is replacing the song it was to follow (a song load or a clear).
 	///        `main` loads a NEXT_SONG at once, so one never outlives the song it arrived over.
 	void dropHeldNextSong() { nextSongPending_ = false; }
+	/// @brief Hold a MIDI next song behind an input take or a slice, as the command does: @ref slowRoutine loads it
+	///        once that is over. @return Whether it was held.
+	bool holdNextSongIfBusy();
 	/// @brief How soon a command held back by a busy card is tried again, in µs.
 	static constexpr deluge::runtime::Micros kSlowRetryUs = 1'000;
 	void scheduleSwungTickFromExternalClock();

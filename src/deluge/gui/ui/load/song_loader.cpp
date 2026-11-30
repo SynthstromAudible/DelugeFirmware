@@ -32,7 +32,6 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
-#include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -50,13 +49,11 @@
 #include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/name_compare.h"
 #include "util/try.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <strings.h>
 
 PLACE_SDRAM_DATA SongLoader songLoader{};
 
@@ -71,53 +68,11 @@ using namespace deluge::gui;
 /// that never settles still lets the song through.
 constexpr double kLoadSettleTimeoutSeconds = 5.;
 
-namespace {
-
-/// @return Whether @p name is a song file the browsers list: `.XML` or `.json`, any case.
-bool isSongFile(std::string_view name) {
-	const size_t dot = name.rfind('.');
-	if (dot == std::string_view::npos) {
-		return false;
-	}
-	const std::string ext{name.substr(dot + 1)};
-	return strcasecmp(ext.c_str(), "XML") == 0 || strcasecmp(ext.c_str(), "json") == 0;
-}
-
-/// @brief The browsers' order (`strcmpspecial`, note names off, as the song browser sorts).
-bool sortsBefore(std::string_view a, std::string_view b) {
-	shouldInterpretNoteNames = false;
-	octaveStartsFromA = false;
-	return strcmpspecial(std::string{a}.c_str(), std::string{b}.c_str()) < 0;
-}
-
-/// @return The song @p direction away from @p current in @p dir, read straight off the card.
-std::optional<std::string> nextSongIn(const std::string& dir, std::string_view current, int8_t direction) {
-	auto opened = deluge::io::Directory::open(dir);
-	if (!opened.has_value()) {
-		return std::nullopt;
-	}
-	NextSong pick{current, direction, &sortsBefore};
-	while (true) {
-		auto entry = opened->read();
-		if (!entry.has_value() || !entry->has_value()) {
-			break;
-		}
-		const DelugeDirEntry& e = **entry;
-		if (e.name[0] == '.' || e.is_directory || !isSongFile(e.name)) {
-			continue;
-		}
-		pick.observe(e.name);
-	}
-	return pick.pick();
-}
-
-} // namespace
-
 SongLoader::State SongLoader::state() const {
 	if (!performingLoad) {
 		return State::Idle;
 	}
-	return loadPhase_ == LoadPhase::STAGE ? State::Staging : State::Begun;
+	return loadPhase_ == LoadPhase::STAGE || loadPhase_ == LoadPhase::LIST ? State::Staging : State::Begun;
 }
 
 std::optional<Error> SongLoader::takeStageFailure() {
@@ -187,17 +142,60 @@ void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 		return;
 	}
 	const std::string& dir = currentSong->project.metadata.dir_path;
+	if (dir.empty()) {
+		return; // a song never saved has no folder to step through, as main refuses with no file selected
+	}
 	const std::string current = currentSong->project.metadata.name + currentSong->project.metadata.file_extension;
-	std::optional<std::string> next = nextSongIn(dir, current, offset > 0 ? 1 : -1);
-	if (!next.has_value()) {
+	nextSongDir_ = dir;
+	nextSongFrom_ = dir + "/" + current;
+	nextSongFromSong_ = currentSong;
+	nextSong_.arm(nextSongLister_, dir, current, offset > 0 ? 1 : -1);
+	listDeadlineUs_ = deluge::runtime::nowUs() + kListBoundUs;
+	performingLoad = true;
+	loadPhase_ = LoadPhase::LIST;
+	// Up from the command, as the load's start raises it: the listing is part of the wait.
+	display->displayLoadingAnimationText("Loading");
+	deluge::runtime::appLoop.request(jobId);
+}
+
+void SongLoader::runListSegment() {
+	if (nextSong_.tick() && deluge::runtime::nowUs() < listDeadlineUs_) {
 		return;
 	}
+	const std::optional<std::string> next = nextSong_.result();
+	const bool sameSong = currentSong == nextSongFromSong_
+	                      && nextSongFrom_
+	                             == currentSong->project.metadata.dir_path + "/" + currentSong->project.metadata.name
+	                                    + currentSong->project.metadata.file_extension;
+	// What the command checked, checked again: the listing took the channel's time, and the song it was asked over,
+	// the clock and a stem export may all have changed meanwhile.
+	if (!next.has_value() || !sameSong || !playbackHandler.isEitherClockActive() || stemExport.processStarted) {
+		endListing();
+		return;
+	}
+	if (playbackHandler.holdNextSongIfBusy()) {
+		endListing();
+		return;
+	}
+	const std::string path = nextSongDir_ + "/" + *next;
+	nextSong_.drop();
+	nextSongFromSong_ = nullptr;
+	loadPhase_ = LoadPhase::NONE;
+	performingLoad = false;
 	AudioEngine::logAction("beginLoad");
 	// The completion owns the post-load settings write and the UI-mode reset.
-	beginLoad(dir + "/" + *next, [](SongLoadOutcome outcome) {
+	startLoadOf(path, [](SongLoadOutcome outcome) {
 		recordLastOpened(outcome);
 		currentUIMode = UI_MODE_NONE;
 	});
+}
+
+void SongLoader::endListing() {
+	nextSong_.drop();
+	nextSongFromSong_ = nullptr;
+	loadPhase_ = LoadPhase::NONE;
+	performingLoad = false;
+	display->removeWorkingAnimation();
 }
 
 void SongLoader::endLoad(SongLoadOutcome outcome) {
@@ -239,7 +237,10 @@ void SongLoader::beginLoad(std::string_view path, void (*onComplete)(SongLoadOut
 	if (performingLoad) {
 		return;
 	}
+	startLoadOf(path, onComplete);
+}
 
+void SongLoader::startLoadOf(std::string_view path, void (*onComplete)(SongLoadOutcome)) {
 	loadOnComplete_ = onComplete;
 	performingLoad = true;
 	stageFailure_.reset();
@@ -342,6 +343,10 @@ void SongLoader::armNextRun() {
 	switch (loadPhase_) {
 	case LoadPhase::NONE:
 		return;
+	case LoadPhase::LIST:
+		// The listing's answer wakes the job; the recheck covers one held behind another lister, which raises none.
+		next = std::min({nextSongLister_.waitDeadlineUs(), now + kRecheckUs, listDeadlineUs_});
+		break;
 	case LoadPhase::STAGE:
 		next = StorageManager::stagingNextRunUs(songStaging_);
 		break;
@@ -379,6 +384,10 @@ void SongLoader::armNextRun() {
 void SongLoader::runPhase() {
 	switch (loadPhase_) {
 	case LoadPhase::NONE:
+		return;
+
+	case LoadPhase::LIST:
+		runListSegment();
 		return;
 
 	case LoadPhase::STAGE:
@@ -764,6 +773,10 @@ deluge::gui::CancelResult SongLoader::cancelLoad() {
 	switch (loadPhase_) {
 	case LoadPhase::NONE:
 		return CancelResult::Stale;
+	case LoadPhase::LIST:
+		// A folder listing is all LIST holds: nothing to put back, and no completion to run.
+		endListing();
+		return CancelResult::Cancelled;
 	case LoadPhase::STAGE:
 		// The staged bytes are all the load holds, and the deserializer is not pointed at them until the phase
 		// ends, so endLoad()'s release is the whole of the undo.

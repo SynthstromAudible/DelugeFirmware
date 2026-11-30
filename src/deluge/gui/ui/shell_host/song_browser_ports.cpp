@@ -42,6 +42,8 @@ using deluge::ui::scenes::bind::SaveResult;
 class HostSongLoad final : public deluge::ui::scenes::bind::SongLoad {
 public:
 	[[nodiscard]] std::expected<void, LoadRefusal> begin(std::string_view path) override {
+		// The user's choice takes over from a MIDI next song still listing its folder.
+		songLoader.dropNextSongListing();
 		if (songLoader.loadInFlight()) {
 			return std::unexpected(LoadRefusal::InFlight);
 		}

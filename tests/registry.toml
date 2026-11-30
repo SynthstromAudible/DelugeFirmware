@@ -731,7 +731,7 @@ gates = "the song load must read its bytes through the storage channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "song_load_channel"
 result = "SL-RESULT failures=0"
-markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-SUMMARY"]
+markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-NEXT-FIXTURE", "SL-NEXT-LIST", "SL-NEXT-CANCEL", "SL-NEXT-SELECT", "SL-NEXT-LANDING", "SL-NEXT-STEM", "SL-NEXT-UNSAVED", "SL-NEXT-CLEAR", "SL-SUMMARY"]
 check = "tests/integration/checks/song_load_channel.py"
 tier = "nightly"
 job = "app"

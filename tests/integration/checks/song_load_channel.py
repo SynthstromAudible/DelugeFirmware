@@ -17,6 +17,10 @@ What the checks cover (tests/integration/scenarios/song_load_channel_scenario.cp
     SL-REFUSED   a cancel once the load is past STAGE is refused and the load completes (likewise).
     SL-*-LASTOPENED  with the startup-song mode LASTOPENED, the cancelled load writes no settings file and the
                  completed one does (likewise).
+    SL-NEXT-*    the MIDI next song (likewise): it lists the song's folder through the channel, its load waiting for
+                 the listing and starting on the song after the current one (LIST); a cancel, the browser's Select or
+                 Clear Song drops the listing; a listing that lands on a stopped clock or under a stem export starts
+                 nothing; a song never saved is refused.
 
 The registry entry requires each marker and the result line; this module adds the channel's two counts.
 
