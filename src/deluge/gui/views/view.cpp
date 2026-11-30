@@ -1868,9 +1868,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// or
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
-	if (displayVUMeter
-	    && getModKnobMode() == 0)
-	        || (isClipContext() && renderedVUMeter))) {
+	if (displayVUMeter && (getModKnobMode() == 0 || (isClipContext() && renderedVUMeter))) {
 		PadLEDs::renderingLock = true;
 
 		// get max Y display that would be rendered based on AudioEngine::approxRMSLevel
