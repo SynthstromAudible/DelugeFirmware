@@ -11,6 +11,7 @@
 
 #include "support/audio_clip_rig.h"
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -22,6 +23,7 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
+#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -608,6 +610,15 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		setRootUILowLevel(&keyboardScreen);
 		keyboardExitAuditionMode();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
+	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)deluge::base::notify::dirty().drain();
+		keyboardScreen.renderOLED(deluge::hid::display::OLED::main);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::Oled)).to_be_false();
 	});
 });
 // clang-format on

@@ -52,10 +52,6 @@ public:
 	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
 	/// @brief Nothing: the view has no timeline scroll or zoom to restore (the root host's contract).
 	void navigation_restored() {}
-	/// @brief Legacy drew the whole screen again (the view opened, a UI over it closed, a popup ended), which set the
-	///        clip name's side-scrollers up afresh: the scrolls start over.
-	/// @return True: the screen is drawn again.
-	bool whole_screen_rendered() { return true; }
 	/// @brief A UI over the view closed: the whole screen is the view's again, the clip's line with it.
 	void on_resume() override { name_only_ = false; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
