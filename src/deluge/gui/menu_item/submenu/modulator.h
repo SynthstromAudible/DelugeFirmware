@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
@@ -23,9 +24,23 @@ class Modulator final : public HorizontalMenu {
 public:
 	using HorizontalMenu::HorizontalMenu;
 
+	// In SynthMode::VIRTUAL_ANALOG a modulator isn't only FM (it has a type), so it's just "Modulator 1"
+	[[nodiscard]] std::string_view getName() const override {
+		return editingAnalogSound() ? l10n::getView(analogName()) : HorizontalMenu::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? l10n::getView(analogName()) : HorizontalMenu::getTitle();
+	}
+
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
 		return synth_mode::hasModulators(sound->synthMode);
+	}
+
+private:
+	[[nodiscard]] l10n::String analogName() const {
+		return name == l10n::String::STRING_FOR_FM_MODULATOR_2 ? l10n::String::STRING_FOR_MODULATOR_2
+		                                                       : l10n::String::STRING_FOR_MODULATOR_1;
 	}
 };
 

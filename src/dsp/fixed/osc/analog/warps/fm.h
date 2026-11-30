@@ -20,7 +20,7 @@
 #include "dsp/fixed/osc/analog/effects.h"
 #include <algorithm>
 #include <argon.hpp>
-#include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 
@@ -28,7 +28,7 @@ namespace deluge::dsp::fixed::analog {
 
 /// FM: a sine at a ratio of its target's pitch, phase modulating its target.
 ///
-/// - Timbre picks the ratio: 1 in the middle, up through 2, 3, 4, 5 and 7 toward the top, ½ in the bottom quarter.
+/// - Timbre is the ratio, continuously: 2^(timbre · kRatioOctaves), so 0 is 1:1 and each 1/kRatioOctaves an octave.
 /// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale.
 /// - Shape is the sine's own feedback, ramped: |shape| · kMaxFeedback cycles of its phase per unit of its output.
 ///   The driver hard clips the result to ±kFeedbackClip cycles, so the top of the range drives into the clip.
@@ -41,26 +41,17 @@ struct FmWarp {
 	/// The feedback at full shape, in cycles per unit of output
 	static constexpr float kMaxFeedback = 0.25f;
 
-	/// The ratio's steps, in halves of the target's pitch
-	static constexpr std::array<uint32_t, 7> kRatioHalves = {1, 2, 4, 6, 8, 10, 14};
+	/// How many octaves full-scale timbre moves the ratio, each way
+	static constexpr float kRatioOctaves = 8.f;
 
 	static uint32_t increment(uint32_t target_increment, const BlockParams& params) {
-		const float timbre = std::clamp(params.timbre.start, -1.f, 1.f);
-		size_t step = 1; // ratio 1
-		if (timbre < -0.5f) {
-			step = 0;
+		const float octaves = std::clamp(params.timbre.start, -1.f, 1.f) * kRatioOctaves;
+		float increment = static_cast<float>(target_increment) * std::exp2(octaves);
+		// Keep the warper below Nyquist, an octave at a time so it stays in tune with its target
+		while (increment >= 0x1p31f) {
+			increment *= 0.5f;
 		}
-		else if (timbre > 0.f) {
-			step = 1 + std::min<size_t>(static_cast<size_t>(timbre * 6.f), kRatioHalves.size() - 2);
-		}
-		// Keep the warper below Nyquist, dropping to a lower ratio if it would go over
-		while (true) {
-			const uint64_t increment = (static_cast<uint64_t>(target_increment) * kRatioHalves[step]) >> 1;
-			if (increment < 0x80000000u || step == 0) {
-				return static_cast<uint32_t>(std::min<uint64_t>(increment, 0x7FFFFFFFu));
-			}
-			step--;
-		}
+		return static_cast<uint32_t>(increment);
 	}
 
 	static BlockParams::Ramp feedback(const BlockParams& params) {

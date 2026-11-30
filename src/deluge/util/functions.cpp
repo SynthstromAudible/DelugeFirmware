@@ -832,6 +832,9 @@ char const* synthModeToString(SynthMode synthMode) {
 
 	case SynthMode::RINGMOD:
 		return "ringmod";
+
+	case SynthMode::VIRTUAL_ANALOG:
+		return "va";
 	}
 	__builtin_unreachable();
 }
@@ -842,6 +845,9 @@ SynthMode stringToSynthMode(char const* string) {
 	}
 	else if (!strcmp(string, "ringmod")) {
 		return SynthMode::RINGMOD;
+	}
+	else if (!strcmp(string, "va")) {
+		return SynthMode::VIRTUAL_ANALOG;
 	}
 	else {
 		return SynthMode::SUBTRACTIVE;

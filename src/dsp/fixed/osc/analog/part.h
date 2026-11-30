@@ -42,6 +42,7 @@ struct OscillatorSetup {
 	Model model = Model::SAW;
 	uint32_t increment = 0; ///< Its phase increment, UQ32
 	BlockParams params{};
+	BlockParams::Ramp feedback{}; ///< Its output fed back into its phase, in cycles per unit of output (as render_unit)
 	UnitState* state = nullptr;
 };
 

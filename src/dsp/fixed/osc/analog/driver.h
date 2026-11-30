@@ -18,6 +18,7 @@
 
 #include "dsp/fixed/osc/analog/core.h"
 #include "dsp/fixed/osc/analog/effects.h"
+#include "dsp/fixed/osc/analog/state.h"
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
@@ -44,14 +45,6 @@
 /// the held sample and its own first n − 1. A crossing is always handled in the block holding the sample after it,
 /// whichever path rendered the sample before.
 namespace deluge::dsp::fixed::analog {
-
-/// What a unit (an oscillator, or a warper's base shape) keeps between blocks
-struct UnitState {
-	uint32_t phase = 0;             ///< The running phase before the next sample, without warps or feedback
-	uint32_t read_phase = 0;        ///< The phase its last sample was read at, warps and feedback included
-	float held = 0.f;               ///< Its last sample, not output yet
-	std::array<float, 5> history{}; ///< Its last five samples' values, oldest first, for feedback
-};
 
 /// Feedback's phase offset is at most this many cycles each way, hard clipped as the FM synth mode clips its
 /// operators' feedback (tanh aliases)
