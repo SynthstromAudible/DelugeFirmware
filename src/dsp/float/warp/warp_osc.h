@@ -664,8 +664,13 @@ struct OscRender {
 	                         std::span<P> dry_phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		if constexpr (std::same_as<V, f32>) {
-			SuperLanes<V>::render(m, c, st, out, in);
-			return;
+			// One voice's copies in lanes win where each copy does work beside its read (a read warp, feedback): the
+			// copies' arithmetic shares the vector instructions. SUPER alone, or beside a phasor or output warp, keeps
+			// the copy-major passes: the lanes' per-sample loop waits on the vector pipeline more than it saves.
+			if (is_read_warp(m.slot[0]) || is_read_warp(m.slot[1])) {
+				SuperLanes<V>::render(m, c, st, out, in);
+				return;
+			}
 		}
 		if (m.feedback_slot >= 0) {
 			render_super_fused(m, c, st, out, in);
@@ -783,8 +788,9 @@ struct SuperLanes {
 		std::array<bool, 2> partial{}; ///< Each slot's wet below 1.
 	};
 
-	static void render(const OscModes& m, const OscBlockT<f32>& c, OscStateT<f32>& st, std::span<f32> out,
-	                   const Inputs<f32>& in) {
+	/// Kept out of line, so the one-voice oscillator's other paths compile as they did without it.
+	[[gnu::noinline]] static void render(const OscModes& m, const OscBlockT<f32>& c, OscStateT<f32>& st,
+	                                     std::span<f32> out, const Inputs<f32>& in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		OscBlockT<V4> c4;
 		for (std::size_t l = 0; l < 4; ++l) {
