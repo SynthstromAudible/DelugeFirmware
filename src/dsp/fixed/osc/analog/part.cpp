@@ -89,29 +89,136 @@ void mix_into(Buffer out, Output output, const float* a, OutputGain gain_a, cons
 	return increment;
 }
 
+/// A warp whose effect can be made a vector at a time as its base shape renders (FM): `modulation(params, per_n)`
+/// gives what turns each vector of its samples into its target's phase offsets, and `feeds_back(params)` says cheaply
+/// whether its feedback is on (it can't stream then)
+template <class W>
+concept Streamable = requires(const BlockParams& params, float per_n) {
+	W::modulation(params, per_n);
+	{ W::feeds_back(params) } -> std::same_as<bool>;
+};
+
+/// A warper's phase offsets made as its target renders (stream_unit()'s Offsets): its base shape @p Core, one vector a
+/// time, through its warp's modulation. Neither's ever stored. finish() moves the warper on once its target's done
+template <OscillatorCore Core, class Modulate>
+struct StreamedOffsets {
+	static constexpr bool kNone = false;
+	static constexpr bool kTight = true; ///< Two units in one loop: short of vector registers
+	UnitStream<Core, true> unit;
+	Modulate modulate;
+	Argon<uint32_t> latest; ///< The last vector made, for last()
+
+	[[gnu::always_inline]] Argon<uint32_t> at(int32_t /*i*/) {
+		latest = modulate(unit.next());
+		return latest;
+	}
+	[[nodiscard]] uint32_t last(int32_t n) const {
+		alignas(16) std::array<uint32_t, 4> lanes;
+		latest.StoreTo(lanes.data());
+		return lanes[(n - 1) & 3];
+	}
+	void finish(int32_t n, UnitState& state) { state.held = unit.finish(n, 0, state); }
+};
+
 } // namespace part_internal
 
 namespace part_internal {
 
 /// Whether @p setup is to be rendered at all this block
 [[gnu::always_inline]] inline bool sounding(const OscillatorSetup* setup) {
-	return setup != nullptr && setup->state != nullptr && (setup->gain.start != 0.f || setup->gain.end != 0.f);
+	return setup != nullptr && setup->state != nullptr && !setup->gain.is_zero();
+}
+
+/// sounding(), for both oscillators: worked out once a block, as several things ask
+[[gnu::always_inline]] inline std::array<bool, 2> sounding(const std::array<const OscillatorSetup*, 2>& oscillators) {
+	return {sounding(oscillators[0]), sounding(oscillators[1])};
 }
 
 /// What a unit gets when no warper is on
 constexpr Effects kNoEffects{};
 
-/// Whether @p setup, given what the warpers left it, can go straight into the output (render_unit_into), band limited
-/// or not
-[[gnu::always_inline]] inline bool plain(const OscillatorSetup& setup, const Effects& own) {
-	return setup.feedback.start == 0.f && setup.feedback.end == 0.f && own.phase_offset.empty() && own.resets.empty();
+/// Whether @p model is a smooth core (kSmoothCore): no edges, so nothing to band limit under FM
+[[gnu::always_inline]] inline bool smooth(Model model) {
+	bool is = false;
+	with_row<CoreRows>(model, [&]<class C>() { is = kSmoothCore<C>; });
+	return is;
 }
 
-/// The warpers, rendered: what they leave each oscillator. Out of line, so render_part's usual path (no warpers)
-/// carries none of this
-[[gnu::noinline]] std::array<Effects, 2> render_warpers(const std::array<const OscillatorSetup*, 2>& oscillators,
-                                                        const std::array<WarperSetup, 2>& warpers, bool band_limit,
-                                                        size_t n, float per_n, Scratch& scratch) {
+/// Whether @p setup, given what the warpers left it, can go straight into the output (render_unit_into): no feedback
+/// and no sync, and if it's FM'd, either nothing to band limit or no need to
+[[gnu::always_inline]] inline bool plain(const OscillatorSetup& setup, const Effects& own) {
+	return setup.feedback.is_zero() && own.resets.empty()
+	       && (own.phase_offset.empty() || !setup.band_limit || smooth(setup.model));
+}
+
+/// What the warpers leave the oscillators
+struct Warped {
+	std::array<Effects, 2> own; ///< By oscillator
+	/// By oscillator: the one warper on it, if it's to render in the oscillator's own pass (fused()), else null
+	std::array<const WarperSetup*, 2> fused;
+	std::array<uint32_t, 2> fused_increment; ///< Those warpers' increments
+};
+
+/// Whether warper @p w can render inside its target's own pass rather than ahead of it: a streamable warp (FM),
+/// warped by nothing and with no feedback, the only warper on an oscillator that goes straight to the output
+/// (plain()) with its offsets. Then its offsets are never stored, and it costs no pass of its own
+[[gnu::always_inline]] inline bool fused(size_t w, const std::array<const OscillatorSetup*, 2>& oscillators,
+                                         const std::array<bool, 2>& sounds, const std::array<WarperSetup, 2>& warpers) {
+	const WarperSetup& setup = warpers[w];
+	const WarperSetup& other = warpers[1 - w];
+	if (setup.state == nullptr || setup.target == Target::WARP1) {
+		return false;
+	}
+	if (w == 0 && other.type != WarpType::OFF && other.target == Target::WARP1) {
+		return false; // warped by warper 2
+	}
+	if (other.type != WarpType::OFF && other.target == setup.target) {
+		return false; // shares its target
+	}
+	const size_t o = setup.target == Target::OSC2 ? 1 : 0;
+	const OscillatorSetup* target = oscillators[o];
+	if (!sounds[o] || !target->feedback.is_zero() || (target->band_limit && !smooth(target->model))) {
+		return false; // its target doesn't go straight to the output with offsets (plain())
+	}
+	bool streamable = false;
+	with_row<WarpRows>(setup.type, [&]<class W>() {
+		if constexpr (Streamable<W>) {
+			streamable = !W::feeds_back(setup.params);
+		}
+	});
+	return streamable;
+}
+
+/// Whether warper @p w renders this block at all
+[[gnu::always_inline]] inline bool active(size_t w, const std::array<WarperSetup, 2>& warpers) {
+	const WarperSetup& setup = warpers[w];
+	return setup.type != WarpType::OFF && setup.state != nullptr
+	       && (w == 1 || setup.target != Target::WARP1); // warper 1 can't warp itself
+}
+
+/// The warpers' increments. A warper's pitch comes from its target's, so warper 1's comes first: warper 2's target
+/// may be warper 1
+[[gnu::always_inline]] inline std::array<uint32_t, 2>
+warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, const std::array<WarperSetup, 2>& warpers) {
+	auto oscillator_pitch = [&](Target target) {
+		const OscillatorSetup* setup = oscillators[target == Target::OSC2 ? 1 : 0];
+		return setup != nullptr ? TargetPitch{setup->increment, setup->base_increment} : TargetPitch{0u, 0u};
+	};
+	const WarperSetup& warper1 = warpers[0];
+	const WarperSetup& warper2 = warpers[1];
+	const uint32_t warper1_increment = warper_increment(warper1, oscillator_pitch(warper1.target));
+	const uint32_t warper2_increment =
+	    warper_increment(warper2, warper2.target == Target::WARP1 ? TargetPitch{warper1_increment, warper1_increment}
+	                                                              : oscillator_pitch(warper2.target));
+	return {warper1_increment, warper2_increment};
+}
+
+/// The warpers that render ahead of the oscillators (all but the fused() ones), rendered: what they leave each
+/// oscillator. Out of line, so a part whose warpers are all fused carries none of this
+[[gnu::noinline]] std::array<Effects, 2> render_warpers(const std::array<WarperSetup, 2>& warpers,
+                                                        const std::array<uint32_t, 2>& increments,
+                                                        const std::array<bool, 2>& is_fused, bool band_limit, size_t n,
+                                                        float per_n, Scratch& scratch) {
 	// What the warpers leave for each target, by Target
 	std::array<EffectsBuilder, 3> effects{
 	    EffectsBuilder{scratch.offsets[0], scratch.resets[0], n},
@@ -119,53 +226,58 @@ constexpr Effects kNoEffects{};
 	    EffectsBuilder{scratch.offsets[2], scratch.resets[2], n},
 	};
 
-	// A warper's pitch comes from its target's, so warper 1's comes first: warper 2's target may be warper 1
-	auto oscillator_pitch = [&](Target target) {
-		const OscillatorSetup* setup = oscillators[target == Target::OSC2 ? 1 : 0];
-		return setup != nullptr ? TargetPitch{setup->increment, setup->base_increment} : TargetPitch{0u, 0u};
-	};
-	const WarperSetup& warper1 = warpers[0];
-	const WarperSetup& warper2 = warpers[1];
-	const bool warper1_valid = warper1.target != Target::WARP1; // warper 1 can't warp itself
-	const uint32_t warper1_increment = warper_increment(warper1, oscillator_pitch(warper1.target));
-	const uint32_t warper2_increment =
-	    warper_increment(warper2, warper2.target == Target::WARP1 ? TargetPitch{warper1_increment, warper1_increment}
-	                                                              : oscillator_pitch(warper2.target));
-	const std::array<uint32_t, 2> increments{warper1_increment, warper2_increment};
-
 	// Render a warper's base shape (warped by what's been left for it) and hand its effect to its target
 	auto render_warper = [&](size_t w, const Effects& warps) {
 		const WarperSetup& setup = warpers[w];
-		if (setup.type == WarpType::OFF || setup.state == nullptr) {
+		if (!active(w, warpers) || is_fused[w]) {
 			return;
 		}
 		with_row<WarpRows>(setup.type, [&]<class W>() {
+			using Core = typename W::Core;
+			const BlockParams::Ramp feedback = W::feedback(setup.params);
+			// A warp that can stream (FM), warped by nothing and with no feedback: its base shape goes straight into
+			// its target's effects as it renders, never stored. The first warp to its target stores its offsets,
+			// saving the zero fill
+			if constexpr (Streamable<W>) {
+				if (warps.phase_offset.empty() && warps.resets.empty() && !W::feeds_back(setup.params)) {
+					bool add = false;
+					uint32_t* offsets = effects[static_cast<size_t>(setup.target)].phase_offset_to_write(add).data();
+					auto modulate = W::modulation(setup.params, per_n);
+					NoOffsets none;
+					setup.state->held = stream_unit<Core>(static_cast<int32_t>(n), increments[w], setup.params, per_n,
+					                                      none, *setup.state, [&](int32_t i, Argon<float> samples) {
+						                                      Argon<uint32_t> offset = modulate(samples);
+						                                      if (add) {
+							                                      offset = offset + Argon<uint32_t>::Load(offsets + i);
+						                                      }
+						                                      offset.StoreTo(offsets + i);
+					                                      });
+					return;
+				}
+			}
 			UnitOutput rendered{};
-			rendered.samples = render_unit<typename W::Core>(
-			    scratch.warpers[w], static_cast<int32_t>(n), increments[w], setup.params, W::feedback(setup.params),
-			    setup.feedback_path, warps, band_limit, *setup.state, scratch.phases, per_n, &rendered.track);
+			rendered.samples = render_unit<Core>(scratch.warpers[w], static_cast<int32_t>(n), increments[w],
+			                                     setup.params, feedback, setup.feedback_path, warps, band_limit,
+			                                     *setup.state, scratch.phases, per_n, &rendered.track);
 			W::publish(rendered, setup.params, effects[static_cast<size_t>(setup.target)]);
 		});
 	};
 	render_warper(1, Effects{});
-	if (warper1_valid) {
-		render_warper(0, effects[static_cast<size_t>(Target::WARP1)].effects());
-	}
+	render_warper(0, effects[static_cast<size_t>(Target::WARP1)].effects());
 	return {effects[static_cast<size_t>(Target::OSC1)].effects(), effects[static_cast<size_t>(Target::OSC2)].effects()};
 }
 
 /// The oscillators that aren't plain (warped or fed back), rendered to float and mixed into @p out.
 /// Oscillator 2 first, as the warpers' order. Out of line, as render_warpers()
-/// @param own What the warpers left each oscillator, or null if no warper's on
-[[gnu::noinline]] void render_and_mix(const std::array<const OscillatorSetup*, 2>& oscillators,
-                                      const std::array<Effects, 2>* own, Buffer out, Output output, float per_n,
-                                      Scratch& scratch) {
+/// @param warped What the warpers left the oscillators, or null if no warper's on
+[[gnu::noinline]] void render_and_mix(const std::array<const OscillatorSetup*, 2>& oscillators, const Warped* warped,
+                                      Buffer out, Output output, float per_n, Scratch& scratch) {
 	const auto n = static_cast<int32_t>(out.size());
 	std::array<const float*, 2> rendered{nullptr, nullptr};
 	std::array<OutputGain, 2> gains{};
 	for (const size_t o : {size_t{1}, size_t{0}}) {
 		const OscillatorSetup* setup = oscillators[o];
-		const Effects& effects = own != nullptr ? (*own)[o] : kNoEffects;
+		const Effects& effects = warped != nullptr ? warped->own[o] : kNoEffects;
 		if (!sounding(setup) || plain(*setup, effects)) {
 			continue;
 		}
@@ -180,21 +292,42 @@ constexpr Effects kNoEffects{};
 	mix_into(out, output, rendered[0], gains[0], rendered[1], gains[1]);
 }
 
-/// The oscillators into @p out, given what the warpers left them (@p own, or null if no warper's on)
+/// Oscillator @p setup straight into @p out (render_unit_into()), with warper @p fused rendered in the same pass
+/// for its phase offsets
+template <OscillatorCore C, bool kAdd>
+[[gnu::always_inline]] inline void render_fused(int32_t* out, int32_t n, const OscillatorSetup& setup, OutputGain level,
+                                                const WarperSetup& fused, uint32_t fused_increment, float per_n) {
+	with_row<WarpRows>(fused.type, [&]<class W>() {
+		if constexpr (Streamable<W>) {
+			using Core = typename W::Core;
+			StreamedOffsets<Core, decltype(W::modulation(fused.params, per_n))> offsets{
+			    .unit = UnitStream<Core, true>{fused_increment, fused.params, per_n, *fused.state},
+			    .modulate = W::modulation(fused.params, per_n),
+			    .latest = Argon<uint32_t>{0u},
+			};
+			render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, per_n, level, setup.band_limit, offsets,
+			                          *setup.state);
+			offsets.finish(n, *fused.state);
+		}
+	});
+}
+
+/// The oscillators into @p out, given what the warpers left them (@p warped, or null if no warper's on). @p sounds
+/// is sounding(oscillators)
 [[gnu::always_inline]] inline void render_oscillators(const std::array<const OscillatorSetup*, 2>& oscillators,
-                                                      const std::array<Effects, 2>* own, Buffer out, Output output,
-                                                      float per_n, Scratch& scratch) {
+                                                      const std::array<bool, 2>& sounds, const Warped* warped,
+                                                      Buffer out, Output output, float per_n, Scratch& scratch) {
 	const size_t n = out.size();
-	auto effects = [&](size_t o) -> const Effects& { return own != nullptr ? (*own)[o] : kNoEffects; };
+	auto effects = [&](size_t o) -> const Effects& { return warped != nullptr ? warped->own[o] : kNoEffects; };
 
 	// A plain oscillator goes straight into the output as it renders. Any other is rendered to float and mixed first,
 	// as the first write decides whether the output is overwritten; then each plain one adds
-	const std::array<bool, 2> is_plain{sounding(oscillators[0]) && plain(*oscillators[0], effects(0)),
-	                                   sounding(oscillators[1]) && plain(*oscillators[1], effects(1))};
-	const bool others = (sounding(oscillators[0]) && !is_plain[0]) || (sounding(oscillators[1]) && !is_plain[1]);
+	const std::array<bool, 2> is_plain{sounds[0] && plain(*oscillators[0], effects(0)),
+	                                   sounds[1] && plain(*oscillators[1], effects(1))};
+	const bool others = (sounds[0] && !is_plain[0]) || (sounds[1] && !is_plain[1]);
 	bool add = output == Output::ADD;
 	if (others || (!add && !is_plain[0] && !is_plain[1])) {
-		render_and_mix(oscillators, own, out, add ? Output::ADD : Output::REPLACE, per_n, scratch);
+		render_and_mix(oscillators, warped, out, add ? Output::ADD : Output::REPLACE, per_n, scratch);
 		add = true;
 	}
 	int32_t* raw = raw_view(out).data();
@@ -204,27 +337,59 @@ constexpr Effects kNoEffects{};
 		}
 		const OscillatorSetup& setup = *oscillators[o];
 		const OutputGain level = OutputGain::from(setup.gain, per_n);
+		const WarperSetup* fused = warped != nullptr ? warped->fused[o] : nullptr;
+		const std::span<const uint32_t> offsets = effects(o).phase_offset;
 		with_row<CoreRows>(setup.model, [&]<class C>() {
+			const auto into = [&]<bool kAdd>() {
+				const auto length = static_cast<int32_t>(n);
+				if (fused != nullptr) {
+					render_fused<C, kAdd>(raw, length, setup, level, *fused, warped->fused_increment[o], per_n);
+				}
+				else if (!offsets.empty()) {
+					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,
+					                          setup.band_limit, StoredOffsets{offsets.data()}, *setup.state);
+				}
+				else {
+					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,
+					                          setup.band_limit, NoOffsets{}, *setup.state);
+				}
+			};
 			if (add) {
-				render_unit_into<C, true>(raw, static_cast<int32_t>(n), setup.increment, setup.params, per_n, level,
-				                          setup.band_limit, *setup.state);
+				into.template operator()<true>();
 			}
 			else {
-				render_unit_into<C, false>(raw, static_cast<int32_t>(n), setup.increment, setup.params, per_n, level,
-				                           setup.band_limit, *setup.state);
+				into.template operator()<false>();
 			}
 		});
 		add = true;
 	}
 }
 
-/// render_part() with a warper on: the warpers, then the oscillators with what they left. Out of line, so the usual
-/// path (no warpers) makes none of the effects at all
+/// render_part() with a warper on: the warpers that render ahead (render_warpers()), then the oscillators with what
+/// they left, the fused warpers rendering in their targets' passes. Out of line, so the usual path (no warpers) makes
+/// none of the effects at all
 [[gnu::noinline]] void render_part_warped(const std::array<const OscillatorSetup*, 2>& oscillators,
                                           const std::array<WarperSetup, 2>& warpers, bool band_limit, Buffer out,
                                           Output output, float per_n, Scratch& scratch) {
-	const std::array<Effects, 2> own = render_warpers(oscillators, warpers, band_limit, out.size(), per_n, scratch);
-	render_oscillators(oscillators, &own, out, output, per_n, scratch);
+	const std::array<uint32_t, 2> increments = warper_increments(oscillators, warpers);
+	const std::array<bool, 2> sounds = sounding(oscillators);
+	const std::array<bool, 2> is_fused{fused(0, oscillators, sounds, warpers), fused(1, oscillators, sounds, warpers)};
+	Warped warped{
+	    .own = {kNoEffects, kNoEffects},
+	    .fused = {nullptr, nullptr},
+	    .fused_increment = {0, 0},
+	};
+	if ((active(0, warpers) && !is_fused[0]) || (active(1, warpers) && !is_fused[1])) {
+		warped.own = render_warpers(warpers, increments, is_fused, band_limit, out.size(), per_n, scratch);
+	}
+	for (const size_t w : {size_t{0}, size_t{1}}) {
+		if (is_fused[w]) {
+			const size_t o = warpers[w].target == Target::OSC2 ? 1 : 0;
+			warped.fused[o] = &warpers[w];
+			warped.fused_increment[o] = increments[w];
+		}
+	}
+	render_oscillators(oscillators, sounds, &warped, out, output, per_n, scratch);
 }
 
 } // namespace part_internal
@@ -237,7 +402,7 @@ void render_part(const std::array<const OscillatorSetup*, 2>& oscillators, const
 		render_part_warped(oscillators, warpers, band_limit, out, output, per_n, scratch);
 		return;
 	}
-	render_oscillators(oscillators, nullptr, out, output, per_n, scratch);
+	render_oscillators(oscillators, sounding(oscillators), nullptr, out, output, per_n, scratch);
 }
 
 } // namespace deluge::dsp::fixed::analog

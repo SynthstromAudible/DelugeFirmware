@@ -69,6 +69,15 @@ public:
 		return phase_offset_.first(padded());
 	}
 
+	/// The target's phase offsets, for a warp that writes all of them (n rounded up to 4) in one go: @p add says
+	/// whether to add to what's there (another warp got there first) or store (it's the first, and nothing's there
+	/// yet). Saves the first warp phase_offset()'s zero fill and a load
+	[[nodiscard]] std::span<uint32_t> phase_offset_to_write(bool& add) {
+		add = has_phase_offset_;
+		has_phase_offset_ = true;
+		return phase_offset_.first(padded());
+	}
+
 	/// Restarts the target's phase. Kept in time order, so a second warp's resets merge with the first's
 	void add_reset(Reset reset) {
 		if (num_resets_ == resets_.size()) {

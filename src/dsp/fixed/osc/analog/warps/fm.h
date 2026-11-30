@@ -29,7 +29,8 @@ namespace deluge::dsp::fixed::analog {
 /// FM: a sine at a ratio of its target's pitch, phase modulating its target.
 ///
 /// - Timbre is the ratio, continuously: 2^(timbre · kRatioOctaves), so 0 is 1:1 and each 1/kRatioOctaves an octave.
-/// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale.
+/// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale (and on
+///   past it, to kMaxCycles, as the FM mode's levels go).
 /// - Shape is the sine's own feedback, ramped: |shape| · kMaxFeedback cycles of its phase per unit of its output.
 ///   The driver hard clips the result to ±kFeedbackClip cycles, so the top of the range drives into the clip.
 struct FmWarp {
@@ -53,29 +54,57 @@ struct FmWarp {
 		return {.start = std::abs(params.shape.start) * kMaxFeedback, .end = std::abs(params.shape.end) * kMaxFeedback};
 	}
 
+	/// Whether feedback() isn't 0 all block, without working it out
+	static bool feeds_back(const BlockParams& params) { return !params.shape.is_zero(); }
+
+	/// The phase offsets the sine makes in its target, a vector at a time as the driver renders it, so the sine's
+	/// never stored (part.cpp streams it into its target's offsets, or straight into its target's own render): hand
+	/// it each vector of the sine's samples in turn. @p per_n is 1 / the block's length
+	static auto modulation(const BlockParams& params, float per_n) {
+		return [depth = Depth{params, per_n}](Argon<float> samples) mutable {
+			const Argon<uint32_t> offset = phase_of(samples * depth.lanes);
+			depth.advance();
+			return offset;
+		};
+	}
+
 	/// Adds the sine times the depth to the target's phase offsets
 	static void publish(const UnitOutput& rendered, const BlockParams& params, EffectsBuilder& target) {
 		const auto n = static_cast<int32_t>(rendered.samples.size());
 		std::span<uint32_t> offsets = target.phase_offset();
-		const float start = std::abs(params.colour.start) * kMaxDepth;
-		const float per_sample = (std::abs(params.colour.end) * kMaxDepth - start) / static_cast<float>(n);
-		Argon<float> depth = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		const Argon<float> depth_step{per_sample * 4.f};
+		auto modulate = modulation(params, 1.f / static_cast<float>(n));
 		for (int32_t i = 0; i < n; i += 4) {
-			const Argon<float> cycles = Argon<float>::Load(rendered.samples.data() + i) * depth;
-			const Argon<uint32_t> sum = Argon<uint32_t>::Load(offsets.data() + i) + phase_of(cycles);
+			const Argon<uint32_t> sum =
+			    Argon<uint32_t>::Load(offsets.data() + i) + modulate(Argon<float>::Load(rendered.samples.data() + i));
 			sum.StoreTo(offsets.data() + i);
-			depth = depth + depth_step;
 		}
 	}
 
 private:
-	/// A phase offset of @p cycles (any size; whole cycles wrap away), UQ32
+	/// The most phase swing, in cycles: more than the FM mode's modulators reach, and short of phase_of()'s ±64
+	static constexpr float kMaxCycles = 63.f;
+
+	/// The depth across a block, in cycles of swing per unit of sine: colour's ramp, 4 samples at a time
+	struct Depth {
+		Depth(const BlockParams& params, float per_n) {
+			const float start = std::min(std::abs(params.colour.start) * kMaxDepth, kMaxCycles);
+			const float end = std::min(std::abs(params.colour.end) * kMaxDepth, kMaxCycles);
+			const float per_sample = (end - start) * per_n;
+			lanes = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
+			step = per_sample * 4.f;
+		}
+		/// (step broadcast where it's used, splat_here(): this runs in the fused FM loop, short of registers)
+		void advance() { lanes = lanes + splat_here(step); }
+		Argon<float> lanes;
+		float step;
+	};
+
+	/// A phase offset of @p cycles, UQ32: whole cycles wrap away. |cycles| below 64 (kMaxCycles): converted with 25
+	/// fractional bits so it can't saturate, then shifted up to 32, the whole cycles falling off the top. 2^-25 of a
+	/// cycle is finer than a float near 64 holds anyway
 	[[gnu::always_inline]] static Argon<uint32_t> phase_of(Argon<float> cycles) {
-		// Take off the whole cycles first, so what's left converts to 31 fractional bits without saturating, then
-		// double it to 32: the wrap does the rest
-		const Argon<float> fraction = cycles - cycles.ConvertTo<int32_t>().ConvertTo<float>();
-		return fraction.ConvertTo<int32_t, 31>().As<uint32_t>().ShiftLeft<1>();
+		static_assert(kMaxCycles < 64.f, "phase_of converts with 25 fractional bits: ±64 cycles at most");
+		return cycles.ConvertTo<int32_t, 25>().As<uint32_t>().ShiftLeft<7>();
 	}
 };
 static_assert(Warp<FmWarp>);

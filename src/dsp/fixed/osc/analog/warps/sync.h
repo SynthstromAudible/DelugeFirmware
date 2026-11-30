@@ -29,6 +29,7 @@ namespace deluge::dsp::fixed::analog {
 /// skips rendering it (kSilent): its samples aren't written, only its phase and where it read
 struct SilentCore {
 	static constexpr bool kSilent = true;
+	static constexpr bool kSmooth = true;
 	struct Coeffs {};
 	static Coeffs coeffs(const BlockParams& /*params*/) { return {}; }
 	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& /*coeffs*/, const Lanes& /*x*/) {

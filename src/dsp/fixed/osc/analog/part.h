@@ -54,13 +54,14 @@ struct OscillatorSetup {
 	UnitState* state; ///< Null to leave it out
 };
 
-/// A warper for a block. Its pitch comes from its target's
+/// A warper for a block. Its pitch comes from its target's. No defaults, as OscillatorSetup; value-initialised (`{}`)
+/// it's off
 struct WarperSetup {
-	WarpType type = WarpType::OFF;
-	Target target = Target::OSC1;
-	BlockParams params{};
-	FeedbackPath feedback_path = FeedbackPath::EXACT; ///< How its base shape's feedback is worked out
-	UnitState* state = nullptr;
+	WarpType type;
+	Target target;
+	BlockParams params;
+	FeedbackPath feedback_path; ///< How its base shape's feedback is worked out
+	UnitState* state;
 };
 
 /// Whether render_part() adds to its output or overwrites it
