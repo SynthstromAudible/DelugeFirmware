@@ -396,6 +396,9 @@ template <class V>
 }
 
 namespace detail {
+template <class V>
+struct SuperLanes;
+
 /// The oscillator's passes over V, on its modes, block values and state.
 template <class V>
 struct OscRender {
@@ -660,6 +663,10 @@ struct OscRender {
 	static void render_super(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase, const Inputs<V>& in,
 	                         std::span<P> dry_phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		if constexpr (std::same_as<V, f32>) {
+			SuperLanes<V>::render(m, c, st, out, in);
+			return;
+		}
 		if (m.feedback_slot >= 0) {
 			render_super_fused(m, c, st, out, in);
 			return;
@@ -736,6 +743,182 @@ struct OscRender {
 			st.feedback1 = y;
 			out[i] = y;
 		}
+	}
+};
+
+/// SUPER for one voice (f32), its copies in the lanes of two packs (copies 0–3, then 4–6): per sample, the modulator
+/// and master broadcast, each pack's phasor step, the other slot's read warp or feedback, the read, its dry blend and
+/// gains, then the lanes summed in copy order, the order the copy-major path adds them. Each lane takes the scalar
+/// arithmetic, so the output is the copy-major path's bit for bit.
+/// @tparam V f32: one voice. (A template, so the copy-major path names it before it is complete.)
+template <class V>
+struct SuperLanes {
+	static_assert(std::same_as<V, f32>, "a pack's lanes are its voices, not its copies");
+	using V4 = Pack<f32, 4>;
+	using P4 = U32Pack<4>;
+	using R4 = OscRender<V4>;
+	static constexpr std::size_t kPacks = 2;
+
+	/// The values that hold for the block, per pack: each copy's increment and gain, and its phasor and dry phasor.
+	struct Packs {
+		std::array<P4, kPacks> inc{};
+		std::array<V4, kPacks> gain{};
+		std::array<P4, kPacks> phase{};
+		std::array<P4, kPacks> dry{};
+	};
+
+	/// What every copy reads for one sample: each slot's modulator, a hard sync's reset, the feedback signal.
+	struct Shared {
+		std::array<V4, 2> signal{};
+		std::array<Mask<4>, 2> reset{};
+		V4 feedback{};
+	};
+
+	/// The block's settings every sample reads.
+	struct Setup {
+		std::size_t count = 1;         ///< The copies.
+		bool other_phasor = false;     ///< A phasor warp beside SUPER: the dry phasors run.
+		bool blend = false;            ///< Its wet is below 1: each copy blends against its dry phasor.
+		V4 phasor_wet{1.f};            ///< That wet.
+		std::array<bool, 2> partial{}; ///< Each slot's wet below 1.
+	};
+
+	static void render(const OscModes& m, const OscBlockT<f32>& c, OscStateT<f32>& st, std::span<f32> out,
+	                   const Inputs<f32>& in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		OscBlockT<V4> c4;
+		for (std::size_t l = 0; l < 4; ++l) {
+			dsp::set_lane(c4, l, c);
+		}
+		Setup u;
+		u.count = std::clamp<std::size_t>(m.super_count, 1, kSuperCopies);
+		f32 phasor_wet = 1.f;
+		for (std::size_t s = 0; s < 2; ++s) {
+			if (is_phasor_warp(m.slot[s]) && m.slot[s] != Mode::SUPER) {
+				u.other_phasor = true;
+				phasor_wet = phasor_wet * c.slot[s].wet;
+			}
+			u.partial[s] = c.slot[s].wet < 1.f;
+		}
+		u.blend = phasor_wet < 1.f;
+		u.phasor_wet = V4{phasor_wet};
+		Packs p;
+		for (std::size_t k = 0; k < u.count; ++k) {
+			p.inc[k / 4].set(k % 4, super_increment(c, k));
+			p.gain[k / 4].set(k % 4, super_gain(c, k));
+			p.phase[k / 4].set(k % 4, k == 0 ? st.phase : st.super_phase[k - 1]);
+			p.dry[k / 4].set(k % 4, k == 0 ? st.dry_phase : st.super_dry_phase[k - 1]);
+		}
+		switch (m.shape) {
+		case Shape::SAW:
+			render_shape<Shape::SAW>(m, c4, st, p, u, out, in);
+			break;
+		case Shape::TRIANGLE:
+			render_shape<Shape::TRIANGLE>(m, c4, st, p, u, out, in);
+			break;
+		case Shape::SINE:
+			render_shape<Shape::SINE>(m, c4, st, p, u, out, in);
+			break;
+		case Shape::PULSE:
+			render_shape<Shape::PULSE>(m, c4, st, p, u, out, in);
+			break;
+		}
+		st.phase = p.phase[0].get(0);
+		st.dry_phase = p.dry[0].get(0);
+		for (std::size_t k = 1; k < u.count; ++k) {
+			st.super_phase[k - 1] = p.phase[k / 4].get(k % 4);
+			st.super_dry_phase[k - 1] = p.dry[k / 4].get(k % 4);
+		}
+		OscRender<f32>::super_carry_sync(m, st, in, out.size());
+	}
+
+	/// What every copy reads at sample @p i: the modulators broadcast, a hard sync's reset, the feedback signal.
+	[[nodiscard]] static Shared shared_at(const OscModes& m, const OscStateT<f32>& st, const Inputs<f32>& in,
+	                                      std::size_t i) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const auto signal_at = [&](std::size_t s, std::size_t at) {
+			return in.signal[s].empty() ? 0.f : in.signal[s][at];
+		};
+		Shared sh;
+		for (std::size_t s = 0; s < 2; ++s) {
+			sh.signal[s] = V4{signal_at(s, i)};
+			if (m.slot[s] != Mode::SYNC_HARD) {
+				continue;
+			}
+			if (in.master[s].empty()) {
+				const f32 before = i == 0 ? st.signal_previous[s] : signal_at(s, i - 1);
+				sh.reset[s] = rising(V4{before}, V4{signal_at(s, i)});
+			}
+			else {
+				const uint32_t before = i == 0 ? st.master_previous[s] : in.master[s][i - 1];
+				sh.reset[s] = wrapped(P4{before}, P4{in.master[s][i]});
+			}
+		}
+		sh.feedback = V4{(st.feedback1 + st.feedback2) * 0.5f};
+		return sh;
+	}
+
+	/// The block, sample by sample, the shape dispatched once.
+	template <Shape Sh>
+	static void render_shape(const OscModes& m, const OscBlockT<V4>& c4, OscStateT<f32>& st, Packs& p, const Setup& u,
+	                         std::span<f32> out, const Inputs<f32>& in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::size_t packs = (u.count + 3) / 4;
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			const Shared sh = shared_at(m, st, in, i);
+			std::array<V4, kPacks> y{};
+			for (std::size_t j = 0; j < packs; ++j) {
+				y[j] = pack_sample<Sh>(m, c4, p, j, sh, u);
+			}
+			f32 sum = y[0].get(0);
+			for (std::size_t k = 1; k < u.count; ++k) {
+				sum = sum + y[k / 4].get(k % 4);
+			}
+			if (m.feedback_slot >= 0) {
+				st.feedback2 = st.feedback1;
+				st.feedback1 = sum;
+			}
+			out[i] = sum;
+		}
+	}
+
+	/// Pack @p j's sample: its phasor step and resets, the read warps or feedback, the read, its dry blend, its gains.
+	template <Shape Sh>
+	[[nodiscard]] static V4 pack_sample(const OscModes& m, const OscBlockT<V4>& c4, Packs& p, std::size_t j,
+	                                    const Shared& sh, const Setup& u) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		P4 inc = p.inc[j];
+		for (std::size_t s = 0; s < 2; ++s) {
+			if (m.slot[s] == Mode::FM_LINEAR) {
+				inc = fm_linear(inc, sh.signal[s], c4.slot[s].depth);
+			}
+		}
+		if (u.other_phasor) {
+			p.dry[j] = p.dry[j] + p.inc[j];
+		}
+		p.phase[j] = p.phase[j] + inc;
+		for (std::size_t s = 0; s < 2; ++s) {
+			if (m.slot[s] == Mode::SYNC_HARD) {
+				p.phase[j] = sync_reset(p.phase[j], sh.reset[s]);
+			}
+		}
+		P4 q = p.phase[j];
+		for (std::size_t s = 0; s < 2; ++s) {
+			if (m.feedback_slot == static_cast<int>(s)) {
+				const P4 w = pm(q, sh.feedback, c4.slot[s].depth);
+				q = u.partial[s] ? toward(q, w, c4.slot[s].wet) : w;
+			}
+			else if (is_read_warp(m.slot[s])) {
+				const P4 w = R4::warp_read(m, c4, s, q, sh.signal[s]);
+				q = u.partial[s] ? toward(q, w, c4.slot[s].wet) : w;
+			}
+		}
+		V4 y = R4::template read_shape<Sh>(c4, q);
+		if (u.blend) {
+			const V4 d = R4::template read_shape<Sh>(c4, p.dry[j]);
+			y = d + ((y - d) * u.phasor_wet);
+		}
+		return p.gain[j] * y;
 	}
 };
 } // namespace detail

@@ -503,7 +503,7 @@ describe warp_osc_spec_body("warped oscillator", ${
 			for (warp::Mode other : kBesideSuper) {
 				if (warp::is_output_warp(other)) { continue; }
 				for (f32 other_wet : {1.f, 0.5f}) {
-					for (std::size_t count : {std::size_t{3}, warp::kSuperCopies}) {
+					for (std::size_t count : {std::size_t{3}, std::size_t{4}, std::size_t{5}, warp::kSuperCopies}) {
 						const Setup s{.shape = sh, .rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, other},
 						              .super_count = count, .osc = {.frequency = 0.013f, .pulse_width = 0.3f},
 						              .slots = {{{.depth = 0.7f, .wet = 0.8f},
