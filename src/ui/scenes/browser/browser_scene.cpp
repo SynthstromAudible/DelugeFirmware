@@ -370,7 +370,7 @@ BrowserHost& null_browser_host() {
 
 void BrowserScene::open(const menu::MenuContext& ctx) {
 	ctx_ = ctx;
-	browse_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_lister(ctx_.ports.lister);
 }
 
 bool BrowserScene::on_enter(const SceneId& id) {
@@ -462,20 +462,7 @@ bool BrowserScene::on_enter(const SceneId& id) {
 }
 
 void BrowserScene::on_exit() {
-	// `Browser::close()` empties the catalogue. Collect first: an uncollected
-	// result still holds the catalogue's claim, and leaving it held would refuse every later
-	// listing -- this layer's or a legacy browser's -- for the life of the process.
-	//
-	// A listing that is still *in flight* cannot be collected and is deliberately not waited for:
-	// the seam has no cancel. Nothing the user can do reaches here in that state -- `handle()`
-	// swallows button and encoder events while `seam_busy()`, and the keyboard's pad events are
-	// gated by `after_render`'s own early returns -- so the only way in is an external `Pop` or
-	// `Remove`. (This scene deliberately does not raise the shell's input lock: that lock *drops*
-	// events where legacy's SD-busy gate defers them, and it cannot be released from `on_exit`
-	// anyway. See the warning on `Action` in `ui/shell/scene.h`.) The seam then lands, sits `Ready`,
-	// and the next `on_enter`'s
-	// `request_open` is refused as `ResultPending` until `after_render` drains it -- a visible jam
-	// rather than a corrupted vector, which is the trade `listing.h` documents.
+	// `Browser::close()`: the listing is let go, and one still out is dropped.
 	browse_.end();
 	// `SampleBrowser::exitAction` and `exitAndNeverDeleteDrum` stop the preview; nothing is left to preview.
 	if (id_ == BrowserId::Sample) {
@@ -491,9 +478,6 @@ void BrowserScene::on_exit() {
 	// A load still out is the host's to cancel (`DxSyxBrowser::close`): it sees no browser waiting.
 	awaiting_deferred_ = false;
 	deferred_done_.reset();
-	if (ctx_.ports.catalogue != nullptr) {
-		ctx_.ports.catalogue->clear();
-	}
 	// Fix the same hazard `RenameScene::on_exit` records: `open()` is the only writer of `ctx_`, and
 	// this scene is a singleton that outlives every visit, so a re-entry that forgot its `open()`
 	// must not validate `can()` against the previous song's pointers. A zeroed context fails every
@@ -507,7 +491,7 @@ std::string_view BrowserScene::current_dir() const {
 	return browse_.current_dir();
 }
 
-std::optional<bind::CatalogueEntry> BrowserScene::entry_at(int32_t index) const {
+std::optional<bind::ListingEntry> BrowserScene::entry_at(int32_t index) const {
 	return browse_.entry_at(index);
 }
 
@@ -521,14 +505,6 @@ bind::SearchHit BrowserScene::search(std::string_view name) {
 
 int32_t BrowserScene::search_index(std::string_view name) {
 	return static_cast<int32_t>(search(name).index);
-}
-
-bool BrowserScene::culled_before() const {
-	return browse_.culled_before();
-}
-
-bool BrowserScene::culled_after() const {
-	return browse_.culled_after();
 }
 
 std::optional<ScrollRequest> BrowserScene::take_scroll() {
@@ -554,7 +530,8 @@ void BrowserScene::preview_settled(bool has_sample) {
 		// `previewIfPossible`: a move scrolls the waveform in unless the keyboard is always up; otherwise the keys are
 		// drawn if they should be and are not, or the waveform if the keyboard is hidden.
 		showing_preview_ = true;
-		nav_identity_ = 0; // `previewIfPossible` reopens the navigator: every landed preview opens zoomed out
+		nav_identity_ = 0;    // `previewIfPossible` reopens the navigator: every landed preview opens zoomed out
+		pads_changed_ = true; // and draws it: the reopened view is on the pads at once
 		if (direction != 0 && !keyboard_always_visible_) {
 			pads_ = BrowserPads::Waveform;
 			pad_scroll_.reset();
@@ -609,7 +586,7 @@ void BrowserScene::file_preview(int8_t direction) {
 	// `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`): a folder or no
 	// selection previews nothing, and stops what was previewing.
 	PreviewRequest request{.id = id_, .direction = direction};
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (item.has_value() && !item->folder) {
 		const std::string_view dir = current_dir();
 		request.path = join_path(dir, item->name);
@@ -661,7 +638,7 @@ void BrowserScene::favourites_changed() {
 Result BrowserScene::favourite_press(uint8_t position) {
 	Result r;
 	r.handled = true;
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	const std::string file = item.has_value() && !item->folder ? browse_.selected_path() : std::string{};
 	const FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	pads_changed_ = favourites_.take_dirty() || pads_changed_;
@@ -742,7 +719,7 @@ void BrowserScene::arm_backspace_hold() {
 
 Result BrowserScene::enter_key_press(bool shift) {
 	const Descriptor& d = descriptor(id_);
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item) {
 		// `SampleBrowser::enterKeyPress` announces
 		// `Error::FILE_NOT_FOUND`; `LoadMidiDeviceDefinitionUI::enterKeyPress` returns silently. The
@@ -872,7 +849,7 @@ void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::Oled
 	}
 	// ...and this is the arm that keeps the *listing* alive: see `kListingPollMs`. Without it a
 	// quiet tick never redraws, `after_render` never runs, and the landed result is never collected.
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		f.gate().request_repaint_after(kListingPollMs, now);
 	}
 
@@ -1039,6 +1016,8 @@ void BrowserScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 // The tick
 
 Result BrowserScene::after_render() {
+	// The lister moves the listing on; a folder that landed is applied below.
+	browse_.advance();
 	// Read and cleared up front, so every early return below drops this tick's keystroke rather
 	// than acting on it a tick later against a catalogue that has since been replaced. That is
 	// legacy's own answer too: `padAction` opens with `if (listingInProgress_) return
@@ -1116,8 +1095,7 @@ Result BrowserScene::after_render() {
 		return r;
 	}
 
-	// 2. Collect a landed listing. **Every tick** -- `listing.h`'s `@warning`: a seam left in
-	//    `Ready` refuses every later request, and the natural home for the poll is here.
+	// 2. Apply a folder that landed (`browse_.advance()` polled the lister at the top of this tick).
 	if (browse_.has_result()) {
 		const Result applied = answer(browse_.collect());
 		r.handled = true;
@@ -1127,22 +1105,12 @@ Result BrowserScene::after_render() {
 		return r;
 	}
 
-	// 3. Retry a request the seam refused. `Busy` can clear at any tick (a legacy browser or
-	//    another seam finishing), and `Dropped` clears as soon as the owner's queue drains.
-	if (browse_.retry_due()) {
-		if (browse_.collect().event == BrowseEvent::Repaint) {
-			r.handled = true;
-			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
-		}
+	// 3. Nothing may touch the listing while one is out.
+	if (browse_.waiting()) {
 		return r;
 	}
 
-	// 4. Nothing may touch the catalogue while a listing is running over it.
-	if (browse_.listing_in_flight()) {
-		return r;
-	}
-
-	// 5. The long press, answered once at its deadline. While a sample load runs the hold stays and nothing answers it,
+	// 4. The long press, answered once at its deadline. While a sample load runs the hold stays and nothing answers it,
 	//    so its release still enters (`SampleBrowser::timerCallback`'s gate,
 	//    `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
 	if (hold_deadline_ms_.has_value() && static_cast<int32_t>(last_render_ms_ - *hold_deadline_ms_) >= 0) {
@@ -1167,7 +1135,7 @@ Result BrowserScene::after_render() {
 		}
 	}
 
-	// 6. A key typed while Select is held is dropped: `QwertyUI::padAction` types only with no UI mode set. So is one
+	// 5. A key typed while Select is held is dropped: `QwertyUI::padAction` types only with no UI mode set. So is one
 	//    typed while a sample load runs (`SampleBrowser::padAction`'s gate).
 	if (mode_up() || load_running()) {
 		return r;
@@ -1307,7 +1275,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// file offers to be deleted, a folder is refused.
 			Result r;
 			r.handled = true;
-			const std::optional<bind::CatalogueEntry> item = browse_.selected();
+			const std::optional<bind::ListingEntry> item = browse_.selected();
 			if (!event.on || mode_up() || !item) {
 				return r;
 			}
@@ -1520,7 +1488,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		if (!shift_) {
 			return std::nullopt;
 		}
-		const std::optional<bind::CatalogueEntry> item = browse_.selected();
+		const std::optional<bind::ListingEntry> item = browse_.selected();
 		if (!on || mode_up() || !item || item->folder) {
 			return r;
 		}
@@ -1558,7 +1526,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 }
 
 void BrowserScene::request_operation(BrowserChoice::Op op, BrowserChoice::ClaimArgs claim) {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item) {
 		return;
 	}
@@ -1588,7 +1556,7 @@ void BrowserScene::slice_ready(bool opened) {
 
 void BrowserScene::file_deleted(std::string_view path) {
 	// The catalogue is shared with the other browsers: a closed browser's selection names nothing of its own.
-	if (ctx_.ports.catalogue == nullptr) {
+	if (ctx_.ports.lister == nullptr) {
 		return;
 	}
 	// `Browser::currentFileDeleted`, only while the deleted file is still the one selected.
@@ -1621,7 +1589,7 @@ void BrowserScene::long_press_done(bool success) {
 }
 
 bool BrowserScene::current_is_folder() const {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	return item.has_value() && item->folder;
 }
 
@@ -1669,7 +1637,7 @@ std::optional<uint32_t> BrowserScene::next_timer() const {
 	// The listing poll, and the reason this scene must be woken with no input at all: nothing else
 	// would render it, and `after_render` is the only place a landed result can be collected or a
 	// refused request retried. See `kListingPollMs`.
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		next = next.has_value() ? std::min(*next, kListingPollMs) : kListingPollMs;
 	}
 

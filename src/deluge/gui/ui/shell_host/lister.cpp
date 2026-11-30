@@ -3,9 +3,9 @@
 ///        merged with the song's instruments, sorted and de-duplicated as the legacy catalogue lists.
 ///
 /// A listing is a job of up to three opens: the folder asked for; when it is missing the default folder; when that is
-/// missing too the default folder made and opened. Each poll moves the job one open on, so a resumed job never redoes
-/// an open it made. Only the open waits on the card: the walk reads the channel's in-memory snapshot, and the merge,
-/// sort and de-duplication touch no card at all.
+/// missing too the default folder made and opened. A poll goes on through every open answered at once and stops at one
+/// the channel has not answered, so a resumed job never redoes an open it made. Only the open waits on the card: the
+/// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
 #include "gui/ui/shell_host/listing_kinds.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -181,32 +181,38 @@ ListerPoll HostLister::poll() {
 		return landed_.has_value() ? ListerPoll::Landed : ListerPoll::Idle;
 	}
 	Job& job = *job_;
-	const bool create = job.stage == Stage::Create;
-	if (create && !storage::usingDirectoryChannel()) {
-		// Before boot the open is direct and makes nothing itself: the folder is made here, where blocking is legal.
-		(void)storage::FileCatalogue::makeFolder(job.dir);
+	// One open per stage. A stage whose open is answered at once (before boot, where the open is direct) moves straight
+	// on to the next in this poll, as legacy's listing fell back within one read; one the channel has not answered
+	// waits for the next poll.
+	while (true) {
+		const bool create = job.stage == Stage::Create;
+		if (create && !storage::usingDirectoryChannel()) {
+			// Before boot the open is direct and makes nothing itself: the folder is made here, where blocking is
+			// legal.
+			(void)storage::FileCatalogue::makeFolder(job.dir);
+		}
+		auto opened = job.open.poll(job.dir.c_str(), create);
+		if (opened.has_value()) {
+			return land(job, *opened);
+		}
+		const Error error = opened.error();
+		if (error == Error::LISTING_DEFERRED) {
+			return ListerPoll::Waiting;
+		}
+		const std::string& fallback = job.spec.default_dir;
+		if (error != Error::FOLDER_DOESNT_EXIST || job.spec.step == ListingStep::BY_PATH || fallback.empty()
+		    || job.stage == Stage::Create) {
+			// BY_PATH names a file: a missing folder means the file is not there either.
+			return fail(job.spec.step == ListingStep::BY_PATH && error == Error::FOLDER_DOESNT_EXIST
+			                ? Error::FILE_NOT_FOUND
+			                : error);
+		}
+		// The asked-for folder is missing: the default folder, and when that is missing too, the default folder made.
+		job.stage = deluge::string::caselessEquals(job.dir, fallback) ? Stage::Create : Stage::Default;
+		job.dir = fallback;
+		job.spec.start_at.clear();
+		job.open.reset();
 	}
-	auto opened = job.open.poll(job.dir.c_str(), create);
-	if (opened.has_value()) {
-		return land(job, *opened);
-	}
-	const Error error = opened.error();
-	if (error == Error::LISTING_DEFERRED) {
-		return ListerPoll::Waiting;
-	}
-	const std::string& fallback = job.spec.default_dir;
-	if (error != Error::FOLDER_DOESNT_EXIST || job.spec.step == ListingStep::BY_PATH || fallback.empty()
-	    || job.stage == Stage::Create) {
-		// BY_PATH names a file: a missing folder means the file is not there either.
-		return fail(job.spec.step == ListingStep::BY_PATH && error == Error::FOLDER_DOESNT_EXIST ? Error::FILE_NOT_FOUND
-		                                                                                         : error);
-	}
-	// The asked-for folder is missing: the default folder, and when that is missing too, the default folder made.
-	job.stage = deluge::string::caselessEquals(job.dir, fallback) ? Stage::Create : Stage::Default;
-	job.dir = fallback;
-	job.spec.start_at.clear();
-	job.open.reset();
-	return ListerPoll::Waiting;
 }
 
 ListerPoll HostLister::land(Job& job, deluge::io::Directory& folder) {

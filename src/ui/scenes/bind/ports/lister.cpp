@@ -124,6 +124,19 @@ void FolderListing::erase(std::size_t index) {
 	}
 }
 
+void FolderListing::forget_instrument(uint64_t instrument) {
+	if (instrument == 0) {
+		return;
+	}
+	for (Row& row : rows_) {
+		if (row.instrument == instrument) {
+			row.instrument = 0;
+			row.in_song = false;
+			return;
+		}
+	}
+}
+
 void FolderListing::clear() {
 	rows_.clear();
 	names_.clear();

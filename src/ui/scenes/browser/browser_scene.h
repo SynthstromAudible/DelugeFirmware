@@ -1,7 +1,6 @@
 #pragma once
 
-/// @brief `BrowserScene` -- one file browser, parameterised by descriptor, over the extracted
-///        catalogue and the async listing seam.
+/// @brief `BrowserScene` -- one file browser, parameterised by descriptor, over a folder listing it owns.
 ///
 /// Legacy has a `Browser` base (`gui/ui/browser/browser.{h,cpp}`) over `QwertyUI` and a family of subclasses. **Three
 /// of them are reachable from the menu tree** and are the three descriptors below: `SampleBrowser`
@@ -30,12 +29,12 @@
 /// @par The listing is asynchronous, and that is the whole shape of this scene
 ///
 /// Legacy completes a listing *inside* the storage-owner op and calls the UI back from there. This
-/// shell is tick-driven, so the scene **requests** a listing, renders whatever it has while
-/// `Listing::in_flight()` is true, and **collects** the result on a later tick in `after_render()`.
-/// Three consequences, all load-bearing:
+/// shell is tick-driven, so the scene **requests** a folder, renders whatever it has while
+/// `FileBrowse::waiting()` is true, and **applies** the folder on a later tick in `after_render()`.
+/// Two consequences, both load-bearing:
 ///
-///   1. **The busy indicator is not this scene's.** `Listing::request` raises
-///      `notify::Notice::Kind::Working` and completion raises `ClearWorking`; `Notices` turns
+///   1. **The busy indicator is not this scene's.** `FileBrowse`'s request raises
+///      `notify::Notice::Kind::Working` and the landing raises `ClearWorking`; `Notices` turns
 ///      those into pushing and removing `SceneKind::Working` over this scene. Nothing here draws a
 ///      spinner.
 ///   2. **`handle()` swallows every *button and encoder* input while a listing is outstanding**
@@ -45,35 +44,22 @@
 ///      beneath it sees those events either.
 ///
 ///      **Pad events do not come this way.** They are claimed by the keyboard widget during
-///      `render_grid` and consumed in `after_render`, whose three early returns (a landed result,
-///      a parked request with nothing in flight, and a listing in flight) are exactly the union
-///      `seam_busy()` computes. So the gate is these two together, not `handle()` alone --
-///      which matters, because with no input lock `after_render`'s
-///      returns are the only thing standing between a held pad and a second listing.
+///      `render_grid` and consumed in `after_render`, whose two early returns (a landed folder and
+///      a listing out) are exactly what `seam_busy()` computes. So the gate is these two together, not `handle()` alone
+///      -- which matters, because with no input lock `after_render`'s returns are the only thing standing between a
+///      held pad and a second listing.
 ///
-///      **It deliberately does not take `Action::Kind::LockInput`**, which is what the seam's own
-///      `@note` suggests. A scene cannot release that
+///      **It deliberately does not take `Action::Kind::LockInput`**. A scene cannot release that
 ///      lock from `on_exit()` (which returns `void`) and the lock is one bare global bool with no
 ///      owner, so an external `Pop` mid-listing left the entire device deaf. It is also the wrong
 ///      lock: it *drops* events where legacy's `waitingForSDRoutineToEnd` defers and retries. See
 ///      the warning on `Action` in `ui/shell/scene.h`.
-///   3. **A refused dispatch is retried, not lost.** `Listing::request` can answer `Dropped` (the
-///      owner's queue was full) or `Busy` (something else holds the catalogue -- another seam, or a
-///      legacy `Browser` mid-listing, since the claim lives on `FileCatalogue`). The scene keeps
-///      the request and retries it on the next tick, which is legacy's own answer to the same return
-///      (`Browser`'s `listingInProgress_` is cleared so the next HID event retries).
 ///
-/// @warning **The `FileBrowse`, and its `Listing`, are members of this scene and must stay so.** See the Lifetime
-///          section on `browser::Listing`: a dispatched op holds `this`, there is no cancel, and
-///          `~Listing` asserts it is not in flight. Scenes are long-lived singletons, which is what
-///          makes that satisfiable.
-
 #include "base/error.h"
 #include "project/device_settings.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
-#include "ui/scenes/browser/listing.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/shell/scene.h"
@@ -464,22 +450,18 @@ public:
 	int32_t cursor() const { return browse_.edit().cursor; }
 	/// @brief `QwertyUI::scrollPosHorizontal` -- the first character `text_edit` draws.
 	int32_t text_scroll() const { return browse_.edit().scroll; }
-	/// @brief The catalogue's folder, empty at the card's root or with no catalogue.
+	/// @brief The listed folder, empty at the card's root or before a folder has landed.
 	std::string_view current_dir() const;
-	/// @return The catalogue's entry at @p index, or none out of range or with no catalogue.
-	std::optional<bind::CatalogueEntry> entry_at(int32_t index) const;
-	/// @return How many entries the catalogue holds, 0 with no catalogue.
+	/// @return The listing's entry at @p index, or none out of range.
+	std::optional<bind::ListingEntry> entry_at(int32_t index) const;
+	/// @return How many entries the listing holds.
 	int32_t entry_count() const;
-	/// @return Where @p name sorts among the catalogue's entries; the first entry with no catalogue.
+	/// @return Where @p name sorts among the listing's entries.
 	bind::SearchHit search(std::string_view name);
 	/// @return The index `search` answers for @p name.
 	int32_t search_index(std::string_view name);
-	/// @return Whether the listing left out entries before its window.
-	bool culled_before() const;
-	/// @return Whether the listing left out entries after its window.
-	bool culled_after() const;
-	/// @brief Is a listing dispatched and not yet collected?
-	bool listing_in_flight() const { return browse_.listing_in_flight(); }
+	/// @brief Is a listing out?
+	bool listing_in_flight() const { return browse_.waiting(); }
 	/// @brief `UI_MODE_HOLDING_BUTTON_POTENTIAL_LONG_PRESS`: Select is down and its release will enter the item.
 	bool holding() const { return holding_; }
 	/// @brief Whether the selected item is a folder; false with nothing selected.
@@ -587,15 +569,6 @@ public:
 	///        host's poll keeps ticking the load.
 	[[nodiscard]] bool preview_outstanding() const { return preview_outstanding_; }
 
-	/// @brief Install a dispatcher other than `deluge::ui::scenes::run_inline` on the scene's seam.
-	///
-	/// **For specs.** The shipped dispatcher, `run_inline` (`ui/scenes/run_inline.h`), runs the op on the caller's
-	/// stack, so with it a listing has already finished when `request()` returns and
-	/// the in-flight state -- which is most of this scene's behaviour -- can never be observed.
-	/// See the honesty note in `listing.h`.
-	/// @param dispatch The dispatcher; must satisfy `Listing::Dispatch`'s contract.
-	void set_dispatch(Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
-
 private:
 	/// @brief The installed host, or the one that performs nothing.
 	BrowserHost& host() const { return host_ != nullptr ? *host_ : null_browser_host(); }
@@ -659,19 +632,8 @@ private:
 	deluge::ui::shell::Result back();
 	/// @brief `Browser::close()`, as an `Action`.
 	static deluge::ui::shell::Result close();
-	/// @brief Is a listing outstanding in any sense -- running, owing a collect, or waiting to be
-	///        re-filed?
-	///
-	/// All three, and the third is the one that bites. The core's parked request is a
-	/// single slot, so an input that files a second listing over a parked one **loses** the first:
-	/// a BACK press would replace a parked `Open` with an `UpLevel`, and the browser would then
-	/// list a directory derived from whatever `currentDir` the *foreign* holder of the catalogue
-	/// claim left behind. And a parked request exists in exactly the case the other two miss -- a
-	/// `Busy` refusal, where nothing is in flight and no result is owed. `after_render` already got
-	/// this right (its retry step returns before the keyboard arm); this is the `handle()` path, which
-	/// did not.
-	/// @return True when nothing outside `after_render` may touch `FileCatalogue` or file a
-	///         listing.
+	/// @brief Is a listing out, or landed and not yet applied?
+	/// @return True when nothing outside `after_render` may touch the listing or ask for another.
 	bool seam_busy() const { return browse_.busy(); }
 	/// @brief Whether a legacy UI mode is up: Select held for a long press, X_ENC held, or a backspace pad held
 	///        (`UI_MODE_HOLDING_BACKSPACE`). The buttons that legacy gates on `currentUIMode` (BACK, Select's press,

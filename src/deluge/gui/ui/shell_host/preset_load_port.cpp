@@ -26,8 +26,9 @@ namespace deluge::gui::shell_host {
 
 namespace {
 
-using deluge::storage::FileCatalogue;
+using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::LoadEnd;
+using deluge::ui::scenes::bind::LoadEntry;
 using deluge::ui::scenes::bind::LoadTarget;
 using deluge::ui::scenes::bind::PresetLoadOutcome;
 using deluge::ui::scenes::bind::PresetLoadRow;
@@ -47,22 +48,18 @@ OutputType output_type_of(PresetType type) {
 	return OutputType::SYNTH;
 }
 
-/// @return The catalogue's entry @p at names, or null for none.
-const FileItem* item_of(const LoadTarget& at) {
-	if (!at.entry || *at.entry >= FileCatalogue::fileItems.size()) {
-		return nullptr;
-	}
-	return &FileCatalogue::fileItems[*at.entry];
+/// @return The file name @p entry has without its extension: the name a load of it is asked for by.
+std::string_view without_extension(std::string_view name) {
+	const std::size_t dot = name.rfind('.');
+	return dot == std::string_view::npos ? name : name.substr(0, dot);
 }
 
 /// @return The path a load of @p at reads: the selected file, extension and all, while it is the one named, else the
 ///         entered name with `.XML`.
 std::string path_of(const LoadTarget& at) {
 	std::string path = at.dir + "/";
-	const FileItem* const item = item_of(at);
-	if (item != nullptr && !item->isFolder && item->filenameIncludesExtension
-	    && item->getFilenameWithoutExtension() == at.name) {
-		return path + item->filename;
+	if (at.entry.has_value() && !at.entry->folder && without_extension(at.entry->name) == at.name) {
+		return path + at.entry->name;
 	}
 	return path + at.name + ".XML";
 }
@@ -99,6 +96,7 @@ public:
 		return {.dir = std::move(at.dir), .search_name = std::move(at.search_name), .entered = std::move(at.entered)};
 	}
 
+	void show_listing(FolderListing* listing) override { listing_ = listing; }
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
 		if (deluge::gui::rootShowsAuditionPads()) {
@@ -173,15 +171,15 @@ public:
 private:
 	/// @return The snapshot a load of @p target is asked for with, read off the catalogue now.
 	static InstrumentLoadTarget snapshot(const LoadTarget& target) {
-		const FileItem* const item = item_of(target);
+		const std::optional<LoadEntry>& item = target.entry;
 		return {
 		    .loadingSynthToKitRow = presetLoadSession.synthToKitRow(),
 		    .movementDirection = target.direction,
-		    .hasFile = item != nullptr,
-		    .isFolder = item != nullptr && item->isFolder,
-		    .maybeExistsOnCard = item == nullptr || item->maybeExistsOnCard,
-		    .existingInstrument = item != nullptr ? item->instrument : nullptr,
-		    .path = item != nullptr ? path_of(target) : std::string{},
+		    .hasFile = item.has_value(),
+		    .isFolder = item.has_value() && item->folder,
+		    .maybeExistsOnCard = !item.has_value() || item->maybe_on_card,
+		    .existingInstrument = item.has_value() ? instrument_of(item->instrument) : nullptr,
+		    .path = item.has_value() ? path_of(target) : std::string{},
 		    .name = target.name,
 		    .dirPath = target.dir,
 		};
@@ -193,13 +191,15 @@ private:
 	static void committed(Error error);
 	static void cloned(Error error);
 
-	/// The session's hooks, on the catalogue the browser lists through.
+	/// The session's hooks, on the listing the browser shows.
 	static bool listed(std::string_view name);
 	static void forget(const Instrument* instrument);
 	static std::string revertPath(OutputType type, const std::string& dir, const std::string& name);
 
 	std::optional<PresetLoadOutcome> outcome_;
 	LoadTarget revertAt_{};
+	/// The browser's listing, while it is up.
+	FolderListing* listing_ = nullptr;
 };
 
 HostPresetLoad& host_preset_load() {
@@ -240,26 +240,23 @@ void HostPresetLoad::cloned(Error error) {
 }
 
 bool HostPresetLoad::listed(std::string_view name) {
-	const std::string wanted{name};
-	FileCatalogue::repinComparator();
-	const int32_t i = FileCatalogue::searchFileItems(wanted.c_str());
-	if (i < 0 || i >= static_cast<int32_t>(FileCatalogue::fileItems.size())) {
+	const FolderListing* const listing = host_preset_load().listing_;
+	if (listing == nullptr) {
 		return false;
 	}
-	const FileItem& item = FileCatalogue::fileItems[i];
-	const char* const listedName = item.filename.c_str();
-	if (memcasecmp(wanted.c_str(), listedName, static_cast<int32_t>(wanted.size())) != 0) {
+	const deluge::ui::scenes::bind::SearchHit hit = listing->search(name);
+	const std::optional<deluge::ui::scenes::bind::ListingEntry> entry = listing->at(hit.index);
+	if (!entry.has_value() || entry->name.size() < name.size()
+	    || memcasecmp(name.data(), entry->name.data(), static_cast<int32_t>(name.size())) != 0) {
 		return false;
 	}
-	return listedName[wanted.size()] == 0 || (listedName[wanted.size()] == '.' && item.filenameIncludesExtension);
+	// The name itself, or the name and one extension.
+	return entry->name.size() == name.size() || entry->name[name.size()] == '.';
 }
 
 void HostPresetLoad::forget(const Instrument* instrument) {
-	for (auto it = FileCatalogue::fileItems.rbegin(); it != FileCatalogue::fileItems.rend(); ++it) {
-		if (it->instrument == instrument) {
-			it->instrument = nullptr;
-			return;
-		}
+	if (FolderListing* const listing = host_preset_load().listing_; listing != nullptr) {
+		listing->forget_instrument(reinterpret_cast<uintptr_t>(instrument));
 	}
 }
 

@@ -191,6 +191,8 @@ struct FakePresetLoad final : bind::PresetLoad {
 	[[nodiscard]] bind::PresetLoadRow row() const override { return bound_row; }
 	void begin() override { calls.emplace_back("begin"); }
 	[[nodiscard]] bind::PresetOpening opening(bind::PresetType /*type*/) const override { return opens; }
+	bind::FolderListing* shown_listing = nullptr; ///< what `show_listing` was last given
+	void show_listing(bind::FolderListing* listing) override { shown_listing = listing; }
 	void arrived(bool has_selection) override { calls.emplace_back(has_selection ? "arrived" : "arrived(none)"); }
 	[[nodiscard]] bool can_change_type(bind::PresetType type) const override {
 		return type != current_type_ && type_changes;

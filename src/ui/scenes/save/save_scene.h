@@ -13,7 +13,7 @@
 /// The work is `bind::SongSave`'s: the scene hands it a folder, a name and two flags, and reads back how the save
 /// ended. `SaveTarget` is the table's index, so the preset, kit-row and pattern saves become rows rather than scenes.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -151,8 +151,6 @@ public:
 	[[nodiscard]] int32_t cursor() const { return browse_.edit().cursor; }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] State state() const { return state_; }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	/// @brief The name survey a listing feeds: the family of the name the browser opened on.

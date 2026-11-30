@@ -14,7 +14,7 @@
 /// The reads and the undo actions are `bind::PatternLoad`'s; the loader shows a read's error itself.
 /// `bind::PatternRow` is the table's index.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -97,8 +97,6 @@ public:
 	[[nodiscard]] bind::PatternRow row() const { return row_; }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
 	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	[[nodiscard]] const PatternLoadDescriptor& d() const { return descriptor(row_); }

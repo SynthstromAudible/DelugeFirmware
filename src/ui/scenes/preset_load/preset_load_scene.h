@@ -15,7 +15,7 @@
 /// The loads are `bind::PresetLoad`'s: the scene hands it the selected entry, and reads back how a load ended. The
 /// loader shows a load's error itself. `bind::PresetLoadRow` is the table's index.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -117,8 +117,6 @@ public:
 	/// @brief Land on the file @p path names, as a favourite's recall does: its folder is listed, and the landing loads
 	///        it.
 	void select_path(std::string path) { browse_.by_path(std::move(path)); }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	[[nodiscard]] const PresetLoadDescriptor& d() const { return descriptor(row_); }

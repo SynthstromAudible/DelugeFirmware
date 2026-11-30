@@ -51,7 +51,7 @@ struct Opened {
 		load.bound_row = row;
 		load.shows_audition = over_clip;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_load = &load;
 		ctx.ports.card_actions = &cards;
 		pl::preset_load_scene().open(ctx);

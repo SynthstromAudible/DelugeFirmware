@@ -44,7 +44,7 @@ struct Opened {
 	uint32_t now = 1000;
 	Opened() {
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
 		ctx.ports.song_save = &song;

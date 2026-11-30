@@ -7,19 +7,16 @@
 /// A browser scene owns one and drives it with its inputs; each call that can change what the browser shows answers a
 /// `Browsed`, which the scene switches over for what is its own (the sample browser previews the file a move lands on;
 /// a song browser asks for its pads). The core never draws, never names a scene and never reaches the app: it lists
-/// through the catalogue port, and that is all.
+/// through the lister port, and that is all.
 ///
 /// The rules are legacy `Browser`'s (`gui/ui/browser/browser.cpp`) and `QwertyUI`'s (`gui/ui/qwerty_ui.cpp`): how a
 /// landed listing picks its entry (`arrivedInNewFolder`, `applyListingSelection`), the select encoder's walk and its
 /// window reloads at either end (`selectEncoderAction`, `reloadImpl`), and typing with prediction (`padAction`,
-/// `predictExtendedText`). The listing itself is asynchronous (`browser::Listing`): a request goes out, the scene
-/// keeps rendering, and `collect()` in `after_render` applies the result when it lands.
-///
-/// @warning **A `FileBrowse` must be a member of a long-lived scene.** Its `Listing` holds `this` while a listing is in
-///          flight (see `browser::Listing`).
+/// `predictExtendedText`). The listing is the whole folder, a value this owns: a request goes to the lister, the scene
+/// keeps rendering, `advance()` polls the lister each tick, and `collect()` applies the folder once it lands. Walking,
+/// typing and searching work on the held listing and never list again; only a folder change waits.
 
-#include "ui/scenes/bind/ports/catalogue.h"
-#include "ui/scenes/browser/listing.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text_edit.h"
@@ -40,17 +37,13 @@ inline constexpr size_t kMaxEnteredChars = 128;
 /// @brief The most rows the list draws: the tallest shipped style's `menu_rows` (`kDelugeStyle64`).
 inline constexpr size_t kMaxBrowserRows = 5;
 
-/// @brief How often the scene asks to be woken while a listing is outstanding.
+/// @brief How often the scene asks to be woken while a listing is out.
 ///
-/// **This is what keeps the seam from jamming, and it is not decoration.** `Listing` must be polled
-/// every tick (`listing.h`'s `@warning`: an uncollected `Ready` refuses every later request), and
-/// the only hook that can file an `Action` is `after_render()` -- which the shell calls only for
-/// scenes that actually *drew* this tick (`Shell::tick`'s `after_render` loop). With no input arriving and
-/// nothing else asking for a frame, the browser would neither render nor poll, and the listing would
-/// land into silence. So while a request is in flight or waiting to be retried, `next_timer()` asks
-/// the shell to come back at this interval, and `Shell::tick`'s step 8b turns that answer into the
-/// repaint that makes the woken tick draw. `render_oled` arms the panel's own gate at the same
-/// interval as well, so a reader of this scene sees the poll where the listing is drawn.
+/// The lister is polled from `after_render()`, which the shell calls only for scenes that drew this tick
+/// (`Shell::tick`'s `after_render` loop). With no input arriving and nothing else asking for a frame, the browser would
+/// neither render nor poll, and the listing would land into silence. So while a listing is out `next_timer()` asks the
+/// shell to come back at this interval, and `Shell::tick`'s step 8b turns that answer into the repaint that makes the
+/// woken tick draw.
 ///
 /// 10 ms is one tick of the shipped UI loop, i.e. "next tick", spelled as a duration because that is
 /// what both APIs take.
@@ -98,14 +91,12 @@ public:
 		bind::SongInstruments song_instruments = bind::SongInstruments::NONE;
 	};
 
-	/// @brief The catalogue to list through. Null leaves the browser listing nothing.
-	void set_catalogue(bind::Catalogue* catalogue);
-	/// @brief The listing's dispatcher, for specs that defer it.
-	void set_dispatch(Listing::Dispatch dispatch) { listing_.set_dispatch(dispatch); }
+	/// @brief The lister to list through. Null leaves the browser listing nothing.
+	void set_lister(bind::Lister* lister) { lister_ = lister; }
 
 	/// @brief Start a visit: what is listed, and nothing selected or typed.
 	void begin(const Config& config);
-	/// @brief End a visit: collect anything landed (it holds the catalogue's claim) and forget what is queued.
+	/// @brief End a visit: a listing still out is dropped, and the folder held is let go.
 	void end();
 
 	// --- requests ------------------------------------------------------------------------------
@@ -120,7 +111,10 @@ public:
 	/// @brief Clear the text and list the folder holding @p path, landing on it (`setFileByFullPath`).
 	void by_path(std::string path);
 
-	/// @brief Apply a landed listing, or retry a refused request. Called every tick, from `after_render`.
+	/// @brief Poll the lister: a folder that landed is held, for `collect()` to apply; a failure is announced. Called
+	///        first in every tick's `after_render`.
+	void advance();
+	/// @brief Apply a folder that landed. Called every tick, from `after_render`, after `advance()`.
 	[[nodiscard]] Browsed collect();
 
 	// --- input ---------------------------------------------------------------------------------
@@ -145,15 +139,16 @@ public:
 	void set_visible_rows(int32_t rows) { visible_rows_ = rows; }
 	[[nodiscard]] int32_t visible_rows() const { return visible_rows_; }
 
-	/// @return Whether a listing is out, landed uncollected, or queued: the browser may not be driven meanwhile.
-	[[nodiscard]] bool busy() const { return listing_.in_flight() || listing_.has_result() || pending_.has_value(); }
-	/// @return Whether a listing is out or queued: the panel must keep ticking until it lands.
-	[[nodiscard]] bool awaiting_listing() const { return listing_.in_flight() || pending_.has_value(); }
-	[[nodiscard]] bool listing_in_flight() const { return listing_.in_flight(); }
+	/// @return Whether a listing is out, or landed and not yet applied: the browser may not be driven meanwhile.
+	[[nodiscard]] bool busy() const { return waiting_ || landing_.has_value(); }
+	/// @return Whether a listing is out: the panel must keep ticking until it lands.
+	[[nodiscard]] bool waiting() const { return waiting_; }
 	/// @return Whether a listing has landed for `collect()` to apply.
-	[[nodiscard]] bool has_result() const { return listing_.has_result(); }
-	/// @return Whether a refused request is waiting for `collect()` to retry it.
-	[[nodiscard]] bool retry_due() const { return pending_.has_value() && !listing_.in_flight(); }
+	[[nodiscard]] bool has_result() const { return landing_.has_value(); }
+	/// @return Whether a folder has landed this visit: until one has, the browser has nothing of its own to show.
+	[[nodiscard]] bool shown() const { return shown_; }
+	/// @return The folder held, which a scene may hand on to a port that reads the browser's list.
+	[[nodiscard]] bind::FolderListing& listing() { return listing_; }
 
 	[[nodiscard]] std::string_view entered_text() const { return entered_; }
 	/// @brief Replace the text with @p s, truncated at `kMaxEnteredChars`.
@@ -171,13 +166,11 @@ public:
 	[[nodiscard]] int32_t file_index() const { return file_index_; }
 	[[nodiscard]] int32_t scroll() const { return scroll_; }
 	[[nodiscard]] std::string_view current_dir() const;
-	[[nodiscard]] std::optional<bind::CatalogueEntry> entry_at(int32_t index) const;
-	[[nodiscard]] std::optional<bind::CatalogueEntry> selected() const { return entry_at(file_index_); }
+	[[nodiscard]] std::optional<bind::ListingEntry> entry_at(int32_t index) const;
+	[[nodiscard]] std::optional<bind::ListingEntry> selected() const { return entry_at(file_index_); }
 	[[nodiscard]] int32_t entry_count() const;
-	[[nodiscard]] bind::SearchHit search(std::string_view name);
-	[[nodiscard]] int32_t search_index(std::string_view name);
-	[[nodiscard]] bool culled_before() const;
-	[[nodiscard]] bool culled_after() const;
+	[[nodiscard]] bind::SearchHit search(std::string_view name) const;
+	[[nodiscard]] int32_t search_index(std::string_view name) const;
 	/// @return The selected entry's path from the card's root (`getCurrentFilePath`), or empty with none selected.
 	[[nodiscard]] std::string selected_path() const;
 
@@ -186,7 +179,7 @@ public:
 	///        is at its start.
 	/// @param style The panel's style: its `menu_rows` is how many rows are shown.
 	/// @param width The panel's width.
-	/// @param rows Storage for the rows; the result's rows point into it and into the catalogue.
+	/// @param rows Storage for the rows; the result's rows point into it and into the listing.
 	/// @param title The screen's title. @param icon A file row's icon. @param icon_pt2 A second icon, or null.
 	[[nodiscard]] views::oled::BrowserList present_rows(const widgets::core::Style& style, int32_t width,
 	                                                    std::span<views::oled::BrowserRow> rows, std::string_view title,
@@ -194,31 +187,35 @@ public:
 	                                                    const gfx::oled::Icon* icon_pt2) const;
 
 private:
-	enum class SearchOutcome : uint8_t { Found, NotFound, NeedsRead };
+	/// What a landed listing answers `collect()` with: its step, and its error or the name it lands on.
+	struct Landing {
+		bind::ListingStep step = bind::ListingStep::OPEN;
+		std::optional<int16_t> error;
+		std::string entered_text;
+	};
 
 	[[nodiscard]] bind::ListingSpec make_request(bind::ListingStep step) const;
 	void file_request(bind::ListingSpec req);
-	[[nodiscard]] Browsed apply(const ListingResult& out);
+	[[nodiscard]] Browsed apply(const Landing& out);
 	void clamp(bool allow_no_file_selection = true);
 	void clear_text();
 	void set_entered_text_from_current_filename();
-	[[nodiscard]] std::pair<SearchOutcome, bool> search_for_entered_text();
+	/// @return Whether an entry starts with the text left of the cursor, and whether the selection moved to it.
+	[[nodiscard]] std::pair<bool, bool> search_for_entered_text();
 	[[nodiscard]] Browsed run_search_after_typing(int32_t revert_cursor_to);
 	/// @brief A typed name no entry starts with: kept with no selection, or undone (`Config::keep_unmatched_text`).
 	void undo_unmatched(int32_t revert_cursor_to);
 	[[nodiscard]] Browsed finish_select(int32_t new_index, int32_t offset);
-	void request_reload(bool from_end, bind::SearchFrom direction, int32_t offset);
 
-	bind::Catalogue* catalogue_ = nullptr;
+	bind::Lister* lister_ = nullptr;
 	Config config_{};
-	Listing listing_;
-	std::optional<bind::ListingSpec> pending_;
+	bind::FolderListing listing_;
+	/// A listing is out, of this step.
+	bool waiting_ = false;
+	bind::ListingStep waiting_step_ = bind::ListingStep::OPEN;
+	std::optional<Landing> landing_;
+	bool shown_ = false;
 	std::string select_after_listing_;
-	bool reload_from_end_ = false;
-	bind::SearchFrom reload_direction_ = bind::SearchFrom::RIGHT;
-	int32_t reload_offset_ = 0;
-	bool searching_ = false;
-	int32_t search_revert_cursor_ = 0;
 	std::string entered_;
 	deluge::ui::widgets::oled::TextEditState edit_{};
 	int32_t file_index_ = -1;

@@ -253,7 +253,7 @@ void SaveScene::Survey::observe(std::string_view file_name) {
 // --- entering and leaving -------------------------------------------------------------------------
 
 bool SaveScene::on_enter(const SceneId& id) {
-	if (id.arg >= std::to_underlying(SaveTarget::Count) || ctx_.ports.catalogue == nullptr) {
+	if (id.arg >= std::to_underlying(SaveTarget::Count) || ctx_.ports.lister == nullptr) {
 		ctx_ = {};
 		return false;
 	}
@@ -283,7 +283,7 @@ bool SaveScene::on_enter(const SceneId& id) {
 	// on none (`SaveInstrumentPresetUI::opened`).
 	const std::string name{target_name()};
 	survey_.reset(name, d().slot_prefix);
-	browse_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_lister(ctx_.ports.lister);
 	browse_.begin({.kinds = bind::FileKinds::XML,
 	               .keep_unmatched_text = true,
 	               .observer = &survey_,
@@ -308,9 +308,6 @@ bool SaveScene::on_enter(const SceneId& id) {
 void SaveScene::on_exit() {
 	browse_.end();
 	browse_.select_none(); // a closed browser has no selection
-	if (ctx_.ports.catalogue != nullptr) {
-		ctx_.ports.catalogue->clear();
-	}
 	// A zeroed context marks the browser closed (`is_open`), and fails a re-entry that forgot its `open()`.
 	ctx_ = menu::MenuContext{};
 	holding_.reset();
@@ -382,7 +379,7 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 
 Result SaveScene::enter_key_press() {
 	// `SaveUI::enterKeyPress`: a folder is entered; empty text does nothing; anything else is saved.
-	if (const std::optional<bind::CatalogueEntry> item = browse_.selected(); item.has_value() && item->folder) {
+	if (const std::optional<bind::ListingEntry> item = browse_.selected(); item.has_value() && item->folder) {
 		browse_.into_folder(item->name);
 		return repaint_all();
 	}
@@ -418,7 +415,7 @@ bool SaveScene::option_chosen(SaveOption option) {
 }
 
 std::size_t SaveScene::options_now(std::span<uint8_t> out) const {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	std::size_t n = 0;
 	const auto add = [&](SaveOption o) {
 		if (n < out.size()) {
@@ -439,7 +436,7 @@ std::size_t SaveScene::options_now(std::span<uint8_t> out) const {
 }
 
 void SaveScene::delete_selected() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (ctx_.ports.card_actions == nullptr || !item.has_value() || item->folder) {
 		return; // only a file is deleted
 	}
@@ -510,7 +507,7 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 				if (!event.on || holding_.has_value()) {
 					return handled();
 				}
-				const std::optional<bind::CatalogueEntry> item = browse_.selected();
+				const std::optional<bind::ListingEntry> item = browse_.selected();
 				if (!item.has_value()) {
 					return handled();
 				}
@@ -567,6 +564,8 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 // --- the tick -------------------------------------------------------------------------------------
 
 Result SaveScene::after_render() {
+	// The lister moves the listing on; a folder that landed is applied below.
+	browse_.advance();
 	const deluge::ui::widgets::core::Response resp = resp_;
 	resp_ = {};
 	const bool grid_pass = std::exchange(grid_pass_, false);
@@ -598,10 +597,7 @@ Result SaveScene::after_render() {
 	if (browse_.has_result()) {
 		return answer(browse_.collect());
 	}
-	if (browse_.retry_due()) {
-		return browse_.collect().event == browser::BrowseEvent::Repaint ? repaint_all() : Result{};
-	}
-	if (browse_.listing_in_flight()) {
+	if (browse_.waiting()) {
 		return {};
 	}
 
@@ -651,7 +647,7 @@ std::optional<uint32_t> SaveScene::next_timer() const {
 	if (state_ == State::Saving || delete_menu_due_) {
 		return 0;
 	}
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		return kPollMs;
 	}
 	std::optional<uint32_t> due;
@@ -683,7 +679,7 @@ void SaveScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::Ole
 	if (edit.cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		f.gate().request_repaint_after(deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, now), now);
 	}
-	if (browse_.awaiting_listing() || state_ == State::Saving) {
+	if (browse_.waiting() || state_ == State::Saving) {
 		f.gate().request_repaint_after(kPollMs, now);
 	}
 	browse_.set_visible_rows(

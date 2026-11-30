@@ -130,6 +130,8 @@ public:
 	void erase(std::size_t index);
 	/// @brief Drop every entry, keeping the folder.
 	void clear();
+	/// @brief A song instrument left the song: its entry stays, naming no instrument and not the song's.
+	void forget_instrument(uint64_t instrument);
 
 private:
 	struct Row {

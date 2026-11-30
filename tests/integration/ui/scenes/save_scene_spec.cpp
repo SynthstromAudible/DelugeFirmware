@@ -36,7 +36,7 @@ struct Opened {
 	explicit Opened(std::string name = "SONG001") {
 		save.name = std::move(name);
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &save;
 		ctx.ports.card_actions = &cards;
 		sv::save_scene().open(ctx);
@@ -202,7 +202,7 @@ describe save_scene("the save browser", $ {
 	it("opens a preset row on the preset's own name with no entry selected, and offers no COLLECT MEDIA", _ {
 		deluge::ui::scenes::spec::FakePresetSave preset;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &preset;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -222,7 +222,7 @@ describe save_scene("the save browser", $ {
 		pattern.name.clear();
 		pattern.dir.clear();
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &pattern;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -246,7 +246,7 @@ describe save_scene("the save browser", $ {
 		device.name = "DEV001";
 		device.dir = "MIDI_DEVICES/DEFINITION";
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &device;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -262,7 +262,7 @@ describe save_scene("the save browser", $ {
 	it("does not open a preset row without a preset saver", _ {
 		FakeSongSave song;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &song;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(

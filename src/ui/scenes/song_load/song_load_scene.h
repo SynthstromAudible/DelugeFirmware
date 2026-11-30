@@ -86,7 +86,6 @@ public:
 	/// @brief The card removed @p path: it leaves the list and the neighbour is selected, the preview left as it is
 	///        (`Browser::currentFileDeleted`'s `currentFileChanged(0)`). Ignored while closed.
 	void file_deleted(std::string_view path);
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	/// @brief Answer the browse core: close on a failed listing; preview the song a listing or a move lands on.

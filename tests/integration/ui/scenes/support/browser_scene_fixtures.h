@@ -7,6 +7,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -57,46 +58,58 @@ using deluge::ui::shell::ShellConfig;
 // ---------------------------------------------------------------------------------------------
 // Process-global scaffolding
 
-/// @brief A dispatcher that stores the listing op instead of running it, so an example decides when the listing lands.
-struct Deferred {
-	static inline void (*fn)(void*) = nullptr;
-	static inline void* ctx = nullptr;
-	/// Set false to model `Owner::run` returning false -- the queue-full drop.
-	static inline bool accept = true;
+/// @brief A lister that holds each listing out until an example says it lands: the host's lister underneath, which
+///        lists the card these specs mount, answering `Waiting` until `run()`.
+struct Deferred final : deluge::ui::scenes::bind::Lister {
+	/// @return The one held lister the browser lists through in these examples.
+	static Deferred& lister() {
+		static Deferred held;
+		return held;
+	}
+	/// @return Whether a listing is out and held.
+	static bool pending() { return lister().out_ && lister().held_; }
+	/// @brief Let the listing out land: the scene's next poll takes it from the host's lister.
+	static void run() { lister().held_ = false; }
+	/// @brief Forget any listing out.
+	static void reset() { lister().drop(); }
 
-	static bool dispatch(void (*f)(void*), void* c) {
-		if (!accept) {
-			return false;
+	void request(const deluge::ui::scenes::bind::ListingSpec& spec) override {
+		deluge::gui::shell_host::lister().request(spec);
+		out_ = true;
+		held_ = true;
+	}
+	[[nodiscard]] deluge::ui::scenes::bind::ListerPoll poll() override {
+		if (out_ && held_) {
+			return deluge::ui::scenes::bind::ListerPoll::Waiting;
 		}
-		fn = f;
-		ctx = c;
-		return true;
-	}
-	static bool pending() { return fn != nullptr; }
-	/// @brief Run the stored op, as the owner fiber eventually would.
-	static void run() {
-		void (*f)(void*) = fn;
-		void* c = ctx;
-		fn = nullptr;
-		ctx = nullptr;
-		if (f != nullptr) {
-			f(c);
+		const deluge::ui::scenes::bind::ListerPoll p = deluge::gui::shell_host::lister().poll();
+		if (p != deluge::ui::scenes::bind::ListerPoll::Waiting) {
+			out_ = false;
 		}
+		return p;
 	}
-	static void reset() {
-		fn = nullptr;
-		ctx = nullptr;
-		accept = true;
+	[[nodiscard]] deluge::ui::scenes::bind::FolderListing take() override {
+		return deluge::gui::shell_host::lister().take();
 	}
+	[[nodiscard]] deluge::ui::scenes::bind::ListingOutcome outcome() const override {
+		return deluge::gui::shell_host::lister().outcome();
+	}
+	void drop() override {
+		deluge::gui::shell_host::lister().drop();
+		out_ = false;
+		held_ = false;
+	}
+
+private:
+	bool out_ = false;
+	bool held_ = false;
 };
 
 /// @brief Per-example reset of everything process-global this spec touches.
 ///
-/// The scene is a singleton and its `Listing` is a member of it, so an example that left a listing
-/// dispatched would decide the next example's result by link order -- and `set_dispatch` asserts the
-/// seam is `Idle`. Quiescing is therefore three steps in order: run whatever op is parked, let
-/// `on_exit` collect the result (which is also what hands `FileCatalogue`'s claim back), then clear
-/// the catalogue.
+/// The scene is a singleton and its listing a member of it, so an example that left a listing out would decide the next
+/// example's result by link order. Quiescing is therefore: `on_exit` drops a listing still out and lets the folder go,
+/// then the held lister forgets it.
 ///
 /// `QuietAudio` is declared first so the latch is held before anything erases: without it a spec
 /// that drives a listing does not fail, it segfaults (`support/card_access.h`).
@@ -118,10 +131,7 @@ struct CleanBrowser {
 	static void reset() {
 		// The scene's requests go to the recording host; an example reads them there and answers by hand.
 		browser_scene().set_host(&fake_browser_host());
-		while (Deferred::pending()) {
-			Deferred::run();
-		}
-		// Collects an uncollected result (releasing the catalogue claim) and empties the catalogue.
+		// Drops a listing still out and lets the folder go.
 		browser_scene().on_exit();
 		fake_browser_host().clear();
 		// Answers the stop that exit asked for, and drops the last file an example previewed, which a fresh browser
@@ -237,11 +247,14 @@ struct Rig {
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
 	    : profile(p), fake(board, p) {}
 
-	/// @brief Open the browser on @p id over @p ctx, with the deferring dispatcher installed.
-	/// @return What `Shell::init` reported.
+	/// @brief Open the browser on @p id over @p ctx, listing through the held lister.
 	void open(const MenuContext& ctx, BrowserId id) {
-		browser_scene().set_dispatch(&Deferred::dispatch);
-		browser_scene().open(ctx);
+		MenuContext held = ctx;
+		// The host's lister is held so an example decides when it lands; a spec's own fake is its to drive.
+		if (held.ports.lister == nullptr || held.ports.lister == &deluge::gui::shell_host::lister()) {
+			held.ports.lister = &Deferred::lister();
+		}
+		browser_scene().open(held);
 		shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(id)});
 	}
 
@@ -251,11 +264,11 @@ struct Rig {
 	}
 	/// @brief Advance one 10 ms tick.
 	void step() { tick(clock + 10); }
-	/// @brief Run the parked listing op and settle the scene on its result.
+	/// @brief Let the held listing land and settle the scene on it.
 	///
 	/// **Two ticks, and the second is not padding.** `Shell::tick` renders at steps 5-6 and calls
-	/// `after_render()` at step 7 (`Shell::tick`), so the tick that *collects* the
-	/// listing draws the state from before it landed; the `RepaintAll` that collection files is for
+	/// `after_render()` at step 7 (`Shell::tick`), so the tick that *applies* the
+	/// listing draws the state from before it landed; the `RepaintAll` that applying files is for
 	/// the tick after. Anything comparing pixels needs both.
 	void land() {
 		Deferred::run();

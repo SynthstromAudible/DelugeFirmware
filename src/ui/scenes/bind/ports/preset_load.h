@@ -9,6 +9,8 @@
 /// visit started from. The loader shows a load's error itself, as it ends; the browser takes the outcome to know
 /// whether to close.
 
+#include "ui/scenes/bind/ports/lister.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -31,11 +33,19 @@ struct PresetOpening {
 };
 
 /// @brief The entry a load is asked for, as the browser holds it when it asks.
+/// @brief The selected entry a load is asked for, as the browser's listing holds it.
+struct LoadEntry {
+	std::string name;          ///< the file's name with its extension, or the folder's
+	bool folder = false;       ///< whether it is a folder
+	bool maybe_on_card = true; ///< false only for a song instrument never saved
+	uint64_t instrument = 0;   ///< the song instrument behind it, as the lister names it; 0 for none
+};
+
 struct LoadTarget {
-	std::optional<std::size_t> entry; ///< the selected entry's index in the catalogue; none for no selection
-	std::string name;                 ///< the entered text: the loaded instrument's (or sound's) name
-	std::string dir;                  ///< the folder listed
-	int8_t direction = 0;             ///< the move that landed on it, for the load's animation
+	std::optional<LoadEntry> entry; ///< the selected entry; none for no selection
+	std::string name;               ///< the entered text: the loaded instrument's (or sound's) name
+	std::string dir;                ///< the folder listed
+	int8_t direction = 0;           ///< the move that landed on it, for the load's animation
 };
 
 /// @brief What ended.
@@ -73,6 +83,9 @@ public:
 	[[nodiscard]] virtual PresetOpening opening(PresetType type) const = 0;
 	/// @brief A listing of the visit's folder landed, with an entry selected or none.
 	virtual void arrived(bool has_selection) = 0;
+	/// @brief The browser's folder listing, which the loader searches for a taken name and in which it forgets an
+	///        instrument a swap took out of the song; null as the browser closes. It outlives the visit.
+	virtual void show_listing(FolderListing* listing) = 0;
 
 	/// @return Whether the visit may switch to @p type: not to its own, and to or from a kit only while the clip and
 	///         the instrument are empty.

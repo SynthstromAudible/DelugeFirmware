@@ -528,7 +528,7 @@ protected:
 		     .clip = song_.song.clip,
 		     .selected_drum_only = drum_only});
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
 		ctx.ports.card_actions = &cards_;
 		sv::save_scene().open(ctx);
@@ -554,7 +554,7 @@ protected:
 	deluge::ui::shell::SceneId open_scene() override {
 		deluge::gui::ui::wireShellBrowserHost();
 		deluge::ui::scenes::menu::MenuContext ctx = deluge::gui::shell_host::midi_device_load_context();
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.card_actions = &cards_;
 		br::browser_scene().open(ctx);
 		return deluge::ui::shell::SceneId{br::kBrowserSceneKind,
@@ -587,7 +587,7 @@ protected:
 		                                                             : bind::PasteMode::Plain;
 		deluge::gui::shell_host::bind_pattern_load(row, mode);
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.pattern_load = &deluge::gui::shell_host::pattern_load();
 		ctx.ports.card_actions = &cards_;
 		pt::pattern_load_scene().open(ctx);
