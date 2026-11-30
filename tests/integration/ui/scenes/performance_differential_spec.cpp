@@ -136,23 +136,23 @@ diff::Mask greyed_sidebar() {
 	return m;
 }
 
-/// @brief D229: BACK out of an editing mode, where legacy redraws no pad (its `closeUI` on the root returns first); the
+/// @brief D235: BACK out of an editing mode, where legacy redraws no pad (its `closeUI` on the root returns first); the
 ///        sidebar is greyed until then too.
 diff::Mask stale_after_back() {
 	diff::Mask m;
 	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			m.mask_pad(x, y, 229);
+			m.mask_pad(x, y, 235);
 		}
 	}
 	return m;
 }
 
-/// @brief The sidebar, and column @p x for D227 (an undone press's column follows the song, not its earlier press).
+/// @brief The sidebar, and column @p x for D233 (an undone press's column follows the song, not its earlier press).
 diff::Mask undone_column(size_t x) {
 	diff::Mask m = sidebar_open();
 	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-		m.mask_pad(x, y, 227);
+		m.mask_pad(x, y, 233);
 	}
 	return m;
 }
@@ -609,7 +609,7 @@ describe performance_undo_follows("an undo's re-derived columns, which legacy's 
 		Played p{side};
 		p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone
 		// The column follows the song onto the row its value is on (the low-pass frequency's default, row 7), latched
-		// (D227).
+		// (D233).
 		const std::optional<int8_t> lit = scene.state().press[0].row;
 		expect(lit).to_equal(std::optional<int8_t>{7});
 		expect(scene.state().press[0].latched).to_be_true();
@@ -620,7 +620,7 @@ describe performance_undo_follows("an undo's re-derived columns, which legacy's 
 		g_rig = nullptr;
 	});
 
-	it("lights a column again when a redo brings back the press an undo left on no row (D233 fixed)", _ {
+	it("lights a column again when a redo brings back the press an undo left on no row (D239 fixed)", _ {
 		perf::Rig rig;
 		g_rig = &rig;
 		perf::SceneSide side{reseed_song, rig.popups};

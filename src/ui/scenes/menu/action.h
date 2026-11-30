@@ -81,7 +81,7 @@ enum class MenuAction : uint8_t {
 	///        (a `bind::PerformanceEditing`, and never `Disabled` -- see `nodes/actions.h`).
 	///
 	/// The dispatcher performs `EditingMode::selectButtonPress`
-	/// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) as D230 has it: the menu
+	/// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) as D236 has it: the menu
 	/// closes and the performance view, the root beneath it, takes the mode (`PerformanceScene::set_editing_mode`).
 	OpenPerformanceView,
 

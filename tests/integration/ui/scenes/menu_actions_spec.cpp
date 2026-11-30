@@ -16,7 +16,7 @@
 ///     is what takes a filed request out of the outbox. That is the consumer half's *seam*, not its
 ///     body.
 ///   * **Covered in `menu_action_open_perform`:** that `OpenPerformanceView` is
-///     *performed* -- the menu closed, the view's mode set, and its conditional reset (D230).
+///     *performed* -- the menu closed, the view's mode set, and its conditional reset (D236).
 ///   * **Covered in `menu_action_stem_export`:** the whole of `StartStemExport`'s
 ///     `getRootUI()` fan-out, driven by name through `stemExportTypeForRootUI()`, plus the arm end
 ///     to end down the one branch that starts nothing, plus the close.
@@ -1477,7 +1477,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 });
 
 describe menu_action_open_perform("gui::ui::dispatchShellActions -- OpenPerformanceView", $ {
-	// D230: the performance view's editing-mode route closes the menu and gives the mode to the view, the root beneath
+	// D236: the performance view's editing-mode route closes the menu and gives the mode to the view, the root beneath
 	// it (main opens the view a second time over the menu). The real dispatcher over the real scene, driven by a real
 	// select press on `nodes::perform_editor`.
 	//
@@ -1985,7 +1985,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 	});
 
 	it("the performance view's mode arm closes the guest, so its timer is armed for nothing beneath", _ {
-		// D230: `OpenPerformanceView` closes the menu (`closePortedMenu`) and gives the mode to the view beneath. The
+		// D236: `OpenPerformanceView` closes the menu (`closePortedMenu`) and gives the mode to the view beneath. The
 		// guest's own tick then finds its stack at the root and closes, so `rearmTimer` hands no tick to the UI below.
 		// (No arm now ends in a legacy `openUI`: the song's MIDI learn window and macros menu are scenes on the guest's
 		// stack, and the guard in `ShellHostUI::rearmTimer` is defence in depth.)

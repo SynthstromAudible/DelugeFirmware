@@ -66,7 +66,7 @@ namespace {
 
 /// @brief `EditingMode::selectButtonPress`
 ///        (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`): the menu closes and the
-///        performance view, the root beneath it, takes the mode (D230: main opens the view a second time over the
+///        performance view, the root beneath it, takes the mode (D236: main opens the view a second time over the
 ///        menu, and leaving the mode returns to the menu page; here leaving it lands on the view).
 ///
 /// @param mode What `MenuActionRequest::arg` carried: a `PerformanceEditingMode`, never `DISABLED`
