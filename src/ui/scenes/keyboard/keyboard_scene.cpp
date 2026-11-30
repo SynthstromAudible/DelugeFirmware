@@ -112,6 +112,11 @@ void KeyboardScene::exit_audition() {
 		release_pads();
 		store();
 	}
+	else if (notes_.count != 0) {
+		// The current clip is no longer one the view shows: the held notes still end, on the clip the last refresh
+		// bound, which is the one they were played on.
+		release_pads();
+	}
 	// Out of audition mode whether or not a note was held, as legacy's `exitAuditionMode` leaves it.
 	if (ports_ != nullptr && ports_->clip_notes != nullptr) {
 		ports_->clip_notes->set_auditioning(false);
@@ -192,7 +197,8 @@ void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project
 
 bool KeyboardScene::on_enter(const shell::SceneId& id) {
 	(void)id;
-	open(std::nullopt, model_);
+	// The root host opened the scene on the current clip just before the shell entered it: the same clip again.
+	open(clip_, model_);
 	return true;
 }
 

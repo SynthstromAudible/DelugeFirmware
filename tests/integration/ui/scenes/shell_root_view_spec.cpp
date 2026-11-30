@@ -671,6 +671,29 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 	});
 
+	it("keeps the clip it was opened on when the shell enters it, so a focus coming back does not open it again", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		const std::optional<deluge::project::ClipAddress> opened_on = keyboard_scene().clip();
+		expect(opened_on.has_value()).to_be_true();
+		(void)keyboard_scene().on_enter(SceneId{kKeyboardSceneKind, 0});
+		expect(keyboard_scene().clip() == opened_on).to_equal(true);
+	});
+
+	it("ends its held notes on the clip they were played on when the current clip is no longer one it can show", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		Clip* const played_on = currentSong->getCurrentClip();
+		currentSong->setCurrentClip(nullptr);
+		keyboardExitAuditionMode();
+		currentSong->setCurrentClip(played_on);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
 	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;

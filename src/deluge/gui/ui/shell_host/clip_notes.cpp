@@ -25,7 +25,6 @@
 #include "util/sound_menu_open.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace deluge::gui::shell_host {
 
@@ -54,7 +53,7 @@ bool sequenced(Instrument& instrument, int32_t note) {
 ///        the clip scrolled so the row is on screen for it and the scroll put back.
 void kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
 	const int32_t y_scroll = clip.yScroll;
-	clip.yScroll = static_cast<int32_t>(std::trunc(row / 8)) * 8;
+	clip.yScroll = (row / 8) * 8;
 	(void)instrumentClipView.auditionPadAction(velocity, row % 8, false);
 	clip.yScroll = y_scroll;
 }
@@ -123,7 +122,10 @@ public:
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
-		const bool active_on_instrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
+		// The pad's clip is the current one while the keyboard shows it; a note ended after the current clip moved on
+		// (`exitAuditionMode` under another clip) ends without making anything active or recording.
+		const bool active_on_instrument = currentSong->getCurrentClip() == clip
+		                                  && InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
 		deluge::model::live_note::melodic_off(*stack->addTimelineCounter(instrument.getActiveClip()),
 		                                      static_cast<MelodicInstrument&>(instrument), note.note, kDefaultLiftValue,
 		                                      active_on_instrument && playbackHandler.shouldRecordNotesNow());

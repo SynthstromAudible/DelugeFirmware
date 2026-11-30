@@ -118,8 +118,7 @@ private:
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief SCALE: refused on a kit; a tap toggles scale mode, a hold lets a pad set the root and SELECT turn the
-	/// root
-	///        or (pressed) the scale; with SHIFT in scale mode, the scale list.
+	///        root or (pressed) the scale; with SHIFT in scale mode, the scale list.
 	shell::Result scale_button(bool on, const shell::UiContext& ctx);
 	/// @brief Let go of every held pad, ending their notes.
 	void release_pads();
