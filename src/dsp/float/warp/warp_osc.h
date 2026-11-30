@@ -652,7 +652,10 @@ struct OscRender {
 	static void render_super(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase, const Inputs<V>& in,
 	                         std::span<P> dry_phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		assert(m.feedback_slot < 0); // the fused form is render_super_fused
+		if (m.feedback_slot >= 0) {
+			render_super_fused(m, c, st, out, in);
+			return;
+		}
 		bool other_phasor = false;
 		V phasor_wet{1.f};
 		for (std::size_t s = 0; s < kSlots; ++s) {
@@ -673,6 +676,42 @@ struct OscRender {
 		super_carry_sync(m, st, in, out.size());
 	}
 
+	/// The read-domain warps of @p q at sample @p i in slot order, a feedback slot's from the last two outputs.
+	[[nodiscard]] static P warp_fused(const M& m, const C& c, const S& st, P q, const Inputs<V>& in, std::size_t i,
+	                                  const std::array<bool, kSlots>& partial) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (m.feedback_slot == static_cast<int>(s)) {
+				const P w = pm(q, (st.feedback1 + st.feedback2) * V{0.5f}, c.slot[s].depth);
+				q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
+			}
+			else if (is_read_warp(m.slot[s])) {
+				const P w = warp_read(m, c, s, q, signal_at(in, s, i));
+				q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
+			}
+		}
+		return q;
+	}
+
+	/// SUPER beside a feedback slot, per sample: every copy steps, warps and reads, and the sum is the sample fed back.
+	/// The other slot is the feedback, so there is no other phasor warp and no dry phasor.
+	static void render_super_fused(const M& m, const C& c, S& st, std::span<V> out, const Inputs<V>& in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
+		const std::size_t count = std::clamp<std::size_t>(m.super_count, 1, kSuperCopies);
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			V y{0.f};
+			for (std::size_t k = 0; k < count; ++k) {
+				P& ph = k == 0 ? st.phase : st.super_phase[k - 1];
+				const V r = read(m, c, warp_fused(m, c, st, super_step(m, c, st, ph, k, in, i), in, i, partial));
+				y = k == 0 ? c.super_gain[k] * r : y + (c.super_gain[k] * r);
+			}
+			st.feedback2 = st.feedback1;
+			st.feedback1 = y;
+			out[i] = y;
+		}
+	}
+
 	/// The read-domain warps and the read as one per-sample loop, for a feedback slot. Feedback is the mean of the last
 	/// two outputs, which keeps it from hunting at high depth.
 	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
@@ -680,18 +719,7 @@ struct OscRender {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		for (std::size_t i = 0; i < out.size(); ++i) {
-			P q = phase[i];
-			for (std::size_t s = 0; s < kSlots; ++s) {
-				if (m.feedback_slot == static_cast<int>(s)) {
-					const P w = pm(q, (st.feedback1 + st.feedback2) * V{0.5f}, c.slot[s].depth);
-					q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
-				}
-				else if (is_read_warp(m.slot[s])) {
-					const P w = warp_read(m, c, s, q, signal_at(in, s, i));
-					q = partial[s] ? toward(q, w, c.slot[s].wet) : w;
-				}
-			}
-			const V y = read(m, c, q);
+			const V y = read(m, c, warp_fused(m, c, st, phase[i], in, i, partial));
 			st.feedback2 = st.feedback1;
 			st.feedback1 = y;
 			out[i] = y;

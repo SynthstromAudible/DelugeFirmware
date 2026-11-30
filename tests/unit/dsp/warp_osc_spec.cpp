@@ -546,6 +546,43 @@ describe warp_osc_spec_body("warped oscillator", ${
 			}
 		}
 	});
+	it("renders SUPER beside feedback at one copy as the plain feedback oscillator", _ {
+		const Setup s{.rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, warp::Mode::FM_PHASE}, .feedback1 = true,
+		              .super_count = 1, .osc = {.frequency = 0.013f}, .slots = {{{.depth = 0.7f}, {.depth = 0.4f}}}};
+		expect(render(s, 512) == render(plain_of(s), 512)).to_equal(true);
+	});
+	it("keeps SUPER with full-depth feedback finite and bounded for a second", _ {
+		const std::vector<f32> y = render({.modes = {warp::Mode::SUPER, warp::Mode::FM_PHASE}, .feedback1 = true,
+		                                   .osc = {.frequency = 0.005f}, .slots = {{{.depth = 1.f}, {.depth = 1.f}}}},
+		                                  44100);
+		for (f32 v : y) {
+			expect(std::isfinite(v)).to_be_true();
+			expect(std::abs(v)).to_be_less_than(3.f);
+		}
+	});
+	it("runs every lane of SUPER beside feedback as the scalar stage, bit for bit", _ {
+		constexpr std::size_t kN = 256;
+		warp::Osc<Pack<f32, 4>> packed;
+		packed.set_rate(warp::Rate::X2);
+		packed.set_slot(0, warp::Mode::SUPER);
+		packed.set_slot(1, warp::Mode::FM_PHASE, true);
+		std::array<Setup, 4> setups;
+		for (std::size_t l = 0; l < 4; ++l) {
+			const auto lane = static_cast<f32>(l + 1);
+			setups[l] = {.rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, warp::Mode::FM_PHASE}, .feedback1 = true,
+			             .osc = {.frequency = 0.01f * lane},
+			             .slots = {{{.depth = 0.2f * lane}, {.depth = 0.1f * lane, .wet = 0.2f * lane}}}};
+			packed.configure(l, setups[l].osc, setups[l].slots);
+		}
+		packed.reset();
+		std::vector<Pack<f32, 4>> out(kN);
+		std::vector<U32Pack<4>> phase(kN);
+		packed.render(out, phase, warp::Inputs<Pack<f32, 4>>{});
+		for (std::size_t l = 0; l < 4; ++l) {
+			const std::vector<f32> scalar = render(setups[l], kN);
+			for (std::size_t i = 0; i < kN; ++i) { expect(out[i].get(l)).to_equal(scalar[i]); }
+		}
+	});
 });
 // clang-format on
 DELUGE_SPEC(warp_osc_spec, warp_osc_spec_body)
