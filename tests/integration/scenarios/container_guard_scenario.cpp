@@ -75,6 +75,7 @@
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/voice/voice_part.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
@@ -980,6 +981,8 @@ void editLeg() {
 	case Leg::Arrange: {
 		g_step = "clipInstances";
 		Output* output = g_clip->output;
+		// Raw, as the guard sees any edit of the vector; the operation republishes the instance table after it
+		deluge::model::InstanceOperation operation{currentSong};
 		const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
 		if (i >= 0) {
 			output->clipInstances[i].length = g_clip->loopLength();

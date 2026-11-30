@@ -106,33 +106,46 @@ InstanceOperation::InstanceOperation(::Song* song) : song_{song} {
 }
 
 InstanceOperation::~InstanceOperation() {
-	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr) {
+	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
+	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
 		publish_instances(*song_);
 	}
 }
 
 #ifdef DELUGE_HOST
-void check_instance_shadow(const ::Song& song) noexcept {
+bool instance_table_agrees(const ::Song& song) noexcept {
 	const InstanceTable* table = instances_table_of(song);
-	if (table == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
-		return;
+	if (table == nullptr) {
+		return true;
 	}
 	// Each output against its track; an output that joined the list since the publish must have no instances yet
-	bool same = true;
-	for (const Output* output = song.live.media.first_output; same && output != nullptr; output = output->next) {
+	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const TrackInstances* track = table->find(*output);
 		if (track == nullptr) {
-			same = output->clipInstances.empty();
+			if (!output->clipInstances.empty()) {
+				return false;
+			}
 			continue;
 		}
-		same = track->views.size() == output->clipInstances.size();
-		for (size_t i = 0; same && i < track->views.size(); i++) {
+		if (track->views.size() != output->clipInstances.size()) {
+			return false;
+		}
+		for (size_t i = 0; i < track->views.size(); i++) {
 			const InstanceView& view = track->views[i];
 			const ClipInstance& held = output->clipInstances[static_cast<int32_t>(i)];
-			same = view.clip == held.clip && view.pos == held.pos && view.length == held.length;
+			if (view.clip != held.clip || view.pos != held.pos || view.length != held.length) {
+				return false;
+			}
 		}
 	}
-	(same ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
+	return true;
+}
+
+void check_instance_shadow(const ::Song& song) noexcept {
+	if (instances_table_of(song) == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
+		return;
+	}
+	(instance_table_agrees(song) ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
 }
 
 InstanceShadowCounts instance_shadow_counts() noexcept {
@@ -143,3 +156,11 @@ InstanceShadowCounts instance_shadow_counts() noexcept {
 #endif
 
 } // namespace deluge::model
+
+#ifdef DELUGE_HOST
+/// @brief [task] Checks whose published instance table differed from the instances, for the golden harness's exit
+/// check.
+extern "C" uint32_t deluge_instance_table_mismatches(void) {
+	return deluge::model::instance_shadow_counts().mismatches;
+}
+#endif

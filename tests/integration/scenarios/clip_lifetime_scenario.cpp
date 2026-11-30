@@ -498,13 +498,10 @@ Clip* cloneIntoSession(Clip* source) {
 /// (section 255) rather than deleting it.
 bool makeArrangementOnly(Clip* clip) {
 	Output* output = clip->output;
-	const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
-	if (i < 0) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	if (!deluge::edits::writes::insert(ctx, *output, clip, 0, clip->loopLength())) {
 		return setupFailed("no room for a clip instance");
 	}
-	ClipInstance& instance = output->clipInstances[i];
-	instance.length = clip->loopLength();
-	instance.clip = clip;
 	currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
 	if (!clip->isArrangementOnlyClip() || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
 		return setupFailed("the clip did not become arrangement-only");

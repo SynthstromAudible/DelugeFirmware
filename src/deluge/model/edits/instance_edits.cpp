@@ -1,13 +1,12 @@
 #include "model/edits/instance_edits.h"
 
-#include "model/topology/instance_table.h"
-
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_instance.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "modulation/params/lane_publication.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -76,6 +75,71 @@ namespace {
 }
 
 } // namespace
+
+namespace writes {
+
+std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* clip, int32_t pos, int32_t length) {
+	model::InstanceOperation operation{ctx.song};
+	const std::expected<int32_t, project::AllocError> at = output.clipInstances.insertSorted(pos);
+	if (!at) {
+		return std::nullopt;
+	}
+	const project::InstanceId id = ctx.model.topology.mint_instance();
+	ClipInstance& instance = output.clipInstances[*at];
+	instance.clip = clip;
+	instance.length = length;
+	instance.id = id;
+	bridge::mark_topology_dirty();
+	return id;
+}
+
+void erase(Context& ctx, Output& output, project::InstanceId id) {
+	model::InstanceOperation operation{ctx.song};
+	if (const std::optional<int32_t> at = instance_index(output, id)) {
+		output.clipInstances.erase(output.clipInstances.begin() + *at);
+	}
+}
+
+void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip) {
+	model::InstanceOperation operation{ctx.song};
+	if (const std::optional<int32_t> at = instance_index(output, id)) {
+		ClipInstance& instance = output.clipInstances[*at];
+		instance.length = length;
+		if (clip) {
+			instance.clip = *clip;
+		}
+		bridge::mark_topology_dirty();
+	}
+}
+
+void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
+	model::InstanceOperation operation{ctx.song};
+	for (int32_t i = 0; i < std::ssize(output.clipInstances);) {
+		if (output.clipInstances[i].clip == &clip) {
+			output.clipInstances.erase(output.clipInstances.begin() + i);
+		}
+		else {
+			i++;
+		}
+	}
+}
+
+void clear(Context& ctx, Output& output) {
+	model::InstanceOperation operation{ctx.song};
+	output.clipInstances.clear();
+}
+
+void swap(Context& ctx, Output& a, Output& b) {
+	model::InstanceOperation operation{ctx.song};
+	a.clipInstances.swap(b.clipInstances);
+	bridge::mark_topology_dirty();
+}
+
+bool reserve(Output& output, std::size_t count) {
+	return output.clipInstances.reserveExtra(count).has_value();
+}
+
+} // namespace writes
 
 std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes

@@ -72,8 +72,9 @@ void clear_published_instances();
 
 /// @brief [interaction] A write to the arrangement's instances: holds the render off while it lives and, when the
 ///        outermost one ends, publishes the table before the render resumes, so the render never reads instances the
-///        store no longer holds. Nested operations publish once, at the outermost end. An operation spans the write
-///        only: never a clip's or output's deletion, whose retire may wait on the render.
+///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
+///        current (a load) publishes nothing. An operation spans the write only: never a clip's or output's deletion,
+///        whose retire may wait on the render.
 class InstanceOperation {
 public:
 	/// @brief Begins a write to @p song's instances.
@@ -101,8 +102,16 @@ struct InstanceShadowCounts {
 	uint32_t publishes;  ///< Tables published.
 };
 
-/// @brief [audio] Compares the published table with @p song's instance store, counting a difference. Never follows a
-///        pointer from the table.
+/// @brief [audio] [interaction] Whether the published table holds @p song's instances: each output's track equal to
+///        its instances, and an output the table has no track for holding none. Never follows a pointer from the
+///        table.
+/// @param song The current song.
+/// @return True when they agree, or when no table is the song's.
+[[nodiscard]] bool instance_table_agrees(const ::Song& song) noexcept;
+
+/// @brief [audio] [interaction] Counts whether the published table agrees with @p song's instance store (none
+///        inside an InstanceOperation). The render checks at every block start; the interaction tier at every job's
+///        end, before the job-end refresh republishes and would hide a write that did not publish.
 /// @param song The current song.
 void check_instance_shadow(const ::Song& song) noexcept;
 

@@ -106,8 +106,10 @@
 #include <vector>
 
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
+#include "playback/mode/arrangement.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 
@@ -141,6 +143,10 @@ void check_topology(const char* when) {
 	}
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
+		failures++;
+	}
+	if (!deluge::model::instance_table_agrees(*currentSong)) {
+		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: the published instance table is not the instances\n", when);
 		failures++;
 	}
 	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
@@ -1940,6 +1946,7 @@ void instance_edits_target(Song* song) {
 	check(instance_at(*row, *b) == std::pair{p + 504, 50}, "instance-edits: undoing the shift forward moves it back");
 
 	// A shift over an instance placed since the last refresh, with no id yet: it is given one, and the undo finds it
+	std::optional<deluge::model::InstanceOperation> raw_place{std::in_place, currentSong}; // republished when it ends
 	const int32_t raw_at = row->clipInstances.insertSorted(p + 2000).value_or(-1);
 	check(raw_at >= 0, "instance-edits: a raw instance is placed");
 	if (raw_at >= 0) {
@@ -1948,6 +1955,7 @@ void instance_edits_target(Song* song) {
 			row->clipInstances[raw_at].length = 20;
 			deluge::bridge::mark_topology_dirty();
 		}
+		raw_place.reset();
 		edits::ShiftInstances over{track, p + 1900, 48};
 		check(edits::apply(ctx, over, kStep) == Error::NONE,
 		      "instance-edits: a shift over an id-less instance applies");
@@ -2079,6 +2087,70 @@ void held_instance_survives_insert_target(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# no-instance-to-hold\n");
+}
+
+/// After a write with no undo, as the app's job end has it: the instance table already the instances' (every write
+/// published it), then the refresh, then the whole topology checked.
+void check_after_cascade(Song* song, const char* when) {
+	if (!deluge::model::instance_table_agrees(*song)) {
+		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: the write did not publish the instance table\n", when);
+		failures++;
+	}
+	deluge::bridge::refresh_topology_if_dirty(*song);
+	check_topology(when);
+}
+
+/// The writes with no undo, each through its gesture's cascade, the instance table held to the instances after each
+/// (check_topology): a clip's length followed by the instances that play it once, an instance given a unique clone of
+/// its clip, and a session clip's removal merging its repeated instances into one.
+void instance_cascades_target(Song* song) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		for (int32_t i = 0; i < std::ssize(output->clipInstances); i++) {
+			ClipInstance& instance = output->clipInstances[i];
+			Clip* clip = instance.clip;
+			const auto plays_clip = [&](const ClipInstance& other) { return other.clip == clip; };
+			if (clip == nullptr || clip->isArrangementOnlyClip() || instance.length != clip->loopLength()
+			    || i + 1 < std::ssize(output->clipInstances)
+			    || std::ranges::count_if(output->clipInstances, plays_clip) != 1) {
+				continue; // the last instance of the output, the one playing its session clip, once: room to grow
+			}
+			std::fprintf(io.out, "# target instance-cascades\n");
+			actionLogger.deleteAllLogs();
+			const int32_t length = clip->loopLength();
+			song->setClipLength(clip, length * 2, nullptr);
+			check_after_cascade(song, "a clip's length followed by its instance");
+			check(output->clipInstances[i].length == length * 2, "cascades: the instance follows its clip's length");
+			song->setClipLength(clip, length, nullptr);
+			check_after_cascade(song, "a clip's length followed back");
+
+			// Two more instances repeating it straight after: removing the session clip merges them into one
+			const int32_t end = output->clipInstances[i].pos + length;
+			deluge::edits::Context ctx{*song, song->project};
+			check(deluge::edits::writes::insert(ctx, *output, clip, end, length).has_value()
+			          && deluge::edits::writes::insert(ctx, *output, clip, end + length, length).has_value(),
+			      "cascades: the repeats are placed");
+			check_after_cascade(song, "repeats placed");
+			const int32_t instances = static_cast<int32_t>(std::ssize(output->clipInstances));
+			song->removeSessionClip(clip, song->live.clips.session_clips.getIndexForClip(clip));
+			check_after_cascade(song, "a session clip's removal merging its repeats");
+			check(std::ssize(output->clipInstances) == instances - 2,
+			      "cascades: the session clip's repeats merged into one instance");
+
+			// The merged instance, found where it started: a unique clone of its clip
+			const int32_t start = end - length;
+			const int32_t at = output->clipInstances.firstAtOrAfter(start);
+			ClipInstance* merged = output->clipInstances.tryGet(at);
+			check(merged != nullptr && merged->pos == start && merged->length == length * 3,
+			      "cascades: the repeats merged into the instance before them");
+			if (merged != nullptr && merged->pos == start && merged->clip != nullptr) {
+				check(arrangement.doUniqueCloneOnClipInstance(merged) == Error::NONE, "cascades: the clone is made");
+				check_after_cascade(song, "an instance given a unique clone of its clip");
+			}
+			actionLogger.deleteAllLogs();
+			return;
+		}
+	}
+	std::fprintf(io.out, "# no-instance-to-cascade\n");
 }
 
 /// A take's start clears the arrangement from its position (instances, their arrangement-only clips, the tail of the
@@ -3002,6 +3074,22 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 
 	std::fprintf(io.out, "# edit_undo_redo: %s\n", argv[1]);
 
+	// The load mints instance ids in output order, then by position, as every load of the song does
+	{
+		uint32_t previous = 0;
+		for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+			for (const ClipInstance& instance : output->clipInstances) {
+				const uint32_t id = instance.id ? std::to_underlying(*instance.id) : 0;
+				if (id <= previous) {
+					std::fprintf(io.err, "LOAD-ID FAIL: an instance's id is not above the one before it in output and "
+					                     "position order\n");
+					failures++;
+					break;
+				}
+				previous = id;
+			}
+		}
+	}
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);
@@ -3118,6 +3206,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
+	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));
 	return (failures != 0 || g_lanesStale != 0) ? 3 : 0;

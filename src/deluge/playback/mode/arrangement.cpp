@@ -24,6 +24,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -573,12 +574,11 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 	          nullptr);
 
 	{
-		deluge::model::InstanceOperation operation{currentSong};
-		clipInstance->clip = newClip;
-		if (newLength != -1) {
-			clipInstance->length = newLength;
-		}
-		deluge::bridge::mark_topology_dirty();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::InstanceId id =
+		    deluge::edits::ensure_instance_id(currentSong->project.topology, *clipInstance);
+		deluge::edits::writes::set(ctx, *oldClip->output, id, newLength != -1 ? newLength : clipInstance->length,
+		                           newClip);
 	}
 
 	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);

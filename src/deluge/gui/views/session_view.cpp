@@ -60,6 +60,7 @@
 #include "model/edits/audio_input_for.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
@@ -335,19 +336,15 @@ moveAfterClipInstance:
 				}
 
 				// If we're here, we're ok! The instance goes in whole, the table republished before the render resumes
-				ClipInstance* newInstance = nullptr;
-				{
-					deluge::model::InstanceOperation operation{currentSong};
-					Error error = deluge::error_of(output->clipInstances.insertAt(i));
-					if (error != Error::NONE) {
-						display->displayError(error);
-						return ActionResult::DEALT_WITH;
-					}
-					newInstance = &output->clipInstances[i];
-					newInstance->pos = proposedStartPos;
-					newInstance->clip = clip;
-					newInstance->length = clip->loopLength();
+				deluge::edits::Context ctx{*currentSong, currentSong->project};
+				const std::optional<deluge::project::InstanceId> placed =
+				    deluge::edits::writes::insert(ctx, *output, clip, proposedStartPos, clip->loopLength());
+				if (!placed) {
+					display->displayError(Error::INSUFFICIENT_RAM);
+					return ActionResult::DEALT_WITH;
 				}
+				const int32_t at = deluge::edits::instance_index(*output, *placed).value_or(i);
+				ClipInstance* newInstance = &output->clipInstances[at];
 				arrangement.rowEdited(output, proposedStartPos, proposedStartPos + clip->loopLength(), nullptr,
 				                      newInstance);
 
@@ -359,7 +356,7 @@ moveAfterClipInstance:
 				arrangerView.actionOnDepress = false;
 				arrangerView.desiredLength = clip->loopLength();
 				arrangerView.originallyPressedClipActualLength = clip->loopLength();
-				arrangerView.press_instance(*clip->output, clip->output->clipInstances[i]);
+				arrangerView.press_instance(*clip->output, clip->output->clipInstances[at]);
 				arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
 				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + howMuchLater;
 				arrangerView.pressedClipInstanceOutput = clip->output;

@@ -16,6 +16,7 @@
  */
 
 #include "model/output.h"
+
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -26,6 +27,7 @@
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_existence.h"
+#include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -232,19 +234,9 @@ bool Output::clipHasInstance(Clip* clip) {
 	return false;
 }
 
-void Output::deleteAnyInstancesOfClip(Clip* clip) {
-	deluge::model::InstanceOperation operation{currentSong};
-	int32_t i = 0;
-
-	while (i < std::ssize(clipInstances)) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			clipInstances.erase(clipInstances.begin() + i);
-		}
-		else {
-			i++;
-		}
-	}
+void Output::deleteAnyInstancesOfClip(Song& song, Clip* clip) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::writes::erase_instances_of(ctx, *this, *clip);
 }
 
 // check all instrument clip instances belonging to an output to see if they have any notes (for instrument clip) or
@@ -271,8 +263,8 @@ bool Output::isEmpty(bool displayPopup) {
 	return true;
 }
 
-void Output::clipLengthChanged(Clip* clip, int32_t oldLength) {
-	deluge::model::InstanceOperation operation{currentSong};
+void Output::clipLengthChanged(Song& song, Clip* clip, int32_t oldLength) {
+	deluge::edits::Context ctx{song, song.project};
 	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
 		ClipInstance* instance = &clipInstances[i];
 		if (instance->clip == clip) {
@@ -288,8 +280,8 @@ void Output::clipLengthChanged(Clip* clip, int32_t oldLength) {
 					}
 				}
 
-				instance->length = newLength;
-				deluge::bridge::mark_topology_dirty();
+				deluge::edits::writes::set(
+				    ctx, *this, deluge::edits::ensure_instance_id(song.project.topology, *instance), newLength);
 			}
 		}
 	}
@@ -469,7 +461,7 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
 					// this check again
 					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 24 + 1;
-					clipInstances.reserveExtra(numElementsToAllocateFor)
+					loaded_instances.reserveExtra(numElementsToAllocateFor)
 					    .has_value(); // If it returns false... oh well. We'll fail later
 				}
 			}
@@ -490,14 +482,13 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 			minPos = pos + length;
 
-			// Ok, make the clipInstance
-			int32_t i = clipInstances.insertSorted(pos, true).value_or(-1);
+			// Ok, keep it for the song's load to resolve
+			int32_t i = loaded_instances.insertSorted(pos, true).value_or(-1);
 			if (i == -1) {
 				return true; // Error::INSUFFICIENT_RAM;
 			}
-			ClipInstance* newInstance = &clipInstances[i];
-			newInstance->length = length;
-			newInstance->clip = (Clip*)clipCode; // Sneaky - disguising int32_t as Clip*
+			loaded_instances[i].length = length;
+			loaded_instances[i].clip_code = clipCode;
 
 			numElementsToAllocateFor--;
 		}

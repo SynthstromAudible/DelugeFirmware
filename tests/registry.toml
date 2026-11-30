@@ -2202,6 +2202,20 @@ job = "tooling"
 runtime_s = 2
 
 [[harness]]
+name = "instance-writes"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "no file but model/edits/instance_edits.cpp writes an arrangement instance: every write republishes the instance table"
+areas = ["model", "render-data"]
+run = ["python3", "scripts/check_instance_writes.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 2
+
+[[harness]]
 name = "spec-comparisons"
 path = "."
 level = "unit"

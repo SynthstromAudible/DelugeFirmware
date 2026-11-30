@@ -28,6 +28,7 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/c_string.h"
+#include "util/container/ordered_pos_vector.h"
 #include <cstdint>
 #include <optional>
 
@@ -89,6 +90,14 @@ inline OutputType buttonToOutputType(deluge::hid::Button b) {
 		return OutputType::NONE;
 	}
 }
+/// @brief An arrangement instance as a song file holds it, until the song's load resolves its clip.
+struct LoadedInstance {
+	int32_t pos{0};    ///< Where it starts, in ticks.
+	int32_t length{0}; ///< How long it plays, in ticks.
+	uint32_t clip_code{
+	    0}; ///< The clip's index in its list, bit 31 set for the arrangement-only list; all ones for none.
+};
+
 class Output {
 public:
 	Output(OutputType newType);
@@ -97,6 +106,9 @@ public:
 	                           char const* dirPath) = 0;
 
 	ClipInstanceVector clipInstances{};
+	/// [load] The instances read from the file, by position, until Song::readFromFile resolves their clips and puts
+	/// them in the arrangement.
+	deluge::OrderedPosVector<LoadedInstance> loaded_instances;
 	[[nodiscard]] Clip* getActiveClip() const;
 	std::string name{}; // Contains the display name as the user sees it.
 	                    // E.g. on numeric Deluge, SYNT000 will be just "0". Definitely no leading zeros, so not "000".
@@ -185,9 +197,12 @@ public:
 
 	virtual bool isSkippingRendering() { return true; } // Not valid for Kits
 	bool clipHasInstance(Clip* clip);
-	void deleteAnyInstancesOfClip(Clip* clip);
+	/// @brief Erases every arrangement instance of @p clip in @p song.
+	void deleteAnyInstancesOfClip(Song& song, Clip* clip);
 	bool isEmpty(bool displayPopup = true);
-	void clipLengthChanged(Clip* clip, int32_t oldLength);
+	/// @brief @p clip's length changed from @p oldLength: each of its instances that played it once plays it once
+	/// still.
+	void clipLengthChanged(Song& song, Clip* clip, int32_t oldLength);
 	virtual void cutAllSound() {}
 	/// @brief The reverb's auto duck's search past this output: the loudest unautomated send among its active clip's
 	/// owners, if louder than @p best, and how it ducks the return. An output with no audio sends nothing.

@@ -499,8 +499,8 @@ void ArrangerView::deleteOutput() {
 	actionLogger.deleteAllLogs();
 
 	{
-		deluge::model::InstanceOperation operation{currentSong};
-		output->clipInstances.clear(); // Because none of these have Clips, this is ok
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::writes::clear(ctx, *output); // Because none of these have Clips, this is ok
 	}
 	output->cutAllSound();
 	currentSong->deleteOrHibernateOutput(output);
@@ -2211,7 +2211,7 @@ itsInvalid:
 	const bool movesInArray = newOutputToDragInto != pressedClipInstanceOutput
 	                          || (prevClipInstance != clipInstance && nextClipInstance != clipInstance);
 	if (movesInArray) {
-		if (!newOutputToDragInto->clipInstances.reserveExtra(1)) {
+		if (!deluge::edits::writes::reserve(*newOutputToDragInto, 1)) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 			goto itsInvalid;
 		}

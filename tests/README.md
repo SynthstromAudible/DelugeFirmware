@@ -211,6 +211,7 @@ builds only `golden-vt-render`.
 | fixed-point-raw-selftest | unit | script | unit | gate | the fixed-point raw-arithmetic ratchet counts raw helper calls, DSP inline asm, seam views and typed-boundary crossings apart, outside comments | tooling | pr | tooling | ~1s |
 | fixed-point-raw | unit | script | unit | gate | raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink | all | pr | tooling | ~2s |
 | render-instance-reads | unit | script | unit | gate | arrangement playback reads its instances through the snapshot reader, never Output::clipInstances | model, render-data | pr | tooling | ~2s |
+| instance-writes | unit | script | unit | gate | no file but model/edits/instance_edits.cpp writes an arrangement instance: every write republishes the instance table | model, render-data | pr | tooling | ~2s |
 | spec-comparisons | unit | script | unit | gate | no C++ spec judges a comparison with to_be_true(), to_be_false(), to_be_truthy() or to_be_falsy(), so every failed comparison prints its values | all | pr | tooling | ~2s |
 | dx7-presets | unit | script | unit | gate | the render presets in DX7 mode are as recorded, and none holds a DX7 on an oscillator | synth, render-data, tooling | pr | tooling | ~1s |
 | dx7-presets-selftest | unit | script | unit | gate | the DX7 preset scan lists each DX7-mode sound and finds a DX7 on either oscillator | tooling | pr | tooling | ~1s |

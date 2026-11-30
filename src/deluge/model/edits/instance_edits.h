@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 
+class Clip;
 class ClipInstance;
 class Output;
 
@@ -34,6 +35,40 @@ namespace deluge::edits {
 /// @param step The undo step to record into, or null for none.
 /// @return The removal's error, with nothing changed (its clip kept too); or Error::NONE.
 [[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
+
+/// @brief [interaction] Writes to a track's arrangement instances that record no undo: a load, a cascade (a clip's
+///        deletion or a clip length followed), or a gesture whose history is wiped where today's is. Each runs in an
+///        InstanceOperation, so the instance table is republished before the render resumes.
+namespace writes {
+
+/// @brief Inserts an instance in position order, under a newly minted id.
+/// @param clip   The clip it plays, or nullptr for none.
+/// @param pos    Where it starts, in ticks: no other instance of @p output starts there.
+/// @param length How long it plays, in ticks.
+/// @return Its id, or nullopt when there was no room.
+[[nodiscard]] std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* clip, int32_t pos,
+                                                        int32_t length);
+
+/// @brief Erases the instance @p id of @p output (nothing when it has none).
+void erase(Context& ctx, Output& output, project::InstanceId id);
+
+/// @brief Sets the instance @p id's length, and its clip when @p clip is given.
+void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip = {});
+
+/// @brief Erases every instance of @p output that plays @p clip.
+void erase_instances_of(Context& ctx, Output& output, const Clip& clip);
+
+/// @brief Erases every instance of @p output.
+void clear(Context& ctx, Output& output);
+
+/// @brief Swaps two outputs' instances, ids kept (an instrument replaced by another).
+void swap(Context& ctx, Output& a, Output& b);
+
+/// @brief Makes room for @p count more instances in @p output's arrangement.
+/// @return Whether there is room.
+[[nodiscard]] bool reserve(Output& output, std::size_t count);
+
+} // namespace writes
 
 /// @brief What an instance is made of: its clip, where it starts and how long it plays.
 struct InstanceFields {

@@ -102,6 +102,7 @@
 #include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/topology_publication.h"
 #include "ui/scenes/registry.h"
 
@@ -756,6 +757,13 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
+#ifdef DELUGE_HOST
+		// Every instance write the jobs made published the instance table: held to the store before the refresh below
+		// republishes it anyway
+		if (currentSong != nullptr) {
+			deluge::model::check_instance_shadow(*currentSong);
+		}
+#endif
 		// The topology the jobs (and the render, since the last job) changed, into the model
 		deluge::bridge::refresh_topology_if_dirty();
 		// No gesture holds an undo step between jobs: a history a failed record broke is dropped here

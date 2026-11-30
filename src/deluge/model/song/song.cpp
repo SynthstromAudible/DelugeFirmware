@@ -997,7 +997,7 @@ void Song::setClipLength(Clip* clip, uint32_t newLength, Action* action, bool ma
 		clip->lengthChanged(modelStack, oldLength, action);
 	}
 
-	clip->output->clipLengthChanged(clip, oldLength);
+	clip->output->clipLengthChanged(*this, clip, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && isClipActive(clip)) {
 		deluge::playback::MoveSection section{"Song::setClipLength"};
@@ -1033,7 +1033,7 @@ void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
 		inputTickScalePotentiallyJustChanged(oldScale);
 	}
 
-	clip->output->clipLengthChanged(clip, oldLength);
+	clip->output->clipLengthChanged(*this, clip, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && isClipActive(clip)) {
 		currentPlaybackMode->reSyncClip(modelStack);
@@ -2161,7 +2161,7 @@ loadOutput:
 			anyOutputsSoloingInArrangement = true;
 		}
 
-		if (thisOutput->clipInstances.empty()
+		if (thisOutput->loaded_instances.empty()
 		    && live.param_backup.getPreferablyWithClip(*thisOutput, nullptr) == nullptr
 		    && thisOutput->type == OutputType::AUDIO) {
 			// This clip has no way to get a param manager, and no clips to help it out. Need to create a backup or
@@ -2174,20 +2174,13 @@ loadOutput:
 			this->live.param_backup.backUp(*thisOutput, nullptr, &paramManager);
 		}
 
-		for (int32_t i = 0; i < std::ssize(thisOutput->clipInstances); i++) {
-			ClipInstance* thisInstance = &thisOutput->clipInstances[i];
-
-			// Grab out the encoded Clip reference and turn it into an actual Clip*
-			uint32_t clipCode = (uint32_t)(uintptr_t)thisInstance->clip;
-
-			// Special case for NULL Clip
-			if (clipCode == 0xFFFFFFFF) {
-				thisInstance->clip = nullptr;
-			}
-
-			else {
-				uint32_t lookingForIndex = clipCode & ~((uint32_t)1 << 31);
-				bool isArrangementClip = clipCode >> 31;
+		// Each instance the file held, its clip found by its index; one the file names wrongly is dropped
+		deluge::edits::Context ctx{*this, project};
+		for (const LoadedInstance& loaded : thisOutput->loaded_instances) {
+			Clip* clip = nullptr;
+			if (loaded.clip_code != 0xFFFFFFFF) {
+				uint32_t lookingForIndex = loaded.clip_code & ~((uint32_t)1 << 31);
+				bool isArrangementClip = loaded.clip_code >> 31;
 
 				ClipArray* clips = isArrangementClip ? &live.clips.arrangement_only_clips : &live.clips.session_clips;
 
@@ -2195,35 +2188,36 @@ loadOutput:
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E248");
 #endif
-skipInstance:
-					thisOutput->clipInstances.erase(thisOutput->clipInstances.begin() + i);
-					i--;
 					continue;
 				}
 
-				thisInstance->clip = (*clips)[lookingForIndex];
+				clip = (*clips)[lookingForIndex];
 
 				// If Instrument mismatch somehow...
-				if (thisInstance->clip->output != thisOutput) {
+				if (clip->output != thisOutput) {
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E451"); // Changed from E041 - was a duplicate.
 #endif
-					goto skipInstance;
+					continue;
 				}
 
 				// If arrangement-only and it somehow had already got a ClipInstance...
-				if (isArrangementClip && thisInstance->clip->gotInstanceYet) {
+				if (isArrangementClip && clip->gotInstanceYet) {
 
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E042");
 #endif
-					goto skipInstance;
+					continue;
 				}
 
 				// If still here, can mark the Clip as claimed
-				thisInstance->clip->gotInstanceYet = true;
+				clip->gotInstanceYet = true;
+			}
+			if (!deluge::edits::writes::insert(ctx, *thisOutput, clip, loaded.pos, loaded.length)) {
+				break; // no room: the rest of this output's arrangement is lost, as a failed read loses it
 			}
 		}
+		thisOutput->loaded_instances.clear();
 		if (thisOutput->type == OutputType::AUDIO) {
 			auto ao = (AudioOutput*)thisOutput;
 			if (ao->inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
@@ -2567,7 +2561,7 @@ void Song::deleteSoundsWhichWontSound() {
 
 		if (!clip->isActiveOnOutput() && !view.knobsOnClip(*this, *clip)) {
 			// Arranger ClipInstances may still reference this Clip - remove them so they don't dangle (E455)
-			clip->output->deleteAnyInstancesOfClip(clip);
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::NONE);
 		}
 		else {
@@ -2583,7 +2577,7 @@ void Song::deleteSoundsWhichWontSound() {
 		Clip* clip = *it;
 
 		if (clip->deleteSoundsWhichWontSound(this)) {
-			clip->output->deleteAnyInstancesOfClip(clip);
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::DELETE);
 		}
 		else {
@@ -2592,9 +2586,10 @@ void Song::deleteSoundsWhichWontSound() {
 	}
 
 	{
-		deluge::model::InstanceOperation operation{this};
+		deluge::edits::Context ctx{*this, project};
+		deluge::model::InstanceOperation operation{this}; // one table for every output's
 		for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-			thisOutput->clipInstances.clear();
+			deluge::edits::writes::clear(ctx, *thisOutput);
 		}
 	}
 
@@ -3323,7 +3318,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 		if (clip->output && clip->output->clipHasInstance(clip)) {
 			FREEZE_WITH_ERROR("E455");
 			// If resumed, remove them ourselves rather than leave them dangling
-			clip->output->deleteAnyInstancesOfClip(clip);
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 		}
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -3739,8 +3734,8 @@ traverseClips:
 
 	// Migrate all ClipInstances from oldInstrument to newInstrument
 	{
-		deluge::model::InstanceOperation operation{this};
-		newOutput->clipInstances.swap(oldOutput->clipInstances);
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
 	}
 
 	outputClipInstanceListIsCurrentlyInvalid = false;
@@ -5360,8 +5355,8 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 
 	// Migrate all ClipInstances from oldInstrument to newInstrument
 	{
-		deluge::model::InstanceOperation operation{this};
-		newOutput->clipInstances.swap(oldOutput->clipInstances);
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
 	}
 
 	newOutput->colour = oldOutput->colour;
@@ -5494,8 +5489,9 @@ lookAtNextOne:
 					arrangement.rowEdited(output, nextClipInstance->pos,
 					                      nextClipInstance->pos + nextClipInstance->length, clip, nullptr);
 					{
-						deluge::model::InstanceOperation operation{this};
-						output->clipInstances.erase(output->clipInstances.begin() + i + 1);
+						deluge::edits::Context ctx{*this, project};
+						deluge::edits::writes::erase(
+						    ctx, *output, deluge::edits::ensure_instance_id(project.topology, *nextClipInstance));
 					}
 					deletedAnyElements = true;
 					goto lookAtNextOne;
@@ -5516,9 +5512,10 @@ lookAtNextOne:
 				if (deletedAnyElements) {
 					int32_t oldLength = clipInstance->length;
 					{
-						deluge::model::InstanceOperation operation{this};
-						clipInstance->length = lengthGotUpTo;
-						deluge::bridge::mark_topology_dirty();
+						deluge::edits::Context ctx{*this, project};
+						deluge::edits::writes::set(ctx, *output,
+						                           deluge::edits::ensure_instance_id(project.topology, *clipInstance),
+						                           lengthGotUpTo);
 					}
 					arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
 					                      clipInstance);
