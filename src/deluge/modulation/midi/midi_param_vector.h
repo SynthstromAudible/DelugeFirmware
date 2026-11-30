@@ -22,9 +22,14 @@
 
 class MIDIParam;
 
-class MIDIParamVector : public OrderedResizeableArray {
+// Inherits privately so that only MIDIParamVector can add, delete or move elements. Each element's AutoParam points
+// at that element's clipValue, so every move must be followed by rebindAfterMove().
+class MIDIParamVector : private OrderedResizeableArray {
 public:
 	MIDIParamVector();
+	using OrderedResizeableArray::empty;
+	using OrderedResizeableArray::getNumElements;
+	using OrderedResizeableArray::searchExact;
 	Error beenCloned();
 	void deleteAtKey(int32_t key);
 	void bindPresetValues(const int32_t* values);
