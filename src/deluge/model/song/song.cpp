@@ -5750,6 +5750,13 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 		runtimeView.currentClip = newClip;
 	}
 
+	// A clip-launch macro launches the clip that replaces its clip (main #5377).
+	for (auto& macro : project.arrangement.session_macros) {
+		if (macro.kind == SessionMacroKind::CLIP_LAUNCH && macro.clip_id == oldClip->id()) {
+			macro.clip_id = newClip->id();
+		}
+	}
+
 	deleteClipObject(oldClip);
 }
 

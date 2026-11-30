@@ -341,6 +341,20 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(f.song->project.mappings.find(ClipMuteTarget{oldId})).to_be_null();
 	});
 
+	it("points a clip-launch macro at the audio clip that replaces its clip", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& macro = f.song->project.arrangement.session_macros[2];
+		macro.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
+		macro.clip_id = f.clip->id();
+		Clip* audio = f.song->replaceInstrumentClipWithAudioClip(f.clip, 0);
+		expect(audio).not_().to_be_null();
+		if (audio == nullptr) {
+			return;
+		}
+		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::CLIP_LAUNCH);
+		expect(macro.clip_id).to_equal(std::optional<uint32_t>{audio->id()});
+	});
+
 	it("forgets a deleted clip's mute command", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const uint32_t id = f.clip->id();
