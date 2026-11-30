@@ -52,6 +52,9 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .lister = &gui::shell_host::lister(),
 	    .card_actions = &gui::shell_host::card_actions(),
 	    .favourites = &gui::shell_host::favourites(),
+	    .clip_notes = &gui::shell_host::clip_notes(),
+	    .clip_edits = &gui::shell_host::clip_edits(),
+	    .keyboard = &gui::shell_host::keyboard_facts(),
 	};
 	return ports;
 }

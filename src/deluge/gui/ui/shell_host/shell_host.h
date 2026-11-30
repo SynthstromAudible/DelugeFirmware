@@ -4,6 +4,7 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 
@@ -19,6 +20,7 @@ struct DocumentJob;
 }
 
 class AudioClip;
+class Clip;
 class Instrument;
 class InstrumentClip;
 class NoteRow;
@@ -168,6 +170,23 @@ void dispatchRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
+/// @brief The keyboard's note-play port (`shell_host/clip_notes.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
+/// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipEdits& clip_edits();
+/// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::KeyboardFacts& keyboard_facts();
+/// @brief The colour @p clip draws @p note (a pitch, or a kit row's index) in on the keyboard.
+[[nodiscard]] RGB keyboard_note_colour(InstrumentClip& clip, int32_t note);
+/// @brief Where the recording playhead is on the keyboard's top row while @p clip records.
+[[nodiscard]] deluge::ui::scenes::bind::TickSquare keyboard_tick_square(::Clip& clip);
+/// @brief Light @p note as incoming MIDI does (its velocity, 0 for off), or a norns grid note; each bumps the
+///        keyboard's highlights generation and redraws it.
+void highlight_incoming_note(int32_t note, uint8_t value);
+void light_norns_note(int32_t note, uint8_t value);
+/// @brief The keyboard's highlight arrays, for the legacy layouts that draw them.
+[[nodiscard]] std::span<uint8_t, 144> incoming_note_highlights();
+[[nodiscard]] std::span<uint8_t, 144> norns_note_highlights();
 /// @brief The performance scene's song params (`shell_host/performance_params.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
 /// @brief The performance view's layout file (`shell_host/performance_layouts.cpp`).

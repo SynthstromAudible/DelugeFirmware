@@ -24,6 +24,7 @@
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
+#include "project/clip_address.h"
 
 class ModelStack;
 class Instrument;
@@ -54,9 +55,6 @@ public:
 	void openedInBackground();
 	void exitAuditionMode();
 
-	uint8_t highlightedNotes[kHighestKeyboardNote] = {0};
-	uint8_t nornsNotes[kHighestKeyboardNote] = {0};
-
 	inline void requestRendering() { uiNeedsRendering(this, 0xFFFFFFFF, 0xFFFFFFFF); }
 
 	void killColumnSwitchKey(int32_t column);
@@ -83,14 +81,13 @@ private:
 	void evaluateActiveNotes();
 	void updateActiveNotes();
 
-	void noteOff(ModelStack& modelStack, Instrument& activeInstrument, bool clipIsActiveOnInstrument, int32_t note);
+	/// The clip on screen, as the ports name it.
+	project::ClipAddress clipAddress();
 
 	ClipMinder* toClipMinder() override { return this; }
 	void setLedStates();
 	void graphicsRoutine() override;
 	bool getAffectEntire() override;
-
-	void unscrolledPadAudition(int32_t velocity, int32_t note, bool shiftButtonDown);
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		InstrumentClipMinder::renderOLED(canvas);

@@ -18,6 +18,7 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -171,7 +172,8 @@ ActionResult KeyboardScreen::padAction(int32_t x, int32_t y, int32_t velocity) {
 		if (getCurrentOutputType() != OutputType::KIT && lastNotesState.count == 0 && currentNotesState.count == 1) {
 			toggleScaleModeOnButtonRelease = false;
 			if (getCurrentInstrumentClip()->inScaleMode) {
-				instrumentClipView.setupChangingOfRootNote(currentNotesState.notes[0].note);
+				(void)deluge::gui::shell_host::clip_edits().change_root_note(
+				    clipAddress(), static_cast<int8_t>(currentNotesState.notes[0].note));
 				requestRendering();
 				currentSong->displayCurrentRootNoteAndScaleName();
 			}
@@ -201,11 +203,18 @@ void KeyboardScreen::evaluateActiveNotes() {
 	currentNotesState = layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->getNotesState();
 }
 
+namespace {
+/// @brief The note @p note (a pitch, or a kit row's index) on the clip on screen, as the note-play port names it.
+deluge::ui::scenes::bind::PadNote padNote(int32_t note) {
+	return {.clip = {.clip_id = getCurrentInstrumentClip()->id()},
+	        .note = note,
+	        .kit = getCurrentOutputType() == OutputType::KIT};
+}
+} // namespace
+
 void KeyboardScreen::updateActiveNotes() {
-	Instrument* activeInstrument = getCurrentInstrument();
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-	bool clipIsActiveOnInstrument = makeCurrentClipActiveOnInstrumentIfPossible(modelStack);
+	using deluge::ui::scenes::bind::NoteOnCause;
+	deluge::ui::scenes::bind::ClipNotes& notes = deluge::gui::shell_host::clip_notes();
 
 	// Map from the current index of a note to its index in the previous note state.
 	// Empty if the note was not present in the previous state.
@@ -237,7 +246,7 @@ void KeyboardScreen::updateActiveNotes() {
 		auto& oldNote = lastNotesState.notes[*currentToLastIdx[idx]];
 		if (oldNote.activationCount < currentNote.activationCount) {
 			// Retrigger required.
-			noteOff(*modelStack, *activeInstrument, clipIsActiveOnInstrument, currentNote.note);
+			notes.note_off(padNote(currentNote.note));
 		}
 	}
 
@@ -246,68 +255,30 @@ void KeyboardScreen::updateActiveNotes() {
 		auto& newNoteState = currentNotesState.notes[idx];
 		auto newNote = newNoteState.note;
 
-		if (!currentToLastIdx[idx]) {
-			// This is a completely new note, handle stuff that we don't want to do for retriggers
-			//
-			// Flash Song button if another clip with the same instrument is currently playing
-			if (!clipIsActiveOnInstrument && currentNotesState.count > 0) {
-				indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
-			}
-
-			// If note range menu is open and row is
-			if (currentNotesState.count == 1 && !currentNotesState.notes[idx].generatedNote
-			    && activeInstrument->type == OutputType::SYNTH) {
-				if (deluge::gui::ui::rangePickerOpen()) {
-					deluge::gui::ui::changeRangeForNote(newNote + ((SoundInstrument*)activeInstrument)->getTranspose());
-				}
-			}
-		}
-		else {
+		NoteOnCause cause = NoteOnCause::Press;
+		if (currentToLastIdx[idx]) {
 			NoteState& oldNote = lastNotesState.notes[*currentToLastIdx[idx]];
 			if (oldNote.activationCount >= newNoteState.activationCount) {
 				continue;
 			}
+			cause = NoteOnCause::Retrigger;
+		}
+		else if (currentNotesState.count == 1 && !newNoteState.generatedNote) {
+			cause = NoteOnCause::SolePress;
 		}
 
-		// Ensure the note the user is trying to sound isn't already sounding
-		NoteRow* noteRow = ((InstrumentClip*)activeInstrument->getActiveClip())->getNoteRowForYNote(newNote);
-		if (noteRow) {
-			if (noteRow->sequenced) {
-				continue;
-			}
-		}
-
-		// Actually sounding the note
-		if (activeInstrument->type == OutputType::KIT) {
-			unscrolledPadAudition(currentNotesState.notes[idx].velocity, newNote, false);
-		}
-		else {
-			// The note sounds, and records into the clip while the song records, as a note from MIDI input does. Only
-			// the clip on screen records, and only while it is the instrument's active clip.
-			deluge::model::live_note::NoteOn noteOn{
-			    .velocity = currentNotesState.notes[idx].velocity,
-			    .in_count_in = isUIModeActive(UI_MODE_RECORD_COUNT_IN),
-			};
-			std::copy_n(currentNotesState.notes[idx].mpeValues, kNumExpressionDimensions, noteOn.mpe.begin());
-			(void)deluge::model::live_note::melodic_on(
-			    *modelStack->addTimelineCounter(activeInstrument->getActiveClip()),
-			    *static_cast<MelodicInstrument*>(activeInstrument), newNote, noteOn,
-			    clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow());
+		std::array<int16_t, 3> mpe{};
+		std::copy_n(newNoteState.mpeValues, mpe.size(), mpe.begin());
+		if (!notes.note_on(padNote(newNote), newNoteState.velocity, mpe, cause)) {
+			continue; // Its row is playing its sequence.
 		}
 
 		// Post sound logic for non-retrigger events
-		if (!currentToLastIdx[idx]) {
-			if (!currentNotesState.notes[idx].generatedNote) {
+		if (cause != NoteOnCause::Retrigger) {
+			if (!newNoteState.generatedNote) {
 				drawNoteCode(newNote);
 			}
-			enterUIMode(UI_MODE_AUDITIONING);
-
-			// Begin resampling
-			if (Buttons::isButtonPressed(deluge::hid::button::RECORD)
-			    && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
-				deluge::recording::beginOutputRecording();
-				Buttons::recordButtonPressUsedUp = true;
-			}
+			notes.set_auditioning(true);
 		}
 	}
 
@@ -318,33 +289,18 @@ void KeyboardScreen::updateActiveNotes() {
 			continue;
 		} // Note is still enabled
 
-		noteOff(*modelStack, *activeInstrument, clipIsActiveOnInstrument, oldNote);
+		notes.note_off(padNote(oldNote));
 	}
 
 	if (lastNotesState.count != 0 && currentNotesState.count == 0) {
-		exitUIMode(UI_MODE_AUDITIONING);
+		notes.set_auditioning(false);
 
 		deluge::hid::display::OLED::removePopup();
 	}
 }
 
-void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrument, bool clipIsActiveOnInstrument,
-                             int32_t note) {
-	NoteRow* noteRow = (static_cast<InstrumentClip*>(activeInstrument.getActiveClip()))->getNoteRowForYNote(note);
-	if (noteRow) {
-		if (noteRow->sequenced) {
-			return; // Note was activated by sequence
-		}
-	}
-
-	if (activeInstrument.type == OutputType::KIT) {
-		unscrolledPadAudition(0, note, false);
-		return;
-	}
-	// The note ends, and its end is recorded as its start was (`updateActiveNotes`).
-	deluge::model::live_note::melodic_off(*modelStack.addTimelineCounter(activeInstrument.getActiveClip()),
-	                                      static_cast<MelodicInstrument&>(activeInstrument), note, kDefaultLiftValue,
-	                                      clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow());
+project::ClipAddress KeyboardScreen::clipAddress() {
+	return {.clip_id = getCurrentInstrumentClip()->id()};
 }
 
 void KeyboardScreen::onScaleChanged() {
@@ -468,17 +424,13 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 	// and really do run to completion inside the call.
 	else if (b == KIT && currentUIMode == UI_MODE_NONE) {
 		if (on) {
-			(void)instrumentClipView.handleInstrumentChange(OutputType::KIT,
-			                                                deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                deluge::storage::PresetConsumer::KeyboardChangeType);
+			(void)deluge::gui::shell_host::clip_edits().change_device(clipAddress(), project::TrackKind::KIT);
 		}
 	}
 
 	else if (b == SYNTH && currentUIMode == UI_MODE_NONE) {
 		if (on) {
-			(void)instrumentClipView.handleInstrumentChange(OutputType::SYNTH,
-			                                                deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                deluge::storage::PresetConsumer::KeyboardChangeType);
+			(void)deluge::gui::shell_host::clip_edits().change_device(clipAddress(), project::TrackKind::SYNTH);
 		}
 	}
 
@@ -523,16 +475,7 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 				Kit* kit = (Kit*)output;
 				if (kit->selectedDrum) {
 					exitAuditionMode();
-
-					alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-
-					ModelStackWithTimelineCounter* modelStack =
-					    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-					ModelStackWithNoteRow* modelStackWithNoteRow =
-					    instrumentClip->getNoteRowForDrum(modelStack, kit->selectedDrum);
-
-					instrumentClipView.enterDrumCreator(modelStackWithNoteRow, false);
+					(void)deluge::gui::shell_host::clip_edits().add_kit_row(clipAddress());
 				}
 			}
 		}
@@ -634,12 +577,12 @@ void KeyboardScreen::selectLayout(int8_t offset) {
 		auto requiredScaleMode =
 		    layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->requiredScaleMode();
 		if (requiredScaleMode == RequiredScaleMode::Enabled && !getCurrentInstrumentClip()->inScaleMode) {
-			getCurrentInstrumentClip()->yScroll =
-			    instrumentClipView.setupForEnteringScaleMode(currentSong->project.scale.key.rootNote);
+			(void)deluge::gui::shell_host::clip_edits().enter_scale_mode(
+			    clipAddress(), static_cast<int8_t>(currentSong->project.scale.key.rootNote));
 			setLedStates();
 		}
 		else if (requiredScaleMode == RequiredScaleMode::Disabled) {
-			getCurrentInstrumentClip()->yScroll += instrumentClipView.setupForExitingScaleMode();
+			(void)deluge::gui::shell_host::clip_edits().exit_scale_mode(clipAddress());
 			exitScaleMode();
 			setLedStates();
 		}
@@ -665,7 +608,7 @@ void KeyboardScreen::selectEncoderAction(int8_t offset) {
 		toggleScaleModeOnButtonRelease = false;
 		// offset can be more than an octave down (a fast turn), so wrap into 0..11 with mod(), not %
 		int32_t newRootNote = mod(currentSong->project.scale.key.rootNote + offset, kOctaveSize);
-		instrumentClipView.setupChangingOfRootNote(newRootNote);
+		(void)deluge::gui::shell_host::clip_edits().change_root_note(clipAddress(), static_cast<int8_t>(newRootNote));
 		// Spelled as the new key is
 		const bool useSharps = songSpelling() == deluge::music::Spelling::Sharps;
 
@@ -786,7 +729,9 @@ void KeyboardScreen::enterScaleMode(int32_t selectedRootNote) {
 		return;
 	}
 
-	getCurrentInstrumentClip()->yScroll = instrumentClipView.setupForEnteringScaleMode(selectedRootNote);
+	(void)deluge::gui::shell_host::clip_edits().enter_scale_mode(
+	    clipAddress(),
+	    selectedRootNote == kDefaultCalculateRootNote ? std::nullopt : std::optional<int8_t>(selectedRootNote));
 
 	currentSong->displayCurrentRootNoteAndScaleName();
 
@@ -803,7 +748,7 @@ void KeyboardScreen::exitScaleMode() {
 		return;
 	}
 
-	getCurrentInstrumentClip()->yScroll += instrumentClipView.setupForExitingScaleMode();
+	(void)deluge::gui::shell_host::clip_edits().exit_scale_mode(clipAddress());
 
 	evaluateActiveNotes();
 	updateActiveNotes();
@@ -832,47 +777,16 @@ bool KeyboardScreen::getAffectEntire() {
 	return getCurrentInstrumentClip()->affectEntire;
 }
 
-void KeyboardScreen::unscrolledPadAudition(int32_t velocity, int32_t note, bool shiftButtonDown) {
-	// Ideally evaluateActiveNotes and InstrumentClipView::auditionPadAction should be harmonized
-	// (even in the original keyboard_screen most of the non kit sounding was a copy from auditionPadAction)
-	// but this refactor needs to wait for another day.
-	// Until then we set the scroll to 0 during the auditioning
-	int32_t yScrollBackup = getCurrentInstrumentClip()->yScroll;
-	getCurrentInstrumentClip()->yScroll = trunc(note / 8) * 8;
-	instrumentClipView.auditionPadAction(velocity, note % 8, shiftButtonDown);
-	getCurrentInstrumentClip()->yScroll = yScrollBackup;
-}
-
 uint8_t keyboardTickSquares[kDisplayHeight] = {255, 255, 255, 255, 255, 255, 255, 255};
 const uint8_t keyboardTickColoursBasicRecording[kDisplayHeight] = {0, 0, 0, 0, 0, 0, 0, 0};
 const uint8_t keyboardTickColoursLinearRecording[kDisplayHeight] = {0, 0, 0, 0, 0, 0, 0, 2};
 
 void KeyboardScreen::graphicsRoutine() {
-	int32_t newTickSquare;
-
-	const uint8_t* colours = keyboardTickColoursBasicRecording;
-
-	if (!playbackHandler.isEitherClockActive() || !playbackHandler.isCurrentlyRecording()
-	    || !currentSong->isClipActive(getCurrentClip()) || currentUIMode == UI_MODE_EXPLODE_ANIMATION
-	    || currentUIMode == UI_MODE_IMPLODE_ANIMATION || playbackHandler.ticksLeftInCountIn) {
-		newTickSquare = 255;
-	}
-	else {
-		newTickSquare = (uint64_t)(getCurrentClip()->lastProcessedPos
-		                           + playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick())
-		                * kDisplayWidth / getCurrentClip()->loopLength();
-		if (newTickSquare < 0 || newTickSquare >= kDisplayWidth) {
-			newTickSquare = 255;
-		}
-
-		if (getCurrentClip()->getCurrentlyRecordingLinearly()) {
-			colours = keyboardTickColoursLinearRecording;
-		}
-	}
-
-	keyboardTickSquares[kDisplayHeight - 1] = newTickSquare;
-
-	PadLEDs::setTickSquares(keyboardTickSquares, colours);
+	const deluge::ui::scenes::bind::TickSquare square =
+	    deluge::gui::shell_host::keyboard_tick_square(*getCurrentClip());
+	keyboardTickSquares[kDisplayHeight - 1] = square.x;
+	PadLEDs::setTickSquares(keyboardTickSquares,
+	                        square.linear ? keyboardTickColoursLinearRecording : keyboardTickColoursBasicRecording);
 }
 
 } // namespace deluge::gui::ui::keyboard

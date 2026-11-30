@@ -22,6 +22,7 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/keyboard/notes_state.h"
 #include "gui/ui/keyboard/state_data.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
@@ -107,23 +108,15 @@ protected:
 	}
 
 	inline RGB getNoteColour(uint8_t note) {
-		int8_t colourOffset = 0;
-
-		// Get colour offset for kit rows
-		if (getCurrentOutputType() == OutputType::KIT) {
-			if (note >= 0 && note < std::ssize(getCurrentInstrumentClip()->noteRows)) {
-				NoteRow* noteRow = &getCurrentInstrumentClip()->noteRows[note];
-				if (noteRow) {
-					colourOffset = noteRow->getColourOffset(getCurrentInstrumentClip());
-				}
-			}
-		}
-
-		return getCurrentInstrumentClip()->getMainColourFromY(note, colourOffset);
+		return deluge::gui::shell_host::keyboard_note_colour(*getCurrentInstrumentClip(), note);
 	}
 
-	inline NoteHighlightIntensity& getHighlightedNotes() { return keyboardScreen.highlightedNotes; }
-	inline NoteHighlightIntensity& getNornsNotes() { return keyboardScreen.nornsNotes; }
+	inline std::span<uint8_t, kHighestKeyboardNote> getHighlightedNotes() {
+		return deluge::gui::shell_host::incoming_note_highlights();
+	}
+	inline std::span<uint8_t, kHighestKeyboardNote> getNornsNotes() {
+		return deluge::gui::shell_host::norns_note_highlights();
+	}
 
 	inline KeyboardState& getState() { return getCurrentInstrumentClip()->keyboardState; }
 

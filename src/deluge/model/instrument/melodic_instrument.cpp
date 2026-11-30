@@ -17,7 +17,7 @@
 
 #include "model/instrument/melodic_instrument.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -172,8 +172,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	} // end match switch
 
 	if (highlightNoteValue != -1) {
-		keyboardScreen.highlightedNotes[note] = highlightNoteValue;
-		keyboardScreen.requestRendering();
+		deluge::gui::shell_host::highlight_incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
 	}
 }
 
@@ -196,8 +195,7 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {
-		keyboardScreen.nornsNotes[note] = on ? velocity : 0;
-		keyboardScreen.requestRendering();
+		deluge::gui::shell_host::light_norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
 	}
 }
 

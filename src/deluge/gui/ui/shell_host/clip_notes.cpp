@@ -1,0 +1,148 @@
+/// @file
+/// @brief The host's `ClipNotes`: a scene's pad notes on the current song's clips, sounded and recorded through the
+///        live-note entry, with what legacy's keyboard did around each note.
+
+#include "gui/ui/shell_host/shell_host.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "hid/buttons.h"
+#include "hid/led/indicator_leds.h"
+#include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/instrument/live_note.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/recording/foreground_recording.h"
+#include "processing/sound/sound_instrument.h"
+#include "ui/scenes/bind/ports/clip_notes.h"
+#include "util/sound_menu_open.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace deluge::gui::shell_host {
+
+namespace {
+
+using deluge::ui::scenes::bind::NoteOnCause;
+using deluge::ui::scenes::bind::PadNote;
+
+/// @brief @p address's instrument clip in the current song, or null.
+InstrumentClip* instrument_clip_at(project::ClipAddress address) {
+	::Clip* found = currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
+	return found != nullptr && found->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(found) : nullptr;
+}
+
+/// @brief Whether a melodic note's row on @p instrument's active clip is playing its sequence: a pad does not sound it.
+bool sequenced(Instrument& instrument, int32_t note) {
+	auto* active = static_cast<InstrumentClip*>(instrument.getActiveClip());
+	if (active == nullptr) {
+		return false;
+	}
+	const NoteRow* row = active->getNoteRowForYNote(note);
+	return row != nullptr && row->sequenced;
+}
+
+/// @brief A kit row's audition, through the clip view's audition pad (its drum selection, recording and render), with
+///        the clip scrolled so the row is on screen for it and the scroll put back.
+void kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
+	const int32_t y_scroll = clip.yScroll;
+	clip.yScroll = static_cast<int32_t>(std::trunc(row / 8)) * 8;
+	(void)instrumentClipView.auditionPadAction(velocity, row % 8, false);
+	clip.yScroll = y_scroll;
+}
+
+class HostClipNotes final : public deluge::ui::scenes::bind::ClipNotes {
+public:
+	bool note_on(PadNote note, uint8_t velocity, std::array<int16_t, 3> mpe, NoteOnCause cause) override {
+		InstrumentClip* clip = instrument_clip_at(note.clip);
+		if (clip == nullptr || clip->output == nullptr) {
+			return false;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
+		const bool active_on_instrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
+		auto& instrument = *static_cast<Instrument*>(clip->output);
+
+		if (cause != NoteOnCause::Retrigger) {
+			// Flash the song button if another clip of the same instrument is playing.
+			if (!active_on_instrument) {
+				indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
+			}
+			if (cause == NoteOnCause::SolePress && instrument.type == OutputType::SYNTH
+			    && deluge::gui::ui::rangePickerOpen()) {
+				deluge::gui::ui::changeRangeForNote(note.note
+				                                    + static_cast<SoundInstrument&>(instrument).getTranspose());
+			}
+		}
+
+		// The pad does not sound a row its sequence is playing (legacy looks the row up by the note for a kit too).
+		if (sequenced(instrument, note.note)) {
+			return false;
+		}
+		if (note.kit) {
+			kit_audition(*clip, velocity, note.note);
+		}
+		else {
+			deluge::model::live_note::NoteOn on{.velocity = velocity,
+			                                    .in_count_in = isUIModeActive(UI_MODE_RECORD_COUNT_IN)};
+			std::ranges::copy(mpe, on.mpe.begin());
+			(void)deluge::model::live_note::melodic_on(*stack->addTimelineCounter(instrument.getActiveClip()),
+			                                           static_cast<MelodicInstrument&>(instrument), note.note, on,
+			                                           active_on_instrument && playbackHandler.shouldRecordNotesNow());
+		}
+
+		// Resampling starts on a new press while RECORD is held.
+		if (cause != NoteOnCause::Retrigger && Buttons::isButtonPressed(deluge::hid::button::RECORD)
+		    && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
+			deluge::recording::beginOutputRecording();
+			Buttons::recordButtonPressUsedUp = true;
+		}
+		return true;
+	}
+
+	void note_off(PadNote note) override {
+		InstrumentClip* clip = instrument_clip_at(note.clip);
+		if (clip == nullptr || clip->output == nullptr) {
+			return;
+		}
+		auto& instrument = *static_cast<Instrument*>(clip->output);
+		if (sequenced(instrument, note.note)) {
+			return; // The note was started by the sequence, not this pad.
+		}
+		if (note.kit) {
+			kit_audition(*clip, 0, note.note);
+			return;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
+		const bool active_on_instrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
+		deluge::model::live_note::melodic_off(*stack->addTimelineCounter(instrument.getActiveClip()),
+		                                      static_cast<MelodicInstrument&>(instrument), note.note, kDefaultLiftValue,
+		                                      active_on_instrument && playbackHandler.shouldRecordNotesNow());
+	}
+
+	void set_auditioning(bool on) override {
+		if (on) {
+			enterUIMode(UI_MODE_AUDITIONING);
+		}
+		else {
+			exitUIMode(UI_MODE_AUDITIONING);
+		}
+	}
+};
+
+} // namespace
+
+deluge::ui::scenes::bind::ClipNotes& clip_notes() {
+	static constinit HostClipNotes host;
+	return host;
+}
+
+} // namespace deluge::gui::shell_host
