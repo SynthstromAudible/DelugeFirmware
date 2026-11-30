@@ -18,12 +18,16 @@
 #include "model/edits/kit_row_edits.h"
 
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/kit_reconciler.h"
+#include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "project/doc_note_row.h"
+#include "project/edit_guard.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
 
@@ -100,3 +104,206 @@ Error set_note_row_kit_row(Context& ctx, ::InstrumentClip& clip, project::NoteRo
 }
 
 } // namespace deluge::edits::writes
+
+namespace deluge::edits {
+
+namespace {
+
+/// The kit on the track @p track, or nullptr.
+[[nodiscard]] ::Kit* kit_of(Context& ctx, project::TrackId track) {
+	for (Output* output = ctx.song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::KIT && output->id() == std::to_underlying(track)) {
+			return static_cast<::Kit*>(output);
+		}
+	}
+	return nullptr;
+}
+
+/// The kit clip @p id names, or nullptr.
+[[nodiscard]] ::InstrumentClip* kit_clip_of(Context& ctx, project::ClipId id) {
+	for (ClipArray* clips : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
+		for (int32_t c = 0; c < std::ssize(*clips); c++) {
+			Clip* clip = (*clips)[c];
+			if (clip->id() == std::to_underlying(id) && clip->type == ClipType::INSTRUMENT && clip->output != nullptr
+			    && clip->output->type == OutputType::KIT) {
+				return static_cast<::InstrumentClip*>(clip);
+			}
+		}
+	}
+	return nullptr;
+}
+
+/// The place of the row @p id in @p clip, or nullopt.
+[[nodiscard]] std::optional<int32_t> row_index(const ::InstrumentClip& clip, project::NoteRowId id) {
+	for (int32_t i = 0; i < std::ssize(clip.noteRows); i++) {
+		if (clip.noteRows[i].row_id() == id) {
+			return i;
+		}
+	}
+	return std::nullopt;
+}
+
+} // namespace
+
+AddKitRow::~AddKitRow() {
+	if (!applied_ && lets_go_ && id_ && currentSong != nullptr && currentSong->live.drum_hibernation.holds(*id_)) {
+		currentSong->live.drum_hibernation.let_go(*currentSong, *id_);
+	}
+}
+
+std::expected<Inverse, Error> AddKitRow::apply(Context& ctx) {
+	::Kit* kit = kit_of(ctx, kit_);
+	if (kit == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	const project::KitRowId id = id_ ? *id_ : project::KitRowId{ctx.song.generateNewDrumId()};
+	Inverse inverse = make_inverse<RemoveKitRow>(kit_, id);
+	if (const auto added = writes::add_kit_row(ctx, *kit, at_, drum_, id); !added) {
+		return std::unexpected(added.error());
+	}
+	id_ = id;
+	applied_ = true;
+	return inverse;
+}
+
+std::size_t AddKitRow::memory_bytes() const noexcept {
+	const std::size_t hibernated = !applied_ && lets_go_ && id_ && currentSong != nullptr
+	                                   ? currentSong->live.drum_hibernation.memory_bytes(*id_)
+	                                   : 0;
+	return sizeof(*this) + drum_.name.capacity() + hibernated;
+}
+
+std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
+	::Kit* kit = kit_of(ctx, kit_);
+	project::Kit* rows = kit != nullptr ? model::kit_record(ctx.song, *kit) : nullptr;
+	project::DocDrum* record = ctx.model.drum_structure.find(std::to_underlying(id_));
+	const auto at =
+	    rows != nullptr ? std::ranges::find(rows->rows, id_, &project::KitRow::id) : decltype(rows->rows.end()){};
+	if (rows == nullptr || record == nullptr || at == rows->rows.end()) {
+		return std::unexpected(Error::BUG);
+	}
+	// What its arp generated as it played reaches its record, which the undo re-adds the row from
+	if (const Drum* drum = kit->drumWithId(std::to_underlying(id_)); drum != nullptr && record->arp) {
+		record->arp->generated = bridge::generatedOf(drum->arpSettings);
+	}
+	Inverse inverse =
+	    make_inverse<AddKitRow>(kit_, static_cast<int32_t>(at - rows->rows.begin()), *record, std::optional{id_});
+	if (inverse) {
+		static_cast<AddKitRow*>(inverse.get())->lets_go_of_hibernated();
+	}
+	writes::remove_kit_row(ctx, *kit, id_);
+	return inverse;
+}
+
+AddNoteRow::AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
+                       std::optional<project::NoteRowId> id)
+    : clip_(clip), at_(at), kit_row_(kit_row), id_(id) {
+}
+
+AddNoteRow::~AddNoteRow() = default;
+
+void AddNoteRow::hold(std::unique_ptr<NoteRow> row, project::DocNoteRow record) {
+	held_ = std::move(row);
+	record_ = std::move(record);
+}
+
+std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
+	::InstrumentClip* clip = kit_clip_of(ctx, clip_);
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	auto& kit = static_cast<::Kit&>(*clip->output);
+	const project::NoteRowId id = record_ && record_->row_id ? *record_->row_id
+	                              : id_                      ? *id_
+	                                                         : ctx.model.topology.mint_note_row();
+	Inverse inverse = make_inverse<RemoveNoteRow>(clip_, id);
+	model::RecordOperation operation{ctx.song};
+	const int32_t at = std::clamp<int32_t>(at_, 0, static_cast<int32_t>(std::ssize(clip->noteRows)));
+	NoteRow* row = clip->noteRows.insertNoteRowAtIndex(at);
+	if (row == nullptr) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
+	if (held_) {
+		*row = std::move(*held_);
+		held_.reset();
+		clip->bind_note_row_record(*row, *record_);
+		record_.reset();
+	}
+	else {
+		clip->bindNoteRowStructure(*row);
+		if (row->docNoteRow_ != nullptr) {
+			row->docNoteRow_->row_id = id;
+		}
+	}
+	// Its drum, whose params the song's backup holds for this clip (or a new set)
+	Drum* drum = kit_row_ ? kit.drumWithId(std::to_underlying(*kit_row_)) : nullptr;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
+	row->setDrum(drum, &kit, stack->addNoteRow(clip->getNoteRowId(row, at), row));
+	id_ = id;
+	return inverse;
+}
+
+std::size_t AddNoteRow::memory_bytes() const noexcept {
+	return sizeof(*this) + (held_ ? sizeof(NoteRow) + held_->notes.size() * sizeof(Note) : 0);
+}
+
+std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
+	::InstrumentClip* clip = kit_clip_of(ctx, clip_);
+	const std::optional<int32_t> index = clip != nullptr ? row_index(*clip, id_) : std::nullopt;
+	if (!index || clip->noteRows[*index].docNoteRow_ == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	auto& kit = static_cast<::Kit&>(*clip->output);
+	NoteRow& row = clip->noteRows[*index];
+	project::DocNoteRow record = *row.docNoteRow_;
+	Inverse inverse = make_inverse<AddNoteRow>(clip_, *index, record.kit_row, std::optional{id_});
+
+	model::RecordOperation operation{ctx.song};
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
+	ModelStackWithNoteRow* row_stack = stack->addNoteRow(clip->getNoteRowId(&row, *index), &row);
+	row.stopCurrentlyPlayingNote(row_stack);
+	kit.removeDrumFromKitArpeggiator(*index);
+	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
+	auto held = std::make_unique<NoteRow>(std::move(row));
+	clip->unbindNoteRowStructure(*held);
+	row.bindDocNoteRow(nullptr); // the moved-from row shares no record
+	clip->noteRows.deleteNoteRowAtIndex(*index);
+	held->bindDocNoteRow(nullptr);
+	if (inverse) {
+		static_cast<AddNoteRow*>(inverse.get())->hold(std::move(held), std::move(record));
+	}
+	return inverse;
+}
+
+std::expected<Inverse, Error> MoveNoteRow::apply(Context& ctx) {
+	::InstrumentClip* clip = kit_clip_of(ctx, clip_);
+	const std::optional<int32_t> from = clip != nullptr ? row_index(*clip, id_) : std::nullopt;
+	if (!from) {
+		return std::unexpected(Error::BUG);
+	}
+	const int32_t to = std::clamp<int32_t>(to_, 0, static_cast<int32_t>(std::ssize(clip->noteRows)) - 1);
+	Inverse inverse = make_inverse<MoveNoteRow>(clip_, id_, *from);
+	model::RecordOperation operation{ctx.song};
+	project::EditGuard guard; // the render never sees a row in two places
+	for (int32_t at = *from; at != to; at += to > at ? 1 : -1) {
+		clip->noteRows.swapRows(at, at + (to > at ? 1 : -1));
+	}
+	return inverse;
+}
+
+std::expected<Inverse, Error> SetNoteRowKitRow::apply(Context& ctx) {
+	::InstrumentClip* clip = kit_clip_of(ctx, clip_);
+	const std::optional<int32_t> index = clip != nullptr ? row_index(*clip, id_) : std::nullopt;
+	if (!index) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = make_inverse<SetNoteRowKitRow>(clip_, id_, clip->noteRows[*index].doc_kit_row());
+	if (const Error error = writes::set_note_row_kit_row(ctx, *clip, id_, kit_row_); error != Error::NONE) {
+		return std::unexpected(error);
+	}
+	return inverse;
+}
+
+} // namespace deluge::edits

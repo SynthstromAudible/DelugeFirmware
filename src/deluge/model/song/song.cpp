@@ -1411,6 +1411,9 @@ bool Song::bind_drum_record(Drum& drum) {
 		return false;
 	}
 	drum.bindDocDrum(record);
+	if (!record->arp) {
+		record->arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
+	}
 	if (drum.type == DrumType::SOUND && record->instrument) {
 		auto* state = record->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
 		if (state != nullptr) {

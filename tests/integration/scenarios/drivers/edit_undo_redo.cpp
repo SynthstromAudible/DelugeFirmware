@@ -25,7 +25,6 @@
 #include "model/consequence/consequence_clip_length.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/drum/drum.h"
-#include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -40,7 +39,6 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/record_expression_value.h"
-#include "model/edits/remove_kit_row.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
@@ -2247,40 +2245,124 @@ int32_t drumCount(Kit* kit) {
 	return n;
 }
 
-// Add a GATE drum + row via AddKitRow (apply-only — non-undoable by design).
-void kitAddTarget(Song* song) {
+/// The kit-row Edits, each applied, undone and redone by id, the topology checked after each: a gate kit row added (the
+/// same drum back on redo), a clip row added on it, its link cleared, moved to the front, removed; a row with notes
+/// removed (its notes and drum back on undo); the kit row removed (its drum hibernates; the same drum back on undo; let
+/// go of once no record can re-add it).
+void kitRowEditsTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
 		Clip* cl = song->live.clips.session_clips[c];
 		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
-		    && !((InstrumentClip*)cl)->noteRows.empty()) {
+		    && cl->output->id() && std::ssize(((InstrumentClip*)cl)->noteRows) >= 2
+		    && !((InstrumentClip*)cl)->noteRows[1].notes.empty()
+		    && ((InstrumentClip*)cl)->noteRows[1].drum != nullptr) {
 			clip = (InstrumentClip*)cl;
 		}
 	}
 	if (clip == nullptr) {
-		std::fprintf(io.out, "# no-kit-clip-for-add\n");
+		std::fprintf(io.out, "# no-kit-clip-for-row-edits\n");
 		return;
 	}
-	std::fprintf(io.out, "# target kit-add\n");
+	std::fprintf(io.out, "# target kit-row-edits\n");
 	song->setCurrentClip(clip);
 	auto* kit = static_cast<Kit*>(clip->output);
-	int32_t rowIndex = 0;
-	NoteRow* noteRow = &clip->noteRows[rowIndex];
-
-	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
-	ModelStackWithNoteRow* ms =
-	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(noteRow, rowIndex), noteRow);
-
-	int32_t before = drumCount(kit);
+	const deluge::project::TrackId track{*kit->id()};
+	const deluge::project::ClipId clipId{clip->id()};
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::AddKitRow edit{kit, noteRow, DrumType::GATE, ms};
-	check(apply_checked(ctx, edit) == Error::NONE, "kit-add: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(edit.drum() != nullptr, "kit-add: a drum was created");
-	check(drumCount(kit) == before + 1, "kit-add: kit gained a drum");
-	check(kit->getDrumIndex(edit.drum()) >= 0, "kit-add: drum is in the kit");
-	check(noteRow->drum == edit.drum(), "kit-add: row points at the new drum");
+	constexpr deluge::edits::StepOpening kStep{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED};
+	const auto step = [&](deluge::edits::ReversibleEdit& edit, const char* what, auto after, auto before) {
+		actionLogger.firstAction[BEFORE] = nullptr;
+		actionLogger.firstAction[AFTER] = nullptr;
+		check(deluge::edits::apply(ctx, edit, kStep) == Error::NONE, what);
+		check_topology(what);
+		check(after(), what);
+		revert_checked(BEFORE, false, false);
+		check(before(), what);
+		revert_checked(AFTER, false, false);
+		check(after(), what);
+	};
+	const auto row_index = [&](deluge::project::NoteRowId id) -> std::optional<int32_t> {
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			if (clip->noteRows[i].row_id() == id) {
+				return i;
+			}
+		}
+		return std::nullopt;
+	};
 
+	deluge::edits::AddKitRow addKit{track, INT32_MAX,
+	                                deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "ED"}};
+	check(deluge::edits::apply(ctx, addKit, kStep) == Error::NONE && addKit.id().has_value(), "kit-add: applies");
+	if (!addKit.id()) {
+		return;
+	}
+	const deluge::project::KitRowId kitRow = *addKit.id();
+	const uint32_t drumId = std::to_underlying(kitRow);
+	Drum* drum = kit->drumWithId(drumId);
+	check_topology("kit-add");
+	check(drum != nullptr, "kit-add: the reconciler built its drum");
+	revert_checked(BEFORE, false, false);
+	check(kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow),
+	      "kit-add: undone, it hibernates");
+	revert_checked(AFTER, false, false);
+	check(kit->drumWithId(drumId) == drum, "kit-add: redone, the same drum");
+
+	deluge::edits::AddNoteRow addRow{clipId, static_cast<int32_t>(std::ssize(clip->noteRows)), kitRow};
+	step(
+	    addRow, "row-add",
+	    [&] { return addRow.id() && row_index(*addRow.id()) && clip->noteRows[*row_index(*addRow.id())].drum == drum; },
+	    [&] { return !row_index(*addRow.id()); });
+	const deluge::project::NoteRowId newRow = *addRow.id();
+
+	deluge::edits::SetNoteRowKitRow unlink{clipId, newRow, std::nullopt};
+	step(
+	    unlink, "row-kit-row", [&] { return clip->noteRows[*row_index(newRow)].drum == nullptr; },
+	    [&] { return clip->noteRows[*row_index(newRow)].drum == drum; });
+	revert_checked(BEFORE, false, false); // back on its drum for what follows
+
+	const int32_t last = *row_index(newRow);
+	deluge::edits::MoveNoteRow move{clipId, newRow, 0};
+	step(move, "row-move", [&] { return row_index(newRow) == 0; }, [&] { return row_index(newRow) == last; });
+	revert_checked(BEFORE, false, false);
+
+	NoteRow& noted = clip->noteRows[1];
+	const deluge::project::NoteRowId notedId = *noted.row_id();
+	const Drum* notedDrum = noted.drum;
+	const auto notes = std::ssize(noted.notes);
+	deluge::edits::RemoveNoteRow removeNoted{clipId, notedId};
+	step(
+	    removeNoted, "row-remove", [&] { return !row_index(notedId); },
+	    [&] {
+		    const std::optional<int32_t> at = row_index(notedId);
+		    return at && clip->noteRows[*at].drum == notedDrum && std::ssize(clip->noteRows[*at].notes) == notes;
+	    });
+	revert_checked(BEFORE, false, false);
+
+	deluge::edits::RemoveNoteRow removeRow{clipId, newRow};
+	check(deluge::edits::apply(ctx, removeRow, nullptr) == Error::NONE, "row-remove: the new row goes");
+	actionLogger.deleteAllLogs();
+	// Moved to the front first, so its place is one an undo must restore
+	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
+	std::vector<const Drum*> order;
+	for (const Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+		order.push_back(d);
+	}
+	const auto kit_order = [&] {
+		std::vector<const Drum*> now;
+		for (const Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+			now.push_back(d);
+		}
+		return now;
+	};
+	deluge::edits::RemoveKitRow removeKit{track, kitRow};
+	step(
+	    removeKit, "kit-remove",
+	    [&] { return kit->drumWithId(drumId) == nullptr && song->live.drum_hibernation.holds(kitRow); },
+	    [&] { return kit_order() == order; });
+	actionLogger.deleteAllLogs();
+	check(!song->live.drum_hibernation.holds(kitRow), "kit-remove: let go of once no record can re-add it");
+	check_topology("kit-remove let go");
 	song->setCurrentClip(nullptr);
 }
 
@@ -2461,49 +2543,6 @@ bool anyRowPlays(Song* song, const Drum* drum, const Clip* except = nullptr) {
 		}
 	}
 	return false;
-}
-
-void kitRemoveTarget(Song* song) {
-	InstrumentClip* clip = nullptr;
-	SoundDrum* drum = nullptr;
-	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
-		Clip* cl = song->live.clips.session_clips[c];
-		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type != OutputType::KIT) {
-			continue;
-		}
-		auto* kit = static_cast<Kit*>(cl->output);
-		if (drumCount(kit) < 2) { // keep at least one drum around
-			continue;
-		}
-		// As the UI's deleteDrum: only a drum no other clip's row plays, whose rows would be left naming it
-		for (Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
-			if (d->type == DrumType::SOUND && !anyRowPlays(song, d, cl)) {
-				clip = (InstrumentClip*)cl;
-				drum = (SoundDrum*)d;
-				break;
-			}
-		}
-	}
-	if (clip == nullptr) {
-		std::fprintf(io.out, "# no-kit-sound-drum-for-remove\n");
-		return;
-	}
-	std::fprintf(io.out, "# target kit-remove\n");
-	song->setCurrentClip(clip);
-	auto* kit = static_cast<Kit*>(clip->output);
-	int32_t before = drumCount(kit);
-
-	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
-	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(mem, song, clip);
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::RemoveKitRow edit{deluge::edits::kitRowAddressFor(*kit, *drum), drum, ms};
-	const Drum* removed = drum; // compared by address only once it is freed
-	check(apply_checked(ctx, edit) == Error::NONE, "kit-remove: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(drumCount(kit) == before - 1, "kit-remove: kit lost a drum"); // drum is now freed; do NOT touch it
-	check(!anyRowPlays(song, removed), "kit-remove: no clip's row still plays the removed drum");
-
-	song->setCurrentClip(nullptr);
 }
 
 // Change a song's own arrangement instance's length via ResizeInstance, undo/redo, by its id. Skips songs with no
@@ -3320,8 +3359,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	tempo_join_target(song);
 	history_marks_target(song);
 	pasteTarget(song);
-	kitAddTarget(song);
-	kitRemoveTarget(song);
+	kitRowEditsTarget(song);
 	kitRowWritesTarget(song);
 	kitNoteAcrossMoveTarget(song);
 	kitSaveTarget(song);

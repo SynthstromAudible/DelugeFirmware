@@ -1375,6 +1375,13 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	nr.sync_kit_row();
 }
 
+void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record) {
+	if (docClip_ == nullptr) {
+		return;
+	}
+	nr.bindDocNoteRow(&docClip_->note_rows.emplace_back(record));
+}
+
 // On note-row delete, erase its DocNoteRow from the pool and unbind, keeping the pool size ==
 // live-row count. O(n) address scan by pointer is fine (per-clip pools are small; std::list addresses are stable).
 void InstrumentClip::unbindNoteRowStructure(NoteRow& nr) {

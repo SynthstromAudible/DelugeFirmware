@@ -56,6 +56,11 @@ struct PendingNoteOn;
 
 enum class VerticalNudgeType { ROW, OCTAVE };
 
+namespace deluge::edits {
+class AddNoteRow;
+class RemoveNoteRow;
+} // namespace deluge::edits
+
 class InstrumentClip final : public Clip {
 public:
 	InstrumentClip(Song& song, bool initViewFromSong = true, uint32_t loadedId = 0);
@@ -327,7 +332,12 @@ private:
 	///
 	/// No-op if the clip isn't DOM-bound. Called at every note-row create/clone/load site.
 	/// @param nr The engine note row to bind.
+	// The row Edits add and remove a clip's rows with their records, as its own create and delete do
+	friend class deluge::edits::AddNoteRow;
+	friend class deluge::edits::RemoveNoteRow;
 	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
+	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
 	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.
 	/// @param nr The engine note row being removed.
 	void unbindNoteRowStructure(NoteRow& nr);

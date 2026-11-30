@@ -57,18 +57,17 @@
 #include "model/consequence/consequence_note_row_length.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
-#include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_address_for.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/paste_param_automation.h"
-#include "model/edits/remove_kit_row.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/set_clip_length.h"
@@ -999,15 +998,20 @@ ramError:
 
 	else {
 
-		// AddKitRow creates the drum, adds it to the kit, and sets it on the row. Not undoable (the
-		// deleteAllLogs above clears the undo history); no Consequence is recorded.
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, noteRow);
+		// A kit row of the drum's kind, and the row playing it. Not undoable (the deleteAllLogs above clears the
+		// undo history): applied with no step.
 		deluge::edits::Context kitCtx{*currentSong, currentSong->project};
-		deluge::edits::AddKitRow addEdit{kit, noteRow, drumType, modelStackWithNoteRow};
-		if (deluge::edits::apply(kitCtx, addEdit) != Error::NONE) {
+		deluge::edits::AddKitRow addEdit{
+		    deluge::project::TrackId{kit->id().value_or(0)}, INT32_MAX,
+		    deluge::project::DocDrum{.drum_type = drumType,
+		                             .channel = static_cast<uint8_t>(drumType == DrumType::GATE ? 2 : 0)}};
+		if (deluge::edits::apply(kitCtx, addEdit, nullptr) != Error::NONE || !addEdit.id() || !noteRow->row_id()) {
 			goto ramError;
 		}
-		Drum* newDrum = addEdit.drum();
+		deluge::edits::SetNoteRowKitRow linkEdit{deluge::project::ClipId{getCurrentInstrumentClip()->id()},
+		                                         *noteRow->row_id(), addEdit.id()};
+		(void)deluge::edits::apply(kitCtx, linkEdit, nullptr);
+		Drum* newDrum = kit->drumWithId(std::to_underlying(*addEdit.id()));
 		drawDrumName(newDrum);
 		setSelectedDrum(newDrum, true);
 	}
@@ -5603,13 +5607,38 @@ void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, boo
 
 void InstrumentClipView::deleteDrum(SoundDrum* drum) {
 
-	// RemoveKitRow removes the drum, reassigns/prunes the row, retires automation and deallocs.
-	// Not undoable (the caller's deleteAllLogs clears the undo history); no Consequence is recorded.
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+	// The row that played the drum plays the kit's first drum no row plays (and goes when that leaves it empty and
+	// silent, the clip keeping a row), then the kit row goes and its drum is let go of. Not undoable (the caller's
+	// deleteAllLogs clears the undo history): each applied with no step, which lets go of the drum at once.
+	Kit* kit = getCurrentKit();
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (kit == nullptr || clip == nullptr || !kit->id() || !drum->id()) {
+		return;
+	}
 	deluge::edits::Context kitCtx{*currentSong, currentSong->project};
-	deluge::edits::RemoveKitRow removeEdit{deluge::edits::kitRowAddressFor(*getCurrentKit(), *drum), drum, modelStack};
-	deluge::edits::apply(kitCtx, removeEdit);
+	const deluge::project::ClipId clipId{clip->id()};
+	int32_t noteRowIndex = 0;
+	if (NoteRow* noteRow = clip->getNoteRowForDrum(drum, &noteRowIndex); noteRow != nullptr && noteRow->row_id()) {
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+		noteRow->stopCurrentlyPlayingNote(modelStack->addNoteRow(noteRowIndex, noteRow));
+		const deluge::project::NoteRowId rowId = *noteRow->row_id();
+		Drum* next = kit->getFirstUnassignedDrum(clip);
+		const std::optional<deluge::project::KitRowId> nextRow =
+		    next != nullptr && next->id() ? std::optional{deluge::project::KitRowId{*next->id()}} : std::nullopt;
+		deluge::edits::SetNoteRowKitRow relink{clipId, rowId, nextRow};
+		(void)deluge::edits::apply(kitCtx, relink, nullptr);
+		if (noteRow->drum == nullptr && noteRow->hasNoNotes() && clip->getNumNoteRows() > 1) {
+			if (noteRowIndex == 0) {
+				clip->yScroll--;
+			}
+			deluge::edits::RemoveNoteRow removeRow{clipId, rowId};
+			(void)deluge::edits::apply(kitCtx, removeRow, nullptr);
+		}
+	}
+	deluge::edits::RemoveKitRow removeEdit{deluge::project::TrackId{*kit->id()},
+	                                       deluge::project::KitRowId{*drum->id()}};
+	(void)deluge::edits::apply(kitCtx, removeEdit, nullptr);
 
 	// We should repopulateNoteRowsOnscreen() and everything, but this will only be called just before the UI
 	// sessions starts again anyway
