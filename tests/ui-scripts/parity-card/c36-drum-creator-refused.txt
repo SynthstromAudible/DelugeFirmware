@@ -8,6 +8,8 @@
 350   button Kit down
 370   button Kit up
 400   button Shift up
+# the selected drum's audition pad shows its row's random colour
+400   random_colour 17 0
 500   snapshot popup
 2300  snapshot refused
 5000  button SelectEnc down
