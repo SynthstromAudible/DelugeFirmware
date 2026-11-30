@@ -168,6 +168,9 @@ public:
 	///
 	/// No-op when this row is not bound to a DocNoteRow.
 	void rebuildDocNotes();
+	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
+	///        is marked; nothing when none is.
+	void writeNoteAnchors(Serializer& writer);
 	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() { return y(); }

@@ -4,6 +4,7 @@
 /// @brief A note's schema: a closed record of its stored values, with the two packed members written as their parts
 /// (the probability and its follow-previous flag; the iterance's divisor and steps).
 
+#include "music/anchor_marker.h"
 #include "project/doc_note.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -91,7 +92,32 @@ inline std::expected<void, sch::LoadError::Kind> read_iterance_steps(void* membe
 	});
 }
 
+/// The anchor marker's stored byte (AnchorMarker::byte), as a number.
+inline void write_anchor(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(static_cast<const music::AnchorMarker*>(member)->byte());
+}
+inline std::expected<void, sch::LoadError::Kind> read_anchor(void* member, const sch::ScalarRule& rule, sch::Reader& in,
+                                                             sch::WalkContext& context) {
+	return read_clamped(rule, in, context).transform([&](int64_t stored) {
+		*static_cast<music::AnchorMarker*>(member) = music::AnchorMarker::from_byte(static_cast<int8_t>(stored));
+	});
+}
+
+/// The anchor marker as an optional field: present when the note is marked, absent (derived) when not, so only the
+/// few marked notes carry it.
+inline constexpr sch::OptionalOps kAnchorOptional{
+    .has_value = [](const void* member) { return !static_cast<const music::AnchorMarker*>(member)->is_derived(); },
+    .value = [](const void* member) -> const void* { return member; },
+    .emplace = [](void* member) -> void* { return member; },
+    .reset = [](void* member) { *static_cast<music::AnchorMarker*>(member) = music::AnchorMarker::derived(); },
+};
+
 } // namespace note_detail
+
+inline constexpr sch::ScalarCodec kAnchorCodec{
+    .form = "integer", .write = &note_detail::write_anchor, .read = &note_detail::read_anchor};
+inline constexpr sch::FieldDesc kAnchorValue =
+    sch::value_with<music::AnchorMarker>(kAnchorCodec, {.min = -128, .max = 127});
 
 inline constexpr sch::ScalarCodec kProbabilityCodec{
     .form = "integer", .write = &note_detail::write_probability, .read = &note_detail::read_probability};
@@ -119,6 +145,9 @@ inline constexpr std::array kNoteFields{
                                          {.min = 0, .max = kMaxIteranceDivisor}),
     sch::scalar_with<&DocNote::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF}),
     sch::scalar<&DocNote::fill>("fill", {.words = kFillWords}),
+    sch::FieldDesc{.key = "anchor",
+                   .access = sch::kMemberAccess<&DocNote::anchor>,
+                   .shape = sch::OptionalShape{.ops = &kAnchorOptional, .value = &kAnchorValue}},
 };
 static_assert(sch::keys_unique(kNoteFields));
 

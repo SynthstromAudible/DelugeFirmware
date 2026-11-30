@@ -63,6 +63,7 @@
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/structural_edit_probe.h"
+#include <algorithm>
 #include <new>
 #include <string.h>
 #include <utility>
@@ -182,6 +183,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 							newNote->setProbability(oldNote->getProbability());
 							newNote->setVelocity(oldNote->getVelocity());
 							newNote->setLift(oldNote->getLift());
+							newNote->anchor = oldNote->anchor;
 							newNote->setIterance(oldNote->getIterance());
 							newNote->setFill(oldNote->getFill());
 						}
@@ -199,6 +201,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 						newNote->setProbability(oldNote->getProbability());
 						newNote->setVelocity(oldNote->getVelocity());
 						newNote->setLift(oldNote->getLift());
+						newNote->anchor = oldNote->anchor;
 						newNote->setIterance(oldNote->getIterance());
 						newNote->setFill(oldNote->getFill());
 					}
@@ -227,6 +230,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 						newNote->setProbability(oldNote->getProbability());
 						newNote->setVelocity(oldNote->getVelocity());
 						newNote->setLift(oldNote->getLift());
+						newNote->anchor = oldNote->anchor;
 						newNote->setIterance(oldNote->getIterance());
 						newNote->setFill(oldNote->getFill());
 					}
@@ -1126,6 +1130,7 @@ modifyNote:
 			int32_t probability = note->getProbability();
 			Iterance iterance = note->getIterance();
 			int32_t fill = note->getFill();
+			const deluge::music::AnchorMarker anchor = note->anchor;
 			int32_t noteOnVelocity = note->getVelocity();
 			notes.erase(notes.begin() + 0, notes.begin() + 0 + 1);
 			i = std::ssize(notes);
@@ -1135,6 +1140,7 @@ modifyNote:
 			note->setVelocity(noteOnVelocity);
 			note->setIterance(iterance);
 			note->setFill(fill);
+			note->anchor = anchor;
 		}
 
 		note->pos = newNoteLeftPos; // This will stay the same if we're pingponging
@@ -2965,6 +2971,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					newNote->setProbability(oldNote->getProbability());
 					newNote->setVelocity(oldNote->getVelocity());
 					newNote->setLift(oldNote->getLift());
+					newNote->anchor = oldNote->anchor;
 					newNote->setIterance(oldNote->getIterance());
 					newNote->setFill(oldNote->getFill());
 
@@ -3015,6 +3022,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					newNote->setProbability(oldNote->getProbability());
 					newNote->setVelocity(oldNote->getVelocity());
 					newNote->setLift(oldNote->getLift());
+					newNote->anchor = oldNote->anchor;
 					newNote->setIterance(oldNote->getIterance());
 					newNote->setFill(oldNote->getFill());
 
@@ -3367,6 +3375,7 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 		note.setProbability(from.probability);
 		note.setIterance(deluge::project::Iterance::from_packed(from.iterance));
 		note.setFill(from.fill);
+		note.anchor = from.anchor;
 	}
 
 	y_ = std::max(y_, (int16_t)*minY);
@@ -3418,6 +3427,24 @@ void writeSplitProbRecord(Serializer& writer, int32_t pos, int32_t length, uint8
 }
 } // namespace
 
+void NoteRow::writeNoteAnchors(Serializer& writer) {
+	// Each note's anchor marker byte, in note order: main's `noteAnchors`, only when some note is marked.
+	if (std::ranges::all_of(notes, [](const Note& note) { return note.anchor.is_derived(); })) {
+		return;
+	}
+	writer.insertCommaIfNeeded();
+	writer.write("\n");
+	writer.printIndents();
+	writer.writeTagNameAndSeperator("noteAnchors");
+	writer.write("\"0x");
+	for (const Note& note : notes) {
+		char buffer[9];
+		intToHex(static_cast<uint8_t>(note.anchor.byte()), buffer, 2);
+		writer.write(buffer);
+	}
+	writer.write("\"");
+}
+
 void NoteRow::rebuildDocNotes() {
 	if (docNoteRow_ == nullptr) {
 		return;
@@ -3435,6 +3462,7 @@ void NoteRow::rebuildDocNotes() {
 		    .iterance = note.getIterance().packed(),
 		    .fill = static_cast<uint8_t>(note.getFill()),
 		    .lift = static_cast<uint8_t>(note.getLift()),
+		    .anchor = note.anchor,
 		});
 	}
 }
@@ -3485,6 +3513,8 @@ void NoteRow::writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip*
 			}
 		}
 		writer.write("\"");
+
+		writeNoteAnchors(writer);
 
 		// Free the SAVE-time scratch so it does not permanently double note RAM (swap releases capacity,
 		// unlike clear()).
@@ -4121,6 +4151,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 				newNote->setProbability(oldNote->getProbability());
 				newNote->setVelocity(oldNote->getVelocity());
 				newNote->setLift(oldNote->getLift());
+				newNote->anchor = oldNote->anchor;
 				newNote->setIterance(oldNote->getIterance());
 				newNote->setFill(oldNote->getFill());
 			}
@@ -4151,6 +4182,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 				newNote->setProbability(oldNote->getProbability());
 				newNote->setVelocity(oldNote->getVelocity());
 				newNote->setLift(oldNote->getLift());
+				newNote->anchor = oldNote->anchor;
 				newNote->setIterance(oldNote->getIterance());
 				newNote->setFill(oldNote->getFill());
 			}
@@ -4167,6 +4199,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 			newNote->length = oldNote->length;
 			newNote->velocity = oldNote->velocity;
 			newNote->setLift(oldNote->getLift());
+			newNote->anchor = oldNote->anchor;
 			newNote->probability = oldNote->probability;
 			newNote->iterance = oldNote->iterance;
 			newNote->fill = oldNote->fill;
