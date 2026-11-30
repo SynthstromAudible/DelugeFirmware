@@ -113,6 +113,29 @@ std::span<Drum* const> Kit::list_of(std::vector<Drum*>& scratch) const {
 	return scratch;
 }
 
+void Kit::discard_pruned_drum(Song& song, Drum* drum) {
+	if (drum->type == DrumType::SOUND) {
+		auto* soundDrum = static_cast<SoundDrum*>(drum);
+		song.live.param_backup.deleteFor(soundDrum);
+		if (std::optional<uint32_t> drumId = drum->id()) { // retire its tree stores
+			song.project.backed_params.removeOwner(deluge::project::OwnerId::drum(*drumId));
+		}
+		// No row plays the drum, so there is no note to stop: the render only reaches a drum in renderingDrums, and
+		// lets go of its voices when it lets go of the retired drum
+		renderingDrums.remove(soundDrum);
+		drumRemoved(soundDrum);
+		renderingDrums.remove(soundDrum); // a sequencer note-on between may have re-inserted it
+		soundDrum->kit = nullptr;
+		AudioEngine::retire(soundDrum);
+		return;
+	}
+	// MIDI and gate drums have no voices and are never in renderingDrums: nothing for the render to let go of
+	drumRemoved(drum);
+	void* toDealloc = dynamic_cast<void*>(drum);
+	drum->~Drum();
+	delugeDealloc(toDealloc);
+}
+
 void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
 	bool same = true;
 	const Drum* listed = firstDrum;
@@ -235,169 +258,110 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, clipForSavingOutputOnly == nullptr, song,
 	                               ownControlsAddress());
 
-	writer.writeArrayStart("soundSources"); // TODO: change this?
+	writer.writeArrayStart("soundSources");
 	int32_t selectedDrumIndex = -1;
 	int32_t drumIndex = 0;
 
-	Drum* newFirstDrum = nullptr;
-	Drum** newLastDrum = &newFirstDrum;
-
+	// The order the drums are written in, which becomes the kit's: first those the first clip's rows play, in its rows'
+	// order, then the others in the kit's order. Saving the song, a drum no row of any clip plays is dropped (so it
+	// does not count in the drums' places); saving the kit alone, one no row plays is not written but stays.
+	std::vector<Drum*> order;
+	std::vector<Drum*> pruned;
 	Clip* clipToTakeDrumOrderFrom = clipForSavingOutputOnly;
 	if (!clipToTakeDrumOrderFrom) {
 		clipToTakeDrumOrderFrom = song->getClipWithOutput(this, false, NULL);
 	}
-
-	// If we have a Clip to take the Drum order from...
 	if (clipToTakeDrumOrderFrom) {
-		// First, write Drums in the order of their NoteRows. Remove these drums from our list - we'll re-add them in a
-		// moment, at the start, i.e. in the same order they appear in the file
-		for (int32_t i = 0; i < std::ssize(((InstrumentClip*)clipToTakeDrumOrderFrom)->noteRows); i++) {
-			NoteRow* thisNoteRow = &((InstrumentClip*)clipToTakeDrumOrderFrom)->noteRows[i];
-			if (thisNoteRow->drum) {
-				Drum* drum = thisNoteRow->drum;
-
-				ParamManagerForTimeline* paramManagerForDrum = nullptr;
-
-				// If saving Kit (not Song)
-				if (clipForSavingOutputOnly) {
-					paramManagerForDrum = &thisNoteRow->paramManager;
-				}
-				// Or if saving Song, we know there's a NoteRow, so no need to save the ParamManager
-
-				writeDrumToFile(writer, drum, paramManagerForDrum, (clipForSavingOutputOnly == nullptr),
-				                &selectedDrumIndex, &drumIndex, song);
-
-				removeDrumFromLinkedList(drum);
-				{
-					AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-					noteDrumListEdit(song);
-					drum->next = nullptr;
-					*newLastDrum = drum;
-				}
-				newLastDrum = &drum->next;
+		for (const NoteRow& row : static_cast<InstrumentClip*>(clipToTakeDrumOrderFrom)->noteRows) {
+			if (row.drum != nullptr && !std::ranges::contains(order, row.drum)) {
+				order.push_back(row.drum);
 			}
 		}
 	}
-
-	// Then, write remaining Drums (or all Drums in the case of saving Song) whose order we didn't take from a NoteRow
-	Drum** prevPointer = &firstDrum;
-	while (true) {
-
-		Drum* thisDrum = *prevPointer;
-		if (!thisDrum) {
-			break;
+	const std::size_t fromRows = order.size();
+	for (Drum* thisDrum = firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
+		if (std::ranges::contains(order, thisDrum)) {
+			continue;
 		}
+		if (!clipForSavingOutputOnly && activeClip && !song->findNoteRowForDrum(this, thisDrum)) {
+			pruned.push_back(thisDrum);
+			continue;
+		}
+		order.push_back(thisDrum);
+	}
 
+	for (std::size_t i = 0; i < order.size(); i++) {
+		Drum* thisDrum = order[i];
 		ParamManager* paramManagerForDrum = nullptr;
-
-		// If saving Kit (not song), only save Drums if some other NoteRow in the song has it - in which case, save as
-		// "default" the params from that NoteRow
-		if (clipForSavingOutputOnly) {
-			D_PRINTLN("yup, clipForSavingOutputOnly");
+		if (i < fromRows) {
+			// Saving the kit, a drum a row of its clip plays saves that row's params; saving the song, the row has them
+			if (clipForSavingOutputOnly) {
+				NoteRow* row = static_cast<InstrumentClip*>(clipToTakeDrumOrderFrom)->getNoteRowForDrum(thisDrum);
+				paramManagerForDrum = row != nullptr ? &row->paramManager : nullptr;
+			}
+		}
+		else if (clipForSavingOutputOnly) {
+			// Saving the kit, only a drum some row of the song plays, its params as that row's
 			NoteRow* noteRow = song->findNoteRowForDrum(this, thisDrum);
 			if (!noteRow) {
-				goto moveOn;
+				continue;
 			}
-			paramManagerForDrum =
-			    &noteRow->paramManager; // Of course there won't be one if it's a NonAudioDrum, but that's fine
+			paramManagerForDrum = &noteRow->paramManager; // none for a non-audio drum, which is fine
 		}
-
-		// Or if saving song...
-		else {
-			// If no activeClip, this means we want to store all Drums
-			// - and for SoundDrums, save as "default" any backedUpParamManagers (if none for a SoundDrum, definitely
-			// skip it)
-			if (!activeClip) {
-				D_PRINTLN("nah, !activeClip");
-				if (thisDrum->type == DrumType::SOUND) {
-					paramManagerForDrum = song->live.param_backup.getPreferablyWithClip(*thisDrum, NULL);
-					if (!paramManagerForDrum) {
-						goto moveOn;
-					}
-				}
-			}
-
-			// Otherwise, if some Clip does have this Kit, then yes do save this Drum - with no ParamManager though
-			else {
-
-				// ... but, if no NoteRow has this Drum, we actually want to delete it now, so that its existence
-				// doesn't affect drumIndexes!
-				if (!song->findNoteRowForDrum(this, thisDrum)) {
-					// findNoteRowForDrum() does not see the deleted clips the undo log keeps, and their rows still
-					// name their drums so the deletion can be undone: undoing after this prune would restore a row
-					// naming a freed drum. Discard the log first. It holds only detached clips, which the save walks
-					// none of, and discarding it hands them to the render rather than freeing them here.
-					if (song == currentSong) {
-						actionLogger.deleteAllLogs();
-					}
-
-					{
-						AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-						noteDrumListEdit(song);
-						*prevPointer = thisDrum->next;
-					}
-
-					if (thisDrum->type == DrumType::SOUND) {
-						auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
-						song->live.param_backup.deleteFor(soundDrum);
-						if (std::optional<uint32_t> drumId = thisDrum->id()) { // retire its tree stores
-							song->project.backed_params.removeOwner(deluge::project::OwnerId::drum(*drumId));
-						}
-
-						// No NoteRow has this drum, so there is no note to stop. The render only ever reaches a drum
-						// in this kit's renderingDrums: take it out before removing it, as
-						// InstrumentClipView::deleteDrum and PresetLoadSession::swapKitRow do. Its voices are
-						// ended by the render when it lets go of the retired drum, below.
-						renderingDrums.remove(soundDrum);
-						removeDrum(soundDrum);
-						// Out of the kit for good: the render's let-go of the drum must not write back into
-						// renderingDrums, which may be freed by then (SoundDrum::setSkippingRendering
-						// skips a null kit). Erase again first: a sequencer note-on between the first erase and here
-						// re-inserts the drum, and after this nothing can name it.
-						renderingDrums.remove(soundDrum);
-						soundDrum->kit = nullptr;
-						AudioEngine::retire(soundDrum);
-					}
-					else {
-						// MIDI and gate drums have no voices and are never in renderingDrums: there is
-						// nothing for the render to let go of, so destroy them directly.
-						drumRemoved(thisDrum);
-
-						void* toDealloc = dynamic_cast<void*>(thisDrum);
-						thisDrum->~Drum();
-						delugeDealloc(toDealloc);
-					}
-
-					continue;
-				}
+		else if (!activeClip && thisDrum->type == DrumType::SOUND) {
+			// A kit no clip plays keeps every drum, a sound's params from its backup (skipped when it has none)
+			paramManagerForDrum = song->live.param_backup.getPreferablyWithClip(*thisDrum, NULL);
+			if (!paramManagerForDrum) {
+				continue;
 			}
 		}
-
 		writeDrumToFile(writer, thisDrum, paramManagerForDrum, clipForSavingOutputOnly == nullptr, &selectedDrumIndex,
 		                &drumIndex, song);
-
-moveOn:
-		prevPointer = &thisDrum->next;
 	}
 
 	writer.writeArrayEnding("soundSources");
 
-	{
-		AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-		noteDrumListEdit(song);
-		*newLastDrum = firstDrum;
-		firstDrum = newFirstDrum;
+	// A pruned drum's deletion can no longer be undone into a row naming it: findNoteRowForDrum() does not see the
+	// deleted clips the undo log keeps, whose rows still name their drums. Discard the log first: it holds only
+	// detached clips, which the save walks none of, and discarding it hands them to the render rather than freeing
+	// them here.
+	if (!pruned.empty() && song == currentSong) {
+		actionLogger.deleteAllLogs();
 	}
-	// The save reorders the rows and drops those no clip plays: the records' rows follow
-	if (song != nullptr) {
-		if (deluge::project::Kit* rows = deluge::model::kit_record(*song, *this)) {
+	deluge::project::Kit* rows = song != nullptr ? deluge::model::kit_record(*song, *this) : nullptr;
+	if (rows != nullptr) {
+		// The records take the new order and lose the pruned rows; the reconciler makes the list follow, and the pruned
+		// drums, hibernated by it, are let go of for good
+		{
 			deluge::model::RecordOperation operation{song};
 			rows->rows.clear();
-			for (const Drum* drum = firstDrum; drum != nullptr; drum = drum->next) {
+			for (const Drum* drum : order) {
 				if (const std::optional<uint32_t> drum_id = drum->id()) {
 					rows->rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
 				}
 			}
+		}
+		deluge::model::reconcile_kit(*song, *this);
+		for (const Drum* drum : pruned) {
+			if (const std::optional<uint32_t> drum_id = drum->id()) {
+				song->live.drum_hibernation.let_go(*song, deluge::project::KitRowId{*drum_id});
+			}
+		}
+	}
+	else {
+		// A kit no song's records hold keeps its own list
+		{
+			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
+			noteDrumListEdit(song);
+			Drum** link = &firstDrum;
+			for (Drum* drum : order) {
+				*link = drum;
+				link = &drum->next;
+			}
+			*link = nullptr;
+		}
+		for (Drum* drum : pruned) {
+			discard_pruned_drum(*song, drum);
 		}
 	}
 

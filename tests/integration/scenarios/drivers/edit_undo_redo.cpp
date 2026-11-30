@@ -2346,6 +2346,53 @@ void kitRowWritesTarget(Song* song) {
 	check(!song->live.drum_hibernation.holds(*added), "kit-row-writes: the drum was let go of");
 }
 
+/// A song save leaves a kit as it wrote it: a row no clip plays, added and moved to the front, is dropped (its drum let
+/// go of), and the list and the records follow the first clip's rows.
+void kitSaveTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* cl = song->live.clips.session_clips[c];
+		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
+		    && !((InstrumentClip*)cl)->noteRows.empty() && cl->output->id() && cl->output->getActiveClip() != nullptr) {
+			clip = (InstrumentClip*)cl;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-kit-clip-for-save\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-save\n");
+	auto* kit = static_cast<Kit*>(clip->output);
+	deluge::edits::Context ctx{*song, song->project};
+	const auto added = deluge::edits::writes::add_kit_row(
+	    ctx, *kit, 0, deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "UNUSED"});
+	check(added.has_value() && kit->firstDrum != nullptr && kit->firstDrum->id() == std::to_underlying(*added),
+	      "kit-save: an unplayed row leads the kit");
+	if (!added) {
+		return;
+	}
+	std::vector<char> saved(16 << 20); // the largest corpus song saves to a few MB
+	song->setCurrentClip(nullptr);
+	check(deluge::scenarios::driver::saveSongCapture(*song, saved.data(), static_cast<uint32_t>(saved.size())) > 0,
+	      "kit-save: the song saves");
+	check_topology("kit-save");
+	check(kit->drumWithId(std::to_underlying(*added)) == nullptr, "kit-save: the unplayed row's drum is dropped");
+	check(!song->live.drum_hibernation.holds(*added), "kit-save: and let go of");
+	check(song->project.drum_structure.find(std::to_underlying(*added)) == nullptr, "kit-save: its record goes");
+	const Drum* listed = kit->firstDrum;
+	std::vector<const Drum*> seen;
+	bool ordered = true;
+	for (const NoteRow& row : static_cast<InstrumentClip*>(song->getClipWithOutput(kit, false, nullptr))->noteRows) {
+		if (row.drum == nullptr || std::ranges::contains(seen, row.drum)) {
+			continue;
+		}
+		seen.push_back(row.drum);
+		ordered = ordered && listed == row.drum;
+		listed = listed != nullptr ? listed->next : nullptr;
+	}
+	check(ordered, "kit-save: the kit's drums are its first clip's rows' order");
+}
+
 // Delete a SOUND-drum kit row via RemoveKitRow (apply-only — non-undoable by design).
 /// Whether a row of any clip, other than @p except's, plays @p drum. Compares addresses only.
 bool anyRowPlays(Song* song, const Drum* drum, const Clip* except = nullptr) {
@@ -3222,6 +3269,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	kitAddTarget(song);
 	kitRemoveTarget(song);
 	kitRowWritesTarget(song);
+	kitSaveTarget(song);
 	arrangementTarget(song);
 	launchStyleTarget(song);
 	colourTarget(song);

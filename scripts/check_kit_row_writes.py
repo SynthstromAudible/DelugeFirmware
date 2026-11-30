@@ -15,10 +15,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "src/deluge/model/instrument/kit.cpp"
-# The splices outside Kit::relink_drums that remain: the direct link of a kit the records hold no rows for (addDrum),
-# removeDrumFromLinkedList, and the save's reorder and prune (three). Lower it as writers move onto the records; never
-# raise it.
-KIT_ROW_SPLICES = 5
+# The splices outside Kit::relink_drums that remain, each for a kit no song's records hold (one being read, or a
+# preset not yet in a song), which keeps its own list until it joins one: addDrum's link, removeDrumFromLinkedList, and
+# the save's relink. Never raise it.
+KIT_ROW_SPLICES = 3
 
 
 def _strip_comments(text: str) -> str:
