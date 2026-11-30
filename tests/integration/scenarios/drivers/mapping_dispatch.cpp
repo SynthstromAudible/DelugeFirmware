@@ -153,19 +153,19 @@ constexpr const char* kSongText = R"(<?xml version="1.0" encoding="UTF-8"?>
 			<delay pingPong="1" analog="0" syncLevel="7" syncType="0" />
 			<audioCompressor attack="83886080" release="83886080" thresh="0" ratio="1073741824" compHPF="0" compBlend="2147483647" />
 			<soundSources>
-				<sound name="MDD1" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+				<sound name="MDD1" id="1" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
 					<osc1 type="square" transpose="0" cents="0" retrigPhase="-1" />
 					<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
 					<unison num="1" detune="8" />
 				</sound>
-				<sound name="MDD2" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+				<sound name="MDD2" id="2" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
 					<osc1 type="saw" transpose="0" cents="0" retrigPhase="-1" />
 					<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
 					<unison num="1" detune="8" />
 				</sound>
-				<midiOutput channel="1" note="40" />
-				<gateOutput channel="0" />
-				<sound name="MDD3" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+				<midiOutput id="3" channel="1" note="40" />
+				<gateOutput id="4" channel="0" />
+				<sound name="MDD3" id="5" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
 					<osc1 type="sine" transpose="0" cents="0" retrigPhase="-1" />
 					<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
 					<unison num="1" detune="8" />
@@ -212,7 +212,7 @@ constexpr const char* kSongText = R"(<?xml version="1.0" encoding="UTF-8"?>
 		<instrumentClip instrumentPresetName="MDK1" instrumentPresetFolder="KITS" isPlaying="1" length="1536" section="2">
 			<kitParams reverbAmount="0x80000000" volume="0x00000000" pan="0x00000000" modFXDepth="0x00000000" modFXRate="0xE0000000" sampleRateReduction="0x80000000" bitCrush="0x80000000" compressorThreshold="0x00000000"><delay rate="0x00000000" feedback="0x80000000" /><lpf frequency="0x7FFFFFFF" resonance="0x80000000" /><hpf frequency="0x80000000" resonance="0x80000000" /><equalizer bass="0x00000000" treble="0x00000000" bassFrequency="0x00000000" trebleFrequency="0x00000000" /></kitParams>
 			<noteRows>
-				<noteRow drumIndex="0">
+				<noteRow drumId="1">
 					<soundParams arpeggiatorGate="0x00000000" portamento="0x80000000" compressorShape="0xDC28F5B2" oscAVolume="0x7FFFFFFF" oscAPulseWidth="0x00000000" oscBVolume="0x80000000" oscBPulseWidth="0x00000000" noiseVolume="0x80000000" volume="0x4CCCCCA8" pan="0x00000000" lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000" hpfFrequency="0x80000000" hpfResonance="0x80000000" lfo1Rate="0x1999997E" lfo2Rate="0x00000000" modulator1Amount="0x80000000" modulator1Feedback="0x80000000" modulator2Amount="0x80000000" modulator2Feedback="0x80000000" carrier1Feedback="0x80000000" carrier2Feedback="0x80000000" modFXRate="0x00000000" modFXDepth="0x00000000" delayRate="0x00000000" delayFeedback="0x80000000" reverbAmount="0x80000000" arpeggiatorRate="0x00000000" stutterRate="0x00000000" sampleRateReduction="0x80000000" bitCrush="0x80000000" modFXOffset="0x00000000" modFXFeedback="0x00000000" waveFold="0x00000000">
 						<envelope1 attack="0x80000000" decay="0xE6666654" sustain="0x7FFFFFFF" release="0x80000000" />
 						<envelope2 attack="0xE6666654" decay="0xE6666654" sustain="0xFFFFFFE9" release="0xE6666654" />
@@ -222,7 +222,7 @@ constexpr const char* kSongText = R"(<?xml version="1.0" encoding="UTF-8"?>
 						<equalizer bass="0x00000000" treble="0x00000000" bassFrequency="0x00000000" trebleFrequency="0x00000000" />
 					</soundParams>
 				</noteRow>
-				<noteRow drumIndex="1">
+				<noteRow drumId="2">
 					<soundParams arpeggiatorGate="0x00000000" portamento="0x80000000" compressorShape="0xDC28F5B2" oscAVolume="0x7FFFFFFF" oscAPulseWidth="0x00000000" oscBVolume="0x80000000" oscBPulseWidth="0x00000000" noiseVolume="0x80000000" volume="0x4CCCCCA8" pan="0x00000000" lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000" hpfFrequency="0x80000000" hpfResonance="0x80000000" lfo1Rate="0x1999997E" lfo2Rate="0x00000000" modulator1Amount="0x80000000" modulator1Feedback="0x80000000" modulator2Amount="0x80000000" modulator2Feedback="0x80000000" carrier1Feedback="0x80000000" carrier2Feedback="0x80000000" modFXRate="0x00000000" modFXDepth="0x00000000" delayRate="0x00000000" delayFeedback="0x80000000" reverbAmount="0x80000000" arpeggiatorRate="0x00000000" stutterRate="0x00000000" sampleRateReduction="0x80000000" bitCrush="0x80000000" modFXOffset="0x00000000" modFXFeedback="0x00000000" waveFold="0x00000000">
 						<envelope1 attack="0x80000000" decay="0xE6666654" sustain="0x7FFFFFFF" release="0x80000000" />
 						<envelope2 attack="0xE6666654" decay="0xE6666654" sustain="0xFFFFFFE9" release="0xE6666654" />
@@ -232,9 +232,9 @@ constexpr const char* kSongText = R"(<?xml version="1.0" encoding="UTF-8"?>
 						<equalizer bass="0x00000000" treble="0x00000000" bassFrequency="0x00000000" trebleFrequency="0x00000000" />
 					</soundParams>
 				</noteRow>
-				<noteRow drumIndex="2" />
-				<noteRow drumIndex="3" />
-				<noteRow drumIndex="4">
+				<noteRow drumId="3" />
+				<noteRow drumId="4" />
+				<noteRow drumId="5">
 					<soundParams arpeggiatorGate="0x00000000" portamento="0x80000000" compressorShape="0xDC28F5B2" oscAVolume="0x7FFFFFFF" oscAPulseWidth="0x00000000" oscBVolume="0x80000000" oscBPulseWidth="0x00000000" noiseVolume="0x80000000" volume="0x4CCCCCA8" pan="0x00000000" lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000" hpfFrequency="0x80000000" hpfResonance="0x80000000" lfo1Rate="0x1999997E" lfo2Rate="0x00000000" modulator1Amount="0x80000000" modulator1Feedback="0x80000000" modulator2Amount="0x80000000" modulator2Feedback="0x80000000" carrier1Feedback="0x80000000" carrier2Feedback="0x80000000" modFXRate="0x00000000" modFXDepth="0x00000000" delayRate="0x00000000" delayFeedback="0x80000000" reverbAmount="0x80000000" arpeggiatorRate="0x00000000" stutterRate="0x00000000" sampleRateReduction="0x80000000" bitCrush="0x80000000" modFXOffset="0x00000000" modFXFeedback="0x00000000" waveFold="0x00000000">
 						<envelope1 attack="0x80000000" decay="0xE6666654" sustain="0x7FFFFFFF" release="0x80000000" />
 						<envelope2 attack="0xE6666654" decay="0xE6666654" sustain="0xFFFFFFE9" release="0xE6666654" />

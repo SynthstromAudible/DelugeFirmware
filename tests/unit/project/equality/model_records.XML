@@ -450,8 +450,8 @@
 			section="1"
 			launchStyle="fill">
 			<noteRows>
-				<noteRow drumIndex="0" muted="1" colourOffset="3" />
-				<noteRow drumIndex="1" colourOffset="4" length="96" sequenceDirection="pingpong" />
+				<noteRow drumId="7" muted="1" colourOffset="3" />
+				<noteRow drumId="8" colourOffset="4" length="96" sequenceDirection="pingpong" />
 			</noteRows>
 		</instrumentClip>
 		<audioClip

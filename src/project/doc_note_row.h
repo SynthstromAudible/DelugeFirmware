@@ -54,12 +54,12 @@ struct DocNoteRow {
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the persistent fields are: row_id and kit_row are not saved, so they are left out; notes are left
-	/// out because the live model holds them only while it saves, so a round trip compares them by the text it writes.
+	/// Equal when the persistent fields are: row_id is not saved, so it is left out; notes are left out because the
+	/// live model holds them only while it saves, so a round trip compares them by the text it writes.
 	bool operator==(const DocNoteRow& other) const {
 		return y == other.y && loop_length_if_independent == other.loop_length_if_independent
 		       && colour_offset == other.colour_offset && sequence_direction == other.sequence_direction
-		       && muted == other.muted && extras == other.extras;
+		       && muted == other.muted && kit_row == other.kit_row && extras == other.extras;
 	}
 };
 

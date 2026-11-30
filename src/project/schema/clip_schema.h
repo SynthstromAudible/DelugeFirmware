@@ -53,6 +53,9 @@ namespace clip_detail {
 inline constexpr sch::FieldDesc kBendRange = sch::value_scalar<int32_t>({.min = 0, .max = kMaxBendRange});
 inline constexpr sch::FieldDesc kNote = sch::value_record(kNoteDesc);
 
+/// A kit clip row's drum, by the drum's id.
+inline constexpr sch::FieldDesc kKitRowId = sch::value_scalar<KitRowId>();
+
 inline constexpr std::array kNoteRowFields{
     sch::scalar<&DocNoteRow::y>("y"),
     sch::scalar<&DocNoteRow::loop_length_if_independent>("loopLengthIfIndependent"),
@@ -60,6 +63,7 @@ inline constexpr std::array kNoteRowFields{
     sch::scalar<&DocNoteRow::sequence_direction>("sequenceDirection", {.words = kSequenceDirectionWords}),
     sch::optional<&DocNoteRow::bend_range>("bendRange", kBendRange),
     sch::scalar<&DocNoteRow::muted>("muted"),
+    sch::optional<&DocNoteRow::kit_row>("drumId", kKitRowId),
     sch::list<&DocNoteRow::notes>("notes", kNote),
 };
 static_assert(sch::keys_unique(kNoteRowFields));

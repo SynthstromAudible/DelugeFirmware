@@ -163,7 +163,14 @@ public:
 	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
 	bool hasNoNotes();
 	void resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound);
-	void writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip* clip);
+	/// @brief Writes the row; a kit row names its drum by @p drum_id (none for a row with no drum).
+	void writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, InstrumentClip* clip);
+	/// @brief [load] The drum id the file names this kit row's drum by, handed over once: the clip's load resolves it.
+	[[nodiscard]] std::optional<uint32_t> take_loaded_drum_id() { return std::exchange(loaded_drum_id_, std::nullopt); }
+	/// @brief [load] The gate channel a pre-V2 file names this row's gate drum by, handed over once.
+	[[nodiscard]] std::optional<int32_t> take_loaded_gate_channel() {
+		return std::exchange(loaded_gate_channel_, std::nullopt);
+	}
 	/// @brief Rebuild the DOM note pool from the engine note vector (save-time scratch).
 	///
 	/// No-op when this row is not bound to a DocNoteRow.
@@ -180,8 +187,6 @@ public:
 
 	/// @brief Writes this row's record link (DocNoteRow::kit_row) from the current `drum` member: its drum's id, or
 	///        nullopt for none (or a drum with no id yet). No-op until bound.
-	/// @pre `drum` holds a real pointer (or nullptr), never a load-time sentinel int: call it only after a real drum
-	///      (re)assignment, never from readFromTree.
 	void sync_kit_row();
 	/// @return The kit row this row's record links it to, or nullopt (none, or not bound).
 	[[nodiscard]] std::optional<deluge::project::KitRowId> doc_kit_row() const {
@@ -380,6 +385,10 @@ public:
 	bool isDroning(int32_t effectiveLength);
 
 private:
+	/// [load] The drum id the file names this kit row's drum by, until the clip's load resolves it.
+	std::optional<uint32_t> loaded_drum_id_;
+	/// [load] The gate channel a pre-V2 file names this row's gate drum by, until the clip's load makes or finds it.
+	std::optional<int32_t> loaded_gate_channel_;
 	// DOM-shadowed scalars. Read through the public accessors (bound → DOM record, unbound →
 	// these engine fields); written through the setters, which keep both stores in sync.
 	bool muted_{false};

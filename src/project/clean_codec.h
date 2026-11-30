@@ -18,7 +18,7 @@ namespace deluge::project {
 
 /// @brief The schema revision this firmware's documents record. Every change to the schema bumps it; the schema-lock
 /// gate (tests/golden/schema/schema.lock.json) holds the two together.
-inline constexpr uint32_t kSchemaRevision = 2;
+inline constexpr uint32_t kSchemaRevision = 3;
 
 /// @brief Whether @p root is a clean-format document (it has the `deluge` header).
 /// @param root A parsed document.
