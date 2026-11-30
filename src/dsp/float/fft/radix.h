@@ -421,4 +421,83 @@ inline void complex_inverse(Complex* out, const Complex* in, const Twiddles& twi
 	complex_transform<Direction::INVERSE>(out, in, twiddles, buffer);
 }
 
+/// @brief The forward real split: from the half-length complex transform @p src (ncfft values) to the real
+///        transform's ncfft + 1 bins in @p dst: X_k = ½[(Z_k + Z*_{n−k}) + W^k (Z_k − Z*_{n−k})] with the twiddle's
+///        sign folded in, and the two ends from Z_0. ncfft ≥ 8.
+[[gnu::always_inline]] inline void split_forward(Complex* dst, const Complex* src, const Complex* tw, int32_t ncfft) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const int32_t count = ncfft / 2;
+	const Complex tdc = src[0];
+	dst[0] = {.r = tdc.r + tdc.i, .i = 0.f};
+	dst[ncfft] = {.r = tdc.r - tdc.i, .i = 0.f};
+
+	const f32* low_src = words(src + 1);
+	const f32* high_src = words(src + (ncfft - 4));
+	const f32* twp = words(tw);
+	f32* low_dst = words(dst + 1);
+	f32* high_dst = words(dst + (ncfft - 4));
+	const V half{0.5f};
+	// Each pass takes bins k…k+3 and their mirrors ncfft−k−3…ncfft−k; the last pass writes the middle bin twice, and
+	// the mirror's store, made second, is the one kept.
+	for (int32_t k = 1; k <= count; k += 4) {
+		const Pair fpk = load2(low_src);
+		low_src += 8;
+		const Pair fpnk = load2(high_src);
+		high_src -= 8;
+		const Pair twk = load2(twp);
+		twp += 8;
+		const V fpnk_r = fpnk.r.Reverse();
+		const V fpnk_i = fpnk.i.Reverse().Negate();
+		const V f1k_r = fpk.r.Add(fpnk_r);
+		const V f1k_i = fpk.i.Add(fpnk_i);
+		const V f2k_r = fpk.r.Subtract(fpnk_r);
+		const V f2k_i = fpk.i.Subtract(fpnk_i);
+		const V tw_r = f2k_r.Multiply(twk.r).Subtract(f2k_i.Multiply(twk.i));
+		const V tw_i = f2k_r.Multiply(twk.i).Add(f2k_i.Multiply(twk.r));
+		const V dst2_r = f1k_r.Subtract(tw_r).Multiply(half);
+		const V dst2_i = tw_i.Subtract(f1k_i).Multiply(half);
+		store2(low_dst, {.r = f1k_r.Add(tw_r).Multiply(half), .i = f1k_i.Add(tw_i).Multiply(half)});
+		low_dst += 8;
+		store2(high_dst, {.r = dst2_r.Reverse(), .i = dst2_i.Reverse()});
+		high_dst -= 8;
+	}
+}
+
+/// @brief The inverse real split: from the real transform's ncfft + 1 bins in @p src to the half-length complex
+///        transform's input in @p dst (ncfft values), twice Z: the inverse round trip is then N·x. ncfft ≥ 8.
+[[gnu::always_inline]] inline void split_inverse(Complex* dst, const Complex* src, const Complex* tw, int32_t ncfft) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const int32_t count = ncfft / 2;
+	dst[0] = {.r = src[0].r + src[ncfft].r, .i = src[0].r - src[ncfft].r};
+
+	const f32* low_src = words(src + 1);
+	const f32* high_src = words(src + (ncfft - 4));
+	const f32* twp = words(tw);
+	f32* low_dst = words(dst + 1);
+	f32* high_dst = words(dst + (ncfft - 4));
+	// As the forward split: the middle bin's second store, the mirror's, is the one kept.
+	for (int32_t k = 1; k <= count; k += 4) {
+		const Pair fk = load2(low_src);
+		low_src += 8;
+		const Pair fnkc = load2(high_src);
+		high_src -= 8;
+		const Pair twk = load2(twp);
+		twp += 8;
+		const V fnkc_r = fnkc.r.Reverse();
+		const V fnkc_i = fnkc.i.Reverse().Negate();
+		const V fek_r = fk.r.Add(fnkc_r);
+		const V fek_i = fk.i.Add(fnkc_i);
+		const V tmp0 = fk.r.Subtract(fnkc_r);
+		const V tmp1 = fk.i.Subtract(fnkc_i);
+		const V fok_r = tmp0.Multiply(twk.r).Add(tmp1.Multiply(twk.i));
+		const V fok_i = tmp1.Multiply(twk.r).Subtract(tmp0.Multiply(twk.i));
+		const V dst2_r = fek_r.Subtract(fok_r);
+		const V dst2_i = fok_i.Subtract(fek_i);
+		store2(low_dst, {.r = fek_r.Add(fok_r), .i = fek_i.Add(fok_i)});
+		low_dst += 8;
+		store2(high_dst, {.r = dst2_r.Reverse(), .i = dst2_i.Reverse()});
+		high_dst -= 8;
+	}
+}
+
 } // namespace deluge::dsp::fp::fft::detail
