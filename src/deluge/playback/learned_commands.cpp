@@ -16,7 +16,7 @@
  */
 
 // MIDI notes, CCs and program changes offered to the commands they're learned to: the global commands, sections'
-// launches and clips' mutes. Apart from the rest of the playback handler.
+// launches and clips' mutes. Apart from the rest of the playback handler, so that the host tests build and run it.
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"

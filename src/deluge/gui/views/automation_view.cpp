@@ -838,8 +838,9 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 					ParamDescriptor paramDescriptor;
 					params::getPatchCableFromShortcut(xDisplay, yDisplay, &paramDescriptor);
 
-					// Drawing mustn't create a route the clip lacks, which would take one of its cable slots. The
-					// route's destination finds the parameters of the clip or drum.
+					// Drawing mustn't create a route the clip lacks, which would take one of its cable slots, or, with
+					// Track Link, the shared strength. The route's destination finds the parameters of the clip or
+					// drum.
 					modelStackWithParam =
 					    getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
 					                                  paramDescriptor.getJustTheParam(), params::Kind::PATCHED, false);
@@ -1170,7 +1171,8 @@ void AutomationView::displayAutomation(bool padSelected, bool updateDisplay) {
 			    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 
 				bool show_control_value = !padSelected && !padSelectionOn && !isUIModeActive(UI_MODE_NOTES_PRESSED)
-				                          && !playbackHandler.isEitherClockActive();
+				                          && (!playbackHandler.isEitherClockActive()
+				                              || (ParamCollection::getLinkedOutput(modelStackWithParam) != nullptr));
 				// What every control shows: at the pad selected, its value there; without one, e.g. the clip value of a
 				// clip selected while another plays.
 				int32_t value = modelStackWithParam->paramCollection->getValueToShow(
@@ -2608,16 +2610,21 @@ void AutomationView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	else {
 		modelStackWithTimelineCounter = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 		Clip* clip = getCurrentClip();
-		// As the gold knobs: an edit creates a route or MIDI CC this clip lacks.
+		// As the gold knobs: a linked edit of a route or MIDI CC this clip lacks, with no pad selected, goes to the
+		// shared baseline, which creates it in every clip once all of them have room. Looking it up to edit doesn't
+		// create it here first, which a refused edit would leave in this clip only.
 		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip);
-		if (modelStackWithParam != nullptr && modelStackWithParam->autoParam == nullptr) {
+		if (modelStackWithParam != nullptr && modelStackWithParam->autoParam == nullptr
+		    && !Output::linkedEditCreatesRoute(modelStackWithParam,
+		                                       isUIModeActive(UI_MODE_NOTES_PRESSED) || padSelectionOn)) {
 			modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, kNoParamID,
 			                                                    params::Kind::NONE, true);
 		}
 	}
 
 	// if we don't have a model stack or auto param, then no parameter to edit, so return early
-	if (!modelStackWithParam || !modelStackWithParam->autoParam) {
+	if (!modelStackWithParam
+	    || (!modelStackWithParam->autoParam && !Output::linkedEditCreatesRoute(modelStackWithParam, false))) {
 		return;
 	}
 

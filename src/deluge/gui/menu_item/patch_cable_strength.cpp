@@ -28,6 +28,7 @@
 #include "hid/led/indicator_leds.h"
 #include "horizontal_menu.h"
 #include "model/model_stack.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "modulation/params/param_descriptor.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -38,6 +39,7 @@
 #include "util/functions.h"
 #include <algorithm>
 #include <array>
+#include <optional>
 
 using hid::display::OLED;
 
@@ -202,6 +204,7 @@ void PatchCableStrength::readCurrentValue() {
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory_storage{};
 	char* model_stack_memory = model_stack_memory_storage.data();
 	auto* model_stack = soundEditor.getCurrentModelStack(model_stack_memory);
+	// A missing local route can still have a shared baseline when Track Link is on.
 	const int32_t param_value =
 	    patchCableSet->getValueForControl(static_cast<int32_t>(getLearningThing().data), model_stack);
 	// The internal values are stored in the range -(2^30) to 2^30.
@@ -241,20 +244,51 @@ ModelStackWithAutoParam* PatchCableStrength::getModelStack(void* memory, bool al
 }
 
 void PatchCableStrength::writeCurrentValue() {
-	char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* modelStackWithParam = getModelStack(modelStackMemory, true);
-	if (!modelStackWithParam->autoParam) {
-		return;
+	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+	// A linked edit creates the route in every clip sharing the output, once they all have room for it, so don't
+	// create it here first.
+	ModelStackWithAutoParam* model_stack_with_param = getModelStack(model_stack_memory.data(), false);
+	bool linked = ParamCollection::getLinkedOutput(model_stack_with_param) != nullptr;
+	if (linked) {
+		// Turning the route down to zero can have deleted it since the menu opened, so whether the clip has it is
+		// read again: routes the edit creates then take the polarity the menu shows.
+		patch_cable_exists_ = model_stack_with_param->autoParam != nullptr;
+	}
+	else {
+		model_stack_with_param = getModelStack(model_stack_memory.data(), true);
+		if (model_stack_with_param->autoParam == nullptr) {
+			return;
+		}
 	}
 
 	// rescale from 5000 to 2^30. The magic constant is ((2^30)/5000), shifted 32 bits for precision ((1<<(30+32))/5000)
-	int64_t magicConstant = (922337203685477 * 5000) / kMaxMenuPatchCableValue;
-	int32_t finalValue = (magicConstant * this->getValue()) >> 32;
-	modelStackWithParam->paramCollection->setValueFromControl(finalValue, modelStackWithParam);
+	int64_t magic_constant = (922337203685477 * 5000) / kMaxMenuPatchCableValue;
+	auto final_value = static_cast<int32_t>((magic_constant * this->getValue()) >> 32);
+	{
+		// Routes the linked edit creates, in every clip lacking it, take the polarity the menu shows when the edited
+		// clip lacks it too. Otherwise they take its route's (ParamCollection::setValueFromControl()).
+		std::optional<Output::CreatedRoutePolarity> polarity;
+		if (linked && !patch_cable_exists_ && !isInHorizontalMenu()) {
+			polarity.emplace(polarity_in_the_ui_);
+		}
+		model_stack_with_param->paramCollection->setValueFromControl(final_value, model_stack_with_param);
+	}
+	if (linked && !patch_cable_exists_) {
+		// Give a route the edit created here the polarity the menu shows.
+		model_stack_with_param = getModelStack(model_stack_memory.data(), false);
+		if (model_stack_with_param->autoParam != nullptr && !isInHorizontalMenu()) {
+			setPatchCablePolarity(polarity_in_the_ui_);
+			patch_cable_exists_ = true;
+		}
+	}
+	if (linked) {
+		// A linked edit another clip has no room for is refused. Show, and turn on from, the strength kept.
+		readCurrentValue();
+	}
 
 	if (getRootUI() == &automationView) {
-		int32_t p = modelStackWithParam->paramId;
-		modulation::params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
+		int32_t p = model_stack_with_param->paramId;
+		modulation::params::Kind kind = model_stack_with_param->paramCollection->getParamKind();
 		automationView.possiblyRefreshAutomationEditorGrid(getCurrentClip(), kind, p);
 	}
 }

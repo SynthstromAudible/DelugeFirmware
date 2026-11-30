@@ -2,6 +2,7 @@
 // the test to read and fails on anything else, the C entry to the parameter tests' allocator, and the failure a
 // stand-in for unbuilt firmware reports (unbuilt.h).
 #include "CppUTest/TestHarness.h"
+#include "firmware_host.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "hid/display/display.h"
@@ -70,3 +71,7 @@ TestDisplay test_display;
 // the tests point it at theirs.
 [[maybe_unused]] bool const test_display_shown = (display = &test_display, true);
 } // namespace
+
+Error& firmware_host::shownError() {
+	return test_display.shown;
+}

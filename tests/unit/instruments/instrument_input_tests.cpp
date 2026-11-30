@@ -3,6 +3,7 @@
 // instrument's way of passing the message on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the
 // learned-knob handlers, MIDI Follow, and what holds an edit while a song is written (Output::SongWrite).
 #include "CppUTest/TestHarness.h"
+#include "firmware_host.h"
 #include "gui/menu_item/patch_cable_strength/regular.h"
 #include "gui/menu_item/source_selection/regular.h"
 #include "gui/ui/sound_editor.h"
@@ -40,21 +41,6 @@
 #include <utility>
 
 namespace params = deluge::modulation::params;
-
-// The UI's navigation (gui/ui/ui.cpp). The firmware never goes back to showing no UI, as the tests begin: closing
-// every UI keeps the last for getCurrentUI() to return (nullifyUIs()), for a song's load.
-namespace deluge::gui {
-// NOLINTBEGIN(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
-extern int32_t numUIsOpen;
-extern UI* lastUIBeforeNullifying;
-// NOLINTEND(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
-} // namespace deluge::gui
-namespace {
-void showNoUI() {
-	deluge::gui::numUIsOpen = 0;
-	deluge::gui::lastUIBeforeNullifying = nullptr;
-}
-} // namespace
 
 namespace {
 class SilentCable final : public MIDICable {
@@ -221,6 +207,48 @@ public:
 		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
 		Output::SongWrite::addArrangementOnlyClip(song, clip);
 		return clip;
+	}
+	// What a knob on a patched parameter shows: the value a control reads, with Track Link on or off.
+	[[nodiscard]] int32_t shown(Clip* clip, ModControllable* owner, ParamManager& manager, int32_t patched) const {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithAutoParam* lane = stack(memory)
+		                                    ->addTimelineCounter(clip)
+		                                    ->addOtherTwoThingsButNoNoteRow(owner, &manager)
+		                                    ->getPatchedAutoParamFromId(patched);
+		return lane->paramCollection->getValueForControl(lane);
+	}
+	[[nodiscard]] int32_t shownBySynth(InstrumentClip* clip, int32_t patched) const {
+		return shown(clip, synth, clip->paramManager, patched);
+	}
+	[[nodiscard]] int32_t shownByDrum(int32_t patched) const {
+		return shown(kit_clip, drum, row->paramManager, patched);
+	}
+	// Another clip of the synth, as the song view makes one for an instrument which has clips already: its
+	// parameters come from the song's backups, or else are cloned from another of the instrument's clips
+	// (Clip::solicitParamManager()).
+	InstrumentClip* addSynthClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		CHECK(song->sessionClips.insertClipAtIndex(clip, song->sessionClips.getNumElements()) == Error::NONE);
+		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
+		return clip;
+	}
+	// The knob's clip: the synth's active one.
+	void activate(InstrumentClip* clip) {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		synth->setActiveClip(stack(memory)->addTimelineCounter(clip), PgmChangeSend::NEVER);
+	}
+	[[nodiscard]] int32_t backups() const { return song->backedUpParamManagers.getNumElements(); }
+	// Whether every set of parameters in the song's backups is bound to its owner's baselines, by the firmware's
+	// own check. One which isn't would miss a linked edit made while it's there.
+	[[nodiscard]] bool backupsAreBound() const {
+		for (int32_t i = 0; i < backups(); ++i) {
+			auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
+			if (!backup->modControllable->isBoundToPresetValues(&backup->paramManager)) {
+				return false;
+			}
+		}
+		return true;
 	}
 	// The four pans one CC is learned to in several tests: the synth's, the drum's, the kit's and the audio output's.
 	[[nodiscard]] std::array<int32_t, 4> pans() const {
@@ -520,7 +548,7 @@ TEST(InstrumentInputTests, ALearnedKnobsRegionWriteStepsWhileTheAutomationEditor
 	view.modPos = 0xFFFFFFFF;
 	view.activeModControllableModelStack.setTimelineCounter(nullptr);
 	automationView.initInterpolation();
-	showNoUI();
+	firmware_host::showNoUI();
 
 	CHECK(region > 0);
 	CHECK_EQUAL(0, in);
@@ -561,7 +589,7 @@ TEST(InstrumentInputTests, APatchCableRecreatedFromItsMenuHasThePolarityItShows)
 	soundEditor.currentModControllable = nullptr;
 	soundEditor.currentParamManager = nullptr;
 	world.song->setCurrentClip(nullptr);
-	showNoUI();
+	firmware_host::showNoUI();
 }
 
 // A gold knob assigned to a route the synth lacks. Naming the knob's parameter, as holding it does, and drawing its
@@ -793,4 +821,167 @@ TEST(InstrumentInputTests, AClipAddedToTheArrangementDuringASongWriteGoesAfterTh
 	}
 	InstrumentClip* after = world.addArrangementClip();
 	CHECK(clips.getClipAtIndex(0) == after);
+}
+
+// A song goes on after one of its kit rows, clips or instruments is removed. The removed thing's parameters go to
+// the song's backups (Song::backUpParamManager()), and whatever next plays that drum or instrument takes them from
+// there, bound to its owner's baselines again. Each test below runs with Track Link off and on, and ends with the
+// song destroyed and nothing left allocated.
+
+// Parameters given to a new instrument's clip, a new drum's row and a new audio clip are bound to that owner's
+// baselines, by the firmware's own check (ModControllable::isBoundToPresetValues()).
+TEST(InstrumentInputTests, ANewInstrumentsParametersAreBoundToItsBaselines) {
+	Instruments world;
+	CHECK(world.synth->isBoundToPresetValues(&world.synth_clip->paramManager));
+	CHECK(world.kit->isBoundToPresetValues(&world.kit_clip->paramManager));
+	CHECK(world.drum->isBoundToPresetValues(&world.row->paramManager));
+	CHECK(world.audio->isBoundToPresetValues(&world.audio_clip->paramManager));
+	CHECK(world.backupsAreBound());
+}
+
+// A kit row is deleted (InstrumentClip::deleteNoteRow()). Its drum stays in the kit, and when a row is given the
+// drum again (NoteRow::setDrum()) the drum's parameters come back as they were, and its knob turns them.
+TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
+	for (bool linked : {false, true}) {
+		Instruments world;
+		world.kit->trackLink = linked;
+		world.learn(*world.drum, 21, params::LOCAL_PAN);
+		world.cc(21, 100);
+		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
+		CHECK(set != 0);
+		const int32_t backups_before = world.backups();
+
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		auto* kit_stack = world.stack(memory)->addTimelineCounter(world.kit_clip);
+		world.kit_clip->deleteNoteRow(kit_stack, 0);
+		LONGS_EQUAL(0, world.kit_clip->noteRows.getNumElements());
+		LONGS_EQUAL(backups_before + 1, world.backups());
+		CHECK(world.backupsAreBound());
+		// With no row, the drum's knob has nothing to turn.
+		world.cc(21, 30);
+
+		world.row = world.kit_clip->noteRows.insertNoteRowAtIndex(0);
+		CHECK(world.row != nullptr);
+		world.row->setDrum(world.drum, world.kit, kit_stack->addNoteRow(0, world.row), nullptr, nullptr);
+		LONGS_EQUAL(backups_before, world.backups());
+		CHECK(world.drum->isBoundToPresetValues(&world.row->paramManager));
+		LONGS_EQUAL(set, world.shownByDrum(params::LOCAL_PAN));
+		world.cc(21, 64);
+		LONGS_EQUAL(0, world.shownByDrum(params::LOCAL_PAN));
+	}
+}
+
+// A second clip of a kit gets a row for a drum the first clip has: its parameters are cloned from the first's and
+// bound to the drum's baselines though the clip has never been the active one. With Track Link the row then shows
+// what the drum's knob does through the first clip.
+TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
+	for (bool linked : {false, true}) {
+		Instruments world;
+		world.kit->trackLink = linked;
+		world.learn(*world.drum, 21, params::LOCAL_PAN);
+		world.cc(21, 100);
+		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
+
+		auto* second = create<InstrumentClip>(world.song);
+		second->loopLength = 96;
+		CHECK(world.song->sessionClips.insertClipAtIndex(second, world.song->sessionClips.getNumElements())
+		      == Error::NONE);
+		CHECK(second->setInstrument(world.kit, world.song, nullptr) == Error::NONE);
+		NoteRow* row = second->noteRows.insertNoteRowAtIndex(0);
+		CHECK(row != nullptr);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		row->setDrum(world.drum, world.kit, world.stack(memory)->addTimelineCounter(second)->addNoteRow(0, row),
+		             nullptr, nullptr);
+		CHECK(world.kit->isBoundToPresetValues(&second->paramManager));
+		CHECK(world.drum->isBoundToPresetValues(&row->paramManager));
+		LONGS_EQUAL(set, world.shown(second, world.drum, row->paramManager, params::LOCAL_PAN));
+
+		// The knob turns the active clip's row. The other clip's row follows it only with Track Link.
+		world.cc(21, 80);
+		const int32_t turned = world.shownByDrum(params::LOCAL_PAN);
+		CHECK(turned != set);
+		LONGS_EQUAL(linked ? turned : set, world.shown(second, world.drum, row->paramManager, params::LOCAL_PAN));
+	}
+}
+
+// A synth has two clips. The second is deleted from the song view (Song::removeSessionClip()), and a clip made for
+// the synth afterwards takes the parameters it left. Without Track Link those are the deleted clip's own, whatever
+// the first clip has done since. With Track Link they follow the shared baseline, which a knob moved meanwhile.
+TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft) {
+	for (bool linked : {false, true}) {
+		Instruments world;
+		world.synth->trackLink = linked;
+		constexpr int32_t p = params::LOCAL_PAN;
+		world.learn(*world.synth, 20, p);
+		world.cc(20, 100);
+		const int32_t first_set = world.shownBySynth(world.synth_clip, p);
+
+		InstrumentClip* second = world.addSynthClip();
+		CHECK(world.synth->isBoundToPresetValues(&second->paramManager));
+		LONGS_EQUAL(first_set, world.shownBySynth(second, p));
+		world.activate(second);
+		world.cc(20, 80);
+		const int32_t second_set = world.shownBySynth(second, p);
+		CHECK(second_set != first_set);
+		world.activate(world.synth_clip);
+
+		const int32_t backups_before = world.backups();
+		world.song->removeSessionClip(second, world.song->sessionClips.getIndexForClip(second));
+		LONGS_EQUAL(backups_before + 1, world.backups());
+		CHECK(world.backupsAreBound());
+		world.cc(20, 40);
+		const int32_t moved_since = world.shownBySynth(world.synth_clip, p);
+		CHECK(moved_since != second_set);
+
+		InstrumentClip* third = world.addSynthClip();
+		LONGS_EQUAL(backups_before, world.backups());
+		CHECK(world.synth->isBoundToPresetValues(&third->paramManager));
+		LONGS_EQUAL(linked ? moved_since : second_set, world.shownBySynth(third, p));
+		// And the knob turns it once it's the synth's active clip.
+		world.activate(third);
+		world.cc(20, 64);
+		LONGS_EQUAL(0, world.shownBySynth(third, p));
+	}
+}
+
+// A new synth replaces a song's synth, as making a new instrument in a clip does
+// (InstrumentClipMinder::createNewInstrument(), Song::replaceInstrument()). The clip plays the new synth with the
+// new synth's parameters, and the track keeps its learned knob and its Track Link, which the firmware moves to the
+// new synth.
+TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
+	for (bool linked : {false, true}) {
+		Instruments world;
+		world.synth->trackLink = linked;
+		constexpr int32_t p = params::LOCAL_PAN;
+		world.learn(*world.synth, 20, p);
+		world.cc(20, 100);
+		CHECK(world.shownBySynth(world.synth_clip, p) != 0);
+
+		ParamManagerForTimeline new_params;
+		auto* replacement =
+		    static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &new_params));
+		CHECK(replacement != nullptr);
+		replacement->setupAsBlankSynth(&new_params);
+		world.song->backUpParamManager(replacement, nullptr, &new_params, true);
+		// The new synth's parameters wait in the backups, bound to the new synth's baselines.
+		CHECK(world.backupsAreBound());
+		world.song->replaceInstrument(world.synth, replacement, false);
+		world.synth = replacement;
+
+		CHECK(world.synth_clip->output == replacement);
+		CHECK(replacement->getActiveClip() == world.synth_clip);
+		CHECK(replacement->isBoundToPresetValues(&world.synth_clip->paramManager));
+		CHECK_EQUAL(linked, replacement->trackLink);
+		// The new synth's own pan, not the one the old synth's clip had.
+		LONGS_EQUAL(0, world.shownBySynth(world.synth_clip, p));
+		// The knob learned to the old synth turns the new one's.
+		world.cc(20, 90);
+		CHECK(world.shownBySynth(world.synth_clip, p) != 0);
+		world.cc(20, 64);
+		LONGS_EQUAL(0, world.shownBySynth(world.synth_clip, p));
+		// The other instruments are as they were.
+		world.learn(*world.audio, 24, kPan);
+		world.cc(24, 80);
+		CHECK(world.ofAudio(params::UNPATCHED_PAN) != 0);
+	}
 }

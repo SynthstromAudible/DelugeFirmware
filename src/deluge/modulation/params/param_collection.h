@@ -45,8 +45,14 @@ public:
 	virtual ~ParamCollection();
 
 	virtual ClipParamValue* getClipValueStorage(int32_t /*paramId*/) { return nullptr; }
-	// Sets a region of the stack's parameter, then gives the stack the parameter again: a write which leaves a
-	// patch cable or MIDI CC without effect deletes it, which can move another into its place. False if it's gone.
+	static Output* getLinkedOutput(ModelStackWithThreeMainThings const* modelStack);
+	// The same for a control of one parameter. While a quantized stutter runs, its rate control edits the
+	// stutter's centred clip value rather than the shared baseline.
+	static Output* getLinkedOutput(ModelStackWithThreeMainThings const* modelStack,
+	                               deluge::modulation::params::Kind kind, int32_t id);
+	static Output* getLinkedOutput(ModelStackWithParamId const* modelStack);
+	// Sets a region of the stack's parameter, which must exist. A write which leaves a patch cable or MIDI CC without
+	// effect deletes it, so the stack's parameter is looked up again afterwards: false if the write deleted it.
 	// interpolation is the region's edges' (AutoParam::setValueForRegion()).
 	static bool setRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length, int32_t value,
 	                           RegionInterpolation interpolation = {});
@@ -72,6 +78,9 @@ public:
 	// Sets a value a controller following the parameter sent. One following the value playing sets the clip value
 	// under the curve so the curve plays that value, moving the rest of the curve with it.
 	void setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack);
+	// After an edit, the knob position a controller following the parameter shows: what the parameter has, as the edit
+	// may have failed, e.g. a linked edit without a cable slot in another clip, or deleted it.
+	int32_t knobPosForFollow(ModelStackWithAutoParam* modelStack);
 	void setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 

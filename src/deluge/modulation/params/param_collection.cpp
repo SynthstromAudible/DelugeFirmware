@@ -22,6 +22,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/mod_controllable/mod_controllable.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -30,10 +31,11 @@
 #include "modulation/params/param_control.h"
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include <algorithm>
 #include <cstring>
+#include <optional>
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary) : objectSize(newObjectSize) {
 	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
@@ -73,6 +75,35 @@ bool ParamCollection::controlsEditClipValue(ModelStackWithThreeMainThings const*
 	return !recordsAutomation(modelStack->getTimelineCounterAllowNull());
 }
 
+Output* ParamCollection::getLinkedOutput(ModelStackWithThreeMainThings const* modelStack) {
+	auto* timeline = modelStack->getTimelineCounterAllowNull();
+	if ((timeline == nullptr) || timeline == modelStack->song || !controlsEditClipValue(modelStack)) {
+		return nullptr;
+	}
+	auto* output = static_cast<Clip*>(timeline)->output;
+	return (output != nullptr) && output->trackLink ? output : nullptr;
+}
+
+Output* ParamCollection::getLinkedOutput(ModelStackWithThreeMainThings const* modelStack,
+                                         deluge::modulation::params::Kind kind, int32_t id) {
+	using deluge::modulation::params::Kind;
+	Output* output = getLinkedOutput(modelStack);
+	if (output != nullptr && id == deluge::modulation::params::UNPATCHED_STUTTER_RATE
+	    && (kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL) && modelStack->modControllable != nullptr
+	    && modelStack->modControllable->isQuantizedStuttering()) {
+		return nullptr;
+	}
+	return output;
+}
+
+Output* ParamCollection::getLinkedOutput(ModelStackWithParamId const* modelStack) {
+	// A knob with nothing assigned, e.g. a MIDI clip's knob without a CC, has no collection.
+	if (modelStack->paramCollection == nullptr) {
+		return getLinkedOutput(static_cast<ModelStackWithThreeMainThings const*>(modelStack));
+	}
+	return getLinkedOutput(modelStack, modelStack->paramCollection->getParamKind(), modelStack->paramId);
+}
+
 bool ParamCollection::findParamAgain(ModelStackWithAutoParam* modelStack) {
 	// The write can delete a patch cable or MIDI CC left without effect, moving another cable into its slot, so
 	// autoParam may point at that other cable. The lookup, without creating, writes into the same stack: its
@@ -106,8 +137,9 @@ PLACE_SDRAM_TEXT bool ParamCollection::controlFollowsPlayingValue(ModelStackWith
 	    || (modelStack->timelineCounterIsSet() && !modelStack->getTimelineCounter()->isPlayingAutomationNow())) {
 		return false;
 	}
-	return controlLayer(getParamKind(), getClipValueStorage(modelStack->paramId) != nullptr,
-	                    controlsEditClipValue(modelStack), false)
+	auto kind = getParamKind();
+	return controlLayer(kind, getClipValueStorage(modelStack->paramId) != nullptr, controlsEditClipValue(modelStack),
+	                    getLinkedOutput(modelStack, kind, modelStack->paramId) != nullptr)
 	       == ControlLayer::CLIP;
 }
 
@@ -120,6 +152,12 @@ PLACE_SDRAM_TEXT int32_t ParamCollection::getValueToShow(ModelStackWithAutoParam
 	// A route or CC the clip lacks has no automation to read: it shows the value a control reads.
 	return pos >= 0 && modelStack->autoParam != nullptr ? modelStack->autoParam->getValueAtPos(pos, modelStack)
 	                                                    : getValueForFollow(modelStack);
+}
+
+PLACE_SDRAM_TEXT int32_t ParamCollection::knobPosForFollow(ModelStackWithAutoParam* modelStack) {
+	// An edit which deleted the parameter can leave autoParam at a cable or CC moved into its place. Whether the value
+	// playing is followed is decided by the parameter's own clip value, which it no longer has, so that's never read.
+	return paramValueToKnobPos(getValueForFollow(modelStack), modelStack);
 }
 
 PLACE_SDRAM_TEXT void ParamCollection::setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack) {
@@ -143,8 +181,23 @@ PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelS
                                                            bool mayDeleteNodesInLinearRun) {
 	using namespace deluge::modulation::params;
 	auto* clip = getClipValueStorage(modelStack->paramId);
-	auto layer = controlLayer(getParamKind(), true, controlsEditClipValue(modelStack), false,
+	auto* output = getLinkedOutput(modelStack);
+	auto layer = controlLayer(getParamKind(), true, controlsEditClipValue(modelStack), output != nullptr,
 	                          length != 0 && modelStack->timelineCounterIsSet());
+	if (layer == ControlLayer::PRESET) {
+		// Routes the edit creates in clips lacking it take the polarity of the edited clip's, so switching clips
+		// doesn't change the modulation.
+		std::optional<Output::CreatedRoutePolarity> polarity;
+		if (getParamKind() == Kind::PATCH_CABLE) {
+			polarity.emplace(static_cast<PatchCableSet*>(this), modelStack->paramId);
+		}
+		Error error = output->setPresetParameter(modelStack->song, modelStack->modControllable, getParamKind(),
+		                                         modelStack->paramId, value);
+		if (error != Error::NONE) {
+			display->displayError(error);
+		}
+		return;
+	}
 	// An edit of absolute automation overrides or records it, like live input, rather than moving it with the scalar.
 	bool absolute = hasAbsoluteAutomation(getParamKind(), modelStack->paramId);
 	// Avoid even resolving AutoParam for a scalar edit which changes nothing.

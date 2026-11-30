@@ -15,7 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// A sound's shared parameter baselines, apart from the audio processing.
+// A sound's shared parameter baselines, apart from the audio processing, so the parameter tests can link them.
+
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
@@ -76,6 +77,7 @@ void ModControllableAudio::freePresets() {
 	if (presets_ != nullptr) {
 		presets_->~PresetValues();
 		delugeDealloc(presets_);
+		presets_ = nullptr;
 	}
 }
 
@@ -97,6 +99,52 @@ PLACE_SDRAM_TEXT void detachPresetValues(ParamManager* manager) {
 			static_cast<PatchCableSet*>(summary->paramCollection)->bindPresetValues(nullptr);
 		}
 	}
+}
+
+// The routes of the first manager bound become the baselines. A baseline whose polarity isn't known, as one read
+// from a song, which doesn't save it, takes that of the first manager bound with the route.
+PLACE_SDRAM_TEXT void bindPatchCablePresets(PatchCableSet* cables, PatchCablePresetValues& values, bool& known) {
+	if (!known) {
+		values.count = cables->numPatchCables;
+		for (int32_t c = 0; c < cables->numPatchCables; ++c) {
+			auto& cable = cables->patchCables[c];
+			values.entries[c] = {
+			    .id = static_cast<uint32_t>(PatchCableSet::getParamId(cable.destinationParamDescriptor, cable.from)),
+			    .value = cable.clipValue.getValue()};
+			values.setPolarityAt(c, cable.polarity);
+		}
+		known = true;
+		// As for fixed parameters, clips may already be bound to these baselines.
+		parameterBaselinesChanged();
+	}
+	else {
+		for (int32_t c = 0; std::cmp_less(c, cables->numPatchCables); ++c) {
+			auto& cable = cables->patchCables[c];
+			values.notePolarity(PatchCableSet::getParamId(cable.destinationParamDescriptor, cable.from), cable.polarity,
+			                    false);
+		}
+	}
+	cables->bindPresetValues(&values);
+}
+
+// A parameter without a saved baseline, as in a song saved before baselines were, takes its value here.
+template <size_t N>
+PLACE_SDRAM_TEXT void bindFixedPresets(ParamSet* set, int32_t* baseline, std::bitset<N>& known) {
+	bool captured = false;
+	for (int32_t p = 0; p < set->getNumParams(); ++p) {
+		if (!known.test(p)) {
+			baseline[p] = set->getClipValue(p);
+			known.set(p);
+			captured = true;
+		}
+	}
+	if (captured) {
+		// Clips may already be bound to the baselines just filled. Otherwise rebinding changes a value
+		// only where its binding changes, which records the change itself, so a clip launch does not
+		// invalidate every resolved value.
+		parameterBaselinesChanged();
+	}
+	set->bindPresetValues(baseline);
 }
 
 template <size_t N>
@@ -127,8 +175,8 @@ void writePresetParams(Serializer& writer, const char* tag, params::Kind kind, c
 	writer.writeOpeningTagBeginning(tag);
 	for (size_t p = 0; p < N; ++p) {
 		char const* name = params::paramKeyForFile(kind, first + p);
-		if (known[p] && strcmp(name, "none") != 0) {
-			writer.writeAttribute(name, values[p]);
+		if (known.test(p) && strcmp(name, "none") != 0) {
+			writer.writeAttribute(name, values.at(p));
 		}
 	}
 	writer.closeTag();
@@ -151,9 +199,9 @@ PLACE_SDRAM_TEXT std::array<char, 80> patchRouteKey(uint32_t id) {
 			break;
 		}
 		if (length != 0) {
-			key[length++] = '.';
+			key.at(length++) = '.';
 		}
-		memcpy(&key[length], part, part_length);
+		memcpy(std::next(key.data(), static_cast<std::ptrdiff_t>(length)), part, part_length);
 		length += part_length;
 	}
 	return key;
@@ -226,63 +274,18 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 		return false;
 	}
 	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
-		auto kind = summary->paramCollection->getParamKind();
+		auto* collection = summary->paramCollection;
+		auto kind = collection->getParamKind();
 		if (kind == params::Kind::PATCH_CABLE) {
-			auto* cables = static_cast<PatchCableSet*>(summary->paramCollection);
-			// A baseline whose polarity isn't known, as one read from a song, which doesn't save it, takes that of
-			// the first manager bound with the route.
-			if (!presets->hasPatchCables) {
-				presets->patchCables.count = cables->numPatchCables;
-				for (int32_t c = 0; c < cables->numPatchCables; ++c) {
-					auto& cable = cables->patchCables[c];
-					presets->patchCables.entries[c] = {.id = static_cast<uint32_t>(PatchCableSet::getParamId(
-					                                       cable.destinationParamDescriptor, cable.from)),
-					                                   .value = cable.clipValue.getValue()};
-					presets->patchCables.setPolarityAt(c, cable.polarity);
-				}
-				presets->hasPatchCables = true;
-				// As for fixed parameters below, clips may already be bound to these baselines.
-				parameterBaselinesChanged();
-			}
-			else {
-				for (int32_t c = 0; std::cmp_less(c, cables->numPatchCables); ++c) {
-					auto& cable = cables->patchCables[c];
-					presets->patchCables.notePolarity(
-					    PatchCableSet::getParamId(cable.destinationParamDescriptor, cable.from), cable.polarity, false);
-				}
-			}
-			cables->bindPresetValues(&presets->patchCables);
-			continue;
+			bindPatchCablePresets(static_cast<PatchCableSet*>(collection), presets->patchCables,
+			                      presets->hasPatchCables);
 		}
-
-		bool patched = kind == params::Kind::PATCHED;
-		if (!patched && kind != params::Kind::UNPATCHED_SOUND && kind != params::Kind::UNPATCHED_GLOBAL) {
-			continue;
+		else if (kind == params::Kind::PATCHED) {
+			bindFixedPresets(static_cast<ParamSet*>(collection), presets->patched.data(), presets->patchedKnown);
 		}
-		auto* set = static_cast<ParamSet*>(summary->paramCollection);
-		int32_t* baseline = patched ? presets->patched.data() : presets->unpatched.data();
-		// A parameter without a saved baseline, as in a song saved before baselines were, takes its value here.
-		bool captured = false;
-		for (int32_t p = 0; p < set->getNumParams(); ++p) {
-			bool known = patched ? presets->patchedKnown.test(p) : presets->unpatchedKnown.test(p);
-			if (!known) {
-				baseline[p] = set->getClipValue(p);
-				if (patched) {
-					presets->patchedKnown.set(p);
-				}
-				else {
-					presets->unpatchedKnown.set(p);
-				}
-				captured = true;
-			}
+		else if (kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) {
+			bindFixedPresets(static_cast<ParamSet*>(collection), presets->unpatched.data(), presets->unpatchedKnown);
 		}
-		if (captured) {
-			// Clips may already be bound to the baselines just filled. Otherwise rebinding changes a value
-			// only where its binding changes, which records the change itself, so a clip launch does not
-			// invalidate every resolved value.
-			parameterBaselinesChanged();
-		}
-		set->bindPresetValues(baseline);
 	}
 	return true;
 }
@@ -369,6 +372,44 @@ PLACE_SDRAM_TEXT void ModControllableAudio::notePresetPatchCablePolarity(uint32_
 	}
 }
 
+PLACE_SDRAM_TEXT void ModControllableAudio::restorePresetPatchCablePolarity(uint32_t id,
+                                                                            std::optional<Polarity> polarity) {
+	if (presets_ != nullptr) {
+		presets_->patchCables.restorePolarity(id, polarity);
+	}
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::readPresetPatchCables(Deserializer& reader, PresetValues* presets) {
+	// Polarities known already, as read before the strengths in a file whose fields are reordered, are kept for their
+	// routes.
+	std::optional<PatchCablePresetValues> polarities_read;
+	if (presets != nullptr) {
+		if (presets->patchCables.polarity_known.any()) {
+			polarities_read = presets->patchCables;
+		}
+		presets->patchCables.clear();
+	}
+	// A route the preset doesn't have has no baseline, which reads as zero.
+	readNamedParameterObject(reader, "presetPatchCables", [&](char const* name, Deserializer& value) {
+		uint32_t id = patchRouteFromKey(name);
+		if (presets != nullptr && id != 0 && presets->patchCables.count < kMaxNumPatchCables) {
+			presets->patchCables.entries.at(presets->patchCables.count++) = {
+			    .id = id, .value = value.readTagOrAttributeValueInt()};
+		}
+	});
+	if (presets != nullptr) {
+		presets->hasPatchCables = true;
+	}
+	if (polarities_read.has_value()) {
+		for (int32_t c = 0; c < polarities_read->count; ++c) {
+			std::optional<Polarity> polarity = polarities_read->polarityAt(c);
+			if (polarity.has_value()) {
+				presets->patchCables.notePolarity(polarities_read->entries.at(c).id, *polarity, true);
+			}
+		}
+	}
+}
+
 PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& writer) const {
 	if (presets_ == nullptr) {
 		return;
@@ -377,17 +418,17 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 		// Writing can service MIDI input, which can change the table, so both tags write one copy of it,
 		// keeping each route's strength and polarity together.
 		const PatchCablePresetValues table = presets_->patchCables;
+		auto entries = std::span(table.entries).first(table.count);
 		writer.writeOpeningTagBeginning("presetPatchCables");
-		for (int32_t c = 0; c < table.count; ++c) {
-			const auto& entry = table.entries[c];
+		for (const auto& entry : entries) {
 			std::array<char, 80> key = patchRouteKey(entry.id);
-			if (key[0] != 0) {
+			if (key.front() != 0) {
 				writer.writeAttribute(key.data(), entry.value);
 			}
 		}
 		writer.closeTag();
-		// Each route's polarity, which a reset recreating it gives it, in a tag of its own, which firmware
-		// reading only the strengths skips.
+		// Each route's polarity, which a reset recreating it gives it, in a tag of its own, which firmware reading
+		// only the strengths skips.
 		if (table.polarity_known.any()) {
 			writer.writeOpeningTagBeginning("presetPatchCablePolarities");
 			for (int32_t c = 0; c < table.count; ++c) {
@@ -408,43 +449,19 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 }
 
 PLACE_SDRAM_TEXT Error ModControllableAudio::readPresetValuesTag(Deserializer& reader, char const* tagName) {
-	if (strcmp(tagName, "presetPatchCables") == 0) {
-		PresetValues* presets = ensurePresets();
-		// Polarities known already, as read before the strengths in a file whose fields are reordered, are kept for
-		// their routes.
-		std::optional<PatchCablePresetValues> polarities_read;
-		if (presets != nullptr) {
-			if (presets->patchCables.polarity_known.any()) {
-				polarities_read = presets->patchCables;
-			}
-			presets->patchCables.clear();
-		}
-		// A route the preset doesn't have has no baseline, which reads as zero.
-		readNamedParameterObject(reader, "presetPatchCables", [&](char const* name, Deserializer& value) {
-			uint32_t id = patchRouteFromKey(name);
-			if (presets != nullptr && id != 0 && presets->patchCables.count < kMaxNumPatchCables) {
-				presets->patchCables.entries.at(presets->patchCables.count++) = {
-				    .id = id, .value = value.readTagOrAttributeValueInt()};
-			}
-		});
-		if (presets != nullptr) {
-			presets->hasPatchCables = true;
-		}
-		if (polarities_read.has_value()) {
-			for (int32_t c = 0; c < polarities_read->count; ++c) {
-				std::optional<Polarity> polarity = polarities_read->polarityAt(c);
-				if (polarity.has_value()) {
-					presets->patchCables.notePolarity(polarities_read->entries.at(c).id, *polarity, true);
-				}
-			}
-		}
-		parameterBaselinesChanged();
-		return Error::NONE;
+	bool cables = strcmp(tagName, "presetPatchCables") == 0;
+	bool polarities = strcmp(tagName, "presetPatchCablePolarities") == 0;
+	bool patched = strcmp(tagName, "presetPatchedParams") == 0;
+	if (!cables && !polarities && !patched && strcmp(tagName, "presetUnpatchedParams") != 0) {
+		return Error::RESULT_TAG_UNUSED;
 	}
-	if (strcmp(tagName, "presetPatchCablePolarities") == 0) {
-		// Written after the strengths. In a file whose fields are reordered, a route not read yet takes an entry,
-		// which reading the strengths keeps the polarity of.
-		PresetValues* presets = ensurePresets();
+	PresetValues* presets = ensurePresets();
+	if (cables) {
+		readPresetPatchCables(reader, presets);
+	}
+	else if (polarities) {
+		// Written after the strengths. In a file whose fields are reordered, a route not read yet takes an entry, which
+		// reading the strengths keeps the polarity of.
 		readNamedParameterObject(reader, "presetPatchCablePolarities", [&](char const* name, Deserializer& value) {
 			uint32_t id = patchRouteFromKey(name);
 			char const* polarity = value.readTagOrAttributeValue();
@@ -459,23 +476,18 @@ PLACE_SDRAM_TEXT Error ModControllableAudio::readPresetValuesTag(Deserializer& r
 			}
 			table.notePolarity(id, stringToPolarity(polarity), true);
 		});
-		return Error::NONE;
 	}
-	if (strcmp(tagName, "presetPatchedParams") == 0 || strcmp(tagName, "presetUnpatchedParams") == 0) {
-		bool patched = strcmp(tagName, "presetPatchedParams") == 0;
-		PresetValues* presets = ensurePresets();
-		if (patched) {
-			readPresetParams(reader, "presetPatchedParams", params::Kind::PATCHED,
-			                 presets != nullptr ? &presets->patched : nullptr,
-			                 presets != nullptr ? &presets->patchedKnown : nullptr);
-		}
-		else {
-			readPresetParams(reader, "presetUnpatchedParams", unpatchedParamKind_,
-			                 presets != nullptr ? &presets->unpatched : nullptr,
-			                 presets != nullptr ? &presets->unpatchedKnown : nullptr);
-		}
-		parameterBaselinesChanged();
-		return Error::NONE;
+	else if (patched) {
+		readPresetParams(reader, "presetPatchedParams", params::Kind::PATCHED,
+		                 presets != nullptr ? &presets->patched : nullptr,
+		                 presets != nullptr ? &presets->patchedKnown : nullptr);
 	}
-	return Error::RESULT_TAG_UNUSED;
+	else {
+		readPresetParams(reader, "presetUnpatchedParams", unpatchedParamKind_,
+		                 presets != nullptr ? &presets->unpatched : nullptr,
+		                 presets != nullptr ? &presets->unpatchedKnown : nullptr);
+	}
+	parameterBaselinesChanged();
+	// Loading without the baselines would lose them, so the load fails.
+	return presets != nullptr ? Error::NONE : Error::INSUFFICIENT_RAM;
 }

@@ -225,6 +225,7 @@
 #include "gui/menu_item/submenu/modulator.h"
 #include "gui/menu_item/swing/interval.h"
 #include "gui/menu_item/synth_mode.h"
+#include "gui/menu_item/track_link.h"
 #include "gui/menu_item/trigger/in/ppqn.h"
 #include "gui/menu_item/trigger/out/ppqn.h"
 #include "gui/menu_item/unison/count.h"
@@ -868,6 +869,7 @@ Submenu editNameMenu{
     },
 };
 
+menu_item::TrackLink track_link_menu{STRING_FOR_TRACK_LINK};
 menu_item::ResetParamValues reset_param_values_menu{STRING_FOR_RESET_PARAM_VALUES};
 
 Submenu audioClipActionsMenu{
@@ -875,6 +877,7 @@ Submenu audioClipActionsMenu{
     {
         &editNameMenu,
         &reset_param_values_menu,
+        &track_link_menu,
         &setClipLengthMenu,
     },
 };
@@ -1501,12 +1504,12 @@ Submenu soundFXMenu{
 
 Submenu soundEditorRootActionsMenu{
     STRING_FOR_ACTIONS,
-    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu},
+    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu, &track_link_menu},
 };
 
 Submenu soundEditorRootDrumActionsMenu{
     STRING_FOR_ACTIONS,
-    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu},
+    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu, &track_link_menu},
 };
 
 Submenu soundEditorRootMenu{
@@ -1689,6 +1692,7 @@ Submenu soundEditorRootActionsMenuMIDIOrCV{
     {
         &editNameMenu,
         &reset_param_values_menu,
+        &track_link_menu,
     },
 };
 
@@ -1847,6 +1851,7 @@ menu_item::Submenu kitGlobalFXActionsMenu{
     {
         &editNameMenu,
         &reset_param_values_menu,
+        &track_link_menu,
         &kitGlobalFXStemExportMenu,
     },
 };

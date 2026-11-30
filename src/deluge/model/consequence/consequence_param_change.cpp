@@ -20,6 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/note/note_row.h"
+#include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_control.h"
@@ -36,6 +37,42 @@ ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* mo
 	paramsBelongToNoteRow = (noteRow != nullptr && modelStack->paramManager == &noteRow->paramManager);
 
 	modelStack->autoParam->captureState(state, stealData);
+}
+
+bool ConsequenceParamChange::isBackedUp(Song* song, ParamCollection const* collection) {
+	for (int32_t i = 0; i < song->backedUpParamManagers.getNumElements(); ++i) {
+		auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
+		for (auto* summary = backup->paramManager.summaries; summary->paramCollection != nullptr; ++summary) {
+			if (summary->paramCollection == collection) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool ConsequenceParamChange::reservePatching(TimeType /*time*/, ModelStack* modelStackWithSong,
+                                             PatchingReservation& reservation) {
+	// The stack is the union's active member.
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+	ModelStackWithParamId& stack = modelStack;
+	if (paramsBelongToNoteRow && !refreshNoteRowPointers(stack)
+	    && !isBackedUp(modelStackWithSong->song, stack.paramCollection)) {
+		return true; // The NoteRow is gone, and these params with it
+	}
+	ParamCollection* collection = stack.paramCollection;
+	if (collection->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE) {
+		return true;
+	}
+	auto* cables = static_cast<PatchCableSet*>(collection);
+	ClipParamValue* scalar = cables->getClipValueStorage(stack.paramId);
+	if (scalar == nullptr) {
+		// A free cable slot too, which, e.g., a preset save may have filled since.
+		return reservation.addRoute(cables);
+	}
+	// Restoring a route to no automation, offset or baseline deletes it, freeing its slot for routes created after.
+	bool deletes = state.nodes.getNumElements() == 0 && state.clipValue == 0 && scalar->getPresetValue() == 0;
+	return !deletes || reservation.removeRoute(cables);
 }
 
 Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSong) {
@@ -153,4 +190,27 @@ PLACE_SDRAM_TEXT Error ConsequenceClipValueChange::revert(TimeType /*time*/, Mod
 	MIDIParamCollection::InactiveClipsSilent silent(silent_for_inactive_midi_clips_);
 	collection->notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 	return Error::NONE;
+}
+
+// Recreating a route needs a free cable slot and patching. Restoring one to no automation, offset or baseline deletes
+// it, freeing its slot for routes created after.
+PLACE_SDRAM_TEXT bool ConsequenceClipValueChange::reservePatching(TimeType /*time*/, ModelStack* model_stack,
+                                                                  PatchingReservation& reservation) {
+	ModelStackWithParamId& stack = recorded();
+	if (belongs_to_note_row_ && !ConsequenceParamChange::refreshNoteRowPointers(stack)
+	    && !ConsequenceParamChange::isBackedUp(model_stack->song, stack.paramCollection)) {
+		return true; // The NoteRow is gone, and these params with it
+	}
+	ParamCollection* collection = stack.paramCollection;
+	if (collection->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE) {
+		return true;
+	}
+	auto* cables = static_cast<PatchCableSet*>(collection);
+	ClipParamValue* clip = cables->getClipValueStorage(stack.paramId);
+	if (clip == nullptr) {
+		return reservation.addRoute(cables);
+	}
+	AutoParam* param = cables->getParam(stack.paramId);
+	bool deletes = (param == nullptr || !param->isAutomated()) && clip_value_ == 0 && clip->getPresetValue() == 0;
+	return !deletes || reservation.removeRoute(cables);
 }

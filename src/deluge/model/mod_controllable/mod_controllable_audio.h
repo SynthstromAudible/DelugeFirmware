@@ -35,6 +35,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include <bitset>
+#include <optional>
 
 class Clip;
 class Knob;
@@ -54,12 +55,15 @@ public:
 	// Copies the other's baselines, and whether they may be late.
 	void clonePresetsFrom(ModControllableAudio const& other);
 	bool bindPresetValues(ParamManager* manager) override;
+	bool isBoundToPresetValues(ParamManager* manager) override;
 	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
 	void presetValuesEstablished() override { presets_late_ = false; }
-	bool isBoundToPresetValues(ParamManager* manager) override;
+	[[nodiscard]] bool isQuantizedStuttering() const override { return stutterer.isQuantizedStutter(this); }
 	int32_t* reuseZeroPresetPatchCable(Song* song, uint32_t id);
 	// A preset saved the route with this polarity, which a reset recreating it gives it.
 	void notePresetPatchCablePolarity(uint32_t id, Polarity polarity);
+	// Undo gives the route's baseline back the polarity it had, or none known.
+	void restorePresetPatchCablePolarity(uint32_t id, std::optional<Polarity> polarity);
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
 	[[nodiscard]] const PatchCablePresetValues& getPresetPatchCableValues() const;
 	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
@@ -79,6 +83,8 @@ private:
 	PresetValues* presets_ = nullptr;
 	bool presets_late_ = false;
 	PresetValues* ensurePresets();
+	// Reads a song's route baselines into presets, or, without them, past them.
+	static void readPresetPatchCables(Deserializer& reader, PresetValues* presets);
 	void freePresets();
 	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
 	static bool readLayeredParamTag(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
@@ -93,7 +99,8 @@ public:
 	void writeTagsToFile(Serializer& writer, bool savingSong = true);
 	virtual Error readTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                              int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
-	// Reads the baselines a song saves for the output: RESULT_TAG_UNUSED for another tag.
+	// Reads the baselines a song saves for the output: RESULT_TAG_UNUSED for another tag, and INSUFFICIENT_RAM
+	// without memory to hold them, as loading without them would lose them.
 	Error readPresetValuesTag(Deserializer& reader, char const* tagName);
 	// A song's baselines for the output, which readPresetValuesTag() reads back.
 	void writePresetValuesToFile(Serializer& writer) const;

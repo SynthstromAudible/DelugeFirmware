@@ -40,8 +40,8 @@ void enqueueOLEDFrame(const uint8_t* /*image*/) {
 void enqueueCVMessage(int /*channel*/, uint32_t /*message*/) {
 	unbuiltFirmware();
 }
+// Sends the display's image down its link, which with no panel on it has nothing to send to.
 void oledRoutine() {
-	unbuiltFirmware();
 }
 void R_RSPI_SendBasic32(uint8_t /*channel*/, uint32_t /*data*/) {
 	unbuiltFirmware();
@@ -65,8 +65,9 @@ int32_t uartGetTxBufferFullnessByItem(int32_t /*item*/) {
 int32_t uartGetTxBufferSpace(int32_t /*item*/) {
 	unbuiltFirmware();
 }
-void uartFlushIfNotSending(int32_t /*item*/) {
-	unbuiltFirmware();
+// Sends what's buffered down the port, which leaves it whether or not anything is on the other end.
+void uartFlushIfNotSending(int32_t item) {
+	uartItems[item].txBufferReadPos = uartItems[item].txBufferWritePos;
 }
 void uartPrint(char const* /*output*/) {
 	unbuiltFirmware();
