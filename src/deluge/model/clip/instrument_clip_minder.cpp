@@ -35,6 +35,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
@@ -562,12 +563,14 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 }
 
 void InstrumentClipMinder::cycleThroughScales() {
-	displayScaleName(currentSong->cycleThroughScales());
+	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{});
+	displayScaleName(currentSong->project.scale.key.getCurrentScale());
 }
 
 // Returns if the scale could be changed or not
 bool InstrumentClipMinder::setScale(Scale newScale) {
-	Scale result = currentSong->setScale(newScale);
+	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
+	const Scale result = error == Error::NONE ? newScale : NO_SCALE;
 	if (result == NO_SCALE) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE));
 		return false;

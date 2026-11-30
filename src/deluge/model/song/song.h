@@ -154,11 +154,11 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	Scale cycleThroughScales();
+	Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
 	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
 	/// could not be completed.
-	Scale setScale(Scale newScale);
+	Scale setScale(Scale newScale, DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
 	bool setScaleNotes(NoteSet newScale, DetachedRowsSink* sink = nullptr);

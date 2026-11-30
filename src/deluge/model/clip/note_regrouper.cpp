@@ -83,7 +83,7 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 
 std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::ScaleChange& change,
                                                   deluge::music::AccidentalHandling handling, int32_t pending_transpose,
-                                                  std::vector<NoteRow>* detached) {
+                                                  std::vector<DetachedRow>* detached) {
 	NoteRowVector& noteRows = clip_.noteRows;
 	const RegroupPlanner planner{modelStack_->song->project.scale.key, change, handling, pending_transpose};
 
@@ -178,7 +178,7 @@ void NoteRegrouper::moveRow(NoteRow& row, int32_t rowIndex, int32_t newY) {
 	row.setY(static_cast<int16_t>(newY));
 }
 
-bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vector<NoteRow>* detached) {
+bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vector<DetachedRow>* detached) {
 	NoteRowVector& noteRows = clip_.noteRows;
 
 	// Insertion sort: rows are few, and moves small
@@ -235,9 +235,10 @@ bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vect
 			if (k == survivorIndex) {
 				continue;
 			}
+			const deluge::project::DocNoteRow* was = noteRows[k].docNoteRow_;
 			NoteRow taken = clip_.detachNoteRowAtIndex(k);
 			if (detached != nullptr) {
-				detached->push_back(std::move(taken)); // within what was reserved
+				detached->push_back({.was = was, .row = std::move(taken)}); // within what was reserved
 			}
 			wasInScale.erase(wasInScale.begin() + k);
 		}

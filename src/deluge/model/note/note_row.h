@@ -161,7 +161,7 @@ public:
 	                     int32_t numRepeatsRounded, Action* action);
 	void toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAndPlaybackIsOn);
 	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
-	bool hasNoNotes();
+	bool hasNoNotes() const;
 	void resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound);
 	void writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip* clip);
 	/// @brief Rebuild the DOM note pool from the engine note vector (save-time scratch).
@@ -173,7 +173,7 @@ public:
 	void writeNoteAnchors(Serializer& writer);
 	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
-	inline int32_t getNoteCode() { return y(); }
+	inline int32_t getNoteCode() const { return y(); }
 	void writeToFlash();
 	void readFromFlash(InstrumentClip* parentClip);
 	uint32_t getNumNotes();

@@ -25,8 +25,10 @@
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
+#include "model/edits/change_scale.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -316,18 +318,187 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	clip->noteRows[1].notes[0].pos = 48;
 	clip->noteRows[1].setMuted(true);
 	clip->noteRows[1].setLoopLengthIfIndependent(96);
-	std::vector<NoteRow> detached;
+	std::vector<DetachedRow> detached;
 	const deluge::music::ScaleChange sharpen = deluge::music::degree_change(kMajor, 3, 1);
 	const auto restructured =
 	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0, &detached);
 	check(restructured.has_value() && *restructured, "sharpening F restructures the rows");
 	check(detached.size() == 1, "one row is merged away");
 	if (detached.size() == 1) {
-		check(detached[0].muted() && detached[0].loopLengthIfIndependent() == 96,
+		check(detached[0].row.muted() && detached[0].row.loopLengthIfIndependent() == 96,
 		      "the merged-away F# row keeps its mute and its own length");
-		check(detached[0].docNoteRow_ == nullptr, "and is unbound from the document");
+		check(detached[0].row.docNoteRow_ == nullptr && detached[0].was != nullptr,
+		      "and is unbound from the document, remembering which row it was");
 	}
 	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#");
+}
+
+using deluge::edits::ChangeScale;
+namespace scale = deluge::edits::scale;
+
+/// Applies @p request as the UI does: one ChangeScale, in a step of its own.
+Error change(Song* song, deluge::edits::ScaleChangeRequest request) {
+	return deluge::edits::change_scale(*song, std::move(request));
+}
+
+int32_t undo_steps() {
+	int32_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		steps++;
+	}
+	return steps;
+}
+
+void undo() {
+	actionLogger.revert(BEFORE, false, false);
+}
+
+void redo() {
+	actionLogger.revert(AFTER, false, false);
+}
+
+void undo_of_a_set_scale_is_exact() {
+	Song* song = clip_with({60, 61, 62, 64, 65, 67, 69, 70, 71});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "setting pentatonic minor applies");
+	const std::vector<RowShape> after = shape_of(at.clip);
+	check(after != start, "and moves notes");
+	check(undo_steps() == 1, "as one undo step");
+	undo();
+	check_shape(start, at.clip, "undo puts every row, note and marker back");
+	check(song->project.scale.key.modeNotes == kMajor, "and the major scale");
+	redo();
+	check_shape(after, at.clip, "redo moves them again");
+	check(song->project.scale.key.modeNotes == (NoteSet{0, 3, 5, 7, 10}), "to pentatonic minor");
+	undo();
+	check_shape(start, at.clip, "and a second undo is as exact as the first");
+}
+
+void undo_after_a_merge_brings_the_row_back_whole() {
+	Song* song = clip_with({65, 66});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	add_note(at, 65, 48);
+	// The F# row: a note colliding with F's at 0 (dropped by the merge), one at 24, muted, with a length of its own
+	add_note(at, 66, 24);
+	NoteRow* f_sharp = nullptr;
+	for (int32_t r = 0; r < std::ssize(at.clip->noteRows); r++) {
+		if (at.clip->noteRows[r].y() == 66) {
+			f_sharp = &at.clip->noteRows[r];
+		}
+	}
+	check(f_sharp != nullptr, "the F# row is there");
+	if (f_sharp == nullptr) {
+		return;
+	}
+	f_sharp->setMuted(true);
+	f_sharp->setLoopLengthIfIndependent(96);
+	const std::vector<RowShape> start = shape_of(at.clip);
+	check(change(song, scale::ChangeDegree{.y_visual_within_octave = 3, .by = 1}) == Error::NONE,
+	      "sharpening F applies");
+	check(std::ssize(at.clip->noteRows) == 1, "F's row merges into F#'s");
+	undo();
+	check_shape(start, at.clip, "undo brings back both rows and the note the merge dropped");
+	bool restored = false;
+	for (int32_t r = 0; r < std::ssize(at.clip->noteRows); r++) {
+		const NoteRow& row = at.clip->noteRows[r];
+		if (row.y() == 66) {
+			restored = row.muted() && row.loopLengthIfIndependent() == 96 && row.docNoteRow_ != nullptr;
+		}
+	}
+	check(restored, "the F# row is muted again, with its own length, bound to the document");
+	redo();
+	check(std::ssize(at.clip->noteRows) == 1, "redo merges them again");
+	undo();
+	check_shape(start, at.clip, "and undo splits them again");
+}
+
+void two_scale_changes_are_two_steps() {
+	Song* song = clip_with({60, 64, 67});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	// The song is in major; the chord layout switches to major from dorian and back, as here from major to dorian
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a switch to dorian applies");
+	check(change(song, scale::SetScale{kMajor}) == Error::NONE, "and the switch back to major");
+	check(undo_steps() == 2, "as two undo steps");
+	undo();
+	check(song->project.scale.key.modeNotes == kDorian, "one undo leaves dorian");
+	undo();
+	check(song->project.scale.key.modeNotes == kMajor, "and the second the major scale before it");
+}
+
+void a_root_change_and_entering_scale_mode_undo() {
+	Song* song = clip_with({60, 61, 64});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	const int16_t root = song->project.scale.key.rootNote;
+	check(change(song, scale::ChangeRoot{.root = 2, .clip_keeping_scroll = std::nullopt}) == Error::NONE,
+	      "a root change applies");
+	check(song->project.scale.key.rootNote == 2, "to D");
+	undo();
+	check(song->project.scale.key.rootNote == root, "undo puts the root back");
+
+	at.clip->inScaleMode = false;
+	const deluge::project::ClipAddress address{.clip_id = at.clip->id()};
+	check(change(song, scale::EnterScaleMode{.clip = address, .root = 0}) == Error::NONE,
+	      "entering scale mode applies");
+	check(at.clip->inScaleMode, "the clip is in scale mode");
+	undo();
+	check(!at.clip->inScaleMode, "undo takes it out again");
+}
+
+void at_the_undo_limit_older_steps_go() {
+	Song* song = clip_with({60, 61, 62, 64, 65, 67, 69, 71});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	actionLogger.set_budget_for_test(1);
+	check(change(song, scale::SetScale{NoteSet{0, 2, 3, 5, 7, 8, 10}}) == Error::NONE, "a first change applies");
+	const std::vector<RowShape> before = shape_of(at.clip);
+	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a big change at the limit applies");
+	actionLogger.enforce_budget();
+	check(undo_steps() == 1, "the older step is dropped, the newest kept");
+	undo();
+	check_shape(before, at.clip, "and the newest still undoes exactly");
+	actionLogger.reset_budget_for_test();
+}
+
+void with_no_room_for_its_undo_the_change_applies_and_history_goes() {
+	Song* song = clip_with({60, 61, 64});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
+	// A row of 37 notes: copying it is the snapshot's one allocation of that size, which is made to fail
+	constexpr int32_t kNotes = 37;
+	{
+		ClipStack at{song};
+		for (int32_t n = 1; n < kNotes; n++) {
+			add_note(at, 60, n * 48);
+		}
+	}
+	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note));
+	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change with no room for its undo");
+	check(song->project.scale.key.modeNotes == (NoteSet{0, 3, 5, 7, 10}), "still applies");
+	check(actionLogger.history_broken(), "and breaks the history");
+	actionLogger.settle();
+	check(undo_steps() == 0, "which the next safe point drops, so no older step replays onto moved rows");
 }
 
 int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
@@ -340,6 +511,13 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	major_to_pentatonic_and_back_never_refuses();
 	sharpening_a_degree_keeps_accidentals_pitch();
 	a_merge_detaches_the_merged_away_row_whole();
+	undo_of_a_set_scale_is_exact();
+	undo_after_a_merge_brings_the_row_back_whole();
+	two_scale_changes_are_two_steps();
+	a_root_change_and_entering_scale_mode_undo();
+	at_the_undo_limit_older_steps_go();
+	with_no_room_for_its_undo_the_change_applies_and_history_goes();
+	actionLogger.deleteAllLogs();
 	if (failures == 0) {
 		std::fprintf(io.out, "scale_change: OK\n");
 	}

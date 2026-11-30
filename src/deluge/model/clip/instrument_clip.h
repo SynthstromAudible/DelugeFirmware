@@ -58,6 +58,8 @@ struct PendingNoteOn;
 
 enum class VerticalNudgeType { ROW, OCTAVE };
 
+struct DetachedRow;
+
 class InstrumentClip final : public Clip {
 public:
 	InstrumentClip(Song& song, bool initViewFromSong = true, uint32_t loadedId = 0);
@@ -89,14 +91,15 @@ public:
 	std::expected<bool, Error> replaceMusicalMode(const ScaleChange& changes, ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,
-	                                              std::vector<NoteRow>* detached = nullptr);
-	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey);
+	                                              std::vector<DetachedRow>* detached = nullptr);
+	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
+	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
 	///        lineage anchor under @p lineageKey (music/accidentals.h), as an interval above @p key's root. So an
 	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
-	///        counts for nothing. Deletes empty rows too.
+	///        counts for nothing. Changes nothing.
 	void seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent, const deluge::music::MusicalKey& key,
-	                                          const deluge::music::MusicalKey& lineageKey);
+	                                          const deluge::music::MusicalKey& lineageKey) const;
 	/// @return The pitch whose row @p yNote is drawn on: the in-key note below it in a sharp key, above it in a flat
 	///         key; @p yNote itself when in key, or when this clip is not in scale mode.
 	int32_t getDisplayAnchorYNote(int32_t yNote, Song* song);
@@ -105,7 +108,7 @@ public:
 	/// A scale clip nudged by scale degrees moves its notes as a scale change does (accidentals follow their anchor,
 	/// rows may merge, the merged-away ones into @p detached when given).
 	bool nudgeNotesVertically(int32_t direction, VerticalNudgeType, ModelStackWithTimelineCounter* modelStack,
-	                          std::vector<NoteRow>* detached = nullptr);
+	                          std::vector<DetachedRow>* detached = nullptr);
 	void expectNoFurtherTicks(Song* song, bool actuallySoundChange = true) override;
 	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false) const override;
 	NoteRow* createNewNoteRowForYVisual(int32_t, Song* song);

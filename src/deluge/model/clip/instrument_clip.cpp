@@ -1404,7 +1404,7 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange&
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
-                                                              std::vector<NoteRow>* detached) {
+                                                              std::vector<DetachedRow>* detached) {
 	if (!isScaleModeClip()) {
 		return false;
 	}
@@ -1425,40 +1425,24 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange&
 	return restructured;
 }
 
-void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOctavePresent, MusicalKey key) {
-	for (int32_t i = 0; i < std::ssize(noteRows);) {
-		NoteRow* thisNoteRow = &noteRows[i];
-
-		if (!thisNoteRow->hasNoNotes()) {
-			notesWithinOctavePresent.add(key.intervalOf(thisNoteRow->getNoteCode()));
-			i++;
-		}
-
-		// If this NoteRow has no notes, delete it, otherwise we'll have problems as the musical mode is changed
-		else {
-			unbindNoteRowStructure(noteRows[i]);
-			noteRows.deleteNoteRowAtIndex(i);
+void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOctavePresent, MusicalKey key) const {
+	for (const NoteRow& row : noteRows) {
+		if (!row.hasNoNotes()) {
+			notesWithinOctavePresent.add(key.intervalOf(row.getNoteCode()));
 		}
 	}
 }
 
 void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent,
                                                           const deluge::music::MusicalKey& key,
-                                                          const deluge::music::MusicalKey& lineageKey) {
+                                                          const deluge::music::MusicalKey& lineageKey) const {
 	const deluge::music::SpelledKey spelledLineageKey{lineageKey};
-	for (int32_t i = 0; i < std::ssize(noteRows);) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		// A row with no notes is deleted, or the scale change to come would have it in its way
-		if (thisNoteRow->hasNoNotes()) {
-			unbindNoteRowStructure(noteRows[i]);
-			noteRows.deleteNoteRowAtIndex(i);
-			continue;
-		}
+	for (const NoteRow& row : noteRows) {
 		// An in-key row is its own anchor, and an accidental row has the anchor it is displayed on. Its unmarked notes
 		// share that, so only the first of them counts; marked notes name their own.
-		const int32_t y = thisNoteRow->getNoteCode();
+		const int32_t y = row.getNoteCode();
 		bool unmarkedCounted = false;
-		for (const Note& note : thisNoteRow->notes) {
+		for (const Note& note : row.notes) {
 			if (note.anchor.is_derived() && unmarkedCounted) {
 				continue;
 			}
@@ -1469,7 +1453,6 @@ void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithin
 				anchorsWithinOctavePresent.add(static_cast<int8_t>(key.intervalOf(anchor)));
 			}
 		}
-		i++;
 	}
 }
 
@@ -1501,7 +1484,8 @@ void InstrumentClip::transpose(int32_t semitones, ModelStackWithTimelineCounter*
 }
 
 bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType type,
-                                          ModelStackWithTimelineCounter* modelStack, std::vector<NoteRow>* detached) {
+                                          ModelStackWithTimelineCounter* modelStack,
+                                          std::vector<DetachedRow>* detached) {
 	// This method transposes every note row by up to an octave per call, currently
 	// used by the "hold and turn vertical encoder" and "shift + hold and turn
 	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no

@@ -794,7 +794,7 @@ Error Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITransp
 			continue;
 		}
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
-		std::vector<NoteRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
+		std::vector<DetachedRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
 		const std::expected<bool, Error> done = instrumentClip->replaceMusicalMode(
 		    changes, modelStackWithTimelineCounter, accidentalHandling, pendingTranspose, detached);
 		if (!done && error == Error::NONE) {
@@ -3111,7 +3111,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 	}
 }
 
-Scale Song::cycleThroughScales() {
+Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
 	auto startScale = project.scale.key.getCurrentScale();
 	auto currentScale = startScale;
 	auto newScale = currentScale;
@@ -3120,20 +3120,20 @@ Scale Song::cycleThroughScales() {
 	do {
 		newScale = static_cast<Scale>(mod(newScale + 1, NUM_PRESET_SCALES + 1));
 		if (newScale == USER_SCALE || !project.scale.disabled_preset_scales[newScale]) {
-			currentScale = setScale(newScale);
+			currentScale = setScale(newScale, sink);
 		}
 	} while (newScale != currentScale && newScale != startScale);
 	return newScale;
 }
 
 /// Returns CUSTOM_SCALE_WITH_MORE_THAN_7_NOTES we can't use the newScale
-Scale Song::setScale(Scale newScale) {
+Scale Song::setScale(Scale newScale, DetachedRowsSink* sink) {
 	// Make sure newScale is a legal one
-	if (0 <= newScale && newScale < NUM_PRESET_SCALES && setScaleNotes(presetScaleNotes[newScale])) {
+	if (0 <= newScale && newScale < NUM_PRESET_SCALES && setScaleNotes(presetScaleNotes[newScale], sink)) {
 		return newScale;
 	}
 	else if (newScale == NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
-	         && setScaleNotes(project.scale.user_scale_notes)) {
+	         && setScaleNotes(project.scale.user_scale_notes, sink)) {
 		return newScale;
 	}
 	else {

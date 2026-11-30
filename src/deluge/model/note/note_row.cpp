@@ -3271,7 +3271,7 @@ void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
 	}
 }
 
-bool NoteRow::hasNoNotes() {
+bool NoteRow::hasNoNotes() const {
 	return notes.empty();
 }
 

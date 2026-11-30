@@ -59,6 +59,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_address_for.h"
@@ -214,8 +215,7 @@ ActionResult InstrumentClipView::commandLearnUserScale() {
 	if (!clip->inScaleMode) {
 		commandEnterScaleMode();
 	}
-	NoteSet notes = currentSong->anchorsInScaleModeClips(currentSong->project.scale.key);
-	currentSong->setScaleNotes(notes);
+	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::LearnUserScale{});
 	recalculateColours();
 	uiNeedsRendering(this);
 	// Hook point for specificMidiDevice
@@ -4916,7 +4916,9 @@ void InstrumentClipView::offsetNoteCodeAction(int32_t newOffset) {
 	if (getCurrentOutputType() != OutputType::KIT) {
 		// If in scale mode, edit the scale
 		if (getCurrentInstrumentClip()->inScaleMode) {
-			currentSong->changeMusicalMode(yVisualWithinOctave, newOffset);
+			(void)deluge::edits::change_scale(
+			    *currentSong, deluge::edits::scale::ChangeDegree{.y_visual_within_octave = yVisualWithinOctave,
+			                                                     .by = static_cast<int8_t>(newOffset)});
 			// If we're shifting the root note, compensate scrolling
 			if (yVisualWithinOctave == 0) {
 				getCurrentInstrumentClip()->yScroll += newOffset;
@@ -5718,10 +5720,10 @@ int32_t InstrumentClipView::setupForEnteringScaleMode(int32_t newRootNote, int32
 
 doneLookingForRootNoteOnScreen:
 
-	// Need to figure out the scale first...
-	getCurrentInstrumentClip()->inScaleMode = true;
-	// Computation to find out what notes in scale
-	currentSong->setRootNoteForClipEnteringScaleMode(newRootNote, *getCurrentInstrumentClip());
+	// Into scale mode, keeping the song's scale whenever the clip's notes fit it: one undo step
+	(void)deluge::edits::change_scale(
+	    *currentSong, deluge::edits::scale::EnterScaleMode{.clip = {.clip_id = getCurrentInstrumentClip()->id()},
+	                                                       .root = static_cast<int16_t>(newRootNote)});
 
 	int32_t yVisual = getCurrentInstrumentClip()->getYVisualFromYNote(pinAnimationToYNote, currentSong);
 
@@ -5912,7 +5914,10 @@ void InstrumentClipView::exitScaleMode() {
 void InstrumentClipView::setupChangingOfRootNote(int32_t newRootNote, int32_t yDisplay) {
 	int32_t oldYVisual = getYVisualFromYDisplay(yDisplay);
 	int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYVisual(oldYVisual, currentSong);
-	currentSong->setRootNote(newRootNote, getCurrentInstrumentClip()); // Computation to find out what scale etc
+	(void)deluge::edits::change_scale(
+	    *currentSong, deluge::edits::scale::ChangeRoot{.root = static_cast<int16_t>(newRootNote),
+	                                                   .clip_keeping_scroll = deluge::project::ClipAddress{
+	                                                       .clip_id = getCurrentInstrumentClip()->id()}});
 
 	int32_t newYVisual = getCurrentInstrumentClip()->getYVisualFromYNote(yNote, currentSong);
 	int32_t scrollChange = newYVisual - oldYVisual;
@@ -6210,13 +6215,15 @@ ActionResult InstrumentClipView::commandTransposeKey(int32_t offset) {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	auto nudgeType = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
-	if (!clip->nudgeNotesVertically(offset, nudgeType, modelStack)) {
-		// Out of range, so nothing changed - leave the undo history alone.
+	const bool byOctave = !Buttons::isShiftButtonPressed();
+	if (deluge::edits::change_scale(*currentSong, deluge::edits::scale::NudgeRows{.clip = {.clip_id = clip->id()},
+	                                                                              .direction = offset,
+	                                                                              .by_octave = byOctave})
+	    != Error::NONE) {
+		// Out of range, so nothing changed and no undo step was made
 		return ActionResult::DEALT_WITH;
 	}
-
-	actionLogger.deleteAllLogs(); // Can't undo past this
+	(void)modelStack;
 
 	recalculateColours();
 	uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
