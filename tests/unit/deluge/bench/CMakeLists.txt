@@ -13,6 +13,7 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${_app}/bench/float_filter_cases.cpp
     ${_app}/bench/float_voice_cases.cpp
     ${_app}/bench/float_warp_cases.cpp
+    ${_app}/bench/float_wavetable_cases.cpp
     ${_app}/bench/float_pool_cases.cpp
     ${_app}/bench/physical_cases.cpp
     ${_app}/bench/macro_cases.cpp

@@ -80,6 +80,7 @@
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"
+#include "dsp/float/osc/wavetable_probe.h"
 #include "dsp/float/vca/vca.h"
 #include "dsp/float/warp/warp_osc.h"
 #include "synth/pool/blep_voice.h"
@@ -2525,6 +2526,75 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief A float_wavetable case's run-time settings.
+struct FloatWavetableSettings {
+	uint32_t frames = 64; ///< The table's frames.
+	dsp::f32 angle = 0.f; ///< The rotated read's angle in degrees (ignored by the flat read).
+};
+
+/// @brief The float_wavetable cases' shared table: the largest layout the list writes, in SDRAM on the device. Each
+/// case rewrites it at setup.
+[[nodiscard]] std::span<std::byte> float_wavetable_table();
+/// @brief f0/fs of lane @p lane at 44.1 kHz: 110 Hz · 1.5^lane, as the warp cases' lanes play.
+[[nodiscard]] dsp::f32 float_wavetable_lane_frequency(std::size_t lane);
+/// @brief An output block of kMaxBlock samples over V (f32 or Pack<f32, 4>), in on-chip SRAM on the device.
+template <class V>
+[[nodiscard]] std::span<V> float_wavetable_out();
+
+/// @brief The wavetable layout probe (dsp::fp::wt_probe) at 1×: one read loop in one layout and gather form, over N
+/// voices.
+/// @details **Timed state:** lane l plays 110 Hz · 1.5^l, its band by the probe's rule, at position 0.3 (flat) or 0.5
+/// (rotated) and the case's angle; the phasors carry from block to block from rest at setup, under flush-to-zero. The
+/// table (synthetic, `wt_probe::probe_sample`) is written at setup, untimed. Cycles are per voice-sample.
+/// @tparam L The layout. @tparam G The gather form. @tparam kRotated The rotated loop (WAVETABLE_2D) or the flat one.
+/// @tparam kPrefetch The rotated loop's prefetch. @tparam N 1 or 4 voices.
+template <dsp::fp::wt_probe::Layout L, dsp::fp::wt_probe::Gather G, bool kRotated, bool kPrefetch, std::size_t N>
+class FloatWavetableCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The voices per block.
+	/// @brief The signal type: f32 or Pack<f32, N>.
+	using V = std::conditional_t<N == 1, dsp::f32, dsp::Pack<dsp::f32, N>>;
+
+	/// @brief A case of @p settings.
+	explicit FloatWavetableCase(FloatWavetableSettings settings) : settings_{settings} {}
+	/// @brief Writes the table and configures every lane.
+	void setup(std::size_t /*n*/) {
+		flush_.enable();
+		const std::span<std::byte> table = float_wavetable_table();
+		dsp::fp::wt_probe::write_layout(L, settings_.frames, table);
+		const dsp::fp::wt_probe::View view{table.data(), L, settings_.frames};
+		for (std::size_t lane = 0; lane < N; ++lane) {
+			const auto b = dsp::fp::wt_probe::block_of(view, float_wavetable_lane_frequency(lane),
+			                                           kRotated ? 0.5f : 0.3f, kRotated ? settings_.angle : 0.f);
+			if constexpr (N == 1) {
+				block_ = b;
+			}
+			else {
+				dsp::set_lane(block_, lane, b);
+			}
+		}
+		state_ = {};
+	}
+	/// @brief Renders one block.
+	void block(std::size_t n) {
+		[[maybe_unused]] const auto flush = flush_.scope();
+		const dsp::fp::wt_probe::View view{float_wavetable_table().data(), L, settings_.frames};
+		const std::span<V> out = float_wavetable_out<V>().first(n);
+		if constexpr (kRotated) {
+			dsp::fp::wt_probe::render_rotated<L, G, kPrefetch, V>(view, block_, state_, out);
+		}
+		else {
+			dsp::fp::wt_probe::render_flat<L, G, V>(view, block_, state_, out);
+		}
+	}
+
+private:
+	FloatWavetableSettings settings_;
+	dsp::fp::wt_probe::BlockT<V> block_{};
+	dsp::fp::wt_probe::StateT<V> state_{};
+	FloatBenchFlush flush_;
+};
+
 /// @brief The float_pool cases' pool: the BLEP voice, up to 8 parts (two Poly4 banks), blocks up to kMaxBlock.
 using FloatPool = synth::fp::VoicePool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
 
@@ -2667,6 +2737,10 @@ enum class CaseList : uint8_t {
 	/// engine's decimator and the 47-tap FIR alone over four voices and one, then the feedback chain's two cases from
 	/// the chain list, as in the delay list.
 	FLOAT_WARP,
+	/// The calibration loop, the float table saw for reference, the wavetable layout probe (T0 of the float warp
+	/// wavetable design): the flat read in three layouts and the rotated read in three, each in two gather forms, at
+	/// 8, 64 and 256 frames, at 1×, then the feedback chain's two cases from the chain list, as in the delay list.
+	FLOAT_WAVETABLE,
 	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
 	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two
 	/// cases from the chain list, as in the delay list.
@@ -2734,6 +2808,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_FILTERS;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_VOICE;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_WARP)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WARP;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WAVETABLE;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_POOL)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)

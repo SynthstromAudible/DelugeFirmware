@@ -194,6 +194,18 @@ modulation on one voice, SUPER (seven copies at 1×, a pulse, three copies, one 
 extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
 are in `docs/dev/a9_dsp_performance.md`.
 
+The `float_wavetable` list is the float warp engine's wavetable layout probe (T0 of
+`docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`, `dsp::fp::wt_probe`): a synthetic int16 table read
+at 1× over four voices (110 Hz · 1.5^lane) and one, by the flat loop (WAVETABLE) in frame-major, phase-pair and
+frame-pair layouts at 8, 64 and 256 frames, and by the rotated loop (WAVETABLE_2D) in frame-major and 4 × 4 tiles at
+256 frames (20°, 45°, 90°, with and without a prefetch eight samples ahead) and in 2 × 2 quads at 64, each in two
+gather forms (`staged`: scalar loads through a stack array; `lanes`: Argon lane loads), beside the table saw and the two
+controls. The table (about 4.8 MiB) is one SDRAM static, rewritten at each case's setup. Cycles are per voice-sample.
+It runs as three images: `DELUGE_DSP_BENCH_ONLY=wt_flat`; `DELUGE_DSP_BENCH_ONLY=f256` with
+`DELUGE_DSP_BENCH_SKIP=wt_flat` (rotated, 256 frames); and `DELUGE_DSP_BENCH_ONLY=wt_rot` with
+`DELUGE_DSP_BENCH_SKIP=f256` (rotated, 64 frames). The figures are in `docs/dev/a9_dsp_performance.md`, "Float
+wavetable".
+
 The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
 between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three

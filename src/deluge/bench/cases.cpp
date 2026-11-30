@@ -1136,6 +1136,94 @@ std::span<const Case> float_warp_list() {
 	return float_warp.cases();
 }
 
+/// @brief The float wavetable list: the layout probe.
+std::span<const Case> float_wavetable_list() {
+	static const auto float_wavetable = [] {
+		using dsp::fp::wt_probe::Gather;
+		using dsp::fp::wt_probe::Layout;
+		constexpr Layout kFm = Layout::FRAME_MAJOR;
+		constexpr Layout kPp = Layout::PHASE_PAIRS;
+		constexpr Layout kFp = Layout::FRAME_PAIRS;
+		constexpr Layout kQuads = Layout::QUADS;
+		constexpr Layout kTiles = Layout::TILES;
+		constexpr Gather kStaged = Gather::STAGED;
+		constexpr Gather kLanes = Gather::LANES;
+		CaseArray<37> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f64_poly4,
+		                  FloatWavetableCase<kFm, kStaged, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_lanes_f64_poly4,
+		                  FloatWavetableCase<kFm, kLanes, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_pp_staged_f64_poly4,
+		                  FloatWavetableCase<kPp, kStaged, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_pp_lanes_f64_poly4,
+		                  FloatWavetableCase<kPp, kLanes, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fp_staged_f64_poly4,
+		                  FloatWavetableCase<kFp, kStaged, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fp_lanes_f64_poly4,
+		                  FloatWavetableCase<kFp, kLanes, false, false, 4>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f256_poly4,
+		                  FloatWavetableCase<kFm, kStaged, false, false, 4>{{.frames = 256}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_lanes_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, false, false, 4>{{.frames = 256}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f8_poly4,
+		                  FloatWavetableCase<kFm, kStaged, false, false, 4>{{.frames = 8}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_staged_f64_mono,
+		                  FloatWavetableCase<kFm, kStaged, false, false, 1>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_flat_fm_lanes_f64_mono,
+		                  FloatWavetableCase<kFm, kLanes, false, false, 1>{{.frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_staged_a45_f256_poly4,
+		                  FloatWavetableCase<kFm, kStaged, true, false, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_staged_a90_f256_poly4,
+		                  FloatWavetableCase<kFm, kStaged, true, false, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a20_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 256, .angle = 20.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a45_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a90_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_staged_a45_f256_poly4,
+		                  FloatWavetableCase<kTiles, kStaged, true, false, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_staged_a90_f256_poly4,
+		                  FloatWavetableCase<kTiles, kStaged, true, false, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_a20_f256_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, false, 4>{{.frames = 256, .angle = 20.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_a45_f256_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, false, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_a90_f256_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, false, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_pld_a45_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, true, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_pld_a90_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, true, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_pld_a45_f256_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, true, 4>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_pld_a90_f256_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, true, 4>{{.frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a0_f256_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 256, .angle = 0.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a45_f256_mono,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 1>{{.frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_staged_a45_f64_poly4,
+		                  FloatWavetableCase<kQuads, kStaged, true, false, 4>{{.frames = 64, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_staged_a90_f64_poly4,
+		                  FloatWavetableCase<kQuads, kStaged, true, false, 4>{{.frames = 64, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_lanes_a45_f64_poly4,
+		                  FloatWavetableCase<kQuads, kLanes, true, false, 4>{{.frames = 64, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_quads_lanes_a90_f64_poly4,
+		                  FloatWavetableCase<kQuads, kLanes, true, false, 4>{{.frames = 64, .angle = 90.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_fm_lanes_a45_f64_poly4,
+		                  FloatWavetableCase<kFm, kLanes, true, false, 4>{{.frames = 64, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, fp_wt_rot_tiles_lanes_a45_f64_poly4,
+		                  FloatWavetableCase<kTiles, kLanes, true, false, 4>{{.frames = 64, .angle = 45.f}});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_wavetable.cases();
+}
+
 /// @brief The float pool list.
 std::span<const Case> float_pool_list() {
 	static const auto float_pool = [] {
@@ -1326,6 +1414,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::FLOAT_WARP) {
 		return float_warp_list();
 	}
+	else if constexpr (L == CaseList::FLOAT_WAVETABLE) {
+		return float_wavetable_list();
+	}
 	else if constexpr (L == CaseList::FLOAT_VOICE) {
 		return float_voice_list();
 	}
@@ -1442,6 +1533,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::FLOAT_VOICE>();
 	case CaseList::FLOAT_WARP:
 		return list_cases<CaseList::FLOAT_WARP>();
+	case CaseList::FLOAT_WAVETABLE:
+		return list_cases<CaseList::FLOAT_WAVETABLE>();
 	case CaseList::FLOAT_POOL:
 		return list_cases<CaseList::FLOAT_POOL>();
 	case CaseList::FLOAT_POOL_WARP:

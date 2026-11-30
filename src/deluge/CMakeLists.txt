@@ -40,6 +40,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_filter_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_voice_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_warp_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_wavetable_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_pool_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/physical_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/macro_cases.cpp
@@ -193,6 +194,8 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_VOICE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_warp")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_WARP=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_wavetable")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_WAVETABLE=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_warp")

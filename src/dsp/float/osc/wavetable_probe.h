@@ -362,15 +362,19 @@ template <Layout L>
 [[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_lanes(const std::byte* base,
                                                                           const CellOffsets<U32Pack<4>>& o) {
 	using H = ArgonHalf<int16_t>;
-	const auto at = [&](std::size_t i, uint32_t d) { return reinterpret_cast<const int16_t*>(base + o.at.get(i) + d); };
-	const auto each_lane = [](auto&& load) {
-		[&]<std::size_t... I>(std::index_sequence<I...>) {
+	const auto at = [&](std::size_t i, uint32_t d) __attribute__((always_inline)) {
+		return reinterpret_cast<const int16_t*>(base + o.at.get(i) + d);
+	};
+	const auto each_lane = [](auto&& load) __attribute__((always_inline)) {
+		[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
 			(load(std::integral_constant<std::size_t, I>{}), ...);
 		}(std::make_index_sequence<4>{});
 	};
 	if constexpr (L == Layout::QUADS) {
 		std::array<H, 4> c{H{int16_t{0}}, H{int16_t{0}}, H{int16_t{0}}, H{int16_t{0}}};
-		each_lane([&](auto i) { c = H::template LoadToLaneInterleaved<i.value, 4>(c, at(i.value, 0)); });
+		each_lane([&](auto i) __attribute__((always_inline)) {
+			c = H::template LoadToLaneInterleaved<i.value, 4>(c, at(i.value, 0));
+		});
 		return {.s00 = q15x4(c[0]), .s01 = q15x4(c[1]), .s10 = q15x4(c[2]), .s11 = q15x4(c[3])};
 	}
 	else if constexpr (L == Layout::TILES) {
@@ -378,7 +382,7 @@ template <Layout L>
 		H s01{int16_t{0}};
 		H s10{int16_t{0}};
 		H s11{int16_t{0}};
-		each_lane([&](auto i) {
+		each_lane([&](auto i) __attribute__((always_inline)) {
 			constexpr std::size_t kI = decltype(i)::value;
 			s00 = s00.template LoadToLane<kI>(at(kI, 0));
 			s01 = s01.template LoadToLane<kI>(at(kI, o.d01.get(kI)));
@@ -391,7 +395,7 @@ template <Layout L>
 		// Two adjacent int16 per load: (s00, s01) and (s10, s11), or for FRAME_PAIRS (s00, s10) and (s01, s11).
 		std::array<H, 2> lo{H{int16_t{0}}, H{int16_t{0}}};
 		std::array<H, 2> hi{H{int16_t{0}}, H{int16_t{0}}};
-		each_lane([&](auto i) {
+		each_lane([&](auto i) __attribute__((always_inline)) {
 			constexpr std::size_t kI = decltype(i)::value;
 			const uint32_t second = L == Layout::FRAME_PAIRS ? 4U : o.d10.get(kI);
 			lo = H::template LoadToLaneInterleaved<kI, 2>(lo, at(kI, 0));
@@ -530,7 +534,7 @@ template <Layout L, Gather G, bool kPrefetch, class V>
 void render_rotated(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> out) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using P = U32Of<V>;
-	const auto at = [&c](P p) {
+	const auto at = [&c](P p) __attribute__((always_inline)) {
 		const V u = to_unit(p) - V{0.5f};
 		return std::pair{p + phase_of(u * c.cos_minus_1), mirror_unit(mul_add(c.position, u, c.sin))};
 	};
