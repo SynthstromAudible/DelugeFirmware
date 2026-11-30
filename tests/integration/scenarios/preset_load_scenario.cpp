@@ -739,10 +739,8 @@ bool presetBrowserOnTop() {
 
 /// The preset browser's selected entry's file name, its extension included; empty with nothing selected.
 std::string presetBrowserFileName() {
-	const auto& items = deluge::storage::FileCatalogue::fileItems;
-	const int32_t index = presetBrowser().file_index();
-	return index >= 0 && index < static_cast<int32_t>(items.size()) ? std::string{items[index].filename.c_str()}
-	                                                                : std::string{};
+	const auto entry = presetBrowser().selected();
+	return entry.has_value() ? std::string{entry->name} : std::string{};
 }
 
 /// One guest tick when the guest is up: a press fed to it reaches the browser there, and a load's end closes it there.

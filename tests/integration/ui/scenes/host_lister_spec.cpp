@@ -1,14 +1,16 @@
 /// @file
-/// @brief The host lister against the host catalogue on the same card: the same entries in the same order for each
+/// @brief The host lister against legacy's catalogue on the same card: the same entries in the same order for each
 ///        kind and step, the default folder fallen back to and made, BY_PATH present and missing, UP_LEVEL at the top,
 ///        a request replaced and dropped. On `tests/fixtures/card-pattern.card`, with a folder each example writes;
 ///        specs never finish booting, so each open is direct and the listing lands on its first poll.
 
 #include "support/pattern_card.h"
 
+#include "gui/ui/shell_host/listing_kinds.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "storage/file_catalogue.h"
+#include "storage/file_item.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include "cppspec.hpp"
@@ -48,24 +50,29 @@ void write_folder() {
 	touch(std::format("{}/SUB/INNER.XML", kDir));
 }
 
-/// @return The catalogue's entries after listing @p spec, a folder's marked with `/`; or its error as `!<code>`.
+/// @return Legacy's catalogue's entries for @p spec's folder, a folder's marked with `/`; or its error as `!<code>`.
+/// The
+///        reference: the read, sort and duplicate pass legacy's browsers list with, over a folder smaller than its
+///        window.
 std::vector<std::string> through_catalogue(const bind::ListingSpec& spec) {
-	bind::Catalogue& c = host::catalogue();
+	using deluge::storage::FileCatalogue;
+	FileCatalogue::currentDir = spec.path;
+	const Error error = FileCatalogue::readFileItemsForFolder(
+	    nullptr, spec.allow_folders, host::extensions_of(spec.kinds), nullptr, FILE_ITEMS_MAX_NUM_ELEMENTS,
+	    CATALOG_SEARCH_RIGHT, spec.interpret_note_names);
 	std::vector<std::string> out;
-	if (!c.claim(&c)) {
-		out.emplace_back("!claimed");
+	if (error != Error::NONE) {
+		out.emplace_back(std::format("!{}", static_cast<int>(error)));
 		return out;
 	}
-	const bind::ListingOutcome outcome = c.list(spec);
-	if (outcome.error.has_value()) {
-		out.emplace_back(std::format("!{}", *outcome.error));
+	FileCatalogue::sortFileItems(spec.interpret_note_names);
+	if (!spec.allow_folders_sharing_name_with_file) {
+		FileCatalogue::deleteFolderAndDuplicateItems(Availability::ANY);
 	}
-	else {
-		for (std::size_t i = 0; i < c.count(); ++i) {
-			out.emplace_back(std::string{c.entry(i)->name} + (c.entry(i)->folder ? "/" : ""));
-		}
+	for (const FileItem& item : FileCatalogue::fileItems) {
+		out.emplace_back(item.filename + (item.isFolder ? "/" : ""));
 	}
-	c.release(&c);
+	FileCatalogue::emptyFileItems();
 	return out;
 }
 
@@ -187,7 +194,7 @@ describe host_lister("the host lister", $ {
 		bind::ListingSpec spec = open_of("NO_SUCH_FOLDER", bind::FileKinds::XML);
 		spec.default_dir = std::string{kDir};
 		std::string dir;
-		expect(through_lister(spec, nullptr, &dir)).to_equal(through_catalogue(spec));
+		expect(through_lister(spec, nullptr, &dir)).to_equal(through_catalogue(open_of(std::string{kDir}, bind::FileKinds::XML)));
 		expect(dir).to_equal(std::string{kDir});
 	});
 

@@ -75,7 +75,7 @@ constexpr uint16_t sid(String s) {
 // Small local helpers. `util/` is outside this layer's include allowance
 // (`scripts/layers.toml`'s `scenes-includes-outside`), so the handful of things the legacy
 // browser borrows from it are spelled out here rather than included -- the same call
-// `rename_scene.cpp` and `listing.cpp` both already made.
+// `rename_scene.cpp` already made.
 
 /// @brief `charCaseEqual` (`util/functions.cpp`): equal ignoring ASCII letter case.
 bool char_case_equal(char a, char b) {
@@ -101,8 +101,7 @@ bool case_prefix_equal(std::string_view a, std::string_view b, size_t n) {
 	return true;
 }
 
-/// @brief `deluge::string::caselessEquals` (`util/string.h`), re-spelled locally as `listing.cpp`
-///        already does for the same reason.
+/// @brief `deluge::string::caselessEquals` (`util/string.h`), re-spelled locally for the same reason.
 bool caseless_equals(std::string_view a, std::string_view b) {
 	return a.size() == b.size() && case_prefix_equal(a, b, a.size());
 }

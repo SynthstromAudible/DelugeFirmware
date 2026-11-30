@@ -108,6 +108,8 @@ public:
 
 	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	/// @return The selected entry, or none.
+	[[nodiscard]] std::optional<bind::ListingEntry> selected() const { return browse_.selected(); }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] bind::PresetLoadRow row() const { return row_; }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.

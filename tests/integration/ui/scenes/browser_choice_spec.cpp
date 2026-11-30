@@ -1525,8 +1525,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
-		for (const FileItem& item : deluge::storage::FileCatalogue::fileItems) {
-			expect(std::string{"SAMPLES/OSC_A/"} + item.filename).not_().to_equal(std::string{kChosenPath});
+		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
+			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
+			    .not_()
+			    .to_equal(std::string{kChosenPath});
 		}
 	});
 

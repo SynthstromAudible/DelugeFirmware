@@ -33,13 +33,6 @@ enum class SongInstruments : uint8_t {
 	MIDI,  ///< the song's MIDI instruments
 };
 
-/// @brief Which entries a listing reads, relative to the name it starts at.
-enum class SearchFrom : uint8_t {
-	LEFT,  ///< the entries before the name
-	RIGHT, ///< the name and the entries after it
-	BOTH,  ///< a window either side of the name
-};
-
 /// @brief What a listing does to the catalogue's folder before it reads.
 enum class ListingStep : uint8_t {
 	OPEN,        ///< list `path`, or the current folder when `path` is empty
@@ -68,10 +61,9 @@ struct ListingSpec {
 	std::string default_dir;              ///< the folder tried, and made, when the requested one does not exist
 	FileKinds kinds = FileKinds::XML;     ///< which files the listing keeps
 	bool allow_folders = true;            ///< whether folders are listed
-	bool allow_folders_sharing_name_with_file = false; ///< whether a folder named as a file is kept beside it
-	bool interpret_note_names = false;                 ///< whether names sort note names in pitch order
-	std::optional<SearchFrom> search;                  ///< empty: BOTH when there is a name to start at, else RIGHT
-	NameObserver* observer = nullptr;                  ///< shown every file the read passes, or null
+	bool allow_folders_sharing_name_with_file = false;        ///< whether a folder named as a file is kept beside it
+	bool interpret_note_names = false;                        ///< whether names sort note names in pitch order
+	NameObserver* observer = nullptr;                         ///< shown every file the read passes, or null
 	SongInstruments song_instruments = SongInstruments::NONE; ///< the song's instruments listed beside the files
 };
 

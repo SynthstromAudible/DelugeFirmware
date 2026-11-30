@@ -3,8 +3,8 @@
 ///        and where it leaves the selection, the folder and the typed name. An entry is asked for by its filename,
 ///        extension and all.
 
-// Before <cppspec.hpp>: it #defines `it` (see `support/listing_rig.h`).
-#include "support/listing_rig.h"
+// Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the headers this pulls in.
+#include "support/card_access.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -26,7 +26,7 @@
 using deluge::ui::scenes::browser::Browsed;
 using deluge::ui::scenes::browser::BrowseEvent;
 using deluge::ui::scenes::browser::FileBrowse;
-using namespace deluge::ui::scenes::spec::listing;
+using deluge::ui::scenes::spec::QuietAudio;
 
 namespace {
 
@@ -118,7 +118,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("opens a folder on the entry asked for, and is busy until the listing is collected", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		expect(b.core.busy()).to_be_true();
@@ -132,7 +132,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("steps whole slots with SHIFT, past a slot's letter variations, in both directions", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b{"SONG"};
 		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
 		(void)b.land();
@@ -149,7 +149,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("steps one entry with SHIFT where there is no slot prefix", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
 		(void)b.land();
@@ -158,7 +158,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("moves one entry a turn and wraps at the end", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();
@@ -174,7 +174,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("goes into a folder and comes back out onto it, and has nowhere above the top", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "LIVE", "SONGS");
 		(void)b.land();
@@ -193,7 +193,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("predicts the entry a typed letter starts, and undoes a letter none starts", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();
@@ -207,7 +207,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("walks the text cursor within the text and no further", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();

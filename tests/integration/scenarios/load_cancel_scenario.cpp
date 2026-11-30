@@ -68,8 +68,6 @@
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
@@ -289,10 +287,8 @@ bool loadingAnimationShown() {
 
 /// The browser's selected entry's file name, its extension included; empty with nothing selected.
 std::string currentFileName() {
-	const auto& items = deluge::storage::FileCatalogue::fileItems;
-	const int32_t index = preset_load_scene().file_index();
-	return index >= 0 && index < static_cast<int32_t>(items.size()) ? std::string{items[index].filename.c_str()}
-	                                                                : std::string{};
+	const auto entry = preset_load_scene().selected();
+	return entry.has_value() ? std::string{entry->name} : std::string{};
 }
 
 /// What a leg compares against: the clip's preset, the song's outputs and orphans, and InstrumentLoad's counts.

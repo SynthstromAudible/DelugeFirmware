@@ -136,9 +136,8 @@ bool scene_on_stack(Shell& shell, SceneKind kind) {
 ///
 /// Four ticks, not one. `MenuScene::after_render` files the `Push` at the *end* of the tick that
 /// rendered the item, so the tick that opens a scene is never the tick that draws it; and
-/// `BrowserScene` collects its listing in its own `after_render`, a tick later again (the seam is
-/// asynchronous by construction even though `storage::Owner::run` is inline on the host --
-/// `listing.h`'s honesty note). Ticking past both is what lets one helper serve all three scenes.
+/// `BrowserScene` applies its listing in its own `after_render`, a tick later again. Ticking past both is what lets
+/// one helper serve all three scenes.
 void focus_in(Shell& shell, const MenuContext& ctx, const Node& node) {
 	select_language();
 	(void)menu::assign_node_ids(nodes::kAllRoots);

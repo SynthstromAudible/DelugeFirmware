@@ -16,8 +16,6 @@
 /// **Card.** The listing examples run on the fixture card (`tests/fixtures/card`), installed in
 /// memory before boot, so nothing here can write to it.
 
-#include "ui/scenes/browser/listing.h"
-
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "processing/engines/audio_engine.h"
@@ -646,8 +644,8 @@ describe file_catalogue("the browser's file catalogue", $ {
 
 	// ---- the single-flight claim ---------------------------------------------------------------
 	//
-	// The catalogue is process-global and `deluge::ui::scenes::browser::Listing` reads it after the
-	// listing completes, so one claimant holds it from request to collect.
+	// The catalogue is process-global and legacy's browsers read it after a listing completes, so one claimant holds it
+	// from request to collect.
 
 	it("admits exactly one claimant, and only the claimant can release", _ {
 		CleanCatalogue clean;
@@ -670,27 +668,6 @@ describe file_catalogue("the browser's file catalogue", $ {
 		expect(deluge::storage::FileCatalogue::claimant()).to_be_null();
 		expect(deluge::storage::FileCatalogue::claim(&b)).to_be_true();
 		deluge::storage::FileCatalogue::release(&b);
-	});
-
-	it("refuses the scenes seam while another claimant holds the catalogue", _ {
-		CleanCatalogue clean;
-		SdRoot root(kFixtureCard);
-
-		// The seam only ever asks whether the catalogue is free, so any other claimant stands in
-		// for one still holding its listing.
-		const int other = 0;
-		expect(deluge::storage::FileCatalogue::claim(&other)).to_be_true();
-
-		deluge::ui::scenes::browser::Listing seam;
-		seam.set_catalogue(&deluge::gui::shell_host::catalogue());
-		expect(static_cast<int>(seam.request({.step = deluge::ui::scenes::bind::ListingStep::OPEN})))
-		    .to_equal(static_cast<int>(deluge::ui::scenes::browser::RequestOutcome::Busy));
-		expect(seam.has_result()).to_be_false();
-
-		deluge::storage::FileCatalogue::release(&other);
-		expect(static_cast<int>(seam.request({.step = deluge::ui::scenes::bind::ListingStep::OPEN})))
-		    .to_equal(static_cast<int>(deluge::ui::scenes::browser::RequestOutcome::Accepted));
-		expect(seam.take_result().has_value()).to_be_true();
 	});
 
 	it("also trims one entry from each end that a cull had already made unsafe", _ {

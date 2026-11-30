@@ -532,7 +532,7 @@ void RecordingTakeActions::orphan() {
 }
 
 namespace {
-/// The fakes' name order: ASCII case ignored, as `FakeCatalogue::search` compares.
+/// The fakes' name order: ASCII case ignored.
 int caseless(const char* a, const char* b, bool /*note_names*/) {
 	for (;; ++a, ++b) {
 		const int x = std::tolower(static_cast<unsigned char>(*a));
@@ -576,22 +576,6 @@ void FakeLister::land(std::string dir, const std::vector<std::pair<std::string, 
 	}
 	listing.sort();
 	ready = std::move(listing);
-}
-
-SearchHit FakeCatalogue::search(std::string_view name) {
-	const auto lower = [](std::string_view s) {
-		std::string out{s};
-		std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		return out;
-	};
-	const std::string key = lower(name);
-	for (std::size_t i = 0; i < entries.size(); ++i) {
-		const std::string here = lower(entries[i].name);
-		if (here >= key) {
-			return SearchHit{.index = i, .exact = here == key};
-		}
-	}
-	return SearchHit{.index = entries.size(), .exact = false};
 }
 
 } // namespace deluge::ui::scenes::bind::test

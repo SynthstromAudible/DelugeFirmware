@@ -133,9 +133,9 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
 * **No wall clock** (`shell-no-clock`): the frame's `now_ms()` and `tick(dt)` are the only time a
   scene knows, and `next_timer()` is how it asks to be woken.
 * **No input lock** (`scenes-no-input-lock`): no scene files `Action::Kind::LockInput`.
-* **The file catalogue is dispatched only through the catalogue port**
-  (`scenes-listing-through-the-seam`): no scene names `FileCatalogue`'s six dispatching entry points; the host's
-  catalogue port (`gui/ui/shell_host/catalogue.cpp`) does.
+* **A folder is listed only through the lister port** (`scenes-listing-through-the-seam`): no scene names
+  `FileCatalogue`'s six dispatching entry points; a scene lists through `bind::Lister`, whose host
+  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel.
 * **A service never claims the OLED from its timer** (`services-no-oled-timer-claim`).
 * **No heap in library code.** Static footprint is the thing to watch instead: the node-id registry
   is two arrays sized by `kMaxNodes` (1024), 8 KB on the device.
@@ -576,28 +576,25 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
   favourites through the favourites port (`bind::Favourites`, over `favouritesManager` on the host): a press recalls
   one, Shift+press sets or unsets it, the current one flashes every 500 ms.
 
-#### The listing seam and the catalogue claim
+#### The listing
 
-A scene may not block a tick, so a directory read is a seam: the catalogue port (`bind::Catalogue`) is the card's
-one file listing, which the host answers from legacy's listing code (`storage::FileCatalogue`, which legacy
-`Browser` delegates into too), and `browser::Listing` is a request/poll object over it — `request()`, `poll()` on
-later ticks, `take_result()`. A browser reads the listed entries, searches them and drops a deleted one through the
-same port; a listing with no catalogue is dropped.
+A scene may not block a tick, and may not read the card on the interaction tier, so a folder is listed through the
+lister port (`bind::Lister`): `request(spec)`, then `poll()` on later ticks until it answers `Landed` (or `Failed`),
+then `take()`. What lands is a `bind::FolderListing`, a value holding the whole folder sorted: the browse core
+(`browser::FileBrowse`) owns it for the visit, and walking, typing, searching and deleting work on it in memory, so
+only a folder change waits.
 
-* **A request is refused, never overwritten:** `Busy` while anyone holds the catalogue claim,
-  `ResultPending` while a landed result is uncollected. There is one list of entries, so an
-  overwrite would interleave two reads over one buffer — a jam, not a loss, mitigated by polling
-  every tick. There is no cancel, and `~Listing` asserts it is not in flight: own one as a scene
-  member and nothing else.
-* **The single-flight guard is on the resource.** The catalogue's `claim(owner)`/`release(owner)` (on the host,
-  `FileCatalogue::claim`/`release`, a CAS from `nullptr`) is taken by both dispatch paths (`Listing::request` and
-  legacy `Browser::beginListing`). Hold it until the consumer has finished reading the entries: legacy releases on
-  completion, the seam on `take_result()`.
-* The claim binds the two dispatch paths only: `emptyFileItems` and friends do not check it, and the
-  leaf calls (`predictExtendedText`, `getUnusedSlot`, the save UIs' name search) do not claim.
-
-The shipped dispatcher, `scenes::run_inline`, runs the op on the interaction tier's own stack;
-`tests/integration/ui/scenes/listing_spec.cpp` installs a deferring dispatcher to observe the in-flight state.
+* **The host lister** (`gui/ui/shell_host/lister.cpp`) opens through the directory channel (`storage::DirectoryOpen`,
+  shared with legacy `Browser`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
+  legacy's order and drops the shadowed entries. A missing folder falls back to the default folder, then to the
+  default folder made by the channel as it opens. Before boot the open is direct and a listing lands on its first poll.
+* **One listing at a time.** A newer request replaces one still out, as the channel's single slot does; `drop()`
+  forgets one a closing browser leaves behind.
+* **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
+  a tick every `kListingPollMs` while one is out.
+* A song instrument's entry carries an instrument id (`ListingEntry::instrument`) the host resolves
+  (`shell_host::instrument_of`); a port that reads the browser's list is handed the `FolderListing` itself
+  (`bind::PresetLoad::show_listing`).
 
 ### The sample marker editor (`marker/`)
 

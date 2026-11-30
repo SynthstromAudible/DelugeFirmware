@@ -7,16 +7,12 @@
 /// over the async listing seam, and its navigation and pixels compared **against what main's
 /// `Browser` answers for the same inputs** -- see the `browser_main_pixels` group.
 ///
-/// @par Why every example installs a deferring dispatcher
+/// @par Why every example lists through a held lister
 ///
-/// **The shipped dispatcher, `deluge::ui::scenes::run_inline` (`ui/scenes/run_inline.h`), runs the op on the
-/// caller's stack**, so with it a listing has already finished by the time `request()` returns, and the in-flight
-/// state -- which is most of this scene -- can never be observed at all. `BrowserScene::set_dispatch`
-/// exists for that and nothing else; `Deferred` below stores the op and runs it when an example says
-/// so. That reproduces the one property of the Embassy path the scene depends on -- *dispatch
-/// returns before the op runs* -- and reproduces nothing else. Every "in flight" assertion here is
-/// an assertion about ordering, not about a second execution context. See `listing.h`'s own honesty
-/// note; it applies unchanged one layer up.
+/// Before boot the host's lister lands a listing on its first poll, so the in-flight state -- which is most of this
+/// scene -- could not be observed at all. `Deferred` (`support/browser_scene_fixtures.h`) wraps the host's lister and
+/// holds each listing out until an example says it lands. Every "in flight" assertion here is an assertion about
+/// ordering, not about a second execution context.
 ///
 /// @par Card hygiene
 ///
@@ -68,7 +64,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "storage/file_catalogue.h"
 #include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
@@ -108,7 +103,6 @@
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
-using deluge::storage::FileCatalogue;
 using deluge::ui::scenes::browser::AcceptOutcome;
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;

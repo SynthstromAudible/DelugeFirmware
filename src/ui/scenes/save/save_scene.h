@@ -146,6 +146,8 @@ public:
 
 	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	[[nodiscard]] int32_t entry_count() const { return browse_.entry_count(); }
+	[[nodiscard]] std::optional<bind::ListingEntry> entry_at(int32_t index) const { return browse_.entry_at(index); }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
 	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
 	[[nodiscard]] int32_t cursor() const { return browse_.edit().cursor; }

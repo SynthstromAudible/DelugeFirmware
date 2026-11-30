@@ -22,8 +22,6 @@
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
 #include "util/name_compare.h"
 
 #include "support/popup_capture.h"
@@ -44,7 +42,6 @@
 
 namespace deluge::ui::scenes::spec::browser_fx {
 
-using deluge::storage::FileCatalogue;
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;
 using deluge::ui::scenes::browser::kBrowserSceneKind;
@@ -139,13 +136,6 @@ struct CleanBrowser {
 		browser_scene().preview_settled(false);
 		deluge::model::lastFilePathLoaded().clear();
 		Deferred::reset();
-		FileCatalogue::emptyFileItems();
-		FileCatalogue::numFileItemsDeletedAtStart = 0;
-		FileCatalogue::numFileItemsDeletedAtEnd = 0;
-		FileCatalogue::firstFileItemRemaining.clear();
-		FileCatalogue::lastFileItemRemaining.clear();
-		FileCatalogue::filenameToStartSearchAt = nullptr;
-		FileCatalogue::currentDir.clear();
 		// The comparator's globals decide what `strcmpspecial` *means*, so a stale `true` turns a
 		// later example's expected order into a different valid order rather than into a crash.
 		shouldInterpretNoteNames = false;

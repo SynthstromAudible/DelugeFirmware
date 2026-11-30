@@ -102,9 +102,9 @@ public:
 	static std::string currentDir() { return std::string{deluge::ui::scenes::save::save_scene().current_dir()}; }
 	/// Whether a file named `name` is in the listing.
 	static bool listed(const char* name) {
-		auto& catalogue = deluge::gui::shell_host::catalogue();
-		for (std::size_t i = 0; i < catalogue.count(); ++i) {
-			const auto entry = catalogue.entry(i);
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		for (int32_t i = 0; i < browser.entry_count(); ++i) {
+			const auto entry = browser.entry_at(i);
 			if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
 				return true;
 			}
@@ -114,13 +114,13 @@ public:
 	/// Turn the browser onto the listed file named `name`, extension included. False when it is not listed or the
 	/// browser does not land on it.
 	static bool select(const char* name) {
-		auto& catalogue = deluge::gui::shell_host::catalogue();
+		auto& browser = deluge::ui::scenes::save::save_scene();
 		for (int32_t attempt = 0; attempt < 4; ++attempt) {
 			int32_t target = -1;
-			for (std::size_t i = 0; i < catalogue.count(); ++i) {
-				const auto entry = catalogue.entry(i);
+			for (int32_t i = 0; i < browser.entry_count(); ++i) {
+				const auto entry = browser.entry_at(i);
 				if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
-					target = static_cast<int32_t>(i);
+					target = i;
 				}
 			}
 			if (target < 0) {
