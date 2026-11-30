@@ -7,6 +7,7 @@
 /// (`gui/views/audio_clip_root.h`).
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
+#include "gui/ui/load/instrument_load.h"
 #include "support/keyboard_rig.h"
 
 #include "support/audio_clip_rig.h"
@@ -471,6 +472,22 @@ bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
 	return opened;
 }
 
+/// @brief A button on the keyboard root as the board sends it: the hardware state first, then the view's handler.
+void keyboard_button(deluge::ui::shell::ButtonId b, bool on) {
+	namespace kb = deluge::ui::test::keyboard;
+	kb::legacy_hold(b, on);
+	(void)keyboardScreen.buttonAction(kb::legacy_button(b), on);
+	(void)keyboardScreen.timerCallback();
+}
+
+/// @brief Ten pads on the keyboard root, along rows 2 and 3, pressed (@p on) or let go.
+void ten_pads(bool on) {
+	for (int32_t i = 0; i < 10; ++i) {
+		(void)keyboardScreen.padAction(i % 5, 2 + (i / 5), on ? 64 : 0);
+	}
+	(void)keyboardScreen.timerCallback();
+}
+
 /// @brief The song's menu over the keyboard's root view, as legacy's `openUI` opens it.
 bool open_menu_over_keyboard(deluge::ui::test::keyboard::Rig& r) {
 	static const menu::Node* const roots[] = {&menu::nodes::root_song};
@@ -692,6 +709,44 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		keyboardExitAuditionMode();
 		currentSong->setCurrentClip(played_on);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
+	it("leaves nothing sounding after ten held pads see the layout change and are let go", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		ten_pads(true);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(10);
+		auto* const clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const auto layout_before = clip->keyboardState.layout;
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		keyboardScreen.selectEncoderAction(1);
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		expect(clip->keyboardState.layout != layout_before).to_equal(true);
+		(void)keyboardScreen.padAction(0, 2, 0);
+		ten_pads(false);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(deluge::ui::test::keyboard::sounding()).to_equal(std::string{"sounding="});
+	});
+
+	it("refuses a preset step while ten pads are held, as legacy's audition mode does, and leaves nothing sounding", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		ten_pads(true);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(10);
+		auto* const before = static_cast<MelodicInstrument*>(currentSong->getCurrentClip()->output);
+		keyboardScreen.selectEncoderAction(1);
+		(void)keyboardScreen.timerCallback(); // the shell's tick routes the turn to the scene
+		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
+			deluge::gui::instrumentLoad.routine();
+		}
+		(void)keyboardScreen.timerCallback();
+		// `View::navigateThroughPresetsForInstrumentClip` takes no step outside UI_MODE_NONE: the instrument stays.
+		expect(currentSong->getCurrentClip()->output == before).to_equal(true);
+		ten_pads(false);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(deluge::ui::test::keyboard::sounding()).to_equal(std::string{"sounding="});
 	});
 
 	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {
