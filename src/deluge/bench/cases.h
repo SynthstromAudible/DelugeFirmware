@@ -2464,12 +2464,15 @@ private:
 	std::size_t block_ = 0;
 };
 
-/// @brief A float_warp case's configuration: a saw; the slots' modes, the depth and feedback; the rate.
+/// @brief A float_warp case's configuration: the rate; the slots' modes, the depth and feedback; the shape; SUPER's
+/// copies.
 struct FloatWarpSettings {
 	dsp::fp::warp::Rate rate = dsp::fp::warp::Rate::X2;                                           ///< The render rate.
 	std::array<dsp::fp::warp::Mode, 2> modes{dsp::fp::warp::Mode::OFF, dsp::fp::warp::Mode::OFF}; ///< The slots.
-	bool feedback = false; ///< Slot 0 FM_PHASE with feedback.
-	dsp::f32 depth = 0.6f; ///< Every slot's depth.
+	bool feedback = false;                                  ///< Slot 0 FM_PHASE with feedback.
+	dsp::f32 depth = 0.6f;                                  ///< Every slot's depth.
+	dsp::fp::warp::Shape shape = dsp::fp::warp::Shape::SAW; ///< The wave.
+	std::size_t super_count = dsp::fp::warp::kSuperCopies;  ///< SUPER's copies.
 };
 
 /// @brief One warped oscillator (fp::warp::Osc) over N voices, with its decimator at 2x.

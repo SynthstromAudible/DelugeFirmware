@@ -94,10 +94,11 @@ void FloatWarpCase<N>::setup(std::size_t n) {
 	auto& b = warp_blocks<V>();
 	const std::size_t factor = std::to_underlying(settings_.rate);
 	b.osc = dsp::fp::warp::Osc<V>{};
-	b.osc.set_shape(dsp::fp::warp::Shape::SAW);
+	b.osc.set_shape(settings_.shape);
 	b.osc.set_rate(settings_.rate);
 	b.osc.set_slot(0, settings_.modes[0], settings_.feedback);
 	b.osc.set_slot(1, settings_.modes[1]);
+	b.osc.set_super_count(settings_.super_count);
 	for (std::size_t lane = 0; lane < N; ++lane) {
 		b.osc.configure(lane, {.frequency = lane_frequency(lane)},
 		                {{{.depth = settings_.depth, .ratio = 2.f}, {.depth = settings_.depth, .ratio = 2.f}}});
