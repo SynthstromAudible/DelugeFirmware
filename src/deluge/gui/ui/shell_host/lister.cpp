@@ -93,6 +93,15 @@ int name_order(const char* a, const char* b, bool note_names) {
 bool g_browsers_listing = false;
 /// Walk requests that collided with it.
 int32_t g_collisions = 0;
+/// Walk listers with a job out (`InstrumentLoad`'s, and a scenario's own): a yielding lister waits while any has.
+int32_t g_walk_jobs = 0;
+/// Times a yielding lister held or let go its job for another's.
+int32_t g_yields = 0;
+
+/// @return Whether a lister that a yielding one gives way to has a job out.
+[[nodiscard]] bool others_listing() {
+	return g_browsers_listing || g_walk_jobs > 0;
+}
 
 } // namespace
 
@@ -105,13 +114,22 @@ void HostLister::startJob(Job job) {
 	if (role_ == Role::Browsers) {
 		g_browsers_listing = true;
 	}
+	else if (role_ == Role::Walk) {
+		++g_walk_jobs;
+	}
 }
 
 void HostLister::endJob() {
-	if (job_.has_value() && role_ == Role::Browsers) {
-		g_browsers_listing = false;
+	if (job_.has_value()) {
+		if (role_ == Role::Browsers) {
+			g_browsers_listing = false;
+		}
+		else if (role_ == Role::Walk) {
+			--g_walk_jobs;
+		}
 	}
 	job_.reset();
+	held_ = false;
 }
 
 ListerPoll HostLister::fail(Error error) {
@@ -137,6 +155,10 @@ uint64_t HostLister::waitDeadlineUs() const {
 
 int32_t HostLister::collisions() {
 	return g_collisions;
+}
+
+int32_t HostLister::yields() {
+	return g_yields;
 }
 
 void HostLister::request(const ListingSpec& spec) {
@@ -196,6 +218,19 @@ ListerPoll HostLister::poll() {
 	}
 	if (!job_.has_value()) {
 		return landed_.has_value() ? ListerPoll::Landed : ListerPoll::Idle;
+	}
+	if (role_ == Role::Yielding) {
+		if (others_listing()) {
+			if (!held_) {
+				// Let the open go: the channel answers the other lister's path, and this one's wait starts again from
+				// nothing once it asks, so it never runs out its stall bound on another's account.
+				job_->open.reset();
+				held_ = true;
+				++g_yields;
+			}
+			return ListerPoll::Waiting;
+		}
+		held_ = false;
 	}
 	Job& job = *job_;
 	// One open per stage. A stage whose open is answered at once (before boot, where the open is direct) moves straight

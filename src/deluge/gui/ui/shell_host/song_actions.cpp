@@ -24,6 +24,7 @@
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
 #include "hid/display/display.h"
@@ -118,6 +119,8 @@ public:
 } // namespace
 
 void clearSong() {
+	// A MIDI next song still listing its folder gives way to the clear.
+	songLoader.dropNextSongListing();
 	// Nothing that checks the UI mode may start a gesture on either song while one replaces the other.
 	const UiModeScope gate{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES};
 	if (playbackHandler.playbackState

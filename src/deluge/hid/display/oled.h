@@ -63,6 +63,9 @@ public:
 
 	/// @return True while the working/loading animation is being shown.
 	static bool isWorkingAnimationPresent();
+	/// @return How many times the working animation has been raised: a raiser that remembers it can tell, before it
+	///         takes the one animation down, whether another has raised it since.
+	static uint32_t workingAnimationRaises();
 
 	static void displayWorkingAnimation(char const* word);
 

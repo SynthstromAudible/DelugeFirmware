@@ -731,7 +731,7 @@ gates = "the song load must read its bytes through the storage channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "song_load_channel"
 result = "SL-RESULT failures=0"
-markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-SUMMARY"]
+markers = ["SL-SETUP", "SL-CANCEL-BACK", "SL-CANCEL-LASTOPENED", "SL-CANCEL", "SL-REFUSED", "SL-LOADED-LASTOPENED", "SL-LOADED", "SL-ORDER", "SL-NEXT", "SL-NEXT-FIXTURE", "SL-NEXT-LIST", "SL-NEXT-CANCEL", "SL-NEXT-SELECT", "SL-NEXT-LANDING", "SL-NEXT-STEM", "SL-NEXT-ANIMATION", "SL-NEXT-RENAME", "SL-NEXT-STALL", "SL-NEXT-YIELD-BROWSER", "SL-NEXT-YIELD", "SL-NEXT-UNSAVED", "SL-NEXT-CLEAR", "SL-SUMMARY"]
 check = "tests/integration/checks/song_load_channel.py"
 tier = "nightly"
 job = "app"
@@ -855,7 +855,7 @@ gates = "an audio-input recording take must leave the rest of the app running, a
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "recorder_take"
 check = "tests/integration/checks/recorder_take.py"
-markers = ["RT-OPEN", "RT-TAKE", "RT-ATTACH", "RT-REFUSED", "RT-CLOSED", "RT-SECOND", "RT-NULLED", "RT-REPLACED", "RT-NEXT-RUN", "RT-NEXT-ATTACH", "RT-NEXT"]
+markers = ["RT-OPEN", "RT-TAKE", "RT-ATTACH", "RT-REFUSED", "RT-CLOSED", "RT-SECOND", "RT-NULLED", "RT-REPLACED", "RT-NEXT-LANDING", "RT-NEXT-RUN", "RT-NEXT-ATTACH", "RT-NEXT"]
 result = "RT-RESULT failures=0"
 tier = "pr"
 job = "app"

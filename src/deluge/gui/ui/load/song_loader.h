@@ -21,16 +21,16 @@
 /// @brief `SongLoader` -- loading a song: staging it, parsing it, loading its samples, arming the swap and finishing.
 ///
 /// One loader for every way a song is loaded: the song browser's SELECT or LOAD, the startup song, the MIDI next-song
-/// command, and the host drivers. Each hands it a path; nothing here reads a browser. After BEGIN the loader has taken
-/// every UI down (`nullifyUIs`), and the rest of the load -- the essential samples, the arming with LOAD released or
-/// held, the loops remaining, the swap -- has no browser: the loader's UI modes are the device's, and the button and
-/// encoder dispatchers send presses here while the UI stack is empty.
+/// command (which first lists the song's folder, LIST), and the host drivers. Each hands it a path; nothing here reads
+/// a browser. After BEGIN the loader has taken every UI down (`nullifyUIs`), and the rest of the load -- the essential
+/// samples, the arming with LOAD released or held, the loops remaining, the swap -- has no browser: the loader's UI
+/// modes are the device's, and the button and encoder dispatchers send presses here while the UI stack is empty.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/next_song.h"
+#include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/walks/next_song_listing.h"
 #include "hid/button.h"
-#include "io/stall_bound.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_load_context.h"
@@ -55,7 +55,8 @@ public:
 	/// @brief Where a load is, as a browser asks.
 	enum class State : uint8_t {
 		Idle,    ///< No load in flight.
-		Staging, ///< Reading the song into memory: nothing is torn down yet, and BACK can drop it.
+		Staging, ///< Listing the next song's folder or reading the song into memory: nothing is torn down yet, and BACK
+		         ///< can drop it.
 		Begun,   ///< Past BEGIN: the UIs are down and the load runs to its end.
 	};
 
@@ -75,11 +76,12 @@ public:
 
 	/// @brief Drop the load in flight, if it can still be dropped without touching the current song.
 	///
-	/// Only STAGE can be dropped: until then the load holds nothing but the staged bytes, which endLoad() frees, or
-	/// parks while the byte channel still writes into them. From BEGIN on the outgoing song may already be deleted,
-	/// so a cancel there could not put it back.
+	/// Only LIST and STAGE can be dropped: until then the load holds nothing but a folder listing or the staged bytes,
+	/// which endLoad() frees, or parks while the byte channel still writes into them. From BEGIN on the outgoing song
+	/// may already be deleted, so a cancel there could not put it back.
 	///
-	/// @return Cancelled when the load was dropped: the loading animation is taken down and the completion runs.
+	/// @return Cancelled when the load was dropped: the loading animation is taken down and, for a load staging, the
+	///         completion runs (a listing has none yet).
 	///         Refused from BEGIN on, and the load carries on. Stale when no load is in flight.
 	deluge::gui::CancelResult cancelLoad();
 
@@ -100,10 +102,11 @@ public:
 
 	/// @brief How soon a load waiting on something that raises no wake looks again, in µs.
 	///
-	/// Two waits have no wake of their own: the streaming loader's lowest-priority entries (SETTLE), which it wakes
-	/// the app for only once its whole queue drains -- playback streaming can keep that from happening, and a failed
-	/// read re-enqueued at the lowest priority stops the drain without a wake; and the arming (AWAIT_ARM), which the
-	/// load button, the arm itself and the swap the playback routine launches each change. 6 ms is short enough that
+	/// Three waits have no wake of their own: a next song's listing held behind another lister (LIST); the streaming
+	/// loader's lowest-priority entries (SETTLE), which it wakes the app for only once its whole queue drains --
+	/// playback streaming can keep that from happening, and a failed read re-enqueued at the lowest priority stops the
+	/// drain without a wake; and the arming (AWAIT_ARM), which the load button, the arm itself and the swap the
+	/// playback routine launches each change. 6 ms is short enough that
 	/// each is noticed within a couple of render blocks.
 	static constexpr uint64_t kRecheckUs = 6'000;
 
@@ -125,14 +128,28 @@ public:
 	/// @brief Load the song @p offset away from the current one in its folder, while a clock runs: the MIDI
 	///        NEXT_SONG command.
 	///
-	/// Reads the current song's folder itself (song files only, wrapping at either end), so it works whether or not a
-	/// browser has been opened and never walks another browser's files; the browsers' catalogue is left alone. One song
-	/// either way: @p offset's sign is what counts; a song alone in its folder is its own neighbour. Does nothing when
-	/// no clock runs, a load is in flight, or the folder holds no song.
+	/// Lists the current song's folder itself (song files only, wrapping at either end), so it works whether or not a
+	/// browser has been opened and never walks another browser's files. The listing runs in LIST, through a lister that
+	/// gives the channel to every other, with the loading animation up; once it lands the command's checks are made
+	/// again and the load starts. One song either way: @p offset's sign is what counts; a song alone in its folder is
+	/// its own neighbour. Does nothing when no clock runs, a load is in flight, a stem export runs, or the song was
+	/// never saved; ends with nothing when the folder holds no song.
 	void queueLoadNextSongIfAvailable(int8_t offset);
 
 	void displayLoopsRemainingPopup();
 
+	/// @brief Whether a MIDI next song is listing its folder (LIST): for drivers that wait for its load to begin.
+	[[nodiscard]] bool listingNextSong() const { return loadPhase_ == LoadPhase::LIST; }
+	/// @brief Drop a MIDI next song still listing its folder; any other load is left as it is. The song browser's
+	///        Select and Clear Song take over from it.
+	void dropNextSongListing() {
+		if (loadPhase_ == LoadPhase::LIST) {
+			endListing();
+		}
+	}
+	/// @brief How long LIST may wait in all, held behind other listers included, before it ends with nothing: two
+	///        directory stall bounds.
+	static constexpr uint64_t kListBoundUs = 2 * deluge::storage::kDirectoryStallUs;
 	/// @return Whether a song is being loaded or chosen: a load is in flight, or the song browser is up.
 	[[nodiscard]] bool isLoadingSong() const;
 
@@ -161,8 +178,24 @@ private:
 		FINISH,    ///< The swap is done: freeing the old song and finishing the last sample pass.
 		SETTLE,    ///< Waiting for the sample loader to settle, or for its deadline to pass.
 		AWAIT_ARM, ///< Waiting for the user to arm the swap, or for the arming to launch it.
+		LIST,      ///< Listing the song's folder for the MIDI next song: nothing is torn down, and a cancel drops it.
 	};
 	LoadPhase loadPhase_{LoadPhase::NONE};
+
+	/// The next song's lister: it gives the channel to the browsers' and the walks' listers.
+	deluge::gui::shell_host::HostLister nextSongLister_{deluge::gui::shell_host::HostLister::Role::Yielding};
+	deluge::gui::shell_host::NextSongListing nextSong_{};
+	std::string nextSongDir_;   ///< the folder the listing is of
+	std::string nextSongFrom_;  ///< the song it was asked over, "<folder>/<file>": another at landing drops the load
+	Song* nextSongFromSong_{};  ///< and that song itself
+	uint64_t listDeadlineUs_{}; ///< when LIST gives up, held behind other listers or not
+	uint32_t listAnimation_{};  ///< the working animation's raise count once LIST raised it
+	/// @brief Start the load of @p path: @ref beginLoad without its re-entry guard, for LIST's landing.
+	void startLoadOf(std::string_view path, void (*onComplete)(SongLoadOutcome));
+	/// @brief LIST ends with nothing loaded: no completion, nothing shown, the animation it raised taken down.
+	void endListing();
+	/// @brief LIST, one run: wait, or end, or check again and start the load.
+	void runListSegment();
 
 	/// @brief The song-load channel gate, which cancels a load at a known phase and with the staging read
 	///        outstanding. See tests/integration/scenarios/song_load_channel_scenario.cpp.

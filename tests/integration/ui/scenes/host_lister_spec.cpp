@@ -242,6 +242,65 @@ describe host_lister("the host lister", $ {
 		walk.drop();
 	});
 
+	it("holds a yielding request while the browsers' lister has a job out, and lists once that one ends", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		bind::Lister& browsers = host::lister();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(browsers.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)browsers.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
+	});
+
+	it("holds a yielding request while a walk's job is out", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		host::HostLister walk{host::HostLister::Role::Walk};
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)walk.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
+	});
+
+	it("lets a yielding job go when the browsers' lister starts one, counts the yield, and lists after it", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		bind::Lister& browsers = host::lister();
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t yieldsBefore = host::HostLister::yields();
+		browsers.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(host::HostLister::yields()).to_equal(yieldsBefore + 1);
+		expect(static_cast<int>(browsers.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)browsers.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+	});
+
+	it("lets a yielding job go when a walk starts listing, the walk not refused on its account", _ {
+		write_folder();
+		host::HostLister song{host::HostLister::Role::Yielding};
+		host::HostLister walk{host::HostLister::Role::Walk};
+		song.request(open_of(std::string{kDir}, bind::FileKinds::XML)); // out until polled
+		const int32_t yieldsBefore = host::HostLister::yields();
+		const int32_t collisionsBefore = host::HostLister::collisions();
+		walk.request(open_of(std::string{kDir}, bind::FileKinds::XML));
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Waiting));
+		expect(host::HostLister::yields()).to_equal(yieldsBefore + 1);
+		expect(static_cast<int>(walk.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		(void)walk.take();
+		expect(static_cast<int>(song.poll())).to_equal(static_cast<int>(bind::ListerPoll::Landed));
+		expect(host::HostLister::collisions()).to_equal(collisionsBefore);
+	});
+
 	it("shows every file name it passes to the observer, folders not", _ {
 		struct Names final : bind::NameObserver {
 			std::vector<std::string> seen;

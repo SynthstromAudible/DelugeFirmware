@@ -16,18 +16,22 @@ namespace deluge::gui::shell_host {
 
 /// @brief Lists one folder at a time through the directory channel.
 ///
-/// Two instances list: the browsers' (`lister()`), while a browser is up, and `InstrumentLoad`'s, for the preset walks
-/// a view starts. The channel holds one request, keyed by its path: a lister whose request another displaced asks
-/// again when it next polls, so two listers listing at once cost each other re-requests, never a wrong folder. A walk
-/// runs only when no browser is up, so the two should never meet; a walk's request made while the browsers' lister
-/// has a job out is counted (`collisions`) and, in alpha and beta builds, refused with `Error::BUG`. The browsers'
-/// lister is never refused: a browser that opens over a walk still out lists, and the walk's open asks again.
+/// Three kinds of instance list: the browsers' (`lister()`), while a browser is up; `InstrumentLoad`'s, for the preset
+/// walks a view starts; and `SongLoader`'s, for the MIDI next song. The channel holds one request, keyed by its path: a
+/// lister whose request another displaced asks again when it next polls, so two listers listing at once cost each
+/// other re-requests, never a wrong folder. A walk runs only when no browser is up, so the two should never meet; a
+/// walk's request made while the browsers' lister has a job out is counted (`collisions`) and, in alpha and beta
+/// builds, refused with `Error::BUG`. The browsers' lister is never refused: a browser that opens over a walk still
+/// out lists, and the walk's open asks again. A yielding lister (the next song's, which can arrive at any time) never
+/// contends: it waits while any other lister has a job out, and lets its own open go when one starts (`yields`).
 class HostLister final : public deluge::ui::scenes::bind::Lister {
 public:
 	/// @brief Who lists through an instance.
 	enum class Role : uint8_t {
 		Browsers, ///< the browsers' lister: never refused
 		Walk,     ///< a preset walk's: refused while the browsers' lister has a job out
+		Yielding, ///< gives the channel to every other lister: waits while one has a job out, lets its own go when
+		          ///< one starts
 	};
 
 	explicit HostLister(Role role = Role::Walk) : role_{role} {}
@@ -45,6 +49,8 @@ public:
 	[[nodiscard]] uint64_t waitDeadlineUs() const;
 	/// @return Walk requests made while the browsers' lister had a job out.
 	[[nodiscard]] static int32_t collisions();
+	/// @return Times a yielding lister held or let go its job because another lister had a job out.
+	[[nodiscard]] static int32_t yields();
 
 private:
 	/// Where a job is: which open it makes next.
@@ -76,6 +82,8 @@ private:
 	deluge::ui::scenes::bind::ListingOutcome outcome_;
 	/// A request that failed before any open: answered by the next poll.
 	std::optional<Error> refused_;
+	/// A yielding job held while another lister lists: its open let go, asked again once the channel is free.
+	bool held_{false};
 };
 
 } // namespace deluge::gui::shell_host
