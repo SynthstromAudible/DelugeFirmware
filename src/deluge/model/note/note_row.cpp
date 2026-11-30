@@ -70,6 +70,11 @@
 
 using deluge::project::Iterance;
 
+uint32_t NoteRow::nextSerial() {
+	static uint32_t next = 0;
+	return ++next;
+}
+
 NoteRow::NoteRow(int16_t newY) {
 	y_ = newY;
 	muted_ = false;

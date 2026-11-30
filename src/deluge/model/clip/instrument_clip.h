@@ -58,8 +58,6 @@ struct PendingNoteOn;
 
 enum class VerticalNudgeType { ROW, OCTAVE };
 
-struct DetachedRow;
-
 class InstrumentClip final : public Clip {
 public:
 	InstrumentClip(Song& song, bool initViewFromSong = true, uint32_t loadedId = 0);
@@ -91,7 +89,7 @@ public:
 	std::expected<bool, Error> replaceMusicalMode(const ScaleChange& changes, ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,
-	                                              std::vector<DetachedRow>* detached = nullptr);
+	                                              std::vector<NoteRow>* detached = nullptr);
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
 	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
@@ -108,7 +106,7 @@ public:
 	/// A scale clip nudged by scale degrees moves its notes as a scale change does (accidentals follow their anchor,
 	/// rows may merge, the merged-away ones into @p detached when given).
 	bool nudgeNotesVertically(int32_t direction, VerticalNudgeType, ModelStackWithTimelineCounter* modelStack,
-	                          std::vector<DetachedRow>* detached = nullptr);
+	                          std::vector<NoteRow>* detached = nullptr);
 	void expectNoFurtherTicks(Song* song, bool actuallySoundChange = true) override;
 	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false) const override;
 	NoteRow* createNewNoteRowForYVisual(int32_t, Song* song);

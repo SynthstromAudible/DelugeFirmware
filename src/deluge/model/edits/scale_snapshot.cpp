@@ -36,10 +36,9 @@ namespace deluge::edits {
 
 namespace {
 
-/// A row as the snapshot keeps it: which row (its document record), its pitch, and its notes if the change altered
-/// them.
+/// A row as the snapshot keeps it: which row (NoteRow::serial), its pitch, and its notes if the change altered them.
 struct RowState {
-	const project::DocNoteRow* identity;
+	uint32_t serial;
 	int16_t y;
 	std::optional<NoteVector> notes;
 };
@@ -49,8 +48,9 @@ struct ClipState {
 	uint32_t clip_id;
 	bool in_scale_mode;
 	int32_t y_scroll;
+	int32_t colour_offset; ///< A transpose shifts it with the notes.
 	std::vector<RowState> rows;
-	std::vector<DetachedRow> detached; ///< Rows the change took out, whole.
+	std::vector<NoteRow> detached; ///< Rows the change took out, whole.
 };
 
 template <class... Ts>
@@ -84,10 +84,16 @@ bool same_notes(const NoteVector& a, const NoteVector& b) {
 /// The state of @p clip, every row's notes included. Throws deluge::exception when there is no room.
 ClipState capture_clip(InstrumentClip& clip) {
 	ClipState state{
-	    .clip_id = clip.id(), .in_scale_mode = clip.inScaleMode, .y_scroll = clip.yScroll, .rows = {}, .detached = {}};
+	    .clip_id = clip.id(),
+	    .in_scale_mode = clip.inScaleMode,
+	    .y_scroll = clip.yScroll,
+	    .colour_offset = clip.colourOffset(),
+	    .rows = {},
+	    .detached = {},
+	};
 	state.rows.reserve(clip.noteRows.size());
 	for (const NoteRow& row : clip.noteRows) {
-		state.rows.push_back({.identity = row.docNoteRow_, .y = row.y(), .notes = row.notes});
+		state.rows.push_back({.serial = row.serial(), .y = row.y(), .notes = row.notes});
 	}
 	return state;
 }
@@ -96,7 +102,7 @@ ClipState capture_clip(InstrumentClip& clip) {
 class Keeper final : public DetachedRowsSink {
 public:
 	explicit Keeper(std::vector<ClipState>& clips) : clips_(clips) {}
-	std::vector<DetachedRow>* rows_for(InstrumentClip& clip) override {
+	std::vector<NoteRow>* rows_for(InstrumentClip& clip) override {
 		const auto state = std::ranges::find(clips_, clip.id(), &ClipState::clip_id);
 		return state != clips_.end() ? &state->detached : nullptr;
 	}
@@ -105,8 +111,8 @@ private:
 	std::vector<ClipState>& clips_;
 };
 
-RowState* row_state(ClipState& state, const project::DocNoteRow* identity) {
-	const auto found = std::ranges::find(state.rows, identity, &RowState::identity);
+RowState* row_state(ClipState& state, uint32_t serial) {
+	const auto found = std::ranges::find(state.rows, serial, &RowState::serial);
 	return found != state.rows.end() ? &*found : nullptr;
 }
 
@@ -203,9 +209,10 @@ struct ScaleSnapshot::Held {
 				return false;
 			}
 			bool changed = state.in_scale_mode != clip->inScaleMode || state.y_scroll != clip->yScroll
-			               || !state.detached.empty() || std::ssize(state.rows) != std::ssize(clip->noteRows);
+			               || state.colour_offset != clip->colourOffset() || !state.detached.empty()
+			               || std::ssize(state.rows) != std::ssize(clip->noteRows);
 			for (RowState& row : state.rows) {
-				const auto now = std::ranges::find(clip->noteRows, row.identity, &NoteRow::docNoteRow_);
+				const auto now = std::ranges::find(clip->noteRows, row.serial, &NoteRow::serial);
 				if (now == clip->noteRows.end()) {
 					changed = true;
 					continue;
@@ -280,18 +287,17 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 
 		// Rows the change made go; the inverse keeps them, whole, to make them again
 		for (int32_t i = std::ssize(clip->noteRows) - 1; i >= 0; i--) {
-			const project::DocNoteRow* identity = clip->noteRows[i].docNoteRow_;
-			if (row_state(state, identity) != nullptr) {
+			if (row_state(state, clip->noteRows[i].serial()) != nullptr) {
 				continue;
 			}
 			NoteRow taken = clip->detachNoteRowAtIndex(i);
 			if (back != nullptr) {
-				back->detached.push_back({.was = identity, .row = std::move(taken)}); // within what was reserved
+				back->detached.push_back(std::move(taken)); // within what was reserved
 			}
 		}
 		// Rows it kept go back to their pitch and notes
 		for (NoteRow& row : clip->noteRows) {
-			RowState* was = row_state(state, row.docNoteRow_);
+			RowState* was = row_state(state, row.serial());
 			row.setY(was->y);
 			if (was->notes) {
 				row.notes = std::move(*was->notes);
@@ -303,20 +309,21 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			}
 		}
 		// Rows it took out come back, whole, as they were
-		for (DetachedRow& gone : state.detached) {
-			if (RowState* was = row_state(state, gone.was)) {
-				gone.row.setY(was->y);
+		for (NoteRow& gone : state.detached) {
+			if (RowState* was = row_state(state, gone.serial())) {
+				gone.setY(was->y);
 				if (was->notes) {
-					gone.row.notes = std::move(*was->notes);
+					gone.notes = std::move(*was->notes);
 				}
 			}
-			if (clip->attachNoteRow(std::move(gone.row)) == nullptr) {
+			if (clip->attachNoteRow(std::move(gone)) == nullptr) {
 				inverse.reset(); // the row is lost: the state this would undo to never existed
 				back = nullptr;
 			}
 		}
 		clip->yScroll = state.y_scroll;
 		clip->inScaleMode = state.in_scale_mode;
+		clip->setColourOffset(state.colour_offset);
 		clip->expectEvent();
 	}
 	song.project.scale.key = held_->key;
@@ -336,12 +343,12 @@ std::size_t ScaleSnapshot::memory_bytes() const noexcept {
 	}
 	bytes += sizeof(Held) + held_->clips.capacity() * sizeof(ClipState);
 	for (const ClipState& state : held_->clips) {
-		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(DetachedRow);
+		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(NoteRow);
 		for (const RowState& row : state.rows) {
 			bytes += row.notes ? row.notes->capacity() * sizeof(Note) : 0;
 		}
-		for (const DetachedRow& gone : state.detached) {
-			bytes += gone.row.notes.capacity() * sizeof(Note);
+		for (const NoteRow& gone : state.detached) {
+			bytes += gone.notes.capacity() * sizeof(Note);
 		}
 	}
 	return bytes;

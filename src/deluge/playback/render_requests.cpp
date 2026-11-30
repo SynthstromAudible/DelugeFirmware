@@ -25,6 +25,7 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_transpose.h"
 #include "libdeluge/tier.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
@@ -43,7 +44,7 @@ namespace {
 /// Work on interaction-owned state the render asks the interaction tier to do.
 struct RenderRequest {
 	/// NOTHING: host only, a filler the harness floods the queue with.
-	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, NOTHING };
+	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, MIDI_TRANSPOSE, NOTHING };
 	Kind kind = Kind::SONG_SWAPPED_OUT;
 	/// Made on the render, so applied after other interaction work may have run since: changes only what still names
 	/// the objects the request names. Made on the interaction tier, it is applied at the swap itself.
@@ -51,6 +52,9 @@ struct RenderRequest {
 	/// SONG_SWAPPED_OUT made on the interaction tier: the outgoing song. Posted, the request is only a marker of where
 	/// the swap falls among the others; the outgoing song travels in g_pendingSwap.
 	Song* song = nullptr;
+	/// MIDI_TRANSPOSE: whether it was a note-on, and the note.
+	bool on = false;
+	int32_t note = 0;
 };
 
 /// [render] -> [interaction] The render's requests, in order. A song swap posts one, and an armed launch one per repeat
@@ -158,6 +162,9 @@ void applyRequest(RenderRequest const& request) {
 	case RenderRequest::Kind::LAUNCH_REPEAT_COUNTED:
 		session.showLaunchRepeatsRemaining();
 		break;
+	case RenderRequest::Kind::MIDI_TRANSPOSE:
+		MIDITranspose::doTranspose(request.on, request.note);
+		break;
 	case RenderRequest::Kind::NOTHING:
 		break;
 	}
@@ -212,6 +219,10 @@ void songSwappedOut(Song* outgoing) {
 
 void launchRepeatCounted() {
 	request({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
+}
+
+void postMidiTranspose(bool on, int32_t note) {
+	postRequest({.kind = RenderRequest::Kind::MIDI_TRANSPOSE, .on = on, .note = note});
 }
 
 void applyRenderRequests() {

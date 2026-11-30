@@ -23,6 +23,7 @@
 //     the scale never change it, and notes move as main #5345 moves them
 
 #include "definitions_cxx.hpp"
+#include "io/midi/midi_transpose.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -39,6 +40,7 @@
 #include "music/note_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_changes.h"
+#include "playback/render_requests.h"
 
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
@@ -318,17 +320,16 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	clip->noteRows[1].notes[0].pos = 48;
 	clip->noteRows[1].setMuted(true);
 	clip->noteRows[1].setLoopLengthIfIndependent(96);
-	std::vector<DetachedRow> detached;
+	std::vector<NoteRow> detached;
 	const deluge::music::ScaleChange sharpen = deluge::music::degree_change(kMajor, 3, 1);
 	const auto restructured =
 	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0, &detached);
 	check(restructured.has_value() && *restructured, "sharpening F restructures the rows");
 	check(detached.size() == 1, "one row is merged away");
 	if (detached.size() == 1) {
-		check(detached[0].row.muted() && detached[0].row.loopLengthIfIndependent() == 96,
+		check(detached[0].muted() && detached[0].loopLengthIfIndependent() == 96,
 		      "the merged-away F# row keeps its mute and its own length");
-		check(detached[0].row.docNoteRow_ == nullptr && detached[0].was != nullptr,
-		      "and is unbound from the document, remembering which row it was");
+		check(detached[0].docNoteRow_ == nullptr, "and is unbound from the document");
 	}
 	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#");
 }
@@ -501,6 +502,71 @@ void with_no_room_for_its_undo_the_change_applies_and_history_goes() {
 	check(undo_steps() == 0, "which the next safe point drops, so no older step replays onto moved rows");
 }
 
+void a_transpose_from_the_render_lands_off_it() {
+	Song* song = clip_with({60, 61, 64});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
+	const std::vector<RowShape> start = shape_of(at.clip);
+	const uint32_t renderAllocations = deluge::memory::audioTierAllocations();
+	{
+		deluge::memory::RenderBlock block;
+		MIDITranspose::doTranspose(true, 62);
+	}
+	check(deluge::memory::audioTierAllocations() == renderAllocations,
+	      "a MIDI transpose on the render allocates nothing");
+	check_shape(start, at.clip, "and moves nothing there");
+	deluge::playback::applyRenderRequests();
+	check(shape_of(at.clip) != start, "the interaction tier applies it at its next request run");
+	check(undo_steps() == 1, "as an undo step");
+	undo();
+	check_shape(start, at.clip, "which undoes exactly");
+}
+
+void a_run_of_transposes_is_one_undo_step() {
+	Song* song = clip_with({60, 61, 62, 64, 65, 67, 69, 70, 71});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
+	const std::vector<RowShape> start = shape_of(at.clip);
+	const MusicalKey startKey = song->project.scale.key;
+	const int32_t startColour = at.clip->colourOffset();
+	constexpr int32_t kNotes[] = {62, 59, 64, 57, 65, 60, 67, 55, 69, 60};
+	for (int32_t i = 0; i < 40; i++) {
+		MIDITranspose::doTranspose(true, kNotes[i % 10]);
+	}
+	const std::vector<RowShape> end = shape_of(at.clip);
+	const MusicalKey endKey = song->project.scale.key;
+	check(undo_steps() == 1, "forty MIDI transposes in a row are one undo step");
+	undo();
+	check_shape(start, at.clip, "one undo puts every row, note and marker back as before the first");
+	check(song->project.scale.key == startKey, "and the key");
+	redo();
+	check_shape(end, at.clip, "redo returns to after the last");
+	check(song->project.scale.key == endKey, "and its key");
+	undo();
+	check(at.clip->colourOffset() == startColour, "and undo puts the clip's colour back where the transposes moved it");
+}
+
+void a_user_edit_breaks_a_run_of_transposes() {
+	Song* song = clip_with({60, 64, 67});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
+	MIDITranspose::doTranspose(true, 62);
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a scale change between transposes applies");
+	MIDITranspose::doTranspose(true, 64);
+	check(undo_steps() == 3, "transpose, edit, transpose are three undo steps");
+}
+
 int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
 	out_of_scale_notes_leave_the_scale();
@@ -517,6 +583,9 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	a_root_change_and_entering_scale_mode_undo();
 	at_the_undo_limit_older_steps_go();
 	with_no_room_for_its_undo_the_change_applies_and_history_goes();
+	a_transpose_from_the_render_lands_off_it();
+	a_run_of_transposes_is_one_undo_step();
+	a_user_edit_breaks_a_run_of_transposes();
 	actionLogger.deleteAllLogs();
 	if (failures == 0) {
 		std::fprintf(io.out, "scale_change: OK\n");

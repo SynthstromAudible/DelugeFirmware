@@ -29,22 +29,12 @@
 class InstrumentClip;
 class ModelStackWithTimelineCounter;
 
-namespace deluge::project {
-struct DocNoteRow;
-}
-
-/// @brief A row a scale change took out of its clip, whole, and which document row it was.
-struct DetachedRow {
-	const deluge::project::DocNoteRow* was; ///< Its document row while it was in the clip: its identity.
-	NoteRow row;                            ///< The row, unbound.
-};
-
 /// @brief Where a song-wide scale change puts each clip's merged-away rows: its undo keeps them.
 class DetachedRowsSink {
 public:
 	virtual ~DetachedRowsSink() = default;
 	/// @return Where @p clip's merged-away rows go, or null to free them.
-	virtual std::vector<DetachedRow>* rows_for(InstrumentClip& clip) = 0;
+	virtual std::vector<NoteRow>* rows_for(InstrumentClip& clip) = 0;
 };
 
 /// @brief Applies a scale change to one scale-mode clip's rows, as music::RegroupPlanner decides.
@@ -72,12 +62,12 @@ public:
 	[[nodiscard]] std::expected<bool, Error> regroup(const deluge::music::ScaleChange& change,
 	                                                 deluge::music::AccidentalHandling handling,
 	                                                 int32_t pending_transpose = 0,
-	                                                 std::vector<DetachedRow>* detached = nullptr);
+	                                                 std::vector<NoteRow>* detached = nullptr);
 
 private:
 	void moveRow(NoteRow& row, int32_t rowIndex, int32_t newY);
 	/// Restores ascending pitch order and merges rows that share a pitch. @return Whether any merged.
-	bool sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vector<DetachedRow>* detached);
+	bool sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vector<NoteRow>* detached);
 	void stopRow(NoteRow& row, int32_t rowIndex);
 
 	InstrumentClip& clip_;

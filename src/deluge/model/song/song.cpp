@@ -794,7 +794,7 @@ Error Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITransp
 			continue;
 		}
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
-		std::vector<DetachedRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
+		std::vector<NoteRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
 		const std::expected<bool, Error> done = instrumentClip->replaceMusicalMode(
 		    changes, modelStackWithTimelineCounter, accidentalHandling, pendingTranspose, detached);
 		if (!done && error == Error::NONE) {

@@ -1404,7 +1404,7 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange&
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
-                                                              std::vector<DetachedRow>* detached) {
+                                                              std::vector<NoteRow>* detached) {
 	if (!isScaleModeClip()) {
 		return false;
 	}
@@ -1484,8 +1484,7 @@ void InstrumentClip::transpose(int32_t semitones, ModelStackWithTimelineCounter*
 }
 
 bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType type,
-                                          ModelStackWithTimelineCounter* modelStack,
-                                          std::vector<DetachedRow>* detached) {
+                                          ModelStackWithTimelineCounter* modelStack, std::vector<NoteRow>* detached) {
 	// This method transposes every note row by up to an octave per call, currently
 	// used by the "hold and turn vertical encoder" and "shift + hold and turn
 	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no

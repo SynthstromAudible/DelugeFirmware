@@ -50,8 +50,11 @@ private:
 	std::variant<ScaleChangeRequest, ScaleSnapshot> what_;
 };
 
-/// @brief Applies @p request to @p song as a gesture does: one ChangeScale in an undo step of its own.
+/// @brief Applies @p request to @p song as a gesture does: one ChangeScale, in an undo step of its own unless
+///        @p opening lets it join the newest (a run of MIDI transposes).
 /// @return Error::NONE, or the error with nothing changed.
+Error change_scale(::Song& song, ScaleChangeRequest request, StepOpening opening);
+/// @brief As change_scale(song, request, opening), in an undo step of its own (ActionType::SCALE_CHANGE).
 Error change_scale(::Song& song, ScaleChangeRequest request);
 
 } // namespace deluge::edits

@@ -46,9 +46,14 @@ std::size_t ChangeScale::memory_bytes() const noexcept {
 }
 
 Error change_scale(::Song& song, ScaleChangeRequest request) {
+	return change_scale(song, std::move(request),
+	                    StepOpening{.type = ActionType::SCALE_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+Error change_scale(::Song& song, ScaleChangeRequest request, StepOpening opening) {
 	Context ctx{song, song.project};
 	ChangeScale edit{std::move(request)};
-	return apply(ctx, edit, StepOpening{.type = ActionType::SCALE_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
+	return apply(ctx, edit, opening);
 }
 
 } // namespace deluge::edits

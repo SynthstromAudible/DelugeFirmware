@@ -151,6 +151,10 @@ public:
 	// the defaulted move-assign, which correctly frees the old param manager / notes / drum-name list. Needed
 	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable.
 	NoteRow& operator=(NoteRow const& other);
+
+	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
+	///         scale change's undo knows a row by, across the row leaving its clip and coming back.
+	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void renderRow(TimelineView* editorScreen, RGB, RGB, RGB, RGB* image, uint8_t[], bool, uint32_t,
 	               bool allowNoteTails, int32_t imageWidth, int32_t xScroll, uint32_t xZoom, int32_t xStart = 0,
 	               int32_t xEnd = kDisplayWidth, bool drawRepeats = false);
@@ -258,6 +262,8 @@ public:
 	/// persistence store for the scalars above). Bound at create/clone/load by InstrumentClip; nullptr until bound,
 	/// when the scalar accessors fall back to the engine caches.
 	deluge::project::DocNoteRow* docNoteRow_{nullptr};
+	uint32_t serial_{nextSerial()}; ///< See serial().
+	static uint32_t nextSerial();
 	void bindDocNoteRow(deluge::project::DocNoteRow* d) { docNoteRow_ = d; }
 	// values for whole row
 	uint8_t probabilityValue;
