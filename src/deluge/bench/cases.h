@@ -27,7 +27,6 @@
 /// **Rates.** Phase increments are UQ0.32 cycles per sample at 44.1 kHz: `frequency · 2^32 / 44100`.
 
 #include "bench/analog_drum_cases.h"
-#include "bench/halfband_candidates.h"
 #include "bench/layered_drum_cases.h"
 #include "bench/macro_cases.h"
 #include "bench/physical_cases.h"
@@ -2506,7 +2505,7 @@ private:
 /// @details **Timed state:** the decimator's state carries from block to block from rest at setup. Cycles are per
 /// voice-sample at the output rate (`kLanes`: 1 for f32, 4 for Pack<f32, 4>).
 /// @tparam V The voice type: f32 or Pack<f32, 4>.
-/// @tparam D The decimator over V: fp::HalfbandDecimator, fp::AllpassHalfbandDecimator or Halfband35Decimator.
+/// @tparam D The decimator over V: the warp engine's (fp::warp::Decimator), or the 47-tap fp::HalfbandDecimator.
 template <class V, class D>
 class FloatHalfbandCase {
 public:
@@ -2654,7 +2653,8 @@ enum class CaseList : uint8_t {
 	FLOAT_VOICE,
 	/// The calibration loop, the float table saw for reference, one warped oscillator over four voices with no slots at
 	/// 1x and 2x, each of seven modes and two slots at 2x with its decimator, the phase-mod case on one voice, the
-	/// decimator alone, then the feedback chain's two cases from the chain list, as in the delay list.
+	/// engine's decimator and the 47-tap FIR alone over four voices and one, then the feedback chain's two cases from
+	/// the chain list, as in the delay list.
 	FLOAT_WARP,
 	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
 	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two

@@ -21,7 +21,6 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/float/filter/halfband.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -150,7 +149,7 @@ constexpr std::array kAllModes{warp::Mode::FM_LINEAR,  warp::Mode::FM_PHASE, war
 		const std::vector<f32> wide =
 		    render({.rate = warp::Rate::X2, .modes = {warp::Mode::FOLD, warp::Mode::OFF}, .osc = osc, .slots = slots},
 		           kN, signal, master);
-		HalfbandDecimator<f32> d;
+		warp::Decimator<f32> d;
 		std::vector<f32> y(kN / 2);
 		d.decimate(wide, y);
 		out.emplace_back("decimated", digest(y));
@@ -232,7 +231,7 @@ describe warp_osc_spec_body("warped oscillator", ${
 	});
 	it("keeps the fundamental through the 2x path and its decimator", _ {
 		const std::vector<f32> y2 = render({.rate = warp::Rate::X2, .osc = {.frequency = 0.04f}}, 2 * (1600 + 64));
-		HalfbandDecimator<f32> d;
+		warp::Decimator<f32> d;
 		std::vector<f32> y(y2.size() / 2);
 		d.decimate(y2, y);
 		const std::vector<f32> window(y.begin() + 64, y.end());

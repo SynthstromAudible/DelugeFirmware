@@ -1113,18 +1113,19 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
 FM phase from osc 2 and a fold, osc 2 a triangle, both mixed at 2× and decimated once per part; then the pool's SVF
 and envelope amplifier), every part held in sustain, the pool writing every part's block values inside the timed
-region. Cycles per voice-sample, mean ± sd over two runs, 2026-11-29, with the mipmapped band tables ("Band table
-sizes" below).
+region. Cycles per voice-sample, mean ± sd over three runs, 2026-11-29, with the mipmapped band tables ("Band table
+sizes" below) and the 2× path decimated through the 4-coefficient allpass half-band ("Fewer operations" above); the
+47-tap FIR's figures before it in brackets.
 
 | case | n = 32 | n = 64 | n = 128 |
 |---|---|---|---|
-| fp_pool_warp_1 | 807.76 ± 0.35 | 755.38 ± 0.15 | 729.46 ± 0.16 |
-| fp_pool_warp_2 | 534.89 ± 0.29 | 483.41 ± 0.83 | 457.02 ± 0.35 |
-| fp_pool_warp_4 | 393.56 ± 0.31 | 340.97 ± 0.04 | 313.81 ± 0.17 |
-| fp_pool_warp_dire_4 (1× with the warps) | 232.06 ± 0.28 | 180.78 ± 0.12 | 154.48 ± 0.18 |
+| fp_pool_warp_1 | 768.24 ± 0.40 (807.76) | 714.24 ± 0.32 (755.38) | 686.13 ± 0.12 (729.46) |
+| fp_pool_warp_2 | 488.59 ± 0.23 (534.89) | 436.45 ± 0.23 (483.41) | 410.15 ± 0.12 (457.02) |
+| fp_pool_warp_4 | 339.72 ± 0.11 (393.56) | 288.34 ± 0.33 (340.97) | 262.13 ± 0.05 (313.81) |
+| fp_pool_warp_dire_4 (1× with the warps) | 231.18 ± 0.11 (232.06) | 179.50 ± 0.22 (180.78) | 153.38 ± 0.02 (154.48) |
 
-- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 729.46, Poly2 2 × 457.02 = 914.04, Poly4
-  4 × 313.81 = 1,255.24 cycles per sample. A full Poly4 bank costs 1.7 Mono banks' worth for four parts.
+- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 686.13, Poly2 2 × 410.15 = 820.30, Poly4
+  4 × 262.13 = 1,048.52 cycles per sample. A full Poly4 bank costs 1.5 Mono banks' worth for four parts.
 - **Where a Poly4 voice-sample goes** (a throwaway probe list, before the band change): the stage alone about 361 of
   then 417, its per-block configure 19, the SVF and amplifier 23, the pool around them about 14. Of the stage's 361,
   about 98 were data-cache stalls on the band tables: every band was 8 KB, and a saw and a triangle over four lanes
@@ -1134,14 +1135,18 @@ sizes" below).
   bands and does not change (729.46).
 - **Per block:** about 3,200 cycles per part (four `osc_block`s, each with a double-precision increment, four
   ratio-sine increments, the SVF's tan), against 970 for the BLEP voice.
-- **Against the BLEP voice:** Poly4 313.81 against 49.00, 6.4×.
-- **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 154.48, 51 % less.
-- **The census workload** (as for the BLEP voice): adaptive banks 896.2 cycles per sample on average, against 1,315.5
-  for Poly4 banks only, 32 % less. The single voice in its Mono bank (729.46) is now most of a warp sound's cost.
-- **SRAM:** the stage's scratch is one buffer for every lane type (sized for Pack4, about 13.5 KB), and a 4-part warp
-  pool is 15.2 KB; this list is its own image because the BLEP pool beside it overflowed on-chip SRAM.
+- **Against the BLEP voice:** Poly4 262.13 against 49.00, 5.3× (6.4× through the FIR).
+- **CPU pressure:** at 1× with its warps kept the Poly4 bank costs 153.38, 41 % less.
+- **The census workload** (as for the BLEP voice): adaptive banks 810.4 cycles per sample on average, against 1,098.8
+  for Poly4 banks only, 26 % less (896.2 and 1,315.5 through the FIR). The single voice in its Mono bank (686.13) is
+  most of a warp sound's cost.
+- **SRAM:** the stage's scratch is one buffer for every lane type (sized for Pack4, 12.0 KB: the allpass needs no
+  stitched copy), and a 4-part warp pool is 13.4 KB (13.5 and 15.2 KB through the FIR, whose 46-input history each
+  voice carried against the allpass's 6 values); this list is its own image because the BLEP pool beside it overflowed on-chip SRAM.
 - **Packing:** without the envelope the warp voice is its solo bit for bit in every packing (`warp_pool_spec`); with it,
-  within the pool's 2^-18.
+  within 2^-16 of the part's peak: the envelope's packing error is a gain error (2^-17.9 of the peak through the
+  47-tap FIR, 2^-17.1 through the allpass half-band, whose output puts a different sample under the envelope's worst
+  step).
 
 ### Band table sizes
 
@@ -1206,6 +1211,12 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
 - **The alias gate barely moves.** With each decimator in `warp_alias_spec`, every mode's 2× alias share is within
   0.8 dB of the 47-tap FIR's except FM linear, which gains with the stopband (−55.0 dB with the FIR, −57.3 with 4
   coefficients, −66.5 with 6): the warps' alias is mostly folded in the 2× render itself, below the decimator's band.
+- **The engine takes the 4-coefficient form** (`warp::Decimator`, `src/dsp/float/warp/warp_osc.h`). `float_warp` after
+  the change, three rounds, n = 128, the 47-tap FIR's figures in brackets: dry 2× 68.55 (109.52), PM 96.44 (138.01),
+  PM with feedback 109.46 (151.32), FM linear 100.91 (142.27), hard sync 84.43 (125.76), squeeze 102.96 (144.29),
+  harmonic 105.58 (146.85), fold 116.60 (157.53), two slots 131.16 (172.49), PM on one voice 274.18 (291.12); the
+  decimators alone as `fp_halfband_allpass_*` and `fp_halfband_fir_*`. The dry 2× path is now 2.4× the 1× path
+  (28.46), its decimator 17 % of it.
 
 ## Per-block divides
 

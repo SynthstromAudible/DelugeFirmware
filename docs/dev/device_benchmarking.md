@@ -189,7 +189,7 @@ figures are in `docs/dev/a9_dsp_performance.md`.
 
 The `float_warp` list times one warped oscillator (`fp::warp::Osc`) over four voices against today's table saw: with no
 slots at 1x and at 2x with its half-band decimator, each of seven warp modes and two slots stacked at 2x, phase
-modulation on one voice, and the decimator alone. Cycles are per voice-sample at the output rate. The image prints two
+modulation on one voice, and the engine's decimator and the 47-tap FIR alone, over four voices and one. Cycles are per voice-sample at the output rate. The image prints two
 extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
 are in `docs/dev/a9_dsp_performance.md`.
 

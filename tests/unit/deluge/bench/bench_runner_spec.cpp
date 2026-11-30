@@ -666,10 +666,11 @@ const std::vector<std::string_view> kFloatVoiceCaseNames{
 
 /// The float warp list's names, in order.
 const std::vector<std::string_view> kFloatWarpCaseNames{
-    "calibration_loop",      "fp_table_saw_poly4",        "fp_warp_dry_x1_poly4",        "fp_warp_dry_x2_poly4",
-    "fp_warp_pm_poly4",      "fp_warp_pm_feedback_poly4", "fp_warp_fm_linear_poly4",     "fp_warp_sync_hard_poly4",
-    "fp_warp_squeeze_poly4", "fp_warp_harmonic_poly4",    "fp_warp_fold_poly4",          "fp_warp_two_slots_poly4",
-    "fp_warp_pm_mono",       "fp_halfband_poly4",         "delay_feedback_chain_analog", "delay_feedback_chain_digital",
+    "calibration_loop",      "fp_table_saw_poly4",          "fp_warp_dry_x1_poly4",         "fp_warp_dry_x2_poly4",
+    "fp_warp_pm_poly4",      "fp_warp_pm_feedback_poly4",   "fp_warp_fm_linear_poly4",      "fp_warp_sync_hard_poly4",
+    "fp_warp_squeeze_poly4", "fp_warp_harmonic_poly4",      "fp_warp_fold_poly4",           "fp_warp_two_slots_poly4",
+    "fp_warp_pm_mono",       "fp_halfband_allpass_poly4",   "fp_halfband_allpass_mono",     "fp_halfband_fir_poly4",
+    "fp_halfband_fir_mono",  "delay_feedback_chain_analog", "delay_feedback_chain_digital",
 };
 
 /// The float pool list's names, in order.

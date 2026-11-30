@@ -20,14 +20,15 @@
 // measured on 2026-11-28 (host and ARM agree to 0.01 dB) plus 3 dB, rounded up to 0.1 dB. f0 is about 2 kHz and the
 // depth 0.7, a stress case: PM, both syncs, fold and drive stay loud at 2x, the evidence for the 4x / BLEP follow-on.
 // RING and AM, clean at the measurement floor before, re-measured 2026-11-29 with the mipmapped bands (−91.65 and
-// −95.16 dB: the 512-sample bands' interpolation floor). Re-measure with WARP_ALIAS_PRINT=1 and update together with
-// the reason.
+// −95.16 dB: the 512-sample bands' interpolation floor). Re-measured 2026-11-29 with the 2× path decimated through
+// warp::Decimator, the 4-coefficient allpass half-band, instead of the 47-tap FIR: every share within 0.8 dB of before
+// but FM_LINEAR's (−55.0 → −57.3 dB). Re-measure with WARP_ALIAS_PRINT=1 and update together with the reason.
 
 #include <array>
 
 namespace records {
 /// In the order of warp_alias_spec's kModes: FM_LINEAR, FM_PHASE, SYNC_HARD, SYNC_RATIO, RING, AM, PW_SQUEEZE,
 /// PW_ASYM, PW_HARMONIC, FOLD, DRIVE (a saw at depth 0.7), then FM_PHASE with feedback (a sine at depth 0.2).
-inline constexpr std::array<double, 12> kWarpAliasCeilingDb{-51.9, -2.0,  -15.0, -12.7, -88.6, -92.1,
-                                                            -28.4, -37.4, -27.8, -7.6,  -26.6, -27.4};
+inline constexpr std::array<double, 12> kWarpAliasCeilingDb{-54.2, -2.1,  -15.0, -12.5, -88.0, -91.4,
+                                                            -29.2, -38.0, -27.7, -7.4,  -26.5, -27.5};
 } // namespace records

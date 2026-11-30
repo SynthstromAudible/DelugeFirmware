@@ -18,6 +18,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
@@ -43,7 +44,7 @@
 /// table-read pass, then one pass per output-domain warp in slot order (ring, AM, fold, drive). A slot with feedback
 /// (FM phase only) needs each sample's output before the next phase, so it fuses the read-domain warps and the read
 /// into one per-sample loop. **Lanes.** One voice per lane: the shape, rate and slot modes are shared, the pitches,
-/// depths and ratios are each lane's. **Rate.** At 2× the caller decimates (fp::HalfbandDecimator) after mixing.
+/// depths and ratios are each lane's. **Rate.** At 2× the caller decimates (warp::Decimator) after mixing.
 /// **Wet.** Each slot's dry/wet blends in its domain (a read warp's phase displacement, an output warp's samples, the
 /// phasor warps against a dry phasor's read); a slot at wet 1 in every lane takes the fully wet path unchanged.
 namespace deluge::dsp::fp::warp {
@@ -90,6 +91,24 @@ enum class Rate : uint8_t {
 	X1 = 1, ///< No oversampling: the unwarped path, and the fallback under CPU pressure.
 	X2 = 2, ///< Twice the output rate; the caller decimates.
 };
+
+/// @brief The coefficients of the half-band a 2× render is decimated through: −70 dB from 0.3 of the render rate,
+/// which leaves the alias gate's 2× shares within a dB of a 47-tap FIR's at a quarter of its cost or less
+/// (`docs/dev/a9_dsp_performance.md`, "Fewer operations").
+inline constexpr std::size_t kDecimatorCoefs = 4;
+/// @brief A 2× render's decimator over V, with its own state.
+template <class V>
+using Decimator = AllpassHalfbandDecimator<V, kDecimatorCoefs>;
+/// @brief A 2× render's decimator's carried state over V, for a caller that holds it apart.
+template <class V>
+using DecimatorStateT = AllpassHalfbandStateT<V, kDecimatorCoefs>;
+
+/// @brief @p in, rendered at 2×, decimated into @p out through @p state.
+/// @pre `in.size() == 2 * out.size()`.
+template <class V>
+void decimate(DecimatorStateT<V>& state, std::span<const V> in, std::span<V> out) {
+	allpass_halfband_decimate(state, in, out);
+}
 
 /// @brief An oscillator's per-lane settings.
 struct OscSettings {

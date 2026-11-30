@@ -18,7 +18,8 @@
 #pragma once
 
 // warp_osc_spec's pinned digests: fp::warp::Osc's outputs, recorded 2026-11-29 with the mipmapped band sizes (2048
-// >> floor(b/2), at least 512). A change here is a change in what the oscillator renders.
+// >> floor(b/2), at least 512); "decimated" re-recorded 2026-11-29 for warp::Decimator, the 4-coefficient allpass
+// half-band that replaced the 47-tap FIR. A change here is a change in what the oscillator renders.
 
 #include <array>
 #include <cstdint>
@@ -46,7 +47,7 @@ inline constexpr std::array kOscDigests{
     Record{"fold_then_drive", 0x66a3e6a4U}, Record{"feedback", 0x98153c5bU},
     Record{"shape0", 0x0763a64fU},          Record{"shape1", 0xf608caa9U},
     Record{"shape2", 0xad7b72b4U},          Record{"shape3", 0x780a97beU},
-    Record{"decimated", 0xe3561ffdU},
+    Record{"decimated", 0x3316e49cU},
 };
 
 } // namespace warp_records

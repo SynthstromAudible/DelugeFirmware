@@ -18,7 +18,6 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
-#include "dsp/float/filter/halfband.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -140,7 +139,7 @@ struct WarpStage {
 		std::array<warp::OscStateT<V>, 2> dry{};                      ///< Each oscillator's dry render.
 		std::array<std::array<dsp::fp::U32Of<V>, 2>, 2> sine_phase{}; ///< Each slot's ratio sine.
 		dsp::fp::U32Of<V> noise{uint32_t{0}};                         ///< The noise generator.
-		dsp::fp::HalfbandStateT<V> decimator{};                       ///< The 2× → 1× filter.
+		warp::DecimatorStateT<V> decimator{};                         ///< The 2× → 1× filter.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&StateT::osc, &StateT::dry, &StateT::sine_phase, &StateT::noise, &StateT::decimator};
@@ -202,7 +201,6 @@ private:
 		alignas(16) std::array<V, kRender> mix{};                      ///< The mix.
 		alignas(16) std::array<P, kRender> phase{};                    ///< An oscillator's read phase.
 		alignas(16) std::array<P, kRender> plain{}; ///< An oscillator's dry phasor, for its wet blend.
-		alignas(16) std::array<V, 2 * dsp::fp::kHalfbandHistory> stitched{}; ///< The decimator's.
 	};
 	/// The widest lane type's scratch, which every lane type's fits in.
 	using WidestScratch = Scratch<dsp::Pack<dsp::f32, 4>>;
@@ -322,8 +320,7 @@ private:
 		}
 		mix(shared, block, s, m);
 		if (shared.rate == warp::Rate::X2) {
-			dsp::fp::halfband_decimate(state.decimator, std::span<V>{s.stitched}, std::span<const V>{s.mix}.first(m),
-			                           out);
+			warp::decimate(state.decimator, std::span<const V>{s.mix}.first(m), out);
 		}
 		else {
 			std::copy_n(s.mix.begin(), m, out.begin());
@@ -378,6 +375,6 @@ using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 /// @brief One bank of the warp voice (a saw with FM phase from a triangle and a fold, through the SVF and amplifier),
 /// cycles per sample on the A9 at n = 128: the `float_pool_warp` bench list (`fp_pool_warp_1`, 2 × `fp_pool_warp_2`,
 /// 4 × `fp_pool_warp_4`), measured 2026-11-29 with the mipmapped band tables; docs/dev/a9_dsp_performance.md.
-inline constexpr CostTable kWarpVoiceCosts{.mono = 729.46f, .poly2 = 914.04f, .poly4 = 1255.24f};
+inline constexpr CostTable kWarpVoiceCosts{.mono = 686.13f, .poly2 = 820.30f, .poly4 = 1048.52f};
 
 } // namespace deluge::synth::fp

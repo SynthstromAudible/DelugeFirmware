@@ -113,6 +113,7 @@ struct Harness {
 	std::size_t mismatches = 0; ///< Samples whose bits differ from the Solo's.
 	std::size_t compared = 0;   ///< Samples compared.
 	f32 worst = 0.f;            ///< The largest |pool − solo|.
+	f32 peak = 0.f;             ///< The largest |solo|, the scale of a gain error.
 
 	void release(typename Pool::VoiceId voice) {
 		pool.release(voice);
@@ -148,6 +149,7 @@ struct Harness {
 					++mismatches;
 				}
 				worst = std::max(worst, std::fabs(got - want[i]));
+				peak = std::max(peak, std::fabs(want[i]));
 			}
 		});
 	}

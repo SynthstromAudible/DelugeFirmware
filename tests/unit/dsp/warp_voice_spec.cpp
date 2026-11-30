@@ -22,7 +22,6 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/float/filter/halfband.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/warp/warp_osc.h"
@@ -97,7 +96,7 @@ constexpr std::size_t kBlock = 128;
                                             std::size_t blocks) {
 	auto o1 = w0_osc(c, 0, warp::Shape::SAW, warp::Rate::X2, modes);
 	auto o2 = w0_osc(c, 1, warp::Shape::TRIANGLE, warp::Rate::X2, {warp::Mode::OFF, warp::Mode::OFF});
-	dsp::fp::HalfbandDecimator<f32> d;
+	dsp::fp::warp::Decimator<f32> d;
 	std::vector<f32> out(blocks * kBlock);
 	constexpr std::size_t kChunk = WarpStage::kChunk;
 	std::vector<f32> y1(2 * kChunk), y2(2 * kChunk), mix(2 * kChunk);

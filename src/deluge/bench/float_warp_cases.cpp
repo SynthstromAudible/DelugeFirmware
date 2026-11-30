@@ -16,7 +16,7 @@
  */
 
 /// @file
-/// @brief The float_warp list's cases: one warped oscillator over N voices, and the half-band decimator alone.
+/// @brief The float_warp list's cases: one warped oscillator over N voices, and the half-band decimators alone.
 /// @details The blocks are SRAM statics sized for kMaxBlock output samples at 2x; the modulator and master blocks are
 /// filled at setup and read every block.
 
@@ -48,7 +48,7 @@ struct WarpBlocks {
 	alignas(16) std::array<P, kRenderMax> master{}; ///< A hard sync's master phase.
 	alignas(16) std::array<V, kMaxBlock> out{};     ///< The output-rate block.
 	dsp::fp::warp::Osc<V> osc;                      ///< The oscillator timed: each case sets it up afresh.
-	dsp::fp::HalfbandDecimator<V> decimator;        ///< The decimator timed: each case resets it.
+	dsp::fp::warp::Decimator<V> decimator;          ///< The decimator timed: each case resets it.
 };
 
 WarpBlocks<dsp::f32> warp_blocks_mono{};
@@ -151,13 +151,7 @@ template class FloatWarpCase<1>;
 template class FloatWarpCase<4>;
 template class FloatHalfbandCase<dsp::f32, dsp::fp::HalfbandDecimator<dsp::f32>>;
 template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::HalfbandDecimator<dsp::Pack<dsp::f32, 4>>>;
-template class FloatHalfbandCase<dsp::f32, Halfband35Decimator<dsp::f32>>;
-template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, Halfband35Decimator<dsp::Pack<dsp::f32, 4>>>;
-template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 4>>;
-template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 4>>;
-template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 5>>;
-template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 5>>;
-template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 6>>;
-template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 6>>;
+template class FloatHalfbandCase<dsp::f32, dsp::fp::warp::Decimator<dsp::f32>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::warp::Decimator<dsp::Pack<dsp::f32, 4>>>;
 
 } // namespace deluge::bench

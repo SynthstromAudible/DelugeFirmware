@@ -16,7 +16,7 @@
  */
 
 // The warp voice through fp::VoicePool against each part alone: the warp source and SVF (no runs) bit for bit in any
-// packing; with the envelope amplifier within the pool's bound.
+// packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/float/envelope/envelope.h"
@@ -48,7 +48,9 @@ constexpr std::size_t kBlock = 64;
 using DryChain = std::tuple<WarpStage, SvfStage>;
 using DryPool = VoicePool<DryChain, 8, kBlock>;
 using Pool = VoicePool<WarpVoiceChain, 8, kBlock>;
-constexpr f32 kBound = 0x1p-18f; ///< voice_pool_chain_spec's bound.
+/// The envelope's packing error as a share of the part's peak: a bank splits its envelopes at the least run of its
+/// lanes, a gain error, so the error scales with the signal under it (measured 2^-17.1 of the peak).
+constexpr f32 kRelativeBound = 0x1p-16f;
 
 [[nodiscard]] WarpSound sound() {
 	WarpSound s;
@@ -127,11 +129,11 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.mismatches).to_equal(std::size_t{0});
 	});
-	it("with the envelope, keeps every part within the pool's bound", _ {
+	it("with the envelope, keeps every part within 2^-16 of its peak", _ {
 		VoiceHarness h;
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{0});
-		expect(h.worst).to_be_less_than(kBound);
+		expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
 	});
 	it("orders its measured bank costs as lanes should", _ {
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);

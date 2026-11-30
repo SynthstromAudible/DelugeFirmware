@@ -21,7 +21,6 @@
 // everything else is alias. WARP_ALIAS_PRINT=1 prints the measurements for re-recording.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/float/filter/halfband.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -108,7 +107,7 @@ constexpr std::array<Case, 12> kModes{
 	osc.render(y, phase, in);
 	std::vector<f32> out(n / factor);
 	if (rate == warp::Rate::X2) {
-		HalfbandDecimator<f32> d;
+		warp::Decimator<f32> d;
 		d.decimate(y, out);
 	}
 	else {
