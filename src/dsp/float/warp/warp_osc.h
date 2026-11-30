@@ -550,7 +550,11 @@ struct OscRender {
 	/// SUPER: a copy's phasor @p ph one sample on at its increment @p copy_inc, sample @p i: FM linear scales the
 	/// increment, then the step, then a hard sync's reset, which every copy takes at once.
 	/// @return The phase the copy reads at.
-	static P super_step(const M& m, const C& c, const S& st, P& ph, P copy_inc, const Inputs<V>& in, std::size_t i) {
+	/// @details Inline: called out of line, once per copy per sample, the A9 mispredicted one of its branches on every
+	/// call in some runs and not others (one mispredict per copy-sample, SUPER alone on one voice 474 against 385
+	/// cycles), as the predictor's state fell; inlined, its slot tests leave the sample loop and the runs agree.
+	[[gnu::always_inline]] static P super_step(const M& m, const C& c, const S& st, P& ph, P copy_inc,
+	                                           const Inputs<V>& in, std::size_t i) {
 		P inc = copy_inc;
 		for (std::size_t s = 0; s < kSlots; ++s) {
 			if (m.slot[s] == Mode::FM_LINEAR) {
