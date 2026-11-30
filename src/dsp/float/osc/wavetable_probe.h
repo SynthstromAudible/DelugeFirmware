@@ -365,18 +365,13 @@ template <Layout L, class V>
 	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(v.ConvertTo<float, 15>().vec())};
 }
 
-/// @brief Four 32-bit entries holding two int16 each, one per lane at a byte offset from @p base: a 32-bit gather,
-/// then each half as Q15 f32. The first int16 (the low half) is shifted to the top and converted with 31
+/// @brief Four 32-bit entries holding two int16 each, one per lane at a byte offset from @p base: Argon's 32-bit
+/// gather, then each half as Q15 f32. The first int16 (the low half) is shifted to the top and converted with 31
 /// fraction bits; the second is shifted down and converted with 15. Both exact.
 [[nodiscard]] [[gnu::always_inline]] inline std::pair<Pack<f32, 4>, Pack<f32, 4>> gather_pair_q15(const std::byte* base,
                                                                                                   U32Pack<4> offsets) {
-	// Argon's LoadGatherOffsetBytes would do; its NEON path steps the lanes with utility::constexpr_for, which the
-	// app's -fno-inline-functions leaves an out-of-line call. This is its widening gather's NEON shape, which inlines.
-	std::array<int32_t, 4> words{};
-	for (std::size_t i = 0; i < 4; ++i) {
-		words[i] = *static_cast<const int32_t*>(__builtin_assume_aligned(base + offsets.get(i), 4));
-	}
-	const Argon<int32_t> w = Argon<int32_t>::Load(words.data());
+	const Argon<uint32_t> offs{std::bit_cast<Argon<uint32_t>::vector_type>(offsets.v)};
+	const Argon<int32_t> w = Argon<int32_t>::LoadGatherOffsetBytes(reinterpret_cast<const int32_t*>(base), offs);
 	const auto as_pack = [](Argon<float> f) __attribute__((always_inline)) {
 		return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(f.vec())};
 	};
