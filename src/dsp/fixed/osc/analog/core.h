@@ -68,7 +68,7 @@ struct Edge {
 /// either side of it, so the band limiting always agrees with evaluate()
 struct EdgeList {
 	static constexpr size_t kMax = 4;
-	std::array<Edge, kMax> edges{};
+	std::array<Edge, kMax> edges; ///< Only the first `count` are set: not zeroed, as it's made every block
 	size_t count = 0;
 
 	constexpr void add(Edge edge) { edges[count++] = edge; }
