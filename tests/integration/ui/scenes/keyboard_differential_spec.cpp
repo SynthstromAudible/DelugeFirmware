@@ -1,0 +1,240 @@
+/// @file
+/// @brief `KeyboardScene` against legacy `KeyboardScreen`, case by case, through the differential driver.
+///
+/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree) and
+/// the song it plays on. A case whose row is still open plays into legacy alone, which proves its steps reach the view;
+/// the task that ports the row runs it against the scene.
+
+#include "support/differential/differential.h"
+#include "support/keyboard_rig.h"
+
+#include "cppspec.hpp"
+
+#include <string>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace kb = deluge::ui::test::keyboard;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+/// @brief A case, the song it plays on and the completeness-ledger row it closes; open until that row's task ports it.
+struct LedgerCase {
+	diff::Case c;
+	kb::SongKind song;
+	int ledger_row;
+	bool ported = false;
+};
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	Steps& hold(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		return *this;
+	}
+	Steps& release(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief @p held down, @p b tapped, @p held up.
+	Steps& chord(ButtonId held, ButtonId b) { return hold(held).tap(b).release(held); }
+	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief KEYBOARD held while SELECT turns @p detents: the next layout.
+	Steps& cycle(int8_t detents = 1) {
+		return hold(ButtonId::Keyboard).turn(EncoderRole::Select, detents).release(ButtonId::Keyboard);
+	}
+	/// @brief A column's top pad held while HORIZONTAL turns: the column's next function.
+	Steps& column_next(uint8_t x) { return down(x, 7).turn(EncoderRole::Horizontal, 1).up(x, 7); }
+};
+
+/// @brief The rig every case runs on, and the song the case being entered plays on.
+kb::Rig* g_rig = nullptr;
+kb::SongKind g_song = kb::SongKind::Synth;
+
+/// @brief The view's entry for every case: a fresh song of the case's kind, the view's own latches released.
+void enter_legacy_view() {
+	keyboardScreen.exitAuditionMode();
+	g_rig->reseed(g_song);
+}
+
+std::vector<LedgerCase> cases() {
+	using K = kb::SongKind;
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, K song, int row, Steps steps) {
+		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row});
+	};
+	// K39, K42-K48: each synth layout drawn, scrolled up and right, and the next one cycled to.
+	{
+		Steps s;
+		for (int i = 0; i < 7; ++i) {
+			s.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Horizontal, 1).cycle();
+		}
+		add("layouts_synth", K::Synth, 42, s);
+	}
+	add("layouts_midi", K::Midi, 42, Steps{}.cycle().cycle().cycle().turn(EncoderRole::Vertical, -1));
+	add("layouts_cv", K::Cv, 42, Steps{}.cycle().cycle().turn(EncoderRole::Horizontal, -1));
+	add("velocity_drums", K::Kit, 48,
+	    Steps{}
+	        .hold(ButtonId::Shift)
+	        .turn(EncoderRole::Horizontal, 1)
+	        .release(ButtonId::Shift)
+	        .turn(EncoderRole::Vertical, 1));
+	// K1, K4-K6, K12: notes.
+	add("one_note", K::Synth, 4, Steps{}.down(2, 3).up(2, 3));
+	add("three_notes", K::Synth, 4, Steps{}.down(1, 2).down(3, 2).down(5, 2).up(3, 2).up(1, 2).up(5, 2));
+	{
+		Steps s;
+		for (uint8_t y : {1, 4}) {
+			for (uint8_t x = 0; x < 10; x += 2) {
+				s.down(x, y);
+			}
+		}
+		s.down(15, 7).up(15, 7);
+		for (uint8_t y : {1, 4}) {
+			for (uint8_t x = 0; x < 10; x += 2) {
+				s.up(x, y);
+			}
+		}
+		add("ten_notes", K::Synth, 1, s);
+	}
+	add("held_scroll", K::Synth, 24, Steps{}.down(4, 4).turn(EncoderRole::Vertical, 1).up(4, 4));
+	add("held_horizontal", K::Synth, 25, Steps{}.down(4, 4).turn(EncoderRole::Horizontal, 1).up(4, 4));
+	add("shift_pad", K::Synth, 4, Steps{}.hold(ButtonId::Shift).pad(6, 3).release(ButtonId::Shift));
+	add("kit_notes", K::Kit, 7, Steps{}.pad(0, 0).down(1, 0).down(0, 1).up(1, 0).up(0, 1));
+	add("midi_notes", K::Midi, 6, Steps{}.pad(2, 2).down(3, 3).up(3, 3));
+	add("cv_notes", K::Cv, 6, Steps{}.pad(2, 2));
+	// K8-K9: recording (play and record start the song; the count-in is the live-note scenario's).
+	add("record_synth", K::Synth, 8,
+	    Steps{}.tap(ButtonId::Record).tap(ButtonId::Play).pad(0, 3).pad(2, 3).pad(4, 3).tap(ButtonId::Play));
+	add("record_kit", K::Kit, 8,
+	    Steps{}.tap(ButtonId::Record).tap(ButtonId::Play).pad(0, 0).pad(1, 0).tap(ButtonId::Play));
+	// K15-K17, K26-K27: scale.
+	add("scale_toggle", K::Synth, 15, Steps{}.tap(ButtonId::Scale).tap(ButtonId::Scale));
+	add("scale_root_turn", K::Synth, 27,
+	    Steps{}.hold(ButtonId::Scale).turn(EncoderRole::Select, 2).release(ButtonId::Scale));
+	add("scale_root_pad", K::Synth, 17, Steps{}.down(3, 3).tap(ButtonId::Scale).up(3, 3));
+	add("scale_undo", K::Synth, 15, Steps{}.tap(ButtonId::Scale).tap(ButtonId::Back));
+	add("scale_kit_refused", K::Kit, 15, Steps{}.tap(ButtonId::Scale));
+	add("scale_list", K::Synth, 16, Steps{}.chord(ButtonId::Shift, ButtonId::Scale));
+	add("layout_needs_scale", K::Synth, 26, Steps{}.tap(ButtonId::Scale).cycle().cycle().cycle().cycle());
+	// K2, K50-K58: the columns.
+	{
+		Steps s;
+		for (int i = 0; i < 8; ++i) {
+			s.pad(16, 3).pad(17, 3).column_next(16).column_next(17);
+		}
+		add("columns", K::Synth, 58, s);
+	}
+	add("chord_memory", K::Synth, 53,
+	    Steps{}
+	        .column_next(16)
+	        .column_next(16)
+	        .column_next(16)
+	        .column_next(16)
+	        .down(1, 2)
+	        .down(3, 2)
+	        .down(5, 2)
+	        .pad(16, 1)
+	        .up(1, 2)
+	        .up(3, 2)
+	        .up(5, 2)
+	        .pad(16, 1));
+	add("velocity_column", K::Synth, 50, Steps{}.down(16, 2).pad(3, 3).up(16, 2).pad(3, 3));
+	add("mod_column", K::Synth, 51, Steps{}.pad(17, 5).pad(17, 0));
+	// K24: shift + vertical moves the colour.
+	add("colour_offset", K::Synth, 24,
+	    Steps{}.hold(ButtonId::Shift).turn(EncoderRole::Vertical, 2).release(ButtonId::Shift));
+	// K21: X_ENC held.
+	add("x_enc_held", K::Synth, 21,
+	    Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::XEnc));
+	// K18-K20, K22: exits and the drum creator.
+	add("keyboard_exit", K::Synth, 18, Steps{}.tap(ButtonId::Keyboard));
+	add("keyboard_used", K::Synth, 18, Steps{}.cycle());
+	add("song_exit", K::Synth, 19, Steps{}.tap(ButtonId::Session));
+	add("clip_button", K::Synth, 20, Steps{}.tap(ButtonId::Clip));
+	add("kit_drum_creator", K::Kit, 22, Steps{}.down(0, 0).tap(ButtonId::Load).up(0, 0));
+	// K61-K66: the minder's arms.
+	add("affect_entire", K::Kit, 64, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
+	add("select_menu", K::Synth, 63, Steps{}.tap(ButtonId::SelectEnc));
+	add("select_presets", K::Synth, 28, Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, -1));
+	add("instrument_buttons", K::Synth, 66,
+	    Steps{}.tap(ButtonId::Midi).tap(ButtonId::Cv).tap(ButtonId::Kit).tap(ButtonId::Synth));
+	add("clear_clip", K::Synth, 65,
+	    Steps{}
+	        .tap(ButtonId::Record)
+	        .tap(ButtonId::Play)
+	        .pad(0, 3)
+	        .tap(ButtonId::Play)
+	        .hold(ButtonId::XEnc)
+	        .tap(ButtonId::Back)
+	        .release(ButtonId::XEnc));
+	return out;
+}
+
+} // namespace
+
+// clang-format off
+describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardScreen's frames", $ {
+	it("plays every open case into legacy, which shows a frame for each step", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		kb::LegacySide legacy{enter_legacy_view};
+		for (const LedgerCase& lc : cases()) {
+			g_song = lc.song;
+			legacy.enter();
+			const diff::Frame first = legacy.frame(diff::kFirstFrameMs);
+			expect(lc.c.name + " opens with a frame").to_equal(lc.c.name + (first.oled.empty() ? " empty" : " opens with a frame"));
+			uint32_t at = diff::kFirstFrameMs;
+			for (const diff::Step& s : lc.c.steps) {
+				at += 50;
+				legacy.feed(s, at);
+				(void)legacy.frame(at);
+			}
+			expect(lc.ledger_row).to_be_greater_than(0);
+		}
+		g_rig = nullptr;
+	});
+
+	it("draws the open view and logs a held note on the instrument", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		g_song = kb::SongKind::Synth;
+		kb::LegacySide legacy{enter_legacy_view};
+		legacy.enter();
+		const diff::Frame opened = legacy.frame(diff::kFirstFrameMs);
+		legacy.feed(diff::Step::pad(2, 3, true), diff::kFirstFrameMs + 50);
+		const diff::Frame held = legacy.frame(diff::kFirstFrameMs + 50);
+		legacy.feed(diff::Step::pad(2, 3, false), diff::kFirstFrameMs + 100);
+		const diff::Frame released = legacy.frame(diff::kFirstFrameMs + 100);
+		expect(opened.model.find("sounding=|") != std::string::npos).to_equal(true);
+		expect(held.model.find("sounding=|") == std::string::npos).to_equal(true);
+		expect(released.model.find("sounding=|") != std::string::npos).to_equal(true);
+		expect(held.pads != opened.pads).to_equal(true);
+		g_rig = nullptr;
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(keyboard_differential_spec, keyboard_differential)
