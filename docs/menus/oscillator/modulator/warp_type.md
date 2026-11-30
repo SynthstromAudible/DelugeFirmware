@@ -1,0 +1,1 @@
+Virtual analog only: what this modulator does to its target. Off, FM (phase modulation, at its level), or Sync (restarts its target every cycle).

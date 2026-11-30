@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/filter/filter_set.h"
+#include "model/voice/virtual_analog_controls.h"
 #include "model/voice/voice_note_locks.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "model/voice/voice_unison_part.h"
@@ -80,6 +81,8 @@ public:
 	std::array<int32_t, kNumSources> sourceAmplitudesLastTime;
 	std::array<int32_t, kNumModulators> modulatorAmplitudeLastTime;
 	std::array<uint32_t, kNumSources> sourceWaveIndexesLastTime;
+	/// SynthMode::VIRTUAL_ANALOG: the controls the last block rendered with
+	VirtualAnalogControls virtualAnalogLastTime;
 
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
@@ -150,6 +153,13 @@ private:
 	                       uint32_t* oscSyncPos, uint32_t* oscSyncPhaseIncrements, int32_t amplitudeIncrement,
 	                       uint32_t* getPhaseIncrements, bool getOutAfterPhaseIncrements, int32_t waveIndexIncrement);
 	static bool adjustPitch(uint32_t& phaseIncrement, int32_t adjustment);
+
+	/// SynthMode::VIRTUAL_ANALOG: render every unison part's two oscillators and two warpers, adding them to
+	/// @p oscBuffer (interleaved stereo if @p stereoUnison) at the sources' amplitudes, ramped from @p amplitudes by
+	/// @p amplitudeIncrements per sample. In voice_virtual_analog.cpp
+	void renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
+	                         int32_t overallPitchAdjust, const int32_t* amplitudes, const int32_t* amplitudeIncrements,
+	                         const bool* modulatorsActive, bool firstRender);
 
 	void renderSineWaveWithFeedback(int32_t* thisSample, int32_t numSamples, uint32_t* phase, int32_t amplitude,
 	                                uint32_t phaseIncrement, int32_t feedbackAmount, int32_t* lastFeedbackValue,

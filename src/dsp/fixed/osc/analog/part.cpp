@@ -95,8 +95,9 @@ void render_part(const std::array<OscillatorSetup, 2>& oscillators, const std::a
 		if (setup.state != nullptr) {
 			const Effects own = effects[static_cast<size_t>(self)].effects();
 			with_row<CoreRows>(setup.model, [&]<class C>() {
-				rendered = render_unit<C>(scratch.oscillator, static_cast<int32_t>(n), setup.increment, setup.params,
-				                          {}, FeedbackPath::EXACT, own, band_limit, *setup.state, scratch.phases);
+				rendered =
+				    render_unit<C>(scratch.oscillator, static_cast<int32_t>(n), setup.increment, setup.params,
+				                   setup.feedback, FeedbackPath::EXACT, own, band_limit, *setup.state, scratch.phases);
 			});
 		}
 		if (rendered.empty()) { // no state, or a model with no row

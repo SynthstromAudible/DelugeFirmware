@@ -15,6 +15,14 @@ volumes = []
 for i in range(2):
     byModulator[i] = [
         Menu(
+            "modulator::WarpType",
+            f"modulator{i}WarpTypeMenu",
+            ["{name}", "{title}", f"{i}"],
+            "oscillator/modulator/warp_type.md",
+            name="STRING_FOR_TYPE",
+            title="STRING_FOR_MOD_TYPE_MENU_TITLE",
+        ),
+        Menu(
             "modulator::Transpose",
             f"modulator{i}TransposeMenu",
             ["{name}", "{title}", "params::LOCAL_MODULATOR_0_PITCH_ADJUST", f"{i}"],
