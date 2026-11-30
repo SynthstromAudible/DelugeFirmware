@@ -23,22 +23,7 @@
 namespace deluge::model {
 
 InstanceList instances_of(const ::Song& song, const Output& output) {
-	if (const TopologySnapshot* snapshot = render_topology(song)) {
-		for (const TrackView& track : snapshot->tracks) {
-			if (track.runtime == &output) {
-				const InstanceList list{std::span<const InstanceView>{track.instances}};
-#ifdef DELUGE_HOST
-				note_instance_read(output, list);
-#endif
-				return list;
-			}
-		}
-	}
-	const InstanceList list{output.clipInstances};
-#ifdef DELUGE_HOST
-	note_instance_read(output, list);
-#endif
-	return list;
+	return instances_in(instances_table_of(song), output);
 }
 
 #ifdef DELUGE_HOST

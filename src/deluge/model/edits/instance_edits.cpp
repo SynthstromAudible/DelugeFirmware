@@ -1,5 +1,7 @@
 #include "model/edits/instance_edits.h"
 
+#include "model/topology/instance_table.h"
+
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_instance.h"
@@ -76,6 +78,7 @@ namespace {
 } // namespace
 
 std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	const std::optional<Clip*> clip = clip_of(ctx, fields_.clip);
 	if (output == nullptr || !clip) {
@@ -100,6 +103,7 @@ std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	const std::optional<int32_t> index = output != nullptr ? instance_index(*output, id_) : std::nullopt;
 	if (!index) {
@@ -113,6 +117,7 @@ std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* from = output_of(ctx, from_);
 	Output* to = output_of(ctx, to_);
 	const std::optional<int32_t> index = from != nullptr ? instance_index(*from, id_) : std::nullopt;
@@ -148,6 +153,7 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	const std::optional<int32_t> index = output != nullptr ? instance_index(*output, id_) : std::nullopt;
 	if (!index) {
@@ -162,6 +168,7 @@ std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	const std::optional<int32_t> index = output != nullptr ? instance_index(*output, id_) : std::nullopt;
 	const std::optional<Clip*> clip = clip_of(ctx, clip_);
@@ -178,6 +185,7 @@ std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
+	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	if (output == nullptr) {
 		return std::unexpected(Error::BUG);

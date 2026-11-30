@@ -29,6 +29,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
@@ -571,11 +572,14 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	          nullptr);
 
-	clipInstance->clip = newClip;
-	if (newLength != -1) {
-		clipInstance->length = newLength;
+	{
+		deluge::model::InstanceOperation operation{currentSong};
+		clipInstance->clip = newClip;
+		if (newLength != -1) {
+			clipInstance->length = newLength;
+		}
+		deluge::bridge::mark_topology_dirty();
 	}
-	deluge::bridge::mark_topology_dirty();
 
 	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);
 

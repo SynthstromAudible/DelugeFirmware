@@ -111,18 +111,6 @@ template <class T>
 			view.rows.push_back(drum);
 		}
 	}
-	view.instances.reserve(track.instances.size());
-	for (const project::Instance& instance : track.instances) {
-		Clip* clip = nullptr;
-		if (std::to_underlying(instance.clip) != 0) {
-			clip = lookup(index.clips, std::to_underlying(instance.clip));
-			if (clip == nullptr) {
-				return std::nullopt;
-			}
-		}
-		view.instances.push_back(
-		    InstanceView{.id = instance.id, .clip = clip, .pos = instance.pos, .length = instance.length});
-	}
 	return view;
 }
 

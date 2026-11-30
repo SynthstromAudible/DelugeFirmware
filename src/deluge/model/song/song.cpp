@@ -347,6 +347,7 @@ Song::~Song() {
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "util/structural_edit_probe.h"
 
@@ -2590,8 +2591,11 @@ void Song::deleteSoundsWhichWontSound() {
 		}
 	}
 
-	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		thisOutput->clipInstances.clear();
+	{
+		deluge::model::InstanceOperation operation{this};
+		for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
+			thisOutput->clipInstances.clear();
+		}
 	}
 
 	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
@@ -3734,7 +3738,10 @@ traverseClips:
 	}
 
 	// Migrate all ClipInstances from oldInstrument to newInstrument
-	newOutput->clipInstances.swap(oldOutput->clipInstances);
+	{
+		deluge::model::InstanceOperation operation{this};
+		newOutput->clipInstances.swap(oldOutput->clipInstances);
+	}
 
 	outputClipInstanceListIsCurrentlyInvalid = false;
 
@@ -5352,7 +5359,10 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	}
 
 	// Migrate all ClipInstances from oldInstrument to newInstrument
-	newOutput->clipInstances.swap(oldOutput->clipInstances);
+	{
+		deluge::model::InstanceOperation operation{this};
+		newOutput->clipInstances.swap(oldOutput->clipInstances);
+	}
 
 	newOutput->colour = oldOutput->colour;
 	oldOutput->colour = 0;
@@ -5483,7 +5493,10 @@ lookAtNextOne:
 					// Delete that later ClipInstance
 					arrangement.rowEdited(output, nextClipInstance->pos,
 					                      nextClipInstance->pos + nextClipInstance->length, clip, nullptr);
-					output->clipInstances.erase(output->clipInstances.begin() + i + 1);
+					{
+						deluge::model::InstanceOperation operation{this};
+						output->clipInstances.erase(output->clipInstances.begin() + i + 1);
+					}
 					deletedAnyElements = true;
 					goto lookAtNextOne;
 				}
@@ -5502,8 +5515,11 @@ lookAtNextOne:
 			else {
 				if (deletedAnyElements) {
 					int32_t oldLength = clipInstance->length;
-					clipInstance->length = lengthGotUpTo;
-					deluge::bridge::mark_topology_dirty();
+					{
+						deluge::model::InstanceOperation operation{this};
+						clipInstance->length = lengthGotUpTo;
+						deluge::bridge::mark_topology_dirty();
+					}
 					arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
 					                      clipInstance);
 				}

@@ -115,6 +115,7 @@
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
 #include "instruments/classic/state_access.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "processing/engines/render_domain.h"
@@ -1016,6 +1017,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// The published topology snapshot, held to the lists this block walks
 	if (currentSong != nullptr) {
 		deluge::model::check_topology_shadow(*currentSong);
+		deluge::model::check_instance_shadow(*currentSong);
 	}
 #endif
 
@@ -2282,6 +2284,13 @@ deluge::util::SnapshotDomain& renderDomain() {
 namespace {
 void withdraw_topology_naming(const void* object) {
 	deluge::model::clear_published_topology();
+	// The instance table is never stale: rebuilt now, from lists that no longer hold what is going
+	if (currentSong != nullptr && object != currentSong) {
+		deluge::model::publish_instances(*currentSong);
+	}
+	else {
+		deluge::model::clear_published_instances();
+	}
 #ifdef DELUGE_HOST
 	deluge::model::check_retired_unnamed(object);
 #endif

@@ -31,6 +31,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -232,6 +233,7 @@ bool Output::clipHasInstance(Clip* clip) {
 }
 
 void Output::deleteAnyInstancesOfClip(Clip* clip) {
+	deluge::model::InstanceOperation operation{currentSong};
 	int32_t i = 0;
 
 	while (i < std::ssize(clipInstances)) {
@@ -270,6 +272,7 @@ bool Output::isEmpty(bool displayPopup) {
 }
 
 void Output::clipLengthChanged(Clip* clip, int32_t oldLength) {
+	deluge::model::InstanceOperation operation{currentSong};
 	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
 		ClipInstance* instance = &clipInstances[i];
 		if (instance->clip == clip) {

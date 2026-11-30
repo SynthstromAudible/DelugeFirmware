@@ -72,6 +72,7 @@
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/topology/instance_table.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -333,16 +334,16 @@ moveAfterClipInstance:
 					return ActionResult::DEALT_WITH;
 				}
 
-				// If we're here, we're ok!
-				Error error = deluge::error_of(output->clipInstances.insertAt(i));
-				if (error != Error::NONE) {
-					display->displayError(error);
-					return ActionResult::DEALT_WITH;
-				}
-
-				ClipInstance* newInstance = &output->clipInstances[i];
+				// If we're here, we're ok! The instance goes in whole, the table republished before the render resumes
+				ClipInstance* newInstance = nullptr;
 				{
-					AudioExcludedSection section; // the render walks the arrangement's instances
+					deluge::model::InstanceOperation operation{currentSong};
+					Error error = deluge::error_of(output->clipInstances.insertAt(i));
+					if (error != Error::NONE) {
+						display->displayError(error);
+						return ActionResult::DEALT_WITH;
+					}
+					newInstance = &output->clipInstances[i];
 					newInstance->pos = proposedStartPos;
 					newInstance->clip = clip;
 					newInstance->length = clip->loopLength();

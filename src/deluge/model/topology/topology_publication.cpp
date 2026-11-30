@@ -18,6 +18,7 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
@@ -30,7 +31,6 @@
 
 #ifdef DELUGE_HOST
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
@@ -129,17 +129,7 @@ std::atomic<uint32_t> longest_stale_run{0};
 			++row;
 		}
 	}
-	if (row != view.rows.size() || output.clipInstances.size() != view.instances.size()) {
-		return false;
-	}
-	size_t i = 0;
-	for (const ClipInstance& instance : output.clipInstances) {
-		const InstanceView& seen = view.instances[i++];
-		if (instance.clip != seen.clip || instance.pos != seen.pos || instance.length != seen.length) {
-			return false;
-		}
-	}
-	return true;
+	return row == view.rows.size();
 }
 
 [[nodiscard]] bool snapshot_agrees(const ::Song& song, const TopologySnapshot& snapshot) {
@@ -194,8 +184,7 @@ std::atomic<uint32_t> retired_while_named{0};
 [[nodiscard]] bool names(const TopologySnapshot& snapshot, const void* object) {
 	const auto is = [object](const void* pointer) { return pointer == object; };
 	for (const TrackView& track : snapshot.tracks) {
-		if (is(track.runtime) || std::ranges::any_of(track.rows, is)
-		    || std::ranges::any_of(track.instances, [&](const InstanceView& view) { return is(view.clip); })) {
+		if (is(track.runtime) || std::ranges::any_of(track.rows, is)) {
 			return true;
 		}
 	}
@@ -203,8 +192,23 @@ std::atomic<uint32_t> retired_while_named{0};
 }
 } // namespace
 
+namespace {
+/// Whether the published instance table names @p object.
+[[nodiscard]] bool instances_name(const void* object) {
+	const InstanceTable* table = published_instances();
+	if (table == nullptr) {
+		return false;
+	}
+	return std::ranges::any_of(table->tracks, [&](const TrackInstances& track) {
+		return track.runtime == object
+		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
+	});
+}
+} // namespace
+
 void check_retired_unnamed(const void* object) noexcept {
-	if (const TopologySnapshot* snapshot = published_topology(); snapshot != nullptr && names(*snapshot, object)) {
+	const TopologySnapshot* snapshot = published_topology();
+	if ((snapshot != nullptr && names(*snapshot, object)) || instances_name(object)) {
 		retired_while_named.fetch_add(1, std::memory_order_relaxed);
 	}
 }

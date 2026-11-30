@@ -24,6 +24,7 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/topology_publication.h"
 #include "project/topology/topology.h"
 
@@ -141,6 +142,12 @@ void refresh_topology_if_dirty(::Song& song) {
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
+		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
+		// refresh minted
+		model::publish_instances(song);
+	}
+	else if (model::instances_table_of(song) == nullptr) {
+		model::publish_instances(song); // a song with no table yet (a load, a new song)
 	}
 	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
 		if (!model::publish_topology(song, *refreshed_generation)) {

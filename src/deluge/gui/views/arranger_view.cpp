@@ -71,6 +71,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -497,7 +498,10 @@ void ArrangerView::deleteOutput() {
 	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
 	actionLogger.deleteAllLogs();
 
-	output->clipInstances.clear(); // Because none of these have Clips, this is ok
+	{
+		deluge::model::InstanceOperation operation{currentSong};
+		output->clipInstances.clear(); // Because none of these have Clips, this is ok
+	}
 	output->cutAllSound();
 	currentSong->deleteOrHibernateOutput(output);
 

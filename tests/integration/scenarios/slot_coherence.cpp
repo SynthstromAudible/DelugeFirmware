@@ -39,6 +39,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
@@ -540,8 +541,14 @@ std::string render_walk_failure(const char* prefix) {
 	if (counts.changed_mid_walk != 0) {
 		return "a walk over the snapshot changed the lists it stands for";
 	}
+	const model::InstanceShadowCounts table = model::instance_shadow_counts();
+	std::printf("%s-INSTANCE-TABLE agreed=%u mismatches=%u publishes=%u\n", prefix, static_cast<unsigned>(table.agreed),
+	            static_cast<unsigned>(table.mismatches), static_cast<unsigned>(table.publishes));
 	if (reads.mismatches != 0) {
-		return "the render read arrangement instances from the snapshot that its outputs' lists do not hold";
+		return "the render read arrangement instances from the table that its outputs' lists do not hold";
+	}
+	if (table.mismatches != 0) {
+		return "the published instance table differed from the instances at a block start: a write did not publish";
 	}
 	if (counts.snapshot == 0 && counts.lists != 0) {
 		return "no walk took the published snapshot";

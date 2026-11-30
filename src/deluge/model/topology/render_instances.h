@@ -18,6 +18,7 @@
 
 #include "model/output.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 
@@ -28,15 +29,15 @@
 namespace deluge::model {
 
 #ifdef DELUGE_HOST
-/// How the render's instance reads went.
+/// How the instance reads went.
 struct InstanceReadCounts {
-	uint32_t snapshot;        ///< Reads that took a snapshot track.
+	uint32_t snapshot;        ///< Reads that took the published instance table.
 	uint32_t render_snapshot; ///< Of those, the ones the render tier made.
-	uint32_t lists;           ///< Reads that took an output's list.
-	uint32_t mismatches;      ///< Snapshot reads whose instances were not the output's list's.
+	uint32_t lists;           ///< Reads that took an output's list (no table is the song's).
+	uint32_t mismatches;      ///< Table reads whose instances were not the output's list's.
 };
 
-/// @brief [audio] [interaction] Counts one read, comparing a snapshot read with @p output's list (clip, position and
+/// @brief [audio] [interaction] Counts one read, comparing a table read with @p output's list (clip, position and
 ///        length: a list instance may not have its id yet).
 /// @param output The output read.
 /// @param list   What the read gave.
@@ -46,31 +47,45 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 [[nodiscard]] InstanceReadCounts instance_read_counts() noexcept;
 #endif
 
-/// @brief [audio] [interaction] @p output's instances: the current snapshot's track for it, else its list.
+/// @brief [audio] [interaction] @p output's instances: @p table's track for it, else (no table is the song's, or the
+///        output joined the list since it was published) the output's list.
+/// @param table The table, or nullptr.
+/// @param output The output whose instances to read.
+/// @return The list.
+[[nodiscard]] inline InstanceList instances_in(const InstanceTable* table, const Output& output) {
+	const TrackInstances* track = table != nullptr ? table->find(output) : nullptr;
+	const InstanceList list = track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}}
+	                                           : InstanceList{output.clipInstances};
+#ifdef DELUGE_HOST
+	note_instance_read(output, list);
+#endif
+	return list;
+}
+
+/// @brief [audio] [interaction] @p output's instances: the published instance table's, which every instance write
+///        republishes before the render resumes, else (no table is the song's) the output's list.
 /// @param song   The song @p output is in.
 /// @param output The output whose instances to read.
 /// @return The list.
 [[nodiscard]] InstanceList instances_of(const ::Song& song, const Output& output);
 
-/// @brief [audio] [interaction] Visits @p song's outputs in order with their instances: all from the published
-///        snapshot when render_topology() allows it, else all from the lists. The choice is made once, when the walk
-///        starts. The visitor must not change the song's lists: a snapshot walk would not see the change. Host builds
-///        count the walk with for_each_output's (render_walk_counts()), a change noted during a snapshot walk included.
+/// @brief [audio] [interaction] Visits @p song's outputs in order with their instances: the outputs from the published
+///        snapshot when render_topology() allows it, else from the list; the instances from the published instance
+///        table. Both choices are made once, when the walk starts. The visitor must not change the song's lists: a
+///        snapshot walk would not see the change. Host builds count the walk with for_each_output's
+///        (render_walk_counts()), a change noted during a snapshot walk included.
 /// @param song  The song whose outputs to visit.
 /// @param visit Called with each output and its instances.
 template <class Visit>
 requires std::invocable<Visit&, Output&, InstanceList>
 void for_each_track(const ::Song& song, Visit&& visit) {
+	const InstanceTable* table = instances_table_of(song);
 	if (const TopologySnapshot* snapshot = render_topology(song)) {
 #ifdef DELUGE_HOST
 		const uint32_t generation = topology_generation();
 #endif
 		for (const TrackView& track : snapshot->tracks) {
-			const InstanceList list{std::span<const InstanceView>{track.instances}};
-#ifdef DELUGE_HOST
-			note_instance_read(*track.runtime, list);
-#endif
-			std::invoke(visit, *track.runtime, list);
+			std::invoke(visit, *track.runtime, instances_in(table, *track.runtime));
 		}
 #ifdef DELUGE_HOST
 		note_render_walk(true, topology_generation() != generation); // a change noted mid-walk is counted and fails
@@ -79,11 +94,7 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 	}
 	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
 		next = output->next; // read before the visit, beside the fields the visitor reads first
-		const InstanceList list{output->clipInstances};
-#ifdef DELUGE_HOST
-		note_instance_read(*output, list);
-#endif
-		std::invoke(visit, *output, list);
+		std::invoke(visit, *output, instances_in(table, *output));
 	}
 #ifdef DELUGE_HOST
 	note_render_walk(false, false);
