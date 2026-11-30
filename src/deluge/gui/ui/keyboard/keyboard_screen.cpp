@@ -32,6 +32,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -281,9 +282,17 @@ void KeyboardScreen::updateActiveNotes() {
 			unscrolledPadAudition(currentNotesState.notes[idx].velocity, newNote, false);
 		}
 		else {
-			((MelodicInstrument*)activeInstrument)
-			    ->beginAuditioningForNote(modelStack, newNote, currentNotesState.notes[idx].velocity,
-			                              currentNotesState.notes[idx].mpeValues);
+			// The note sounds, and records into the clip while the song records, as a note from MIDI input does. Only
+			// the clip on screen records, and only while it is the instrument's active clip.
+			deluge::model::live_note::NoteOn noteOn{
+			    .velocity = currentNotesState.notes[idx].velocity,
+			    .in_count_in = isUIModeActive(UI_MODE_RECORD_COUNT_IN),
+			};
+			std::copy_n(currentNotesState.notes[idx].mpeValues, kNumExpressionDimensions, noteOn.mpe.begin());
+			(void)deluge::model::live_note::melodic_on(
+			    *modelStack->addTimelineCounter(activeInstrument->getActiveClip()),
+			    *static_cast<MelodicInstrument*>(activeInstrument), newNote, noteOn,
+			    clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow());
 		}
 
 		// Post sound logic for non-retrigger events
@@ -298,35 +307,6 @@ void KeyboardScreen::updateActiveNotes() {
 			    && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
 				deluge::recording::beginOutputRecording();
 				Buttons::recordButtonPressUsedUp = true;
-			}
-		}
-
-		// Recording - this only works *if* the Clip that we're viewing right now is the Instrument's activeClip
-		if (activeInstrument->type != OutputType::KIT && clipIsActiveOnInstrument
-		    && playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(getCurrentClip())
-		    && getCurrentClip()->armedForRecording) {
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(getCurrentClip());
-
-			// If count-in is on, we only got here if it's very nearly finished, so pre-empt that note.
-			// This is basic. For MIDI input, we do this in a couple more cases - see noteMessageReceived()
-			// in MelodicInstrument and Kit
-			if (isUIModeActive(UI_MODE_RECORD_COUNT_IN)) { // It definitely will be auditioning if we're here
-				ModelStackWithNoteRow* modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, NULL);
-				static_cast<MelodicInstrument*>(activeInstrument)->earlyNotes[newNote] = {
-				    .velocity = static_cast<uint8_t>(currentNotesState.notes[idx].velocity),
-				    .still_active = getCurrentInstrumentClip()->allowNoteTails(modelStackWithNoteRow),
-				};
-			}
-
-			else {
-				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(newNote, modelStackWithTimelineCounter);
-				NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-				if (thisNoteRow) {
-					getCurrentInstrumentClip()->recordNoteOn(modelStackWithNoteRow,
-					                                         currentNotesState.notes[idx].velocity);
-				}
 			}
 		}
 	}
@@ -359,21 +339,12 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 
 	if (activeInstrument.type == OutputType::KIT) {
 		unscrolledPadAudition(0, note, false);
+		return;
 	}
-	else {
-		(static_cast<MelodicInstrument*>(&activeInstrument))->endAuditioningForNote(&modelStack, note);
-	}
-
-	// Recording - this only works *if* the Clip that we're viewing right now is the Instrument's activeClip
-	if (activeInstrument.type != OutputType::KIT && clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow()
-	    && currentSong->isClipActive(getCurrentClip())) {
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack.addTimelineCounter(getCurrentClip());
-		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    getCurrentInstrumentClip()->getNoteRowForYNote(note, modelStackWithTimelineCounter);
-		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
-			getCurrentInstrumentClip()->recordNoteOff(modelStackWithNoteRow);
-		}
-	}
+	// The note ends, and its end is recorded as its start was (`updateActiveNotes`).
+	deluge::model::live_note::melodic_off(*modelStack.addTimelineCounter(activeInstrument.getActiveClip()),
+	                                      static_cast<MelodicInstrument&>(activeInstrument), note, kDefaultLiftValue,
+	                                      clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow());
 }
 
 void KeyboardScreen::onScaleChanged() {
