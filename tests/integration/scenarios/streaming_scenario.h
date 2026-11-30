@@ -41,7 +41,7 @@ extern "C" {
 
 /// @brief Point `currentSong` at @p full_path, ahead of deluge_scenario_commit_song_load() (the headless
 ///        load sequence an offline render uses).
-/// @param full_path Song path (e.g. `"SONGS/Cordae.XML"` — same shape
+/// @param full_path Song path (e.g. `"SONGS/Cordae.json"` — same shape
 ///                   `Song::setSongFullPath` expects).
 /// @return False only if `currentSong` isn't set yet (boot hasn't reached
 ///         `deluge_boot()`'s `setupBlankSong()`).
@@ -57,7 +57,7 @@ bool deluge_scenario_song_listing_in_progress();
 /// deluge_scenario_song_load_begin_done() for
 /// completion, then deluge_scenario_song_load_begin_ok() for the result (the same
 /// value deluge_scenario_begin_song_load() itself would have returned).
-/// @param full_path Song path (e.g. `"SONGS/Cordae.XML"`).
+/// @param full_path Song path (e.g. `"SONGS/Cordae.json"`).
 void deluge_scenario_start_song_load(const char* full_path);
 
 /// @brief Whether the dispatch started by deluge_scenario_start_song_load() has run.

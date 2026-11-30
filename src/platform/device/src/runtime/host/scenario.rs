@@ -35,7 +35,7 @@ unsafe extern "C" {
 /// The parameters of [`run`].
 #[derive(Debug, Clone, Copy)]
 pub struct ScenarioConfig {
-    /// The song's path on the card, e.g. `"SONGS/Cordae.XML"`.
+    /// The song's path on the card, e.g. `"SONGS/Cordae.json"`.
     pub song_full_path: &'static str,
     /// The audio blocks to render after playback starts.
     pub target_blocks: u64,

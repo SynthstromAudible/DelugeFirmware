@@ -1,7 +1,7 @@
 //! FAT32 SD card images of golden-corpus fixtures, for the host streaming scenario.
 //!
 //! The project tree (`SONGS/…`, `SAMPLES/…`) comes from `scripts/reconstruct_golden_fixture.sh`,
-//! which rebuilds a fixture from the local `~/Deluge Backup` corpus. The image is packed with
+//! which rebuilds a fixture from the local `~/Deluge Backup` corpus and upgrades its song. The image is packed with
 //! mtools in a real card's geometry: 32 KB clusters and at least 2.5 GB, since FAT32 needs 65,525
 //! clusters.
 #![cfg(feature = "host_app")]
@@ -23,48 +23,40 @@ pub fn pack_golden_fixture(repo_root: &Path, fixture: &str) -> PathBuf {
     pack_image(&golden_fixture_tree(repo_root, fixture))
 }
 
-/// Returns the project tree for corpus fixture `fixture` (`<DELUGE_GOLDEN_DIR>/<fixture>_proj`),
-/// reconstructing it with `scripts/reconstruct_golden_fixture.sh` if absent.
+/// Returns the card tree for corpus fixture `fixture`, its song upgraded to the firmware's current form by this
+/// tree's `tools/deluge-upgrade`: the path `scripts/reconstruct_golden_fixture.sh` prints, which rebuilds the fixture
+/// from the backup when absent and keeps one upgraded tree per upgrader (under `<DELUGE_GOLDEN_DIR>/<fixture>_upgraded`).
 ///
 /// `DELUGE_GOLDEN_DIR` defaults to `~/.cache/deluge-golden`.
 ///
 /// # Panics
 ///
-/// Panics if the reconstruction fails.
+/// Panics if the reconstruction or the upgrade fails.
 pub fn golden_fixture_tree(repo_root: &Path, fixture: &str) -> PathBuf {
-    let golden_dir = std::env::var("DELUGE_GOLDEN_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from(std::env::var("HOME").expect("HOME must be set"))
-                .join(".cache/deluge-golden")
-        });
-    let proj = golden_dir.join(format!("{fixture}_proj"));
-
-    if !proj.is_dir() {
-        log::info!(
-            "streaming-scenario: reconstructing '{fixture}' project tree at {} (scripts/reconstruct_golden_fixture.sh)",
-            proj.display()
-        );
-        let status = Command::new("bash")
-            .arg(repo_root.join("scripts/reconstruct_golden_fixture.sh"))
-            .env("FIXTURE", fixture)
-            .current_dir(repo_root)
-            .status()
-            .expect("run scripts/reconstruct_golden_fixture.sh");
-        assert!(
-            status.success(),
-            "scripts/reconstruct_golden_fixture.sh failed for fixture '{fixture}' — is DELUGE_BACKUP \
-             (default '~/Deluge Backup') present? A scenario that boots the corpus fixture must declare \
-             requires = [\"song-corpus\"] in tests/registry.toml"
-        );
-        assert!(
-            proj.is_dir(),
-            "reconstruct did not produce {} — see the reconstruct_golden_fixture.sh output above",
-            proj.display()
-        );
-    }
-
-    proj
+    log::info!(
+        "streaming-scenario: the '{fixture}' card tree (scripts/reconstruct_golden_fixture.sh)"
+    );
+    let output = Command::new("bash")
+        .arg(repo_root.join("scripts/reconstruct_golden_fixture.sh"))
+        .env("FIXTURE", fixture)
+        .current_dir(repo_root)
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .expect("run scripts/reconstruct_golden_fixture.sh");
+    assert!(
+        output.status.success(),
+        "scripts/reconstruct_golden_fixture.sh failed for fixture '{fixture}' — is DELUGE_BACKUP \
+         (default '~/Deluge Backup') present? A scenario that boots the corpus fixture must declare \
+         requires = [\"song-corpus\"] in tests/registry.toml"
+    );
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let tree = PathBuf::from(printed.lines().last().unwrap_or_default().trim());
+    assert!(
+        tree.is_dir(),
+        "reconstruct_golden_fixture.sh printed no card tree for '{fixture}' (got {:?})",
+        printed.trim()
+    );
+    tree
 }
 
 /// Returns the read-only template image of `project_dir`, packing it unless a cached one for the

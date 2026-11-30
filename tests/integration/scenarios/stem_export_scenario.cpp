@@ -75,7 +75,8 @@ int32_t g_mode = 1;
 	host_script_exit(2);
 }
 
-/// The card path of GOLDEN_FIXTURE's song (the fixture tree flattens it to SONGS/<name>.XML), or GOLDEN_STEM_SONG.
+/// The card path of GOLDEN_FIXTURE's song (the fixture tree flattens it to SONGS/<name>.json, upgraded), or
+/// GOLDEN_STEM_SONG.
 std::string songPath() {
 	if (const char* song = std::getenv("GOLDEN_STEM_SONG"); song != nullptr) {
 		return song;
@@ -83,15 +84,15 @@ std::string songPath() {
 	const char* env = std::getenv("GOLDEN_FIXTURE");
 	const std::string fixture = env != nullptr ? env : "cordae";
 	if (fixture == "cordae") {
-		return "SONGS/Cordae.XML";
+		return "SONGS/Cordae.json";
 	}
 	if (fixture == "highsiderr") {
-		return "SONGS/06 Ilove Techno Song_Final_2.XML";
+		return "SONGS/06 Ilove Techno Song_Final_2.json";
 	}
 	if (fixture == "icoustic") {
-		return "SONGS/Grunnmur 58 Nobass 14 Comm-Test.XML";
+		return "SONGS/Grunnmur 58 Nobass 14 Comm-Test.json";
 	}
-	g_report.fail("FIXTURE %s has no known SONGS/*.XML path; set GOLDEN_STEM_SONG", fixture.c_str());
+	g_report.fail("FIXTURE %s has no known SONGS/*.json path; set GOLDEN_STEM_SONG", fixture.c_str());
 	host_script_exit(2);
 }
 
