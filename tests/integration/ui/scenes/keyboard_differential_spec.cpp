@@ -85,6 +85,10 @@ void enter_scene_view() {
 	g_rig->reseed(g_song);
 }
 
+/// @brief Not a D-row: a case whose screen the x86 parity scripts compare instead, the rig's legacy frame having been
+///        drawn in a way the device does not draw it.
+constexpr uint16_t kScreenFromX86 = 0xFFFF;
+
 std::vector<LedgerCase> cases() {
 	using K = kb::SongKind;
 	std::vector<LedgerCase> out;
@@ -206,7 +210,16 @@ std::vector<LedgerCase> cases() {
 	// K61-K66: the minder's arms.
 	add("affect_entire", K::Kit, 64, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
 	add("select_menu", K::Synth, 63, Steps{}.tap(ButtonId::SelectEnc));
-	add("select_presets", K::Synth, 28, Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, -1));
+	{
+		// The OLED after a preset step is the x86 parity script's (`k01-keyboard-instrument`): the rig drew legacy's
+		// frozen frames with `renderOLED`, a whole-screen draw the device does not run after a preset step, so they
+		// carry the clip's line where the device shows the name alone.
+		diff::Case c{.name = "select_presets",
+		             .steps = Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, -1).s,
+		             .mask = {}};
+		c.mask.oled_d_row = kScreenFromX86;
+		out.push_back({std::move(c), K::Synth, 28});
+	}
 	add("instrument_buttons", K::Synth, 66,
 	    Steps{}.tap(ButtonId::Midi).tap(ButtonId::Cv).tap(ButtonId::Kit).tap(ButtonId::Synth));
 	add("clear_clip", K::Synth, 65,
