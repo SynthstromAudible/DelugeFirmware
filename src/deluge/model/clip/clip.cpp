@@ -27,7 +27,6 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_output_existence.h"
@@ -1115,7 +1114,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			if (type == ClipType::AUDIO) {
 
 				// So, we want to create a bunch of repeats. Often there'll be many at the start which just repeat with
-				// untouched params, so that can all be one ClipInstance
+				// untouched params, so that can all be one instance
 
 				if (repeatCount >= 1) {
 					// The repeats so far end it, and a new instance begins for the repeat we're gonna record some

@@ -19,15 +19,16 @@
 
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/topology_publication.h"
 #include "project/topology/topology.h"
 
 #include <optional>
+#include <utility>
 
 namespace deluge::bridge {
 namespace {
@@ -83,21 +84,6 @@ std::optional<uint32_t> refreshed_generation;
 	return device;
 }
 
-/// The output's instances, each keeping the id it carries or given a new one by @p ids.
-void read_instances(Output& output, Track& track, Topology& ids) {
-	for (ClipInstance& instance : output.clipInstances) {
-		if (!instance.id) {
-			instance.id = ids.mint_instance();
-		}
-		track.instances.push_back(Instance{
-		    .id = *instance.id,
-		    .clip = ClipId{instance.clip != nullptr ? instance.clip->id() : 0},
-		    .pos = instance.pos,
-		    .length = instance.length,
-		});
-	}
-}
-
 void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, Topology& topology) {
 	for (size_t i = 0; i < clips.size(); ++i) {
 		const Clip* clip = clips[i];
@@ -120,7 +106,10 @@ Topology read_topology(::Song& song, Topology& ids) {
 			continue;
 		}
 		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-		read_instances(*output, track, ids);
+		// The instances are the records' own: every write changes them there, so the track keeps what it held
+		if (const Track* held = ids.track(TrackId{*id})) {
+			track.instances = held->instances;
+		}
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
 	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
@@ -129,7 +118,10 @@ Topology read_topology(::Song& song, Topology& ids) {
 
 void refresh_topology(::Song& song) {
 	Topology& records = song.project.topology;
-	records.assign_lists(read_topology(song, records));
+	Topology read = read_topology(song, records);
+	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
+	AudioExcludedSection section;
+	records.assign_lists(std::move(read));
 }
 
 void refresh_topology_if_dirty(::Song& song) {
@@ -141,6 +133,12 @@ void refresh_topology_if_dirty(::Song& song) {
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
+		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
+		// refresh minted
+		model::publish_instances(song);
+	}
+	else if (model::instances_table_of(song) == nullptr) {
+		model::publish_instances(song); // a song with no table yet (a load, a new song)
 	}
 	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
 		if (!model::publish_topology(song, *refreshed_generation)) {

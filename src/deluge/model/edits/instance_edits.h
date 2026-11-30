@@ -9,7 +9,8 @@
 #include <optional>
 #include <utility>
 
-class ClipInstance;
+class Clip;
+class Song;
 class Output;
 
 namespace deluge::project {
@@ -20,20 +21,44 @@ class Topology;
 /// inverse, made from the data it replaced, so undo and redo restore an instance under the id it had.
 namespace deluge::edits {
 
-/// @return The index of the instance with @p id in @p output's arrangement, or nullopt.
-[[nodiscard]] std::optional<int32_t> instance_index(const Output& output, project::InstanceId id);
-
-/// @brief [interaction] Gives @p instance an id from @p topology if it has none yet (one placed since the last
-///        refresh), so an Edit can name it. The refresh keeps the id an instance carries.
-/// @return The instance's id.
-[[nodiscard]] project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance& instance);
-
-/// @brief [interaction] Removes @p instance from @p output's arrangement, then its clip if that is an
+/// @brief [interaction] Removes the instance @p id from @p output's arrangement, then its clip if that is an
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
 ///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
 /// @param step The undo step to record into, or null for none.
-/// @return The removal's error, with nothing changed (its clip kept too); or Error::NONE.
-[[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
+/// @return The removal's error, with nothing changed (its clip kept too; Error::BUG for an id it does not hold); or
+///         Error::NONE.
+[[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, project::InstanceId id, Action* step);
+
+/// @brief [interaction] Writes to a track's arrangement instances that record no undo: a load, a cascade (a clip's
+///        deletion or a clip length followed), or a gesture whose history is wiped where today's is. Each runs in an
+///        InstanceOperation, so the instance table is republished before the render resumes.
+namespace writes {
+
+/// @brief Inserts an instance in position order, under a newly minted id.
+/// @param clip   The clip it plays, or nullptr for none.
+/// @param pos    Where it starts, in ticks: no other instance of @p output starts there.
+/// @param length How long it plays, in ticks.
+/// @return Its id, or nullopt when there was no room.
+[[nodiscard]] std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* clip, int32_t pos,
+                                                        int32_t length);
+
+/// @brief Erases the instance @p id of @p output (nothing when it has none).
+void erase(Context& ctx, Output& output, project::InstanceId id);
+
+/// @brief Sets the instance @p id's length, and its clip when @p clip is given.
+void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip = {});
+
+/// @brief Erases every instance of @p output that plays @p clip.
+void erase_instances_of(Context& ctx, Output& output, const Clip& clip);
+
+/// @brief Erases every instance of @p output.
+void clear(Context& ctx, Output& output);
+
+/// @brief Swaps two outputs' instances, ids kept (an instrument replaced by another), and the instances a load staged
+///        on them. Both outputs must have ids: the records hold no track for one without.
+void swap(Context& ctx, Output& a, Output& b);
+
+} // namespace writes
 
 /// @brief What an instance is made of: its clip, where it starts and how long it plays.
 struct InstanceFields {

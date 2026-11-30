@@ -94,9 +94,9 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action_logger.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -1931,12 +1931,9 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		(void)fixture.song->live.clips.arrangement_only_clips.insertClipAt(arranged, 0);
 		clone_onto(arranged);
 		arranged->setSection(255);
-		const int32_t at = synth->clipInstances.insertSorted(0).value_or(-1);
-		to_be_at_least(expect(at), 0);
-		if (at >= 0) {
-			synth->clipInstances[at].clip = arranged;
-			synth->clipInstances[at].length = arranged->loopLength();
-		}
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		expect(deluge::edits::writes::insert(ctx, *synth, arranged, 0, arranged->loopLength()).has_value())
+		    .to_be_true();
 		expect(arranged->isArrangementOnlyClip()).to_be_true();
 		const CableDefaults defaults{cables().a, 8, 0x14000000, 0};
 

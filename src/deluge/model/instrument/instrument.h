@@ -19,7 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
-#include "model/clip/clip_instance_vector.h"
 #include "model/output.h"
 #include "storage/flash_storage.h"
 

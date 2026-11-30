@@ -19,12 +19,12 @@
 
 #include "definitions_cxx.hpp"
 #include "playback/mode/playback_mode.h"
+#include "project/topology/ids.h"
 
 namespace deluge::model {
 struct InstanceView;
 } // namespace deluge::model
 
-class ClipInstance;
 class Output;
 class Song;
 
@@ -57,9 +57,14 @@ public:
 	/// @brief Puts @p instance's clip where the play position has it, and resumes it when @p doingComplete.
 	void resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete = true,
 	                                bool mayActuallyResumeClip = true);
+	/// @brief The arrangement row of @p output changed between @p startPos and @p endPos: a clip that left it stops,
+	/// and
+	///        the instance @p added (when given) plays from where the play position is.
 	void rowEdited(Output* output, int32_t startPos, int32_t endPos, Clip* clipRemoved,
-	               ClipInstance* clipInstanceAdded);
-	Error doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32_t newLength = -1,
+	               const deluge::model::InstanceView* added);
+	/// @brief Gives the instance @p id of @p output a clone of its clip of its own (an arrangement-only clip), with
+	///        @p newLength when given (-1 keeps its length), the clone's repeats made to it when @p shouldCloneRepeats.
+	Error doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength = -1,
 	                                  bool shouldCloneRepeats = false);
 	int32_t getLivePos(uint32_t* timeRemainder = nullptr);
 	void endAnyLinearRecording();

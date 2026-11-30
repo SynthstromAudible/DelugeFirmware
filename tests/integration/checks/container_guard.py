@@ -16,7 +16,7 @@ kinds=<kind=n,...>`:
     CG-ROWADD / CG-ROWDEL    a note row made (getOrCreateNoteRowForYNote()) / deleted (InstrumentClip::deleteNoteRow())
     CG-CLIPNEW / CG-CLIPDEL  a session clip made through the new-clip gesture / deleted (Song::removeSessionClip())
     CG-CLIPDUP               a session clip cloned (SessionView::cloneClip())
-    CG-ARRANGE               a clip instance inserted into and erased from an output's clipInstances
+    CG-ARRANGE               a clip instance inserted into and erased from an output's arrangement (its records)
     CG-AUTOMATE              an automation node inserted into and erased from a playing clip's volume AutoParam
     CG-PATCHCABLE            a patch cable added to and deleted from a playing synth (the mod matrix's EditCable add
                              and remove): the cable storage grows and shrinks, and

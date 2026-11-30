@@ -124,7 +124,7 @@ ModelStackWithThreeMainThings* getModelStackFromSoundDrum(void* memory, SoundDru
 }
 
 // That's *cut* - as in, cut out abruptly. If it's looping, and the user isn't stopping it, that's not a cut.
-// A cut could be if the Session-Clip is armed to stop, or if we're getting to the end of a ClipInstance in Arranger
+// A cut could be if the Session-Clip is armed to stop, or if we're getting to the end of a instance in Arranger
 int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 	if (noteRow && noteRow->hasIndependentPlayPos()) {
 		if (currentPlaybackMode == &session) {

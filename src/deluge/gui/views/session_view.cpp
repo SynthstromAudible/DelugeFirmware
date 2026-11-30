@@ -54,12 +54,12 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
@@ -72,6 +72,8 @@
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/topology/instance_table.h"
+#include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -305,8 +307,10 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 				int32_t posPressed = arrangerView.getPosFromSquare(selectedClipPressXDisplay);
 				int32_t proposedStartPos = posPressed;
 
-				int32_t i = output->clipInstances.firstAtOrAfter(proposedStartPos) - 1;
-				ClipInstance* otherInstance = output->clipInstances.tryGet(i);
+				const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
+				int32_t i = instances.first_at_or_after(proposedStartPos) - 1;
+				std::optional<deluge::model::InstanceView> otherInstance =
+				    i >= 0 && i < instances.size() ? std::optional{instances[i]} : std::nullopt;
 				if (otherInstance) {
 					if (otherInstance->pos + otherInstance->length > proposedStartPos) {
 moveAfterClipInstance:
@@ -317,9 +321,9 @@ moveAfterClipInstance:
 					}
 				}
 
-				// Look at the next ClipInstance
+				// Look at the next instance
 				i++;
-				otherInstance = output->clipInstances.tryGet(i);
+				otherInstance = i >= 0 && i < instances.size() ? std::optional{instances[i]} : std::nullopt;
 				if (otherInstance) {
 					if (otherInstance->pos < proposedStartPos + clip->loopLength()) {
 						goto moveAfterClipInstance;
@@ -333,22 +337,18 @@ moveAfterClipInstance:
 					return ActionResult::DEALT_WITH;
 				}
 
-				// If we're here, we're ok!
-				Error error = deluge::error_of(output->clipInstances.insertAt(i));
-				if (error != Error::NONE) {
-					display->displayError(error);
+				// If we're here, we're ok! The instance goes in whole, the table republished before the render resumes
+				deluge::edits::Context ctx{*currentSong, currentSong->project};
+				const std::optional<deluge::project::InstanceId> placed =
+				    deluge::edits::writes::insert(ctx, *output, clip, proposedStartPos, clip->loopLength());
+				if (!placed) {
+					display->displayError(Error::INSUFFICIENT_RAM);
 					return ActionResult::DEALT_WITH;
 				}
-
-				ClipInstance* newInstance = &output->clipInstances[i];
-				{
-					AudioExcludedSection section; // the render walks the arrangement's instances
-					newInstance->pos = proposedStartPos;
-					newInstance->clip = clip;
-					newInstance->length = clip->loopLength();
-				}
+				const std::optional<deluge::model::InstanceView> newInstance =
+				    deluge::model::instance_view(*currentSong, *output, *placed);
 				arrangement.rowEdited(output, proposedStartPos, proposedStartPos + clip->loopLength(), nullptr,
-				                      newInstance);
+				                      newInstance ? &*newInstance : nullptr);
 
 				int32_t howMuchLater = proposedStartPos - posPressed;
 
@@ -358,7 +358,7 @@ moveAfterClipInstance:
 				arrangerView.actionOnDepress = false;
 				arrangerView.desiredLength = clip->loopLength();
 				arrangerView.originallyPressedClipActualLength = clip->loopLength();
-				arrangerView.press_instance(*clip->output, clip->output->clipInstances[i]);
+				arrangerView.press_instance(*clip->output, *placed);
 				arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
 				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + howMuchLater;
 				arrangerView.pressedClipInstanceOutput = clip->output;
@@ -1850,7 +1850,8 @@ void SessionView::replaceInstrumentClipWithAudioClip(Clip* clip) {
 	}
 
 	// don't convert a track to audio if it has clip instances in arranger or more than one clip in session view
-	if (clip->output->clipHasInstance(clip) || currentSong->getClipWithOutput(clip->output, false, clip)) {
+	if (clip->output->clipHasInstance(*currentSong, clip)
+	    || currentSong->getClipWithOutput(clip->output, false, clip)) {
 		display->displayPopup(deluge::l10n::get(
 		    deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
 		return;

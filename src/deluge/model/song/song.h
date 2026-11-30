@@ -224,8 +224,9 @@ public:
 
 	bool wasLastInArrangementEditor{};
 
-	bool outputClipInstanceListIsCurrentlyInvalid; // Set to true during scenarios like replaceInstrument(), to warn
-	                                               // other functions not to look at Output::clipInstances
+	/// Set while replaceInstrument() or a load moves an output's clips before its instances: an output's arrangement
+	/// instances may not yet play its arrangement-only clips, so the clip walks take those from the song's list.
+	bool arrangementClipsMayLackInstances;
 
 	// View/UI state used at runtime but never serialized (selection, transient flags).
 	RuntimeViewState runtimeView;

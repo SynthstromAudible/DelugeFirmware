@@ -17,28 +17,41 @@
 #include "model/topology/render_instances.h"
 
 #include "memory/heaps.h"
+#include "model/clip/clip.h"
+#include "model/song/song.h"
+#include "project/song.h"
 
 #include <atomic>
 
 namespace deluge::model {
 
-InstanceList instances_of(const ::Song& song, const Output& output) {
-	if (const TopologySnapshot* snapshot = render_topology(song)) {
-		for (const TrackView& track : snapshot->tracks) {
-			if (track.runtime == &output) {
-				const InstanceList list{std::span<const InstanceView>{track.instances}};
-#ifdef DELUGE_HOST
-				note_instance_read(output, list);
-#endif
-				return list;
+Clip* clip_named(const ::Song& song, project::ClipId clip) {
+	for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (Clip* held : *list) {
+			if (held->id() == std::to_underlying(clip)) {
+				return held;
 			}
 		}
 	}
-	const InstanceList list{output.clipInstances};
-#ifdef DELUGE_HOST
-	note_instance_read(output, list);
-#endif
-	return list;
+	return nullptr;
+}
+
+InstanceList records_of(const ::Song& song, const Output& output) {
+	const project::Track* track = output.id() ? song.project.topology.track(project::TrackId{*output.id()}) : nullptr;
+	return InstanceList{track != nullptr ? std::span<const project::Instance>{track->instances}
+	                                     : std::span<const project::Instance>{},
+	                    song, &clip_named};
+}
+
+InstanceList instances_of(const ::Song& song, const Output& output) {
+	std::size_t cursor = 0;
+	return instances_in(song, instances_table_of(song), output, cursor);
+}
+
+std::optional<InstanceView> instance_view(const ::Song& song, const Output& output, project::InstanceId id) {
+	const InstanceList instances = instances_of(song, output);
+	const std::optional<int32_t> at = instances.index_of(id);
+	return at ? std::optional{instances[*at]} : std::nullopt;
 }
 
 #ifdef DELUGE_HOST
@@ -50,6 +63,7 @@ std::atomic<uint32_t> g_mismatches{0};
 } // namespace
 
 void note_instance_read(const Output& output, const InstanceList& list) noexcept {
+	const ::Song* song = list.from_snapshot() ? published_instances()->song : nullptr;
 	if (!list.from_snapshot()) {
 		g_list_reads.fetch_add(1, std::memory_order_relaxed);
 		return;
@@ -58,9 +72,8 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 	if (memory::onRenderTier()) {
 		g_render_snapshot_reads.fetch_add(1, std::memory_order_relaxed);
 	}
-	// The interaction tier edits the lists with the render held off, and a snapshot is taken only while it reflects
-	// every noted edit, so the two hold the same instances here
-	const InstanceList lists{output.clipInstances};
+	// Every write republishes the table before the render resumes, so a table read holds the records' instances
+	const InstanceList lists = records_of(*song, output);
 	bool same = lists.size() == list.size();
 	for (int32_t i = 0; same && i < list.size(); i++) {
 		const InstanceView read = list[i];

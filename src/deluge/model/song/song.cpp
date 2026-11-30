@@ -38,7 +38,6 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/midi_drum.h"
@@ -72,6 +71,7 @@
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -195,7 +195,7 @@ std::atomic<int32_t> g_retiredPendingAtLastConstruction{-1};
 Song::Song() {
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
-	outputClipInstanceListIsCurrentlyInvalid = false;
+	arrangementClipsMayLackInstances = false;
 	project.transport.inside_world_tick_magnitude = FlashStorage::defaultMagnitude;
 	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
 	setSyncScalingClipRaw(nullptr);
@@ -347,7 +347,9 @@ Song::~Song() {
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
+#include "modulation/params/lane_publication.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -996,7 +998,7 @@ void Song::setClipLength(Clip* clip, uint32_t newLength, Action* action, bool ma
 		clip->lengthChanged(modelStack, oldLength, action);
 	}
 
-	clip->output->clipLengthChanged(clip, oldLength);
+	clip->output->clipLengthChanged(*this, clip, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && isClipActive(clip)) {
 		deluge::playback::MoveSection section{"Song::setClipLength"};
@@ -1032,7 +1034,7 @@ void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
 		inputTickScalePotentiallyJustChanged(oldScale);
 	}
 
-	clip->output->clipLengthChanged(clip, oldLength);
+	clip->output->clipLengthChanged(*this, clip, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && isClipActive(clip)) {
 		currentPlaybackMode->reSyncClip(modelStack);
@@ -1056,7 +1058,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &output->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *output)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -1077,7 +1080,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(output->clipInstances);
+		numElements = deluge::model::instances_of(*this, *output).size();
 		goto traverseClips;
 	}
 
@@ -1279,7 +1282,7 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeArrayStart("arrangementOnlyTracks");
 		for (int32_t c = 0; c < std::ssize(live.clips.arrangement_only_clips); c++) {
 			Clip* clip = live.clips.arrangement_only_clips[c];
-			if (!clip->output->clipHasInstance(clip)) {
+			if (!clip->output->clipHasInstance(*this, clip)) {
 				continue; // Get rid of any redundant Clips. There shouldn't be any, but occasionally they somehow
 				          // get left over.
 			}
@@ -1586,7 +1589,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 		outputIdCounter_ = std::max(outputIdCounter_, *highest + 1);
 	}
 
-	outputClipInstanceListIsCurrentlyInvalid = true;
+	arrangementClipsMayLackInstances = true;
 
 	D_PRINTLN("");
 	D_PRINTLN("loading song!!!!!!!!!!!!!!");
@@ -2153,14 +2156,14 @@ loadOutput:
 
 	D_PRINTLN("aaa1");
 
-	// Match all ClipInstances up with their Clip. And while we're at it, check if any Outputs are soloing in
+	// Match all instances up with their Clip. And while we're at it, check if any Outputs are soloing in
 	// arranger
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput->soloingInArrangementMode) {
 			anyOutputsSoloingInArrangement = true;
 		}
 
-		if (thisOutput->clipInstances.empty()
+		if (thisOutput->loaded_instances.empty()
 		    && live.param_backup.getPreferablyWithClip(*thisOutput, nullptr) == nullptr
 		    && thisOutput->type == OutputType::AUDIO) {
 			// This clip has no way to get a param manager, and no clips to help it out. Need to create a backup or
@@ -2173,20 +2176,13 @@ loadOutput:
 			this->live.param_backup.backUp(*thisOutput, nullptr, &paramManager);
 		}
 
-		for (int32_t i = 0; i < std::ssize(thisOutput->clipInstances); i++) {
-			ClipInstance* thisInstance = &thisOutput->clipInstances[i];
-
-			// Grab out the encoded Clip reference and turn it into an actual Clip*
-			uint32_t clipCode = (uint32_t)(uintptr_t)thisInstance->clip;
-
-			// Special case for NULL Clip
-			if (clipCode == 0xFFFFFFFF) {
-				thisInstance->clip = nullptr;
-			}
-
-			else {
-				uint32_t lookingForIndex = clipCode & ~((uint32_t)1 << 31);
-				bool isArrangementClip = clipCode >> 31;
+		// Each instance the file held, its clip found by its index; one the file names wrongly is dropped
+		deluge::edits::Context ctx{*this, project};
+		for (const LoadedInstance& loaded : thisOutput->loaded_instances) {
+			Clip* clip = nullptr;
+			if (loaded.clip_code != 0xFFFFFFFF) {
+				uint32_t lookingForIndex = loaded.clip_code & ~((uint32_t)1 << 31);
+				bool isArrangementClip = loaded.clip_code >> 31;
 
 				ClipArray* clips = isArrangementClip ? &live.clips.arrangement_only_clips : &live.clips.session_clips;
 
@@ -2194,35 +2190,36 @@ loadOutput:
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E248");
 #endif
-skipInstance:
-					thisOutput->clipInstances.erase(thisOutput->clipInstances.begin() + i);
-					i--;
 					continue;
 				}
 
-				thisInstance->clip = (*clips)[lookingForIndex];
+				clip = (*clips)[lookingForIndex];
 
 				// If Instrument mismatch somehow...
-				if (thisInstance->clip->output != thisOutput) {
+				if (clip->output != thisOutput) {
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E451"); // Changed from E041 - was a duplicate.
 #endif
-					goto skipInstance;
+					continue;
 				}
 
-				// If arrangement-only and it somehow had already got a ClipInstance...
-				if (isArrangementClip && thisInstance->clip->gotInstanceYet) {
+				// If arrangement-only and it somehow had already got a instance...
+				if (isArrangementClip && clip->gotInstanceYet) {
 
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E042");
 #endif
-					goto skipInstance;
+					continue;
 				}
 
 				// If still here, can mark the Clip as claimed
-				thisInstance->clip->gotInstanceYet = true;
+				clip->gotInstanceYet = true;
+			}
+			if (!deluge::edits::writes::insert(ctx, *thisOutput, clip, loaded.pos, loaded.length)) {
+				break; // no room: the rest of this output's arrangement is lost, as a failed read loses it
 			}
 		}
+		thisOutput->loaded_instances.clear();
 		if (thisOutput->type == OutputType::AUDIO) {
 			auto ao = (AudioOutput*)thisOutput;
 			if (ao->inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
@@ -2234,11 +2231,11 @@ skipInstance:
 		}
 	}
 
-	outputClipInstanceListIsCurrentlyInvalid = false; // All clipInstances are valid now.
+	arrangementClipsMayLackInstances = false; // All arrangement instances are valid now.
 
 	D_PRINTLN("aaa2");
 
-	// Ensure no arrangement-only Clips with no ClipInstance
+	// Ensure no arrangement-only Clips with no instance
 	// For each Clip in arrangement
 	for (int32_t c = 0; c < std::ssize(live.clips.arrangement_only_clips); c++) {
 		Clip* clip = live.clips.arrangement_only_clips[c];
@@ -2565,8 +2562,8 @@ void Song::deleteSoundsWhichWontSound() {
 		Clip* clip = *it;
 
 		if (!clip->isActiveOnOutput() && !view.knobsOnClip(*this, *clip)) {
-			// Arranger ClipInstances may still reference this Clip - remove them so they don't dangle (E455)
-			clip->output->deleteAnyInstancesOfClip(clip);
+			// Arranger instances may still reference this Clip - remove them so they don't dangle (E455)
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::NONE);
 		}
 		else {
@@ -2582,7 +2579,7 @@ void Song::deleteSoundsWhichWontSound() {
 		Clip* clip = *it;
 
 		if (clip->deleteSoundsWhichWontSound(this)) {
-			clip->output->deleteAnyInstancesOfClip(clip);
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::DELETE);
 		}
 		else {
@@ -2590,8 +2587,12 @@ void Song::deleteSoundsWhichWontSound() {
 		}
 	}
 
-	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		thisOutput->clipInstances.clear();
+	{
+		deluge::edits::Context ctx{*this, project};
+		deluge::model::InstanceOperation operation{this}; // one table for every output's
+		for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
+			deluge::edits::writes::clear(ctx, *thisOutput);
+		}
 	}
 
 	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
@@ -2739,7 +2740,7 @@ void Song::resyncLFOs(bool reset_state) {
 NoteRow* Song::findNoteRowForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip) {
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	// For each Clip in session and arranger for specific Output - but if currentlySwappingInstrument, use master
 	// list for arranger Clips
@@ -2762,7 +2763,8 @@ traverseClips:
 			instrumentClip = (InstrumentClip*)clip;
 		}
 		else {
-			ClipInstance* clipInstance = &kit->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *kit)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -2778,13 +2780,13 @@ traverseClips:
 		}
 	}
 	if (!doingClipsProvidedByOutput && clipArray == &live.clips.session_clips) {
-		if (outputClipInstanceListIsCurrentlyInvalid) {
+		if (arrangementClipsMayLackInstances) {
 			clipArray = &live.clips.arrangement_only_clips;
 			goto decideNumElements;
 		}
 		else {
 			doingClipsProvidedByOutput = true;
-			numElements = std::ssize(kit->clipInstances);
+			numElements = deluge::model::instances_of(*this, *kit).size();
 			goto traverseClips;
 		}
 	}
@@ -2803,7 +2805,7 @@ ParamManagerForTimeline* Song::findParamManagerForDrum(Kit* kit, Drum* drum, Cli
 void Song::setupPatchingForAllParamManagersForDrum(SoundDrum* drum) {
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -2838,7 +2840,8 @@ traverseClips:
 			instrumentClip = (InstrumentClip*)clip;
 		}
 		else {
-			ClipInstance* clipInstance = &output->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *output)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -2876,7 +2879,7 @@ traverseClips:
 	if (!doingClipsProvidedByOutput && clipArray == &live.clips.session_clips) {
 		// If Instrument is currently being "swapped", or if we still don't actually know the Output, then we have
 		// to do things the slow way and search every arrangementOnlyClip
-		if (outputClipInstanceListIsCurrentlyInvalid || !output) {
+		if (arrangementClipsMayLackInstances || !output) {
 			clipArray = &live.clips.arrangement_only_clips;
 			goto decideNumElements;
 		}
@@ -2885,7 +2888,7 @@ traverseClips:
 		// Clips directly from it
 		else {
 			doingClipsProvidedByOutput = true;
-			numElements = std::ssize(output->clipInstances);
+			numElements = deluge::model::instances_of(*this, *output).size();
 			goto traverseClips;
 		}
 	}
@@ -2894,7 +2897,7 @@ traverseClips:
 void Song::setupPatchingForAllParamManagersForInstrument(SoundInstrument* sound) {
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithModControllable* modelStack = setupModelStackWithSong(modelStackMemory, this)
@@ -2915,7 +2918,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &sound->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *sound)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -2936,7 +2940,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(sound->clipInstances);
+		numElements = deluge::model::instances_of(*this, *sound).size();
 		goto traverseClips;
 	}
 }
@@ -2951,7 +2955,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersFo
 	// TODO: backed up ParamManagers?
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithModControllable* modelStack = setupModelStackWithSong(modelStackMemory, this)
@@ -2972,7 +2976,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &instrument->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *instrument)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -2995,7 +3000,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(instrument->clipInstances);
+		numElements = deluge::model::instances_of(*this, *instrument).size();
 		goto traverseClips;
 	}
 }
@@ -3011,7 +3016,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersFo
 	// TODO: backed up ParamManagers?
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -3030,7 +3035,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &kit->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *kit)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -3063,7 +3069,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(kit->clipInstances);
+		numElements = deluge::model::instances_of(*this, *kit).size();
 		goto traverseClips;
 	}
 }
@@ -3074,7 +3080,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 	// TODO: backed up ParamManagers?
 
 	// If currently swapping an Instrument, it can't be assumed that all arranger-only Clips for this Instrument are
-	// in its clipInstances, which otherwise is a nice time-saver
+	// in its arrangement instances, which otherwise is a nice time-saver
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -3314,12 +3320,12 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	std::optional<uint32_t> treeParamId = clip->id();
 
 	if (!songBeingDestroyedToo) {
-		// Callers must remove any ClipInstances referencing this Clip first, or the arrangement is left pointing at
+		// Callers must remove any instances referencing this Clip first, or the arrangement is left pointing at
 		// freed memory - and pickAnActiveClipIfPossible() would pick this Clip back up mid-destruction (E411/E412).
-		if (clip->output && clip->output->clipHasInstance(clip)) {
+		if (clip->output && clip->output->clipHasInstance(*this, clip)) {
 			FREEZE_WITH_ERROR("E455");
 			// If resumed, remove them ourselves rather than leave them dangling
-			clip->output->deleteAnyInstancesOfClip(clip);
+			clip->output->deleteAnyInstancesOfClip(*this, clip);
 		}
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -3604,6 +3610,8 @@ void Song::moveOutput(Output* output, int32_t direction) {
 }
 
 void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+	// One structural change: no refresh runs while the old output is off the list and still holds the instances
+	deluge::modulation::LaneOperation operation;
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput == newOutput) {
 			// NOTIFY-DEFERRED: FREEZE_WITH_ERROR() on the next line never returns to the UI tick, so a
@@ -3678,7 +3686,7 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		rowMoves.emplace(*this);
 	}
 
-	outputClipInstanceListIsCurrentlyInvalid = true;
+	arrangementClipsMayLackInstances = true;
 
 	// Tell all the Clips to change their Instrument.
 	// For each Clip in session and arranger for specific Output...
@@ -3695,7 +3703,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &oldOutput->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *oldOutput)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -3724,7 +3733,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(oldOutput->clipInstances);
+		numElements = deluge::model::instances_of(*this, *oldOutput).size();
 		goto traverseClips;
 	}
 
@@ -3733,10 +3742,13 @@ traverseClips:
 		deluge::bridge::recordMovedDrumCommands(*static_cast<Kit*>(oldOutput), rowMoves->before(), {}, *this);
 	}
 
-	// Migrate all ClipInstances from oldInstrument to newInstrument
-	newOutput->clipInstances.swap(oldOutput->clipInstances);
+	// Migrate all the instances from oldInstrument to newInstrument
+	{
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
+	}
 
-	outputClipInstanceListIsCurrentlyInvalid = false;
+	arrangementClipsMayLackInstances = false;
 
 	// Copy default velocity
 	newOutput->defaultVelocity = oldOutput->defaultVelocity;
@@ -4236,12 +4248,11 @@ bool Song::doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot
 }
 
 bool Song::doesOutputHaveAnyClips(Output* output) {
-	// Check arranger ones first via clipInstances
+	// Check arranger ones first via arrangement instances
 	// TODO: why is this better than arrangerOnlyClips? Is this just a performance
 	// consideration?
-	for (int32_t i = 0; i < std::ssize(output->clipInstances); i++) {
-		ClipInstance* thisInstance = &output->clipInstances[i];
-		if (thisInstance->clip) {
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*this, *output)) {
+		if (instance.clip) {
 			return true;
 		}
 	}
@@ -4315,7 +4326,8 @@ traverseClips:
 			}
 		}
 		else {
-			ClipInstance* clipInstance = &output->clipInstances[c];
+			const deluge::model::InstanceView arranged = deluge::model::instances_of(*this, *output)[c];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 			if (!clipInstance->clip) {
 				continue;
 			}
@@ -4345,7 +4357,7 @@ traverseClips:
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
-		numElements = std::ssize(output->clipInstances);
+		numElements = deluge::model::instances_of(*this, *output).size();
 		goto traverseClips;
 	}
 
@@ -4761,27 +4773,28 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 	paramManager.trimToLength(pos, modelStack, action, false);
 
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		int32_t i = thisOutput->clipInstances.firstAtOrAfter(pos);
+		const int32_t i = deluge::model::instances_of(*this, *thisOutput).first_at_or_after(pos);
 
-		// We go through deleting the ClipInstances one by one. This is actually quite inefficient, but complicated
+		// We go through deleting the instances one by one. This is actually quite inefficient, but complicated
 		// to improve on because the deletion of the Clips themselves, where there are arrangement-only ones, causes
-		// the calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra ClipInstances don't
+		// the calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra instances don't
 		// exist at any instant in time, or else it'll look at those to pick the new activeClip, which might not
 		// exist anymore.
 		deluge::edits::Context ctx{*this, project};
-		for (int32_t j = std::ssize(thisOutput->clipInstances) - 1; j >= i; j--) {
-			(void)deluge::edits::remove_instance_and_its_clip(ctx, *thisOutput, thisOutput->clipInstances[j], action);
+		for (int32_t j = deluge::model::instances_of(*this, *thisOutput).size() - 1; j >= i; j--) {
+			const deluge::project::InstanceId id = deluge::model::instances_of(*this, *thisOutput)[j].id;
+			(void)deluge::edits::remove_instance_and_its_clip(ctx, *thisOutput, id, action);
 		}
 
 		// Shorten the previous one if need be
-		int32_t numElements = std::ssize(thisOutput->clipInstances);
+		int32_t numElements = deluge::model::instances_of(*this, *thisOutput).size();
 		if (numElements) {
-			ClipInstance& clipInstance = thisOutput->clipInstances[numElements - 1];
+			const deluge::model::InstanceView clipInstance =
+			    deluge::model::instances_of(*this, *thisOutput)[numElements - 1];
 			int32_t maxLength = pos - clipInstance.pos;
 			if (clipInstance.length > maxLength) {
 				deluge::edits::ResizeInstance resize{deluge::project::TrackId{thisOutput->id().value_or(0)},
-				                                     deluge::edits::ensure_instance_id(project.topology, clipInstance),
-				                                     maxLength};
+				                                     clipInstance.id, maxLength};
 				(void)deluge::edits::apply(ctx, resize, action);
 			}
 		}
@@ -4827,7 +4840,7 @@ void Song::deletingClipInstanceForClip(Output* output, Clip* clip, Action* actio
 
 bool Song::arrangementHasAnyClipInstances() {
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		if (!thisOutput->clipInstances.empty()) {
+		if (!deluge::model::instances_of(*this, *thisOutput).empty()) {
 			return true;
 		}
 	}
@@ -4874,7 +4887,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement) {
 	// If Clip has an "instance" within its Output in arranger, then we can only change the entire Output to a
 	// different Output If in session view, change the whole instrument
-	if (!clip || clip->output->clipHasInstance(clip) || getRootUI() == &sessionView) {
+	if (!clip || clip->output->clipHasInstance(*this, clip) || getRootUI() == &sessionView) {
 		if (availabilityRequirement) {
 			*availabilityRequirement = Availability::INSTRUMENT_UNUSED;
 		}
@@ -5062,12 +5075,14 @@ void Song::instrumentSwapped(Instrument* newInstrument) {
 
 	// If we're playing, in this arrangement mode... (TODO: what if it just switched on while we were loading?)
 	if (arrangement.hasPlaybackActive()) {
-		int32_t i = newInstrument->clipInstances.firstAtOrAfter(arrangement.getLivePos() + 1) - 1;
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*this, *newInstrument);
+		int32_t i = instances.first_at_or_after(arrangement.getLivePos() + 1) - 1;
 
 tryAgain:
 		if (i >= 0) {
 
-			ClipInstance* clipInstance = &newInstrument->clipInstances[i];
+			const deluge::model::InstanceView arranged = instances[i];
+			const deluge::model::InstanceView* clipInstance = &arranged;
 
 			// If it didn't have an actual Clip, look further back in time
 			if (!clipInstance->clip) {
@@ -5080,7 +5095,7 @@ tryAgain:
 			// If it's still playing...
 			if (clipInstance->pos + clipInstance->length > playbackHandler.getActualSwungTickCount()) {
 				deluge::playback::MoveSection section{"Song::instrumentSwapped arranger"};
-				arrangement.resumeClipInstancePlayback(deluge::model::view_of(*clipInstance)); // Sets activeClip
+				arrangement.resumeClipInstancePlayback(*clipInstance); // Sets activeClip
 			}
 
 			// Otherwise, just set the activeClip anyway
@@ -5336,6 +5351,8 @@ Output* Song::getNextAudioOutput(int32_t offset, Output* oldOutput, Availability
 
 // Unassign all Voices first
 void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
+	// One structural change: no refresh runs while the old output is off the list and still holds the instances
+	deluge::modulation::LaneOperation operation;
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -5351,8 +5368,15 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 		*prevPointer = newOutput;
 	}
 
-	// Migrate all ClipInstances from oldInstrument to newInstrument
-	newOutput->clipInstances.swap(oldOutput->clipInstances);
+	// Migrate all the instances from oldInstrument to newInstrument (its id first: the records hold its track by it,
+	// and adoptOutput() below keeps an id already given)
+	if (!readingFromFile_ && !newOutput->id()) {
+		newOutput->setId(generateNewOutputId());
+	}
+	{
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
+	}
 
 	newOutput->colour = oldOutput->colour;
 	oldOutput->colour = 0;
@@ -5462,50 +5486,51 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	bool foundAtLeastOneInstanceInArranger = false;
 	Output* output = clip->output;
 
-	for (int32_t i = 0; i < std::ssize(output->clipInstances); i++) {
-		ClipInstance* clipInstance = &output->clipInstances[i];
-		if (clipInstance->clip == clip) {
+	deluge::edits::Context ctx{*this, project};
+	// Each instance read again after every write: each write republishes the instances it is read from
+	for (int32_t i = 0; i < deluge::model::instances_of(*this, *output).size(); i++) {
+		const deluge::model::InstanceView clipInstance = deluge::model::instances_of(*this, *output)[i];
+		if (clipInstance.clip == clip) {
 
-			int32_t lengthGotUpTo = clipInstance->length;
-			int32_t startPos = clipInstance->pos;
+			int32_t lengthGotUpTo = clipInstance.length;
+			int32_t startPos = clipInstance.pos;
 
 			bool deletedAnyElements = false;
 
 lookAtNextOne:
-			if (i + 1 < std::ssize(output->clipInstances) && (lengthGotUpTo % clip->loopLength()) == 0) {
+			const deluge::model::InstanceList instances = deluge::model::instances_of(*this, *output);
+			if (i + 1 < instances.size() && (lengthGotUpTo % clip->loopLength()) == 0) {
 
-				// See if next ClipInstance has the same Clip and lines up as a repeat...
-				ClipInstance* nextClipInstance = &output->clipInstances[i + 1]; // We already checked that this exists
-				if (nextClipInstance->clip == clip && startPos + lengthGotUpTo == nextClipInstance->pos) {
+				// See if next instance has the same Clip and lines up as a repeat...
+				const deluge::model::InstanceView nextClipInstance = instances[i + 1];
+				if (nextClipInstance.clip == clip && startPos + lengthGotUpTo == nextClipInstance.pos) {
 
-					lengthGotUpTo += nextClipInstance->length;
+					lengthGotUpTo += nextClipInstance.length;
 
-					// Delete that later ClipInstance
-					arrangement.rowEdited(output, nextClipInstance->pos,
-					                      nextClipInstance->pos + nextClipInstance->length, clip, nullptr);
-					output->clipInstances.erase(output->clipInstances.begin() + i + 1);
+					// Delete that later instance
+					arrangement.rowEdited(output, nextClipInstance.pos, nextClipInstance.pos + nextClipInstance.length,
+					                      clip, nullptr);
+					deluge::edits::writes::erase(ctx, *output, nextClipInstance.id);
 					deletedAnyElements = true;
 					goto lookAtNextOne;
 				}
 			}
 
-			if (deletedAnyElements) {
-				clipInstance = &output->clipInstances[i]; // Gotta re-get, since storage has changed
-			}
-
 			// If we'd already found one, we'll have to create a clone for this one - and possibly extend it
 			if (foundAtLeastOneInstanceInArranger) {
-				arrangement.doUniqueCloneOnClipInstance(clipInstance, lengthGotUpTo);
+				arrangement.doUniqueCloneOnClipInstance(*output, clipInstance.id, lengthGotUpTo);
 			}
 
 			// Otherwise, just extend its length if needed
 			else {
 				if (deletedAnyElements) {
-					int32_t oldLength = clipInstance->length;
-					clipInstance->length = lengthGotUpTo;
-					deluge::bridge::mark_topology_dirty();
-					arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
-					                      clipInstance);
+					int32_t oldLength = clipInstance.length;
+					deluge::edits::writes::set(ctx, *output, clipInstance.id, lengthGotUpTo);
+					if (const std::optional<deluge::model::InstanceView> lengthened =
+					        deluge::model::instance_view(*this, *output, clipInstance.id)) {
+						arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
+						                      &*lengthened);
+					}
 				}
 			}
 
@@ -6190,91 +6215,5 @@ void Song::displayThresholdRecordingMode() {
 
 	display->popupText(popupMsg.c_str(), PopupType::THRESHOLD_RECORDING_MODE);
 }
-
-/*
-    // For each Clip in session and arranger
-    ClipArray* clipArray = &sessionClips;
-traverseClips:
-    for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
-        Clip* clip = (*clipArray)[c];
-
-    }
-    if (clipArray != &arrangementOnlyClips) { clipArray = &arrangementOnlyClips; goto traverseClips; }
-
-
-
-    // For each InstrumentClip in session and arranger
-    ClipArray* clipArray = &sessionClips;
-traverseClips:
-    for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
-        Clip* clip = (*clipArray)[c];
-        if (clip->type != ClipType::INSTRUMENT) continue;
-        Clip* instrumentClip = (Clip*)clip;
-
-    }
-    if (clipArray != &arrangementOnlyClips) { clipArray = &arrangementOnlyClips; goto traverseClips; }
-
-
-
-    // For each Clip in session
-    for (int32_t c = 0; c < std::ssize(sessionClips); c++) {
-        Clip* clip = sessionClips[c];
-
-    }
-
-
-    // For each Clip in arrangement
-    for (int32_t c = 0; c < std::ssize(arrangementOnlyClips); c++) {
-        Clip* clip = arrangementOnlyClips[c];
-
-    }
-
-
-
-    // For each Clip in session and arranger for specific Output
-    int32_t numElements = std::ssize(sessionClips);
-    bool doingArrangementClips = false;
-traverseClips:
-    for (int32_t c = 0; c < numElements; c++) {
-        Clip* clip;
-        if (!doingArrangementClips) {
-            clip = sessionClips[c];
-            if (clip->output != output) continue;
-        }
-        else {
-            ClipInstance* clipInstance = &output->clipInstances[c];
-            if (!clipInstance->clip) continue;
-            if (!clipInstance->clip->isArrangementOnlyClip()) continue;
-            clip = clipInstance->clip;
-        }
-
-    }
-    if (!doingArrangementClips) { doingArrangementClips = true; numElements =
-std::ssize(output->clipInstances); goto traverseClips; }
-
-
-
-
-
-    // For each Clip in session and arranger for specific Output - but if currentlySwappingInstrument, use master
-list for arranger Clips ClipArray* clipArray = &sessionClips; bool doingClipsProvidedByOutput = false;
-decideNumElements: int32_t numElements = std::ssize(*clipArray); traverseClips: for (int32_t c = 0; c <
-numElements; c++) { Clip* clip; if (!doingClipsProvidedByOutput) { clip = (*clipArray)[c]; if
-(clip->output != output) continue;
-        }
-        else {
-            ClipInstance* clipInstance = &output->clipInstances[c];
-            if (!clipInstance->clip) continue;
-            if (!clipInstance->clip->isArrangementOnlyClip()) continue;
-            clip = clipInstance->clip;
-        }
-
-    }
-    if (!doingClipsProvidedByOutput && clipArray == &sessionClips) {
-        if (currentlySwappingInstrument) { clipArray = &arrangementOnlyClips; goto decideNumElements; }
-        else { doingClipsProvidedByOutput = true; numElements = std::ssize(output->clipInstances); goto
-traverseClips; }
-    }
- */
 
 //    for (Output* output = firstOutput; output; output = output->next) {

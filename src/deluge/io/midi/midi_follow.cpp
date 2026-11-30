@@ -32,7 +32,6 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/clip_array.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"

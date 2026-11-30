@@ -58,7 +58,7 @@ public:
 	virtual bool willClipLoopAtSomePoint(
 	    ModelStackWithTimelineCounter const*
 	        modelStack) = 0; // This includes it "looping" in arranger before the Clip's full length due to that
-	                         // ClipInstance ending, and there being another instance of the same Clip right after.
+	                         // instance ending, and there being another instance of the same Clip right after.
 	virtual bool wantsToDoTempolessRecord(int32_t newPos) { return false; }
 	virtual void
 	reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mustSetPosToSomething = false,

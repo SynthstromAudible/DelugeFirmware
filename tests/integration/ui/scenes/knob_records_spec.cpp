@@ -12,9 +12,9 @@
 #include "instruments/classic/pages.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -435,10 +435,8 @@ describe knob_records("the knob records, by Edit", ${
 			arranged->setAudioInstrument(midi, f.song, true, &params);
 		}
 		arranged->setSection(255);
-		if (const int32_t at = midi->clipInstances.insertSorted(0).value_or(-1); at >= 0) {
-			midi->clipInstances[at].clip = arranged;
-			midi->clipInstances[at].length = arranged->loopLength();
-		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
 		const auto stackOf = [&](InstrumentClip* clip, char* memory) {
 			return setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, clip, &clip->paramManager);
 		};

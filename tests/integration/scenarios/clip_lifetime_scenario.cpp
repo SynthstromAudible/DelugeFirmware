@@ -61,7 +61,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/kit.h"
@@ -71,6 +70,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -498,13 +498,10 @@ Clip* cloneIntoSession(Clip* source) {
 /// (section 255) rather than deleting it.
 bool makeArrangementOnly(Clip* clip) {
 	Output* output = clip->output;
-	const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
-	if (i < 0) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	if (!deluge::edits::writes::insert(ctx, *output, clip, 0, clip->loopLength())) {
 		return setupFailed("no room for a clip instance");
 	}
-	ClipInstance& instance = output->clipInstances[i];
-	instance.length = clip->loopLength();
-	instance.clip = clip;
 	currentSong->removeSessionClip(clip, currentSong->live.clips.session_clips.getIndexForClip(clip));
 	if (!clip->isArrangementOnlyClip() || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) < 0) {
 		return setupFailed("the clip did not become arrangement-only");
@@ -795,18 +792,17 @@ void renderBlocks(int32_t count) {
 /// (deleteClipObject()) -- the one arranger path that leaves the song's currentClip on the deleted clip.
 void arrangerDeleteGesture(Clip* clip, bool logged) {
 	Output* output = clip->output;
-	int32_t index = -1;
-	for (int32_t i = 0; i < std::ssize(output->clipInstances); i++) {
-		if (output->clipInstances[i].clip == clip) {
-			index = i;
+	std::optional<deluge::model::InstanceView> clipInstance;
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *output)) {
+		if (instance.clip == clip) {
+			clipInstance = instance;
 			break;
 		}
 	}
-	if (index < 0) {
+	if (!clipInstance) {
 		setupFailed("the clip has no instance in the arranger");
 		return;
 	}
-	ClipInstance* clipInstance = &output->clipInstances[index];
 
 	g_step = "setActiveModControllableTimelineCounter";
 	view.setActiveModControllableTimelineCounter(currentSong);
@@ -824,7 +820,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	// ArrangerView::deleteClipInstance(output, clipInstance, action, false): the instance, then its clip
 	g_step = "remove_instance_and_its_clip";
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *clipInstance, action);
+	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, clipInstance->id, action);
 }
 
 /// Delete the running leg's clip through its path.
@@ -1017,7 +1013,7 @@ bool victimRestoredToArranger() {
 	if (currentSong->live.clips.arrangement_only_clips.getIndexForClip(g_victim) < 0) {
 		return false;
 	}
-	for (ClipInstance const& instance : g_victim->output->clipInstances) {
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *g_victim->output)) {
 		if (instance.clip == g_victim) {
 			return true;
 		}

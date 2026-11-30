@@ -61,6 +61,7 @@
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/change_effect.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -1391,21 +1392,11 @@ void testTwoOutputsOneIdInFile() {
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow the moved clip");
 
 		// An instance added to an output's arrangement changes that output's vector and nothing else
-		const int32_t at = synths[1]->clipInstances.insertSorted(0).value_or(-1);
-		check(at >= 0, "topology: an instance can be added");
-		if (at >= 0) {
-			synths[1]->clipInstances[at].clip = moved;
-			synths[1]->clipInstances[at].length = moved->loopLength();
-		}
+		deluge::edits::Context ctx{*song, song->project};
+		check(deluge::edits::writes::insert(ctx, *synths[1], moved, 0, moved->loopLength()).has_value(),
+		      "topology: an instance can be added");
 		deluge::bridge::refresh_topology_if_dirty(*song);
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow an added instance");
-	}
-	{
-		// Room for an instance is storage, not an instance
-		const uint32_t before = deluge::model::topology_generation();
-		(void)synths[0]->clipInstances.reserveExtra(1);
-		check(deluge::model::topology_generation() == before,
-		      "topology: reserving room for an output's instances does not mark the topology");
 	}
 	{
 		// A first id makes a drum one the topology counts; a second changes nothing it counts

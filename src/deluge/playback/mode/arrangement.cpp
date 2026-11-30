@@ -22,13 +22,14 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
@@ -149,7 +150,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 				        // 2nd time through, skip the priority clips already actioned.
 			}
 
-			// If recording, we only stop when we hit the next ClipInstance
+			// If recording, we only stop when we hit the next instance
 			if (output->recordingInArrangement) {
 				int32_t searchPos = lastProcessedPos;
 				if (!posIncrement) {
@@ -181,7 +182,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 
 			else {
 notRecording:
-				// Or if inactive (and not recording), just check when final ClipInstance ends
+				// Or if inactive (and not recording), just check when final instance ends
 				if (!currentSong->isOutputActiveInArrangement(output)) {
 
 					if (!instances.empty()) {
@@ -199,7 +200,7 @@ notRecording:
 				}
 
 				else {
-					// See if a ClipInstance was already playing
+					// See if a instance was already playing
 					int32_t i = instances.first_at_or_after(lastProcessedPos) - 1;
 					if (i >= 0 && i < instances.size()) {
 
@@ -238,12 +239,12 @@ notRecording:
 								playbackHandler.swungTicksTilNextEvent =
 								    std::min(playbackHandler.swungTicksTilNextEvent, ticksTilEnd);
 
-								goto justDoArp; // No need to think about the next ClipInstance yet
+								goto justDoArp; // No need to think about the next instance yet
 							}
 						}
 					}
 
-					// Look to the next ClipInstance that has a Clip, if there is one...
+					// Look to the next instance that has a Clip, if there is one...
 					deluge::model::InstanceView nextClipInstance;
 					Clip* thisClip;
 
@@ -415,7 +416,7 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 	}
 }
 
-// After unmuting, or creating, lengthening or changing the Clip of a ClipInstance
+// After unmuting, or creating, lengthening or changing the Clip of a instance
 void Arrangement::resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete,
                                              bool mayActuallyResumeClip) {
 	Clip* thisClip = instance.clip;
@@ -444,7 +445,7 @@ void Arrangement::resumeClipInstancePlayback(const deluge::model::InstanceView& 
 }
 
 // Virtual function. Called after Clip length changed, which could have big effects if Clip repeats multiple times
-// within an Instance. Don't have to yet know whether play-head is actually inside an associated ClipInstance. Don't
+// within an Instance. Don't have to yet know whether play-head is actually inside an associated instance. Don't
 // worry about mustSetPosToSomething - the effects of that are only needed in Session. Check
 // playbackHandler.isEitherClockActive() before calling this.
 void Arrangement::reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mustSetPosToSomething,
@@ -520,7 +521,7 @@ bool Arrangement::isOutputAvailable(Output* output) {
 
 // For the purpose of stopping or starting sounds during playback if we edited the stuff
 void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Clip* clipRemoved,
-                            ClipInstance* clipInstanceAdded) {
+                            const deluge::model::InstanceView* added) {
 	deluge::playback::MoveSection section{"Arrangement::rowEdited"};
 
 	int32_t actualPos = getLivePos();
@@ -530,20 +531,25 @@ void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Cl
 			clipRemoved->expectNoFurtherTicks(currentSong);
 		}
 
-		if (clipInstanceAdded) {
-			resumeClipInstancePlayback(deluge::model::view_of(*clipInstanceAdded));
+		if (added != nullptr) {
+			resumeClipInstancePlayback(*added);
 		}
 	}
 
 	playbackHandler.expectEvent();
 }
 
-// First, be sure the clipInstance has a Clip
-Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32_t newLength, bool shouldCloneRepeats) {
+// First, be sure the instance has a Clip
+Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength,
+                                               bool shouldCloneRepeats) {
+	const std::optional<deluge::model::InstanceView> instance = deluge::model::instance_view(*currentSong, output, id);
+	if (!instance || instance->clip == nullptr) {
+		return Error::BUG;
+	}
 	if (!currentSong->live.clips.arrangement_only_clips.reserveExtra(1)) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	Clip* oldClip = clipInstance->clip;
+	Clip* oldClip = instance->clip;
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
@@ -568,16 +574,15 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 	// Add to Song
 	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
 
-	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
-	          nullptr);
+	rowEdited(&output, instance->pos, instance->pos + instance->length, oldClip, nullptr);
 
-	clipInstance->clip = newClip;
-	if (newLength != -1) {
-		clipInstance->length = newLength;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::writes::set(ctx, output, id, newLength != -1 ? newLength : instance->length, newClip);
+
+	if (const std::optional<deluge::model::InstanceView> cloned =
+	        deluge::model::instance_view(*currentSong, output, id)) {
+		rowEdited(&output, cloned->pos, cloned->pos + cloned->length, nullptr, &*cloned);
 	}
-	deluge::bridge::mark_topology_dirty();
-
-	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);
 
 	return Error::NONE;
 }
@@ -609,7 +614,7 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 			cutPos = 0; // Since we already knew it was loopLength.
 		}
 
-		// See if the next ClipInstance has the same Clip and begins right as this one ends
+		// See if the next instance has the same Clip and begins right as this one ends
 		if (i + 1 < instances.size()) {
 			const deluge::model::InstanceView nextClipInstance = instances[i + 1];
 			if (nextClipInstance.clip == clip && nextClipInstance.pos == clipInstance.pos + clipInstance.length) {
@@ -655,7 +660,7 @@ bool Arrangement::willClipContinuePlayingAtEnd(ModelStackWithTimelineCounter con
 	}
 }
 
-// This includes it "looping" before the Clip's full length due to that ClipInstance ending, and there being another
+// This includes it "looping" before the Clip's full length due to that instance ending, and there being another
 // instance of the same Clip right after.
 // TODO: should this now actually check that it's not pingponging?
 bool Arrangement::willClipLoopAtSomePoint(ModelStackWithTimelineCounter const* modelStack) {
@@ -676,7 +681,7 @@ bool Arrangement::willClipLoopAtSomePoint(ModelStackWithTimelineCounter const* m
 		return true;
 	}
 
-	// See if the next ClipInstance has the same Clip and begins right as this one ends
+	// See if the next instance has the same Clip and begins right as this one ends
 	if (i + 1 < instances.size()) {
 		const deluge::model::InstanceView nextClipInstance = instances[i + 1];
 		if (nextClipInstance.clip == clip && nextClipInstance.pos == instanceEndPos) {
@@ -684,7 +689,7 @@ bool Arrangement::willClipLoopAtSomePoint(ModelStackWithTimelineCounter const* m
 		}
 	}
 
-	// Ok, we're near the end of the ClipInstance, but perhaps the last remaining bit contains a Clip loop-end-point?
+	// Ok, we're near the end of the instance, but perhaps the last remaining bit contains a Clip loop-end-point?
 	return (clipInstance.length > clip->loopLength() * (clip->repeatCount + 1));
 }
 

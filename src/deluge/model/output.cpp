@@ -16,6 +16,7 @@
  */
 
 #include "model/output.h"
+
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -23,14 +24,15 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_existence.h"
+#include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -160,11 +162,10 @@ void Output::pickAnActiveClipIfPossible(ModelStack* modelStack, bool searchSessi
 
 	if (!activeClip) {
 
-		// First, search ClipInstances in this Output.
-		for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-			ClipInstance* instance = &clipInstances[i];
-			if (instance->clip) {
-				setActiveClip(modelStack->addTimelineCounter(instance->clip), maySendMIDIPGMs);
+		// First, search instances in this Output.
+		for (const deluge::model::InstanceView instance : deluge::model::instances_of(*modelStack->song, *this)) {
+			if (instance.clip) {
+				setActiveClip(modelStack->addTimelineCounter(instance.clip), maySendMIDIPGMs);
 				return;
 			}
 		}
@@ -190,7 +191,7 @@ void Output::pickAnActiveClipForArrangementPos(ModelStack* modelStack, int32_t a
 
 	const deluge::model::InstanceList instances = deluge::model::instances_of(*modelStack->song, *this);
 
-	// First, see if there's an earlier-starting ClipInstance that's still going at this pos
+	// First, see if there's an earlier-starting instance that's still going at this pos
 	int32_t i = instances.first_at_or_after(arrangementPos + 1) - 1;
 	Clip* clip = i >= 0 ? instances[i].clip : nullptr;
 	if (clip && instances[i].pos + instances[i].length > arrangementPos) {
@@ -213,36 +214,21 @@ yesSetActiveClip:
 		}
 
 		// If still here, we didn't find anything, so try the regular pickAnActiveClipIfPossible(), which will search
-		// earlier ClipInstances too, then session Clips, and failing that, a backedUpParamManager
+		// earlier instances too, then session Clips, and failing that, a backedUpParamManager
 		if (arrangementPos != 0) {
 			pickAnActiveClipIfPossible(modelStack, true, maySendMIDIPGMs);
 		}
 	}
 }
 
-bool Output::clipHasInstance(Clip* clip) {
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			return true;
-		}
-	}
-
-	return false;
+bool Output::clipHasInstance(const Song& song, Clip* clip) {
+	return std::ranges::any_of(deluge::model::instances_of(song, *this),
+	                           [&](const deluge::model::InstanceView& instance) { return instance.clip == clip; });
 }
 
-void Output::deleteAnyInstancesOfClip(Clip* clip) {
-	int32_t i = 0;
-
-	while (i < std::ssize(clipInstances)) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			clipInstances.erase(clipInstances.begin() + i);
-		}
-		else {
-			i++;
-		}
-	}
+void Output::deleteAnyInstancesOfClip(Song& song, Clip* clip) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::writes::erase_instances_of(ctx, *this, *clip);
 }
 
 // check all instrument clip instances belonging to an output to see if they have any notes (for instrument clip) or
@@ -251,9 +237,8 @@ void Output::deleteAnyInstancesOfClip(Clip* clip) {
 // some have notes / audio files
 bool Output::isEmpty(bool displayPopup) {
 	// loop through the output selected to see if any of the clips in arranger are not empty
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		Clip* clip = clipInstances[i].clip;
-		if (clip && !clip->isEmpty(displayPopup)) {
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *this)) {
+		if (instance.clip && !instance.clip->isEmpty(displayPopup)) {
 			return false;
 		}
 	}
@@ -269,25 +254,18 @@ bool Output::isEmpty(bool displayPopup) {
 	return true;
 }
 
-void Output::clipLengthChanged(Clip* clip, int32_t oldLength) {
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			if (instance->length == oldLength) {
-
-				int32_t newLength = clip->loopLength();
-
-				ClipInstance* nextInstance = clipInstances.tryGet(i + 1);
-				if (nextInstance) {
-					int32_t maxLength = nextInstance->pos - instance->pos;
-					if (newLength > maxLength) {
-						newLength = maxLength;
-					}
-				}
-
-				instance->length = newLength;
-				deluge::bridge::mark_topology_dirty();
+void Output::clipLengthChanged(Song& song, Clip* clip, int32_t oldLength) {
+	deluge::edits::Context ctx{song, song.project};
+	// Each instance read again after the write before it: every write republishes the table it is read from
+	for (int32_t i = 0; i < deluge::model::instances_of(song, *this).size(); i++) {
+		const deluge::model::InstanceList instances = deluge::model::instances_of(song, *this);
+		const deluge::model::InstanceView instance = instances[i];
+		if (instance.clip == clip && instance.length == oldLength) {
+			int32_t newLength = clip->loopLength();
+			if (i + 1 < instances.size()) {
+				newLength = std::min(newLength, instances[i + 1].pos - instance.pos);
 			}
+			deluge::edits::writes::set(ctx, *this, instance.id, newLength);
 		}
 	}
 }
@@ -350,31 +328,31 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		                      docOutput_ != nullptr ? docOutput_->armed_for_recording : armedForRecording);
 		writer.writeAttribute("activeModFunction", docOutput_ != nullptr ? docOutput_->mod_knob_mode : modKnobMode);
 
-		if (!clipInstances.empty()) {
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
+		if (!instances.empty()) {
 			writer.insertCommaIfNeeded();
 			writer.write("\n");
 			writer.printIndents();
 			writer.writeTagNameAndSeperator("clipInstances");
 			writer.write("\"0x");
-			for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-				ClipInstance* thisInstance = &clipInstances[i];
+			for (const deluge::model::InstanceView thisInstance : instances) {
 
 				char buffer[9];
 
-				intToHex(thisInstance->pos, buffer);
+				intToHex(thisInstance.pos, buffer);
 				writer.write(buffer);
 
-				intToHex(thisInstance->length, buffer);
+				intToHex(thisInstance.length, buffer);
 				writer.write(buffer);
 
 				uint32_t clipCode;
 
-				if (!thisInstance->clip) {
+				if (!thisInstance.clip) {
 					clipCode = 0xFFFFFFFF;
 				}
 				else {
-					clipCode = thisInstance->clip->indexForSaving;
-					if (thisInstance->clip->section() == 255) {
+					clipCode = thisInstance.clip->indexForSaving;
+					if (thisInstance.clip->section() == 255) {
 						clipCode |= (1 << 31);
 					}
 				}
@@ -466,7 +444,7 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
 					// this check again
 					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 24 + 1;
-					clipInstances.reserveExtra(numElementsToAllocateFor)
+					loaded_instances.reserveExtra(numElementsToAllocateFor)
 					    .has_value(); // If it returns false... oh well. We'll fail later
 				}
 			}
@@ -487,14 +465,13 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 			minPos = pos + length;
 
-			// Ok, make the clipInstance
-			int32_t i = clipInstances.insertSorted(pos, true).value_or(-1);
+			// Ok, keep it for the song's load to resolve
+			int32_t i = loaded_instances.insertSorted(pos, true).value_or(-1);
 			if (i == -1) {
 				return true; // Error::INSUFFICIENT_RAM;
 			}
-			ClipInstance* newInstance = &clipInstances[i];
-			newInstance->length = length;
-			newInstance->clip = (Clip*)clipCode; // Sneaky - disguising int32_t as Clip*
+			loaded_instances[i].length = length;
+			loaded_instances[i].clip_code = clipCode;
 
 			numElementsToAllocateFor--;
 		}
@@ -543,7 +520,7 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
 	// The take's instance, of length just 1, which kinda is how long it logically "is" at this point in time before
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create
-	// another ClipInstance in. It goes into the take's working copy (after createNewClipForArrangementRecording(),
+	// another instance in. It goes into the take's working copy (after createNewClipForArrangementRecording(),
 	// which reads the store's instances); the commit brings it into the store and records its creation and the clip's
 	// in the RECORD step
 	(void)deluge::channel::begin_take_instance(*this, *newClip, newPos, 1, /*undoable=*/true);
@@ -580,7 +557,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 				FREEZE_WITH_ERROR("E262");
 			}
 
-			// If resumed, don't touch (or dereference) the ClipInstance - that would corrupt the arrangement. Just stop
+			// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop
 			// the recording.
 			if (activeClip) {
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -620,7 +597,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 			hadToShuffleOver = true;
 		}
 
-		// But if we're not overlapping the next ClipInstance...
+		// But if we're not overlapping the next instance...
 		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
 		const int32_t next = instances.first_at_or_after(takePos + 1);
 		const std::optional<deluge::model::InstanceView> nextClipInstance =
@@ -636,7 +613,7 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 					quantizedEndPos = backOneSquare;
 				}
 
-				// Otherwise, go back just to the start of this next ClipInstance
+				// Otherwise, go back just to the start of this next instance
 				else {
 					quantizedEndPos = nextClipInstance->pos;
 				}
@@ -679,7 +656,7 @@ void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t t
 
 	if (!recordingInArrangement) {
 
-		// See if a ClipInstance was already playing
+		// See if a instance was already playing
 		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
 		const int32_t i = instances.first_at_or_after(actualEndPos) - 1;
 		if (i >= 0 && instances[i].clip) {
@@ -696,11 +673,6 @@ void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t t
 Clip* Output::getActiveClip() const {
 	return activeClip;
 }
-
-/*
-for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-    ClipInstance* thisInstance = &clipInstances[i];
-*/
 
 void Output::loadAllAudioFiles(bool mayActuallyReadFiles, deluge::storage::AudioLoadContext* context) {
 	deluge::storage::BlockingSampleLoad load{mayActuallyReadFiles, context};

@@ -342,9 +342,6 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 		}
 		dropAudioSpare(song, take); // cloned from the source's lanes as they were
 	}
-	if (!take.output->clipInstances.reserveExtra(1)) {
-		return;
-	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(source);
 	if (source->clone(stack) != Error::NONE) {
