@@ -24,7 +24,9 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/note_regrouper.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -34,6 +36,7 @@
 #include "music/musical_key.h"
 #include "music/note_set.h"
 #include "music/preset_scales.h"
+#include "music/scale_changes.h"
 
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
@@ -115,6 +118,8 @@ struct ClipStack {
 	explicit ClipStack(Song* song) : clip(the_clip(song)) {
 		stack = setupModelStackWithSong(memory, song)->addTimelineCounter(clip);
 	}
+	ClipStack(const ClipStack&) = delete; // the stack points into this object's own memory
+	ClipStack& operator=(const ClipStack&) = delete;
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE]{};
 	InstrumentClip* clip;
 	ModelStackWithTimelineCounter* stack;
@@ -184,11 +189,157 @@ void accidentals_do_not_count_towards_the_scale() {
 	check(anchors == NoteSet{0, 4}, "C, C# and E in C major count as C and E");
 }
 
+/// A row as compared: its pitch, and each note's pos and stored marker byte.
+struct RowShape {
+	int32_t y;
+	std::vector<std::pair<int32_t, int8_t>> notes;
+	bool operator==(const RowShape&) const = default;
+};
+
+std::vector<RowShape> shape_of(InstrumentClip* clip) {
+	std::vector<RowShape> rows;
+	for (int32_t r = 0; r < std::ssize(clip->noteRows); r++) {
+		RowShape row{.y = clip->noteRows[r].y(), .notes = {}};
+		for (const Note& note : clip->noteRows[r].notes) {
+			row.notes.emplace_back(note.pos, note.anchor.byte());
+		}
+		rows.push_back(std::move(row));
+	}
+	return rows;
+}
+
+void print_shape(const char* label, const std::vector<RowShape>& rows) {
+	std::fprintf(io.err, "  %s:", label);
+	for (const RowShape& row : rows) {
+		std::fprintf(io.err, " [%d", static_cast<int>(row.y));
+		for (const auto& [pos, marker] : row.notes) {
+			std::fprintf(io.err, " %d/%d", static_cast<int>(pos), static_cast<int>(marker));
+		}
+		std::fprintf(io.err, "]");
+	}
+	std::fprintf(io.err, "\n");
+}
+
+void check_shape(const std::vector<RowShape>& expected, InstrumentClip* clip, const char* what) {
+	const std::vector<RowShape> actual = shape_of(clip);
+	check(actual == expected, what);
+	if (actual != expected) {
+		print_shape("expected", expected);
+		print_shape("got", actual);
+	}
+}
+
+/// The fixture with its C note removed and one note at pos 0 on each of @p pitches (currentSong), or null.
+Song* clip_with(std::initializer_list<int32_t> pitches) {
+	Song* song = load_fixture();
+	if (song == nullptr) {
+		check(false, "the fixture loads");
+		return nullptr;
+	}
+	ClipStack at{song};
+	while (std::ssize(at.clip->noteRows) > 0) {
+		(void)at.clip->detachNoteRowAtIndex(0);
+	}
+	for (int32_t p : pitches) {
+		add_note(at, p, 0);
+	}
+	return song;
+}
+
+void whole_rows_move_without_allocating() {
+	Song* song = clip_with({60, 64, 67});
+	if (song == nullptr) {
+		return;
+	}
+	ClipStack at{song};
+	const uint32_t before = deluge::memory::maskedAllocations();
+	{
+		deluge::memory::NoAllocationScope scope;
+		song->rotateMusicalMode(1);
+	}
+	check(deluge::memory::maskedAllocations() == before, "rotating a clip without accidentals allocates nothing");
+	check_shape({{60, {{0, 0}}}, {63, {{0, 0}}}, {67, {{0, 0}}}}, at.clip,
+	            "C major rotated to dorian moves E to Eb, whole rows");
+}
+
+void an_accidental_round_trips_an_in_key_transpose() {
+	Song* song = clip_with({60, 61});
+	if (song == nullptr) {
+		return;
+	}
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	song->transposeAllScaleModeClips(2, false);
+	song->transposeAllScaleModeClips(-2, false);
+	check_shape(start, at.clip, "C and C# transposed up two degrees in key and back are as they were");
+	check(song->project.scale.key.rootNote == 0, "and the root is C again");
+}
+
+void major_to_pentatonic_and_back_never_refuses() {
+	Song* song = clip_with({60, 61, 62, 64, 65, 67, 69, 71});
+	if (song == nullptr) {
+		return;
+	}
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	check(song->setScaleNotes(NoteSet{0, 3, 5, 7, 10}), "major to pentatonic minor is not refused");
+	check(song->setScaleNotes(kMajor), "and back");
+	check_shape(start, at.clip, "every note is back where it was");
+}
+
+void sharpening_a_degree_keeps_accidentals_pitch() {
+	Song* song = clip_with({65, 66});
+	if (song == nullptr) {
+		return;
+	}
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	// Both notes at pos 0 would collide on one row: move the F# note along
+	NoteRow& f_sharp = at.clip->noteRows[1];
+	f_sharp.notes[0].pos = 48;
+	const std::vector<RowShape> spread = shape_of(at.clip);
+	song->changeMusicalMode(3, 1);
+	check_shape({{66, {{0, 0}, {48, static_cast<int8_t>(-1)}}}}, at.clip,
+	            "sharpening F merges its row into F#'s, the F# note marked as hanging off F");
+	song->changeMusicalMode(3, -1);
+	check_shape(spread, at.clip, "flattening it back splits the F# note out again");
+	(void)start;
+}
+
+void a_merge_detaches_the_merged_away_row_whole() {
+	Song* song = clip_with({65, 66});
+	if (song == nullptr) {
+		return;
+	}
+	ClipStack at{song};
+	InstrumentClip* clip = at.clip;
+	clip->noteRows[1].notes[0].pos = 48;
+	clip->noteRows[1].setMuted(true);
+	clip->noteRows[1].setLoopLengthIfIndependent(96);
+	std::vector<NoteRow> detached;
+	const deluge::music::ScaleChange sharpen = deluge::music::degree_change(kMajor, 3, 1);
+	const auto restructured =
+	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0, &detached);
+	check(restructured.has_value() && *restructured, "sharpening F restructures the rows");
+	check(detached.size() == 1, "one row is merged away");
+	if (detached.size() == 1) {
+		check(detached[0].muted() && detached[0].loopLengthIfIndependent() == 96,
+		      "the merged-away F# row keeps its mute and its own length");
+		check(detached[0].docNoteRow_ == nullptr, "and is unbound from the document");
+	}
+	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#");
+}
+
 int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
 	out_of_scale_notes_leave_the_scale();
 	entering_scale_mode_keeps_the_key();
 	accidentals_do_not_count_towards_the_scale();
+	whole_rows_move_without_allocating();
+	an_accidental_round_trips_an_in_key_transpose();
+	major_to_pentatonic_and_back_never_refuses();
+	sharpening_a_degree_keeps_accidentals_pitch();
+	a_merge_detaches_the_merged_away_row_whole();
 	if (failures == 0) {
 		std::fprintf(io.out, "scale_change: OK\n");
 	}
