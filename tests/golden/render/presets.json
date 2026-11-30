@@ -2235,7 +2235,7 @@
   "frames": 88200,
   "peak": 245172224,
   "rms_db": -24.15,
-  "sha256": "d5e88bf8de63917c475663e1dfeb9e66ba29dea875f86144a99363aa17b11b61"
+  "sha256": "2394d50c67123726bf56322edcc55189664458cf041f88b3aa72dba3a695e5b0"
  },
  "sample/ts_cache_bend_early": {
   "frames": 88200,
@@ -2247,7 +2247,7 @@
   "frames": 88200,
   "peak": 245172224,
   "rms_db": -23.02,
-  "sha256": "e8a2655e5b76f07352c6b3c36f92810b9218841781c1e25136dbf9ed8aae6d65"
+  "sha256": "2b4dc8b2a710b1ce39d43edf88ebe6a8934082baea900022b8a201b3c704d4dc"
  },
  "sample/ts_cache_crossfade": {
   "frames": 88200,
@@ -2265,7 +2265,7 @@
   "frames": 88200,
   "peak": 245172224,
   "rms_db": -24.5,
-  "sha256": "d32803e96f2bbb7027bfb78eaadde17dbe03074be012f5a79da590546d4d6a23"
+  "sha256": "9c536a566c5f813b76c84673033942b6c573f87bda5686cb4a15e58003f0d072"
  },
  "sample/ts_cache_replay": {
   "frames": 88200,
@@ -2277,7 +2277,7 @@
   "frames": 88200,
   "peak": 245172224,
   "rms_db": -24.71,
-  "sha256": "df205235905d7810dfcf4e9d9c64dd909d77829add5871143bffcca305d8ea3f"
+  "sha256": "4e1e6fddb15b15383a7bf01733056184e3643e88f4d912c838527bb0676a1f0c"
  },
  "sample/ts_cached_loop": {
   "frames": 88200,

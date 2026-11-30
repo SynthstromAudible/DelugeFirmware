@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -95,17 +96,26 @@ describe cache_tail_spec_body("deluge::dsp::fixed::timestretch::CacheTail", ${
 
 	it("mixes the tail with a floored product (C4)", _ {
 		int32_t bad = 0;
+		int32_t stereo_into_mono = 0;
 		for (const auto& row : r::kCacheTailMixGoldens) {
 			std::vector<Q<31>> storage = words_of(row.tail_words);
 			std::vector<Q<31>> out = words_of(row.out_before);
 			CacheTail tail(storage, 255, row.tail_channels, row.position);
 			tail.mix_into(out, row.frames, row.out_channels, Q<31>::from_raw(row.level),
 			              Q<31>::from_raw(row.level_step));
+			// The records are the legacy's, whose loop ran a stereo tail into a mono output for twice the frames asked
+			// for; main #5377 stops it after the frames asked for, the same reads in the same order, so those rows
+			// hold the record's words up to there and the words the mix found after it.
+			const bool shortened = row.tail_channels == 2 && row.out_channels == 1;
+			stereo_into_mono += shortened ? 1 : 0;
 			for (uint32_t i = 0; i < row.out_after.count; i++) {
-				bad += out[i].raw() == r::kWords[row.out_after.offset + i] ? 0 : 1;
+				const bool mixed = !shortened || std::cmp_less(i, row.frames);
+				const auto& record = mixed ? row.out_after : row.out_before;
+				bad += out[i].raw() == r::kWords[record.offset + i] ? 0 : 1;
 			}
 		}
 		expect(r::kCacheTailMixGoldens.size() > 0 ? 1 : 0).to_equal(1);
+		expect(stereo_into_mono > 0 ? 1 : 0).to_equal(1);
 		expect(bad).to_equal(0);
 	});
 
@@ -132,15 +142,17 @@ describe cache_tail_spec_body("deluge::dsp::fixed::timestretch::CacheTail", ${
 		expect(changed).to_equal(0);
 	});
 
-	it("names the words a mix writes: frames times the tail's channels, and none past them", _ {
+	it("names the words a mix writes: frames times the output's channels, and none past them", _ {
+		// Main #5377 bounds the window by the output's channels: a stereo tail into a mono output writes frames words
 		std::vector<Q<31>> stereo(512, Q<31>::from_raw(1 << 20));
 		CacheTail tail(stereo, 255, 2, 0);
+		expect(CacheTail::words_written(3, 1)).to_equal(3);
 		expect(CacheTail::words_written(3, 2)).to_equal(6);
 		std::array<Q<31>, 8> out{};
 		out.fill(Q<31>::from_raw(7));
-		const int32_t written = tail.mix_into(std::span<Q<31>>(out).first(6), 3, 1, Q<31>::max(), Q<31>::from_raw(0));
-		expect(written).to_equal(6);
-		expect(out[6].raw()).to_equal(7);
+		const int32_t written = tail.mix_into(out, 3, 1, Q<31>::max(), Q<31>::from_raw(0));
+		expect(written).to_equal(3);
+		expect(out[3].raw()).to_equal(7);
 		expect(out[7].raw()).to_equal(7);
 	});
 
@@ -155,8 +167,7 @@ describe cache_tail_spec_body("deluge::dsp::fixed::timestretch::CacheTail", ${
 		expect(out[0].raw() != 0 ? 1 : 0).to_equal(1);
 	});
 
-	it("reads on past a span's end as the legacy's loop does, so the next mix starts where the legacy's did", _ {
-		// A stereo tail into a mono output runs 2 x frames frames; a span of 3 words takes the first 3 of the 6
+	it("reads a frame for each output frame, so the next mix starts after the frames it mixed", _ {
 		std::vector<Q<31>> stereo(512, Q<31>::from_raw(0));
 		for (int32_t f = 0; f < 8; f++) {
 			stereo[static_cast<size_t>(2 * f)] = Q<31>::from_raw((f + 1) << 24);
@@ -167,15 +178,15 @@ describe cache_tail_spec_body("deluge::dsp::fixed::timestretch::CacheTail", ${
 		tail.mix_into(first, 3, 1, Q<31>::max(), Q<31>::from_raw(0));
 		std::array<Q<31>, 1> next{};
 		tail.mix_into(next, 1, 1, Q<31>::max(), Q<31>::from_raw(0));
-		// The legacy's first mix read frames 0 to 5, so the next starts at frame 6 (value 7 << 24, mixed at full scale)
+		// The first mix read frames 0 to 2, so the next starts at frame 3 (value 4 << 24, mixed at full scale)
 		std::array<Q<31>, 1> want{};
-		CacheTail at_six(stereo, 8, 2, 6);
-		at_six.mix_into(want, 1, 1, Q<31>::max(), Q<31>::from_raw(0));
+		CacheTail at_three(stereo, 8, 2, 3);
+		at_three.mix_into(want, 1, 1, Q<31>::max(), Q<31>::from_raw(0));
 		expect(next[0].raw()).to_equal(want[0].raw());
 		expect(next[0].raw() != 0 ? 1 : 0).to_equal(1);
 	});
 
-	it("halves each channel into a mono output, running the legacy's frames times the tail's channels", _ {
+	it("halves each channel into a mono output, a frame per output frame", _ {
 		std::vector<Q<31>> stereo(512, Q<31>::from_raw(0));
 		stereo[0] = Q<31>::from_raw(1000);
 		stereo[1] = Q<31>::from_raw(3000);
@@ -187,7 +198,7 @@ describe cache_tail_spec_body("deluge::dsp::fixed::timestretch::CacheTail", ${
 		CacheTail from_stereo(stereo, 2, 2, 0);
 		CacheTail from_mono(mono, 2, 1, 0);
 		std::array<Q<31>, 2> a{}, b{};
-		from_stereo.mix_into(a, 1, 1, Q<31>::max(), Q<31>::from_raw(0));
+		from_stereo.mix_into(a, 2, 1, Q<31>::max(), Q<31>::from_raw(0));
 		from_mono.mix_into(b, 2, 1, Q<31>::max(), Q<31>::from_raw(0));
 		expect(a[0].raw()).to_equal(b[0].raw());
 		expect(a[1].raw()).to_equal(b[1].raw());
