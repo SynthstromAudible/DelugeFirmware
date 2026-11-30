@@ -2244,9 +2244,7 @@ ramError:
 void SessionView::graphicsRoutine() {
 	potentiallyUpdateCompressorLEDs();
 
-	if (view.potentiallyRenderVUMeter(PadLEDs::image)) {
-		PadLEDs::sendOutSidebarColours();
-	}
+	view.potentiallyRenderAndSendVUMeter();
 
 	if (display->haveOLED()) {
 		displayPotentialTempoChange(this);
@@ -2271,7 +2269,8 @@ void SessionView::graphicsRoutine() {
 	}
 
 	uint8_t tickSquares[kDisplayHeight];
-	uint8_t colours[kDisplayHeight];
+	// Only set for rows that are recording. The rest must still be a valid index into PadLEDs' flash colours
+	uint8_t colours[kDisplayHeight] = {0};
 	int32_t newTickSquare;
 
 	bool anyLinearRecordingOnThisScreen = false;
@@ -2770,7 +2769,9 @@ bool SessionView::renderRow(ModelStack* modelStack, uint8_t yDisplay, RGB thisIm
 	if (clip) {
 
 		// If user assigning MIDI controls and this Clip has a command assigned, flash pink
-		if (view.midiLearnFlashOn && ((Instrument*)clip->output)->midiInput.containsSomething()) {
+		// (An audio track's output isn't an Instrument, so has no MIDI input to learn)
+		if (view.midiLearnFlashOn && clip->output->type != OutputType::AUDIO
+		    && ((Instrument*)clip->output)->midiInput.containsSomething()) {
 
 			for (int32_t xDisplay = 0; xDisplay < kDisplayWidth; xDisplay++) {
 				// We halve the intensity of the brightness in this case, because a lot of pads will be lit, it
@@ -5245,8 +5246,8 @@ void SessionView::gridPulseSelectedClip() {
 	// update grid image with new colour for the pulsed clip pad
 	PadLEDs::set(pad, gridSelectedClipRenderedColour);
 
-	// action the colour change / render the pulse on the grid
-	PadLEDs::sendOutMainPadColours();
+	// action the colour change / render the pulse on the grid. Only this pad has changed, so only send its columns
+	PadLEDs::sendOutMainPadColoursForColumn(pad.x);
 }
 
 } // namespace deluge::gui

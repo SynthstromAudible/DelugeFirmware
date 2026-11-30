@@ -72,6 +72,7 @@ void clearColumnWithoutSending(int32_t x);
 
 void sendOutMainPadColours();
 void sendOutMainPadColoursSoon();
+void sendOutMainPadColoursForColumn(int32_t x);
 void sendOutSidebarColours();
 void sendOutSidebarColoursSoon();
 

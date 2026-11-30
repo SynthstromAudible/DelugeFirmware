@@ -66,6 +66,22 @@ public:
 		}
 	}
 
+	/// Empty the delay lines, so a tail left in them when the reverb stopped running can't play again when it restarts
+	void clear() {
+		using namespace reverb;
+		switch (model_) {
+		case Model::FREEVERB:
+			reverb_as<Freeverb>().mute();
+			break;
+		case Model::MUTABLE:
+			reverb_as<Mutable>().Clear();
+			break;
+		case Model::DIGITAL:
+			reverb_as<Digital>().Clear();
+			break;
+		}
+	}
+
 	void setPanLevels(const int32_t amplitude_left, const int32_t amplitude_right) {
 		base_->setPanLevels(amplitude_left, amplitude_right);
 	}

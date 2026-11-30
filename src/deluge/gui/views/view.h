@@ -184,6 +184,7 @@ public:
 	// vu meter rendering
 	bool displayVUMeter;
 	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
+	void potentiallyRenderAndSendVUMeter();
 
 	void getParameterNameFromModEncoder(int32_t whichModEncoder, char* parameterName);
 
@@ -202,6 +203,7 @@ private:
 	int32_t cachedMaxYDisplayForVUMeterR;
 	void renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth]);
 	bool renderedVUMeter;
+	bool vuMeterImageChanged{false}; // Since potentiallyRenderAndSendVUMeter() last sent it
 
 	// mod encoder action
 	void modEncoderAction_nonExistentParam(int32_t whichModEncoder, int32_t offset,

@@ -5708,10 +5708,11 @@ int32_t Song::countAudioVoices() const {
 			// to be rendering, the audio output must have:
 			// a) an active clip; and
 			// b) is monitoring and/or has a voice sample assigned
-			if (!(AudioOutput*)output->isSkippingRendering()) {
+			if (!output->isSkippingRendering()) {
+				// A sampler or looper track can be rendering with no active clip
 				AudioClip* clip = (AudioClip*)output->getActiveClip();
 				// this seems to be the only way to find whether the voice is sounding
-				if (isClipActive(clip)) {
+				if (clip != nullptr && isClipActive(clip)) {
 					i++;
 				}
 			}
