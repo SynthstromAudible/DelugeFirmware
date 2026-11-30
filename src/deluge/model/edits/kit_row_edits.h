@@ -121,13 +121,15 @@ public:
 	/// @param at      Its place among the clip's rows.
 	/// @param kit_row The kit row it plays, or none.
 	/// @param id      The id to add it under; none mints one.
+	/// @param colour_offset The clip's colour offset once it is added (a new lowest row keeps the others' colours);
+	///                      none leaves it.
 	AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
-	           std::optional<project::NoteRowId> id = {});
+	           std::optional<project::NoteRowId> id = {}, std::optional<int16_t> colour_offset = {});
 	AddNoteRow(const AddNoteRow&) = delete;
 	AddNoteRow& operator=(const AddNoteRow&) = delete;
 	~AddNoteRow() override;
 
-	/// @return A RemoveNoteRow of it.
+	/// @return A RemoveNoteRow of it, which puts the clip's colour offset back.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its bytes, and the detached row's (its notes) when it holds one.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
@@ -141,6 +143,7 @@ private:
 	int32_t at_;
 	std::optional<project::KitRowId> kit_row_;
 	std::optional<project::NoteRowId> id_;
+	std::optional<int16_t> colour_offset_;
 	std::unique_ptr<NoteRow> held_;
 	std::optional<project::DocNoteRow> record_;
 };
@@ -151,9 +154,11 @@ class RemoveNoteRow final : public ReversibleEdit {
 public:
 	/// @param clip The clip.
 	/// @param id   The row.
-	RemoveNoteRow(project::ClipId clip, project::NoteRowId id) : clip_(clip), id_(id) {}
+	/// @param colour_offset The clip's colour offset once it is removed (an undo's); none leaves it.
+	RemoveNoteRow(project::ClipId clip, project::NoteRowId id, std::optional<int16_t> colour_offset = {})
+	    : clip_(clip), id_(id), colour_offset_(colour_offset) {}
 
-	/// @return An AddNoteRow holding the row, at its place.
+	/// @return An AddNoteRow holding the row, at its place, which puts the clip's colour offset back.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -161,6 +166,7 @@ public:
 private:
 	project::ClipId clip_;
 	project::NoteRowId id_;
+	std::optional<int16_t> colour_offset_;
 };
 
 /// @brief Moves a row within its kit clip.

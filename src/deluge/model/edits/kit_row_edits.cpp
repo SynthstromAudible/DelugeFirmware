@@ -196,8 +196,8 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 }
 
 AddNoteRow::AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
-                       std::optional<project::NoteRowId> id)
-    : clip_(clip), at_(at), kit_row_(kit_row), id_(id) {
+                       std::optional<project::NoteRowId> id, std::optional<int16_t> colour_offset)
+    : clip_(clip), at_(at), kit_row_(kit_row), id_(id), colour_offset_(colour_offset) {
 }
 
 AddNoteRow::~AddNoteRow() = default;
@@ -216,7 +216,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	const project::NoteRowId id = record_ && record_->row_id ? *record_->row_id
 	                              : id_                      ? *id_
 	                                                         : ctx.model.topology.mint_note_row();
-	Inverse inverse = make_inverse<RemoveNoteRow>(clip_, id);
+	Inverse inverse = make_inverse<RemoveNoteRow>(clip_, id, std::optional{clip->colourOffset()});
 	model::RecordOperation operation{ctx.song};
 	const int32_t at = std::clamp<int32_t>(at_, 0, static_cast<int32_t>(std::ssize(clip->noteRows)));
 	NoteRow* row = clip->noteRows.insertNoteRowAtIndex(at);
@@ -240,6 +240,9 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
 	row->setDrum(drum, &kit, stack->addNoteRow(clip->getNoteRowId(row, at), row));
+	if (colour_offset_) {
+		clip->setColourOffset(*colour_offset_);
+	}
 	id_ = id;
 	return inverse;
 }
@@ -257,7 +260,8 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	auto& kit = static_cast<::Kit&>(*clip->output);
 	NoteRow& row = clip->noteRows[*index];
 	project::DocNoteRow record = *row.docNoteRow_;
-	Inverse inverse = make_inverse<AddNoteRow>(clip_, *index, record.kit_row, std::optional{id_});
+	Inverse inverse = make_inverse<AddNoteRow>(clip_, *index, record.kit_row, std::optional{id_},
+	                                           std::optional{clip->colourOffset()});
 
 	model::RecordOperation operation{ctx.song};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -271,6 +275,9 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	row.bindDocNoteRow(nullptr); // the moved-from row shares no record
 	clip->noteRows.deleteNoteRowAtIndex(*index);
 	held->bindDocNoteRow(nullptr);
+	if (colour_offset_) {
+		clip->setColourOffset(*colour_offset_);
+	}
 	if (inverse) {
 		static_cast<AddNoteRow*>(inverse.get())->hold(std::move(held), std::move(record));
 	}

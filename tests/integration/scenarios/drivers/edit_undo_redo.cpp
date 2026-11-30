@@ -13,6 +13,7 @@
 // NOT doc()->current_value (undo does not restore the store scalar).
 
 #include "gui/views/arranger_view.h"
+#include "gui/views/instrument_clip_view.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -2245,6 +2246,70 @@ int32_t drumCount(Kit* kit) {
 	return n;
 }
 
+/// The clip view's kit-row gestures, each one undo step: a row's drag and a row's drum flip, each applied, undone and
+/// redone.
+void kitRowGesturesTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* cl = song->live.clips.session_clips[c];
+		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
+		    && std::ssize(((InstrumentClip*)cl)->noteRows) >= 2 && ((InstrumentClip*)cl)->noteRows[0].row_id()
+		    && ((InstrumentClip*)cl)->noteRows[1].row_id()) {
+			clip = (InstrumentClip*)cl;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-kit-clip-for-row-gestures\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-row-gestures\n");
+	song->setCurrentClip(clip);
+	actionLogger.deleteAllLogs();
+	const deluge::project::NoteRowId first = *clip->noteRows[0].row_id();
+	const deluge::project::NoteRowId second = *clip->noteRows[1].row_id();
+	const auto in_order = [&](deluge::project::NoteRowId a, deluge::project::NoteRowId b) {
+		return clip->noteRows[0].row_id() == a && clip->noteRows[1].row_id() == b;
+	};
+
+	instrumentClipView.scrollVertical_dragSelectedNoteRow(clip, clip->output, true, 0, 1);
+	check(actionLogger.firstAction[BEFORE] != nullptr, "row-drag: an undo step");
+	check(in_order(second, first), "row-drag: the rows swap");
+	check_topology("row-drag");
+	revert_checked(BEFORE, false, false);
+	check(in_order(first, second), "row-drag: undone");
+	revert_checked(AFTER, false, false);
+	check(in_order(second, first), "row-drag: redone");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+
+	// The flip of row 0 to the next drum no row plays: a spare one, added with no undo step
+	auto* kit = static_cast<Kit*>(clip->output);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::AddKitRow spare{deluge::project::TrackId{kit->id().value_or(0)}, INT32_MAX,
+	                               deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 3}};
+	check(deluge::edits::apply(ctx, spare, nullptr) == Error::NONE && spare.id(), "row-flip: a spare drum");
+	const Drum* before = clip->noteRows[0].drum;
+	instrumentClipView.lastAuditionedYDisplay = static_cast<uint8_t>(-clip->yScroll);
+	if (clip->yScroll <= 0 && spare.id()) {
+		instrumentClipView.offsetNoteCodeAction(1);
+		const Drum* after = clip->noteRows[0].drum;
+		check(after != before, "row-flip: the row plays another drum");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "row-flip: an undo step");
+		check_topology("row-flip");
+		revert_checked(BEFORE, false, false);
+		check(clip->noteRows[0].drum == before, "row-flip: undone");
+		revert_checked(AFTER, false, false);
+		check(clip->noteRows[0].drum == after, "row-flip: redone");
+		revert_checked(BEFORE, false, false);
+	}
+	actionLogger.deleteAllLogs();
+	if (spare.id()) {
+		deluge::edits::RemoveKitRow drop{deluge::project::TrackId{kit->id().value_or(0)}, *spare.id()};
+		check(deluge::edits::apply(ctx, drop, nullptr) == Error::NONE, "row-flip: the spare drum goes");
+	}
+	song->setCurrentClip(nullptr);
+}
+
 /// The kit-row Edits, each applied, undone and redone by id, the topology checked after each: a gate kit row added (the
 /// same drum back on redo), a clip row added on it, its link cleared, moved to the front, removed; a row with notes
 /// removed (its notes and drum back on undo); the kit row removed (its drum hibernates; the same drum back on undo; let
@@ -2314,6 +2379,16 @@ void kitRowEditsTarget(Song* song) {
 	    [&] { return addRow.id() && row_index(*addRow.id()) && clip->noteRows[*row_index(*addRow.id())].drum == drum; },
 	    [&] { return !row_index(*addRow.id()); });
 	const deluge::project::NoteRowId newRow = *addRow.id();
+
+	// A new lowest row keeps the others' colours; its undo puts the clip's colour offset back
+	const int16_t colour = clip->colourOffset();
+	deluge::edits::AddNoteRow addLowest{clipId, 0, std::nullopt, std::nullopt,
+	                                    std::optional{static_cast<int16_t>(colour - 1)}};
+	step(
+	    addLowest, "row-add-lowest",
+	    [&] { return clip->colourOffset() == colour - 1 && row_index(*addLowest.id()) == 0; },
+	    [&] { return clip->colourOffset() == colour && !row_index(*addLowest.id()); });
+	revert_checked(BEFORE, false, false);
 
 	deluge::edits::SetNoteRowKitRow unlink{clipId, newRow, std::nullopt};
 	step(
@@ -3360,6 +3435,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	history_marks_target(song);
 	pasteTarget(song);
 	kitRowEditsTarget(song);
+	kitRowGesturesTarget(song);
 	kitRowWritesTarget(song);
 	kitNoteAcrossMoveTarget(song);
 	kitSaveTarget(song);

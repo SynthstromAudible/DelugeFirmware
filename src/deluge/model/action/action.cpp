@@ -57,7 +57,7 @@ Action::Action(ActionType newActionType) {
 	offset = 0;
 }
 
-EnumStringMap<ActionType, 28> actionTypeMap{
+EnumStringMap<ActionType, 29> actionTypeMap{
     {{{ActionType::MISC, "misc"},
       {ActionType::NOTE_EDIT, "note_edit"},
       {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
@@ -85,7 +85,8 @@ EnumStringMap<ActionType, 28> actionTypeMap{
       {ActionType::EUCLIDEAN_NUM_EVENTS_EDIT, "euclidean_num_events_edit"},
       {ActionType::NOTEROW_ROTATE, "noterow_rotate"},
       {ActionType::NOTEROW_LENGTH_EDIT, "noterow_length_edit"},
-      {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"}}}};
+      {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"},
+      {ActionType::KIT_ROW_EDIT, "kit_row_edit"}}}};
 
 // Call this before the destructor!
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {

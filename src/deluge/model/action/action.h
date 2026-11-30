@@ -47,7 +47,7 @@ class ModelStack;
 
 // enum class ActionType moved to modulation/action/action_type.h (included above).
 
-extern EnumStringMap<ActionType, 28> actionTypeMap;
+extern EnumStringMap<ActionType, 29> actionTypeMap;
 
 class Action {
 public:
