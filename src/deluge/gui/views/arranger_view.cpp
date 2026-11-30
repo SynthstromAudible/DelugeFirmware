@@ -91,7 +91,7 @@ using namespace gui;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS ArrangerView arrangerView{};
+ArrangerView arrangerView{};
 
 ArrangerView::ArrangerView() {
 	doingAutoScrollNow = false;

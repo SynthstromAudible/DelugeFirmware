@@ -52,7 +52,7 @@
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS LoadSongUI loadSongUI{};
+LoadSongUI loadSongUI{};
 
 } // namespace deluge::gui
 

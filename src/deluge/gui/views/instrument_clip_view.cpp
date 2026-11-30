@@ -106,7 +106,7 @@ using namespace deluge::gui;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
+InstrumentClipView instrumentClipView{};
 
 InstrumentClipView::InstrumentClipView() : numEditPadPresses(0) {
 

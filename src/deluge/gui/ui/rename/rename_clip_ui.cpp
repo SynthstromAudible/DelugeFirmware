@@ -27,7 +27,7 @@
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS RenameClipUI renameClipUI{"Clip Name"};
+RenameClipUI renameClipUI{"Clip Name"};
 
 std::string_view RenameClipUI::getCurrentName() const {
 	return clip->name.get();

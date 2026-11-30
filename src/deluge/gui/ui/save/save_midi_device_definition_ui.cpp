@@ -36,7 +36,7 @@ using namespace deluge;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS SaveMidiDeviceDefinitionUI saveMidiDeviceDefinitionUI{};
+SaveMidiDeviceDefinitionUI saveMidiDeviceDefinitionUI{};
 
 SaveMidiDeviceDefinitionUI::SaveMidiDeviceDefinitionUI() {
 	filePrefix = "MidiDevice";

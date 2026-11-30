@@ -24,7 +24,7 @@
 #include "model/song/song.h"
 
 namespace deluge::gui::context_menu {
-PLACE_SDRAM_BSS SelectScale selectScale{};
+SelectScale selectScale{};
 
 char const* SelectScale::getTitle() {
 	using enum l10n::String;

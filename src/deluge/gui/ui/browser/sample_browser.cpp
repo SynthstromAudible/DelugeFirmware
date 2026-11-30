@@ -83,7 +83,7 @@ using namespace gui;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS SampleBrowser sampleBrowser{};
+SampleBrowser sampleBrowser{};
 
 char const* allowedFileExtensionsAudio[] = {"WAV", "AIFF", "AIF", NULL};
 

@@ -45,7 +45,7 @@ extern uint8_t currentlyAccessingCard;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS SaveSongUI saveSongUI{};
+SaveSongUI saveSongUI{};
 
 SaveSongUI::SaveSongUI() {
 	filePrefix = "SONG";

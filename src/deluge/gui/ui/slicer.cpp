@@ -52,7 +52,7 @@ using namespace deluge::gui;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS Slicer slicer{};
+Slicer slicer{};
 
 } // namespace deluge::gui
 

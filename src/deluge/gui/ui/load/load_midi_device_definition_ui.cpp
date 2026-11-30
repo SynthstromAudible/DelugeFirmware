@@ -37,7 +37,7 @@ using namespace deluge;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS LoadMidiDeviceDefinitionUI loadMidiDeviceDefinitionUI{};
+LoadMidiDeviceDefinitionUI loadMidiDeviceDefinitionUI{};
 
 bool LoadMidiDeviceDefinitionUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 	*cols = 0xFFFFFFFF;

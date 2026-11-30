@@ -97,7 +97,7 @@ using namespace gui;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS SessionView sessionView{};
+SessionView sessionView{};
 
 namespace {
 // Keyboard view's sidebar columns morph to/from the Session colours of the clip's row. The mute colour PadLEDs

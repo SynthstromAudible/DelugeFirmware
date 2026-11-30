@@ -125,6 +125,6 @@ void DxSyxBrowser::enterKeyPress() {
 	}
 }
 
-PLACE_SDRAM_BSS DxSyxBrowser dxBrowser{};
+DxSyxBrowser dxBrowser{};
 
 } // namespace deluge::gui

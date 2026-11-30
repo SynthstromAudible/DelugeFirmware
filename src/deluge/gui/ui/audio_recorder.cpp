@@ -57,7 +57,7 @@ void oledRoutine();
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS AudioRecorder audioRecorder{};
+AudioRecorder audioRecorder{};
 
 AudioRecorder::AudioRecorder() {
 	recordingSource = AudioInputChannel::NONE;

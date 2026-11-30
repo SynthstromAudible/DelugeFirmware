@@ -41,7 +41,7 @@ using namespace deluge;
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS SaveInstrumentPresetUI saveInstrumentPresetUI{};
+SaveInstrumentPresetUI saveInstrumentPresetUI{};
 
 bool SaveInstrumentPresetUI::opened() {
 

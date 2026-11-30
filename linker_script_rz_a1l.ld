@@ -210,6 +210,9 @@ SECTIONS
         . = ALIGN(0x4);
         PROVIDE(__sdram_rodata_start = .);
         INPUT_SECTION_FLAGS(SHF_STRINGS) *(.rodata*) /* there's a bunch of different patterns for string constant sections */
+        /* GUI constants, selected by owner like .sdram_text (see .sdram_data for the rest of GUI data). */
+        *(.rodata.*ZN6deluge3gui* .rodata.*ZNK6deluge3gui* .rodata.*_ZT?N6deluge3gui*)
+        *(.rodata.*ZN6deluge4l10n* .rodata.*_ZT?N6deluge4l10n* .rodata.font_*)
         *(.sdram_rodata)
         *(.sdram_rodata*)
         . = ALIGN(0x4);
@@ -222,12 +225,11 @@ SECTIONS
         PROVIDE(__sdram_data_start = .);
         *(.sdram_data .sdram_data*)
 		/* GUI data, selected like .sdram_text: objects, statics, vtables and typeinfo (_ZT?N...) of
-		 * deluge::gui and deluge::l10n, and the fonts.
+		 * deluge::gui and deluge::l10n, and the fonts. No PLACE_SDRAM_* markers needed.
 		 */
 		*(.data.*ZN6deluge3gui* .data.*ZNK6deluge3gui* .data.*_ZT?N6deluge3gui*)
-		*(.rodata.*ZN6deluge3gui* .rodata.*ZNK6deluge3gui* .rodata.*_ZT?N6deluge3gui*)
-		*(.data.*ZN6deluge4l10n* .data.*_ZT?N6deluge4l10n* .rodata.*ZN6deluge4l10n* .rodata.*_ZT?N6deluge4l10n*)
-		*(.data*.font_* .rodata.font_*)
+		*(.data.*ZN6deluge4l10n* .data.*_ZT?N6deluge4l10n*)
+		*(.data*.font_*)
         . = ALIGN(4);
 		KEEP(*(.sdram_data))
         PROVIDE(__sdram_data_end = .);

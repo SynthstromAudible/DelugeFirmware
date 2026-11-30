@@ -43,7 +43,7 @@ enum class AudioInputSelector::Value {
 };
 constexpr size_t kNumValues = 10;
 
-PLACE_SDRAM_BSS AudioInputSelector audioInputSelector{};
+AudioInputSelector audioInputSelector{};
 
 namespace {
 // A saved source pointer can become stale if its instrument leaves the active song list, e.g. by being hibernated.

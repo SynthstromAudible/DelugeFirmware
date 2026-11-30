@@ -29,7 +29,7 @@
 
 namespace deluge::gui {
 
-PLACE_SDRAM_BSS RenameDrumUI renameDrumUI{"Drum Name"};
+RenameDrumUI renameDrumUI{"Drum Name"};
 
 std::string_view RenameDrumUI::getCurrentName() const {
 	Kit* kit = getCurrentKit();
