@@ -10,8 +10,8 @@ namespace deluge::dsp {
 struct [[gnu::hot]] Interpolator {
 
 	Interpolator() = default;
-	StereoSample interpolate(size_t channels, int32_t whichKernel, uint32_t oscPos);
-	StereoSample interpolateLinear(size_t channels, uint32_t oscPos);
+	::StereoSample interpolate(size_t channels, int32_t whichKernel, uint32_t oscPos);
+	::StereoSample interpolateLinear(size_t channels, uint32_t oscPos);
 
 	/// The i-th most recent sample, where 0 is the newest
 	[[nodiscard]] constexpr int16_t l(size_t i) const { return history_l_[head_ + i]; }

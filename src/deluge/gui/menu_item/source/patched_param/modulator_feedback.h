@@ -18,6 +18,7 @@
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::source::patched_param {
 class ModulatorFeedback final : public PatchedParam, public FormattedTitle {
@@ -30,7 +31,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return (sound->getSynthMode() == SynthMode::FM);
+		return synth_mode::hasModulators(sound->synthMode);
 	}
 };
 

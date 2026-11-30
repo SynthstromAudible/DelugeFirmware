@@ -17,6 +17,7 @@
 #pragma once
 #include "gui/ui/sound_editor.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "string.h"
 
 namespace deluge::gui::menu_item::submenu {
@@ -41,7 +42,7 @@ public:
 
 	// 7seg Only
 	void drawName() override {
-		if (soundEditor.currentSound->getSynthMode() == SynthMode::FM) {
+		if (synth_mode::hasModulators(soundEditor.currentSound->synthMode)) {
 			char buffer[5];
 			strcpy(buffer, "CAR");
 			intToString(source_id_ + 1, buffer + 3);

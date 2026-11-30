@@ -1034,7 +1034,10 @@ ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, b
 }
 
 // used to get name of parameter assigned to mod encoder
+// parameterName must hold 30 chars. It is always written and terminated: empty if the knob has no param.
 void View::getParameterNameFromModEncoder(int32_t whichModEncoder, char* parameterName) {
+	parameterName[0] = '\0';
+	parameterName[29] = '\0'; // strncpy(..., 29) below doesn't terminate a 29-char name
 	bool noteTailsAllowedBefore;
 	ModelStackWithAutoParam* modelStackWithParam = getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore);
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
@@ -1612,7 +1615,8 @@ void View::modButtonAction(uint8_t whichButton, bool on) {
 				// view
 				if (!rootUIIsClipMinderScreen()) {
 					// are we pressing the same button that is currently selected
-					if (*activeModControllableModelStack.modControllable->getModKnobMode() == whichButton) {
+					// (A CV instrument has no mod knob modes, so its getModKnobMode() pointer is null)
+					if (getModKnobMode() == whichButton) {
 						// you just pressed the volume mod button and it was already selected previously
 						// toggle displaying VU Meter on / off
 						if (whichButton == 0) {
@@ -1627,7 +1631,9 @@ void View::modButtonAction(uint8_t whichButton, bool on) {
 
 				// change the button selection before calling mod button action so that mod button action
 				// knows the mod button parameter context
-				*activeModControllableModelStack.modControllable->getModKnobMode() = whichButton;
+				if (uint8_t* modKnobMode = activeModControllableModelStack.modControllable->getModKnobMode()) {
+					*modKnobMode = whichButton;
+				}
 
 				activeModControllableModelStack.modControllable->modButtonAction(
 				    whichButton, true, (ParamManagerForTimeline*)activeModControllableModelStack.paramManager);
@@ -1862,10 +1868,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// or
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
-	if (displayVUMeter
-	    && ((activeModControllableModelStack.modControllable
-	         && *activeModControllableModelStack.modControllable->getModKnobMode() == 0)
-	        || (isClipContext() && renderedVUMeter))) {
+	if (displayVUMeter && (getModKnobMode() == 0 || (isClipContext() && renderedVUMeter))) {
 		PadLEDs::renderingLock = true;
 
 		// get max Y display that would be rendered based on AudioEngine::approxRMSLevel
@@ -2231,8 +2234,8 @@ oledDrawString:
 			}
 
 			if (clip) {
-				// "SECTION NN" is 10, "NN: " is 3 => 10 over current name is always enough.
-				DEF_STACK_STRING_BUF(info, clip->name.getLength() + 10);
+				// section + 1 can have 3 digits, so "Section NNN" is 11 and "NNN: " is 5, plus the terminator
+				DEF_STACK_STRING_BUF(info, clip->name.getLength() + 12);
 				if (clip->name.isEmpty()) {
 					info.append("Section ");
 					info.appendInt(clip->section + 1);

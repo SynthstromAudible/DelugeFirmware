@@ -54,10 +54,13 @@ void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	// NB: beware of MIDI_TX_BUFFER_SIZE
+	// The MIDI/gate output timer ISR writes to this buffer too. If the whole message doesn't fit, drop it: writing
+	// it anyway would wrap round over bytes not yet sent, e.g. note-offs
+	CriticalSectionGuard guard;
+	if (uartGetTxBufferSpace(UART_ITEM_MIDI) <= len) {
+		return;
+	}
 	for (int32_t i = 0; i < len; i++) {
-		// The MIDI/gate output timer ISR writes to this buffer too
-		CriticalSectionGuard guard;
 		bufferMIDIUart(data[i]);
 	}
 }

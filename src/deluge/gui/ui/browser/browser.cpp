@@ -432,11 +432,12 @@ deleteThisItem:
 
 	// Our system of keeping FileItems from getting too full by deleting elements from its ends as we go could have
 	// caused bad results at the edges of the above, so delete a further one element at each end as needed.
-	if (!firstFileItemRemaining.isEmpty()) {
-		fileItems.deleteAtIndex(0);
+	// These are live items, so their destructors must run, or their filename Strings leak
+	if (!firstFileItemRemaining.isEmpty() && fileItems.getNumElements() > 0) {
+		deleteSomeFileItems(0, 1);
 	}
-	if (!lastFileItemRemaining.isEmpty()) {
-		fileItems.deleteAtIndex(fileItems.getNumElements() - 1);
+	if (!lastFileItemRemaining.isEmpty() && fileItems.getNumElements() > 0) {
+		deleteSomeFileItems(fileItems.getNumElements() - 1, fileItems.getNumElements());
 	}
 }
 
@@ -468,7 +469,8 @@ Error Browser::setFileByFullPath(OutputType outputType, char const* fullPath) {
 
 	//  Get the File Index
 	fileIndexSelected = fileItems.search(fileName);
-	if (fileIndexSelected > fileItems.getNumElements()) {
+	if (fileIndexSelected >= fileItems.getNumElements()) { // search() returns the count if it sorts after everything
+		fileIndexSelected = -1;
 		return Error::FILE_NOT_FOUND;
 	}
 
@@ -1037,6 +1039,7 @@ tryReadingItems:
 gotErrorAfterAllocating:
 				D_PRINTLN("error while reloading, emptying file items");
 				emptyFileItems();
+				fileIndexSelected = -1; // Nothing left to select - getCurrentFileItem() must return null now
 				return;
 				// TODO - need to close UI or something?
 			}
@@ -1126,7 +1129,8 @@ searchFromOneEnd:
 				newChar += 32;
 			}
 
-			if (oldChar != newChar) {
+			// Stop at the end of the strings too: if they're identical, both terminators match
+			if (oldChar != newChar || oldChar == '\0') {
 				break;
 			}
 			oldCharAddress++;

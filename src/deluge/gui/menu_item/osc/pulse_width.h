@@ -20,6 +20,7 @@
 #include "gui/menu_item/source/patched_param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc {
 class PulseWidth final : public source::PatchedParam, public FormattedTitle {
@@ -38,7 +39,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
-		if (sound->getSynthMode() == SynthMode::FM) {
+		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
 		}
 

@@ -121,8 +121,8 @@ void Patcher::performPatchingImpl(uint32_t sourcesChanged, Sound& sound, ParamMa
 		cable_combos.push_back({param, combineCablesExp<kLocks>(destination, param, sound, param_manager)});
 	}
 
-	// sort by param_id
-	std::ranges::sort(cable_combos, std::less(), &std::pair<int32_t, int32_t>::first);
+	// Already in param_id order: PatchCableSet::setupPatching() sorts the Destinations by descriptor, and a plain
+	// param's descriptor is 0xFFFFFF00 | param, so the loops below can walk it in one pass
 
 	auto* iterator = cable_combos.begin();
 

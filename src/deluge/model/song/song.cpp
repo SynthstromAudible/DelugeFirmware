@@ -480,7 +480,7 @@ couldntLoad:
 			while (1) {}
 		}
 
-		((SoundInstrument*)newInstrument)->setupAsDefaultSynth(&newParamManager);
+		((SoundInstrument*)newInstrument)->setupAsNewSynth(&newParamManager);
 		display->displayError(error); // E.g. show the CARD error.
 	}
 
@@ -5758,6 +5758,13 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 
 	if (oldClip == currentClip) {
 		currentClip = newClip;
+	}
+
+	// A clip-launch macro bound to the old clip would otherwise keep pointing at it after it's freed below
+	for (auto& m : sessionMacros) {
+		if (m.kind == CLIP_LAUNCH && m.clip == oldClip) {
+			m.clip = newClip;
+		}
 	}
 
 	deleteClipObject(oldClip);

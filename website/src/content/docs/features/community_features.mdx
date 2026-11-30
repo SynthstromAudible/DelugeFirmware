@@ -1334,6 +1334,28 @@ For a detailed description of this feature, please refer to the feature document
     default of 32 is the classic Deluge shape.
   - In a kit hold :key[AffectEntire] while changing `MODE`, `CURVE` or `FOLLOW` to change it for every sound row.
 
+### 4.5.16 - Sound Templates <Badge text="c1.4" variant="tip" />
+
+- A new `TEMPLATE` setting in the sound's `MASTER` menu, next to `SYNTH MODE`, sets a sound up for a style of playing
+  in one step. To get to it from the grid, press the `SYNTH MODE` shortcut pad twice (once on sample sounds, which
+  have no `SYNTH MODE`). Turn the select encoder to choose
+  a template, then press it to apply the template, or press :key[Back] to leave without applying. A template sets the
+  sound up the same way whatever it was like before, including setting the envelopes' `CURVE` back to 32.
+  - `ADSR`: envelopes 1 and 2 go back to `ADSR` with the settings a new synth has, and the pressure-to-volume and
+    Y-to-filter patch cables a new synth has are added if they're missing.
+  - `DRUM`: envelopes 1 and 2 become `AHD`, with no attack and a short hold and decay, for one-shot hits that play
+    through whether or not the note is held. Envelope 2 decays faster than envelope 1, so in the default patch the
+    filter gives each hit a click. Use the release gold knob to change how long the hit lasts.
+  - `MPE`: envelope 1 becomes `MPE` following pressure, so the note's volume follows pressure and is silent without
+    it. Envelope 2 becomes `MPE` following Y, so in the default patch the filter follows Y. The pressure-to-volume and
+    Y-to-filter patch cables are removed because the envelopes now do that job.
+  - `SAMPLE`: sets the sound up for sample playback (sample oscillators, subtractive mode, both filters off, no
+    transpose or unison, `AR` envelopes at full level, and only the velocity patch cable), then opens the sample
+    browser.
+  - `DX7`: sets the sound up the way a new DX7 synth is and opens the DX7 menu to pick a patch.
+  - In a kit, hold :key[AffectEntire] while pressing the select encoder to apply the template to every sound row, for
+    example to make a whole kit AHD envelopes.
+
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
 ### 4.6.1 - Keyboard View
@@ -1457,6 +1479,21 @@ for the Lumi Keys Studio Edition, described below.
     multitrack: 8 channels of 16-bit audio to the computer - the main mix plus three stereo buses that tracks can be
     routed to with each track's `USB BUS` setting - and 4 back, a second stereo input being `USB INPUT 3/4`.
   - See [USB Audio](/features/usb_audio) for details.
+
+## 4.12 - Mic Velocity <Badge text="c1.4" variant="tip" />
+
+- The pads can play at the velocity they're tapped with: the Deluge hears each tap through its built-in microphone.
+  - It works on the pads in keyboard view and on the audition pads in clip and automation view. The velocity reaches
+    the sound, MIDI and CV out, recordings and the arpeggiator. Placing notes on the grid in clip view still uses the
+    default velocity.
+  - `SETTINGS > PADS > MIC VELOCITY > CALIBRATE` lights the centre pad and each corner in turn for two soft and two
+    hard taps, then lets you try any pad before `SELECT` saves the calibration and turns mic velocity on.
+  - `MIN VELOCITY`, `MAX VELOCITY` and `CURVE` set how tap strength maps onto velocity, and `ENABLED` turns it off and
+    on again.
+  - It needs nothing plugged into the `MIC` or `LINE IN` sockets, which switch the built-in microphone off. It takes
+    the built-in speaker's sound back out of what the microphone hears, and that of speakers on the line outputs once
+    `CALIBRATE SPEAKERS` has played them a short hiss to find how far away they are.
+  - See [Mic Velocity](/features/mic_velocity) for details.
 
 ## 5. Community Features Menu (aka Runtime Settings)
 

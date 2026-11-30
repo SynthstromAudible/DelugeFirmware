@@ -22,6 +22,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::modulator {
 
@@ -52,7 +53,7 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
-					if (soundDrum->getSynthMode() == SynthMode::FM) {
+					if (synth_mode::hasModulators(soundDrum->synthMode)) {
 						char modelStackMemoryForSoundDrum[MODEL_STACK_MAX_SIZE];
 						ModelStackWithSoundFlags* modelStackForSoundDrum =
 						    getModelStackFromSoundDrum(modelStackMemoryForSoundDrum, soundDrum)->addSoundFlags();
@@ -75,7 +76,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return (sound->getSynthMode() == SynthMode::FM);
+		return synth_mode::hasModulators(sound->synthMode);
 	}
 };
 

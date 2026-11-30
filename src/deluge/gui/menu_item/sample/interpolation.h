@@ -19,6 +19,7 @@
 #include "gui/menu_item/formatted_title.h"
 #include "model/sample/sample_controls.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "utils.h"
 
 namespace deluge::gui::menu_item::sample {
@@ -64,7 +65,7 @@ public:
 		}
 		const auto sound = static_cast<Sound*>(modControllable);
 		Source& source = sound->sources[source_id_];
-		return sound->getSynthMode() == ::SynthMode::SUBTRACTIVE
+		return synth_mode::allowsSampleOscillators(sound->synthMode)
 		       && ((source.oscType == OscType::SAMPLE && source.hasAtLeastOneAudioFileLoaded())
 		           || source.oscType == OscType::INPUT_L || source.oscType == OscType::INPUT_R
 		           || source.oscType == OscType::INPUT_STEREO);

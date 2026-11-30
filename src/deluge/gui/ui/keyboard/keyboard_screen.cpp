@@ -69,6 +69,14 @@ PLACE_SDRAM_DATA layout::KeyboardLayoutChordLibrary keyboard_layout_chord_librar
 PLACE_SDRAM_DATA layout::KeyboardLayoutNorns keyboard_layout_norns{};
 PLACE_SDRAM_DATA std::array<KeyboardLayout*, KeyboardLayoutType::KeyboardLayoutTypeMaxElement> layout_list = {nullptr};
 
+bool KeyboardScreen::padUsesVelocity(int32_t x, int32_t y) const {
+	if (x >= kDisplayWidth) {
+		return false; // The sidebar's columns
+	}
+	KeyboardLayout* layout = layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout];
+	return layout != nullptr && layout->usesPadVelocity(x, y);
+}
+
 void KeyboardScreen::onScaleChanged() {
 	layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->precalculate();
 	requestRendering();
@@ -150,6 +158,7 @@ ActionResult KeyboardScreen::padAction(int32_t x, int32_t y, int32_t velocity) {
 			pressedPads[freeSlotIdx].dead = false;
 			pressedPads[freeSlotIdx].padPressHeld = false;
 			pressedPads[freeSlotIdx].timeLastPadPress = AudioEngine::audioSampleTimer;
+			pressedPads[freeSlotIdx].velocity = static_cast<uint8_t>(velocity);
 		}
 	}
 
@@ -220,8 +229,8 @@ void KeyboardScreen::updateActiveNotes() {
 
 	// Map from the current index of a note to its index in the previous note state.
 	//
-	// -1 if the note was not present in the previous
-	std::array<size_t, kMaxNumActiveNotes> currentToLastIdx;
+	// -1 if the note was not present in the previous (so this must be signed: the "< 0" test below relies on it)
+	std::array<int32_t, kMaxNumActiveNotes> currentToLastIdx;
 	{
 		size_t currentIdx;
 		for (currentIdx = 0; currentIdx < currentNotesState.count; ++currentIdx) {

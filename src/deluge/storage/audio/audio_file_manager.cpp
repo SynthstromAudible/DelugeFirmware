@@ -1443,10 +1443,19 @@ void AudioFileManager::finishClusterReads() {
 void AudioFileManager::finishClusterRead(Cluster& cluster, int32_t error) {
 	bool unloadable = cluster.unloadable || cluster.sample->unloadable;
 
+	// Converting the data (finishLoadingCluster()) runs the audio routine, which can add and drop reasons on this
+	// Cluster. If its last reason went then, removeReasonFromCluster() would make it stealable while it's still being
+	// converted. So hold a reason of our own meanwhile, as loadCluster() does.
+
 	// Its last reason was removed while it was being read, and removeReasonFromCluster() left it to us
 	if (cluster.numReasonsToBeLoaded <= 0) {
 		if (error == SD_OK && !unloadable) {
+			cluster.addReason();
 			finishLoadingCluster(cluster);
+			cluster.numReasonsToBeLoaded--; // Ours. Not through removeReasonFromCluster(): we file it away below
+			if (cluster.numReasonsToBeLoaded > 0) {
+				return; // Something wanted it while it was converting, and holds it now
+			}
 		}
 		recycleUnwantedCluster(cluster);
 		return;
@@ -1468,7 +1477,9 @@ void AudioFileManager::finishClusterRead(Cluster& cluster, int32_t error) {
 		return;
 	}
 
+	cluster.addReason();
 	finishLoadingCluster(cluster);
+	removeReasonFromCluster(cluster, "E463");
 }
 
 void AudioFileManager::recycleUnwantedCluster(Cluster& cluster) {
@@ -1541,6 +1552,13 @@ void AudioFileManager::removeReasonFromCluster(Cluster& cluster, char const* err
 		// Bug hunting
 		if (ALPHA_OR_BETA_VERSION && cluster.numReasonsHeldBySampleRecorder) {
 			FREEZE_WITH_ERROR("E364");
+		}
+
+		// A loaded Cluster can't be in the load queue or being read: it's only marked loaded after its read has
+		// finished and been retired. So most of the time there's nothing to search for with interrupts off
+		if (cluster.loaded && !deletingSong) {
+			GeneralMemoryAllocator::get().putStealableInAppropriateQueue(&cluster);
+			return;
 		}
 
 		// If it's still in the load queue, remove it from there. (We know that loadCluster() isn't loading it right

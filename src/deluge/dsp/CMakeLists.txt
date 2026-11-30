@@ -27,6 +27,7 @@ set_target_properties(deluge_dsp
         UNITY_BUILD true
 )
 
+target_link_libraries(deluge_dsp PUBLIC deluge_dsp_fixed)
 target_link_libraries(deluge_dsp PRIVATE
     NE10
     eyalroz_printf

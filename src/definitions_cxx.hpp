@@ -197,6 +197,7 @@ enum class UIType : uint8_t {
 	LOAD_MIDI_DEVICE_DEFINITION,
 	LOAD_PATTERN,
 	LOAD_SONG,
+	MIC_VELOCITY,
 	PERFORMANCE,
 	RENAME,
 	SAMPLE_BROWSER,
@@ -419,6 +420,8 @@ enum class ModFXType : uint8_t {
 };
 constexpr int32_t kNumModFXTypes = util::to_underlying(ModFXType::GRAIN) + 1;
 
+/// To add a mode, append it and update kNumSynthModes. The build then stops at each predicate in
+/// processing/sound/synth_mode_traits.h, and at each switch on SynthMode, until the new mode's behaviour is decided.
 enum class SynthMode : uint8_t {
 	SUBTRACTIVE,
 	FM,
