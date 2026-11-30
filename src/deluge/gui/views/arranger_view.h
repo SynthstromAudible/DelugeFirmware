@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "gui/views/timeline_view.h"
+#include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
 #include <optional>
@@ -44,20 +45,20 @@ class ArrangerView final : public TimelineView {
 public:
 	ArrangerView();
 	/// @brief The held pad's instance, found by its id in pressedClipInstanceOutput's instances.
-	/// @return The instance, or nullptr when none is held or it has gone.
-	[[nodiscard]] ClipInstance* pressed_instance() const;
+	/// @return The instance as it is now, or nullopt when none is held or it has gone.
+	[[nodiscard]] std::optional<deluge::model::InstanceView> pressed_instance() const;
 	/// @return The held pad's instance's index in pressedClipInstanceOutput's instances, or nullopt.
 	[[nodiscard]] std::optional<int32_t> pressed_instance_index() const;
-	/// @brief Holds the pad on @p instance of @p output, naming it by its id (minted if it has none), so an insert,
-	///        removal or move of another instance leaves it named.
-	void press_instance(Output& output, ClipInstance& instance);
-	/// @return The instance after the held pad's in pressedClipInstanceOutput's instances, or nullptr.
-	[[nodiscard]] ClipInstance* instance_after_pressed() const;
+	/// @brief Holds the pad on the instance @p id of @p output, naming it by its id, so an insert, removal or move of
+	///        another instance leaves it named.
+	void press_instance(Output& output, deluge::project::InstanceId id);
+	/// @return The instance after the held pad's in pressedClipInstanceOutput's instances, or nullopt.
+	[[nodiscard]] std::optional<deluge::model::InstanceView> instance_after_pressed() const;
 	/// @brief Holds no pad: forgets the held instance and its output.
 	void release_pressed_instance();
 	/// @brief The instance last touched, found by its id in the output lastInteractedOutputIndex names.
-	/// @return The instance, or nullptr when none is remembered or it has gone.
-	[[nodiscard]] ClipInstance* last_interacted_instance() const;
+	/// @return The instance as it is now, or nullopt when none is remembered or it has gone.
+	[[nodiscard]] std::optional<deluge::model::InstanceView> last_interacted_instance() const;
 	bool opened() override;
 	void focusRegained() override;
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
@@ -197,14 +198,17 @@ private:
 	void setNoSubMode();
 	void outputActivated(Output* output);
 	void outputDeactivated(Output* output);
-	void transitionToClipView(ClipInstance* clipInstance);
-	/// @brief Removes @p clipInstance from @p output's arrangement, then its arrangement-only clip, recording into
+	/// @brief Enters @p clipInstance's clip.
+	void transitionToClipView(const deluge::model::InstanceView& clipInstance);
+	/// @brief Removes the instance @p id from @p output's arrangement, then its arrangement-only clip, recording into
 	///        @p action (null: no undo). With @p clearingWholeArrangement only the clip's side runs.
-	void deleteClipInstance(Output* output, ClipInstance* clipInstance, Action* action,
+	void deleteClipInstance(Output* output, deluge::project::InstanceId id, Action* action,
 	                        bool clearingWholeArrangement = false);
 	void clearArrangement();
-	void interactWithClipInstance(Output* output, int32_t yDisplay, ClipInstance* clipInstance);
-	void rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance);
+	/// @brief The pad of @p clipInstance on row @p yDisplay was touched: its clip current, the touch remembered.
+	void interactWithClipInstance(Output* output, int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
+	/// @brief Remembers @p clipInstance on row @p yDisplay as the instance last touched, by its id.
+	void rememberInteractionWithClipInstance(int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
 	void deleteOutput();
 	void auditionEnded();
 	void goToSongView();
@@ -239,13 +243,18 @@ private:
 	void cloneClipInstanceToWhite(Output* output, int32_t x, int32_t y, int32_t xScroll);
 	void createNewClipInstance(Output* output, int32_t x, int32_t y, int32_t squareStart, int32_t squareEnd,
 	                           int32_t xScroll);
-	ClipInstance* createClipInstance(Output* output, int32_t y, int32_t squareStart);
-	Clip* getClipForNewClipInstance(Output* output, Output* lastOutputInteractedWith, ClipInstance* lastClipInstance);
+	/// @return The instance made on @p output at @p squareStart, held; nullopt when it could not be (shown).
+	std::optional<deluge::model::InstanceView> createClipInstance(Output* output, int32_t y, int32_t squareStart);
+	Clip* getClipForNewClipInstance(Output* output, Output* lastOutputInteractedWith,
+	                                const std::optional<deluge::model::InstanceView>& lastClipInstance);
 	Clip* getClipFromSection(Output* output);
 	void adjustClipInstanceLength(Output* output, int32_t x, int32_t y, int32_t squareStart, int32_t squareEnd);
-	void deleteClipInstance(Output* output, ClipInstance* clipInstance);
-	void createNewClipForClipInstance(Output* output, ClipInstance* clipInstance);
-	void recordEditPadPress(Output* output, ClipInstance* clipInstance, int32_t x, int32_t y, int32_t xScroll);
+	/// @brief Deletes @p clipInstance, as a short press on its head does.
+	void deleteClipInstance(Output* output, const deluge::model::InstanceView& clipInstance);
+	/// @brief Gives the instance @p id, which plays no clip, a new arrangement-only clip of its length.
+	void createNewClipForClipInstance(Output* output, deluge::project::InstanceId id);
+	void recordEditPadPress(Output* output, const deluge::model::InstanceView& clipInstance, int32_t x, int32_t y,
+	                        int32_t xScroll);
 
 	friend class BrowserListingAbProbe;
 	friend class PresetAcquireProbe; // the preset-load gate's AQ legs drive the row audition's navigation

@@ -821,7 +821,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	// ArrangerView::deleteClipInstance(output, clipInstance, action, false): the instance, then its clip
 	g_step = "remove_instance_and_its_clip";
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *clipInstance, action);
+	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *clipInstance->id, action);
 }
 
 /// Delete the running leg's clip through its path.

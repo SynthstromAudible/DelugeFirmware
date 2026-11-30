@@ -1,13 +1,14 @@
-"""Arrangement playback reads its instances through the snapshot reader, never Output::clipInstances.
+"""Every reader of the arrangement's instances reads the published instance table or the records, never an
+output's instance list.
 
-Fails if src/deluge/playback/mode/arrangement.cpp names `clipInstances`, or if one of the render-tier Output functions
-that read the arrangement does: they read `deluge::model::instances_of` (model/topology/render_instances.h), which takes
-the published snapshot when one is current. It names the render's readers it knows: a new render-tier reader of the
-arrangement elsewhere goes on RENDER_FUNCTIONS (or its file beside ARRANGEMENT).
+Fails if a file under src/ names `clipInstances`, but for the list's own member and type and the instance store's
+mirror in model/edits/instance_edits.cpp (all of which go when the lists do). Readers read
+`deluge::model::instances_of` (model/topology/render_instances.h): the published instance table, or the records for a
+song with no table.
 
 Gate render-instance-reads:
-    arrangement playback (playback/mode/arrangement.cpp and the Output functions that end or pick an arrangement clip
-    at a position) reads its instances through deluge::model::instances_of, never Output::clipInstances
+    no file under src/ but the list's own definitions and the instance store reads an output's instance list:
+    every reader reads the published instance table or the records
 """
 
 import re
@@ -15,49 +16,40 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ARRANGEMENT = ROOT / "src/deluge/playback/mode/arrangement.cpp"
-OUTPUT = ROOT / "src/deluge/model/output.cpp"
-RENDER_FUNCTIONS = (
-    "Output::pickAnActiveClipForArrangementPos",
-    "Output::endAnyArrangementRecording",
-    "Output::endArrangementPlayback",
-)
+ALLOWED = {
+    "src/deluge/model/edits/instance_edits.cpp",
+    "src/deluge/model/output.h",
+    "src/deluge/model/clip/clip_instance.h",
+    "src/deluge/model/clip/clip_instance.cpp",
+    "src/deluge/model/clip/clip_instance_vector.h",
+}
 
 
 def _strip_comments(text: str) -> str:
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    text = re.sub(
+        r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL
+    )
+    text = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
     return re.sub(r"//[^\n]*", "", text)
 
 
-def _function_body(text: str, name: str) -> str:
-    start = text.find(name + "(")
-    if start < 0:
-        raise SystemExit(f"check_render_instance_reads: no definition of {name}")
-    brace = text.index("{", start)
-    depth = 0
-    for i in range(brace, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[i], 0)
-        if depth == 0:
-            return text[brace : i + 1]
-    raise SystemExit(f"check_render_instance_reads: {name}'s body does not close")
-
-
 def main() -> int:
-    bad = []
-    if "clipInstances" in _strip_comments(ARRANGEMENT.read_text()):
-        bad.append(str(ARRANGEMENT.relative_to(ROOT)))
-    output = _strip_comments(OUTPUT.read_text())
-    bad += [
-        name
-        for name in RENDER_FUNCTIONS
-        if "clipInstances" in _function_body(output, name)
-    ]
-    for where in bad:
-        print(
-            f"RENDER-INSTANCE-READS {where} reads Output::clipInstances; read deluge::model::instances_of"
-        )
-    print(f"RENDER-INSTANCE-READS offenders={len(bad)}")
-    return 1 if bad else 0
+    offenders = []
+    for path in sorted((ROOT / "src").rglob("*")):
+        if path.suffix not in {".cpp", ".h", ".hpp"}:
+            continue
+        rel = str(path.relative_to(ROOT))
+        if rel in ALLOWED:
+            continue
+        for number, line in enumerate(
+            _strip_comments(path.read_text(errors="replace")).splitlines(), 1
+        ):
+            if "clipInstances" in line:
+                offenders.append(f"{rel}:{number}: {line.strip()}")
+    for where in offenders:
+        print(f"RENDER-INSTANCE-READS {where}")
+    print(f"RENDER-INSTANCE-READS offenders={len(offenders)}")
+    return 1 if offenders else 0
 
 
 if __name__ == "__main__":

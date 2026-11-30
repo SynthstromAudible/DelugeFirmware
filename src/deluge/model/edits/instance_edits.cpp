@@ -25,19 +25,14 @@ std::optional<int32_t> instance_index(const Output& output, project::InstanceId 
 	return std::nullopt;
 }
 
-project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance& instance) {
-	if (!instance.id) {
-		// A placement since the last refresh, already noted: the refresh reads the id it carries from here on
-		AudioExcludedSection section;
-		instance.id = topology.mint_instance();
-	}
-	return *instance.id;
-}
-
-Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step) {
+Error remove_instance_and_its_clip(Context& ctx, Output& output, project::InstanceId id, Action* step) {
 	deluge::modulation::LaneOperation operation; // one structural change: published once both are gone
-	Clip* clip = instance.clip;
-	RemoveInstance edit{project::TrackId{output.id().value_or(0)}, ensure_instance_id(ctx.model.topology, instance)};
+	const std::optional<int32_t> at = instance_index(output, id);
+	if (!at) {
+		return Error::BUG;
+	}
+	Clip* clip = output.clipInstances[*at].clip;
+	RemoveInstance edit{project::TrackId{output.id().value_or(0)}, id};
 	if (const Error error = apply(ctx, edit, step); error != Error::NONE) {
 		return error; // the instance stays, so its clip does too
 	}
@@ -341,7 +336,7 @@ std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
 	project::model_vector<project::InstanceId> moved;
 	moved.reserve(indices.size());
 	for (const int32_t index : indices) {
-		moved.push_back(ensure_instance_id(ctx.model.topology, output->clipInstances[index]));
+		moved.push_back(*output->clipInstances[index].id);
 	}
 	Inverse inverse = make_inverse<ShiftInstances>(track_, std::move(moved), -amount_);
 	AudioExcludedSection section; // the render walks the arrangement's instances: the whole run moves at once

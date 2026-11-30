@@ -18,6 +18,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "processing/sound/sound_drum.h"
@@ -96,10 +97,9 @@ void forEachClipOf(::Song& song, ::Output& output, Visit visit) {
 			visit(*clip);
 		}
 	}
-	for (int32_t i = 0; i < std::ssize(output.clipInstances); i++) {
-		::Clip* clip = output.clipInstances[i].clip;
-		if (clip != nullptr && clip->isArrangementOnlyClip()) {
-			visit(*clip);
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(song, output)) {
+		if (instance.clip != nullptr && instance.clip->isArrangementOnlyClip()) {
+			visit(*instance.clip);
 		}
 	}
 }

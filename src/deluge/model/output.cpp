@@ -164,10 +164,9 @@ void Output::pickAnActiveClipIfPossible(ModelStack* modelStack, bool searchSessi
 	if (!activeClip) {
 
 		// First, search ClipInstances in this Output.
-		for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-			ClipInstance* instance = &clipInstances[i];
-			if (instance->clip) {
-				setActiveClip(modelStack->addTimelineCounter(instance->clip), maySendMIDIPGMs);
+		for (const deluge::model::InstanceView instance : deluge::model::instances_of(*modelStack->song, *this)) {
+			if (instance.clip) {
+				setActiveClip(modelStack->addTimelineCounter(instance.clip), maySendMIDIPGMs);
 				return;
 			}
 		}
@@ -223,15 +222,9 @@ yesSetActiveClip:
 	}
 }
 
-bool Output::clipHasInstance(Clip* clip) {
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			return true;
-		}
-	}
-
-	return false;
+bool Output::clipHasInstance(const Song& song, Clip* clip) {
+	return std::ranges::any_of(deluge::model::instances_of(song, *this),
+	                           [&](const deluge::model::InstanceView& instance) { return instance.clip == clip; });
 }
 
 void Output::deleteAnyInstancesOfClip(Song& song, Clip* clip) {
@@ -245,9 +238,8 @@ void Output::deleteAnyInstancesOfClip(Song& song, Clip* clip) {
 // some have notes / audio files
 bool Output::isEmpty(bool displayPopup) {
 	// loop through the output selected to see if any of the clips in arranger are not empty
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		Clip* clip = clipInstances[i].clip;
-		if (clip && !clip->isEmpty(displayPopup)) {
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *this)) {
+		if (instance.clip && !instance.clip->isEmpty(displayPopup)) {
 			return false;
 		}
 	}
@@ -265,24 +257,16 @@ bool Output::isEmpty(bool displayPopup) {
 
 void Output::clipLengthChanged(Song& song, Clip* clip, int32_t oldLength) {
 	deluge::edits::Context ctx{song, song.project};
-	for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-		ClipInstance* instance = &clipInstances[i];
-		if (instance->clip == clip) {
-			if (instance->length == oldLength) {
-
-				int32_t newLength = clip->loopLength();
-
-				ClipInstance* nextInstance = clipInstances.tryGet(i + 1);
-				if (nextInstance) {
-					int32_t maxLength = nextInstance->pos - instance->pos;
-					if (newLength > maxLength) {
-						newLength = maxLength;
-					}
-				}
-
-				deluge::edits::writes::set(
-				    ctx, *this, deluge::edits::ensure_instance_id(song.project.topology, *instance), newLength);
+	// Each instance read again after the write before it: every write republishes the table it is read from
+	for (int32_t i = 0; i < deluge::model::instances_of(song, *this).size(); i++) {
+		const deluge::model::InstanceList instances = deluge::model::instances_of(song, *this);
+		const deluge::model::InstanceView instance = instances[i];
+		if (instance.clip == clip && instance.length == oldLength) {
+			int32_t newLength = clip->loopLength();
+			if (i + 1 < instances.size()) {
+				newLength = std::min(newLength, instances[i + 1].pos - instance.pos);
 			}
+			deluge::edits::writes::set(ctx, *this, instance.id, newLength);
 		}
 	}
 }
@@ -345,31 +329,31 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		                      docOutput_ != nullptr ? docOutput_->armed_for_recording : armedForRecording);
 		writer.writeAttribute("activeModFunction", docOutput_ != nullptr ? docOutput_->mod_knob_mode : modKnobMode);
 
-		if (!clipInstances.empty()) {
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
+		if (!instances.empty()) {
 			writer.insertCommaIfNeeded();
 			writer.write("\n");
 			writer.printIndents();
 			writer.writeTagNameAndSeperator("clipInstances");
 			writer.write("\"0x");
-			for (int32_t i = 0; i < std::ssize(clipInstances); i++) {
-				ClipInstance* thisInstance = &clipInstances[i];
+			for (const deluge::model::InstanceView thisInstance : instances) {
 
 				char buffer[9];
 
-				intToHex(thisInstance->pos, buffer);
+				intToHex(thisInstance.pos, buffer);
 				writer.write(buffer);
 
-				intToHex(thisInstance->length, buffer);
+				intToHex(thisInstance.length, buffer);
 				writer.write(buffer);
 
 				uint32_t clipCode;
 
-				if (!thisInstance->clip) {
+				if (!thisInstance.clip) {
 					clipCode = 0xFFFFFFFF;
 				}
 				else {
-					clipCode = thisInstance->clip->indexForSaving;
-					if (thisInstance->clip->section() == 255) {
+					clipCode = thisInstance.clip->indexForSaving;
+					if (thisInstance.clip->section() == 255) {
 						clipCode |= (1 << 31);
 					}
 				}

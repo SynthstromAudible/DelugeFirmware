@@ -25,6 +25,7 @@
 #include <concepts>
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace deluge::model {
 
@@ -37,8 +38,7 @@ struct InstanceReadCounts {
 	uint32_t mismatches;      ///< Table reads whose instances were not the output's list's.
 };
 
-/// @brief [audio] [interaction] Counts one read, comparing a table read with @p output's list (clip, position and
-///        length: a list instance may not have its id yet).
+/// @brief [audio] [interaction] Counts one read, comparing a table read with @p output's records.
 /// @param output The output read.
 /// @param list   What the read gave.
 void note_instance_read(const Output& output, const InstanceList& list) noexcept;
@@ -47,15 +47,24 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 [[nodiscard]] InstanceReadCounts instance_read_counts() noexcept;
 #endif
 
+/// @brief [audio] [interaction] The clip @p clip names in @p song: a ClipResolver for InstanceList.
+/// @return The clip, or nullptr when neither of the song's clip lists holds it.
+[[nodiscard]] Clip* clip_named(const ::Song& song, project::ClipId clip);
+
+/// @brief [audio] [interaction] @p output's records, read as InstanceList reads them.
+/// @return The list; empty for an output the records do not hold yet.
+[[nodiscard]] InstanceList records_of(const ::Song& song, const Output& output);
+
 /// @brief [audio] [interaction] @p output's instances: @p table's track for it, else (no table is the song's, or the
-///        output joined the list since it was published) the output's list.
-/// @param table The table, or nullptr.
+///        output joined the list since it was published) its records.
+/// @param song   The song @p output is in.
+/// @param table  The table, or nullptr.
 /// @param output The output whose instances to read.
 /// @return The list.
-[[nodiscard]] inline InstanceList instances_in(const InstanceTable* table, const Output& output) {
+[[nodiscard]] inline InstanceList instances_in(const ::Song& song, const InstanceTable* table, const Output& output) {
 	const TrackInstances* track = table != nullptr ? table->find(output) : nullptr;
-	const InstanceList list = track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}}
-	                                           : InstanceList{output.clipInstances};
+	const InstanceList list =
+	    track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}} : records_of(song, output);
 #ifdef DELUGE_HOST
 	note_instance_read(output, list);
 #endif
@@ -63,11 +72,16 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 }
 
 /// @brief [audio] [interaction] @p output's instances: the published instance table's, which every instance write
-///        republishes before the render resumes, else (no table is the song's) the output's list.
+///        republishes before the render resumes, else (no table is the song's) its records.
 /// @param song   The song @p output is in.
 /// @param output The output whose instances to read.
 /// @return The list.
 [[nodiscard]] InstanceList instances_of(const ::Song& song, const Output& output);
+
+/// @brief [interaction] The instance @p id of @p output, as instances_of() reads it.
+/// @return The instance, or nullopt when @p output has none with that id.
+[[nodiscard]] std::optional<InstanceView> instance_view(const ::Song& song, const Output& output,
+                                                        project::InstanceId id);
 
 /// @brief [audio] [interaction] Visits @p song's outputs in order with their instances: the outputs from the published
 ///        snapshot when render_topology() allows it, else from the list; the instances from the published instance
@@ -85,7 +99,7 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 		const uint32_t generation = topology_generation();
 #endif
 		for (const TrackView& track : snapshot->tracks) {
-			std::invoke(visit, *track.runtime, instances_in(table, *track.runtime));
+			std::invoke(visit, *track.runtime, instances_in(song, table, *track.runtime));
 		}
 #ifdef DELUGE_HOST
 		note_render_walk(true, topology_generation() != generation); // a change noted mid-walk is counted and fails
@@ -94,7 +108,7 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 	}
 	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
 		next = output->next; // read before the visit, beside the fields the visitor reads first
-		std::invoke(visit, *output, instances_in(table, *output));
+		std::invoke(visit, *output, instances_in(song, table, *output));
 	}
 #ifdef DELUGE_HOST
 	note_render_walk(false, false);

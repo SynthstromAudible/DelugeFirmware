@@ -24,17 +24,13 @@ namespace deluge::edits {
 /// @return The index of the instance with @p id in @p output's arrangement, or nullopt.
 [[nodiscard]] std::optional<int32_t> instance_index(const Output& output, project::InstanceId id);
 
-/// @brief [interaction] Gives @p instance an id from @p topology if it has none yet (one placed since the last
-///        refresh), so an Edit can name it. The refresh keeps the id an instance carries.
-/// @return The instance's id.
-[[nodiscard]] project::InstanceId ensure_instance_id(project::Topology& topology, ClipInstance& instance);
-
-/// @brief [interaction] Removes @p instance from @p output's arrangement, then its clip if that is an
+/// @brief [interaction] Removes the instance @p id from @p output's arrangement, then its clip if that is an
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
 ///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
 /// @param step The undo step to record into, or null for none.
-/// @return The removal's error, with nothing changed (its clip kept too); or Error::NONE.
-[[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, ClipInstance& instance, Action* step);
+/// @return The removal's error, with nothing changed (its clip kept too; Error::BUG for an id it does not hold); or
+///         Error::NONE.
+[[nodiscard]] Error remove_instance_and_its_clip(Context& ctx, Output& output, project::InstanceId id, Action* step);
 
 /// @brief [interaction] Writes to a track's arrangement instances that record no undo: a load, a cascade (a clip's
 ///        deletion or a clip length followed), or a gesture whose history is wiped where today's is. Each runs in an

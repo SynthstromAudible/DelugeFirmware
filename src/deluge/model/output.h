@@ -196,7 +196,8 @@ public:
 	void detachActiveClip(Song* currentSong);
 
 	virtual bool isSkippingRendering() { return true; } // Not valid for Kits
-	bool clipHasInstance(Clip* clip);
+	/// @return Whether an arrangement instance of this output in @p song plays @p clip.
+	bool clipHasInstance(const Song& song, Clip* clip);
 	/// @brief Erases every arrangement instance of @p clip in @p song.
 	void deleteAnyInstancesOfClip(Song& song, Clip* clip);
 	bool isEmpty(bool displayPopup = true);

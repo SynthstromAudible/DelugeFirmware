@@ -144,22 +144,27 @@ bool instance_table_agrees(const ::Song& song) noexcept {
 	if (table == nullptr) {
 		return true;
 	}
-	// Each output against its track; an output that joined the list since the publish must have no instances yet
+	// Each output's track against its records; an output the table has no track for must hold none
 	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		const project::Track* record =
+		    output->id() ? song.project.topology.track(project::TrackId{*output->id()}) : nullptr;
+		const std::size_t held = record != nullptr ? record->instances.size() : 0;
 		const TrackInstances* track = table->find(*output);
 		if (track == nullptr) {
-			if (!output->clipInstances.empty()) {
+			if (held != 0) {
 				return false;
 			}
 			continue;
 		}
-		if (track->views.size() != output->clipInstances.size()) {
+		if (track->views.size() != held) {
 			return false;
 		}
-		for (size_t i = 0; i < track->views.size(); i++) {
+		for (size_t i = 0; i < held; i++) {
 			const InstanceView& view = track->views[i];
-			const ClipInstance& held = output->clipInstances[static_cast<int32_t>(i)];
-			if (view.clip != held.clip || view.pos != held.pos || view.length != held.length) {
+			const project::Instance& instance = record->instances[i];
+			const uint32_t clip = view.clip != nullptr ? view.clip->id() : 0;
+			if (view.id != instance.id || clip != std::to_underlying(instance.clip) || view.pos != instance.pos
+			    || view.length != instance.length) {
 				return false;
 			}
 		}

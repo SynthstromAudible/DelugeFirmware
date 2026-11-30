@@ -1984,21 +1984,20 @@ void instance_with_clip_target(Song* song) {
 	actionLogger.deleteAllLogs();
 	Clip* clip = instance->clip;
 	const uint32_t clip_id = clip->id();
-	const deluge::project::InstanceId id = deluge::edits::ensure_instance_id(song->project.topology, *instance);
+	const deluge::project::InstanceId id = *instance->id;
 	const std::pair<int32_t, int32_t> fields{instance->pos, instance->length};
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	{
-		// An instance the arrangement does not hold: the removal is refused, and the clip it names is kept
-		ClipInstance stranger;
-		stranger.clip = clip;
-		stranger.id = deluge::project::InstanceId{0x7fffffff};
-		check(deluge::edits::remove_instance_and_its_clip(ctx, *output, stranger, nullptr) == Error::BUG
-		          && song->clipForId(clip_id) == clip,
-		      "instance-with-clip: a refused removal keeps the clip");
+		// An id the arrangement does not hold: the removal is refused, and the clip is kept
+		check(
+		    deluge::edits::remove_instance_and_its_clip(ctx, *output, deluge::project::InstanceId{0x7fffffff}, nullptr)
+		            == Error::BUG
+		        && song->clipForId(clip_id) == clip,
+		    "instance-with-clip: a refused removal keeps the clip");
 	}
 	Action* step = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	check(step != nullptr, "instance-with-clip: a step opened");
-	check(deluge::edits::remove_instance_and_its_clip(ctx, *output, *instance, step) == Error::NONE,
+	check(deluge::edits::remove_instance_and_its_clip(ctx, *output, id, step) == Error::NONE,
 	      "instance-with-clip: the removal applies");
 	check_topology("removing an instance with its clip");
 	check(!deluge::edits::instance_index(*output, id) && song->clipForId(clip_id) == nullptr,
@@ -2041,7 +2040,7 @@ void held_instance_survives_insert_target(Song* song) {
 		ClipInstance& held = output->clipInstances[0];
 		const int32_t held_pos = held.pos;
 		const int32_t held_length = held.length;
-		arrangerView.press_instance(*output, held);
+		arrangerView.press_instance(*output, *held.id);
 		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{0}, "held-instance: held at index 0");
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::AddInstance add{deluge::project::TrackId{output->id().value_or(0)},
@@ -2050,15 +2049,15 @@ void held_instance_survives_insert_target(Song* song) {
 		                                                 .addition = ActionAddition::NOT_ALLOWED};
 		check(deluge::edits::apply(ctx, add, kInsertStep) == Error::NONE, "held-instance: the insert applies");
 		check_topology("an insert before a held pad");
-		const ClipInstance* now = arrangerView.pressed_instance();
-		check(now != nullptr && now->pos == held_pos && now->length == held_length,
+		std::optional<deluge::model::InstanceView> now = arrangerView.pressed_instance();
+		check(now && now->pos == held_pos && now->length == held_length,
 		      "held-instance: the held pad still names its instance");
 		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{1}, "held-instance: now at index 1");
 		revert_checked(BEFORE, false, false);
 		now = arrangerView.pressed_instance();
-		check(now != nullptr && now->pos == held_pos, "held-instance: undoing the insert keeps it named");
+		check(now && now->pos == held_pos, "held-instance: undoing the insert keeps it named");
 		arrangerView.release_pressed_instance();
-		check(arrangerView.pressed_instance() == nullptr, "held-instance: no pad held, none named");
+		check(!arrangerView.pressed_instance(), "held-instance: no pad held, none named");
 		actionLogger.deleteAllLogs();
 		return;
 	}
@@ -2119,7 +2118,8 @@ void instance_cascades_target(Song* song) {
 			check(merged != nullptr && merged->pos == start && merged->length == length * 3,
 			      "cascades: the repeats merged into the instance before them");
 			if (merged != nullptr && merged->pos == start && merged->clip != nullptr) {
-				check(arrangement.doUniqueCloneOnClipInstance(merged) == Error::NONE, "cascades: the clone is made");
+				check(arrangement.doUniqueCloneOnClipInstance(*output, *merged->id) == Error::NONE,
+				      "cascades: the clone is made");
 				check_after_cascade(song, "an instance given a unique clone of its clip");
 			}
 			actionLogger.deleteAllLogs();
@@ -2144,11 +2144,6 @@ void clear_beyond_target(Song* song) {
 	}
 	std::fprintf(io.out, "# target clear-beyond\n");
 	actionLogger.deleteAllLogs();
-	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
-		for (ClipInstance& instance : output->clipInstances) {
-			(void)deluge::edits::ensure_instance_id(song->project.topology, instance);
-		}
-	}
 	const std::vector<InstanceRecord> before = instances_of(song);
 	const int32_t from = end / 2;
 	Action* step = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
@@ -2370,7 +2365,7 @@ void arrangementTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	const deluge::project::InstanceId id = deluge::edits::ensure_instance_id(currentSong->project.topology, *inst);
+	const deluge::project::InstanceId id = *inst->id;
 	deluge::edits::ResizeInstance edit{deluge::project::TrackId{output->id().value_or(0)}, id, newLength};
 	check(deluge::edits::apply(ctx, edit,
 	                           {.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})
@@ -2890,7 +2885,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 				return;
 			}
 			// The arranger's delete of a clip instance (ArrangerView::deleteClipInstance): the instance, then its clip
-			(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *inst, action);
+			(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, *inst->id, action);
 			action->openForAdditions = false;
 			check(song->clipForId(clipId) == nullptr, "undo-across-delete: the clip is gone");
 			revert_checked(BEFORE, false, false);

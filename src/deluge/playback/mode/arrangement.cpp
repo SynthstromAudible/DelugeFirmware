@@ -522,7 +522,7 @@ bool Arrangement::isOutputAvailable(Output* output) {
 
 // For the purpose of stopping or starting sounds during playback if we edited the stuff
 void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Clip* clipRemoved,
-                            ClipInstance* clipInstanceAdded) {
+                            const deluge::model::InstanceView* added) {
 	deluge::playback::MoveSection section{"Arrangement::rowEdited"};
 
 	int32_t actualPos = getLivePos();
@@ -532,20 +532,25 @@ void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Cl
 			clipRemoved->expectNoFurtherTicks(currentSong);
 		}
 
-		if (clipInstanceAdded) {
-			resumeClipInstancePlayback(deluge::model::view_of(*clipInstanceAdded));
+		if (added != nullptr) {
+			resumeClipInstancePlayback(*added);
 		}
 	}
 
 	playbackHandler.expectEvent();
 }
 
-// First, be sure the clipInstance has a Clip
-Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32_t newLength, bool shouldCloneRepeats) {
+// First, be sure the instance has a Clip
+Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength,
+                                               bool shouldCloneRepeats) {
+	const std::optional<deluge::model::InstanceView> instance = deluge::model::instance_view(*currentSong, output, id);
+	if (!instance || instance->clip == nullptr) {
+		return Error::BUG;
+	}
 	if (!currentSong->live.clips.arrangement_only_clips.reserveExtra(1)) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	Clip* oldClip = clipInstance->clip;
+	Clip* oldClip = instance->clip;
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
@@ -570,18 +575,15 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 	// Add to Song
 	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
 
-	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
-	          nullptr);
+	rowEdited(&output, instance->pos, instance->pos + instance->length, oldClip, nullptr);
 
-	{
-		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		const deluge::project::InstanceId id =
-		    deluge::edits::ensure_instance_id(currentSong->project.topology, *clipInstance);
-		deluge::edits::writes::set(ctx, *oldClip->output, id, newLength != -1 ? newLength : clipInstance->length,
-		                           newClip);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::writes::set(ctx, output, id, newLength != -1 ? newLength : instance->length, newClip);
+
+	if (const std::optional<deluge::model::InstanceView> cloned =
+	        deluge::model::instance_view(*currentSong, output, id)) {
+		rowEdited(&output, cloned->pos, cloned->pos + cloned->length, nullptr, &*cloned);
 	}
-
-	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, nullptr, clipInstance);
 
 	return Error::NONE;
 }

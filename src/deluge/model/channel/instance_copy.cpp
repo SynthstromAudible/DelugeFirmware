@@ -28,6 +28,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "project/containers.h"
@@ -421,8 +422,9 @@ void finish_take(::Song& song) {
 		std::vector<Clip*> recorded;
 		for (const Added& added : g_added) {
 			for (const project::InstanceId id : added.ids) {
-				const std::optional<int32_t> at = edits::instance_index(*added.output, id);
-				Clip* clip = at ? added.output->clipInstances[*at].clip : nullptr;
+				const model::InstanceList instances = model::instances_of(song, *added.output);
+				const std::optional<int32_t> at = instances.index_of(id);
+				Clip* clip = at ? instances[*at].clip : nullptr;
 				if (clip != nullptr && clip->isArrangementOnlyClip()
 				    && std::ranges::find(recorded, clip) == recorded.end()) {
 					(void)step->recordClipExistenceChange(&song, &song.live.clips.arrangement_only_clips, clip,

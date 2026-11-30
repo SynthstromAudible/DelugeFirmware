@@ -32,6 +32,7 @@
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -865,10 +866,9 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 			clips.push_back(static_cast<InstrumentClip*>(clip));
 		}
 	}
-	for (int32_t c = 0; c < std::ssize(clipInstances); c++) {
-		Clip* clip = clipInstances[c].clip;
-		if (clip != nullptr && clip->isArrangementOnlyClip()) {
-			clips.push_back(static_cast<InstrumentClip*>(clip));
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(song, *this)) {
+		if (instance.clip != nullptr && instance.clip->isArrangementOnlyClip()) {
+			clips.push_back(static_cast<InstrumentClip*>(instance.clip));
 		}
 	}
 	const auto stackOf = [&](InstrumentClip* clip, char* memory) {
