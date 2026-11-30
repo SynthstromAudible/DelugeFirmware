@@ -75,6 +75,12 @@ MIDIParam* MIDIParamVector::insertParam(int32_t i) {
 	}
 }
 
+bool MIDIParamVector::reserve(int32_t numAdditional) {
+	bool reserved = ensureEnoughSpaceAllocated(numAdditional);
+	rebindAfterMove();
+	return reserved;
+}
+
 MIDIParam* MIDIParamVector::getElement(int32_t i) {
 	return (MIDIParam*)getElementAddress(i);
 }

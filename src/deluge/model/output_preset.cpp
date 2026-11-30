@@ -57,6 +57,20 @@ PLACE_SDRAM_TEXT Error materializePresetParameter(Output* output, Song* song, Mo
 			return error;
 		}
 	}
+	else if (kind == Kind::MIDI) {
+		// Creating a CC needs room in each clip's CC array. Make it in every manager first, so a failure creates none.
+		Error error = visitOutputParameters(
+		    output, song, owner, kind, id,
+		    [&](ModelStackWithParamId* stack, Clip*) {
+			    auto* ccs = static_cast<MIDIParamCollection*>(stack->paramCollection);
+			    bool room = ccs->getClipValueStorage(id) != nullptr || ccs->params.reserve(1);
+			    return room ? Error::NONE : Error::INSUFFICIENT_RAM;
+		    },
+		    true);
+		if (error != Error::NONE) {
+			return error;
+		}
+	}
 	return visitOutputParameters(
 	    output, song, owner, kind, id,
 	    [&](ModelStackWithParamId* stack, Clip*) {
@@ -191,8 +205,39 @@ PLACE_SDRAM_TEXT void Output::deleteEmptyBackedUpRoutes(Song* song, ModControlla
 	    }));
 }
 
+PLACE_SDRAM_TEXT void Output::shiftPresetOffsets(Song* song, Kind kind, int32_t id, const int32_t* preset,
+                                                 int64_t shift) {
+	auto shift_manager = [&](ParamManager& manager) {
+		for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+			auto* collection = summary->paramCollection;
+			if (collection->getParamKind() == kind) {
+				auto* scalar = collection->getClipValueStorage(id);
+				if (scalar != nullptr) {
+					scalar->shiftOffset(preset, shift);
+				}
+			}
+		}
+	};
+	for (Clip* candidate : AllClips::everywhere(song)) {
+		shift_manager(candidate->paramManager);
+		if (candidate->type == ClipType::INSTRUMENT) {
+			auto* instrument_clip = static_cast<InstrumentClip*>(candidate);
+			shift_manager(instrument_clip->backedUpParamManagerMIDI);
+			auto& rows = instrument_clip->noteRows;
+			for (int32_t r = 0; r < rows.getNumElements(); ++r) {
+				shift_manager(rows.getElement(r)->paramManager);
+			}
+		}
+	}
+	for (int32_t i = 0; i < song->backedUpParamManagers.getNumElements(); ++i) {
+		auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
+		shift_manager(backup->paramManager);
+	}
+}
+
 PLACE_SDRAM_TEXT Error Output::announcePresetParameterChange(Song* song, ModControllable* owner, Kind kind, int32_t id,
-                                                             int32_t previous, const ParamManager* preserved) {
+                                                             int32_t previous, const ParamManager* preserved,
+                                                             int64_t offset_shift) {
 	return visitOutputParameters(this, song, owner, kind, id, [&](ModelStackWithParamId* stack, Clip* clip) -> Error {
 		auto* collection = stack->paramCollection;
 		auto* scalar = collection->getClipValueStorage(id);
@@ -203,7 +248,7 @@ PLACE_SDRAM_TEXT Error Output::announcePresetParameterChange(Song* song, ModCont
 		auto* param = param_stack->autoParam;
 		int32_t old_scalar = stack->paramManager == preserved
 		                         ? scalar->getValue()
-		                         : ClipParamValue::resolve(int64_t{previous} + scalar->getOffset());
+		                         : ClipParamValue::resolve(int64_t{previous} + scalar->getOffset() - offset_shift);
 		int32_t old_value = ClipParamValue::resolve(int64_t{old_scalar} + param->getAutomationOffset());
 		bool automated = param->isAutomated();
 		// The displayed baseline changed even if an effective value was clamped,
@@ -258,6 +303,7 @@ PLACE_SDRAM_TEXT Error Output::rebasePresetParameter(Song* song, ModControllable
 			scalar->preserveBeforePresetChange(preset, value);
 		}
 	}
+	rebasePresetHistory(owner, kind, id, int64_t{value} - previous);
 	// Each other clip keeps its offset, so its undo records move with the baseline.
 	Error shifted = visitOutputParameters(
 	    this, song, owner, kind, id,
@@ -315,10 +361,11 @@ PLACE_SDRAM_TEXT Error clearUnsavedPatchCables(Output* output, Song* song, ModCo
 }
 
 // Applying a save creates each route it changes in every other manager lacking it, after deleting those it clears.
-// Check each manager has room for all of them before changing anything, so a failure leaves no change behind.
+// Check each manager has room for all of them, and reserve memory to rebuild the patching of each manager gaining or
+// losing a route, before changing anything, so a failure leaves no change behind.
 PLACE_SDRAM_TEXT Error checkRouteCapacity(Output* output, Song* song, ModControllable* owner,
                                           const ParamCollection* cables, std::span<const int32_t> ids,
-                                          PresetSaveValues& saved) {
+                                          PresetSaveValues& saved, PatchingReservation& reservation) {
 	const auto& table = static_cast<ModControllableAudio*>(owner)->getPresetPatchCableValues();
 	std::array<int32_t, kMaxNumPatchCables> created{};
 	size_t num_created = 0;
@@ -361,8 +408,12 @@ PLACE_SDRAM_TEXT Error checkRouteCapacity(Output* output, Song* song, ModControl
 				        static_cast<int32_t>(param != nullptr && scalar->getOffset() == 0 && !param->isAutomated());
 			    }
 		    }
-		    return set->numPatchCables + missing - freed > kMaxNumPatchCables ? Error::TOO_MANY_PATCH_CABLES
-		                                                                      : Error::NONE;
+		    if (set->numPatchCables + missing - freed > kMaxNumPatchCables) {
+			    return Error::TOO_MANY_PATCH_CABLES;
+		    }
+		    bool clears = std::ranges::any_of(freed_routes, [&](int32_t id) { return set->getParam(id) != nullptr; });
+		    bool reserved = (missing == 0 && !clears) || reservation.add(set);
+		    return reserved ? Error::NONE : Error::INSUFFICIENT_RAM;
 	    },
 	    true);
 }
@@ -371,8 +422,27 @@ PLACE_SDRAM_TEXT Error checkRouteCapacity(Output* output, Song* song, ModControl
 // baselines, so a failure leaves no route behind and every baseline unchanged.
 enum class SavePass { CHECK, PREPARE, APPLY };
 
+// Makes room for every saved CC in each clip and backup lacking it, before any is created, so a failure creates none.
+PLACE_SDRAM_TEXT Error reserveSavedCcs(Output* output, Song* song, ModControllable* owner,
+                                       std::span<const int32_t> ids) {
+	if (ids.empty()) {
+		return Error::NONE;
+	}
+	return visitOutputParameters(
+	    output, song, owner, Kind::MIDI, ids.front(),
+	    [&](ModelStackWithParamId* stack, Clip*) {
+		    auto* ccs = static_cast<MIDIParamCollection*>(stack->paramCollection);
+		    int32_t missing = 0;
+		    for (int32_t id : ids) {
+			    missing += static_cast<int32_t>(ccs->getClipValueStorage(id) == nullptr);
+		    }
+		    return missing == 0 || ccs->params.reserve(missing) ? Error::NONE : Error::INSUFFICIENT_RAM;
+	    },
+	    true);
+}
+
 PLACE_SDRAM_TEXT Error captureSavedManager(Output* output, Song* song, ModControllable* owner, ParamManager* manager,
-                                           PresetSaveValues& saved, SavePass pass) {
+                                           PresetSaveValues& saved, SavePass pass, PatchingReservation& reservation) {
 	owner->bindPresetValues(manager);
 	if (pass == SavePass::APPLY) {
 		Error error = clearUnsavedPatchCables(output, song, owner, manager, saved);
@@ -400,13 +470,21 @@ PLACE_SDRAM_TEXT Error captureSavedManager(Output* output, Song* song, ModContro
 		if (kind == Kind::PATCH_CABLE) {
 			if (pass == SavePass::CHECK) {
 				Error error = checkRouteCapacity(output, song, owner, collection,
-				                                 std::span<const int32_t>(saved_ids).first(count), saved);
+				                                 std::span<const int32_t>(saved_ids).first(count), saved, reservation);
 				if (error != Error::NONE) {
 					return error;
 				}
 			}
 		}
-		else if (kind != Kind::MIDI) {
+		else if (kind == Kind::MIDI) {
+			if (pass == SavePass::CHECK) {
+				Error error = reserveSavedCcs(output, song, owner, std::span<const int32_t>(saved_ids).first(count));
+				if (error != Error::NONE) {
+					return error;
+				}
+			}
+		}
+		else {
 			count = static_cast<ParamSet*>(collection)->getNumParams();
 		}
 		if (pass == SavePass::CHECK) {
@@ -441,8 +519,11 @@ PLACE_SDRAM_TEXT Error captureSavedManager(Output* output, Song* song, ModContro
 } // namespace
 
 PLACE_SDRAM_TEXT Error Output::captureSavedPreset(Song* song, Clip* clip, PresetSaveValues& saved) {
+	// Held through every pass, so rebuilding a manager's patching can't fail once anything has changed.
+	PatchingReservation reservation;
 	auto capture = [&](SavePass pass) {
-		Error error = captureSavedManager(this, song, toModControllable(), &clip->paramManager, saved, pass);
+		Error error =
+		    captureSavedManager(this, song, toModControllable(), &clip->paramManager, saved, pass, reservation);
 		if (error != Error::NONE || type != OutputType::KIT) {
 			return error;
 		}
@@ -456,7 +537,8 @@ PLACE_SDRAM_TEXT Error Output::captureSavedPreset(Song* song, Clip* clip, Preset
 				row = song->findNoteRowForDrum(kit, drum);
 			}
 			if (row != nullptr) {
-				error = captureSavedManager(this, song, static_cast<SoundDrum*>(drum), &row->paramManager, saved, pass);
+				error = captureSavedManager(this, song, static_cast<SoundDrum*>(drum), &row->paramManager, saved, pass,
+				                            reservation);
 				if (error != Error::NONE) {
 					return error;
 				}
@@ -476,8 +558,9 @@ PLACE_SDRAM_TEXT Error Output::captureSavedPreset(Song* song, Clip* clip, Preset
 
 PLACE_SDRAM_TEXT Error Output::captureSavedDrumPreset(Song* song, SoundDrum* drum, ParamManager* manager,
                                                       PresetSaveValues& saved) {
+	PatchingReservation reservation;
 	for (SavePass pass : {SavePass::CHECK, SavePass::PREPARE, SavePass::APPLY}) {
-		Error error = captureSavedManager(this, song, drum, manager, saved, pass);
+		Error error = captureSavedManager(this, song, drum, manager, saved, pass, reservation);
 		if (error != Error::NONE) {
 			return error;
 		}

@@ -1,11 +1,81 @@
-// What the tests built on the firmware (this directory) read of it in place of its display.
+// What the tests built on the firmware (this directory) set and read of it in place of its hardware and the user.
 #pragma once
 #include "definitions_cxx.hpp"
+#include "gui/context_menu/overwrite_file.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_view.h"
+#include "model/song/song.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include <cstdint>
 
+// The firmware's count of UIs open and the one it keeps for getCurrentUI() while none is, during a song's load
+// (gui/ui/ui.cpp). ui.h doesn't declare them.
+namespace deluge::gui {
+// NOLINTBEGIN(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+extern int32_t numUIsOpen;
+extern UI* lastUIBeforeNullifying;
+// NOLINTEND(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+} // namespace deluge::gui
+
 namespace firmware_host {
-// The last error the firmware showed, which a test resets.
+// No UI shown, as before a test showed one: there's no current or root UI.
+inline void showNoUI() {
+	deluge::gui::numUIsOpen = 0;
+	deluge::gui::lastUIBeforeNullifying = nullptr;
+}
+
+// A UI open over the root one for as long as this lives, as one is while a song is written: the confirmation to
+// overwrite its file, which saves it (context_menu::OverwriteFile::acceptCurrentOption()). The save screen under it
+// can't be opened, as there's no card to browse (unbuilt_card.cpp).
+class SavingSong {
+public:
+	SavingSong() {
+		deluge::gui::setRootUILowLevel(&deluge::gui::sessionView);
+		deluge::gui::openUI(&deluge::gui::context_menu::overwriteFile);
+	}
+	SavingSong(const SavingSong&) = delete;
+	SavingSong& operator=(const SavingSong&) = delete;
+	SavingSong(SavingSong&&) = delete;
+	SavingSong& operator=(SavingSong&&) = delete;
+	~SavingSong() { showNoUI(); }
+};
+
+// The error the firmware last showed (Display::displayError()), which a test may clear.
 Error& shownError();
 // How many notifications the firmware has shown, e.g. a horizontal menu's of the value an edit set.
 int32_t& notificationsShown();
+
+// Playback running on the internal clock in session, as pressing play starts it, for as long as this lives. The audio
+// routine which would move it on isn't built (unbuilt_audio.cpp): a test says how many swung ticks the clock is past
+// the last one playback actioned (ticksIn()). No event is scheduled yet, so nothing holds the clock back; a clip
+// expecting one schedules it (PlaybackHandler::expectEvent()). samplesPerTick sets the song's tempo.
+class Playing {
+public:
+	explicit Playing(Song& song, double samplesPerTick = 2205) {
+		song.setTempoFromNumSamples(samplesPerTick, false);
+		currentPlaybackMode = &session;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE | PLAYBACK_SWITCHED_ON;
+		playbackHandler.nextTimerTickScheduled = 1;
+		playbackHandler.lastTimerTickActioned = 0;
+		playbackHandler.timeLastTimerTickBig = static_cast<uint64_t>(AudioEngine::audioSampleTimer) << 32;
+		playbackHandler.swungTicksTilNextEvent = INT32_MAX;
+		ticksIn(0);
+	}
+	Playing(const Playing&) = delete;
+	Playing& operator=(const Playing&) = delete;
+	Playing(Playing&&) = delete;
+	Playing& operator=(Playing&&) = delete;
+	~Playing() {
+		playbackHandler.playbackState = 0;
+		playbackHandler.nextTimerTickScheduled = 0;
+		currentPlaybackMode = nullptr;
+	}
+	// The clock is ticks swung ticks past the last one playback actioned.
+	static void ticksIn(int32_t ticks) {
+		playbackHandler.lastSwungTickActioned = playbackHandler.lastTimerTickActioned - ticks;
+	}
+};
 } // namespace firmware_host

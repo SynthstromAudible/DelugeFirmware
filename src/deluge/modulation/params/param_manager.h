@@ -167,6 +167,9 @@ public:
 	                                  bool automationChanged, bool paramAutomatedNow);
 
 	virtual ParamManagerForTimeline* toForTimeline();
+	// Automation which playback wasn't following may now be played: a timeline's manager has playback evaluate it at
+	// the next tick. A manager without a timeline, e.g. a backup, has none to play.
+	virtual void expectAutomationEvent(ModelStackWithThreeMainThings const* /*modelStack*/) {}
 
 	bool resonanceBackwardsCompatibilityProcessed;
 	uint8_t expressionParamSetOffset;
@@ -205,6 +208,7 @@ public:
 	bool mightContainAutomation();
 
 	ParamManagerForTimeline* toForTimeline() override;
+	void expectAutomationEvent(ModelStackWithThreeMainThings const* modelStack) override { expectEvent(modelStack); }
 
 	int32_t ticksTilNextEvent;
 	int32_t ticksSkipped;

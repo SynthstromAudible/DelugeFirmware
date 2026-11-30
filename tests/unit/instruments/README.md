@@ -6,7 +6,8 @@ A test's CC or pitch bend enters where the MIDI engine hands it to the firmware,
 `PlaybackHandler::midiCCReceived()` or `pitchBendReceived()`, and everything from there to the parameter is the
 firmware's code.
 
-They cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
+The parameter tests (`../parameters`) send the same input to a synth, for what it does to the parameters. These
+cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
 `Output::getModelStackWithParam()`.
 
 | Test | Shows |
@@ -24,7 +25,7 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 | `MidiFollowRecordsArrangementAutomationIntoTheTake` | A CC MIDI Follow sends during arrangement recording records into the take, not the session clip |
 | `AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan` | Each waiting MIDI Follow message starts from where the last left the parameter |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
-| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
+| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
 | `TheAutomationEditorCreatesARouteOnlyForAnEdit` | The automation editor looks a route up without creating it, and shows it at the value a turn edits |
 | `PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent` | Performance view's Select encoder turns on from the value it set, a step a detent |
@@ -45,6 +46,11 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 | `AMidiFollowTrackMuteIsntRepeatedForAnEditWhichWaited` | A Track channel's mute toggles its clip once |
 | `AMidiFollowTrackSoloIsntRepeatedForAnEditWhichWaited` | A Track channel's solo is done once |
 | `AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers` | A clip added to the arrangement during a song's write leaves the others' positions as they're written |
+| `ANewInstrumentsParametersAreBoundToItsBaselines` | A new synth's, kit's, drum's and audio output's parameters are bound to their owner's baselines |
+| `ADeletedKitRowsDrumGetsItsParametersBack` | A kit row is deleted; a row given the drum again gets its parameters back from the song's backups |
+| `ARowInAnotherClipIsBoundToTheSameDrum` | A second kit clip's row for the same drum is bound to it, and with Track Link follows its knob |
+| `AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft` | A clip is deleted from the song view; a new clip of the synth takes what it left |
+| `AnInstrumentIsReplacedInASongWhichGoesOn` | A new synth replaces the song's; the track keeps its learned knob and its Track Link |
 
 The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
 for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one
@@ -57,6 +63,13 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
 
 ## What isn't covered
 
+- Deleting an instrument's last clip, which removes the instrument from the song or puts it away (hibernation),
+  and bringing one back. The tests delete a kit row, a second clip, and replace a synth.
+- Three of the calls which bind parameters to their owner's baselines can't be told apart by these tests: in
+  `Song::backUpParamManager()`, in `Clip::solicitParamManager()` where it finds a backup, and in
+  `NoteRow::setDrum()`. Removing any one changes no result here, as the parameters arrive bound already: a binding
+  survives being moved to the backups and being cloned. Each would matter for parameters which arrive from another
+  owner, which no test here makes.
 - No audio is rendered and no note is played. The tests send CCs and pitch bend only.
 - MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
   wheel's test covers, but no test sends one.
