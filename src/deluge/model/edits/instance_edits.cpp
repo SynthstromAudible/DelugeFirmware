@@ -74,41 +74,129 @@ namespace {
 	return after_previous && before_next;
 }
 
+// The instance store: each track's record (project::Track::instances) is the store, and the output's list mirrors it
+// at the same index for the readers not yet on the table. Every Edit and model write changes both through these.
+
+/// @return @p output's track record, made when the records have none for it yet (an output added since the last
+///         refresh); nullptr for an output with no id (the records hold none).
+[[nodiscard]] project::Track* record_of(Context& ctx, const Output& output) {
+	const std::optional<uint32_t> id = output.id();
+	if (!id) {
+		return nullptr;
+	}
+	for (project::Track& track : ctx.model.topology.tracks) {
+		if (std::to_underlying(track.id) == *id) {
+			return &track;
+		}
+	}
+	return &ctx.model.topology.tracks.emplace_back(project::Track{.id = project::TrackId{*id}});
+}
+
+/// @return @p clip's id in the records: 0 for none.
+[[nodiscard]] project::ClipId record_clip(const Clip* clip) {
+	return project::ClipId{clip != nullptr ? clip->id() : 0};
+}
+
+/// @brief Inserts an instance in position order into @p output's record and its list.
+/// @return Its index, or nullopt with nothing changed when there was no room.
+[[nodiscard]] std::optional<int32_t> store_insert(Context& ctx, Output& output, Clip* clip, int32_t pos, int32_t length,
+                                                  project::InstanceId id) {
+	project::Track* record = record_of(ctx, output);
+	if (!output.clipInstances.reserveExtra(1)) {
+		return std::nullopt;
+	}
+	const std::expected<int32_t, project::AllocError> at = output.clipInstances.insertSorted(pos);
+	if (!at) {
+		return std::nullopt; // not reached: the room was reserved above
+	}
+	AudioExcludedSection section; // the render walks the arrangement's instances: it sees this one whole
+	ClipInstance& instance = output.clipInstances[*at];
+	instance.clip = clip;
+	instance.length = length;
+	instance.id = id;
+	if (record != nullptr) {
+		record->instances.insert(record->instances.begin() + *at,
+		                         project::Instance{.id = id, .clip = record_clip(clip), .pos = pos, .length = length});
+	}
+	bridge::mark_topology_dirty();
+	return *at;
+}
+
+/// @brief Erases the instance at @p index of @p output from its record and its list.
+void store_erase(Context& ctx, Output& output, int32_t index) {
+	project::Track* record = record_of(ctx, output);
+	AudioExcludedSection section;
+	output.clipInstances.erase(output.clipInstances.begin() + index);
+	if (record != nullptr && index < std::ssize(record->instances)) {
+		record->instances.erase(record->instances.begin() + index);
+	}
+	bridge::mark_topology_dirty();
+}
+
+/// @brief Sets the instance at @p index of @p output: its position, length and clip, each when given.
+void store_set(Context& ctx, Output& output, int32_t index, std::optional<int32_t> pos, std::optional<int32_t> length,
+               std::optional<Clip*> clip) {
+	project::Track* record = record_of(ctx, output);
+	AudioExcludedSection section;
+	ClipInstance& instance = output.clipInstances[index];
+	project::Instance* held =
+	    record != nullptr && index < std::ssize(record->instances) ? &record->instances[index] : nullptr;
+	if (pos) {
+		instance.pos = *pos;
+		if (held != nullptr) {
+			held->pos = *pos;
+		}
+	}
+	if (length) {
+		instance.length = *length;
+		if (held != nullptr) {
+			held->length = *length;
+		}
+	}
+	if (clip) {
+		instance.clip = *clip;
+		if (held != nullptr) {
+			held->clip = record_clip(*clip);
+		}
+	}
+	bridge::mark_topology_dirty();
+}
+
+/// @brief Empties @p output's record and its list.
+void store_clear(Context& ctx, Output& output) {
+	project::Track* record = record_of(ctx, output);
+	AudioExcludedSection section;
+	output.clipInstances.clear();
+	if (record != nullptr) {
+		record->instances.clear();
+	}
+	bridge::mark_topology_dirty();
+}
+
 } // namespace
 
 namespace writes {
 
 std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* clip, int32_t pos, int32_t length) {
 	model::InstanceOperation operation{ctx.song};
-	const std::expected<int32_t, project::AllocError> at = output.clipInstances.insertSorted(pos);
-	if (!at) {
+	const project::InstanceId id = ctx.model.topology.mint_instance();
+	if (!store_insert(ctx, output, clip, pos, length, id)) {
 		return std::nullopt;
 	}
-	const project::InstanceId id = ctx.model.topology.mint_instance();
-	ClipInstance& instance = output.clipInstances[*at];
-	instance.clip = clip;
-	instance.length = length;
-	instance.id = id;
-	bridge::mark_topology_dirty();
 	return id;
 }
 
 void erase(Context& ctx, Output& output, project::InstanceId id) {
 	model::InstanceOperation operation{ctx.song};
 	if (const std::optional<int32_t> at = instance_index(output, id)) {
-		output.clipInstances.erase(output.clipInstances.begin() + *at);
+		store_erase(ctx, output, *at);
 	}
 }
 
 void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip) {
 	model::InstanceOperation operation{ctx.song};
 	if (const std::optional<int32_t> at = instance_index(output, id)) {
-		ClipInstance& instance = output.clipInstances[*at];
-		instance.length = length;
-		if (clip) {
-			instance.clip = *clip;
-		}
-		bridge::mark_topology_dirty();
+		store_set(ctx, output, *at, std::nullopt, length, clip);
 	}
 }
 
@@ -116,7 +204,7 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 	model::InstanceOperation operation{ctx.song};
 	for (int32_t i = 0; i < std::ssize(output.clipInstances);) {
 		if (output.clipInstances[i].clip == &clip) {
-			output.clipInstances.erase(output.clipInstances.begin() + i);
+			store_erase(ctx, output, i);
 		}
 		else {
 			i++;
@@ -126,12 +214,18 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 
 void clear(Context& ctx, Output& output) {
 	model::InstanceOperation operation{ctx.song};
-	output.clipInstances.clear();
+	store_clear(ctx, output);
 }
 
 void swap(Context& ctx, Output& a, Output& b) {
 	model::InstanceOperation operation{ctx.song};
+	project::Track* record_a = record_of(ctx, a);
+	project::Track* record_b = record_of(ctx, b);
+	AudioExcludedSection section;
 	a.clipInstances.swap(b.clipInstances);
+	if (record_a != nullptr && record_b != nullptr) {
+		std::swap(record_a->instances, record_b->instances);
+	}
 	bridge::mark_topology_dirty();
 }
 
@@ -150,17 +244,8 @@ std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 	}
 	const project::InstanceId id = id_ ? *id_ : ctx.model.topology.mint_instance();
 	Inverse inverse = make_inverse<RemoveInstance>(track_, id);
-	const std::expected<int32_t, project::AllocError> at = output->clipInstances.insertSorted(fields_.pos);
-	if (!at) {
+	if (!store_insert(ctx, *output, *clip, fields_.pos, fields_.length, id)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
-	}
-	{
-		AudioExcludedSection section; // the render walks the arrangement's instances: it sees this one whole
-		ClipInstance& instance = output->clipInstances[*at];
-		instance.clip = *clip;
-		instance.length = fields_.length;
-		instance.id = id;
-		bridge::mark_topology_dirty();
 	}
 	id_ = id;
 	return inverse;
@@ -176,7 +261,7 @@ std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
 	const ClipInstance& instance = output->clipInstances[*index];
 	Inverse inverse = make_inverse<AddInstance>(
 	    track_, InstanceFields{.clip = id_of(instance.clip), .pos = instance.pos, .length = instance.length}, id_);
-	output->clipInstances.erase(output->clipInstances.begin() + *index);
+	store_erase(ctx, *output, *index);
 	return inverse;
 }
 
@@ -191,27 +276,17 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 	const ClipInstance moved = from->clipInstances[*index];
 	Inverse inverse = make_inverse<MoveInstance>(to_, id_, from_, moved.pos);
 	if (from == to && keeps_order(*from, *index, pos_)) {
-		AudioExcludedSection section; // the render walks the arrangement's instances
-		from->clipInstances[*index].pos = pos_;
-		bridge::mark_topology_dirty();
+		store_set(ctx, *from, *index, pos_, std::nullopt, std::nullopt);
 		return inverse;
 	}
 	// Out of its place and into the new one: the room first, so the insert cannot fail once the erase is done
 	if (!to->clipInstances.reserveExtra(1)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
-	from->clipInstances.erase(from->clipInstances.begin() + *index);
-	const std::expected<int32_t, project::AllocError> at = to->clipInstances.insertSorted(pos_);
-	if (!at) {
+	AudioExcludedSection section; // the render sees it gone from one place and in the other at once
+	store_erase(ctx, *from, *index);
+	if (!store_insert(ctx, *to, moved.clip, pos_, moved.length, id_)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM); // not reached: the room was reserved above
-	}
-	{
-		AudioExcludedSection section;
-		ClipInstance& instance = to->clipInstances[*at];
-		instance.clip = moved.clip;
-		instance.length = moved.length;
-		instance.id = moved.id;
-		bridge::mark_topology_dirty();
 	}
 	return inverse;
 }
@@ -223,11 +298,8 @@ std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
 	if (!index) {
 		return std::unexpected(Error::BUG);
 	}
-	ClipInstance& instance = output->clipInstances[*index];
-	Inverse inverse = make_inverse<ResizeInstance>(track_, id_, instance.length);
-	AudioExcludedSection section; // the render walks the arrangement's instances
-	instance.length = length_;
-	bridge::mark_topology_dirty();
+	Inverse inverse = make_inverse<ResizeInstance>(track_, id_, output->clipInstances[*index].length);
+	store_set(ctx, *output, *index, std::nullopt, length_, std::nullopt);
 	return inverse;
 }
 
@@ -239,12 +311,9 @@ std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
 	if (!index || !clip) {
 		return std::unexpected(Error::BUG);
 	}
-	ClipInstance& instance = output->clipInstances[*index];
+	const ClipInstance& instance = output->clipInstances[*index];
 	Inverse inverse = make_inverse<SetInstanceClip>(track_, id_, id_of(instance.clip), instance.length);
-	AudioExcludedSection section; // the render walks the arrangement's instances
-	instance.clip = *clip;
-	instance.length = length_;
-	bridge::mark_topology_dirty();
+	store_set(ctx, *output, *index, std::nullopt, length_, *clip);
 	return inverse;
 }
 
@@ -277,9 +346,8 @@ std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
 	Inverse inverse = make_inverse<ShiftInstances>(track_, std::move(moved), -amount_);
 	AudioExcludedSection section; // the render walks the arrangement's instances: the whole run moves at once
 	for (const int32_t index : indices) {
-		output->clipInstances[index].pos += amount_;
+		store_set(ctx, *output, index, output->clipInstances[index].pos + amount_, std::nullopt, std::nullopt);
 	}
-	bridge::mark_topology_dirty();
 	return inverse;
 }
 

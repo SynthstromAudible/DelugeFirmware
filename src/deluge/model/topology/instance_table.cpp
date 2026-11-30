@@ -16,10 +16,14 @@
  */
 #include "model/topology/instance_table.h"
 
+#include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "project/song.h"
+#include "project/topology/topology.h"
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <utility>
@@ -67,14 +71,36 @@ std::span<const InstanceView> InstanceTable::of(const Output& output) const noex
 }
 
 void publish_instances(::Song& song) {
+	// Every clip either list holds, by id, so each instance's clip is found once per publish
+	std::vector<std::pair<uint32_t, Clip*>> clips;
+	clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
+	for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (Clip* clip : *list) {
+			clips.emplace_back(clip->id(), clip);
+		}
+	}
+	std::ranges::sort(clips, {}, &std::pair<uint32_t, Clip*>::first);
+	const auto clip_for = [&](project::ClipId id) -> Clip* {
+		const auto at = std::ranges::lower_bound(clips, std::to_underlying(id), {}, &std::pair<uint32_t, Clip*>::first);
+		return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
+	};
+
 	auto table = std::make_unique<InstanceTable>();
 	table->song = &song;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		TrackInstances& track = table->tracks.emplace_back(
-		    TrackInstances{.id = project::TrackId{output->id().value_or(0)}, .runtime = output});
-		track.views.reserve(output->clipInstances.size());
-		for (const ClipInstance& instance : output->clipInstances) {
-			track.views.push_back(view_of(instance));
+		const project::TrackId id{output->id().value_or(0)};
+		TrackInstances& track = table->tracks.emplace_back(TrackInstances{.id = id, .runtime = output});
+		const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
+		if (record == nullptr) {
+			continue; // an output the records do not hold yet holds no instance
+		}
+		track.views.reserve(record->instances.size());
+		for (const project::Instance& instance : record->instances) {
+			track.views.push_back(
+			    InstanceView{.id = instance.id,
+			                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
+			                 .pos = instance.pos,
+			                 .length = instance.length});
 		}
 	}
 	AudioExcludedSection section; // the render reads the slot: swap it with the render held off

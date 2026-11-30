@@ -84,21 +84,6 @@ std::optional<uint32_t> refreshed_generation;
 	return device;
 }
 
-/// The output's instances, each keeping the id it carries or given a new one by @p ids.
-void read_instances(Output& output, Track& track, Topology& ids) {
-	for (ClipInstance& instance : output.clipInstances) {
-		if (!instance.id) {
-			instance.id = ids.mint_instance();
-		}
-		track.instances.push_back(Instance{
-		    .id = *instance.id,
-		    .clip = ClipId{instance.clip != nullptr ? instance.clip->id() : 0},
-		    .pos = instance.pos,
-		    .length = instance.length,
-		});
-	}
-}
-
 void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, Topology& topology) {
 	for (size_t i = 0; i < clips.size(); ++i) {
 		const Clip* clip = clips[i];
@@ -121,7 +106,10 @@ Topology read_topology(::Song& song, Topology& ids) {
 			continue;
 		}
 		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-		read_instances(*output, track, ids);
+		// The instances are the records' own: every write changes them there, so the track keeps what it held
+		if (const Track* held = ids.track(TrackId{*id})) {
+			track.instances = held->instances;
+		}
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
 	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);

@@ -1945,30 +1945,6 @@ void instance_edits_target(Song* song) {
 	revert_checked(BEFORE, false, false);
 	check(instance_at(*row, *b) == std::pair{p + 504, 50}, "instance-edits: undoing the shift forward moves it back");
 
-	// A shift over an instance placed since the last refresh, with no id yet: it is given one, and the undo finds it
-	std::optional<deluge::model::InstanceOperation> raw_place{std::in_place, currentSong}; // republished when it ends
-	const int32_t raw_at = row->clipInstances.insertSorted(p + 2000).value_or(-1);
-	check(raw_at >= 0, "instance-edits: a raw instance is placed");
-	if (raw_at >= 0) {
-		{
-			AudioExcludedSection section;
-			row->clipInstances[raw_at].length = 20;
-			deluge::bridge::mark_topology_dirty();
-		}
-		raw_place.reset();
-		edits::ShiftInstances over{track, p + 1900, 48};
-		check(edits::apply(ctx, over, kStep) == Error::NONE,
-		      "instance-edits: a shift over an id-less instance applies");
-		const std::optional<int32_t> raw = edits::instance_index(*row, *row->clipInstances[raw_at].id);
-		check(raw && row->clipInstances[*raw].pos == p + 2048,
-		      "instance-edits: the id-less instance moved, given an id");
-		const project::InstanceId raw_id = *row->clipInstances[raw_at].id;
-		revert_checked(BEFORE, false, false);
-		check(instance_at(*row, raw_id) == std::pair{p + 2000, 20}, "instance-edits: the undo moves it back by its id");
-		edits::RemoveInstance remove_raw{track, raw_id};
-		check(edits::apply(ctx, remove_raw, nullptr) == Error::NONE, "instance-edits: the raw instance is removed");
-	}
-
 	// An id the arrangement does not hold: refused, nothing changed
 	{
 		const std::size_t before = row->clipInstances.size();
