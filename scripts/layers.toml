@@ -339,6 +339,7 @@ exclude = [
     "src/deluge/gui/ui/shell_guest_knobs.h",
     "src/deluge/gui/ui/shell_host/*",
     "src/deluge/gui/views/audio_clip_root.cpp",
+    "src/deluge/gui/views/performance_root.cpp",
 ]
 pattern = '^(ui/scenes/|ui/shell/)'
 reason = "the legacy tree reaches the scenes and the shell only through the host files that wire them"

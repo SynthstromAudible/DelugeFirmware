@@ -151,11 +151,11 @@ deluge::ui::widgets::core::Response PerformEditorItem::draw(deluge::ui::widgets:
 	if (mode == PerformanceEditing::Disabled) {
 		// `DISABLED` is main's `return nullptr`, i.e. go up a level. `render_resp.entered` is left set, and
 		// `MenuScene::after_render`'s leaf arm ascends. No request is filed: legacy does not touch
-		// `performanceView` on this arm either.
+		// the performance view on this arm either.
 		return state.tick.render_resp;
 	}
 
-	// The request carries the mode; the dispatcher writes the performance view's two bools from it
+	// The request carries the mode; the dispatcher closes the menu and sets it on the performance view's scene
 	// (`openPerformanceView`, `gui/ui/shell_action_dispatch.cpp`).
 	state.walk.pending_action =
 	    MenuActionRequest{.action = MenuAction::OpenPerformanceView, .arg = static_cast<uint16_t>(mode)};

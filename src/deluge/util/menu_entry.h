@@ -70,7 +70,7 @@
 ///     (`nodes::AudioRecorderItem::on_focus`). Shift+select on a file does not diverge --
 ///     `BrowserScene` decides it with the press, as legacy's `editingKit() && shift` branch does.
 ///  3. **`perform_editor` shows the performance view's own mode.** It reads
-///     `UiFacts::performance_editing_mode()`, which the host answers from `PerformanceView`'s two bools, so the
+///     `UiFacts::performance_editing_mode()`, which the host answers from the performance scene's mode, so the
 ///     item and the view cannot disagree.
 ///  4. **The settings items that write flash notify the owner.** Each writes its DEVICE row through the device port,
 ///     whose store sets the flash setting and does the rest of main's `writeCurrentValue`: for the two screensaver

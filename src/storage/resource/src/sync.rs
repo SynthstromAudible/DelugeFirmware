@@ -175,12 +175,71 @@ pub(crate) mod stubs {
         ENTER_COUNT.with(|c| c.set(0));
         EXIT_COUNT.with(|c| c.set(0));
     }
+
+    /// The heaps' section hooks, as the app registers them (`src/deluge/memory/heaps.cpp`): every
+    /// context but the audio render masks for a heap step, here through the same critical section the
+    /// manager's [`super::Masked`] takes.
+    extern "C" fn heap_section_enter() -> bool {
+        if deluge_in_audio_context() {
+            return false;
+        }
+        ENTER_CRITICAL_SECTION();
+        true
+    }
+    extern "C" fn heap_section_exit() {
+        EXIT_CRITICAL_SECTION();
+    }
+
+    /// A heap over `buf` for a test, as the app's heaps are: its steps mask (the hooks are the
+    /// process's, registered once), so two threads sharing it serialize as two contexts do on the
+    /// device.
+    pub fn test_heap(buf: &mut [u128]) -> *mut deluge_base_alloc::DelugeHeap {
+        static HOOKS: std::sync::Once = std::sync::Once::new();
+        HOOKS.call_once(|| {
+            // SAFETY: the hooks are callable from every test thread; registered before the heap
+            // below exists.
+            unsafe {
+                deluge_base_alloc::section::deluge_heap_set_section_hooks(
+                    Some(heap_section_enter),
+                    Some(heap_section_exit),
+                    None,
+                )
+            };
+        });
+        // SAFETY: `buf` outlives every use the caller makes of the heap.
+        unsafe {
+            deluge_base_alloc::deluge_heap_create(buf.as_mut_ptr() as *mut u8, buf.len() * 16)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::stubs::*;
     use super::*;
+
+    #[test]
+    fn a_test_heaps_steps_mask_as_the_apps_do() {
+        // The app's heaps mask every step but the audio render's (`heaps.cpp` registers the hooks at
+        // boot); a test heap shared by two threads races its TLSF without them.
+        let mut buf = std::vec![0u128; 4096];
+        let h = test_heap(&mut buf);
+        deluge_in_audio_context_set(false);
+        cs_reset_counts();
+        let p = unsafe { deluge_base_alloc::deluge_alloc(h, 64, 16) };
+        assert!(!p.is_null());
+        assert!(cs_enter_count() >= 1, "a thread-mode heap step must mask");
+        assert_eq!(cs_exit_count(), cs_enter_count());
+        deluge_in_audio_context_set(true);
+        cs_reset_counts();
+        unsafe { deluge_base_alloc::deluge_free(h, p) };
+        assert_eq!(
+            cs_enter_count(),
+            0,
+            "the audio render's heap step must not mask"
+        );
+        deluge_in_audio_context_set(false);
+    }
 
     #[test]
     fn thread_mode_masks_rmw() {

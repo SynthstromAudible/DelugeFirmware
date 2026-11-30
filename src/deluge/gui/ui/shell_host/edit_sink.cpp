@@ -4,7 +4,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
@@ -311,7 +311,9 @@ void HostEditSink::learned_written(const project::ParamAddress& address, int32_t
 		automationView.possiblyRefreshAutomationEditorGrid(of_song ? nullptr : clip, lane->kind, lane->id);
 	}
 	else {
-		performanceView.possiblyRefreshPerformanceViewDisplay(lane->kind, lane->id, knob_pos);
+		if (address.space == project::ParamSpace::ENGINE) {
+			(void)performanceViewShowsParam(address.id, knob_pos);
+		}
 	}
 }
 

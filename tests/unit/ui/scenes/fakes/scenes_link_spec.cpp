@@ -26,9 +26,9 @@ describe scenes_link("the scenes library with no app", ${
 			expect(static_cast<std::size_t>(scene->kind())).to_equal(i);
 		}
 		// The menu, rename, the context menu, the browser, the marker editor, the recorder, the slicer, the audio clip,
-		// the save browser, the song browser, the preset load browser, the pattern load browser and the three overlays
-		// (the param popup, the count-in and the screensaver).
-		expect(registered).to_equal(std::size_t{15});
+		// the save browser, the song browser, the preset load browser, the pattern load browser, the performance view and
+		// the three overlays (the param popup, the count-in and the screensaver).
+		expect(registered).to_equal(std::size_t{16});
 	});
 });
 // clang-format on

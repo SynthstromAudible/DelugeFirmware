@@ -114,7 +114,7 @@ mod tests {
     fn arena(bytes: usize) -> (Vec<u128>, *mut deluge_base_alloc::DelugeHeap) {
         let words = bytes.div_ceil(16);
         let mut buf = vec![0u128; words];
-        let h = unsafe { deluge_heap_create(buf.as_mut_ptr() as *mut u8, words * 16) };
+        let h = crate::sync::stubs::test_heap(&mut buf);
         (buf, h)
     }
 
@@ -1677,7 +1677,7 @@ mod tests {
     fn eviction_revalidate_never_frees_leased() {
         reset_evicts();
         let mut buf = std::vec![0u128; (256 * 1024usize).div_ceil(16)];
-        let heap = unsafe { deluge_heap_create(buf.as_mut_ptr() as *mut u8, buf.len() * 16) };
+        let heap = crate::sync::stubs::test_heap(&mut buf);
         let m = unsafe { resource_create(heap, 2, 2) }; // 2 chunk slots
         let asset = unsafe {
             resource_define_asset(
@@ -1722,7 +1722,7 @@ mod tests {
         unsafe impl Send for H {}
 
         let mut buf = std::vec![0u128; (512 * 1024usize).div_ceil(16)];
-        let heap = unsafe { deluge_heap_create(buf.as_mut_ptr() as *mut u8, buf.len() * 16) };
+        let heap = crate::sync::stubs::test_heap(&mut buf);
         let m = unsafe { resource_create(heap, 2, 16) };
         let asset = unsafe {
             resource_define_asset(
@@ -1801,7 +1801,7 @@ mod tests {
         const DEADLINE: Duration = Duration::from_secs(30);
 
         let mut buf = std::vec![0u128; (512 * 1024usize).div_ceil(16)];
-        let heap = unsafe { deluge_heap_create(buf.as_mut_ptr() as *mut u8, buf.len() * 16) };
+        let heap = crate::sync::stubs::test_heap(&mut buf);
         let m = unsafe { resource_create(heap, 2, CHUNK_CAP) };
         let asset = unsafe {
             resource_define_asset(

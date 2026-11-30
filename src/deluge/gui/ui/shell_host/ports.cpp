@@ -7,6 +7,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 namespace deluge::gui::shell_host {
@@ -45,6 +46,9 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .view_actions = &gui::shell_host::view_actions(),
 	    .root_views = &gui::shell_host::root_views(),
 	    .macros = &gui::shell_host::session_macros(),
+	    .performance = &gui::shell_host::performance_params(),
+	    .performance_layouts = &gui::shell_host::performance_layouts(),
+	    .performance_root = &gui::shell_host::performance_root(),
 	    .catalogue = &gui::shell_host::catalogue(),
 	    .card_actions = &gui::shell_host::card_actions(),
 	    .favourites = &gui::shell_host::favourites(),
@@ -58,6 +62,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::overlay::screensaver_scene().set_device(ports.device);
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_ports(&ports);
+	deluge::ui::scenes::performance::performance_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

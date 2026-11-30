@@ -146,7 +146,11 @@ add_library(deluge_ui_scenes STATIC
     # RootUI`), and therefore the first for which `Scene::is_root()` is true. See
     # `audio_clip/audio_clip_scene.h`.
     audio_clip/audio_clip_scene.cpp
-    audio_clip/present.cpp)
+    audio_clip/present.cpp
+    performance/performance_gestures.cpp
+    performance/performance_layout.cpp
+    performance/performance_scene.cpp
+    performance/present.cpp)
 target_include_directories(deluge_ui_scenes PUBLIC
     ${SHARED_INCLUDE}
     ${CMAKE_CURRENT_LIST_DIR}/../../../include

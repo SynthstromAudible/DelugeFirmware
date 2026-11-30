@@ -2,7 +2,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/performance_view.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include <version.h>
 
@@ -38,11 +38,17 @@ public:
 		return false;
 	}
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override {
-		// `EditingMode::readCurrentValue`: `defaultEditingMode` first, then `editingParam`.
-		if (!performanceView.defaultEditingMode) {
-			return PerformanceEditing::Disabled;
+		// `EditingMode::readCurrentValue`: the performance view's editing mode.
+		using deluge::ui::scenes::performance::EditingMode;
+		switch (deluge::ui::scenes::performance::performance_scene().state().mode) {
+		case EditingMode::Value:
+			return PerformanceEditing::Value;
+		case EditingMode::Param:
+			return PerformanceEditing::Param;
+		case EditingMode::Off:
+			break;
 		}
-		return performanceView.editingParam ? PerformanceEditing::Param : PerformanceEditing::Value;
+		return PerformanceEditing::Disabled;
 	}
 	[[nodiscard]] int32_t battery_millivolts() const override { return batteryMV; }
 	[[nodiscard]] std::string_view firmware_version() const override { return kFirmwareVersionString; }

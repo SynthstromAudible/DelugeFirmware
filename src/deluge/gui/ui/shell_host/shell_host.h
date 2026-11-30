@@ -9,6 +9,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -163,6 +165,29 @@ void dispatchRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
+/// @brief The performance scene's song params (`shell_host/performance_params.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::PerformanceParams& performance_params();
+/// @brief The performance view's layout file (`shell_host/performance_layouts.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::PerformanceLayouts& performance_layouts();
+/// @brief Forget the layout file's read, as a boot has not made it: the next request reads the card again (the
+///        settings channel's scenario reads it a second time through its real entry point).
+void forgetPerformanceLayoutRead();
+/// @brief The session or arranger under the performance view (`shell_host/performance_root.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::PerformanceRoot& performance_root();
+/// @brief Apply the transition the performance view asked for this turn, after the scene's turn.
+void dispatchPerformanceRootOpens();
+/// @brief The performance view's graphics routine: the session's or arranger's per-frame cues beneath it.
+void performanceRootGraphicsRoutine();
+/// @brief The session's or arranger's own timer, under the performance view, when it is due.
+void performanceRootTimer();
+/// @return Milliseconds until that timer is due, or -1 with none set.
+[[nodiscard]] int32_t performanceRootTimerMs();
+
+/// @brief The layout file's bytes read into columns; none when they are not a layout file.
+[[nodiscard]] std::optional<deluge::ui::scenes::bind::PerformanceLayout>
+performance_layout_from_xml(std::span<uint8_t> bytes);
+/// @brief The layout file's bytes for @p layout, its document head included.
+[[nodiscard]] std::string performance_layout_to_xml(const deluge::ui::scenes::bind::PerformanceLayout& layout);
 
 /// @brief Give the overlays, the slicer and the audio clip scene the app's ports they read. Idempotent; the boot and
 ///        every guest open call it.

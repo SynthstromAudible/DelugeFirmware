@@ -1,0 +1,28 @@
+# Undo in the performance view: a column press, BACK undoes it, SHIFT + BACK redoes it; then two presses in quick
+# succession, undone together.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  pad 0 4 down
+2120  pad 0 4 up
+2800  snapshot pressed
+3100  button Back down
+3120  button Back up
+3800  snapshot undone
+4100  button Shift down
+4200  button Back down
+4220  button Back up
+4300  button Shift up
+5000  snapshot redone
+5300  pad 1 4 down
+5420  pad 1 4 up
+5500  pad 2 4 down
+5620  pad 2 4 up
+6300  snapshot two_pressed
+6600  button Back down
+6620  button Back up
+7300  snapshot two_undone
+7600  quit

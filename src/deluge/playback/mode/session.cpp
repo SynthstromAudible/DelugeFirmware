@@ -18,7 +18,7 @@
 #include "playback/mode/session.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"

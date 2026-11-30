@@ -568,21 +568,11 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// The same hazard shows up three times already. `opened()` guards it for a refused open,
 	// `timerCallback`'s close check for the short-Back exit, and `closePortedMenu` rules out
 	// `closeGuest()` as an implementation for it (`gui/ui/shell_action_dispatch.cpp`). The path none
-	// of the three covers: **three of the `MenuAction` arms end in `openUI(...)`** --
-	// `openPerformanceView` and the two context menus (`OpenSongMidiLearn`, `OpenSongMacros`). And legacy's own
-	// `NO_NAVIGATION` semantics mean the menu correctly stays on the shell stack when they do. So
-	// `timerCallback`'s no-input-scene close does not fire, control reaches the `rearmTimer` below, and the UI that has
-	// just been opened over the guest gets the timer.
+	// of the three covers is a `MenuAction` arm that ends in a legacy `openUI(...)` while the menu stays on the shell
+	// stack: no arm does today (the performance view's editing mode closes the menu, and the song's MIDI-learn window
+	// and macros menu are scenes on the guest's own stack), so this guard is defence in depth for the next one.
 	//
-	// **The guard is on `getCurrentUI()`, not on that list**, so it does not go stale when the list
-	// does.
-	//
-	// **What that costs, bounded honestly.** The two context menus inherit `UI::timerCallback`'s
-	// `return DEALT_WITH` (`gui/ui/ui.h`) and no `gui/context_menu/` class overrides it, so for
-	// those two it is inert. `PerformanceView::timerCallback` is not inert: it forwards into
-	// `sessionView.timerCallback()` or `arrangerView.timerCallback()`
-	// (`PerformanceView::timerCallback`). Not a wedge -- but a
-	// `timerCallback` legacy never delivers.
+	// **The guard is on `getCurrentUI()`, not on a list of such arms**, so it does not go stale when the arms change.
 	//
 	// **Returning early cannot strand the guest, and that is by construction rather than by luck.**
 	// When the UI opened above it closes, `closeUI` unsets `UI_SPECIFIC` and
