@@ -120,6 +120,21 @@ describe document("the model's parts of a whole song", ${
 		expect(static_cast<int>(a.clips.at(11).note_rows.front().colour_offset)).to_equal(2);
 	});
 
+	it("links a kit clip's rows to their drums, and a synth clip's rows to none", _ {
+		std::string linked = kSong;
+		const auto link = [&](const std::string& row, const std::string& with) {
+			linked.replace(linked.find(row), row.size(), with);
+		};
+		link(R"(<noteRow colourOffset="2"/>)", R"(<noteRow colourOffset="2" drumId="5"/>)");
+		link(R"(<noteRow y="60"/>)", R"(<noteRow y="60" drumId="5"/>)");
+		SongDocument a = decoded(linked.c_str());
+		const auto& kit_row = a.clips.at(11).note_rows.front().kit_row;
+		expect(kit_row.has_value()).to_be_true();
+		expect(std::to_underlying(kit_row.value_or(KitRowId{0}))).to_equal(5U);
+		expect(a.clips.at(10).note_rows.front().kit_row.has_value()).to_be_false();
+		expect(through_json(a)).to_equal(a);
+	});
+
 	it("gives a pre-id song ids in document order", _ {
 		std::string noIds = kSong;
 		for (const char* id : {" id=\"1\"", " id=\"2\"", " id=\"3\"", " id=\"4\"", " id=\"5\"", " id=\"6\"",

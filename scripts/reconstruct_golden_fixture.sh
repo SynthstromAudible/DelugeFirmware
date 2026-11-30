@@ -33,19 +33,23 @@ PROJ="$GOLDEN_DIR/${FIXTURE}_proj"
 
 # Rebuild the fixture's project tree from the backup. The backup stores the song's samples in a
 # flat folder next to the song, with '/' replaced by '_' in the names (e.g. SAMPLES/DRUMS/Kick/
-# Kick 21.wav -> Cordae/DRUMS_Kick_Kick 21.wav); reverse that into a normal SD-card tree.
+# Kick 21.wav -> Cordae/DRUMS_Kick_Kick 21.wav); reverse that into a normal SD-card tree. Built beside $PROJ and renamed
+# into place, so a run that finds $PROJ finds it whole.
 reconstruct_project() {
 	[ -f "$SONG_DIR/$SONG_XML" ] || { echo "ERROR: '$SONG_DIR/$SONG_XML' not found (set DELUGE_BACKUP/FIXTURE)" >&2; exit 2; }
 	# Collected samples live in the single subfolder next to the song (mangled '/'->'_' names).
 	local sub; sub="$(find "$SONG_DIR" -mindepth 1 -maxdepth 1 -type d | head -1)"
 	echo "reconstructing project from '$SONG_DIR' -> $PROJ" >&2
-	rm -rf "$PROJ"; mkdir -p "$PROJ/SONGS"
-	cp "$SONG_DIR/$SONG_XML" "$PROJ/SONGS/$SONG_XML"
+	mkdir -p "$GOLDEN_DIR"
+	local tmp; tmp="$(mktemp -d "$GOLDEN_DIR/.${FIXTURE}_proj.XXXXXX")"
+	BUILDING="$tmp"
+	mkdir -p "$tmp/SONGS"
+	cp "$SONG_DIR/$SONG_XML" "$tmp/SONGS/$SONG_XML"
 	local ref rel mangled src ok=0 miss=0
 	while IFS= read -r ref; do
 		rel="${ref#SAMPLES/}"; mangled="${rel//\//_}"; src="$sub/$mangled"
 		if [ -f "$src" ]; then
-			mkdir -p "$PROJ/$(dirname "$ref")"; cp "$src" "$PROJ/$ref"; ok=$((ok+1))
+			mkdir -p "$tmp/$(dirname "$ref")"; cp "$src" "$tmp/$ref"; ok=$((ok+1))
 		else
 			echo "  WARN missing sample: $src" >&2; miss=$((miss+1))
 		fi
@@ -56,7 +60,19 @@ reconstruct_project() {
 	done < <(grep -hoE '(fileName|filePath)="[^"]*"' "$SONG_DIR/$SONG_XML" \
 		| sed -E 's/^(fileName|filePath)="//; s/"$//' | sort -u)
 	echo "  samples: $ok copied, $miss missing" >&2
+	rename_into_place "$tmp" "$PROJ"
+	BUILDING=""
 }
+
+# Renames the directory $1 to $2, or discards $1 when another run has made $2 first: a rename onto a directory that
+# exists fails, rather than nesting this copy inside it.
+rename_into_place() {
+	python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null || rm -rf -- "${1:?}"
+}
+
+# The tree being built, removed if the run ends before renaming it into place (an error, or a kill).
+BUILDING=""
+trap '[ -n "$BUILDING" ] && rm -rf -- "${BUILDING:?}"' EXIT
 
 # The SHA-256 of the files named, as one line of hex per file.
 sha256() {
@@ -76,13 +92,14 @@ upgraded_tree() {
 	if [ ! -d "$out" ]; then
 		mkdir -p "$GOLDEN_DIR/${FIXTURE}_upgraded"
 		tmp="$(mktemp -d "$GOLDEN_DIR/${FIXTURE}_upgraded/.build.XXXXXX")"
+		BUILDING="$tmp"
 		cp -al "$PROJ/." "$tmp/" 2>/dev/null || cp -a "$PROJ/." "$tmp/"
 		rm "$tmp/SONGS/$SONG_XML"
 		"$target" "$PROJ/SONGS/$SONG_XML" --out "$tmp/SONGS" --card "$PROJ" --report "$tmp.report.json" >&2 \
-			|| { echo "ERROR: deluge-upgrade could not upgrade $SONG_XML" >&2; rm -rf "$tmp" "$tmp.report.json"; exit 2; }
+			|| { echo "ERROR: deluge-upgrade could not upgrade $SONG_XML" >&2; rm -f "$tmp.report.json"; exit 2; }
 		rm -f "$tmp.report.json"
-		# A rename onto a directory another run has made fails, rather than nesting this copy inside it.
-		python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$tmp" "$out" 2>/dev/null || rm -rf "$tmp"
+		rename_into_place "$tmp" "$out"
+		BUILDING=""
 	fi
 	echo "$out"
 }

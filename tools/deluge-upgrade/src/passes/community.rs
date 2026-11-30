@@ -131,7 +131,9 @@ fn old_probability(byte: u8) -> (u8, u16, u8) {
         {
             let iterance = ITERANCE_PRESETS
                 .get(usize::from(b - PROBABILITY_VALUES) + 1)
-                .map_or(0, |&(divisor, steps)| u16::from(divisor) << 8 | u16::from(steps));
+                .map_or(0, |&(divisor, steps)| {
+                    u16::from(divisor) << 8 | u16::from(steps)
+                });
             (PROBABILITY_VALUES, iterance, 0)
         }
         b => (b, 0, 0),

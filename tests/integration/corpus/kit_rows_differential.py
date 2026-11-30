@@ -51,18 +51,40 @@ def kit_song(path: Path) -> bool:
     return any(f'"{link}"' in text or f"{link}=" in text for link in ROW_LINKS)
 
 
-def _kits(song: dict) -> dict:
-    """(presetName, presetFolder) -> the kit's soundSources, for each kit the song holds."""
-    kits = {}
+def _kits(song: dict) -> list:
+    """Each kit the song holds, as (presetName, presetSlot, presetSubSlot, soundSources)."""
+    kits = []
     for instrument in song.get("instruments", []):
         kit = instrument.get("kit")
-        if kit is None:
-            continue
-        key = (kit.get("presetName"), kit.get("presetFolder"))
-        if key in kits:
-            raise ValueError(f"two kits named {key}")
-        kits[key] = kit.get("soundSources", [])
+        if kit is not None:
+            kits.append(
+                (
+                    kit.get("presetName"),
+                    kit.get("presetSlot"),
+                    kit.get("presetSubSlot"),
+                    kit.get("soundSources", []),
+                )
+            )
     return kits
+
+
+def _kit_of(kits: list, clip: dict) -> list:
+    """The soundSources of the kit @p clip plays, found as the firmware and the upgrader find it: by name, or by slot and
+    sub-slot. Raises ValueError unless exactly one kit is found."""
+    name = clip.get("instrumentPresetName")
+    slot, sub_slot = (
+        clip.get("instrumentPresetSlot"),
+        clip.get("instrumentPresetSubSlot"),
+    )
+    found = [
+        sources
+        for kit_name, kit_slot, kit_sub_slot, sources in kits
+        if (name is not None and kit_name == name)
+        or (slot is not None and kit_slot == slot and kit_sub_slot == sub_slot)
+    ]
+    if len(found) != 1:
+        raise ValueError(f"clip {name or (slot, sub_slot)} names {len(found)} kits")
+    return found[0]
 
 
 def _drum(element: dict) -> dict:
@@ -71,7 +93,8 @@ def _drum(element: dict) -> dict:
 
 
 def normalize(document: dict) -> dict:
-    """@p document with each kit row's drum named by its position in its kit, and the drums' ids dropped."""
+    """@p document with each kit row's drum named by its position in its kit, and the drums' ids dropped. Raises
+    ValueError for a row whose kit cannot be found, a kit holding one id twice, or an id its kit lacks."""
     song = document["song"]
     kits = _kits(song)
 
@@ -84,24 +107,26 @@ def normalize(document: dict) -> dict:
             return
         clip = node.get("instrumentClip")
         if isinstance(clip, dict):
-            key = (clip.get("instrumentPresetName"), clip.get("instrumentPresetFolder"))
-            sources = kits.get(key)
-            for row in clip.get("noteRows", []):
-                row = row.get("noteRow", row)
-                if "drumId" in row:
-                    ids = [_drum(e).get("id") for e in sources or []]
-                    if row["drumId"] not in ids:
-                        raise ValueError(
-                            f"a row of clip {key} names drum id {row['drumId']}, which its kit lacks"
-                        )
-                    row["drumPosition"] = ids.index(row.pop("drumId"))
-                elif "drumIndex" in row:
-                    row["drumPosition"] = row.pop("drumIndex")
+            rows = [row.get("noteRow", row) for row in clip.get("noteRows", [])]
+            if any(link in row for row in rows for link in ROW_LINKS):
+                sources = _kit_of(kits, clip)
+                ids = [_drum(e).get("id") for e in sources]
+                if len(set(ids)) != len(ids):
+                    raise ValueError(f"a kit holds a drum id twice: {ids}")
+                for row in rows:
+                    if "drumId" in row:
+                        if row["drumId"] not in ids:
+                            raise ValueError(
+                                f"a row names drum id {row['drumId']}, which its kit lacks"
+                            )
+                        row["drumPosition"] = ids.index(row.pop("drumId"))
+                    elif "drumIndex" in row:
+                        row["drumPosition"] = row.pop("drumIndex")
         for value in node.values():
             visit(value)
 
     visit(song)
-    for sources in kits.values():
+    for *_, sources in kits:
         for element in sources:
             _drum(element).pop("id", None)
     return document

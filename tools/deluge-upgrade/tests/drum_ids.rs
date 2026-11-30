@@ -66,11 +66,7 @@ fn rows_name_their_drums_by_id_and_drums_without_ids_get_them() {
     assert_eq!(distinct.len(), 3, "the ids are distinct");
     assert_eq!(
         rows(&doc),
-        vec![
-            (ids[2].clone(), None),
-            (ids[0].clone(), None),
-            (None, None)
-        ]
+        vec![(ids[2].clone(), None), (ids[0].clone(), None), (None, None)]
     );
 }
 
@@ -96,7 +92,9 @@ fn an_index_past_the_drums_names_the_first_drum_as_the_old_reader_did_and_is_rep
 fn a_gate_row_and_a_preset_are_left_alone() {
     let (doc, _) = run(&KIT_SONG.replace(r#"<noteRow/>"#, r#"<noteRow gateOutput="2"/>"#));
     let clips = doc.get("song").and_then(|s| s.get("sessionClips")).unwrap();
-    let gate = clips.entries()[0].1.get("noteRows").unwrap().entries()[2].1.clone();
+    let gate = clips.entries()[0].1.get("noteRows").unwrap().entries()[2]
+        .1
+        .clone();
     assert_eq!(gate.get("gateOutput").and_then(Node::text), Some("2"));
     assert!(gate.get("drumId").is_none());
     let (preset, _) = run(r#"<kit><soundSources><sound name="A"/></soundSources></kit>"#);
@@ -104,4 +102,20 @@ fn a_gate_row_and_a_preset_are_left_alone() {
         preset,
         Node::parse_xml(r#"<kit><soundSources><sound name="A"/></soundSources></kit>"#).unwrap()
     );
+}
+
+#[test]
+fn a_negative_index_names_no_drum_as_the_old_reader_read_it() {
+    let (doc, _) = run(&KIT_SONG.replace(r#"drumIndex="2""#, r#"drumIndex="-1""#));
+    assert_eq!(rows(&doc)[0], (None, None));
+}
+
+#[test]
+fn a_clip_whose_kit_the_song_lacks_plays_no_drum_and_is_reported() {
+    let (doc, report) = run(&KIT_SONG.replace(
+        r#"<instrumentClip instrumentPresetName="KIT1">"#,
+        r#"<instrumentClip instrumentPresetName="KIT9">"#,
+    ));
+    assert_eq!(rows(&doc), vec![(None, None), (None, None), (None, None)]);
+    assert!(report.to_json().contains("KIT9"));
 }

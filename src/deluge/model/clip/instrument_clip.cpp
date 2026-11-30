@@ -2719,13 +2719,15 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-			// A kit row names its drum by the drum's id; a row whose drum is not in the kit is not written
+			// A kit row names its drum by the drum's id. A row whose drum is not in the kit is not written, nor one
+			// whose drum has no id, which a song's drum always has (Song::adoptDrum): such a row could not find its
+			// drum again.
 			std::optional<uint32_t> drum_id;
 			if (output->type == OutputType::KIT && thisNoteRow->drum) {
-				if (((Kit*)output)->getDrumIndex(thisNoteRow->drum) == -1) {
+				drum_id = thisNoteRow->drum->id();
+				if (((Kit*)output)->getDrumIndex(thisNoteRow->drum) == -1 || !drum_id) {
 					continue;
 				}
-				drum_id = thisNoteRow->drum->id();
 			}
 			thisNoteRow->writeToFile(writer, drum_id, this);
 		}
@@ -2796,10 +2798,9 @@ ramError:
 
 someError:
 		// No row keeps a drum, or the drum or gate channel the file named, that the load did not resolve
+		discard_loaded_row_links();
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-			(void)thisNoteRow->take_loaded_drum_id();
-			(void)thisNoteRow->take_loaded_gate_channel();
 			thisNoteRow->drum = nullptr;
 			thisNoteRow->sync_kit_row();
 		}
@@ -4172,7 +4173,20 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 	return currentParamManager;
 }
 
+void InstrumentClip::discard_loaded_row_links() {
+	for (NoteRow& row : noteRows) {
+		(void)row.take_loaded_drum_id();
+		(void)row.take_loaded_gate_channel();
+	}
+}
+
 Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
+	// Each row's link is resolved once, here; whatever an early exit or a clip that is not a kit leaves is dropped, so
+	// it can never be taken for a later load's
+	struct DiscardLinksOnExit {
+		InstrumentClip& clip;
+		~DiscardLinksOnExit() { clip.discard_loaded_row_links(); }
+	} discard_on_exit{*this};
 
 	if (!output) { // Would only have an output already if file from before V2.0.0 I think? So, this block normally does
 		           // apply.
@@ -4245,7 +4259,6 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.values);
 				}
 			}
-
 			// Otherwise the file named the drum by its id
 			else {
 

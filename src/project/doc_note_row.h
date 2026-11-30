@@ -40,8 +40,9 @@ struct DocNoteRow {
 	std::optional<int32_t> bend_range; ///< `bendRange`: a kit row's finger bend, semitones; none = the default
 	bool muted{false};
 
-	/// The row's durable id, minted by the model when the row is bound and kept by every edit; not saved. A kit clip's
-	/// stacks and undo name its rows by it; a synth's still name its rows by y.
+	/// The row's id, minted by the model each time a row is bound (a load, a new row, a clone's copy), every clip's
+	/// rows alike, and kept while the row lives; a row made again (as undoing its deletion does) gets a new one. Not
+	/// saved.
 	std::optional<NoteRowId> row_id;
 	/// The kit row a kit clip row plays (its drum's id), kept in step with the engine row's drum
 	/// (NoteRow::sync_kit_row()); nullopt for a row with no drum, and for a synth's row.

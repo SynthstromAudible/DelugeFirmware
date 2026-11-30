@@ -99,7 +99,7 @@ public:
 	/// @return The id.
 	[[nodiscard]] InstanceId mint_instance();
 
-	/// @brief A new kit clip row id, never handed out before by this topology.
+	/// @brief A new clip row id, never handed out before by this topology.
 	/// @return The id.
 	[[nodiscard]] NoteRowId mint_note_row();
 

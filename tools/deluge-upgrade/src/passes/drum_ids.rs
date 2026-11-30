@@ -7,7 +7,9 @@ use crate::upgrade::Context;
 
 /// Gives every kit drum without an id one, above every drum id the song holds, in document order, as a load would
 /// mint them; then rewrites each kit clip row's `drumIndex` as the id of the drum at that position. A position past
-/// the kit's drums names its first drum, as the firmware's reader did, and is reported.
+/// the kit's drums names its first drum, as the firmware's reader did, and is reported; a negative one names none (the
+/// reader's "no drum"). A clip whose kit the song does not hold has rows that play no drum: their positions are dropped,
+/// and it is reported.
 pub fn drum_ids(doc: &mut Node, ctx: &mut Context) {
     let Some(song) = doc.get_mut("song") else {
         return;
@@ -58,9 +60,27 @@ pub fn drum_ids(doc: &mut Node, ctx: &mut Context) {
         })
         .collect();
     let mut past_end: Vec<String> = Vec::new();
+    let mut no_kit: Vec<String> = Vec::new();
     for_each_clip(doc, &mut |clip| {
         let reference = clip_ref(clip);
         let Some((_, ids)) = kits.iter().find(|(kit, _)| names(kit, &reference)) else {
+            let mut had_positions = false;
+            for (_, row) in clip
+                .get_mut("noteRows")
+                .and_then(Node::entries_mut)
+                .into_iter()
+                .flatten()
+            {
+                had_positions |= row.remove("drumIndex").is_some();
+            }
+            if had_positions {
+                no_kit.push(
+                    reference
+                        .0
+                        .clone()
+                        .unwrap_or_else(|| "(unnamed)".to_string()),
+                );
+            }
             return;
         };
         let Some(rows) = clip.get_mut("noteRows").and_then(Node::entries_mut) else {
@@ -70,8 +90,10 @@ pub fn drum_ids(doc: &mut Node, ctx: &mut Context) {
             let Some(index) = row.remove("drumIndex") else {
                 continue;
             };
-            let position = index.int().and_then(|i| usize::try_from(i).ok());
-            let id = match position.and_then(|i| ids.get(i)) {
+            let Some(position) = index.int().filter(|&i| i >= 0) else {
+                continue; // no drum
+            };
+            let id = match usize::try_from(position).ok().and_then(|i| ids.get(i)) {
                 Some(id) => id,
                 None => {
                     past_end.push(index.text().unwrap_or("?").to_string());
@@ -84,6 +106,12 @@ pub fn drum_ids(doc: &mut Node, ctx: &mut Context) {
             row.set("drumId", Node::Text(id.clone()));
         }
     });
+    for kit in no_kit {
+        ctx.note(
+            "drum ids",
+            format!("a clip names kit {kit}, which the song does not hold: its rows play no drum"),
+        );
+    }
     for index in past_end {
         ctx.note(
             "drum ids",

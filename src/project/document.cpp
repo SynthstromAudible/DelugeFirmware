@@ -325,6 +325,11 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 				entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
 			}
 			entry.in_kit = entry.in_kit || clip.node->find("kitParams") != nullptr;
+			if (!entry.in_kit) {
+				for (DocNoteRow& row : record.note_rows) {
+					row.kit_row.reset(); // only a kit clip's rows play a drum
+				}
+			}
 			if (arrangementOnly) {
 				record.section = 255; // an arranger-only clip launches from no section
 			}
