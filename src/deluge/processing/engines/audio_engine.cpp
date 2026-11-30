@@ -468,8 +468,12 @@ int32_t timeLastPopup{0};
 SoundDrum* sampleForPreview;
 ParamManagerForTimeline* paramManagerForSamplePreview;
 
-PLACE_SDRAM_BSS char paramManagerForSamplePreviewMemory[sizeof(ParamManagerForTimeline)];
-PLACE_SDRAM_BSS char sampleForPreviewMemory[sizeof(SoundDrum)];
+// Placement-new targets, so they carry the objects' alignment: the compiler uses aligned stores into them.
+alignas(ParamManagerForTimeline) PLACE_SDRAM_BSS
+    char paramManagerForSamplePreviewMemory[sizeof(ParamManagerForTimeline)];
+alignas(SoundDrum) PLACE_SDRAM_BSS char sampleForPreviewMemory[sizeof(SoundDrum)];
+static_assert(__alignof__(paramManagerForSamplePreviewMemory) >= alignof(ParamManagerForTimeline));
+static_assert(__alignof__(sampleForPreviewMemory) >= alignof(SoundDrum));
 
 SampleRecorder* firstRecorder = nullptr;
 
