@@ -165,7 +165,15 @@ describe save_scene("the save browser", $ {
 		(void)sv::save_scene().after_render();
 		o.save.folder_polls = 1;
 		const std::string name{sv::save_scene().entered_text()};
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		bool working = false;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			working = working || n.kind == deluge::base::notify::Notice::Kind::Working;
+		}
+		expect(working).to_be_true();
 		expect(o.save.folders_made.size()).to_equal(std::size_t{1});
 		expect(o.save.folders_made[0]).to_equal("SONGS/" + name);
 		// Still being made: input waits, and nothing is listed yet.

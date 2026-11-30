@@ -686,6 +686,12 @@ void Shell::pump_input(uint32_t now_ms) {
 	widgets::core::InputClaims owned_presses{};
 	UiEvent event{UiEvent::Kind::AllReleased};
 	while (lowering_.next(event)) {
+		// A scene that waits on the card holds input until it stops: what this tick lowered after the event that set
+		// it waiting is routed on the tick after, as what arrives while it waits is (`sync_sd_busy`).
+		if (std::ranges::any_of(stack_.scenes(), [](const Scene* s) { return s->defers_input(); })) {
+			lowering_.defer_rest(event);
+			break;
+		}
 		// Asked per event: an earlier event this tick may have pushed the scene that takes this one.
 		const bool widget = is_widget_owned_shape(event) && lowering_.last_in_snapshot();
 		Scene& top = stack_.input_top();

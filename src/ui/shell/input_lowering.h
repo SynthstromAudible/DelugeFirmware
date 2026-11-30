@@ -82,8 +82,10 @@ class InputLowering {
 public:
 	/// @brief How many lowered events the routed FIFO holds before the oldest is dropped.
 	static constexpr uint8_t kQueueCapacity = 16;
-	/// @brief How many board events are held while the SD routine has the lock.
-	static constexpr uint8_t kDeferredCapacity = 8;
+	/// @brief How many board events are held while the SD routine has the lock: as many as the routed queue takes,
+	/// which
+	///        the release replays them into.
+	static constexpr uint8_t kDeferredCapacity = kQueueCapacity;
 	/// @brief How many pad events one tick's snapshot can carry.
 	///
 	/// A 33rd pad event in one tick is missing from `snapshot().pads` but still reaches
@@ -224,8 +226,9 @@ public:
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
 	/// @brief Drop what was lowered and not yet routed: the queue, the events carried to the next tick, and this
 	///        tick's detent sums, edges and pads. The held buttons and pads, the shift machine and each encoder's
-	///        partial detent stay, as a physical encoder's remainder does. Events held back while the card is busy
-	///        stay too: they are not lowered yet, and a release among them is what lets go of its button.
+	///        partial detent stay, as a physical encoder's remainder does. Of the events held back while the card is
+	///        busy, the releases stay -- they are not lowered yet, and a release is what lets go of its button -- and
+	///        the presses and turns go, as the UI they were for has.
 	void discard_pending();
 	/// @brief Is the sticky-shift feature enabled?
 	bool shift_is_sticky() const { return cfg_.shift_is_sticky; }

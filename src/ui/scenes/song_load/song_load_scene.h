@@ -63,6 +63,9 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
+	/// input go.
+	void tick(uint32_t /*dt_ms*/) override { browse_.advance(); }
 	/// While its folder lists, input waits for it (`Scene::defers_input`).
 	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;

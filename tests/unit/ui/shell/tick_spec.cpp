@@ -1245,6 +1245,25 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.base.last_event_kind).to_equal(UiEvent::Kind::Encoder);
 	});
 
+	it("holds the rest of a tick's input once an event in it sets a scene waiting", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.base.wait_on_event = true;
+		r.shell.on_board_event(button_ev(8, 3, true), 5); // Play: sets the scene waiting
+		r.shell.on_board_event(button_ev(7, 1, true), 6); // Back, lowered in the same tick
+		r.shell.tick(10);
+		expect(r.base.events).to_equal(1);
+		r.base.wait_on_event = false;
+		r.shell.tick(20);
+		expect(r.base.events).to_equal(1);
+		r.base.waiting = false;
+		r.shell.tick(30);
+		expect(r.base.events).to_equal(2);
+		expect(r.base.last_event_kind).to_equal(UiEvent::Kind::Button);
+	});
+
 	it("keeps the host's own hold on the lock when no scene waits", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;

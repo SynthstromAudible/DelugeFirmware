@@ -18,7 +18,12 @@ void FolderMaker::request(std::string_view path) {
 	                                           reinterpret_cast<void*>(static_cast<uintptr_t>(ticket)))) {
 		return;
 	}
-	// Before boot, or a path the channel cannot carry: made here, where blocking is legal.
+	if (deluge::storage::bytes::usingByteChannel()) {
+		// After boot a path the channel cannot carry is not made at all: the card is the channel's to touch.
+		answer_ = std::unexpected(code_of(Error::FILE_NOT_FOUND));
+		return;
+	}
+	// Before boot: made here, where blocking is legal.
 	const Error error = deluge::storage::FileCatalogue::makeFolder(path);
 	answer_ = error == Error::NONE ? std::expected<void, int16_t>{} : std::unexpected(code_of(error));
 }

@@ -316,6 +316,9 @@ bool SaveScene::on_enter(const SceneId& id) {
 
 void SaveScene::on_exit() {
 	browse_.end();
+	if (folder_being_made_.has_value()) {
+		base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
+	}
 	folder_being_made_.reset();
 	browse_.select_none(); // a closed browser has no selection
 	// A zeroed context marks the browser closed (`is_open`), and fails a re-entry that forgot its `open()`.
@@ -411,6 +414,8 @@ bool SaveScene::option_chosen(SaveOption option) {
 		std::string path{browse_.current_dir()};
 		path.append("/").append(browse_.entered_text());
 		folder_being_made_ = std::string{browse_.entered_text()};
+		// The busy indicator while the card makes it, as a listing raises one.
+		base::notify::notice_text("Working", base::notify::Notice::Kind::Working);
 		port_request_make_folder(path);
 		return true;
 	}
@@ -581,6 +586,7 @@ Result SaveScene::after_render() {
 		}
 		const std::string name = std::move(*folder_being_made_);
 		folder_being_made_.reset();
+		base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
 		if (!made->has_value()) {
 			base::notify::notice_error_code(made->error());
 			return repaint_all();

@@ -105,9 +105,8 @@ void FileBrowse::begin(const Config& config) {
 	file_index_ = -1;
 	scroll_ = 0;
 	edit_ = deluge::ui::widgets::oled::TextEditState{};
-	listing_ = {};
-	landing_.reset();
-	shown_ = false;
+	// The listing is the visit's, let go by `end()`: a browser that begins again mid-visit (a preset type switch) keeps
+	// the folder it is in drawn until the next lands.
 	select_after_listing_.clear();
 }
 

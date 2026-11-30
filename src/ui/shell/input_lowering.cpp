@@ -171,6 +171,20 @@ void InputLowering::discard_pending() {
 	pad_events_.clear();
 	turns_.clear();
 	turns_first_ = 0;
+	// What the card held back for a UI that is gone: its releases stay, to let go of what they release; its presses
+	// and turns go, or the next UI would act on them.
+	uint8_t kept = 0;
+	for (uint8_t i = 0; i < deferred_count_; i++) {
+		const DeferredEvent& d = deferred_[(deferred_head_ + i) % kDeferredCapacity];
+		const bool release = d.ev.kind == DELUGE_EVENT_NO_PRESSES
+		                     || (d.ev.kind == DELUGE_EVENT_BUTTON && d.ev.value == 0)
+		                     || (d.ev.kind == DELUGE_EVENT_PAD && d.ev.value == 0);
+		if (release) {
+			deferred_[(deferred_head_ + kept) % kDeferredCapacity] = d;
+			kept++;
+		}
+	}
+	deferred_count_ = kept;
 }
 
 void InputLowering::end_tick(uint32_t now_ms) {

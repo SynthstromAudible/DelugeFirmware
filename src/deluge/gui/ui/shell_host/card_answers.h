@@ -21,7 +21,8 @@ namespace deluge::gui::shell_host {
 }
 
 /// @brief The save browsers' folder creation: queued on the card's byte channel, which makes it on the storage tier and
-///        says how it ended; before boot, where blocking is legal, made at once. One at a time: a newer request
+///        says how it ended; before boot, where blocking is legal, made at once. After boot a path the channel cannot
+///        carry is refused, not made inline. One at a time: a newer request
 ///        replaces one not yet answered. A creation the channel gives up on ends as the card error.
 class FolderMaker {
 public:

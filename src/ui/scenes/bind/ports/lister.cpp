@@ -71,10 +71,10 @@ void FolderListing::sort() {
 }
 
 void FolderListing::drop_shadowed() {
-	std::vector<Row> kept;
-	kept.reserve(rows_.size());
+	// Compacted in place, as `FileCatalogue::deleteFolderAndDuplicateItems` does: nothing is allocated.
+	std::size_t write = 0;
 	for (std::size_t i = 0; i < rows_.size(); ++i) {
-		const Row& row = rows_[i];
+		const Row row = rows_[i];
 		if (i + 1 < rows_.size()) {
 			const Row& next = rows_[i + 1];
 			const std::string_view name{name_of(row), row.length};
@@ -83,14 +83,14 @@ void FolderListing::drop_shadowed() {
 				continue; // the folder goes; the file stays
 			}
 			if (row.instrument != 0 && next.instrument == 0 && !next.folder && same_name(name, next_name)) {
-				kept.push_back(row);
+				rows_[write++] = row;
 				++i; // the card file behind the song's instrument goes
 				continue;
 			}
 		}
-		kept.push_back(row);
+		rows_[write++] = row;
 	}
-	rows_ = std::move(kept);
+	rows_.resize(write);
 }
 
 ListingEntry FolderListing::entry_of(const Row& r) const {

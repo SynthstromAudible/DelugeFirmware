@@ -94,7 +94,8 @@ public:
 	/// @brief The lister to list through. Null leaves the browser listing nothing.
 	void set_lister(bind::Lister* lister) { lister_ = lister; }
 
-	/// @brief Start a visit: what is listed, and nothing selected or typed.
+	/// @brief Start a visit, or begin listing anew within one: what is listed, and nothing selected or typed. The
+	///        folder held stays until the next lands; `end()` lets it go.
 	void begin(const Config& config);
 	/// @brief End a visit: a listing still out is dropped, and the folder held is let go.
 	void end();

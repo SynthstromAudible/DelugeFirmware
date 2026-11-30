@@ -743,6 +743,19 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
 	});
 
+	it("lands its folder and lets input go on its tick alone, as when something covers it", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open(context_of(f), BrowserId::Sample);
+		r.tick(0);
+		expect(browser_scene().defers_input()).to_be_true();
+		Deferred::run();
+		browser_scene().tick(10); // no render, no after_render
+		expect(browser_scene().defers_input()).to_be_false();
+	});
+
 	it("defers input while its folder lists, and acts on a turn made meanwhile once the folder lands", _ {
 		CleanBrowser clean;
 		ScratchCard card;

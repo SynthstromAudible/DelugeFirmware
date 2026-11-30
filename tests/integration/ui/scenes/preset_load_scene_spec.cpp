@@ -230,6 +230,20 @@ describe preset_load_scene("the preset load browser", $ {
 		expect(o.load.calls.back()).to_equal(std::string{"cancel_loads"});
 	});
 
+	it("keeps its folder drawn while another type's folder lists", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		held.land("SYNTHS", {{"SYNT000.XML", false}});
+		(void)pl::preset_load_scene().after_render();
+		o.load.opens = {.dir = "KITS"};
+		(void)o.press(ButtonId::Kit);
+		expect(pl::preset_load_scene().defers_input()).to_be_true();
+		expect(pl::preset_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+		expect(std::string{pl::preset_load_scene().current_dir()}).to_equal(std::string{"SYNTHS"});
+	});
+
 	it("lists another type's folder on its key, loading the entry it lands on", _ {
 		Opened o;
 		o.load.opens = {.dir = "KITS"};
