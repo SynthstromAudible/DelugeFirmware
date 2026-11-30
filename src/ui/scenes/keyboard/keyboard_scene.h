@@ -69,8 +69,6 @@ public:
 	/// @brief The view opened behind something else: the clip marked as on the keyboard and the scroll put in range
 	///        (`openedInBackground`).
 	void opened_in_background();
-	/// @brief Column @p x's held top pad does nothing more until released (`killColumnSwitchKey`).
-	void kill_column_switch_key(int32_t x);
 	/// @}
 	/// @brief Forget the held pads and notes, as a fresh boot finds the scene.
 	void reset();

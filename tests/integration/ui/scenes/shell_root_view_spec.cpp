@@ -658,6 +658,19 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::memory::dealloc(sample);
 	});
 
+	it("redraws for an incoming note's highlight only while the keyboard is the root", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		setRootUILowLevel(&instrumentClipView);
+		(void)deluge::base::notify::dirty().drain();
+		deluge::gui::shell_host::highlight_incoming_note(60, 100);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
+		setRootUILowLevel(&keyboardScreen);
+		deluge::gui::shell_host::highlight_incoming_note(60, 0);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
+	});
+
 	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;

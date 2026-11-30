@@ -47,8 +47,6 @@ void keyboardScaleChanged();
 void keyboardLayoutRefresh();
 /// @brief The clip's instrument changed: the DX column follows a DX7 synth (`checkNewInstrument`).
 void keyboardInstrumentChanged(Instrument* instrument);
-/// @brief Column @p x's held top pad does nothing more until released (`killColumnSwitchKey`).
-void keyboardKillColumnSwitchKey(int32_t x);
 /// @brief The view opened behind something else (`openedInBackground`).
 void keyboardOpenedInBackground();
 /// @brief The current clip's keyboard drawn into @p image for the transition into the view: every main pad occupied

@@ -108,10 +108,6 @@ void keyboardInstrumentChanged(Instrument* instrument) {
 	redraw_if_root();
 }
 
-void keyboardKillColumnSwitchKey(int32_t x) {
-	on_root([&](auto& scene) { scene.kill_column_switch_key(x); });
-}
-
 void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar) {
 	const deluge::ui::views::grid::NoteKeyboardPads pads = keyboard_scene().transition_pads();

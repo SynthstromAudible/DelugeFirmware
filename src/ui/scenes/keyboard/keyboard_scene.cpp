@@ -145,12 +145,6 @@ void KeyboardScene::opened_in_background() {
 	store();
 }
 
-void KeyboardScene::kill_column_switch_key(int32_t x) {
-	if (x == kWidth || x == kWidth + 1) {
-		kill_pad(pressed_, x, kHeight - 1);
-	}
-}
-
 void KeyboardScene::instrument_changed(bool synth, bool dx) {
 	// A layout with columns follows the instrument; norns has none (legacy's `ColumnControlsKeyboard` override).
 	if (!refresh(nullptr) || !layout().has_columns()) {

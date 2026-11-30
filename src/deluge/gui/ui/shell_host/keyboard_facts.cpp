@@ -65,17 +65,18 @@ project::TrackKind kind_of(OutputType type) {
 	}
 }
 
-/// @brief Writes one highlight and asks for a redraw: the legacy keyboard's while it draws, the scene's through the
-///        generation.
+/// @brief Writes one highlight, which the scene reads through the generation, and redraws the keyboard's pads while it
+///        is the root: under any other view a highlight draws nothing.
 void set_highlight(std::array<uint8_t, kHighestKeyboardNote>& notes, int32_t note, uint8_t value) {
 	if (note < 0 || note >= static_cast<int32_t>(notes.size())) {
 		return;
 	}
 	notes[note] = value;
 	++highlights().generation;
-	// The keyboard's pads again, when it is the root.
-	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	if (getRootUI() == &keyboardScreen) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 }
 
 class HostKeyboardFacts final : public deluge::ui::scenes::bind::KeyboardFacts {
