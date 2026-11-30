@@ -766,6 +766,40 @@ callers to precede it.
   files legacy wrote, and its answers to outside writes and exits; `performance_differential_spec.cpp` compares the
   scene with them on its own shell and through the root view.
 
+### The keyboard view (`keyboard/`)
+
+`KeyboardScene` is the keyboard view, rooted by `keyboardScreen` (`gui/views/keyboard_root.h`). It plays the clip on
+screen from the pads through one of seven layouts (`keyboard/layouts/`: isomorphic, in-key, piano, chord, chord
+library, velocity drums, norns) beside two sidebar columns, each showing one of eight functions (`keyboard/columns/`).
+
+* **A pad plays at the press.** The scene claims the main pads and the sidebar for the shell's live pad path
+  (`Scene::claims_live_pad`): the press reaches it in the tick it arrives, not lowered at the frame. The layout turns
+  the held pads into notes, and the scene starts and stops the difference (`play_changes`) through `bind::ClipNotes`,
+  which sounds and records them on the live-note entry MIDI input uses (`model/instrument/live_note.h`); a kit's pads
+  audition their rows as the clip view's do.
+* **The clip's keyboard state is plain data.** `project::KeyboardState` (the layout, each layout's scroll, the
+  columns' functions and their state, the clip's chord memory) is read through `bind::KeyboardFacts` and written back
+  through `ClipEdits::set_keyboard_state` after each gesture that changes it, with no undo step; the song file reads and
+  writes it as before (`model/clip/keyboard_columns_file.h` for the columns). A layout's own velocity, as legacy's, is
+  the layout's.
+* **The sidebar** (`columns/sidebar.h`): a vertical turn goes to a held column pad, a horizontal turn with a column's top
+  pad held changes that column's function. What the columns act on beyond the clip's state (the mod wheel, a DX7
+  patch's operators and page, the scales the song offers, the song's chord memory, the session macros, the community
+  feature's menu exit) is `bind::KeyboardColumns`.
+* **The buttons it does not take** go to `services::ClipControls`, the instrument clip screen's minder arms (the
+  browsers, the menu, the clip's instrument buttons, the preset turn). It takes KEYBOARD (a hold with SELECT cycles the
+  layout; a release unused goes back to the clip's own view), SCALE, CLIP (which view KEYBOARD goes back to), SESSION,
+  LOAD or KIT with a kit pad held (the drum creator), and SHIFT's vertical turn (the clip's colours). X_ENC + BACK
+  undoes, as legacy's keyboard does: the keyboard keeps X_ENC to itself.
+* **The screen** is the clip's name (`views::oled::clip_name_screen`, shared with the audio clip view); after a preset
+  step, the output's name alone until the view draws its whole screen again. A played note's name shows only while
+  the view is the current UI. The recording tick square is drawn on the top row while a clip records
+  (`frame_driven`).
+* **The code outside the view** calls `keyboard_root.h`'s functions: the layout refresh and the instrument change act
+  on the current clip whichever view is the root, the rest only while the keyboard is.
+* **Legacy's side is frozen** (`tests/golden/ui/keyboard_oracle/`); `keyboard_differential_spec.cpp` compares the scene
+  with it on its own shell and through the root view.
+
 ### The waveform views
 
 The marker editor, the slicer, the audio clip view and the browser's preview draw a sample's waveform on the main
@@ -797,6 +831,11 @@ pads. They share one read and one paint, and none of them holds the sample.
 | `ModKnobs` | the gold knobs' focus, turns, pushes and acceleration, mod-button mode, the knob indicators and mod LEDs, for the guest's menus and for the root views alike (`View::modEncoderAction`, `modButtonAction`, `modEncoderButtonAction`, `setModLedStates`, `setKnobIndicatorLevel`, recorded in the specs) | the eight mod LEDs, both indicators |
 | `GlobalControls` | transport, the record combo, tempo, tap tempo, sync scaling, the BACK long press, undo/redo (`Buttons::buttonAction`'s tail and `View::buttonAction`'s global arms) | Play, Record, TapTempo, SyncScaling, Save, Load, Clip |
 | `MidiLearn` | learn mode, the held thing, the flash (`View::startMIDILearn`/`endMIDILearn`, the `*MidiLearnPadPressed` family, `midiLearnFlash`) | Learn; it **overwrites** three LEDs `GlobalControls` declares |
+
+`ClipControls` (`services/clip_controls.h`) is not a router service: a clip screen scene asks it for the buttons it
+leaves (`button`, `select_turn`, `leds`), the instrument clip screen's minder arms (the browsers, the clip's menu, the
+instrument buttons, clearing the clip, the preset turn), whose bodies are `bind::ClipScreen`'s and `bind::ClipEdits`'.
+The keyboard scene is its first caller.
 
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
@@ -1035,7 +1074,7 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 |---|---|---|
 | an item's own `MenuItem::checkPermissionToBeginSession` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) | `permission_for` is the base rule (relevance) plus the range rule; the five scene-opener items override it and skip relevance (`FileSelector` opens on any subtractive sound). `MenuScene::on_enter` asks only the range half, so nothing diverges until something asks `permission_for` about one of them | a per-item permission hook consulted ahead of `relevant` |
 | the catalogue claim over a browsing session | the leaf calls (`predictExtendedText`, `getUnusedSlot`, the save UIs' name search) do not claim | claim-on-open/release-on-close, with the load/save browsers |
-| the remaining root views | `SessionScene`, the instrument clip view, `ArrangerScene`, `KeyboardScene`, `PerformanceScene`, `AutomationScene` | a scene each |
+| the remaining root views | `SessionScene`, the instrument clip view, `ArrangerScene`, `AutomationScene` | a scene each |
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
 | clip-row rendering | `AudioClip::renderAsSingleRow` draws from `model/` and includes the legacy waveform renderer | moving it into `SessionScene` |
