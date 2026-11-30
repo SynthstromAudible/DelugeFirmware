@@ -188,8 +188,9 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	return master;
 }
 
-/// Every pinned render: each mode alone at 1x and 2x, slot order both ways, feedback, each shape with no slots, and a
-/// 2x render through the decimator. Each is 512 render-rate samples of a saw at 0.013 cycles per output sample, slot
+/// Every pinned render: each mode alone at 1x and 2x, slot order both ways, feedback, each shape with no slots, a 2x
+/// render through the decimator, then SUPER in each shape, at three copies, beside four modes and beside feedback.
+/// Each is 512 render-rate samples at 0.013 cycles per output sample (a saw unless the entry names a shape), slot
 /// depth 0.6 and ratio 3, the modulator a sine at 0.0031, a hard sync's master a phasor at 0.0057.
 [[nodiscard]] std::vector<std::pair<std::string, uint32_t>> pinned_digests() {
 	constexpr std::size_t kN = 512;
@@ -235,6 +236,20 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 		d.decimate(wide, y);
 		out.emplace_back("decimated", digest(y));
 	}
+	for (const warp::Shape sh : kShapes) {
+		add("super_shape" + std::to_string(static_cast<int>(sh)),
+		    {.shape = sh, .modes = {warp::Mode::SUPER, warp::Mode::OFF}, .osc = osc, .slots = slots});
+	}
+	add("super_count3", {.modes = {warp::Mode::SUPER, warp::Mode::OFF}, .super_count = 3, .osc = osc, .slots = slots});
+	for (const warp::Mode m : {warp::Mode::FM_LINEAR, warp::Mode::SYNC_HARD, warp::Mode::FM_PHASE, warp::Mode::FOLD}) {
+		add("super_mode" + std::to_string(static_cast<int>(m)),
+		    {.rate = warp::Rate::X2, .modes = {warp::Mode::SUPER, m}, .osc = osc, .slots = slots});
+	}
+	add("super_feedback", {.rate = warp::Rate::X2,
+	                       .modes = {warp::Mode::SUPER, warp::Mode::FM_PHASE},
+	                       .feedback1 = true,
+	                       .osc = osc,
+	                       .slots = slots});
 	return out;
 }
 

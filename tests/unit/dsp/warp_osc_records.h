@@ -19,7 +19,9 @@
 
 // warp_osc_spec's pinned digests: fp::warp::Osc's outputs, recorded 2026-11-29 with the mipmapped band sizes (2048
 // >> floor(b/2), at least 512); "decimated" re-recorded 2026-11-29 for warp::Decimator, the 4-coefficient allpass
-// half-band that replaced the 47-tap FIR. A change here is a change in what the oscillator renders.
+// half-band that replaced the 47-tap FIR. The super_ entries, recorded 2026-11-30, pin SUPER: each shape, three
+// copies, beside FM linear, hard sync, FM phase and fold, and beside feedback. A change here is a change in what the
+// oscillator renders.
 
 #include <array>
 #include <cstdint>
@@ -47,7 +49,12 @@ inline constexpr std::array kOscDigests{
     Record{"fold_then_drive", 0x66a3e6a4U}, Record{"feedback", 0x98153c5bU},
     Record{"shape0", 0x0763a64fU},          Record{"shape1", 0xf608caa9U},
     Record{"shape2", 0xad7b72b4U},          Record{"shape3", 0x780a97beU},
-    Record{"decimated", 0x3316e49cU},
+    Record{"decimated", 0x3316e49cU},       Record{"super_shape0", 0x94a4c480U},
+    Record{"super_shape1", 0x37dd3fa2U},    Record{"super_shape2", 0x84bce91eU},
+    Record{"super_shape3", 0x73d4f177U},    Record{"super_count3", 0x9816fe71U},
+    Record{"super_mode1", 0x92e5ae44U},     Record{"super_mode3", 0x92b0165cU},
+    Record{"super_mode2", 0xe99584a9U},     Record{"super_mode10", 0xe42467c5U},
+    Record{"super_feedback", 0xf9cd37caU},
 };
 
 } // namespace warp_records

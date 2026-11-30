@@ -60,10 +60,13 @@ struct Case {
 	bool feedback = false;
 	warp::Shape shape = warp::Shape::SAW;
 	f32 depth = 0.7f;
+	warp::Mode beside = warp::Mode::OFF; ///< Slot 1's mode; slot 0 is `mode`.
 };
 // Feedback is measured on a sine at a moderate depth: a saw's jump fed back into its own phase turns aperiodic, where
-// no harmonic measure applies.
-constexpr std::array<Case, 12> kModes{
+// no harmonic measure applies. SUPER is measured at depth 0: seven copies at one pitch from golden-ratio phases,
+// periodic in f0, so the harmonic measure applies; detuned copies are inharmonic, and warp_osc_spec's reference example
+// ties them to single-copy renders this gate holds.
+constexpr std::array<Case, 15> kModes{
     {{.mode = warp::Mode::FM_LINEAR},
      {.mode = warp::Mode::FM_PHASE},
      {.mode = warp::Mode::SYNC_HARD},
@@ -75,7 +78,10 @@ constexpr std::array<Case, 12> kModes{
      {.mode = warp::Mode::PW_HARMONIC},
      {.mode = warp::Mode::FOLD},
      {.mode = warp::Mode::DRIVE},
-     {.mode = warp::Mode::FM_PHASE, .feedback = true, .shape = warp::Shape::SINE, .depth = 0.2f}}};
+     {.mode = warp::Mode::FM_PHASE, .feedback = true, .shape = warp::Shape::SINE, .depth = 0.2f},
+     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FM_PHASE},
+     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::SYNC_HARD},
+     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FOLD}}};
 
 /// The output-rate render of @p c at @p rate: kWarmup + kBins samples, the warm-up dropped.
 [[nodiscard]] std::vector<f32> render(Case c, warp::Rate rate) {
@@ -93,16 +99,18 @@ constexpr std::array<Case, 12> kModes{
 	osc.set_shape(c.shape);
 	osc.set_rate(rate);
 	osc.set_slot(0, c.mode, c.feedback);
-	const bool sync = c.mode == warp::Mode::SYNC_HARD;
+	osc.set_slot(1, c.beside);
+	const bool sync = c.mode == warp::Mode::SYNC_HARD || c.beside == warp::Mode::SYNC_HARD;
 	// A hard-synced slave runs off the master's pitch so the reset is audible; the master sets the period.
-	osc.configure(0, {.frequency = sync ? kF0 * 1.7f : kF0}, {{{.depth = c.depth, .ratio = 2.5f}, {}}});
+	osc.configure(0, {.frequency = sync ? kF0 * 1.7f : kF0},
+	              {{{.depth = c.depth, .ratio = 2.5f}, {.depth = 0.7f, .ratio = 2.5f}}});
 	osc.reset();
 	std::vector<f32> y(n);
 	std::vector<uint32_t> phase(n);
 	warp::Inputs<f32> in;
-	in.signal = {std::span<const f32>{signal}, {}};
+	in.signal = {std::span<const f32>{signal}, std::span<const f32>{signal}};
 	if (sync) {
-		in.master = {std::span<const uint32_t>{master}, {}};
+		in.master = {std::span<const uint32_t>{master}, std::span<const uint32_t>{master}};
 	}
 	osc.render(y, phase, in);
 	std::vector<f32> out(n / factor);
