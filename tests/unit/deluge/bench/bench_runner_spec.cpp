@@ -716,6 +716,12 @@ const std::vector<std::string_view> kFloatPoolWarpCaseNames{
     "fp_pool_warp_2",
     "fp_pool_warp_4",
     "fp_pool_warp_dire_4",
+    "fp_pool_warp_super_1",
+    "fp_pool_warp_super_2",
+    "fp_pool_warp_super_4",
+    "fp_pool_warp_super_pm_1",
+    "fp_pool_warp_super_pm_2",
+    "fp_pool_warp_super_pm_4",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
 };

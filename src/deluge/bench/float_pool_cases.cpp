@@ -115,12 +115,24 @@ namespace {
 /// @brief The warp pool every warp case sets up afresh.
 std::optional<FloatWarpPool> float_warp_pool_storage;
 
-/// @brief The warp cases' sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.
-[[nodiscard]] synth::fp::WarpSound warp_sound(bool dire) {
+/// @brief The warp cases' sounds (WarpPoolSound): osc 2 a triangle in each.
+[[nodiscard]] synth::fp::WarpSound warp_sound(WarpPoolSound sound, bool dire) {
+	using dsp::fp::warp::Mode;
+	using synth::fp::WarpSlotSound;
 	synth::fp::WarpSound s;
-	s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
-	            .slots = {synth::fp::WarpSlotSound{.mode = dsp::fp::warp::Mode::FM_PHASE},
-	                      synth::fp::WarpSlotSound{.mode = dsp::fp::warp::Mode::FOLD}}};
+	switch (sound) {
+	case WarpPoolSound::PLAIN:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::FOLD}}};
+		break;
+	case WarpPoolSound::SUPER:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW, .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{}}};
+		break;
+	case WarpPoolSound::SUPER_PM:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{.mode = Mode::FM_PHASE}}};
+		break;
+	}
 	s.osc[1] = {.shape = dsp::fp::warp::Shape::TRIANGLE};
 	s.dire = dire;
 	return s;
@@ -145,12 +157,12 @@ void warp_pool_controls(const FloatWarpPool::Part& part, FloatWarpPool::Blocks& 
 
 } // namespace
 
-template <std::size_t kParts, bool kDire>
-void FloatWarpPoolCase<kParts, kDire>::setup(std::size_t n) {
+template <std::size_t kParts, bool kDire, WarpPoolSound kSound>
+void FloatWarpPoolCase<kParts, kDire, kSound>::setup(std::size_t n) {
 	flush_.enable();
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
-	warp_shared = synth::fp::warp_shared_for(warp_sound(kDire));
+	warp_shared = synth::fp::warp_shared_for(warp_sound(kSound, kDire));
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
 	pool.set_shared(
 	    {warp_shared, synth::fp::SvfStage::Shared{},
@@ -165,8 +177,8 @@ void FloatWarpPoolCase<kParts, kDire>::setup(std::size_t n) {
 	}
 }
 
-template <std::size_t kParts, bool kDire>
-void FloatWarpPoolCase<kParts, kDire>::block(std::size_t n) {
+template <std::size_t kParts, bool kDire, WarpPoolSound kSound>
+void FloatWarpPoolCase<kParts, kDire, kSound>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	float_warp_pool_storage->render(n, warp_pool_controls);
 }
@@ -175,5 +187,11 @@ template class FloatWarpPoolCase<1>;
 template class FloatWarpPoolCase<2>;
 template class FloatWarpPoolCase<4>;
 template class FloatWarpPoolCase<4, true>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::SUPER_PM>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::SUPER_PM>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::SUPER_PM>;
 
 } // namespace deluge::bench

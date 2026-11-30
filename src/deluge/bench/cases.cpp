@@ -1158,12 +1158,18 @@ std::span<const Case> float_pool_list() {
 /// @brief The float pool warp list.
 std::span<const Case> float_pool_warp_list() {
 	static const auto float_pool_warp = [] {
-		CaseArray<7> list;
+		CaseArray<13> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_2, FloatWarpPoolCase<2>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_dire_4, FloatWarpPoolCase<4, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_1, FloatWarpPoolCase<1, false, WarpPoolSound::SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_2, FloatWarpPoolCase<2, false, WarpPoolSound::SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_4, FloatWarpPoolCase<4, false, WarpPoolSound::SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_1, FloatWarpPoolCase<1, false, WarpPoolSound::SUPER_PM>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_2, FloatWarpPoolCase<2, false, WarpPoolSound::SUPER_PM>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_4, FloatWarpPoolCase<4, false, WarpPoolSound::SUPER_PM>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

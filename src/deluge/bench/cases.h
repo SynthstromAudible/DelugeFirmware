@@ -2575,14 +2575,22 @@ private:
 /// @brief The float_pool warp cases' pool: the warp voice, up to 4 parts, blocks up to kMaxBlock.
 using FloatWarpPool = synth::fp::VoicePool<synth::fp::WarpVoiceChain, 4, kMaxBlock>;
 
+/// @brief The sound a float_pool_warp case plays.
+enum class WarpPoolSound : uint8_t {
+	PLAIN,    ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
+	SUPER,    ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
+	SUPER_PM, ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
+};
+
 /// @brief The warp voice through fp::VoicePool with kParts parts held.
-/// @details **Timed state:** the sound of float_pool_cases.cpp's warp_sound() (osc 1 a saw with FM phase from osc 2
-/// and a fold, osc 2 a triangle, both mixed) at 2×, or at 1× with its warps when kDire; parts p = 0 … kParts − 1
+/// @details **Timed state:** the sound of float_pool_cases.cpp's warp_sound(kSound) (WarpPoolSound; osc 1 and osc 2
+/// both mixed) at its rate, or at 1× with its warps when kDire; parts p = 0 … kParts − 1
 /// noted on at setup (note 60 + p, osc 1 at FloatBlepVoiceSettings' lane p pitch, osc 2 at half of it) and rendered
 /// into sustain; while timed the pool writes every part's block values and renders. Cycles are per voice-sample.
 /// @tparam kParts 1, 2 or 4.
 /// @tparam kDire Render at 1× with the warps kept (CPU pressure).
-template <std::size_t kParts, bool kDire = false>
+/// @tparam kSound The sound.
+template <std::size_t kParts, bool kDire = false, WarpPoolSound kSound = WarpPoolSound::PLAIN>
 class FloatWarpPoolCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
