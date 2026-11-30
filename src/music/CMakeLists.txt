@@ -8,6 +8,7 @@ add_library(deluge_music STATIC
     note_length.cpp
     note_set.cpp
     preset_scales.cpp
+    regroup.cpp
     scale_change.cpp
     scale_changes.cpp
     scale_mapper.cpp
