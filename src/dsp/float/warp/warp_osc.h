@@ -858,54 +858,27 @@ struct SuperLanes {
 		return sh;
 	}
 
-	/// The copies' gains times their reads, in copy order: copy k in lane k % 4 of pack k / 4.
-	using Lanes = std::array<V4, kPacks>;
-
-	/// @p y's copies summed in copy order, the order the copy-major path adds them.
-	[[nodiscard]] static f32 sum_in_order(const Lanes& y, std::size_t count) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		f32 sum = y[0].get(0);
-		for (std::size_t k = 1; k < count; ++k) {
-			sum = sum + y[k / 4].get(k % 4);
-		}
-		return sum;
-	}
-
-	/// The block, the shape dispatched once. With feedback each sample's sum feeds the next, so it sums as it goes;
-	/// without, a run of samples' lanes is stored first and summed after, so the scalar adds wait on memory, not on the
-	/// vector pipeline sample by sample.
+	/// The block, sample by sample, the shape dispatched once.
 	template <Shape Sh>
 	static void render_shape(const OscModes& m, const OscBlockT<V4>& c4, OscStateT<f32>& st, Packs& p, const Setup& u,
 	                         std::span<f32> out, const Inputs<f32>& in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::size_t packs = (u.count + 3) / 4;
-		if (m.feedback_slot >= 0) {
-			for (std::size_t i = 0; i < out.size(); ++i) {
-				const Shared sh = shared_at(m, st, in, i);
-				Lanes y{};
-				for (std::size_t j = 0; j < packs; ++j) {
-					y[j] = pack_sample<Sh>(m, c4, p, j, sh, u);
-				}
-				const f32 sum = sum_in_order(y, u.count);
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			const Shared sh = shared_at(m, st, in, i);
+			std::array<V4, kPacks> y{};
+			for (std::size_t j = 0; j < packs; ++j) {
+				y[j] = pack_sample<Sh>(m, c4, p, j, sh, u);
+			}
+			f32 sum = y[0].get(0);
+			for (std::size_t k = 1; k < u.count; ++k) {
+				sum = sum + y[k / 4].get(k % 4);
+			}
+			if (m.feedback_slot >= 0) {
 				st.feedback2 = st.feedback1;
 				st.feedback1 = sum;
-				out[i] = sum;
 			}
-			return;
-		}
-		constexpr std::size_t kRun = 32;
-		std::array<Lanes, kRun> run{};
-		for (std::size_t at = 0; at < out.size(); at += kRun) {
-			const std::size_t len = std::min(kRun, out.size() - at);
-			for (std::size_t i = 0; i < len; ++i) {
-				const Shared sh = shared_at(m, st, in, at + i);
-				for (std::size_t j = 0; j < packs; ++j) {
-					run[i][j] = pack_sample<Sh>(m, c4, p, j, sh, u);
-				}
-			}
-			for (std::size_t i = 0; i < len; ++i) {
-				out[at + i] = sum_in_order(run[i], u.count);
-			}
+			out[i] = sum;
 		}
 	}
 
