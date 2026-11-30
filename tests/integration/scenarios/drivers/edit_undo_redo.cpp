@@ -105,10 +105,10 @@
 #include <vector>
 
 #include "model/project_bridge/topology_bridge.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "playback/mode/arrangement.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
@@ -150,12 +150,12 @@ void check_topology(const char* when) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;
 	}
-	if (deluge::model::instances_table_of(*currentSong) == nullptr) {
-		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: no instance table is published for the song\n", when);
+	if (deluge::model::tracks_table_of(*currentSong) == nullptr) {
+		std::fprintf(io.err, "TRACK-TABLE FAIL after %s: no track table is published for the song\n", when);
 		failures++;
 	}
-	else if (!deluge::model::instance_table_agrees(*currentSong)) {
-		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: the published instance table is not the instances\n", when);
+	else if (!deluge::model::track_table_agrees(*currentSong)) {
+		std::fprintf(io.err, "TRACK-TABLE FAIL after %s: the published track table is not the instances\n", when);
 		failures++;
 	}
 	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
@@ -2064,18 +2064,18 @@ void held_instance_survives_insert_target(Song* song) {
 	std::fprintf(io.out, "# no-instance-to-hold\n");
 }
 
-/// After a write with no undo, as the app's job end has it: the instance table already the instances' (every write
+/// After a write with no undo, as the app's job end has it: the track table already the instances' (every write
 /// published it), then the refresh, then the whole topology checked.
 void check_after_cascade(Song* song, const char* when) {
-	if (!deluge::model::instance_table_agrees(*song)) {
-		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: the write did not publish the instance table\n", when);
+	if (!deluge::model::track_table_agrees(*song)) {
+		std::fprintf(io.err, "TRACK-TABLE FAIL after %s: the write did not publish the track table\n", when);
 		failures++;
 	}
 	deluge::bridge::refresh_topology_if_dirty(*song);
 	check_topology(when);
 }
 
-/// The writes with no undo, each through its gesture's cascade, the instance table held to the instances after each
+/// The writes with no undo, each through its gesture's cascade, the track table held to the instances after each
 /// (check_topology): a clip's length followed by the instances that play it once, an instance given a unique clone of
 /// its clip, and a session clip's removal merging its repeated instances into one.
 void instance_cascades_target(Song* song) {

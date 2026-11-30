@@ -43,7 +43,7 @@ using ClipResolver = Clip* (*)(const ::Song& song, project::ClipId clip);
 ///        it holds no copy, so it lives no longer than the walk or the query that made it.
 class InstanceList {
 public:
-	/// @brief Reads an instance table's track.
+	/// @brief Reads a track table's track.
 	/// @param views The track's instances, by position.
 	explicit InstanceList(std::span<const InstanceView> views) noexcept : source_{views} {}
 	/// @brief Reads a track's records.
@@ -109,7 +109,7 @@ public:
 		return std::nullopt;
 	}
 
-	/// @return Whether it reads an instance table's track.
+	/// @return Whether it reads a track table's track.
 	[[nodiscard]] bool from_snapshot() const noexcept { return std::holds_alternative<Views>(source_); }
 
 	/// @brief Walks the instances in position order, each read as by operator[].

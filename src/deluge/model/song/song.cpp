@@ -348,8 +348,8 @@ Song::~Song() {
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/instance_list.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
+#include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
 #include "util/structural_edit_probe.h"
 
@@ -2616,7 +2616,7 @@ void Song::deleteSoundsWhichWontSound() {
 
 	{
 		deluge::edits::Context ctx{*this, project};
-		deluge::model::InstanceOperation operation{this}; // one table for every output's
+		deluge::model::RecordOperation operation{this}; // one table for every output's
 		for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 			deluge::edits::writes::clear(ctx, *thisOutput);
 		}

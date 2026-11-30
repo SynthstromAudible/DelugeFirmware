@@ -40,7 +40,7 @@ struct InstanceView {
 };
 
 /// @brief One track as the render would walk it: its runtime output and its kit rows' drums. Its instances are the
-///        instance table's (model/topology/instance_table.h).
+///        track table's (model/topology/track_table.h).
 struct TrackView {
 	project::TrackId id{};    ///< The track's id: its output's.
 	Output* runtime{nullptr}; ///< The output that plays it.

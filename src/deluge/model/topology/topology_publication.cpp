@@ -18,10 +18,10 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
+#include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 
 #include <atomic>
@@ -193,13 +193,13 @@ std::atomic<uint32_t> retired_while_named{0};
 } // namespace
 
 namespace {
-/// Whether the published instance table names @p object.
+/// Whether the published track table names @p object.
 [[nodiscard]] bool instances_name(const void* object) {
-	const InstanceTable* table = published_instances();
+	const TrackTable* table = published_tracks();
 	if (table == nullptr) {
 		return false;
 	}
-	return std::ranges::any_of(table->tracks, [&](const TrackInstances& track) {
+	return std::ranges::any_of(table->tracks, [&](const TrackEntry& track) {
 		return track.runtime == object
 		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
 	});

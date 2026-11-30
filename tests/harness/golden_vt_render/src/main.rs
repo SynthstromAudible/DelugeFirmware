@@ -264,7 +264,7 @@ unsafe extern "C" {
     fn deluge_topology_mismatches() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
-    fn deluge_instance_table_mismatches() -> u32;
+    fn deluge_track_table_mismatches() -> u32;
     fn deluge_scenario_find(name: *const c_char) -> *const Scenario;
 }
 
@@ -879,12 +879,12 @@ fn hard_exit(mut code: i32) -> ! {
             code = 3;
         }
     }
-    // Checks at a block start or a job end whose published instance table was not the instances: a write did not
-    // publish (`model/topology/instance_table.h`; exit 3, as above).
+    // Checks at a block start or a job end whose published track table was not the instances: a write did not
+    // publish (`model/topology/track_table.h`; exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
-    let instance_table_mismatches = unsafe { deluge_instance_table_mismatches() };
-    if instance_table_mismatches != 0 {
-        println!("INSTANCE-TABLE-MISMATCH n={instance_table_mismatches}");
+    let track_table_mismatches = unsafe { deluge_track_table_mismatches() };
+    if track_table_mismatches != 0 {
+        println!("TRACK-TABLE-MISMATCH n={track_table_mismatches}");
         if code == 0 {
             code = 3;
         }

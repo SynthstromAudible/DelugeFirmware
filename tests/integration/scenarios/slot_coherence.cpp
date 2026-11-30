@@ -38,10 +38,10 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound.h"
@@ -386,10 +386,10 @@ std::string clip_list_incoherence(const ClipArray& clips, std::span<const deluge
 	return {};
 }
 
-/// @return Why the published instance table's track for @p output is not @p track's instances, or empty.
+/// @return Why the published track table's track for @p output is not @p track's instances, or empty.
 std::string instance_incoherence(const Output& output, const deluge::project::Track& track) {
-	const deluge::model::InstanceTable* table = deluge::model::instances_table_of(*currentSong);
-	const deluge::model::TrackInstances* published = table != nullptr ? table->find(output) : nullptr;
+	const deluge::model::TrackTable* table = deluge::model::tracks_table_of(*currentSong);
+	const deluge::model::TrackEntry* published = table != nullptr ? table->find(output) : nullptr;
 	if (published == nullptr) {
 		return {}; // no table yet, or an output it does not hold yet: the render reads its records
 	}
@@ -582,14 +582,14 @@ std::string render_walk_failure(const char* prefix) {
 	if (counts.changed_mid_walk != 0) {
 		return "a walk over the snapshot changed the lists it stands for";
 	}
-	const model::InstanceShadowCounts table = model::instance_shadow_counts();
-	std::printf("%s-INSTANCE-TABLE agreed=%u mismatches=%u publishes=%u\n", prefix, static_cast<unsigned>(table.agreed),
+	const model::TrackShadowCounts table = model::track_shadow_counts();
+	std::printf("%s-TRACK-TABLE agreed=%u mismatches=%u publishes=%u\n", prefix, static_cast<unsigned>(table.agreed),
 	            static_cast<unsigned>(table.mismatches), static_cast<unsigned>(table.publishes));
 	if (reads.mismatches != 0) {
 		return "the render read arrangement instances from the table that its outputs' lists do not hold";
 	}
 	if (table.mismatches != 0) {
-		return "the published instance table differed from the instances at a block start: a write did not publish";
+		return "the published track table differed from the instances at a block start: a write did not publish";
 	}
 	if (counts.snapshot == 0 && counts.lists != 0) {
 		return "no walk took the published snapshot";

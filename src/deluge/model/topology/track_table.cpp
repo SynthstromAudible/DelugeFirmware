@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "model/topology/instance_table.h"
+#include "model/topology/track_table.h"
 
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -33,7 +33,7 @@ namespace deluge::model {
 namespace {
 
 /// The slot owns its table: mutable here so it can be destroyed, handed out const.
-std::atomic<InstanceTable*> g_published{nullptr};
+std::atomic<TrackTable*> g_published{nullptr};
 /// [interaction] How deep the InstanceOperations open now are; the host shadow skips a check that lands inside one.
 std::atomic<uint32_t> g_depth{0};
 
@@ -44,24 +44,24 @@ std::atomic<uint32_t> g_publishes{0};
 #endif
 
 void destroy_table(void* table) {
-	delete static_cast<InstanceTable*>(table);
+	delete static_cast<TrackTable*>(table);
 }
 
 /// Puts @p next in the slot and retires what it held; the room on the retire list is made by the caller.
-void swap_in(std::unique_ptr<InstanceTable> next) noexcept {
-	if (InstanceTable* old = g_published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
+void swap_in(std::unique_ptr<TrackTable> next) noexcept {
+	if (TrackTable* old = g_published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
 		AudioEngine::retireMemory(old, &destroy_table);
 	}
 }
 
 } // namespace
 
-const TrackInstances* InstanceTable::find(const Output& output) const noexcept {
+const TrackEntry* TrackTable::find(const Output& output) const noexcept {
 	std::size_t cursor = 0;
 	return find(output, cursor);
 }
 
-const TrackInstances* InstanceTable::find(const Output& output, std::size_t& cursor) const noexcept {
+const TrackEntry* TrackTable::find(const Output& output, std::size_t& cursor) const noexcept {
 	for (std::size_t step = 0; step < tracks.size(); step++) {
 		const std::size_t at = (cursor + step) % tracks.size();
 		if (tracks[at].runtime == &output) {
@@ -72,12 +72,12 @@ const TrackInstances* InstanceTable::find(const Output& output, std::size_t& cur
 	return nullptr;
 }
 
-std::span<const InstanceView> InstanceTable::of(const Output& output) const noexcept {
-	const TrackInstances* track = find(output);
+std::span<const InstanceView> TrackTable::of(const Output& output) const noexcept {
+	const TrackEntry* track = find(output);
 	return track != nullptr ? std::span<const InstanceView>{track->views} : std::span<const InstanceView>{};
 }
 
-void publish_instances(::Song& song) noexcept {
+void publish_tracks(::Song& song) noexcept {
 	// Room on the retire list and the table first, with the render running; on a failure the table is withdrawn, so
 	// readers read the records rather than a table that is no longer theirs
 	try {
@@ -98,12 +98,12 @@ void publish_instances(::Song& song) noexcept {
 			return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
 		};
 
-		auto table = std::make_unique<InstanceTable>();
+		auto table = std::make_unique<TrackTable>();
 		table->song = &song;
 		table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
 		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 			const project::TrackId id{output->id().value_or(0)};
-			TrackInstances& track = table->tracks.emplace_back(TrackInstances{.id = id, .runtime = output});
+			TrackEntry& track = table->tracks.emplace_back(TrackEntry{.id = id, .runtime = output});
 			const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
 			if (record == nullptr) {
 				continue; // an output the records do not hold yet holds no instance
@@ -129,7 +129,7 @@ void publish_instances(::Song& song) noexcept {
 	}
 }
 
-void clear_published_instances() noexcept {
+void clear_published_tracks() noexcept {
 	try {
 		AudioEngine::reserveRetirements(1);
 		AudioExcludedSection section;
@@ -140,32 +140,32 @@ void clear_published_instances() noexcept {
 	}
 }
 
-const InstanceTable* published_instances() noexcept {
+const TrackTable* published_tracks() noexcept {
 	return g_published.load(std::memory_order_acquire);
 }
 
-const InstanceTable* instances_table_of(const ::Song& song) noexcept {
-	const InstanceTable* table = published_instances();
+const TrackTable* tracks_table_of(const ::Song& song) noexcept {
+	const TrackTable* table = published_tracks();
 	return table != nullptr && table->song == &song ? table : nullptr;
 }
 
-InstanceOperation::InstanceOperation(::Song& song) : InstanceOperation{&song} {
+RecordOperation::RecordOperation(::Song& song) : RecordOperation{&song} {
 }
 
-InstanceOperation::InstanceOperation(::Song* song) : song_{song} {
+RecordOperation::RecordOperation(::Song* song) : song_{song} {
 	g_depth.fetch_add(1, std::memory_order_relaxed);
 }
 
-InstanceOperation::~InstanceOperation() {
+RecordOperation::~RecordOperation() {
 	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
-		publish_instances(*song_);
+		publish_tracks(*song_);
 	}
 }
 
 #ifdef DELUGE_HOST
-bool instance_table_agrees(const ::Song& song) noexcept {
-	const InstanceTable* table = instances_table_of(song);
+bool track_table_agrees(const ::Song& song) noexcept {
+	const TrackTable* table = tracks_table_of(song);
 	if (table == nullptr) {
 		return true;
 	}
@@ -176,7 +176,7 @@ bool instance_table_agrees(const ::Song& song) noexcept {
 		const project::Track* record =
 		    output->id() ? song.project.topology.track(project::TrackId{*output->id()}) : nullptr;
 		const std::size_t held = record != nullptr ? record->instances.size() : 0;
-		const TrackInstances* track = table->find(*output);
+		const TrackEntry* track = table->find(*output);
 		if (track == nullptr) {
 			if (held != 0) {
 				return false;
@@ -199,14 +199,14 @@ bool instance_table_agrees(const ::Song& song) noexcept {
 	return true;
 }
 
-void check_instance_shadow(const ::Song& song) noexcept {
-	if (instances_table_of(song) == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
+void check_track_shadow(const ::Song& song) noexcept {
+	if (tracks_table_of(song) == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
 		return;
 	}
-	(instance_table_agrees(song) ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
+	(track_table_agrees(song) ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
 }
 
-InstanceShadowCounts instance_shadow_counts() noexcept {
+TrackShadowCounts track_shadow_counts() noexcept {
 	return {.agreed = g_agreed.load(std::memory_order_relaxed),
 	        .mismatches = g_mismatches.load(std::memory_order_relaxed),
 	        .publishes = g_publishes.load(std::memory_order_relaxed)};
@@ -216,9 +216,9 @@ InstanceShadowCounts instance_shadow_counts() noexcept {
 } // namespace deluge::model
 
 #ifdef DELUGE_HOST
-/// @brief [task] Checks whose published instance table differed from the instances, for the golden harness's exit
+/// @brief [task] Checks whose published track table differed from the instances, for the golden harness's exit
 /// check.
-extern "C" uint32_t deluge_instance_table_mismatches(void) {
-	return deluge::model::instance_shadow_counts().mismatches;
+extern "C" uint32_t deluge_track_table_mismatches(void) {
+	return deluge::model::track_shadow_counts().mismatches;
 }
 #endif

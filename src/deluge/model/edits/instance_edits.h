@@ -31,7 +31,7 @@ namespace deluge::edits {
 
 /// @brief [interaction] Writes to a track's arrangement instances that record no undo: a load, a cascade (a clip's
 ///        deletion or a clip length followed), or a gesture whose history is wiped where today's is. Each runs in an
-///        InstanceOperation, so the instance table is republished before the render resumes.
+///        RecordOperation, so the track table is republished before the render resumes.
 namespace writes {
 
 /// @brief Inserts an instance in position order, under a newly minted id.
