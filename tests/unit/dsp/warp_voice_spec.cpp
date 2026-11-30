@@ -79,12 +79,14 @@ constexpr std::size_t kBlock = 128;
 
 /// One W0 oscillator over f32 at @p rate with @p modes, configured from @p c's osc @p k.
 [[nodiscard]] warp::Osc<f32> w0_osc(const WarpPartControls& c, std::size_t k, warp::Shape shape, warp::Rate rate,
-                                    std::array<warp::Mode, 2> modes, bool feedback = false) {
+                                    std::array<warp::Mode, 2> modes, bool feedback = false,
+                                    std::size_t super_count = warp::kSuperCopies) {
 	warp::Osc<f32> osc;
 	osc.set_shape(shape);
 	osc.set_rate(rate);
 	osc.set_slot(0, modes[0], feedback);
 	osc.set_slot(1, modes[1]);
+	osc.set_super_count(super_count);
 	osc.configure(0, c.osc[k], c.slots[k]);
 	osc.reset();
 	return osc;
@@ -115,11 +117,13 @@ constexpr std::size_t kBlock = 128;
 	return out;
 }
 
-[[nodiscard]] WarpSound sound_with(std::array<warp::Mode, 2> osc1_modes, Modulator modulator = Modulator::OTHER_OSC) {
+[[nodiscard]] WarpSound sound_with(std::array<warp::Mode, 2> osc1_modes, Modulator modulator = Modulator::OTHER_OSC,
+                                   std::size_t super_count = warp::kSuperCopies) {
 	WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
 	            .slots = {WarpSlotSound{.mode = osc1_modes[0], .modulator = modulator},
 	                      WarpSlotSound{.mode = osc1_modes[1], .modulator = modulator}}};
+	s.osc[0].super_count = static_cast<uint8_t>(super_count);
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
 	return s;
 }
@@ -229,6 +233,63 @@ describe warp_voice_spec_body("warp stage", ${
 		const auto c = WarpStage::start(shared, NoteOn{.note = 60.f, .unison_part = 1});
 		expect(a.noise).to_equal(b.noise);
 		expect(a.noise).not_().to_equal(c.noise);
+	});
+	it("renders SUPER alone at 1x, and at 2x beside any other slot", _ {
+		expect(warp_shared_for(sound_with({warp::Mode::SUPER, warp::Mode::OFF})).rate == warp::Rate::X1).to_equal(true);
+		WarpSound both = sound_with({warp::Mode::SUPER, warp::Mode::OFF});
+		both.osc[1].slots[0] = WarpSlotSound{.mode = warp::Mode::SUPER};
+		expect(warp_shared_for(both).rate == warp::Rate::X1).to_equal(true);
+		for (const warp::Mode other : {warp::Mode::FM_PHASE, warp::Mode::SYNC_HARD, warp::Mode::FOLD}) {
+			expect(warp_shared_for(sound_with({warp::Mode::SUPER, other})).rate == warp::Rate::X2).to_equal(true);
+			WarpSound elsewhere = sound_with({warp::Mode::SUPER, warp::Mode::OFF});
+			elsewhere.osc[1].slots[0] = WarpSlotSound{.mode = other};
+			expect(warp_shared_for(elsewhere).rate == warp::Rate::X2).to_equal(true);
+		}
+		WarpSound dire = sound_with({warp::Mode::SUPER, warp::Mode::FM_PHASE});
+		dire.dire = true;
+		expect(warp_shared_for(dire).rate == warp::Rate::X1).to_equal(true);
+	});
+	it("gives each oscillator its sound's copy count", _ {
+		const WarpStage::Shared shared =
+		    warp_shared_for(sound_with({warp::Mode::SUPER, warp::Mode::OFF}, Modulator::OTHER_OSC, 3));
+		expect(static_cast<int>(shared.osc[0].super_count)).to_equal(3);
+	});
+	it("renders SUPER alone as its warp::Osc at 1x, mixed", _ {
+		const WarpPartControls c = controls();
+		const std::vector<f32> got = stage(sound_with({warp::Mode::SUPER, warp::Mode::OFF}), c, 4);
+		auto o1 = w0_osc(c, 0, warp::Shape::SAW, warp::Rate::X1, {warp::Mode::SUPER, warp::Mode::OFF});
+		auto o2 = w0_osc(c, 1, warp::Shape::TRIANGLE, warp::Rate::X1, {warp::Mode::OFF, warp::Mode::OFF});
+		std::vector<f32> y1(got.size()), y2(got.size());
+		std::vector<uint32_t> p(got.size());
+		o1.render(y1, p, {});
+		o2.render(y2, p, {});
+		std::size_t off = 0;
+		for (std::size_t i = 0; i < got.size(); ++i) {
+			if (got[i] != (y1[i] * c.level1) + (y2[i] * c.level2)) { ++off; }
+		}
+		expect(off).to_equal(std::size_t{0});
+	});
+	it("renders SUPER beside a warp as its warp::Osc at 2x, mixed and decimated", _ {
+		const WarpPartControls c = controls();
+		for (const auto modes : {std::array{warp::Mode::SUPER, warp::Mode::FM_PHASE},
+		                         std::array{warp::Mode::SUPER, warp::Mode::SYNC_HARD},
+		                         std::array{warp::Mode::FOLD, warp::Mode::SUPER}}) {
+			expect(stage(sound_with(modes), c, 4) == reference_2x(c, modes, 4)).to_equal(true);
+		}
+	});
+	it("lets the other oscillator hear a SUPER oscillator as its plain centre wave", _ {
+		WarpPartControls c = controls();
+		c.level1 = 0.f; // only osc 2 heard: its modulator must be osc 1's plain saw
+		WarpSound super = sound_with({warp::Mode::SUPER, warp::Mode::OFF});
+		super.osc[1].slots[0] = WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC};
+		WarpSound plain = super;
+		plain.osc[0].slots = {};
+		expect(stage(super, c, 4) == stage(plain, c, 4)).to_equal(true);
+	});
+	it("renders SUPER in chunks as it renders it whole", _ {
+		const WarpPartControls c = controls();
+		const WarpSound s = sound_with({warp::Mode::SUPER, warp::Mode::FM_PHASE});
+		expect(stage(s, c, 4, 128) == stage(s, c, 16, 32)).to_equal(true);
 	});
 });
 // clang-format on

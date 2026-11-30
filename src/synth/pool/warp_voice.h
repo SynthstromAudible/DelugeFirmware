@@ -59,8 +59,9 @@ struct WarpSlotSound {
 };
 /// @brief An oscillator's sound-level choices.
 struct WarpOscSound {
-	warp::Shape shape = warp::Shape::SAW; ///< Its wave.
-	std::array<WarpSlotSound, 2> slots{}; ///< Its two slots, in order.
+	warp::Shape shape = warp::Shape::SAW;     ///< Its wave.
+	std::array<WarpSlotSound, 2> slots{};     ///< Its two slots, in order.
+	uint8_t super_count = warp::kSuperCopies; ///< SUPER's copies, 1 to warp::kSuperCopies.
 };
 /// @brief The warp voice source's sound-level choices.
 struct WarpSound {
@@ -113,7 +114,7 @@ struct WarpStage {
 		std::array<bool, 2> dry_render{};                    ///< Osc k has slots and the other reads it: render it dry.
 		std::array<bool, 2> own_is_dry{}; ///< Osc k has no slots and the other reads it: render it first.
 		bool noise = false;               ///< Noise rendered.
-		warp::Rate rate = warp::Rate::X1; ///< 2× when any slot is on, unless dire.
+		warp::Rate rate = warp::Rate::X1; ///< 2× when a slot other than SUPER is on, unless dire.
 	};
 	template <class V>
 	using CoefficientsT = NoCoefficients<V>;
@@ -328,16 +329,19 @@ private:
 	}
 };
 
-/// @brief The pool's Shared for @p sound: each oscillator's modes, its dry modes, the routing and the rate.
+/// @brief The pool's Shared for @p sound: each oscillator's modes, its dry modes, the routing and the rate (2× for a
+/// slot other than SUPER).
 [[nodiscard]] inline WarpStage::Shared warp_shared_for(const WarpSound& sound) {
 	WarpStage::Shared shared;
-	bool any_slot = false;
+	// SUPER's copies are table reads at the pitch's own band, which alias no more than one read: 2x is for the other
+	// warps.
+	bool needs_2x = false;
 	for (const WarpOscSound& osc : sound.osc) {
 		for (const WarpSlotSound& slot : osc.slots) {
-			any_slot = any_slot || slot.mode != warp::Mode::OFF;
+			needs_2x = needs_2x || (slot.mode != warp::Mode::OFF && slot.mode != warp::Mode::SUPER);
 		}
 	}
-	shared.rate = any_slot && !sound.dire ? warp::Rate::X2 : warp::Rate::X1;
+	shared.rate = needs_2x && !sound.dire ? warp::Rate::X2 : warp::Rate::X1;
 	shared.noise = sound.noise;
 	std::array<bool, 2> has_slots{};
 	std::array<bool, 2> read_by_other{};
@@ -345,6 +349,7 @@ private:
 		warp::OscModes& modes = shared.osc[k];
 		modes.shape = sound.osc[k].shape;
 		modes.rate = shared.rate;
+		modes.super_count = sound.osc[k].super_count;
 		for (std::size_t s = 0; s < 2; ++s) {
 			const WarpSlotSound& slot = sound.osc[k].slots[s];
 			modes.slot[s] = slot.mode;
@@ -360,6 +365,7 @@ private:
 				shared.noise = true;
 			}
 		}
+		assert(warp::modes_allowed(modes));
 		shared.dry[k] = detail::without_slots(modes);
 	}
 	for (std::size_t k = 0; k < 2; ++k) {

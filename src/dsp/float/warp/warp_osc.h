@@ -273,6 +273,17 @@ struct OscModes {
 	return -1;
 }
 
+/// @brief Whether @p m keeps the oscillator's rules: one SYNC_RATIO at most (one ratio phasor), one SUPER at most, no
+/// SUPER with SYNC_RATIO (a ratio phasor per copy is not built), and a copy count from 1 to kSuperCopies.
+[[nodiscard]] constexpr bool modes_allowed(const OscModes& m) {
+	const bool one_ratio = m.slot[0] != Mode::SYNC_RATIO || m.slot[1] != Mode::SYNC_RATIO;
+	const bool one_super = m.slot[0] != Mode::SUPER || m.slot[1] != Mode::SUPER;
+	const bool no_ratio = m.slot[0] != Mode::SYNC_RATIO && m.slot[1] != Mode::SYNC_RATIO;
+	const bool super_alone = super_slot(m) < 0 || no_ratio; // no SUPER beside a ratio phasor
+	const bool count = m.super_count >= 1 && m.super_count <= kSuperCopies;
+	return one_ratio && one_super && super_alone && count;
+}
+
 /// @brief SUPER's side phasors at rest: golden-ratio steps from a centre at 0, in every lane.
 template <class V>
 [[nodiscard]] std::array<U32Of<V>, kSuperCopies - 1> side_phases() {
@@ -814,17 +825,13 @@ public:
 		else if (modes_.feedback_slot == static_cast<int8_t>(slot)) {
 			modes_.feedback_slot = -1;
 		}
-		assert(modes_.slot[0] != Mode::SYNC_RATIO || modes_.slot[1] != Mode::SYNC_RATIO); // one ratio phasor
-		assert(modes_.slot[0] != Mode::SUPER || modes_.slot[1] != Mode::SUPER);           // one SUPER
-		assert(
-		    super_slot(modes_) < 0
-		    || (modes_.slot[0] != Mode::SYNC_RATIO && modes_.slot[1] != Mode::SYNC_RATIO)); // no ratio phasor per copy
+		assert(modes_allowed(modes_));
 	}
 
 	/// @brief SUPER's copy count, 1 to kSuperCopies. Configure the lanes after.
 	void set_super_count(std::size_t count) {
-		assert(count >= 1 && count <= kSuperCopies);
 		modes_.super_count = static_cast<uint8_t>(count);
+		assert(modes_allowed(modes_));
 	}
 
 	/// @brief Lane @p lane's pitch, pulse width and slot amounts, for the current shape, rate and modes.
