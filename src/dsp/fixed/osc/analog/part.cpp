@@ -98,26 +98,16 @@ concept Streamable = requires(const BlockParams& params, float per_n) {
 	{ W::feeds_back(params) } -> std::same_as<bool>;
 };
 
-/// A warper's phase offsets made as its target renders (stream_unit()'s Offsets): its base shape @p Core, one vector a
-/// time, through its warp's modulation. Neither's ever stored. finish() moves the warper on once its target's done
-template <OscillatorCore Core, class Modulate>
-struct StreamedOffsets {
-	static constexpr bool kNone = false;
-	static constexpr bool kTight = true; ///< Two units in one loop: short of vector registers
-	UnitStream<Core, true> unit;
-	Modulate modulate;
-	Argon<uint32_t> latest; ///< The last vector made, for last()
-
-	[[gnu::always_inline]] Argon<uint32_t> at(int32_t /*i*/) {
-		latest = modulate(unit.next());
-		return latest;
-	}
-	[[nodiscard]] uint32_t last(int32_t n) const {
-		alignas(16) std::array<uint32_t, 4> lanes;
-		latest.StoreTo(lanes.data());
-		return lanes[(n - 1) & 3];
-	}
-	void finish(int32_t n, UnitState& state) { state.held = unit.finish(n, 0, state); }
+/// A warp that can render inside its target's own pass (fused()): `fuse(fusing)` gives the phase source its target's
+/// read through (stream_unit()), which also moves the warper on (`finish(n, state)`). `fusable(increment)` says
+/// whether it can at its pitch this block, `feeds_back(params)` whether its feedback's on (it can't then), and
+/// `kFusesBandLimited` whether its target is band limited fused (else it's only fused when that's not needed)
+template <class W>
+concept Fusable = requires(const Fusing& fusing, const BlockParams& params, uint32_t increment) {
+	W::fuse(fusing);
+	{ W::fusable(increment) } -> std::same_as<bool>;
+	{ W::feeds_back(params) } -> std::same_as<bool>;
+	{ W::kFusesBandLimited } -> std::convertible_to<bool>;
 };
 
 } // namespace part_internal
@@ -159,11 +149,12 @@ struct Warped {
 	std::array<uint32_t, 2> fused_increment; ///< Those warpers' increments
 };
 
-/// Whether warper @p w can render inside its target's own pass rather than ahead of it: a streamable warp (FM),
+/// Whether warper @p w can render inside its target's own pass rather than ahead of it: a Fusable warp (FM, sync),
 /// warped by nothing and with no feedback, the only warper on an oscillator that goes straight to the output
-/// (plain()) with its offsets. Then its offsets are never stored, and it costs no pass of its own
+/// (plain()). Then what it does to its target is never stored, and it costs no pass of its own
 [[gnu::always_inline]] inline bool fused(size_t w, const std::array<const OscillatorSetup*, 2>& oscillators,
-                                         const std::array<bool, 2>& sounds, const std::array<WarperSetup, 2>& warpers) {
+                                         const std::array<bool, 2>& sounds, const std::array<WarperSetup, 2>& warpers,
+                                         const std::array<uint32_t, 2>& increments) {
 	const WarperSetup& setup = warpers[w];
 	const WarperSetup& other = warpers[1 - w];
 	if (setup.state == nullptr || setup.target == Target::WARP1) {
@@ -177,16 +168,18 @@ struct Warped {
 	}
 	const size_t o = setup.target == Target::OSC2 ? 1 : 0;
 	const OscillatorSetup* target = oscillators[o];
-	if (!sounds[o] || !target->feedback.is_zero() || (target->band_limit && !smooth(target->model))) {
-		return false; // its target doesn't go straight to the output with offsets (plain())
+	if (!sounds[o] || !target->feedback.is_zero()) {
+		return false; // its target doesn't go straight to the output (plain())
 	}
-	bool streamable = false;
+	const bool band_limited = target->band_limit && !smooth(target->model);
+	bool fusable = false;
 	with_row<WarpRows>(setup.type, [&]<class W>() {
-		if constexpr (Streamable<W>) {
-			streamable = !W::feeds_back(setup.params);
+		if constexpr (Fusable<W>) {
+			fusable =
+			    (W::kFusesBandLimited || !band_limited) && !W::feeds_back(setup.params) && W::fusable(increments[w]);
 		}
 	});
-	return streamable;
+	return fusable;
 }
 
 /// Whether warper @p w renders this block at all
@@ -243,7 +236,7 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 					bool add = false;
 					uint32_t* offsets = effects[static_cast<size_t>(setup.target)].phase_offset_to_write(add).data();
 					auto modulate = W::modulation(setup.params, per_n);
-					NoOffsets none;
+					PlainRamp none;
 					setup.state->held = stream_unit<Core>(static_cast<int32_t>(n), increments[w], setup.params, per_n,
 					                                      none, *setup.state, [&](int32_t i, Argon<float> samples) {
 						                                      Argon<uint32_t> offset = modulate(samples);
@@ -292,22 +285,23 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 	mix_into(out, output, rendered[0], gains[0], rendered[1], gains[1]);
 }
 
-/// Oscillator @p setup straight into @p out (render_unit_into()), with warper @p fused rendered in the same pass
-/// for its phase offsets
+/// Oscillator @p setup straight into @p out (render_unit_into()), with warper @p fused rendered in the same pass: read
+/// where the warp's phase source says
 template <OscillatorCore C, bool kAdd>
 [[gnu::always_inline]] inline void render_fused(int32_t* out, int32_t n, const OscillatorSetup& setup, OutputGain level,
                                                 const WarperSetup& fused, uint32_t fused_increment, float per_n) {
 	with_row<WarpRows>(fused.type, [&]<class W>() {
-		if constexpr (Streamable<W>) {
-			using Core = typename W::Core;
-			StreamedOffsets<Core, decltype(W::modulation(fused.params, per_n))> offsets{
-			    .unit = UnitStream<Core, true>{fused_increment, fused.params, per_n, *fused.state},
-			    .modulate = W::modulation(fused.params, per_n),
-			    .latest = Argon<uint32_t>{0u},
-			};
-			render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, per_n, level, setup.band_limit, offsets,
+		if constexpr (Fusable<W>) {
+			auto source = W::fuse({.params = fused.params,
+			                       .increment = fused_increment,
+			                       .state = *fused.state,
+			                       .target = *setup.state,
+			                       .target_increment = setup.increment,
+			                       .per_n = per_n,
+			                       .n = n});
+			render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, per_n, level, setup.band_limit, source,
 			                          *setup.state);
-			offsets.finish(n, *fused.state);
+			source.finish(n, *fused.state);
 		}
 	});
 }
@@ -351,7 +345,7 @@ template <OscillatorCore C, bool kAdd>
 				}
 				else {
 					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,
-					                          setup.band_limit, NoOffsets{}, *setup.state);
+					                          setup.band_limit, PlainRamp{}, *setup.state);
 				}
 			};
 			if (add) {
@@ -373,7 +367,8 @@ template <OscillatorCore C, bool kAdd>
                                           Output output, float per_n, Scratch& scratch) {
 	const std::array<uint32_t, 2> increments = warper_increments(oscillators, warpers);
 	const std::array<bool, 2> sounds = sounding(oscillators);
-	const std::array<bool, 2> is_fused{fused(0, oscillators, sounds, warpers), fused(1, oscillators, sounds, warpers)};
+	const std::array<bool, 2> is_fused{fused(0, oscillators, sounds, warpers, increments),
+	                                   fused(1, oscillators, sounds, warpers, increments)};
 	Warped warped{
 	    .own = {kNoEffects, kNoEffects},
 	    .fused = {nullptr, nullptr},

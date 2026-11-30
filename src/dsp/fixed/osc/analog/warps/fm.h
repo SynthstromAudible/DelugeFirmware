@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/cores/sine.h"
+#include "dsp/fixed/osc/analog/driver.h"
 #include "dsp/fixed/osc/analog/effects.h"
 #include <algorithm>
 #include <argon.hpp>
@@ -78,6 +79,18 @@ struct FmWarp {
 			    Argon<uint32_t>::Load(offsets.data() + i) + modulate(Argon<float>::Load(rendered.samples.data() + i));
 			sum.StoreTo(offsets.data() + i);
 		}
+	}
+
+	/// Fused (part.cpp): its sine rendered in its target's own pass, straight into the phase its target reads
+	/// (StreamedOffsets). Its target's then not band limited, so only fused when that needn't be
+	static constexpr bool kFusesBandLimited = false;
+	static bool fusable(uint32_t /*increment*/) { return true; }
+	static auto fuse(const Fusing& fusing) {
+		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
+		    .unit = UnitStream<Core, true>{fusing.increment, fusing.params, fusing.per_n, fusing.state},
+		    .modulate = modulation(fusing.params, fusing.per_n),
+		    .latest = Argon<uint32_t>{0u},
+		};
 	}
 
 private:

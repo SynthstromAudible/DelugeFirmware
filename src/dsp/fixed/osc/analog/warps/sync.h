@@ -42,6 +42,126 @@ struct SilentCore {
 };
 static_assert(OscillatorCore<SilentCore>);
 
+/// A synced unit's phase, made as it renders (a phase source for stream_unit(): a fused sync warper, part.cpp). The
+/// master is only a ramp, nothing warping it, so where it wraps is known before the block starts: no master rendered,
+/// no resets list, no phase buffer.
+///
+/// The slave runs its own ramp, restarted at each wrap exactly as SyncWarp::publish() and the driver's
+/// ramp_with_resets() would restart it, to the bit: where it's read is its ramp less a correction that changes at each
+/// restart. So it costs a subtraction a vector, and a select in the vector a restart lands in. Between restarts each
+/// stretch is a ramp, which band_limit() band limits as the plain path does, plus a polyBLEP for each restart.
+class SyncedPhase {
+public:
+	static constexpr bool kPlain = false;
+	static constexpr bool kTight = false;
+	static constexpr bool kBandLimits = true;
+
+	/// Whether a master at @p increment can be: it must move, and wrap at most once in 4 samples, so a vector takes
+	/// at most one restart
+	static bool fusable(uint32_t increment) { return increment != 0 && increment <= 0x40000000u; }
+
+	/// @param master The master's state before the block (only its phase is read)
+	/// @param slave_phase The slave's phase before the block
+	SyncedPhase(int32_t n, const UnitState& master, uint32_t master_increment, uint32_t slave_phase,
+	            uint32_t slave_increment)
+	    : master_increment_{master_increment} {
+		const float per_increment = 1.f / static_cast<float>(master_increment);
+		driver_internal::for_each_crossing(
+		    n, master.phase, 0u, master_increment, driver_internal::per_increment_estimate(master_increment),
+		    [&](int32_t k, uint32_t past) {
+			    // As publish() and ramp_with_resets(): restarted `fraction` of a sample late, so read that far past 0
+			    const float fraction = std::min(static_cast<float>(past) * per_increment, 0.99999f);
+			    const auto into = static_cast<uint32_t>(fraction * static_cast<float>(slave_increment));
+			    // The ramp reads sample k at slave_phase + (k + 1) · increment; restarted, it's read at `into`
+			    const uint32_t ramp = slave_phase + (static_cast<uint32_t>(k + 1) * slave_increment);
+			    restarts_[count_++] = {.sample = k, .fraction = fraction, .into = into, .correction = ramp - into};
+		    });
+		next_ = count_ > 0 ? restarts_[0].sample : kNone;
+	}
+
+	[[gnu::always_inline]] Argon<uint32_t> read(int32_t i, Argon<uint32_t> ramp) {
+		if (next_ < i + 4) [[unlikely]] {
+			// A restart in these 4: the lanes from it on take its correction
+			const Restart& restart = restarts_[taken_++];
+			const Argon<int32_t> lanes = Argon<int32_t>::Iota(0) + Argon<int32_t>{i};
+			const Argon<uint32_t> restarted = Argon<uint32_t>{restart.correction};
+			const Argon<uint32_t> correction = (lanes >= Argon<int32_t>{next_}).Select(restarted, correction_);
+			correction_ = restarted;
+			last_correction_ = restart.correction;
+			next_ = taken_ < count_ ? restarts_[taken_].sample : kNone;
+			return ramp - correction;
+		}
+		return ramp - correction_;
+	}
+
+	[[nodiscard]] PhaseEnd end(int32_t /*n*/, uint32_t ramp_end) const {
+		const uint32_t slave = ramp_end - last_correction_; // where its last sample was read, restarts and all
+		return {.read_phase = slave, .phase = slave};
+	}
+
+	/// The corrections, as band_limit_ramp_to(): each stretch between restarts as a ramp of its own (its first step,
+	/// the restart's, tested for no edge, as the stored path skips it), and a polyBLEP for each restart, the core where
+	/// it restarted less where it had got to (as the driver's band_limit_resets())
+	template <OscillatorCore C, class Sink>
+	void band_limit(Sink&& add, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
+	                const typename C::Coeffs& coeffs, const driver_internal::ParamRamps& ramps) const {
+		const EdgeList edges = C::edges(coeffs);
+		int32_t from = 0;                // the stretch starts at this sample,
+		uint32_t before = phase;         // its ramp from this phase before it,
+		uint32_t read_before = previous; // and the sample before it was read here
+		auto stretch = [&](int32_t to) {
+			if (to > from) {
+				driver_internal::band_limit_ramp_to<C>([&](int32_t k, float value) { add(from + k, value); }, to - from,
+				                                       read_before, before, increment, coeffs, ramps.part(from, to),
+				                                       edges);
+			}
+		};
+		for (size_t r = 0; r < count_; r++) {
+			const Restart& restart = restarts_[r];
+			stretch(restart.sample);
+			const uint32_t last_read = restart.sample > from
+			                               ? before + (static_cast<uint32_t>(restart.sample - from) * increment)
+			                               : read_before; // the sample before the restart's
+			const uint32_t got_to = last_read + (increment - restart.into);
+			Argon<float> v = C::evaluate(coeffs, ramps.lanes_at(Argon<uint32_t>{got_to, 0u, 0u, 0u}, restart.sample));
+			const float jump = v.GetLane<1>() - v.GetLane<0>();
+			const float t = restart.fraction;
+			const float u = 1.f - t;
+			add(restart.sample - 1, 0.5f * jump * t * t);
+			add(restart.sample, -0.5f * jump * u * u);
+			from = restart.sample;
+			before = restart.into - increment;
+			read_before = restart.into; // (its first step is then nothing: no edge tested in the restart's step)
+		}
+		stretch(n);
+	}
+
+	/// Moves the master on, as its target's done: only its phase, as the driver moves a silent unit's
+	void finish(int32_t n, UnitState& master) const {
+		master.phase += master_increment_ * static_cast<uint32_t>(n);
+		master.read_phase = master.phase;
+		master.held = 0.f;
+		master.history = {};
+	}
+
+private:
+	static constexpr int32_t kNone = INT32_MAX; ///< No restart left
+
+	struct Restart {
+		int32_t sample;
+		float fraction;      ///< How far into its sample's step it restarted
+		uint32_t into;       ///< Where its sample's read: that far past 0
+		uint32_t correction; ///< The ramp less where it's read, from here on
+	};
+	std::array<Restart, (kMaxBlock / 4) + 1> restarts_; ///< Only the first count_ are set: not zeroed, made every block
+	size_t count_ = 0;
+	size_t taken_ = 0; ///< How many read() has passed
+	int32_t next_;     ///< The next restart's sample, or kNone
+	Argon<uint32_t> correction_{0u};
+	uint32_t last_correction_ = 0;
+	uint32_t master_increment_;
+};
+
 /// Hard sync: every time the warper's phase wraps, its target's phase restarts from 0.
 ///
 /// The warper is the master and its target the slave, so the warper sets the pitch you hear, and the target's own
@@ -63,6 +183,14 @@ struct SyncWarp {
 	}
 
 	static BlockParams::Ramp feedback(const BlockParams& /*params*/) { return {.start = 0.f, .end = 0.f}; }
+	static bool feeds_back(const BlockParams& /*params*/) { return false; }
+
+	/// Fused (part.cpp): no warper rendered, its target's phase restarted as it renders (SyncedPhase), band limited
+	static constexpr bool kFusesBandLimited = true;
+	static bool fusable(uint32_t increment) { return SyncedPhase::fusable(increment); }
+	static SyncedPhase fuse(const Fusing& fusing) {
+		return {fusing.n, fusing.state, fusing.increment, fusing.target.phase, fusing.target_increment};
+	}
 
 	/// A reset for each forward wrap of the warper's phase
 	static void publish(const UnitOutput& rendered, const BlockParams& /*params*/, EffectsBuilder& target) {

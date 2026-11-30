@@ -18,6 +18,7 @@
 
 #include "dsp/core/fast_exp2.h"
 #include "dsp/fixed/osc/analog/core.h"
+#include "dsp/fixed/osc/analog/state.h"
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
@@ -114,6 +115,18 @@ private:
 struct TargetPitch {
 	uint32_t increment;      ///< The target's phase increment, UQ32
 	uint32_t base_increment; ///< The same, before the target's own transpose: the note's pitch (sync follows this)
+};
+
+/// What a warp gets to render inside its target's own pass rather than ahead of it (part.cpp's fused warpers): its
+/// own block, and where its target's starting from
+struct Fusing {
+	const BlockParams& params; ///< The warper's
+	uint32_t increment;        ///< The warper's
+	UnitState& state;          ///< The warper's
+	const UnitState& target;   ///< Its target's, before the block
+	uint32_t target_increment;
+	float per_n; ///< 1 / the block's length
+	int32_t n;   ///< The block's length
 };
 
 /// A warper's increment as a ratio of @p increment: 2^(timbre · @p octaves), timbre clamped to ±1. Kept below Nyquist
