@@ -74,7 +74,6 @@
 #include "model/timeline_counter.h"
 #include "modulation/arpeggiator_rhythms.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_control.h"
@@ -1467,7 +1466,7 @@ void View::modEncoderButtonAction_deleteAutomation(uint8_t whichModEncoder) {
 
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
 		Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
-		modelStackWithParam->autoParam->automation().erase(action, modelStackWithParam);
+		modelStackWithParam->autoParam->deleteAutomation(action, modelStackWithParam);
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED));
 	}
 }

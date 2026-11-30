@@ -24,7 +24,6 @@
 #include "model/clip/clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -805,8 +804,8 @@ void AutomationEditorLayoutModControllable::copyAutomation(ModelStackWithAutoPar
 		// the possibly invalid memory here doesn't accidentally
 		// equal modelStack->paramCollection.
 
-		modelStackWithParam->autoParam->automation().copy(startPos, endPos, getCopiedParamAutomation(), isPatchCable,
-		                                                  modelStackWithParam);
+		modelStackWithParam->autoParam->copy(startPos, endPos, getCopiedParamAutomation(), isPatchCable,
+		                                     modelStackWithParam);
 
 		if (getCopiedParamAutomation()->nodes) {
 			display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_COPIED));
@@ -847,8 +846,8 @@ void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoPa
 		// the possibly invalid memory here doesn't accidentally
 		// equal modelStack->paramCollection.
 
-		modelStackWithParam->autoParam->automation().paste(startPos, endPos, scaleFactor, modelStackWithParam,
-		                                                   getCopiedParamAutomation(), isPatchCable);
+		modelStackWithParam->autoParam->paste(startPos, endPos, scaleFactor, modelStackWithParam,
+		                                      getCopiedParamAutomation(), isPatchCable);
 
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_PASTED));
 
@@ -983,16 +982,14 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->automation().setValueForRegion(squareNodeLeftStart, kParamNodeWidth, currentValue,
-		                                                      modelStack);
+		modelStack->autoParam->setValueForRegion(squareNodeLeftStart, kParamNodeWidth, currentValue, modelStack);
 	}
 
 	// create a node to the right with the current interpolation status
 	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
 	if (squareNodeRightStart < effectiveLength) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
-		modelStack->autoParam->automation().setValueForRegion(squareNodeRightStart, kParamNodeWidth, currentValue,
-		                                                      modelStack);
+		modelStack->autoParam->setValueForRegion(squareNodeRightStart, kParamNodeWidth, currentValue, modelStack);
 	}
 
 	// reset interpolation to false for the single pad we're changing (so that the nodes around it don't
@@ -1002,8 +999,8 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	// called twice because there was a weird bug where for some reason the first call wasn't taking
 	// effect on one pad (and whatever pad it was changed every time)...super weird...calling twice
 	// fixed it...
-	modelStack->autoParam->automation().setValueForRegion(squareStart, squareWidth, newValue, modelStack);
-	modelStack->autoParam->automation().setValueForRegion(squareStart, squareWidth, newValue, modelStack);
+	modelStack->autoParam->setValueForRegion(squareStart, squareWidth, newValue, modelStack);
+	modelStack->autoParam->setValueForRegion(squareStart, squareWidth, newValue, modelStack);
 
 	if (!getOnArrangerView()) {
 		modelStack->getTimelineCounter()->instrumentBeenEdited();
@@ -1318,10 +1315,8 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			// set value for pads in between
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
-			modelStackWithParam->autoParam->automation().setValueForRegion(squareStart, square_width, newValue,
-			                                                               modelStackWithParam);
-			modelStackWithParam->autoParam->automation().setValueForRegion(squareStart, square_width, newValue,
-			                                                               modelStackWithParam);
+			modelStackWithParam->autoParam->setValueForRegion(squareStart, square_width, newValue, modelStackWithParam);
+			modelStackWithParam->autoParam->setValueForRegion(squareStart, square_width, newValue, modelStackWithParam);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();

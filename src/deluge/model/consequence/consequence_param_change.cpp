@@ -20,7 +20,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/note/note_row.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_node_vector.h"
 #include "util/functions.h"
@@ -32,7 +31,7 @@ ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* mo
 	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
 	paramsBelongToNoteRow = (noteRow != nullptr && modelStack->paramManager == &noteRow->paramManager);
 
-	AutoParamOwnership(*modelStack->autoParam).captureState(state, stealData);
+	modelStack->autoParam->captureState(state, stealData);
 }
 
 Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSong) {

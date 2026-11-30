@@ -36,7 +36,7 @@ void checkPatchedLayout(ParamManager& manager) {
 	CHECK(addressValue(patched) + sizeof(*patched) <= addressValue(cables));
 }
 void addNode(AutoParam& param, int32_t value) {
-	CHECK(param.automation().setNodeAtPos(0, value, false) >= 0);
+	CHECK(param.setNodeAtPos(0, value, false) >= 0);
 }
 // A parameter's value is its clip value until it's automated.
 void setupValue(ParamSet* set, int32_t value) {

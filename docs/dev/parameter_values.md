@@ -329,7 +329,7 @@ and recording/expression select live automation input. Preset edits and unchange
 clip scalars return before the dispatcher resolves AutoParam. Changed scalar
 edits still access automation for undo and effective-value notifications.
 
-Automation drawing in the editor calls `automation().setValueForRegion` explicitly.
+Automation drawing in the editor calls `setValueForRegion` explicitly.
 Empty regions are skipped, including endpoint remainders at the smallest zoom,
 so drawing cannot fall through to clip or shared-preset editing.
 
@@ -354,31 +354,16 @@ collection replacement, cloning or song loading. The resolved values live in the
 Render readers must not be used to choose which value a control edits; that
 decision belongs to the control API above.
 
-### AutoParam access roles
+### AutoParam access
 
-AutoParam publicly exposes evaluated reads, scalar inspection, serialization
-writes, read-only node queries, and an explicit `automation()` editing interface.
-Ordinary parameter controls still use ParamCollection. Automation drawing uses
-`automation().setValueForRegion(...)`; deletion uses `automation().erase(...)`
-(`delete` is a C++ keyword).
-
-Mutation roles live in `auto_param_access.h`. Their constructors are private to
-the production owners that need them. Friendship applies to the small interface,
-not to AutoParam itself, so a setup caller does not gain live-recording or
-playback-state access.
-
-| Interface | Permitted operations | Authorized callers |
-| --- | --- | --- |
-| `AutoParamSetup` | Initialization, load/restore, legacy conversion, preview and temporary engine values | Parameter owners/loaders, sound and effect initialization, song tempo setup, sample preview, slicer and stutter |
-| `AutoParamOwnership` | Bind/rebind, clone, undo capture/swap, release or forget owned nodes | Parameter containers, MIDI/patch-cable owners, undo/action code |
-| `AutoParamPlayback` | Advance playback, interpolate, seek, clear live offsets and override state | Parameter collections, owning MIDI entries, clip/song playback |
-| `AutoParamLiveInput` | Live recording, per-note expression, temporary performance-pad overrides | ParamCollection, NoteRow, PerformanceView only |
-| `AutoParamAutomation` | Explicit curve operations, including region editing, copy/paste and erase | Public through `automation()`; no setup, binding or playback-state setters |
-
-The mutable node vector is no longer public on AutoParam. `nodeAt()` returns
-`const ParamNode*`; node counts, searches and allocation identity expose no
-mutable vector or playback-state pointer. Curve operations stay behind the
-explicit editor interface, and node ownership changes use the owning interface.
+AutoParam privately inherits `AutoParamData`, so its node vector and playback
+state change only through AutoParam's own operations: evaluated reads, scalar
+inspection, serialization, curve editing such as `setValueForRegion()` and
+`deleteAutomation()`, and the setup, ownership and playback operations its
+owners use. Ordinary parameter controls use ParamCollection rather than
+AutoParam's live setters. `nodeAt()` returns `const ParamNode*`; node counts,
+searches and allocation identity expose no mutable vector or playback-state
+pointer.
 
 `AutoParamData` contains the independently owned data algorithms from
 `auto_param_value.cpp` and `auto_param_storage.cpp`. AutoParam privately inherits

@@ -38,7 +38,6 @@
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/knob.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -271,52 +270,38 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_BASS]).setCurrentValueBasicForSetup(0);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_TREBLE]).setCurrentValueBasicForSetup(0);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_BASS_FREQ]).setCurrentValueBasicForSetup(0);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_TREBLE_FREQ]).setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_BASS].setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_TREBLE].setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_BASS_FREQ].setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_TREBLE_FREQ].setCurrentValueBasicForSetup(0);
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_GATE]).setCurrentValueBasicForSetup(0);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_NOTE_PROBABILITY])
-	    .setCurrentValueBasicForSetup(2147483647);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_BASS_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_SWAP_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_GLIDE_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_REVERSE_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_CHORD_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_PROBABILITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_AMOUNT])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_SEQUENCE_LENGTH])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_CHORD_POLYPHONY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_RHYTHM]).setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_SPREAD_VELOCITY])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_GATE])
-	    .setCurrentValueBasicForSetup(-2147483648);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_OCTAVE])
-	    .setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_GATE].setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_NOTE_PROBABILITY].setCurrentValueBasicForSetup(2147483647);
+	unpatchedParams->params[params::UNPATCHED_ARP_BASS_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_SWAP_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_GLIDE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_REVERSE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_CHORD_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_AMOUNT].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_SEQUENCE_LENGTH].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_CHORD_POLYPHONY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_RHYTHM].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_SPREAD_VELOCITY].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_GATE].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_OCTAVE].setCurrentValueBasicForSetup(-2147483648);
 
 	Stutterer::initParams(paramManager);
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_MOD_FX_OFFSET]).setCurrentValueBasicForSetup(0);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_MOD_FX_FEEDBACK]).setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_MOD_FX_OFFSET].setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_MOD_FX_FEEDBACK].setCurrentValueBasicForSetup(0);
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION])
-	    .setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].setCurrentValueBasicForSetup(-2147483648);
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_BITCRUSHING]).setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_BITCRUSHING].setCurrentValueBasicForSetup(-2147483648);
 
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE]).setCurrentValueBasicForSetup(-601295438);
-	AutoParamSetup(unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD]).setCurrentValueBasicForSetup(0);
+	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
+	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
 }
 
 void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate,
@@ -838,7 +823,7 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::readRelativeParamTag(Deserializer& r
 		readParameterObject(reader, patched ? "relativePatchedValues" : "relativeUnpatchedValues",
 		                    [&](uint32_t id, Deserializer& value) {
 			                    if (set != nullptr && std::cmp_less(id, set->getNumParams())) {
-				                    AutoParamSetup(set->params[id]).readRelativeFromFile(value);
+				                    set->params[id].readRelativeFromFile(value);
 			                    }
 		                    });
 		return true;
@@ -858,7 +843,7 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::readClipParamTag(Deserializer& reade
 		readParameterValueObject(
 		    reader, patched ? "clipPatchedValues" : "clipUnpatchedValues", [&](uint32_t id, int32_t value) {
 			    if (set != nullptr && std::cmp_less(id, set->getNumParams()) && set->params[id].isAutomated()) {
-				    AutoParamSetup(set->params[id]).restoreClipValueFromFile(value);
+				    set->params[id].restoreClipValueFromFile(value);
 			    }
 		    });
 		return true;

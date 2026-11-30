@@ -43,7 +43,7 @@ TEST(MIDIParamVectorTests, InsertionRelocationPreservesScalarAndAutomationBindin
 	auto* entry = params.getOrCreateParamFromCC(74);
 	CHECK(entry);
 	entry->clipValue.setValue(125);
-	CHECK(entry->param.automation().setNodeAtPos(0, 135, false) >= 0);
+	CHECK(entry->param.setNodeAtPos(0, 135, false) >= 0);
 	CHECK(entry->grabValueFromPos(0, 32));
 	for (int cc = 255; cc >= 0; --cc)
 		CHECK(params.getOrCreateParamFromCC(cc));
@@ -61,7 +61,7 @@ TEST(MIDIParamVectorTests, DeletionRelocationRebindsSurvivingParameter) {
 	auto* entry = params.getOrCreateParamFromCC(74);
 	CHECK(entry);
 	entry->clipValue.setValue(125);
-	CHECK(entry->param.automation().setNodeAtPos(0, 135, false) >= 0);
+	CHECK(entry->param.setNodeAtPos(0, 135, false) >= 0);
 	CHECK(entry->grabValueFromPos(0, 32));
 	params.deleteAtKey(1);
 	entry = params.getParamFromCC(74);
@@ -84,7 +84,7 @@ TEST(MIDIParamVectorTests, DetachedBackupSurvivesPresetDestructionAndRebinding) 
 	params.bindPresetValues(oldPreset->data());
 	auto* entry = params.getOrCreateParamFromCC(74);
 	entry->clipValue.setValue(225);
-	CHECK(entry->param.automation().setNodeAtPos(0, 235, false) >= 0);
+	CHECK(entry->param.setNodeAtPos(0, 235, false) >= 0);
 	CHECK(entry->grabValueFromPos(0, 32));
 	params.bindPresetValues(nullptr);
 	delete oldPreset;
@@ -105,7 +105,7 @@ TEST(MIDIParamVectorTests, SaturatedBackupSurvivesOwnerDestructionAndRebinding) 
 		params.bindPresetValues(original->data());
 		auto* entry = params.getOrCreateParamFromCC(74);
 		entry->clipValue.setValue(negative ? INT32_MIN : INT32_MAX);
-		CHECK(entry->param.automation().setNodeAtPos(0, 0, false) >= 0);
+		CHECK(entry->param.setNodeAtPos(0, 0, false) >= 0);
 		int64_t node = entry->param.nodeAt(0)->offset;
 		(*original)[74] = negative ? INT32_MIN : INT32_MAX;
 		int64_t scalar = entry->clipValue.getUnclampedValue();
@@ -125,7 +125,7 @@ TEST(MIDIParamVectorTests, RelativeMetadataSurvivesLoadAndVectorRelocation) {
 	auto* entry = params.getOrCreateParamFromCC(74);
 	CHECK(entry);
 	entry->clipValue.setUnclampedValue(int64_t{INT32_MAX} + 1000);
-	CHECK(entry->param.automation().setNodeAtPos(0, INT32_MAX - 30, false) >= 0);
+	CHECK(entry->param.setNodeAtPos(0, INT32_MAX - 30, false) >= 0);
 	MemorySerializer legacy;
 	MemorySerializer relative;
 	entry->param.writeToFile(legacy, true);
@@ -161,7 +161,7 @@ TEST(MIDIParamVectorTests, ControlReadDistinguishesBaselineScalarAndAutomation) 
 	auto* entry = params.getOrCreateParamFromCC(74);
 	CHECK(entry);
 	entry->clipValue.setValue(125);
-	CHECK(entry->param.automation().setNodeAtPos(0, 145, false) >= 0);
+	CHECK(entry->param.setNodeAtPos(0, 145, false) >= 0);
 	CHECK(entry->grabValueFromPos(0, 32));
 	CHECK_EQUAL(100, params.getValueForControl(74, ControlLayer::PRESET));
 	CHECK_EQUAL(125, params.getValueForControl(74, ControlLayer::CLIP));

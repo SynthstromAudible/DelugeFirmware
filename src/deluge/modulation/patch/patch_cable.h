@@ -18,7 +18,6 @@
 #pragma once
 
 #include "modulation/automation/auto_param.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param_descriptor.h"
 #include "util/fixedpoint.h"
 #include <algorithm>
@@ -39,7 +38,7 @@ std::string_view polarityToStringShort(const Polarity polarity);
 
 class PatchCable {
 public:
-	PatchCable() { AutoParamOwnership(param).rebindClipValueAfterMove(&clipValue); }
+	PatchCable() { param.rebindClipValueAfterMove(&clipValue); }
 	// Layering a clip adjustment over a changed baseline can exceed the strength range
 	// which patching assumes. Clamp what rendering sees; the stored layers stay intact.
 	[[nodiscard]] [[gnu::noinline]] int32_t getValue() const {

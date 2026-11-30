@@ -16,8 +16,7 @@
  */
 
 #include "modulation/midi/midi_param.h"
-#include "modulation/automation/auto_param_access.h"
 
 MIDIParam::MIDIParam() {
-	AutoParamOwnership(param).rebindClipValueAfterMove(&clipValue);
+	param.rebindClipValueAfterMove(&clipValue);
 }

@@ -30,7 +30,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
@@ -824,7 +823,7 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 	if (has_clip_value && !has_relative_value && (midiParamCollection != nullptr)) {
 		auto* entry = midiParamCollection->params.getParamFromCC(cc);
 		if ((entry != nullptr) && entry->param.isAutomated()) {
-			AutoParamSetup(entry->param).restoreClipValueFromFile(clip_value);
+			entry->param.restoreClipValueFromFile(clip_value);
 		}
 	}
 	if (getCC) {
@@ -932,7 +931,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 	}
 
 	AutoParamState state;
-	AutoParamOwnership(*oldParam).swapState(&state, modelStackWithAutoParam);
+	oldParam->swapState(&state, modelStackWithAutoParam);
 
 	// Delete or clear old parameter
 	MIDIParamCollection* midiParamCollection = modelStackWithAutoParam->paramManager->getMIDIParamCollection();
@@ -956,8 +955,8 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 		}
 	}
 	else {
-		AutoParamSetup((static_cast<ExpressionParamSet*>(modelStackWithAutoParam->paramCollection))
-		                   ->params[modelStackWithAutoParam->paramId])
+		((static_cast<ExpressionParamSet*>(modelStackWithAutoParam->paramCollection))
+		     ->params[modelStackWithAutoParam->paramId])
 		    .setCurrentValueBasicForSetup(0);
 	}
 
@@ -967,7 +966,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	AutoParamOwnership(*newParam).swapState(&state, modelStackWithAutoParam);
+	newParam->swapState(&state, modelStackWithAutoParam);
 
 	return Error::NONE;
 }

@@ -28,7 +28,6 @@
 #include "model/song/song.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param_control.h"
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
@@ -126,12 +125,11 @@ void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId c
 		return;
 	}
 	if (layer == ControlLayer::REGION) {
-		param_stack->autoParam->automation().setValueForRegion(pos, length, value, param_stack);
+		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
 		return;
 	}
 	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated()) {
-		AutoParamLiveInput(*param_stack->autoParam)
-		    .setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
+		param_stack->autoParam->setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
 		return;
 	}
 	actionLogger.recordUnautomatedParamChange(param_stack);
@@ -144,7 +142,7 @@ void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId c
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
 	if (automatedBefore && !automatedNow) {
-		AutoParamPlayback(*modelStack->autoParam).clearAutomationOffset();
+		modelStack->autoParam->clearAutomationOffset();
 	}
 	notifyParamValueModified(modelStack, oldValue, modelStack->autoParam->getCurrentValue(), automationChanged,
 	                         automatedBefore, automatedNow);

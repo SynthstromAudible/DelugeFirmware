@@ -1,6 +1,6 @@
 #include "CppUTest/TestHarness.h"
 #include "mocks/attribute_io.h"
-#include "modulation/automation/auto_param_access.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
@@ -12,12 +12,6 @@
 
 using namespace deluge::modulation::params;
 
-// AutoParam and the roles other than live input do not expose the live setter.
-template <typename T>
-concept HasPublicLiveSetter =
-    requires(T& param, ModelStackWithAutoParam* stack) { param.setValueForLiveInput(0, stack); };
-static_assert(!HasPublicLiveSetter<AutoParam>);
-
 template <typename T>
 concept HasPublicScalarRestore = requires(T& param) { param.restoreClipValue(0); };
 template <typename T>
@@ -28,28 +22,14 @@ static_assert(!HasPublicScalarRestore<AutoParam>);
 static_assert(!HasPublicCurveRepresentation<AutoParam>);
 static_assert(!HasPublicNodeBase<AutoParam>);
 
-// Ordinary callers cannot acquire privileged roles or recover mutable live storage.
-static_assert(!std::is_constructible_v<AutoParamSetup, AutoParam&>);
-static_assert(!std::is_constructible_v<AutoParamOwnership, AutoParam&>);
-static_assert(!std::is_constructible_v<AutoParamPlayback, AutoParam&>);
-static_assert(!std::is_constructible_v<AutoParamLiveInput, AutoParam&>);
+// Ordinary callers cannot recover mutable live storage.
 static_assert(!std::is_convertible_v<AutoParam*, AutoParamData*>);
 static_assert(std::is_same_v<decltype(std::declval<AutoParam&>().data()), const AutoParamData&>);
 template <typename T>
 concept HasMutableNodes = requires(T& param) { param.editNodes(); };
 static_assert(!HasMutableNodes<AutoParam>);
-static_assert(!HasMutableNodes<AutoParamAutomation>);
-static_assert(!HasPublicLiveSetter<AutoParamSetup>);
-static_assert(!HasPublicLiveSetter<AutoParamOwnership>);
-static_assert(!HasPublicLiveSetter<AutoParamPlayback>);
-static_assert(!HasPublicLiveSetter<AutoParamAutomation>);
 static_assert(std::is_same_v<decltype(std::declval<AutoParam&>().nodeAt(0)), const ParamNode*>);
 static_assert(!HasMutableNodes<const AutoParamData>);
-template <typename T>
-concept HasSetupSetter = requires(T& param) { param.setCurrentValueBasicForSetup(0); };
-static_assert(!HasSetupSetter<AutoParam>);
-static_assert(!HasSetupSetter<AutoParamAutomation>);
-static_assert(!HasSetupSetter<AutoParamPlayback>);
 
 // Ordinary fixed-parameter consumers must choose the render or control reader.
 // The unsummarized fallback remains available only inside the owning containers.
@@ -148,7 +128,7 @@ TEST(ParameterControlValueTests, PatchCableEditUsesSameScalarOperation) {
 	PatchCable cable;
 	cable.clipValue.bindPreset(&preset);
 	cable.clipValue.setValue(125);
-	CHECK(cable.param.automation().setNodeAtPos(0, 145, false) >= 0);
+	CHECK(cable.param.setNodeAtPos(0, 145, false) >= 0);
 	CHECK_EQUAL(125, setClipValueFromControl(cable.clipValue, cable.param.data(), 150));
 	CHECK_EQUAL(100, preset);
 	CHECK_EQUAL(170, cable.param.getValueAtPos(0, 32));
@@ -160,8 +140,8 @@ TEST(ParameterControlValueTests, EditingInterfaceUpdatesTheLiveParameterWithRead
 	const auto& data = live.data();
 	CHECK_EQUAL(0, data.nodeCount());
 	POINTERS_EQUAL(nullptr, live.nodeStorageIdentity());
-	CHECK(live.automation().setNodeAtPos(0, 100, false) >= 0);
-	CHECK(live.automation().setNodeAtPos(16, 200, true) >= 0);
+	CHECK(live.setNodeAtPos(0, 100, false) >= 0);
+	CHECK(live.setNodeAtPos(16, 200, true) >= 0);
 	CHECK_EQUAL(2, data.nodeCount());
 	CHECK_EQUAL(100, live.getNodeValue(data.nodeAt(0)));
 	CHECK_EQUAL(150, live.getValueAtPos(8, 32));

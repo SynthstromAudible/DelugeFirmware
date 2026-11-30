@@ -16,7 +16,6 @@
  */
 
 #include "modulation/midi/midi_param_vector.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/params/param_control_value.h"
 #include <new>
@@ -51,7 +50,7 @@ doesntExistYet:
 		}
 		param->cc = cc;
 		const int32_t* preset = presetValueFor(cc);
-		AutoParamSetup(param->param).setCurrentValueBasicForSetup((preset != nullptr) ? *preset : defaultValue);
+		param->param.setCurrentValueBasicForSetup((preset != nullptr) ? *preset : defaultValue);
 		param->clipValue.bindPreset(preset);
 	}
 	else {
@@ -83,7 +82,7 @@ MIDIParam* MIDIParamVector::getElement(int32_t i) {
 void MIDIParamVector::rebindAfterMove() {
 	for (int32_t i = 0; i < getNumElements(); ++i) {
 		auto* entry = getElement(i);
-		AutoParamOwnership(entry->param).rebindClipValueAfterMove(&entry->clipValue);
+		entry->param.rebindClipValueAfterMove(&entry->clipValue);
 	}
 }
 

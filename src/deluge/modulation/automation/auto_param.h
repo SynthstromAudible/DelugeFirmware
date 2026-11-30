@@ -24,31 +24,18 @@ class ModelStackWithAutoParam;
 class CopiedParamAutomation;
 struct StolenParamNodes;
 
-class AutoParamSetup;
-class AutoParamOwnership;
-class AutoParamPlayback;
-class AutoParamAutomation;
-class AutoParamLiveInput;
-
 // The current value a playback step moved a parameter from and to.
 struct AutomationStep {
 	int32_t oldValue = 0;
 	int32_t newValue = 0;
 };
 
-// Runtime parameters expose queries and explicit curve editing. Privileged callers
-// use role-specific interfaces; none are friends of the complete parameter class.
+// AutoParam inherits its storage privately: callers change a parameter only through its
+// operations, and data() gives a read-only view of the storage.
 class AutoParam : private AutoParamData {
-	friend class AutoParamSetup;
-	friend class AutoParamOwnership;
-	friend class AutoParamPlayback;
-	friend class AutoParamAutomation;
-	friend class AutoParamLiveInput;
-
 public:
 	AutoParam() = default;
 	[[nodiscard]] const AutoParamData& data() const { return *this; }
-	AutoParamAutomation automation();
 	using AutoParamData::nodeAt;
 	using AutoParamData::nodeCount;
 	using AutoParamData::nodeStorageIdentity;
@@ -85,9 +72,6 @@ public:
 		return curve->valueIncrementPerHalfTick != 0;
 	}
 	// NOLINTEND(cppcoreguidelines-pro-type-union-access)
-
-private:
-	using AutoParamData::getOffsetAtPos;
 	using AutoParamData::grabValueFromPos;
 	void setValueForLiveInput(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t livePos = -1,
 	                          bool mayDeleteNodesInLinearRun = true, bool doMPEMode = false);
@@ -143,6 +127,27 @@ private:
 	                         int32_t effectiveLength, bool reversed, int32_t posAtWhichClipWillCut = 2147483647);
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 	void notifyPingpongOccurred(bool use_float_interpolation);
+	void cloneFrom(AutoParam* other, bool copyAutomation) { AutoParamData::cloneFrom(other, copyAutomation); }
+	using AutoParamData::bindClipValue;
+	using AutoParamData::captureState;
+	using AutoParamData::deleteAutomationBasicForSetup;
+	using AutoParamData::init;
+	using AutoParamData::readFromFile;
+	using AutoParamData::readRelativeFromFile;
+	using AutoParamData::rebindClipValueAfterMove;
+	using AutoParamData::restoreClipValueFromFile;
+	using AutoParamData::setCurrentValueBasicForSetup;
+	using AutoParamData::storeHeldRamp;
+	void releaseNodes() { nodes.empty(); }
+	void forgetNodes() { nodes.init(); }
+	using AutoParamData::cancelOverriding;
+	using AutoParamData::clearAutomationOffset;
+	using AutoParamData::resetInterpolationIncrement;
+	using AutoParamData::setNodeAtPos;
+	void testSequentiality(const char* code) { nodes.testSequentiality(code); }
+
+private:
+	using AutoParamData::getOffsetAtPos;
 	int64_t getOffsetAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	bool deleteRedundantNodeInLinearRun(int32_t lastNodeInRunI, int32_t effectiveLength,
 	                                    bool mayLoopAroundBackToEnd = true);
@@ -165,8 +170,6 @@ private:
 #ifdef PARAMETER_RESOLVED_VERIFY
 	void verifyHeldRamp(int32_t old_value, const int32_t* slot, const int32_t* ramp_slot) const;
 #endif
-
-	void cloneFrom(AutoParam* other, bool copyAutomation) { AutoParamData::cloneFrom(other, copyAutomation); }
 };
 static_assert(sizeof(AutoParam) == 2 * sizeof(void*));
 static_assert(std::is_standard_layout_v<AutoParam>);

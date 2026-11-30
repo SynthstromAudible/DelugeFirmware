@@ -23,7 +23,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/patch_cable_preset_values.h"
 #include "modulation/patch/patch_cable.h"
@@ -107,21 +106,21 @@ bool PatchCableSet::doesParamHaveSomethingPatchedToIt(int32_t p) {
 
 void PatchCableSet::storeHeldRamps() {
 	for (auto& cable : patchCables) {
-		AutoParamOwnership(cable.param).storeHeldRamp();
+		cable.param.storeHeldRamp();
 	}
 }
 
 void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 	// Ramps are held by cable index.
-	AutoParamOwnership(patchCables[c1].param).storeHeldRamp();
-	AutoParamOwnership(patchCables[c2].param).storeHeldRamp();
+	patchCables[c1].param.storeHeldRamp();
+	patchCables[c2].param.storeHeldRamp();
 	char temp[sizeof(PatchCable)];
 
 	memcpy(&temp, &patchCables[c1], sizeof(PatchCable));
 	memcpy(&patchCables[c1], &patchCables[c2], sizeof(PatchCable));
 	memcpy(&patchCables[c2], &temp, sizeof(PatchCable));
-	AutoParamOwnership(patchCables[c1].param).rebindClipValueAfterMove(&patchCables[c1].clipValue);
-	AutoParamOwnership(patchCables[c2].param).rebindClipValueAfterMove(&patchCables[c2].clipValue);
+	patchCables[c1].param.rebindClipValueAfterMove(&patchCables[c1].clipValue);
+	patchCables[c2].param.rebindClipValueAfterMove(&patchCables[c2].clipValue);
 }
 
 Destination* PatchCableSet::getDestinationForParam(int32_t p) {
@@ -522,9 +521,8 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 	}
 	// Ramps are held by cable index.
 	storeHeldRamps();
-	AutoParamOwnership(patchCables[c].param)
-	    .deleteAutomationBasicForSetup(); // No need to record what's happening - we kind of know that
-	                                      // there's no automation left anyway...
+	patchCables[c].param.deleteAutomationBasicForSetup(); // No need to record what's happening - we kind of know that
+	                                                      // there's no automation left anyway...
 	patchCables[c].makeUnusable();
 	setupPatching(modelStack);
 
@@ -532,9 +530,9 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 	for (int32_t c = numUsablePatchCables; c < numPatchCables - 1; c++) {
 		if (patchCables[c].destinationParamDescriptor.isNull()) {
 			memcpy(&patchCables[c], &patchCables[numPatchCables - 1], sizeof(PatchCable));
-			AutoParamOwnership(patchCables[c].param).rebindClipValueAfterMove(&patchCables[c].clipValue);
+			patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
 			// The moved cable's automation now belongs to slot c - don't let the old slot free it too
-			AutoParamOwnership(patchCables[numPatchCables - 1].param).forgetNodes();
+			patchCables[numPatchCables - 1].param.forgetNodes();
 			break;
 		}
 	}
@@ -646,10 +644,9 @@ void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollectio
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
 	AutomationStep step;
-	bool should_notify =
-	    AutoParamPlayback(*param).tickSamples(numSamples, inverse, shouldInterpolateWithFloat(modelStackWithAutoParam),
-	                                          baselines_unchanged && parameter_baseline_epoch == baseline_epoch, step,
-	                                          &resolvedStrengths_[c], (ramps != nullptr) ? &ramps[c] : nullptr);
+	bool should_notify = param->tickSamples(numSamples, inverse, shouldInterpolateWithFloat(modelStackWithAutoParam),
+	                                        baselines_unchanged && parameter_baseline_epoch == baseline_epoch, step,
+	                                        &resolvedStrengths_[c], (ramps != nullptr) ? &ramps[c] : nullptr);
 	if (should_notify) { // Should always actually be true...
 		notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
 	}
@@ -669,7 +666,7 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 	int32_t oldValue = param->getCurrentValue();
 	{
 		ParameterPlaybackScope scope(param->data(), &resolvedStrengths_[c]);
-		AutoParamPlayback(*param).setPlayPos(pos, modelStackWithAutoParam, reversed);
+		param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 	}
 
 	FOR_EACH_PARAM_END
@@ -681,7 +678,7 @@ void PatchCableSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) 
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
 
-	AutoParamPlayback(patchCables[c].param).resetInterpolationIncrement();
+	patchCables[c].param.resetInterpolationIncrement();
 
 	FOR_EACH_PARAM_END
 
@@ -699,7 +696,7 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	bool should_notify = false;
 	{
 		ParameterPlaybackScope scope(param->data(), &resolvedStrengths_[c]);
-		should_notify = AutoParamPlayback(*param).grabValueFromPos(pos, modelStackWithAutoParam);
+		should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	}
 	if (should_notify) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
@@ -713,7 +710,7 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 
-	patchCables[c].param.automation().generateRepeats(oldLength, newLength, shouldPingpong);
+	patchCables[c].param.generateRepeats(oldLength, newLength, shouldPingpong);
 
 	FOR_EACH_PARAM_END
 }
@@ -730,8 +727,8 @@ void PatchCableSet::appendParamCollection(ModelStackWithParamCollection* modelSt
 	int32_t i = getPatchCableIndex(s, otherPatchCableSet->patchCables[c].destinationParamDescriptor);
 
 	if (i != 255) {
-		patchCables[i].param.automation().appendParam(&otherPatchCableSet->patchCables[c].param, oldLength,
-		                                              reverseThisRepeatWithLength, pingpongingGenerally);
+		patchCables[i].param.appendParam(&otherPatchCableSet->patchCables[c].param, oldLength,
+		                                 reverseThisRepeatWithLength, pingpongingGenerally);
 	}
 
 	FOR_EACH_PARAM_END
@@ -750,7 +747,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	AutoParam* param = &patchCables[c].param;
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	param->automation().trimToLength(newLength, action, modelStackWithAutoParam);
+	param->trimToLength(newLength, action, modelStackWithAutoParam);
 
 	if (!param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
 		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
@@ -776,7 +773,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
                                       int32_t effectiveLength) {
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
-	patchCables[c].param.automation().shiftHorizontally(amount, effectiveLength);
+	patchCables[c].param.shiftHorizontally(amount, effectiveLength);
 	FOR_EACH_PARAM_END
 }
 
@@ -817,7 +814,7 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 
 		ParameterPlaybackScope scope(param->data(), &resolvedStrengths_[c]);
 		int32_t ticks_til_next_event_this_cable =
-		    AutoParamPlayback(*param).processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
+		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
 		ticksTilNextEvent = std::min(ticksTilNextEvent, ticks_til_next_event_this_cable);
 
 		if (param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
@@ -833,14 +830,14 @@ void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWith
 	forgetRampSteps();
 	int32_t c;
 	for (c = 0; c < numUsablePatchCables; c++) {
-		AutoParamOwnership(patchCables[c].param).rebindClipValueAfterMove(&patchCables[c].clipValue);
-		AutoParamOwnership(patchCables[c].param).beenCloned(copyAutomation, reverseDirectionWithLength);
+		patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
+		patchCables[c].param.beenCloned(copyAutomation, reverseDirectionWithLength);
 	}
 
 	// This initialization avoids a rare crash! (Ok that comment was from ages ago; not sure about now.)
 	for (; c < kMaxNumPatchCables; c++) {
-		AutoParamOwnership(patchCables[c].param).rebindClipValueAfterMove(&patchCables[c].clipValue);
-		AutoParamOwnership(patchCables[c].param).init();
+		patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
+		patchCables[c].param.init();
 	}
 
 	// These pointers to allocated memory need that memory cloned.
@@ -913,7 +910,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 			destinationParamDescriptor.setToNull();
 			ClipParamValue temp_clip;
 			AutoParam tempParam;
-			AutoParamOwnership(tempParam).bindClipValue(&temp_clip);
+			tempParam.bindClipValue(&temp_clip);
 			int32_t saved_clip_value = 0;
 			bool has_clip_value = false;
 			bool has_relative_value = false;
@@ -931,10 +928,10 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 					    params::Kind::UNPATCHED_SOUND, reader.readTagOrAttributeValue(), true));
 				}
 				else if (!strcmp(tagName, "amount")) {
-					AutoParamSetup(tempParam).readFromFile(reader, readAutomationUpToPos);
+					tempParam.readFromFile(reader, readAutomationUpToPos);
 				}
 				else if (strcmp(tagName, "relativeAmount") == 0) {
-					has_relative_value = AutoParamSetup(tempParam).readRelativeFromFile(reader);
+					has_relative_value = tempParam.readRelativeFromFile(reader);
 				}
 				else if (strcmp(tagName, "clipAmount") == 0) {
 					saved_clip_value = reader.readTagOrAttributeValueInt();
@@ -955,7 +952,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 							PatchSource rangeSource = PatchSource::NONE;
 							ClipParamValue temp_range_clip;
 							AutoParam tempRangeParam;
-							AutoParamOwnership(tempRangeParam).bindClipValue(&temp_range_clip);
+							tempRangeParam.bindClipValue(&temp_range_clip);
 							int32_t saved_range_clip = 0;
 							bool has_range_clip = false;
 							bool has_relative_range = false;
@@ -965,10 +962,10 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 									rangeSource = stringToSource(reader.readTagOrAttributeValue());
 								}
 								else if (!strcmp(tagName, "amount")) {
-									AutoParamSetup(tempRangeParam).readFromFile(reader, readAutomationUpToPos);
+									tempRangeParam.readFromFile(reader, readAutomationUpToPos);
 								}
 								else if (strcmp(tagName, "relativeAmount") == 0) {
-									has_relative_range = AutoParamSetup(tempRangeParam).readRelativeFromFile(reader);
+									has_relative_range = tempRangeParam.readRelativeFromFile(reader);
 								}
 								else if (strcmp(tagName, "clipAmount") == 0) {
 									saved_range_clip = reader.readTagOrAttributeValueInt();
@@ -982,7 +979,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 							reader.match('}'); // leave value
 							reader.match('}'); // leave box.
 							if (has_range_clip && !has_relative_range && tempRangeParam.isAutomated()) {
-								AutoParamSetup(tempRangeParam).restoreClipValueFromFile(saved_range_clip);
+								tempRangeParam.restoreClipValueFromFile(saved_range_clip);
 							}
 							if (rangeSource != PatchSource::NONE
 							    && (has_range_clip || tempRangeParam.containsSomething(0))) {
@@ -995,7 +992,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 
 								// And write this range-adjusting cable's details
 								patchCables[numPatchCables].from = rangeSource;
-								AutoParamOwnership(patchCables[numPatchCables].param).cloneFrom(&tempRangeParam, true);
+								patchCables[numPatchCables].param.cloneFrom(&tempRangeParam, true);
 								patchCables[numPatchCables].polarity = rangePolarity;
 								numPatchCables++;
 							}
@@ -1009,7 +1006,7 @@ doneWithThisRangeCable:
 				reader.exitTag();
 			}
 			if (has_clip_value && !has_relative_value && tempParam.isAutomated()) {
-				AutoParamSetup(tempParam).restoreClipValueFromFile(saved_clip_value);
+				tempParam.restoreClipValueFromFile(saved_clip_value);
 			}
 			if (source != PatchSource::NONE && !destinationParamDescriptor.isNull()
 			    && (has_clip_value || tempParam.containsSomething(0))) {
@@ -1048,7 +1045,7 @@ doneWithThisRangeCable:
 				// And write this cable's details
 				patchCables[numPatchCables].from = source;
 				patchCables[numPatchCables].destinationParamDescriptor = destinationParamDescriptor;
-				AutoParamOwnership(patchCables[numPatchCables].param).cloneFrom(&tempParam, true);
+				patchCables[numPatchCables].param.cloneFrom(&tempParam, true);
 				patchCables[numPatchCables].polarity = polarity;
 				numPatchCables++;
 			}
@@ -1056,7 +1053,7 @@ doneWithThisRangeCable:
 abandonThisCable:
 				// Discard any range-adjusting ones we'd just done above
 				for (int32_t c = numCablesAtStartOfThing; c < numPatchCables; c++) {
-					AutoParamOwnership(patchCables[c].param).deleteAutomationBasicForSetup();
+					patchCables[c].param.deleteAutomationBasicForSetup();
 				}
 				numPatchCables = numCablesAtStartOfThing;
 			}
@@ -1256,7 +1253,7 @@ void PatchCableSet::remotelySwapParamState(AutoParamState* state, ModelStackWith
 
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(param);
 
-	AutoParamOwnership(*param).swapState(state, modelStackWithParam);
+	param->swapState(state, modelStackWithParam);
 }
 
 void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
@@ -1273,7 +1270,7 @@ void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamColle
 	for (int32_t i = 0; i < count; ++i) {
 		auto* param = getParam(ids[i]);
 		if (param != nullptr) {
-			param->automation().erase(action, modelStack->addAutoParam(ids[i], param));
+			param->deleteAutomation(action, modelStack->addAutoParam(ids[i], param));
 		}
 	}
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
@@ -1291,7 +1288,7 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 	AutoParam* param = &patchCables[c].param;
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, param);
 
-	param->automation().nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
+	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
 
 	if (!param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithParam))) {
 		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
@@ -1330,8 +1327,7 @@ void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelS
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
 	int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
-	AutoParamPlayback(patchCables[c].param)
-	    .notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(paramId)));
+	patchCables[c].param.notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(paramId)));
 	FOR_EACH_PARAM_END
 }
 
@@ -1352,7 +1348,7 @@ void PatchCableSet::grabVelocityToLevelFromMIDICable(MIDICable& cable) {
 		return;
 	}
 
-	AutoParamSetup(patchCable->param).setCurrentValueBasicForSetup(cable.defaultVelocityToLevel);
+	patchCable->param.setCurrentValueBasicForSetup(cable.defaultVelocityToLevel);
 }
 
 PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {

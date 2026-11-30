@@ -55,7 +55,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/voice/voice_sample.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -2226,8 +2225,8 @@ loadOutput:
 				if (((InstrumentClip*)thisClip)->arpSettings.mode != ArpMode::OFF
 				    && !((InstrumentClip*)thisClip)->arpSettings.syncLevel) {
 					ParamManagerForTimeline* thisParamManager = &thisClip->paramManager;
-					AutoParamSetup(thisParamManager->getPatchedParamSet()->params[params::GLOBAL_ARP_RATE])
-					    .shiftValues((1 << 30) + (1 << 28));
+					thisParamManager->getPatchedParamSet()->params[params::GLOBAL_ARP_RATE].shiftValues((1 << 30)
+					                                                                                    + (1 << 28));
 				}
 			}
 		}
@@ -3236,7 +3235,7 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		tempoParam->paramCollection->setValueFromControl(intTempo, tempoParam, pos, length);
 	}
 	else if (!shouldLogAction) {
-		AutoParamSetup(*tempoParam->autoParam).setCurrentValueWithNoReversionOrRecording(tempoParam, intTempo);
+		tempoParam->autoParam->setCurrentValueWithNoReversionOrRecording(tempoParam, intTempo);
 	}
 	else {
 		bool edit_scalar = ParamCollection::controlsEditClipValue(tempoParam);
@@ -3259,7 +3258,7 @@ void Song::clearTempoAutomation() {
 	auto tempoParam = getModelStackWithParam(modelStackWithThreeMainThings, params::UnpatchedGlobal::UNPATCHED_TEMPO);
 	int32_t pos = -1; // means use the live position
 	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::ALLOWED);
-	tempoParam->autoParam->automation().erase(action, tempoParam);
+	tempoParam->autoParam->deleteAutomation(action, tempoParam);
 	display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
 }
 
@@ -4895,7 +4894,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 			auto* param = getModelStackWithParam(stack, p);
 			int32_t previous = param->autoParam->getCurrentValue();
 			bool automated = param->autoParam->isAutomated();
-			AutoParamPlayback(*param->autoParam).clearAutomationOffset();
+			param->autoParam->clearAutomationOffset();
 			unpatchedParams->notifyParamModifiedInSomeWay(param, previous, false, automated, automated);
 		}
 		// Keep an exact clock, e.g. tapped or taken from an audio clip, which already plays the song tempo.

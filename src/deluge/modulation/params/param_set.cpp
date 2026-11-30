@@ -27,7 +27,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "modulation/automation/auto_param_access.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_control.h"
 #include "modulation/params/param_control_value.h"
@@ -57,7 +56,7 @@ int32_t ParamSet::getValueForControl(int32_t p, ModelStackWithThreeMainThings co
 
 void ParamSet::bindAutomationValues() const {
 	for (int32_t p = 0; p < numParams_; ++p) {
-		AutoParamOwnership(params[p]).bindClipValue(&clip_values_[p]);
+		params[p].bindClipValue(&clip_values_[p]);
 	}
 }
 
@@ -88,7 +87,7 @@ void ParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLengt
 	bindAutomationValues();
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
-		AutoParamOwnership(params[p]).beenCloned(copyAutomation, reverseDirectionWithLength);
+		params[p].beenCloned(copyAutomation, reverseDirectionWithLength);
 	}
 }
 
@@ -96,7 +95,7 @@ void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
 
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
-		AutoParamPlayback(params[p]).copyOverridingFrom(&otherParamSet->params[p]);
+		params[p].copyOverridingFrom(&otherParamSet->params[p]);
 	}
 }
 
@@ -115,11 +114,11 @@ void ParamSet::notifyParamValueModified(ModelStackWithAutoParam const* modelStac
 }
 
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
-	AutoParamSetup(params[p]).shiftValues(offset);
+	params[p].shiftValues(offset);
 }
 
 void ParamSet::shiftParamVolumeByDB(int32_t p, float offset) {
-	AutoParamSetup(params[p]).shiftParamVolumeByDB(offset);
+	params[p].shiftParamVolumeByDB(offset);
 }
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
@@ -128,7 +127,7 @@ void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p)
 }
 
 void ParamSet::paramHasNoAutomationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
-	AutoParamPlayback(params[p]).clearAutomationOffset();
+	params[p].clearAutomationOffset();
 	if (params::AutomationTransition{.before = true, .after = false}.refreshTempo(
 	        modelStack->getTimelineCounterAllowNull() == modelStack->song, getParamKind(), p)) {
 		modelStack->song->updateBPMFromAutomation(true);
@@ -174,7 +173,7 @@ void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int3
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
 		int32_t ticksTilNextEventThisParam =
-		    AutoParamPlayback(*param).processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
+		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
 		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
 
 		checkWhetherParamHasInterpolationNow(modelStack, p);
@@ -195,10 +194,9 @@ void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* mo
 	AutoParam* param = &params[p];
 
 	AutomationStep step;
-	bool should_notify = AutoParamPlayback(*param).tickSamples(
-	    numSamples, inverse, shouldInterpolateWithFloat(modelStack->addParamId(p)),
-	    baselines_unchanged && parameter_baseline_epoch == baseline_epoch, step, resolvedSlot(p),
-	    (ramps != nullptr) ? &ramps[p] : nullptr);
+	bool should_notify = param->tickSamples(numSamples, inverse, shouldInterpolateWithFloat(modelStack->addParamId(p)),
+	                                        baselines_unchanged && parameter_baseline_epoch == baseline_epoch, step,
+	                                        resolvedSlot(p), (ramps != nullptr) ? &ramps[p] : nullptr);
 	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
@@ -214,8 +212,8 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 	AutoParam* param = &params[p];
 
 	AutomationStep step;
-	bool should_notify = AutoParamPlayback(*param).tickTicks(
-	    numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)), step, resolvedSlot(p));
+	bool should_notify =
+	    param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)), step, resolvedSlot(p));
 	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
@@ -235,7 +233,7 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 	int32_t oldValue = param->getCurrentValue();
 	{
 		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
-		AutoParamPlayback(*param).setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
+		param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
 	}
 
 	checkWhetherParamHasInterpolationNow(modelStack, p);
@@ -270,7 +268,7 @@ void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32
 
 void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, int32_t p,
                          int32_t readAutomationUpToPos) {
-	AutoParamSetup(params[p]).readFromFile(reader, readAutomationUpToPos);
+	params[p].readFromFile(reader, readAutomationUpToPos);
 	if (params[p].isAutomated()) {
 		paramHasAutomationNow(summary, p);
 	}
@@ -279,7 +277,7 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-	AutoParamPlayback(params[p]).resetInterpolationIncrement();
+	params[p].resetInterpolationIncrement();
 	FOR_EACH_PARAM_END
 
 	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
@@ -296,7 +294,7 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 	bool should_notify = false;
 	{
 		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
-		should_notify = AutoParamPlayback(*param).grabValueFromPos(pos, modelStackWithAutoParam);
+		should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	}
 	if (should_notify) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
@@ -308,7 +306,7 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 void ParamSet::generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
                                bool shouldPingpong) {
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-	params[p].automation().generateRepeats(oldLength, newLength, shouldPingpong);
+	params[p].generateRepeats(oldLength, newLength, shouldPingpong);
 	FOR_EACH_PARAM_END
 }
 
@@ -319,8 +317,7 @@ void ParamSet::appendParamCollection(ModelStackWithParamCollection* modelStack,
 
 	FOR_EACH_FLAGGED_PARAM(
 	    otherModelStack->summary->whichParamsAreAutomated); // Iterate through the *other* ParamManager's stuff
-	params[p].automation().appendParam(&otherParamSet->params[p], oldLength, reverseThisRepeatWithLength,
-	                                   pingpongingGenerally);
+	params[p].appendParam(&otherParamSet->params[p], oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
 	FOR_EACH_PARAM_END
 
 	ticksTilNextEvent = 0;
@@ -335,7 +332,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
 	int32_t old_value = params[p].getCurrentValue();
-	params[p].automation().trimToLength(newLength, action, modelStackWithAutoParam);
+	params[p].trimToLength(newLength, action, modelStackWithAutoParam);
 	if (!params[p].isAutomated()) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
 	}
@@ -346,7 +343,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 }
 
 void ParamSet::deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p) {
-	AutoParamOwnership(params[p]).deleteAutomationBasicForSetup();
+	params[p].deleteAutomationBasicForSetup();
 	paramHasNoAutomationNow(modelStack, p);
 }
 
@@ -354,7 +351,7 @@ void ParamSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int3
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
-	params[p].automation().shiftHorizontally(amount, effectiveLength);
+	params[p].shiftHorizontally(amount, effectiveLength);
 
 	FOR_EACH_PARAM_END
 }
@@ -365,7 +362,7 @@ void ParamSet::remotelySwapParamState(AutoParamState* state, ModelStackWithParam
 
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(param);
 
-	AutoParamOwnership(*param).swapState(state, modelStackWithParam);
+	param->swapState(state, modelStackWithParam);
 	int32_t oldValue = params[modelStack->paramId].getCurrentValue();
 }
 
@@ -376,7 +373,7 @@ void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(p, &params[p]);
 	// Deleting automation reveals the clip value, which can change the audible value, so notify
 	// sound/UI consumers.
-	params[p].automation().erase(action, modelStackWithParam);
+	params[p].deleteAutomation(action, modelStackWithParam);
 
 	FOR_EACH_PARAM_END
 
@@ -392,7 +389,7 @@ void ParamSet::insertTime(ModelStackWithParamCollection* modelStack, int32_t pos
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
-	params[p].automation().insertTime(pos, lengthToInsert);
+	params[p].insertTime(pos, lengthToInsert);
 
 	FOR_EACH_PARAM_END
 }
@@ -404,7 +401,7 @@ void ParamSet::deleteTime(ModelStackWithParamCollection* modelStack, int32_t sta
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, &params[p]);
 	int32_t old_value = params[p].getCurrentValue();
-	params[p].automation().deleteTime(startPos, lengthToDelete, modelStackWithAutoParam);
+	params[p].deleteTime(startPos, lengthToDelete, modelStackWithAutoParam);
 	if (!params[p].isAutomated()) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
 	}
@@ -421,7 +418,7 @@ void ParamSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int3
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
 	int32_t old_value = params[p].getCurrentValue();
-	param->automation().nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
+	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
 
 	if (!params[p].isAutomated()) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
@@ -459,7 +456,7 @@ void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack)
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
 
-	AutoParamPlayback(params[p]).notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(p)));
+	params[p].notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(p)));
 
 	FOR_EACH_PARAM_END
 }
@@ -806,8 +803,7 @@ void ExpressionParamSet::moveRegionHorizontally(ModelStackWithParamCollection* m
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		param->automation().moveRegionHorizontally(modelStackWithAutoParam, pos, length, offset, lengthBeforeLoop,
-		                                           action);
+		param->moveRegionHorizontally(modelStackWithAutoParam, pos, length, offset, lengthBeforeLoop, action);
 	}
 }
 
@@ -815,14 +811,14 @@ void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelS
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		AutoParamSetup(*param).setCurrentValueWithNoReversionOrRecording(modelStackWithAutoParam, 0);
+		param->setCurrentValueWithNoReversionOrRecording(modelStackWithAutoParam, 0);
 	}
 }
 
 void ExpressionParamSet::cancelAllOverriding() {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
-		AutoParamPlayback(*param).cancelOverriding();
+		param->cancelOverriding();
 	}
 }
 

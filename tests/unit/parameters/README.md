@@ -85,15 +85,13 @@ The tempo setup regression preserves the saved scalar and nodes while reconcilin
 the live value from the timer. These tests don't mock ParamCollection; the action logger, playback and UI are only
 fail-on-call stubs, so full dispatcher/caller behavior is exercised separately in delugemu.
 
-C++ compile-time assertions verify that the live setter and internal scalar/curve
-helpers are inaccessible to ordinary callers. These checks supplement the
+C++ compile-time assertions verify that the internal scalar/curve helpers and
+mutable node storage are inaccessible to ordinary callers. These checks supplement the
 production-code value tests.
 
 AutoParam privately owns the AutoParamData implementation. Standalone data fixtures
-can prepare interpolation/undo inputs without obtaining privileged access to a
-live AutoParam. The production setup, ownership, playback and live-input interface
-constructors are inaccessible to tests and ordinary callers. Compile-time checks
-cover those constructors, private setters, mutable-base conversion and node access.
+can prepare interpolation/undo inputs without mutable access to a live AutoParam's
+storage. Compile-time checks cover mutable-base conversion and node access.
 There is no test-only friend, alternate implementation, or access-check script.
 
 ## Running
