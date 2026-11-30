@@ -113,16 +113,19 @@ Song
 
 The song's topology — its tracks in order with their device kind, each kit's rows in order, the session and
 arrangement-only clip lists, each clip's track, and each track's arrangement instances with their durable ids — is
-`project::Topology` (`src/project/topology/`), held by `project::Song`. Until each container makes the model its
-authority, the runtime still owns the lists and the records mirror them: `bridge::refresh_topology` rebuilds them at
-load and at each publish point after a structural change was marked (`bridge::mark_topology_dirty`). The records name
+`project::Topology` (`src/project/topology/`), held by `project::Song`. The arrangement's instances live only there:
+`project::Track::instances` is their one store, written by the instance Edits and the model writes with no undo
+(`deluge::edits::writes`, both in `model/edits/instance_edits.h`), and the load writes them as it resolves each
+instance's clip, minting ids in output order, then by position. For the rest the runtime still owns the lists and the
+records mirror them: `bridge::refresh_topology` rebuilds them at load and at each publish point after a structural
+change was marked (`bridge::mark_topology_dirty`), carrying each track's instances over by its id. The records name
 each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`) until its container moves it in.
 
 A mark bumps a generation counter. Only an edit of order or contents marks: a reserve that only moves a list's
 storage does not, since the interaction tier reserves on every pass.
 
 The render's view of the topology is `model::TopologySnapshot` (`src/deluge/model/topology/`): the tracks in order,
-each with its runtime output, its kit's drums and its instances, plus both clip lists, all as runtime pointers. It is
+each with its runtime output and its kit's drums, plus both clip lists, all as runtime pointers. It is
 built from the records on the interaction tier (`build_topology_snapshot`) and published with each refresh of the
 current song (`publish_topology`): an atomic swap, with the old snapshot handed to the engine's retire list so it
 outlives every block that read it. A publish that fails is tried again at the next publish point. Every
@@ -145,16 +148,24 @@ difference as a mismatch only when the latest generation has been published. A b
 behind a noted change, is stale. `render_song` and `render_preset` report the counts, and fail on a mismatch, when no
 block was compared, or on a long run of stale blocks. The golden harness fails any scenario on a mismatch.
 
-Arrangement playback reads each output's instances from the snapshot too: the tick walks tracks with their instances
-(`model::for_each_track`, `src/deluge/model/topology/render_instances.h`), and the position queries (the instance
-playing at a position, where a clip will cut, whether it will loop, the moves of the play position, an arrangement
-clip picked or ended at a position) read `model::instances_of`. Both give a `model::InstanceList`: the snapshot
-track's instances when one is current, else the output's list, chosen once per walk or query. The render changes no
-instance list (a take's instances reach the store through its working copy), so a snapshot walk sees what the lists
-hold. The script gate `render-instance-reads` keeps arrangement playback off `Output::clipInstances`; in host builds
-every snapshot read is compared with the output's list (`RS-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`), and a
-mismatch fails the run. The render songs that play an arrangement also fail if no render-tier read took the snapshot
-(`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
+The instances are published apart from the snapshot, as `model::InstanceTable` (`model/topology/instance_table.h`):
+each output's instances with their clips resolved. Every write to the instances runs in a `model::InstanceOperation`,
+which holds the render off and, at its outermost end, publishes the table before the render resumes, so the table is
+never behind the store; an operation spans the write only, never a clip's or output's deletion (whose retire may wait
+on the render). A retire of a clip or output republishes it; a song's withdraws it; the job-end refresh republishes it
+for the outputs the list gained or lost.
+
+Both tiers read the instances through `model::instances_of` and `model::for_each_track`
+(`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output, or, for an output
+the table does not hold yet or a song with no table (one being loaded or saved while another plays), over the output's
+records, each clip found as it is read. Arrangement playback reads them so: the tick walks tracks with their instances,
+and the position queries (the instance playing at a position, where a clip will cut, whether it will loop, the moves
+of the play position, an arrangement clip picked or ended at a position) read `instances_of`. The script gate
+`render-instance-reads` keeps any file under `src/` from naming an output's instance list again. In host builds the
+table is held to the records at every block start and every job end (`INSTANCE-TABLE agreed= mismatches=`: a mismatch
+is a write that did not publish, and fails the run and the golden harness), every table read is compared with the
+records (`RS-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`), and the render songs that play an arrangement
+fail if no render-tier read took the table (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
 The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the
 output's instances when it is needed. An insert, removal or move of another instance leaves the handle naming its
