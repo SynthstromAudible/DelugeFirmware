@@ -207,6 +207,8 @@
 #
 # **`file-selector.state`'s pads**: the sample browser opens with no keyboard and no preview, so the root view shows
 # through, greyed, as `main`'s `SampleBrowser::renderMainPads` answers false.
+# **Its LOAD LED is on**: the Load release after the press that opened the browser reaches it, and toggles auto-load
+# as `main`'s `SampleBrowser::buttonAction` does.
 9900   pad 17 4 down
 10200  snapshot auditioning
 10400  button Load down

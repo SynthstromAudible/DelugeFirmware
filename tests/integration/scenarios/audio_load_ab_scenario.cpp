@@ -262,8 +262,8 @@ constexpr const char* kPreviewPath = "SAMPLES/PREVIEW.WAV";
 /// healthy load lands within a few.
 constexpr int32_t kMaxPreviewTicks = 2000;
 
-/// Guest ticks the browser's opening may take to list and settle before the stages begin. A loop of guest ticks inside
-/// one step, not a wait across steps: the loop reports its own exhaustion.
+/// Guest ticks the browser's opening may take to list and settle before the stages begin, one per step: the folder is
+/// listed through the directory channel, which answers between steps.
 constexpr int32_t kMaxOpenTicks = 400;
 
 /// Consecutive idle guest ticks (no listing, no preview) that show the browser's opening is done.
@@ -420,8 +420,13 @@ std::string g_ejectReferenceLine{};
 /// browser-driven stages deliberately — see runOneStep()'s hand-off for why it cannot follow them.
 enum class Stage : uint8_t { Cases, Eject, Preview, PrescanRange, Cancel, DrawStall, Stall, Done };
 Stage g_stage = Stage::Cases;
-/// Whether request() has been called. It is called exactly once.
+/// Whether the guest's browser has been opened for the preview stage.
 bool g_previewStarted = false;
+/// Whether request() has been called, once the browser's opening settled. It is called exactly once.
+bool g_previewRequested = false;
+/// Steps the browser's opening has taken, and how many of the latest ran with nothing listing or previewing.
+int32_t g_openTicks = 0;
+int32_t g_openIdleTicks = 0;
 /// guestTick() calls made since then, the one that ended the stage included.
 int32_t g_previewTicks = 0;
 /// The preview stage's wait for its first complete draw, from the request on.
@@ -759,9 +764,9 @@ Sample* drawnSample(const char* path) {
 	           : nullptr;
 }
 
-/// Open the scenes browser on the boot song's first synth clip, as a user opens a source's file selector, and let its
-/// own opening listing and preview settle: the stages below then drive only what they mean to.
-/// @return Whether the browser is on top and idle.
+/// Open the scenes browser on the boot song's first synth clip, as a user opens a source's file selector. Its own
+/// opening listing and preview then settle through `openSettled()`, so the stages below drive only what they mean to.
+/// @return Whether the browser is on top.
 bool openGuestBrowser() {
 	Output* synth = nullptr;
 	for (Output* output = currentSong->live.media.first_output; output != nullptr && synth == nullptr;
@@ -783,20 +788,26 @@ bool openGuestBrowser() {
 	for (int32_t t = 0; opened && t < 16 && !deluge::harness::browserOnTop(); t++) {
 		deluge::harness::guestTick();
 	}
-	int32_t idleTicks = 0;
-	int32_t openTicks = 0;
-	for (; deluge::harness::browserOnTop() && openTicks < kMaxOpenTicks && idleTicks < kOpenIdleTicks; openTicks++) {
-		deluge::harness::guestTick();
-		const bool busy = deluge::ui::scenes::browser::browser_scene().listing_in_flight()
-		                  || deluge::gui::ui::shellPreviewer().pending();
-		idleTicks = busy ? 0 : idleTicks + 1;
-	}
-	if (openTicks == kMaxOpenTicks && idleTicks < kOpenIdleTicks) {
-		g_report.fail("[audioLoadAB/preview]: the browser's opening did not settle within %d guest ticks",
-		              kMaxOpenTicks);
-	}
 	printf("AB-PROBE guest opened=%d browserOnTop=%d\n", opened ? 1 : 0, deluge::harness::browserOnTop() ? 1 : 0);
 	return deluge::harness::browserOnTop();
+}
+
+/// One step of the browser's opening: a guest tick, then whether the opening has settled, with nothing listing or
+/// previewing for `kOpenIdleTicks` steps running. Reports an opening that has not settled within `kMaxOpenTicks`, and
+/// calls it settled then, so the stages still run.
+bool openSettled() {
+	deluge::harness::guestTick();
+	const bool busy =
+	    deluge::ui::scenes::browser::browser_scene().listing_in_flight() || deluge::gui::ui::shellPreviewer().pending();
+	g_openIdleTicks = busy ? 0 : g_openIdleTicks + 1;
+	if (g_openIdleTicks >= kOpenIdleTicks) {
+		return true;
+	}
+	if (++g_openTicks < kMaxOpenTicks) {
+		return false;
+	}
+	g_report.fail("[audioLoadAB/preview]: the browser's opening did not settle within %d guest ticks", kMaxOpenTicks);
+	return true;
 }
 
 /// Has the preview actually DRAWN its waveform for `kPreviewPath`?
@@ -812,18 +823,24 @@ bool previewHasDrawn() {
 }
 
 /// One tick of the preview stage. See the Stage/kPreviewPath comments above.
-/// @return Whether the tick was a step of the wait, not the request that starts it.
+/// @return Whether the tick was a step of the wait, not the opening or the request that starts it.
 bool runOnePreviewTick() {
 	if (!g_previewStarted) {
-		// The ONE user-driven action of this stage: the browser is told which file to preview,
-		// exactly as a cursor move tells it. Nothing below ever calls this again.
 		g_previewStarted = true;
 		// The guest's browser, opened before the first preview; it draws the waveform until a main pad is pressed.
 		if (!openGuestBrowser()) {
 			g_report.fail("[audioLoadAB/preview]: the browser scene could not be opened on the boot song");
 			g_previewAborted = true;
+		}
+		return false;
+	}
+	if (!g_previewRequested) {
+		if (!openSettled()) {
 			return false;
 		}
+		// The ONE user-driven action of this stage: the browser is told which file to preview,
+		// exactly as a cursor move tells it. Nothing below ever calls this again.
+		g_previewRequested = true;
 		g_previewTier = markTier();
 		// The scenes browser draws a frame after the load lands, by which time the host's fill has already delivered
 		// this small file's cluster; a short hold keeps the first draw ahead of the card, as the stage needs.
@@ -1623,6 +1640,9 @@ void deluge_scenario_audio_load_ab_begin(void) {
 	g_summaryPrinted = false;
 	g_stage = Stage::Cases;
 	g_previewStarted = false;
+	g_previewRequested = false;
+	g_openTicks = 0;
+	g_openIdleTicks = 0;
 	g_previewTicks = 0;
 	g_previewAborted = false;
 	g_previewWait = Wait{g_report, "the preview drawing", kMaxPreviewTicks};
@@ -1712,7 +1732,7 @@ void deluge_scenario_audio_load_ab_dispatch_step(void) {
 				finishPreviewStage(false);
 				g_stage = Stage::PrescanRange;
 			}
-			else if (waited || drawn) {
+			else if (g_previewRequested && (waited || drawn)) {
 				switch (g_previewWait.poll(drawn)) {
 				case WaitState::Pending:
 					break;
