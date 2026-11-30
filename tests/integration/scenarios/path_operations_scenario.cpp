@@ -37,6 +37,9 @@
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/tier_window.h"
+
+#include "libdeluge/file_directory.h"
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load/preset_folder_reader.h"
@@ -160,6 +163,11 @@ public:
 };
 
 namespace {
+/// Each leg's browser, from its open to its first folder landed.
+deluge::harness::TierWindow g_listingTier;
+} // namespace
+
+namespace {
 
 using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
@@ -266,6 +274,9 @@ constexpr const char* kDeleteDir = "PO_TEST/DELETE";
 std::string g_madeFolder;
 bool g_madeDeferred = false;
 bool g_madeDone = false;
+/// PO-LISTING: how long the directory channel holds the save browser's opening listing, and the ticks it waited.
+constexpr uint32_t kListingHoldMs = 40;
+int32_t g_listingWaits = 0;
 int32_t g_madeServedBefore = 0;
 constexpr const char* kDeleteA = "DELA.XML";
 constexpr const char* kDeleteB = "DELB.XML";
@@ -584,6 +595,9 @@ void runTick() {
 	case Stage::DeleteOpen:
 		g_wait = Wait{g_report, "the delete folder listed", kMaxDeleteTicks};
 		g_songDirBefore = currentSong->project.metadata.dir_path;
+		g_listingTier.open();
+		// The directory channel holds the opening listing's open, so the browser is seen waiting on it while it ticks.
+		deluge_file_directory_set_latency_ms(kListingHoldMs);
 		if (!PathOperationsBrowserProbe::openSaveBrowserOn(kDeleteDir)) {
 			g_report.fail("DELETE fixture: the save browser did not open");
 			g_stage = Stage::DeleteClose;
@@ -596,8 +610,10 @@ void runTick() {
 		// The browser lists the song's folder, which DeleteOpen pointed at the delete folder.
 		const WaitState listed = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress());
 		if (listed == WaitState::Pending) {
+			g_listingWaits++;
 			break;
 		}
+		deluge_file_directory_set_latency_ms(0);
 		if (listed == WaitState::Expired) {
 			g_stage = Stage::DeleteClose;
 			break;
@@ -618,6 +634,11 @@ void runTick() {
 		if (settled == WaitState::Expired) {
 			g_stage = Stage::DeleteClose;
 			break;
+		}
+		g_listingTier.close(); // the save browser's opening listing has landed
+		printf("PO-LISTING waits=%d holdMs=%u\n", g_listingWaits, kListingHoldMs);
+		if (g_listingWaits == 0) {
+			g_report.fail("LISTING the save browser's listing never waited on the directory channel");
 		}
 		if (!PathOperationsBrowserProbe::listed(kDeleteA) || !PathOperationsBrowserProbe::listed(kDeleteB)
 		    || !PathOperationsBrowserProbe::listed(kDeleteC)) {
@@ -886,6 +907,12 @@ void runTick() {
 	}
 
 	case Stage::Summary:
+		// PO-LISTING-TIER: the save browser, from its open to its first folder landed, made no card call on the
+		// interaction tier.
+		if (g_listingTier.report("PO-LISTING") != 0) {
+			g_report.fail(
+			    "LISTING-TIER the save browser's listing made synchronous card calls on the interaction tier");
+		}
 		g_report.printResult();
 		// Piped into a script stdout is block-buffered and the harness exits without flushing C
 		// stdio, so without this the entire gate output vanishes while the run reports success.

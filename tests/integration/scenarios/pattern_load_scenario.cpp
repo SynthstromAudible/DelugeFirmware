@@ -122,9 +122,9 @@ Wait g_wait{g_report, "the preview's read held by the channel", kLegTicks};
 InstrumentClip* g_clip = nullptr;
 /// The notes the fixture wrote, as "yNote:pos:length:velocity" in row then position order.
 std::vector<std::string> g_expected;
-/// The meter's per-entry counts when the first leg began: every synchronous call after it is the code under test's.
+/// The meter's per-entry counts when the leg in progress began.
 std::vector<uint32_t> g_entryBefore;
-/// Each meter entry's synchronous calls during the legs' reads, summed over the legs (`accumulateTier`).
+/// Each meter entry's synchronous calls during the legs' visits, summed over the legs (`accumulateTier`).
 std::vector<uint32_t> g_entryDuringReads;
 
 /// Every note in the clip, as "yNote:pos:length:velocity" in row then position order.
@@ -199,9 +199,8 @@ void snapshotTier() {
 	}
 }
 
-/// Add the calls each meter entry made since `snapshotTier` to the legs' sum. The window is a leg's read: from its
-/// act, the listing landed, to its end. The listing is the browse core's, which every scene browser shares; what this
-/// gate holds to the channel is the pattern read.
+/// Add the calls each meter entry made since `snapshotTier` to the legs' sum. The window is a leg's whole visit: from
+/// the browser opening, its folder's listing included, to the leg's end.
 void accumulateTier() {
 	g_entryDuringReads.resize(deluge_tier_sync_entries(), 0);
 	for (uint8_t e = 0; e < deluge_tier_sync_entries(); ++e) {
@@ -395,7 +394,6 @@ void runTick() {
 			g_stage = Stage::Report;
 			break;
 		}
-		snapshotTier();
 		g_leg = Leg::Load;
 		g_stage = Stage::Open;
 		break;
@@ -418,6 +416,8 @@ void runTick() {
 		break;
 
 	case Stage::Open:
+		// The leg's window opens before the browser does: its folder's listing is held to the channels too.
+		snapshotTier();
 		g_stage = openBrowser(legName(g_leg)) ? Stage::List : Stage::Report;
 		break;
 
@@ -428,7 +428,6 @@ void runTick() {
 		break;
 
 	case Stage::Act:
-		snapshotTier();
 		if (g_leg == Leg::Discard || g_leg == Leg::Supersede) {
 			// The read runs when its channel answers, so with no hold it can land before the next tick looks for it.
 			deluge_file_bytes_set_latency_ms(kHoldMs);
