@@ -1,3 +1,4 @@
+#include "gui/ui/shell_host/listing_kinds.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -23,24 +24,6 @@ using deluge::ui::scenes::bind::ListingStep;
 using deluge::ui::scenes::bind::SearchFrom;
 using deluge::ui::scenes::bind::SearchHit;
 
-/// @brief `FileKinds::AUDIO`'s extensions, NULL-terminated as `readFileItemsForFolder` takes them.
-char const* kAudioExtensions[] = {"WAV", "AIFF", "AIF", nullptr};
-/// @brief `FileKinds::SYX`'s extension, NULL-terminated as `readFileItemsForFolder` takes it.
-char const* kSyxExtensions[] = {"SYX", nullptr};
-
-/// @return The extension list `readFileItemsForFolder` takes for @p kinds.
-char const** extensions_of(FileKinds kinds) {
-	switch (kinds) {
-	case FileKinds::AUDIO:
-		return kAudioExtensions;
-	case FileKinds::SYX:
-		return kSyxExtensions;
-	case FileKinds::XML:
-		break;
-	}
-	return allowedFileExtensionsXML;
-}
-
 /// @return The catalogue's search direction for @p from.
 int32_t direction_of(SearchFrom from) {
 	switch (from) {
@@ -52,22 +35,6 @@ int32_t direction_of(SearchFrom from) {
 		break;
 	}
 	return CATALOG_SEARCH_RIGHT;
-}
-
-/// The card's one file catalogue, which this answers for as `FileCatalogue`'s statics.
-std::optional<OutputType> output_type_of(deluge::ui::scenes::bind::SongInstruments which) {
-	using deluge::ui::scenes::bind::SongInstruments;
-	switch (which) {
-	case SongInstruments::SYNTH:
-		return OutputType::SYNTH;
-	case SongInstruments::KIT:
-		return OutputType::KIT;
-	case SongInstruments::MIDI:
-		return OutputType::MIDI_OUT;
-	case SongInstruments::NONE:
-		break;
-	}
-	return std::nullopt;
 }
 
 class HostCatalogue final : public deluge::ui::scenes::bind::Catalogue {
