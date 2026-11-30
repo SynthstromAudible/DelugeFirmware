@@ -126,7 +126,7 @@ struct InstrumentLoadDecision {
 	std::string clonedName;          ///< A clone's name.
 };
 
-/// @brief What an acquisition's walk found, copied off the walk's own listing on the interaction tier.
+/// @brief What an acquisition's walk found, copied off its hit on the interaction tier.
 struct AcquireSnapshot {
 	Error error = Error::NONE;
 	std::string path;    ///< The preset's full path.

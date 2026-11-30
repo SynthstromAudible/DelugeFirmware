@@ -914,7 +914,6 @@ void ArrangerView::beginNewInstrumentAcquisition(int32_t yPressed, UI* ui) {
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .yPressed = yPressedEffective,
 	    .yPressedRaw = yPressed,
-	    .dirPath = getInstrumentFolder(OutputType::SYNTH),
 	    .renderUi = (ui != nullptr) ? ui : this,
 	};
 	// Nothing here can act on a dropped gesture: the press is over either way, and the row simply
@@ -2752,7 +2751,6 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	    .offset = offset,
 	    .doBlink = true,
 	    .yPressed = yPressedEffective,
-	    .dirPath = ((Instrument*)output)->dirPath,
 	    .oldInstrument = (Instrument*)output,
 	};
 	// A dropped gesture leaves the row on the preset it already had; nothing to undo, and the next
@@ -2809,7 +2807,6 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	    .outputType = newOutputType,
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .yPressed = yPressedEffective,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    .oldInstrument = oldInstrument,
 	};
 	// A dropped gesture leaves the row on its existing Instrument -- endAudition() above already ran,

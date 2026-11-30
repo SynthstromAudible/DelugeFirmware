@@ -1864,7 +1864,6 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	    .outputType = outputType,
 	    .offset = offset,
 	    .doBlink = doBlink,
-	    .dirPath = ((Instrument*)clip->output)->dirPath,
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};
@@ -2241,7 +2240,6 @@ bool View::changeOutputType(OutputType newOutputType, ModelStackWithTimelineCoun
 	    .outputType = newOutputType,
 	    .availability = Availability::ANY,
 	    .doBlink = doBlink,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    .oldInstrument = (Instrument*)clip->output,
 	    .clip = clip,
 	};

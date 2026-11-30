@@ -584,12 +584,19 @@ then `take()`. What lands is a `bind::FolderListing`, a value holding the whole 
 (`browser::FileBrowse`) owns it for the visit, and walking, typing, searching and deleting work on it in memory, so
 only a folder change waits.
 
-* **The host lister** (`gui/ui/shell_host/lister.cpp`) opens through the directory channel (`storage::DirectoryOpen`,
-  shared with legacy `Browser`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
+* **The host lister** (`gui/ui/shell_host/host_lister.h`) opens through the directory channel
+  (`storage::DirectoryOpen`), walks the channel's in-memory snapshot whole, merges the song's instruments, sorts in
   legacy's order and drops the shadowed entries. A missing folder falls back to the default folder, then to the
   default folder made by the channel as it opens. Before boot the open is direct and a listing lands on its first poll.
+  Each folder it opens collects the card's mount edge (`StorageManager::noticeCardMount`).
 * **One listing at a time.** A newer request replaces one still out, as the channel's single slot does; `drop()`
   forgets one a closing browser leaves behind.
+* **Two listers.** The browsers list through `shell_host::lister()`; the preset walks a view starts (the select
+  encoder's preset turn, SYNTH/KIT change-type, a new track's preset, a new instrument's slot name; in
+  `gui/ui/shell_host/walks/`) list through the one `InstrumentLoad` owns. A walk runs only when no browser is up; one
+  that asks while the browsers' lister has a job out is refused with `Error::BUG` and counted
+  (`HostLister::collisions`). The browsers' lister is never refused: the channel keys answers by path, so a displaced
+  open asks again.
 * **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
   a tick every `kListingPollMs` while one is out.
 * A song instrument's entry carries an instrument id (`ListingEntry::instrument`) the host resolves

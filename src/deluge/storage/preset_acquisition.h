@@ -35,10 +35,8 @@ namespace deluge::storage {
 /// FOR. Same device as `changingOutputType_`, which tells one Open listing's follow-up from
 /// another's in the shared onBrowserOpened() hook.
 ///
-/// This is also the ONLY thing that selects which directory reader the op runs: the follow-up calls
-/// its own existing reader (PresetWalk, which replaced the retired synchronous walk,
-/// ConfirmPreset, PresetNavigation or Browser::getUnusedSlot()) down its own
-/// unchanged call chain. There is deliberately no separate "which query" field: one existed, was set
+/// This is also the ONLY thing that selects which walk the op runs (PresetWalk, ConfirmPreset,
+/// PresetNavigation or SlotNameScan). There is deliberately no separate "which query" field: one existed, was set
 /// at all eleven dispatch sites and read nowhere, and implied the op dispatched on the query rather
 /// than on the consumer.
 enum class PresetConsumer : uint8_t {
@@ -157,9 +155,8 @@ constexpr bool isNavigateConsumer(PresetConsumer consumer) {
 /// @brief Everything an acquisition needs, captured at dispatch time.
 ///
 /// @note This is the snapshot. Once dispatched, the op reads ONLY these fields for anything that
-///       crosses its yield points -- never live Browser or view state, which the UI task can
-///       mutate or free while the op is yielded. `oldInstrument` is safe because it is Song-owned;
-///       a FileItem* would not be.
+///       crosses its yield points -- never live view state, which the UI task can mutate or free while
+///       the op is yielded. `oldInstrument` is safe because it is Song-owned.
 struct PresetRequest {
 	PresetConsumer consumer{PresetConsumer::ArrangerNewInstrument};
 	OutputType outputType{OutputType::SYNTH};
@@ -207,13 +204,6 @@ struct PresetRequest {
 	/// @brief MinderNewInstrument/ViewNewInstrument/KeyboardNewInstrument only: whether the new Synth
 	///        should be FM (DX7).
 	bool isDx{};
-
-	/// @brief Browser::currentDir at dispatch -- the op sets currentDir from THIS, unconditionally.
-	/// @note Most readers immediately overwrite it as they descend (PresetNavigation from
-	///       oldInstrument->dirPath, createNewInstrument() from getInstrumentFolder()), and that is
-	///       their business. This is the FLOOR: without it the op would inherit whatever the UI task
-	///       last happened to leave in that static, which is the one thing between the two tiers here.
-	std::string dirPath;
 
 	/// @brief The instrument navigated away from, or being replaced. Song-owned, so it stays valid
 	///        across the op's yields.

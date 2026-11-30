@@ -224,8 +224,7 @@ void InstrumentLoad::routine() {
 		currentSong->blankPresetPending = false;
 		(void)request({.kind = Kind::Acquire,
 		               .preset = {.consumer = deluge::storage::PresetConsumer::BlankSongPreset,
-		                          .outputType = OutputType::SYNTH,
-		                          .dirPath = getInstrumentFolder(OutputType::SYNTH)}});
+		                          .outputType = OutputType::SYNTH}});
 	}
 	while (step()) {}
 	armNextRun();

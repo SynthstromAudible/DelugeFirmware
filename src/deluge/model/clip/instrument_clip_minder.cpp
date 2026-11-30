@@ -155,7 +155,6 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	    .consumer = consumer,
 	    .outputType = newOutputType,
 	    .isDx = is_dx,
-	    .dirPath = getInstrumentFolder(newOutputType),
 	    // Snapshotted, not re-read by the completion: the clip current when the completion runs may
 	    // not be the clip this gesture was made on. `oldInstrument` doubles as the liveness guard
 	    // PresetAcquirer's follow-up already applies to every other clip-bearing consumer -- if `clip`'s
