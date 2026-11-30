@@ -1,0 +1,44 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/sample.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+/// @file
+/// @brief The wavetable's frame-axis map: resampling and smoothing a table's frames as one linear map, a mirrored DCT-I
+/// over frames at y = j/(F − 1) (both ends included, as the read mirrors them).
+namespace deluge::dsp::fp::wavetable {
+
+/// @brief The weights taking @p in_frames frames to @p out_frames, row-major (`out_frames × in_frames`):
+/// `W[j′][j] = Σ_k g(k) · c_k · (2/(in − 1)) · w_j · cos(πkj/(in − 1)) · cos(πk·j′/(out − 1))`, with `w_0 = w_{in−1} =
+/// ½`, `c_0 = c_{in−1} = ½`, others 1. Index k is k/2 cycles per unit frame range. `g(k) = 1` when @p cutoff_cycles ≥
+/// (in − 1)/2 (band-limited interpolation); otherwise a raised cosine: 1 up to 0.75·cutoff, 0 from cutoff,
+/// ½(1 + cos(π(f − 0.75c)/(0.25c))) between, f = k/2. Built in double off the audio tier.
+/// @pre `in_frames, out_frames ≥ 2`; `weights.size() ≥ out_frames × in_frames`; `in_frames == out_frames` implies
+/// `in_frames ≤ 256`.
+void frame_map(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> weights);
+
+/// @brief Applies @p weights to @p count floats per frame: `out[j′·stride + x] = Σ_j W[j′][j] · in[j·stride + x]`.
+/// @pre `in` holds in_frames frames and `out` out_frames, each @p stride floats apart; they do not overlap.
+void apply_frame_map(std::span<const f32> weights, uint32_t in_frames, uint32_t out_frames, std::span<const f32> in,
+                     std::span<f32> out, std::size_t stride, std::size_t count);
+
+} // namespace deluge::dsp::fp::wavetable
