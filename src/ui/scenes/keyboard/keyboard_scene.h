@@ -56,6 +56,8 @@ public:
 	///        clip name's side-scrollers up afresh: the scrolls start over.
 	/// @return True: the screen is drawn again.
 	bool whole_screen_rendered() { return true; }
+	/// @brief A UI over the view closed: the whole screen is the view's again, the clip's line with it.
+	void on_resume() override { name_only_ = false; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
 	void instrument_changed(bool synth, bool dx);
 
@@ -166,6 +168,10 @@ private:
 	bool keyboard_used_ = false; ///< KEYBOARD's hold did something, so its release does not leave
 	/// CLIP's LED once CLIP has been pressed in the view: blinking while the clip's own view is its automation view.
 	std::optional<bool> clip_led_blinks_;
+	/// A SELECT turn stepped to another preset: the screen shows the output's name alone, as legacy's preset step
+	/// draws it, until the view draws its whole screen again (it opens or a UI over it closes) or the instrument
+	/// changes.
+	bool name_only_ = false;
 	bool clip_led_restart_ = false; ///< the blink starts lit now, as legacy's `blinkLed` starts one
 	bool x_enc_held_ = false;
 	bool scale_held_ = false;   ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)

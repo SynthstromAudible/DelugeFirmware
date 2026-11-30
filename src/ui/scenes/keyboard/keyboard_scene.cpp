@@ -125,6 +125,7 @@ void KeyboardScene::scale_changed() {
 }
 
 void KeyboardScene::refresh_layout() {
+	name_only_ = false; // the clip's kind changed: the view draws its whole screen
 	if (!refresh(nullptr)) {
 		return;
 	}
@@ -175,6 +176,7 @@ void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project
 	model_ = model;
 	clip_led_blinks_.reset();
 	clip_led_restart_ = false;
+	name_only_ = false;
 	// The clip name's scrollers start over, as legacy's `renderOLED` set them up on each opening.
 	name_scroll_ = {};
 	info_scroll_ = {};
@@ -422,6 +424,7 @@ Result KeyboardScene::turn(const UiEvent& event, const UiContext& ctx) {
 			return repainted();
 		}
 		controls_.select_turn(static_cast<int8_t>(event.delta), ctx);
+		name_only_ = true;
 		layout().horizontal(0, false, pressed_, x_enc_held_);
 		layout().precalculate();
 		store();
@@ -687,7 +690,10 @@ void KeyboardScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFram
 		return;
 	}
 	const bind::ClipScreenName name = ports_->clip_screen->name(ctx_.clip.clip);
-	views::oled::clip_name_screen(frame, {.type_text = name.type_text, .name = name.name, .info = name.info},
+	views::oled::clip_name_screen(frame,
+	                              {.type_text = name.type_text,
+	                               .name = name.name,
+	                               .info = name_only_ ? std::string_view{} : std::string_view{name.info}},
 	                              name_scroll_, info_scroll_);
 }
 
