@@ -31,10 +31,10 @@
 #include <cstring>
 #include <span>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 
-#ifdef __ARM_NEON
-#include <arm_neon.h>
-#endif
+#include <argon.hpp>
 
 /// @file
 /// @brief The wavetable layout probe (T0 of the float warp wavetable design, §2.3): a synthetic int16 band set in each
@@ -199,7 +199,7 @@ inline void write_layout(Layout layout, uint32_t frames, std::span<std::byte> ou
 /// @brief How a read gets each lane's samples into a vector.
 enum class Gather : uint8_t {
 	STAGED, ///< Scalar loads per lane into a stack array, then one vector load (as U32Pack::gather_at).
-	LANES,  ///< NEON lane loads (vld1/vld2/vld4 .16 to a lane) straight from each lane's address; STAGED elsewhere.
+	LANES,  ///< Argon lane loads (vld1/vld2/vld4 .16 to a lane) from each lane's address; Pack<f32, 4> only.
 };
 
 /// @brief A written table: its bytes, layout and frame count.
@@ -352,74 +352,64 @@ template <Layout L, class V>
 	return {.s00 = from_q15(a00), .s01 = from_q15(a01), .s10 = from_q15(a10), .s11 = from_q15(a11)};
 }
 
-#ifdef __ARM_NEON
 /// @brief Four int16 lanes as Q15 f32: each zipped into the top half of an int32 lane (a lane move, not a widening
 /// arithmetic op), then the fixed-point convert with 31 fraction bits. s · 2^16 · 2^−31 = s · 2^−15, exactly.
-[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> q15x4(int16x4_t v) {
-	const int16x4x2_t z = vzip_s16(vdup_n_s16(0), v);
-	const int32x4_t top = vreinterpretq_s32_s16(vcombine_s16(z.val[0], z.val[1]));
-	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(vcvtq_n_f32_s32(top, 31))};
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> q15x4(ArgonHalf<int16_t> v) {
+	const std::array<ArgonHalf<int16_t>, 2> z = ArgonHalf<int16_t>{int16_t{0}}.ZipWith(v);
+	const Argon<int32_t> top = Argon<int16_t>::Combine(z[0], z[1]).As<int32_t>();
+	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(top.ConvertTo<float, 31>().vec())};
 }
 
-/// @brief The cell's samples by NEON lane loads, four lanes.
+/// @brief The cell's samples by Argon lane loads (vld1/vld2/vld4 .16 to a lane), four lanes. Argon's whole-vector
+/// gathers take offsets at the data's width (u16 for int16), too narrow for a table of megabytes, so each lane loads
+/// from its own pointer.
 template <Layout L>
 [[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_lanes(const std::byte* base,
                                                                           const CellOffsets<U32Pack<4>>& o) {
-	const int16x4_t z = vdup_n_s16(0);
+	using H = ArgonHalf<int16_t>;
 	const auto at = [&](std::size_t i, uint32_t d) { return reinterpret_cast<const int16_t*>(base + o.at.get(i) + d); };
+	const auto each_lane = [](auto&& load) {
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(load(std::integral_constant<std::size_t, I>{}), ...);
+		}(std::make_index_sequence<4>{});
+	};
 	if constexpr (L == Layout::QUADS) {
-		int16x4x4_t c{{z, z, z, z}};
-		c = vld4_lane_s16(at(0, 0), c, 0);
-		c = vld4_lane_s16(at(1, 0), c, 1);
-		c = vld4_lane_s16(at(2, 0), c, 2);
-		c = vld4_lane_s16(at(3, 0), c, 3);
-		return {.s00 = q15x4(c.val[0]), .s01 = q15x4(c.val[1]), .s10 = q15x4(c.val[2]), .s11 = q15x4(c.val[3])};
+		std::array<H, 4> c{H{int16_t{0}}, H{int16_t{0}}, H{int16_t{0}}, H{int16_t{0}}};
+		each_lane([&](auto i) { c = H::template LoadToLaneInterleaved<i.value, 4>(c, at(i.value, 0)); });
+		return {.s00 = q15x4(c[0]), .s01 = q15x4(c[1]), .s10 = q15x4(c[2]), .s11 = q15x4(c[3])};
 	}
 	else if constexpr (L == Layout::TILES) {
-		int16x4_t s00 = z;
-		int16x4_t s01 = z;
-		int16x4_t s10 = z;
-		int16x4_t s11 = z;
-		s00 = vld1_lane_s16(at(0, 0), s00, 0);
-		s01 = vld1_lane_s16(at(0, o.d01.get(0)), s01, 0);
-		s10 = vld1_lane_s16(at(0, o.d10.get(0)), s10, 0);
-		s11 = vld1_lane_s16(at(0, o.d11.get(0)), s11, 0);
-		s00 = vld1_lane_s16(at(1, 0), s00, 1);
-		s01 = vld1_lane_s16(at(1, o.d01.get(1)), s01, 1);
-		s10 = vld1_lane_s16(at(1, o.d10.get(1)), s10, 1);
-		s11 = vld1_lane_s16(at(1, o.d11.get(1)), s11, 1);
-		s00 = vld1_lane_s16(at(2, 0), s00, 2);
-		s01 = vld1_lane_s16(at(2, o.d01.get(2)), s01, 2);
-		s10 = vld1_lane_s16(at(2, o.d10.get(2)), s10, 2);
-		s11 = vld1_lane_s16(at(2, o.d11.get(2)), s11, 2);
-		s00 = vld1_lane_s16(at(3, 0), s00, 3);
-		s01 = vld1_lane_s16(at(3, o.d01.get(3)), s01, 3);
-		s10 = vld1_lane_s16(at(3, o.d10.get(3)), s10, 3);
-		s11 = vld1_lane_s16(at(3, o.d11.get(3)), s11, 3);
+		H s00{int16_t{0}};
+		H s01{int16_t{0}};
+		H s10{int16_t{0}};
+		H s11{int16_t{0}};
+		each_lane([&](auto i) {
+			constexpr std::size_t kI = decltype(i)::value;
+			s00 = s00.template LoadToLane<kI>(at(kI, 0));
+			s01 = s01.template LoadToLane<kI>(at(kI, o.d01.get(kI)));
+			s10 = s10.template LoadToLane<kI>(at(kI, o.d10.get(kI)));
+			s11 = s11.template LoadToLane<kI>(at(kI, o.d11.get(kI)));
+		});
 		return {.s00 = q15x4(s00), .s01 = q15x4(s01), .s10 = q15x4(s10), .s11 = q15x4(s11)};
 	}
 	else {
 		// Two adjacent int16 per load: (s00, s01) and (s10, s11), or for FRAME_PAIRS (s00, s10) and (s01, s11).
-		const uint32_t second = L == Layout::FRAME_PAIRS ? 4U : 0U;
-		int16x4x2_t lo{{z, z}};
-		int16x4x2_t hi{{z, z}};
-		lo = vld2_lane_s16(at(0, 0), lo, 0);
-		hi = vld2_lane_s16(at(0, second != 0 ? second : o.d10.get(0)), hi, 0);
-		lo = vld2_lane_s16(at(1, 0), lo, 1);
-		hi = vld2_lane_s16(at(1, second != 0 ? second : o.d10.get(1)), hi, 1);
-		lo = vld2_lane_s16(at(2, 0), lo, 2);
-		hi = vld2_lane_s16(at(2, second != 0 ? second : o.d10.get(2)), hi, 2);
-		lo = vld2_lane_s16(at(3, 0), lo, 3);
-		hi = vld2_lane_s16(at(3, second != 0 ? second : o.d10.get(3)), hi, 3);
+		std::array<H, 2> lo{H{int16_t{0}}, H{int16_t{0}}};
+		std::array<H, 2> hi{H{int16_t{0}}, H{int16_t{0}}};
+		each_lane([&](auto i) {
+			constexpr std::size_t kI = decltype(i)::value;
+			const uint32_t second = L == Layout::FRAME_PAIRS ? 4U : o.d10.get(kI);
+			lo = H::template LoadToLaneInterleaved<kI, 2>(lo, at(kI, 0));
+			hi = H::template LoadToLaneInterleaved<kI, 2>(hi, at(kI, second));
+		});
 		if constexpr (L == Layout::FRAME_PAIRS) {
-			return {.s00 = q15x4(lo.val[0]), .s01 = q15x4(hi.val[0]), .s10 = q15x4(lo.val[1]), .s11 = q15x4(hi.val[1])};
+			return {.s00 = q15x4(lo[0]), .s01 = q15x4(hi[0]), .s10 = q15x4(lo[1]), .s11 = q15x4(hi[1])};
 		}
 		else {
-			return {.s00 = q15x4(lo.val[0]), .s01 = q15x4(lo.val[1]), .s10 = q15x4(hi.val[0]), .s11 = q15x4(hi.val[1])};
+			return {.s00 = q15x4(lo[0]), .s01 = q15x4(lo[1]), .s10 = q15x4(hi[0]), .s11 = q15x4(hi[1])};
 		}
 	}
 }
-#endif
 
 } // namespace detail
 
@@ -455,16 +445,12 @@ template <Layout L, Gather G, class V>
 		o.at = o.at + detail::to_u32(jf * band.row_bytes) + (n << kShift);
 	}
 	detail::Cell<V> c;
-#ifdef __ARM_NEON
 	if constexpr (G == Gather::LANES && std::same_as<V, Pack<f32, 4>>) {
 		c = detail::load_lanes<L>(t.base, o);
 	}
 	else {
 		c = detail::load_staged<L, V>(t.base, o);
 	}
-#else
-	c = detail::load_staged<L, V>(t.base, o);
-#endif
 	const V a = mul_add(c.s00, tx, c.s01 - c.s00);
 	const V b = mul_add(c.s10, tx, c.s11 - c.s10);
 	return mul_add(a, ty, b - a);
