@@ -2621,6 +2621,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
+	if (synth_mode::usesAnalogOscillators(synthMode) && !voices_.empty()) [[unlikely]] {
+		analogBlock = virtualAnalogBlock(*this);
+	}
+
 	if (!voices_.empty()) {
 
 		// Very often, we'll just apply panning here at the Sound level rather than the Voice level

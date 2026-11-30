@@ -168,6 +168,8 @@ public:
 	bool modulator1ToModulator0 = false;
 	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
 	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
+	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
+	VirtualAnalogBlock analogBlock{};
 
 	int32_t volumeNeutralValueForUnison{0};
 

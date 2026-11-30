@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/fast_exp2.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -25,22 +26,10 @@
 namespace deluge::modulation {
 
 /// 2^x for |x| < 126. Relative error under 2e-7, so it's as good as float gets for envelope work.
-/// About 12 instructions on the A9; envelopes call it once per stage per render, not per sample.
+/// About 12 instructions on the A9; envelopes call it once per stage per render, not per sample. The DSP library's
+/// (dsp/core/fast_exp2.h), shared with the virtual analog oscillators
 [[gnu::always_inline]] constexpr float fastExp2(float x) {
-	int32_t whole = static_cast<int32_t>(x); // truncates toward zero
-	float frac = x - static_cast<float>(whole);
-	if (frac < 0.f) { // floor for negative inputs, so frac is in [0, 1)
-		frac += 1.f;
-		whole -= 1;
-	}
-	// Weighted least-squares fit of 2^f to polynomial on [0, 1]
-	float p = 0.00185888436f;
-	p = p * frac + 0.00903089405f;
-	p = p * frac + 0.0557939352f;
-	p = p * frac + 0.240164314f;
-	p = p * frac + 0.693151594f;
-	p = p * frac + 1.f;
-	return std::bit_cast<float>(std::bit_cast<int32_t>(p) + (whole << 23));
+	return dsp::fast_exp2(x);
 }
 
 /// A falling segment from 1 at x = 0 to 0 at x = 1, normalised so its length doesn't depend on its shape.

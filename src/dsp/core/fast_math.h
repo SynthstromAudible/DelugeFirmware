@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/fast_exp2.h"
 #include <argon.hpp>
 #include <cstdint>
 
