@@ -21,6 +21,7 @@
 #include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
+#include "model/voice/virtual_analog_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/envelope_curve.h"
@@ -165,6 +166,8 @@ public:
 
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
+	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
+	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
 
 	int32_t volumeNeutralValueForUnison{0};
 

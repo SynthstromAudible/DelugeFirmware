@@ -15,19 +15,24 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::source::patched_param {
+/// In SynthMode::VIRTUAL_ANALOG this is the warper's colour (an FM warper's depth)
 class ModulatorLevel final : public PatchedParam, public FormattedTitle {
 public:
 	ModulatorLevel(l10n::String name, int32_t newP, uint8_t source_id)
-	    : PatchedParam(name, newP, source_id), FormattedTitle(name, source_id + 1) {}
+	    : PatchedParam(name, newP, source_id), FormattedTitle(name, source_id + 1),
+	      analog_title_(l10n::String::STRING_FOR_MOD_COLOUR_MENU_TITLE, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
-	[[nodiscard]] std::string_view getName() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
+	[[nodiscard]] std::string_view getName() const override { return getTitle(); }
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
@@ -36,7 +41,13 @@ public:
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 
-	void getColumnLabel(StringBuf& label) override { label.append(getName().substr(2).data()); }
+	void getColumnLabel(StringBuf& label) override {
+		// "FM Mod1 level" without its "FM"; the analog name has none
+		label.append(editingAnalogSound() ? getName().data() : getName().substr(2).data());
+	}
+
+private:
+	FormattedTitle analog_title_;
 };
 
 } // namespace deluge::gui::menu_item::source::patched_param

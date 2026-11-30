@@ -15,18 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc::source {
+/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
-	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
+	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
+	      analog_title_(l10n::String::STRING_FOR_OSC_COLOUR_MENU_TITLE, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
@@ -34,11 +42,17 @@ public:
 		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
 		}
+		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
+			return true; // every core takes a colour
+		}
 		// The supersaw uses it for spread
 		return source.oscType == OscType::SUPERSAW
 		       || (source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded());
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return SLIDER; }
+
+private:
+	FormattedTitle analog_title_;
 };
 } // namespace deluge::gui::menu_item::osc::source

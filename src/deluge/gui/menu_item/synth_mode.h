@@ -60,9 +60,10 @@ public:
 
 	/// One name per SynthMode, in enum order (the option index is the enum value)
 	static constexpr std::array kOptionNames{
-	    l10n::String::STRING_FOR_SUBTRACTIVE, // SynthMode::SUBTRACTIVE
-	    l10n::String::STRING_FOR_FM,          // SynthMode::FM
-	    l10n::String::STRING_FOR_RINGMOD,     // SynthMode::RINGMOD
+	    l10n::String::STRING_FOR_SUBTRACTIVE,    // SynthMode::SUBTRACTIVE
+	    l10n::String::STRING_FOR_FM,             // SynthMode::FM
+	    l10n::String::STRING_FOR_RINGMOD,        // SynthMode::RINGMOD
+	    l10n::String::STRING_FOR_VIRTUAL_ANALOG, // SynthMode::VIRTUAL_ANALOG
 	};
 	static_assert(kOptionNames.size() == kNumSynthModes);
 

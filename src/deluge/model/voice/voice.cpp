@@ -340,6 +340,30 @@ activenessDetermined:
 		}
 	}
 
+	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
+	// unless retriggered
+	if (synth_mode::usesAnalogOscillators(sound.synthMode)) {
+		using deluge::dsp::fixed::analog::UnitState;
+		for (int32_t u = 0; u < sound.numUnison; u++) {
+			for (int32_t s = 0; s < kNumSources; s++) {
+				deluge::dsp::AnalogUnits& units = unisonParts[u].sources[s].oscAux.analog;
+				const uint32_t oscPhase = unisonParts[u].sources[s].oscPos;
+				const uint32_t warperPhase = unisonParts[u].modulatorPhase[s];
+				if (resetEnvelopes) {
+					units = {.oscillator = UnitState::starting_at(oscPhase),
+					         .warper = UnitState::starting_at(warperPhase)};
+					continue;
+				}
+				if (sound.oscRetriggerPhase[s] != 0xFFFFFFFF) {
+					units.oscillator.phase = units.oscillator.read_phase = oscPhase;
+				}
+				if (sound.modulatorRetriggerPhase[s] != 0xFFFFFFFF) {
+					units.warper.phase = units.warper.read_phase = warperPhase;
+				}
+			}
+		}
+	}
+
 	previouslyIgnoredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
 	filterGainLastTime = 0;
@@ -413,7 +437,7 @@ void Voice::randomizeOscPhases(const Sound& sound) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			unisonParts[u].sources[s].oscPos = getNoise();
 			// Otherwise every note's side saws would start from the same place and sweep the same way
-			if (sound.sources[s].oscType == OscType::SUPERSAW) {
+			if (sound.sources[s].oscType == OscType::SUPERSAW && !synth_mode::usesAnalogOscillators(sound.synthMode)) {
 				for (uint32_t& phase : unisonParts[u].sources[s].oscAux.supersawPhases) {
 					phase = getNoise();
 				}
@@ -1128,6 +1152,7 @@ skipAutoRelease: {}
 		}
 	}
 
+	const bool firstRender = !doneFirstRender;
 	doneFirstRender = true;
 
 	uint32_t oscSyncPos[kMaxNumVoicesUnison];
@@ -1540,6 +1565,14 @@ carriersDone: {}
 		}
 
 skipUnisonPart: { } break; }
+
+	case SynthMode::VIRTUAL_ANALOG:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, overallPitchAdjust, sourceAmplitudesNow,
+		                    sourceAmplitudeIncrements, modulatorsActive, firstRender);
+		break;
 	}
 
 	if (didStereoTempBuffer) {
