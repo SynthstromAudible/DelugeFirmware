@@ -1199,8 +1199,9 @@ void PatchCableSet::notifyParamValueModified(ModelStackWithAutoParam const* mode
 	ParamDescriptor destination;
 	dissectParamId(modelStack->paramId, &destination, &s);
 
-	// Delete the patch cable if its value is now 0 and no automation. This is a bit "dangerous" - it will probably
-	// delete the AutoParam that called us!
+	// Delete the patch cable if it has no automation, clip offset or baseline, since it then has no effect. Each clip
+	// has its own PatchCableSet, so this deletes only this clip's cable; another clip's offset is on its own cable.
+	// This is a bit "dangerous" - it will probably delete the AutoParam that called us!
 	if (!modelStack->autoParam->containsSomething(0) && (getClipValueStorage(modelStack->paramId)->getOffset() == 0)
 	    && (getClipValueStorage(modelStack->paramId)->getPresetValue() == 0)) {
 		int32_t c = getPatchCableIndex(s, destination);
