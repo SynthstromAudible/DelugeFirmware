@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "effects/words.h"
-#include "gui/ui/browser/file_listing.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -455,9 +454,6 @@ public:
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
 	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);
-	/// @brief Merge this song's own Instruments for @p outputType into @p into, for the folder that
-	///        listing was read from.
-	Error addInstrumentsToFileItems(deluge::gui::browser::FileListing& into, OutputType outputType);
 
 	uint32_t getQuarterNoteLength();
 	uint32_t getBarLength();

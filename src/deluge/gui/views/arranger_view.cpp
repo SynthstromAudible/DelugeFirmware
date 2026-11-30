@@ -84,7 +84,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/file_item.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/functions.h"

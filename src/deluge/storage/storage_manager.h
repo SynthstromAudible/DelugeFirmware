@@ -47,7 +47,6 @@ class Drum;
 class MIDIParamCollection;
 class ParamManager;
 class SoundDrum;
-class FileItem;
 class MIDIInstrument;
 
 class SMSharedData {};

@@ -201,6 +201,18 @@ describe host_lister("the host lister", $ {
 		expect(static_cast<int>(l.poll())).to_equal(static_cast<int>(bind::ListerPoll::Idle));
 	});
 
+	it("lists a folder of three hundred files whole, in order", _ {
+		(void)deluge::io::mkdir("LISTBIG");
+		fx::empty_folder("LISTBIG");
+		for (int i = 0; i < 300; ++i) {
+			touch(std::format("LISTBIG/SONG{:03}.XML", i));
+		}
+		const std::vector<std::string> names = through_lister(open_of("LISTBIG", bind::FileKinds::XML));
+		expect(names.size()).to_equal(std::size_t{300});
+		expect(names.front()).to_equal(std::string{"SONG000.XML"});
+		expect(names.back()).to_equal(std::string{"SONG299.XML"});
+	});
+
 	it("refuses a walk's request while the browsers' lister has a job out, and counts it", _ {
 		write_folder();
 		host::HostLister walk;

@@ -19,6 +19,7 @@
 #include "runtime/app_loop.h"
 #include "storage/directory_open.h"
 #include "storage/make_folder.h"
+#include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/name_compare.h"
 #include "util/string.h"
@@ -228,6 +229,9 @@ ListerPoll HostLister::poll() {
 }
 
 ListerPoll HostLister::land(deluge::io::Directory& folder) {
+	// The mount edge, collected wherever a folder opens: the channel's driver mounts the card on the storage tier and
+	// tells no one, so this is what runs `firstCardRead()` after a mount it made.
+	StorageManager::noticeCardMount();
 	const Job& job = *job_;
 	const ListingSpec& spec = job.spec;
 	FolderListing listing{job.dir, &name_order, spec.interpret_note_names};

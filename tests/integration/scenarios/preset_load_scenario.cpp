@@ -33,10 +33,8 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_acquirer.h"
-#include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
@@ -74,8 +72,7 @@
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
+#include "storage/directory_open.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
@@ -108,11 +105,6 @@ DELUGE_SCENARIO_DECLARE(preset_load);
 /// handler reads is written as a user's press leaves it, and then the handler itself is called.
 class PresetAcquireProbe {
 public:
-	/// The browser-wide extension filter every folder listing reads. A walk that changes it and does not put it back
-	/// leaves the next browser listing filtering for the wrong files.
-	static char const** extensions() { return Browser::allowedFileExtensions; }
-	static void setExtensions(char const** extensions) { Browser::allowedFileExtensions = extensions; }
-
 	/// An empty pad pressed in Rows layout: the new-track gesture, making a track of @p type.
 	static void pressEmptyRow(int32_t yDisplay, OutputType type = OutputType::SYNTH, int32_t velocity = 1) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
@@ -265,9 +257,6 @@ constexpr int32_t kMaxListingTicks = 20000;
 constexpr int32_t kMaxLegTicks = 2000;
 /// Pinned: the name Shift+SYNTH's slot scan gives the new synth on this fixture.
 constexpr const char* kAqSlotName = "SYNT1";
-/// A folder no gesture reads, parked in Browser::currentDir before a slot scan: a scan that moved the browser leaves
-/// something else there.
-constexpr const char* kSlotSentinelDir = "PLSENTINEL";
 /// A kit subfolder bigger than a navigation window (FILE_ITEMS_MAX_NUM_ELEMENTS_FOR_NAVIGATION, 20), so a navigate
 /// in it reads a trimmed window. NAV00..NAV24.
 constexpr const char* kNavDir = "KITS/AQNAV";
@@ -371,7 +360,7 @@ constexpr const char* kChangeNamedLands = "NAV05";
 constexpr const char* kChangeNextLands = "NAV06";
 /// Pinned: where the whole-type Unlaunched search lands.
 constexpr const char* kChangeMissingLands = "AQKB";
-static_assert(kNavCount > FILE_ITEMS_MAX_NUM_ELEMENTS_FOR_NAVIGATION, "the folder must overflow the window");
+static_assert(kNavCount > 20, "the folder must overflow main's 20-entry navigation window (D241)");
 
 enum class Leg : uint8_t {
 	BlankBoot,
@@ -757,12 +746,9 @@ void tickGuest() {
 	}
 }
 
-/// Tick the current UI while a browser listing runs, and say whether it still is: legacy's on its routine, the preset
-/// and device-definition browsers' on the guest's tick.
+/// Tick the guest while a browser listing runs, and say whether it still is: the preset and device-definition
+/// browsers' listings move on the guest's tick.
 bool listingBusy() {
-	if (Browser::isListingInProgress()) {
-		getCurrentUI()->graphicsRoutine();
-	}
 	// The definition browser is ready once its listing has landed on the leg's file; before the guest's first tick
 	// the listing has not even been asked for.
 	const auto& definitions = deluge::ui::scenes::browser::browser_scene();
@@ -771,7 +757,7 @@ bool listingBusy() {
 	if (presetBrowser().listing_busy() || definitionsBusy) {
 		tickGuest();
 	}
-	return Browser::isListingInProgress() || presetBrowser().listing_busy() || definitionsBusy;
+	return presetBrowser().listing_busy() || definitionsBusy;
 }
 
 /// The Select encoder's press and release on the current UI, as a user's short press delivers them.
@@ -1436,18 +1422,13 @@ int32_t g_aqAct = 0;
 /// browser's list as it stood.
 int32_t g_slotScansBefore = 0;
 int32_t g_slotRequestsBefore = 0;
-std::vector<std::string> g_slotListingBefore;
 /// An extension list no browser uses, parked before each AQ-NEW act; and what was there before it.
-char const* kSentinelExtensions[] = {"PLX", nullptr};
-char const** g_extensionsBefore = nullptr;
 /// What AQ-NAV-TIER reads around each AQ-NAVIGATE act, and the browser folder it parks the sentinel over.
 int32_t g_navRunBefore = 0;
 int32_t g_navRequestsBefore = 0;
-std::string g_navDirBefore;
 /// What AQ-CHANGE-TIER reads around AQ-CHANGE's KIT press.
 int32_t g_changeRunBefore = 0;
 int32_t g_changeRequestsBefore = 0;
-std::string g_changeDirBefore;
 /// The clip AQ-NEW's new-track gesture makes, which AQ-CHANGE, AQ-NAVIGATE, AQ-SUPERSEDE and AQ-CLONE act on.
 Clip* g_aqClip = nullptr;
 /// What AQ-SLOT-STALL's clip held before the gesture.
@@ -1566,40 +1547,8 @@ bool focusClip(Clip* clip) {
 	return true;
 }
 
-/// PL-LISTING-EDGE: a window the read culled at its end, every entry of which the availability filter then drops.
-/// dropFoldersAndDuplicates trims one more entry off each culled edge afterwards; on an empty list that trim popped
-/// nothing that existed. Reachable in the product whenever ~10 presets in a row past a search name are in the song.
-void checkListingEdgeTrim() {
-	deluge::gui::browser::FileListing listing;
-	listing.beginRead("PLEDGE", "", deluge::gui::browser::CatalogSearch::Right, FILE_ITEMS_MAX_NUM_ELEMENTS, {});
-	// Any Instrument will do: the filter reads only whether the pointer is set, and the in-song flag.
-	auto* inSong = static_cast<Instrument*>(currentSong->live.media.first_output);
-	for (int32_t i = 0; i < FILE_ITEMS_MAX_NUM_ELEMENTS + 5; i++) {
-		FileItem* item = listing.newItem();
-		if (item == nullptr) {
-			break;
-		}
-		char name[16];
-		snprintf(name, sizeof(name), "E%02d.XML", static_cast<int>(i));
-		item->filename = name;
-		item->instrument = inSong;
-		item->instrumentAlreadyInSong = true;
-	}
-	listing.sort();
-	const bool culled = !listing.lastRemaining().empty();
-	listing.dropFoldersAndDuplicates(Availability::INSTRUMENT_UNUSED);
-	printf("PL-LISTING-EDGE culled=%d size=%d\n", culled ? 1 : 0, static_cast<int>(listing.size()));
-	if (!culled || listing.size() != 0) {
-		g_report.fail("LISTING-EDGE a culled window that filtering emptied must stay empty, not have an edge trimmed "
-		              "off nothing");
-	}
-}
-
 void prepareAcquire() {
 	g_aqAct = 0;
-	if (g_leg == Leg::AqNew && currentSong->live.media.first_output != nullptr) {
-		checkListingEdgeTrim();
-	}
 	if (g_leg == Leg::AqSlotStall || g_leg == Leg::AqNavStall || g_leg == Leg::AqChangeStall) {
 		g_aqClip = nullptr; // the song was cleared by the blank-song legs; the act picks its own clip
 	}
@@ -1676,21 +1625,10 @@ int32_t emptyRow() {
 	return static_cast<int32_t>(std::ssize(currentSong->live.clips.session_clips));
 }
 
-/// The browser's list, by name: what a slot scan must leave exactly as it found it.
-std::vector<std::string> browserListingNames() {
-	std::vector<std::string> names;
-	for (const FileItem& item : Browser::listing.items()) {
-		names.push_back(item.filename);
-	}
-	return names;
-}
-
-/// Mark the slot counters and park the sentinel, just before a Shift+SYNTH.
+/// Mark the slot counters, just before a Shift+SYNTH.
 void markSlotScan() {
 	g_slotScansBefore = deluge::gui::instrumentLoad.slotScans();
-	g_slotRequestsBefore = Browser::directoryRequests();
-	Browser::currentDir = kSlotSentinelDir;
-	g_slotListingBefore = browserListingNames();
+	g_slotRequestsBefore = deluge::storage::directoryRequests();
 }
 
 /// The pile-wrapped-twice walk's moves: one on from the clip's kit, then each pile from the move before's landing.
@@ -1729,7 +1667,6 @@ bool placeNavWrapKits() {
 
 /// Put the other kit and its clips back as placeNavWrapKits() found them.
 void restoreNavWrapKits() {
-	Browser::emptyFileItems();
 	for (Clip* clip : g_navWrapStopped) {
 		clip->activeIfNoSolo = true;
 	}
@@ -1870,22 +1807,13 @@ bool actAcquire() {
 	g_aqSupersessionsBefore = deluge::gui::instrumentLoad.supersessions();
 	g_aqGiveUpsBefore = deluge::gui::instrumentLoad.giveUps();
 	g_aqNameBefore = (g_aqClip != nullptr && g_aqClip->output != nullptr) ? g_aqClip->output->name : "";
-	if (g_leg == Leg::AqNew) {
-		// Parked for AQ-EXT: a walk that borrows the filter must put back whatever it found.
-		g_extensionsBefore = PresetAcquireProbe::extensions();
-		PresetAcquireProbe::setExtensions(kSentinelExtensions);
-	}
 	if (g_leg == Leg::AqChange) {
 		g_changeRunBefore = deluge::gui::instrumentLoad.confirmsRun();
-		g_changeRequestsBefore = Browser::directoryRequests();
-		g_changeDirBefore = Browser::currentDir;
-		Browser::currentDir = kSlotSentinelDir;
+		g_changeRequestsBefore = deluge::storage::directoryRequests();
 	}
 	if (g_leg == Leg::AqNavigate) {
 		g_navRunBefore = deluge::gui::instrumentLoad.navigationsRun();
-		g_navRequestsBefore = Browser::directoryRequests();
-		g_navDirBefore = Browser::currentDir;
-		Browser::currentDir = kSlotSentinelDir;
+		g_navRequestsBefore = deluge::storage::directoryRequests();
 	}
 	switch (g_leg) {
 	case Leg::AqNew:
@@ -2206,37 +2134,21 @@ void checkAcquireAct() {
 	const int32_t runs = deluge::gui::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
 	Output* output = (g_aqClip != nullptr) ? g_aqClip->output : nullptr;
 	const std::string name = (output != nullptr) ? output->name : "";
-	if (g_leg == Leg::AqNew) {
-		const bool kept = PresetAcquireProbe::extensions() == kSentinelExtensions;
-		PresetAcquireProbe::setExtensions(g_extensionsBefore);
-		printf("AQ-EXT gesture=%s kept=%d\n", g_aqAct == 0 ? "track" : "instrument", kept ? 1 : 0);
-		if (!kept) {
-			g_report.fail("AQ-EXT a preset walk left the browser's extension filter changed: the next browser listing "
-			              "would filter for the walk's files, not its own");
-		}
-	}
 	if (g_leg == Leg::AqChange) {
 		const int32_t run = deluge::gui::instrumentLoad.confirmsRun() - g_changeRunBefore;
-		const int32_t requests = Browser::directoryRequests() - g_changeRequestsBefore;
-		const bool untouched = Browser::currentDir == kSlotSentinelDir;
-		Browser::currentDir = g_changeDirBefore;
-		printf("AQ-CHANGE-TIER run=%d requests=%d browserUntouched=%d\n", run, requests, untouched ? 1 : 0);
-		if (run != 1 || requests < 1 || !untouched) {
-			g_report.fail("AQ-CHANGE-TIER a change-type must walk once, through the directory channel, and leave the "
-			              "browser's folder alone");
+		const int32_t requests = deluge::storage::directoryRequests() - g_changeRequestsBefore;
+		printf("AQ-CHANGE-TIER run=%d requests=%d\n", run, requests);
+		if (run != 1 || requests < 1) {
+			g_report.fail("AQ-CHANGE-TIER a change-type must walk once, through the directory channel");
 		}
 	}
 	if (g_leg == Leg::AqNavigate) {
 		static constexpr const char* kNavGestures[] = {"clip", "grid", "arranger"};
 		const int32_t run = deluge::gui::instrumentLoad.navigationsRun() - g_navRunBefore;
-		const int32_t requests = Browser::directoryRequests() - g_navRequestsBefore;
-		const bool untouched = Browser::currentDir == kSlotSentinelDir;
-		Browser::currentDir = g_navDirBefore;
-		printf("AQ-NAV-TIER gesture=%s run=%d requests=%d browserUntouched=%d\n", kNavGestures[g_aqAct], run, requests,
-		       untouched ? 1 : 0);
-		if (run != 1 || requests < 1 || !untouched) {
-			g_report.fail("AQ-NAV-TIER a preset navigate must walk once, through the directory channel, and leave the "
-			              "browser's folder alone");
+		const int32_t requests = deluge::storage::directoryRequests() - g_navRequestsBefore;
+		printf("AQ-NAV-TIER gesture=%s run=%d requests=%d\n", kNavGestures[g_aqAct], run, requests);
+		if (run != 1 || requests < 1) {
+			g_report.fail("AQ-NAV-TIER a preset navigate must walk once, through the directory channel");
 		}
 	}
 	switch (g_leg) {
@@ -2266,16 +2178,12 @@ void checkAcquireAct() {
 		}
 		{
 			const int32_t scans = deluge::gui::instrumentLoad.slotScans() - g_slotScansBefore;
-			const int32_t requests = Browser::directoryRequests() - g_slotRequestsBefore;
-			const bool untouched =
-			    Browser::currentDir == kSlotSentinelDir && browserListingNames() == g_slotListingBefore;
-			printf("AQ-SLOT name=%s want=%s scans=%d requests=%d browserUntouched=%d\n", name.c_str(), kAqSlotName,
-			       scans, requests, untouched ? 1 : 0);
-			if (name != kAqSlotName || scans != 1 || requests < 1 || !untouched) {
+			const int32_t requests = deluge::storage::directoryRequests() - g_slotRequestsBefore;
+			printf("AQ-SLOT name=%s want=%s scans=%d requests=%d\n", name.c_str(), kAqSlotName, scans, requests);
+			if (name != kAqSlotName || scans != 1 || requests < 1) {
 				g_report.fail(
 				    "AQ-SLOT the new instrument's slot name must be read once, through the directory channel, "
-				    "leaving the browser's folder and list as they were, and come out as the old walk "
-				    "named it");
+				    "and come out as the old walk named it");
 			}
 		}
 		break;
@@ -2755,7 +2663,6 @@ deluge::gui::shell_host::HostLister g_presetWalkLister;
 
 enum class WalkMachineStep : uint8_t { ArmFound, RunFound, ArmExhaust, RunExhaust, Report };
 WalkMachineStep g_walkStep = WalkMachineStep::ArmFound;
-std::string g_walkSavedDir;
 std::string g_walkFoundName;
 std::string g_walkFoundDir;
 bool g_walkFound = false;
@@ -2776,7 +2683,6 @@ constexpr int32_t kMaxWalkMachineTicks = 4000;
 void runWalkMachineTick() {
 	switch (g_walkStep) {
 	case WalkMachineStep::ArmFound:
-		g_walkSavedDir = Browser::currentDir;
 		g_walkTierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
 		g_presetWalk.arm(g_presetWalkLister, kWalkStartDir, currentSong != nullptr, OutputType::SYNTH,
 		                 Availability::ANY);
@@ -2811,7 +2717,6 @@ void runWalkMachineTick() {
 		break;
 
 	case WalkMachineStep::ArmExhaust:
-		Browser::emptyFileItems();
 		// A real, empty filler folder -- NOT a missing one. The PL sibling's first draft searched a
 		// folder that never existed and passed on FOLDER_DOESNT_EXIST (10), which tests a missing
 		// folder rather than an exhausted search.
@@ -2841,8 +2746,6 @@ void runWalkMachineTick() {
 		break;
 
 	case WalkMachineStep::Report: {
-		Browser::emptyFileItems();
-		Browser::currentDir = g_walkSavedDir;
 
 		const bool descended = g_walkFound && g_walkFoundName == std::string(kNestedFilename);
 		const bool endedInNested = g_walkFoundDir == std::string(kNestedPresetDir);

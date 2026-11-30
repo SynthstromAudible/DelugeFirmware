@@ -64,7 +64,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/name_compare.h"
@@ -526,7 +525,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		// Three files and two folders, sorted. `CLIPS` and `KICKS` are directories.
 		expect(catalogue_order()).to_equal(std::string("CLAP.WAV,CLIPS,KICKS,SNARE.WAV,TOM.WAV"));
 		// `arrivedInNewFolder` with no search string selects entry 0 and shows its name with the
-		// extension stripped (`Browser::setEnteredTextFromCurrentFilename` in `gui/ui/browser/browser.cpp`).
+		// extension stripped (`Browser::setEnteredTextFromCurrentFilename` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 		expect(browser_scene().file_index()).to_equal(0);
 		expect(browser_scene().scroll()).to_equal(0);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLAP"});
@@ -1395,7 +1394,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"KICK1"});
 
 		// BACK ascends. `goUpOneDirectoryLevelImpl` assigns the segment it dropped to `enteredText`
-		// and lists starting at it (`gui/ui/browser/browser.cpp`), so the folder just left is selected.
+		// and lists starting at it (`origin/main:src/deluge/gui/ui/browser/browser.cpp`), so the folder just left is selected.
 		r.button(kBackX, kBackY, true, r.clock + 10);
 		r.step();
 		expect(browser_scene().listing_in_flight()).to_be_true();
@@ -1462,7 +1461,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		r.land();
 		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES/CLIPS"});
 		// Note-name order, because the sample descriptor sets `interpret_note_names`: C3 before A3
-		// before C4 (`file_catalogue_spec.cpp` characterises the same comparator).
+		// before C4 (`host_lister_spec.cpp` characterises the same comparator).
 		expect(catalogue_order()).to_equal(std::string("C3.WAV,A3.WAV,C4.WAV,TEMP"));
 		// ...and TEMP is the last of the four, so walk onto it.
 		expect(browser_scene().file_index()).to_equal(0);
@@ -1499,7 +1498,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::Sample);
 
-		// `goUpOneDirectoryLevel`'s synchronous root test (`gui/ui/browser/browser.cpp`): "SAMPLES" has
+		// `goUpOneDirectoryLevel`'s synchronous root test (`origin/main:src/deluge/gui/ui/browser/browser.cpp`): "SAMPLES" has
 		// no slash, so there is no level to ascend and `backButtonAction` exits instead.
 		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES"});
 		r.button(kBackX, kBackY, true, r.clock + 10);
@@ -1526,7 +1525,7 @@ describe browser_navigation("scenes::browser::BrowserScene navigation", $ {
 		// viewport, so it moves to the LAST visible row -- 4 - 3 + 1.
 		expect(browser_scene().scroll()).to_equal(2);
 
-		// Past the end with nothing culled: legacy wraps to 0 (`Browser::selectEncoderAction` in `gui/ui/browser/browser.cpp`).
+		// Past the end with nothing culled: legacy wraps to 0 (`Browser::selectEncoderAction` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 		r.turn(1, r.clock + 10);
 		r.step();
 		expect(browser_scene().file_index()).to_equal(0);
@@ -1551,7 +1550,7 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 
 		// `QwertyUI::padAction`'s normal-key arm (`qwerty_ui.cpp`) appends the character and calls
 		// `Browser::predictExtendedText`, which searches the cached window
-		// and selects what it finds (`gui/ui/browser/browser.cpp`).
+		// and selects what it finds (`origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 		r.type('S');
 		expect(browser_scene().file_index()).to_equal(3);
 		// The found entry's name REPLACES the typed text, and the cursor stays where the typing left
@@ -1806,7 +1805,7 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		r.open_and_land(context_of(f), BrowserId::Sample);
 
 		// "KICKS" is a folder at index 2, past the first visible row: the search selects it AND
-		// `clampFileSelectionAndScroll` brings it on screen (`gui/ui/browser/browser.cpp`).
+		// `clampFileSelectionAndScroll` brings it on screen (`origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 		r.type('K');
 		expect(browser_scene().file_index()).to_equal(2);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"KICKS"});
@@ -1814,7 +1813,8 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 
 		// A character no entry starts with is refused: `predictExtendedText`'s `notFound` arm with
 		// `mayDefaultToBrandNewNameOnEntry` false puts the selected file's name back
-		// (`Browser::continuePrediction` in `gui/ui/browser/browser.cpp`) and `padAction` undoes the cursor advance (`qwerty_ui.cpp`).
+		// (`Browser::predictExtendedText` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`) and `padAction` undoes the
+		// cursor advance (`qwerty_ui.cpp`).
 		r.type('Q');
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"KICKS"});
 		expect(browser_scene().file_index()).to_equal(2);
@@ -1886,7 +1886,8 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::Sample);
 		// `QwertyUI::padAction` (`qwerty_ui.cpp`): "First character must be alphanumerical". The cursor is at 0 on
-		// arrival (`Browser::applyListingSelection` in `gui/ui/browser/browser.cpp`), so this is the first character.
+		// arrival (`Browser::arrivedInNewFolder` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`), so this is the
+		// first character.
 		expect(browser_scene().cursor()).to_equal(0);
 		r.type('.');
 		expect(browser_scene().cursor()).to_equal(0);

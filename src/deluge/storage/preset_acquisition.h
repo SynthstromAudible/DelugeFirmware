@@ -243,7 +243,7 @@ enum class AcquireWalk : uint8_t {
 	Unlaunched, ///< PresetWalk: the first preset nobody in the song uses.
 	Confirm,    ///< ConfirmPreset: a named preset if it may be used, or the next one that may.
 	Navigate,   ///< PresetNavigation: the next preset along from a named one, either way.
-	UnusedSlot, ///< Browser::getUnusedSlot(): a name no preset of the type has. Nothing is loaded.
+	UnusedSlot, ///< SlotNameScan: a name no preset of the type has. Nothing is loaded.
 };
 
 /// @brief Where a preset turn's walk landed: what main's `doPresetNavigation` still holds when it takes the detents

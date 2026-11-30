@@ -37,7 +37,6 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/ui.h"

@@ -82,7 +82,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/file_item.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/cfunctions.h"

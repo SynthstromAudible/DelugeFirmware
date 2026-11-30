@@ -133,9 +133,8 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
 * **No wall clock** (`shell-no-clock`): the frame's `now_ms()` and `tick(dt)` are the only time a
   scene knows, and `next_timer()` is how it asks to be woken.
 * **No input lock** (`scenes-no-input-lock`): no scene files `Action::Kind::LockInput`.
-* **A folder is listed only through the lister port** (`scenes-listing-through-the-seam`): no scene names
-  `FileCatalogue`'s six dispatching entry points; a scene lists through `bind::Lister`, whose host
-  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel.
+* **A folder is listed only through the lister port**: a scene lists through `bind::Lister`, whose host
+  (`gui/ui/shell_host/lister.cpp`) opens through the directory channel. It is the tree's only listing.
 * **A service never claims the OLED from its timer** (`services-no-oled-timer-claim`).
 * **No heap in library code.** Static footprint is the thing to watch instead: the node-id registry
   is two arrays sized by `kMaxNodes` (1024), 8 KB on the device.

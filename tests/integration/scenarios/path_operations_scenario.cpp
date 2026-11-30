@@ -40,7 +40,9 @@
 #include "scenarios/support/tier_window.h"
 
 #include "libdeluge/file_directory.h"
+#include "libdeluge/file_io.h"
 
+#include "base/notify/notice_queue.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -55,6 +57,7 @@
 #include "model/song/song.h"
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
+#include "storage/storage_manager.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "util/string.h"
@@ -294,6 +297,14 @@ constexpr uint32_t kPendingHoldMs = 100;
 /// How long PO-DELETE-STALL's removal is held: far past the stall bound, as startup-failsafe holds its first request.
 constexpr uint32_t kStallHoldMs = 30000;
 
+/// How long PO-LISTING-STALL waits for the save browser's opening listing to give up: the directory open's stall bound
+/// (`storage::kDirectoryStallUs`, 9 s) is about 4500 steps here, so this is about 1.8 times that.
+constexpr int32_t kMaxListStallTicks = 8000;
+/// PO-LISTING-MOUNT: the card's mount notices before the listing that finds it unmounted.
+uint32_t g_mountNoticesBefore = 0;
+/// PO-LISTING-STALL: the card errors shown while the stalled listing ran.
+int32_t g_sdCardErrors = 0;
+
 /// How long a delete stage waits for a listing or an answer before calling it wedged.
 constexpr int32_t kMaxDeleteTicks = 5000;
 
@@ -329,6 +340,10 @@ enum class Stage : uint8_t {
 	MakeFolderWait,
 	MakeFolderBack,
 	DeleteClose,
+	ListMount,
+	ListMountWait,
+	ListStall,
+	ListStallWait,
 	Report,
 	Summary,
 	Done,
@@ -865,8 +880,87 @@ void runTick() {
 		// Leave the UI stack as the delete stages found it. A failed stage may have left the menu over the browser.
 		deluge::harness::guestClose();
 		currentSong->project.metadata.dir_path = g_songDirBefore;
+		g_stage = Stage::ListMount;
+		break;
+
+	case Stage::ListMount:
+		// PO-LISTING-MOUNT. The filesystem unmounted: mounting is real card I/O, so it is the channel's driver's, not
+		// the interaction tier's. The listing must land anyway, and the unmounted-to-mounted edge must reach the
+		// storage manager exactly once, though nothing in C++ mounted the card.
+		g_mountNoticesBefore = StorageManager::cardMountNotices();
+		deluge_efatfs_unmount();
+		g_songDirBefore = currentSong->project.metadata.dir_path;
+		g_wait = Wait{g_report, "the save browser listing the unmounted card", kMaxDeleteTicks};
+		if (!PathOperationsBrowserProbe::openSaveBrowserOn(kDeleteDir)) {
+			g_report.fail("LISTING-MOUNT the save browser did not open");
+			g_stage = Stage::ListStall;
+			break;
+		}
+		g_stage = Stage::ListMountWait;
+		break;
+
+	case Stage::ListMountWait: {
+		const WaitState listed = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		const bool open = deluge::harness::guestTop(deluge::ui::scenes::save::kSaveSceneKind);
+		const int32_t entries = deluge::ui::scenes::save::save_scene().entry_count();
+		// One notice, not zero and not two: zero would leave the card mounted with nothing told, two would be the
+		// driver's mount and another reader both noticing it.
+		const uint32_t notices = StorageManager::cardMountNotices() - g_mountNoticesBefore;
+		printf("PO-LISTING-MOUNT open=%d entries=%d notices=%u\n", open ? 1 : 0, static_cast<int>(entries), notices);
+		if (!open || entries < 1) {
+			g_report.fail("LISTING-MOUNT the save browser did not list %s from an unmounted card", kDeleteDir);
+		}
+		if (notices != 1) {
+			g_report.fail("LISTING-MOUNT the mount edge fired %u times, wanted exactly 1", notices);
+		}
+		deluge::harness::guestClose();
+		g_stage = Stage::ListStall;
+		break;
+	}
+
+	case Stage::ListStall:
+		// PO-LISTING-STALL. The browser opened with the channel holding every open far past the stall bound: the
+		// listing that opens it has nothing to fall back to, so it gives up with the card error and the browser closes.
+		g_sdCardErrors = 0;
+		deluge::base::notify::set_notice_observer([](const deluge::base::notify::Notice& n,
+		                                             deluge::base::notify::NoticeTurn turn) {
+			if (turn == deluge::base::notify::NoticeTurn::Pushed && n.kind == deluge::base::notify::Notice::Kind::Error
+			    && n.error_code == static_cast<int16_t>(Error::SD_CARD)) {
+				++g_sdCardErrors;
+			}
+		});
+		deluge_file_directory_set_latency_ms(kStallHoldMs);
+		g_wait = Wait{g_report, "the stalled listing giving up", kMaxListStallTicks};
+		if (!PathOperationsBrowserProbe::openSaveBrowserOn(kDeleteDir)) {
+			g_report.fail("LISTING-STALL the save browser did not open");
+			g_stage = Stage::ListStallWait;
+			break;
+		}
+		g_stage = Stage::ListStallWait;
+		break;
+
+	case Stage::ListStallWait: {
+		const WaitState ended = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress());
+		if (ended == WaitState::Pending) {
+			break;
+		}
+		deluge_file_directory_set_latency_ms(0);
+		deluge::base::notify::set_notice_observer(nullptr);
+		const bool closed = !deluge::harness::guestTop(deluge::ui::scenes::save::kSaveSceneKind);
+		printf("PO-LISTING-STALL errors=%d closed=%d ticks=%d\n", g_sdCardErrors, closed ? 1 : 0, g_wait.ticks());
+		if (g_sdCardErrors != 1 || !closed) {
+			g_report.fail("LISTING-STALL a listing the channel never answered must show one card error and close the "
+			              "browser (errors=%d closed=%d)",
+			              g_sdCardErrors, closed ? 1 : 0);
+		}
+		deluge::harness::guestClose();
+		currentSong->project.metadata.dir_path = g_songDirBefore;
 		g_stage = Stage::Report;
 		break;
+	}
 
 	case Stage::Report: {
 		printf("PO-MKDIRALL created=%d idempotent=%d\n", g_nestedCreated, g_nestedIdempotent);

@@ -58,7 +58,6 @@
 #include "ui/widgets/grid/keyboard.h"
 
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/browser/sample_preview.h"
@@ -83,8 +82,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
-#include "storage/file_catalogue.h"
-#include "storage/file_item.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"

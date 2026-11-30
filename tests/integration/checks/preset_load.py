@@ -23,13 +23,11 @@ What the checks cover (tests/integration/scenarios/preset_load_scenario.cpp writ
                the gate released and the browser closed.
 
 The acquisition legs pick presets without the browser, by the gestures a user makes:
-    PL-LISTING-EDGE
-               a culled window that the availability filter empties stays empty: the edge trim must not pop nothing.
     AQ-NEW     an empty session pad pressed makes a synth track on the first unused synth preset, its sample bound;
                then shift+SYNTH gives that clip a new blank synth under an unused slot name.
     AQ-CHANGE  the clip view's KIT button on that empty clip lands on the first unused kit preset, its drum bound.
     AQ-CHANGE-TIER
-               AQ-CHANGE's KIT press walked once, through the directory channel, leaving the browser's folder alone.
+               AQ-CHANGE's KIT press walked once, through the directory channel.
     AQ-CHANGE-NAMED / AQ-CHANGE-NEXT / AQ-CHANGE-MISSING
                KIT with a remembered AQNAV/NAV05 lands there; with an absent NAV05X, on the next one; with a
                remembered folder that does not exist, on what the whole-type Unlaunched search finds.
@@ -39,8 +37,7 @@ The acquisition legs pick presets without the browser, by the gestures a user ma
                the select encoder turned from the clip view, a held grid pad and an auditioned arranger row: each turn
                lands on the next unused kit preset, its drum bound.
     AQ-NAV-TIER
-               per AQ-NAVIGATE gesture: the navigate walked once, through the directory channel, leaving the browser's
-               folder alone.
+               per AQ-NAVIGATE gesture: the navigate walked once, through the directory channel.
     AQ-NAV-WRAP
                a 25-kit subfolder, past its window: forward from NAV24 wraps to NAV00, back from NAV00 to NAV24.
     AQ-NAV-ADD three turns on from NAV24 made at once, the second queued behind the first's load and the third made
@@ -76,12 +73,11 @@ The acquisition legs pick presets without the browser, by the gestures a user ma
     AQ-CLONE   a new-track press and a grid clone into an empty column in one tick: both tracks made.
     AQ-STALL   a turn whose sample load is held past the stall bound: the synth delivered with that holder empty and
                one give-up counted.
-    AQ-SLOT    Shift+SYNTH's new synth: its slot name read once, through the directory channel, leaving the browser's
-               folder and list as they were, and given the name the fixture pins.
+    AQ-SLOT    Shift+SYNTH's new synth: its slot name read once, through the directory channel, and given the name the
+               fixture pins.
     AQ-SLOT-STALL
                the same gesture with the folder open held past the bound: SD_CARD, the clip keeps its instrument,
                nothing left in flight. The last leg: its held open outlives it.
-    AQ-EXT     around each AQ-NEW act: the preset walk leaves the browser's extension filter as it found it.
     AQ-TIER    per acquisition leg: documents read and samples loaded, and no sample read from the card on the
                interaction tier.
 

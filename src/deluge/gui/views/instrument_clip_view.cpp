@@ -21,7 +21,6 @@
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_knobs.h"

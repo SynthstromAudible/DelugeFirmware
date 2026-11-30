@@ -19,6 +19,10 @@ separate:
                  closed.
     PO-MKFOLDER  that CREATE FOLDER from the save browser makes its folder through the byte channel, input held while
                  it is made, and goes into it.
+    PO-LISTING-MOUNT
+                 that the save browser lists from an unmounted card, the mount edge reaching storage exactly once.
+    PO-LISTING-STALL
+                 that a save browser whose opening listing the channel never answers shows one card error and closes.
     PO-TIER      that no browser folder creation or delete ran on the interaction tier.
     PO-ILLEGAL   that no folder creation or delete was refused for want of a legal place to run.
     PO-CHANNEL   that the async arm was executed. Required non-zero: smsysex's tier count reads zero whichever arm

@@ -767,10 +767,11 @@ struct FakeLister final : Lister {
 		waiting = false;
 		ready.reset();
 	}
-	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case.
+	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case; its observer is
+	///        shown each file.
 	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
 	/// @brief The request out lands with @p entries in @p dir, sorted ignoring case, a song instrument first among
-	///        equal names. Nothing is dropped: a spec lands exactly what it means.
+	///        equal names, its observer shown each card file. Nothing is dropped: a spec lands exactly what it means.
 	void land_entries(std::string dir, const std::vector<FakeEntry>& entries);
 	/// @brief The request out fails with @p error.
 	void fail(int16_t error) { result.error = error; }

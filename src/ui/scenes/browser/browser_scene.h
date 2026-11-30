@@ -2,8 +2,9 @@
 
 /// @brief `BrowserScene` -- one file browser, parameterised by descriptor, over a folder listing it owns.
 ///
-/// Legacy has a `Browser` base (`gui/ui/browser/browser.{h,cpp}`) over `QwertyUI` and a family of subclasses. **Three
-/// of them are reachable from the menu tree** and are the three descriptors below: `SampleBrowser`
+/// Legacy has a `Browser` base (`origin/main:src/deluge/gui/ui/browser/browser.{h,cpp}`) over `QwertyUI` and a family
+/// of subclasses. **Three of them are reachable from the menu tree** and are the three descriptors below:
+/// `SampleBrowser`
 /// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`), opened by the sample-file items,
 /// `LoadMidiDeviceDefinitionUI` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`), opened by
 /// `midi_device_linked`, and `DxSyxBrowser` (`origin/main:src/deluge/gui/ui/browser/dx_browser.cpp`), opened by "load
@@ -160,13 +161,14 @@ struct Descriptor {
 	/// @brief `Browser::fileIconPt2`, or null. Only the MIDI plug has one (its ninth column).
 	const ui::gfx::oled::Icon* file_icon_pt2;
 
-	/// @brief `Browser::shouldInterpretNoteNamesForThisBrowser` (`gui/ui/browser/browser.h`), threaded through
+	/// @brief `Browser::shouldInterpretNoteNamesForThisBrowser` (`origin/main:src/deluge/gui/ui/browser/browser.h`),
+	/// threaded through
 	///        the listing rather than read off a browser -- see `FileCatalogue`'s own note.
 	bool interpret_note_names;
 
 	/// @brief `Browser::allowFoldersSharingNameWithFile`. `SampleBrowser::opened` sets it true
 	///        (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`); the base leaves it false (`Browser::opened`
-	///        in `gui/ui/browser/browser.cpp`).
+	///        in `origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 	bool allow_folders_sharing_name_with_file;
 
 	/// @brief May the browser open on this context at all?

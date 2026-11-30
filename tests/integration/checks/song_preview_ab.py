@@ -26,21 +26,7 @@ What the run checks (tests/integration/scenarios/song_preview_ab_scenario.cpp wr
             late artwork instead. Not diffed.
   SP-DEFER / SP-SUMMARY / SP-SWAP-SUMMARY
             how many times each song's preview deferred, and the swap's outcome. Read, not compared.
-  SP-LISTING / SP-PREDICT / SP-NEWNAME / SP-SLOT / SP-VARIATION / SP-BYPATH / SP-TIER
-            the browser's listings, typing prediction, brand-new slot name (in an empty folder, and in a numbered one),
-            the next variation of a name whose family runs past the listing's window, and by-path opens, each driven through the directory channel as steps of the scenario's tick machine and
-            checked in-process against what its fixture implies, with exactly one channel request per open (a listing
-            that restarted would ask again). SP-TIER requires no synchronous browser directory operation on the
-            interaction tier after boot.
-  SP-LISTING-STALL
-            a listing whose directory open is held far past the browser's 600-tick bound gives up with the card error:
-            begun inside the open browser, it leaves the browser open on what it had; opening the browser, it closes
-            it.
-  SP-RELOAD / SP-RELOAD-STALL
-            the scroll past a culled window's edge, which re-reads the folder: forward, wrapping up from the first
-            song, and wrapping down from the last. It must run once, resume rather than restart, keep the old window on
-            screen until it lands, and land on the right song; held past the bound it must give up with SD_CARD and put
-            the window back.
+  SP-TIER  no synchronous browser directory operation on the interaction tier after boot.
   SP-PREVIEW-STALL
             a song preview whose prefix read is held far past the port's bound gives up with the card error, answers
             blank, and answers nothing after it.
@@ -66,17 +52,8 @@ Gate song-preview-ab:
     take() is what finishes a deferred preview, since the scenario requests each song once and then drives only take(); that a preview read from one card is refused after an ejection, with the
     post-swap artwork asserted absolutely against the known second image and against a reference decode of the swapped
     file; and that a song whose preview falls past kSongPreviewWindow answers dark pads with no error, while its reference
-    renders it. The run also drives the browser through the always-on directory
-    channel, every run a step of the scenario's own tick machine, and check each against what its fixture implies: the
-    listing window and selection (SONG000-008 from a 25-song folder, a window a lost cull trim once left holed), a
-    typing prediction and its retraction, a brand-new slot name, getUnusedSlot's one-sided read, the next variation of a
-    name whose family runs past the listing's window, the missing-folder fallback and its creation, a listing across a
-    remount, and a by-path open that must select a present file, and refuse an absent one with the browser still open on
-    the listing it had. Every run must make exactly one channel request per open, since a listing that restarted would
-    ask again, and SP-TIER requires no synchronous browser directory operation on the interaction tier after boot.
-    SP-LISTING-STALL holds a listing's directory open far past the browser's 600-tick bound and requires it to give up
-    with the card error: a listing begun inside the open browser leaves it open on the listing it had, and one that
-    opens the browser closes it. SP-DX loads one DX7 bank through the prefix channel and requires it to parse to 32
+    renders it. SP-TIER requires no synchronous browser directory operation on the
+    interaction tier after boot. SP-DX loads one DX7 bank through the prefix channel and requires it to parse to 32
     patches and the fixture's first patch name, with the load finished and the menu landed on the cartridge page.
     SP-PREVIEW-STALL holds a preview's prefix read far past the port's bound and requires the card error, a blank
     image and nothing answered after it. SP-OPEN-SCROLL requires the take made in the tick of the request to answer
@@ -99,15 +76,8 @@ SUMMARY = (
     "SP-OPEN-SCROLL ",
 )
 STAGES = (
-    "SP-LISTING",
-    "SP-NEWNAME",
-    "SP-PREDICT",
-    "SP-SLOT",
-    "SP-VARIATION",
-    "SP-BYPATH",
     "SP-DX",
     "SP-TIER",
-    "SP-RELOAD",
 )
 
 
