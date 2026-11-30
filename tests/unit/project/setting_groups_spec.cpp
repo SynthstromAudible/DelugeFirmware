@@ -211,7 +211,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		Song song;
 		DocClip& clip = song.clip_structure.getOrCreate(11);
 		clip.note_rows.emplace_back().y = 60;
-		clip.note_rows.emplace_back().drum_id = 5;
+		clip.note_rows.emplace_back().kit_row = KitRowId{5};
 		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip_id = 11, .is_kit = false, .row_key = 60}))
 		    .to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip_id = 11, .is_kit = true, .row_key = 5}))

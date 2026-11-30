@@ -430,6 +430,40 @@ std::string kit_incoherence(const Kit& kit, const deluge::project::Track& track)
 
 } // namespace
 
+/// @return Why a clip's rows are not as the records have them: every row bound with an id, no id held twice in the
+///         song, and a kit clip row's link the id of the drum it plays (none for none); or empty.
+std::string note_row_incoherence(::Song& song) {
+	std::set<deluge::project::NoteRowId> row_ids;
+	for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (Clip* clip : *list) {
+			if (clip->type != ClipType::INSTRUMENT) {
+				continue;
+			}
+			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+			const bool kit = clip->output != nullptr && clip->output->type == OutputType::KIT;
+			for (NoteRow& row : instrument_clip->noteRows) {
+				const std::optional<deluge::project::NoteRowId> id = row.row_id();
+				if (!id) {
+					return "clip " + std::to_string(clip->id()) + ": a row has no id";
+				}
+				if (!row_ids.insert(*id).second) {
+					return "note rows: id " + std::to_string(std::to_underlying(*id)) + " is held twice";
+				}
+				if (!kit) {
+					continue;
+				}
+				const std::optional<uint32_t> drum = row.drum != nullptr ? row.drum->id() : std::nullopt;
+				const std::optional<deluge::project::KitRowId> link = row.doc_kit_row();
+				if (link != (drum ? std::optional{deluge::project::KitRowId{*drum}} : std::nullopt)) {
+					return "clip " + std::to_string(clip->id()) + ": row " + std::to_string(std::to_underlying(*id))
+					       + "'s link is not its drum's id";
+				}
+			}
+		}
+	}
+	return {};
+}
+
 std::string topology_incoherence(::Song& song) {
 	const deluge::project::Topology& topology = song.project.topology;
 	size_t i = 0;
@@ -469,8 +503,12 @@ std::string topology_incoherence(::Song& song) {
 	    !what.empty()) {
 		return what;
 	}
-	return clip_list_incoherence(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips, topology,
-	                             "arrangement-only clips");
+	if (std::string what = clip_list_incoherence(song.live.clips.arrangement_only_clips,
+	                                             topology.arrangement_only_clips, topology, "arrangement-only clips");
+	    !what.empty()) {
+		return what;
+	}
+	return note_row_incoherence(song);
 }
 
 int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks) {

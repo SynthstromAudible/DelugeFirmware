@@ -1,5 +1,5 @@
 {
- "revision": 2,
+ "revision": 3,
  "records": [
   {
    "name": "transport",
@@ -1438,6 +1438,16 @@
      "key": "muted",
      "kind": "scalar",
      "form": "bool"
+    },
+    {
+     "key": "drumId",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 4294967295
+     }
     },
     {
      "key": "notes",

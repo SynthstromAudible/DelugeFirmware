@@ -6,6 +6,7 @@ use crate::version::FirmwareVersion;
 
 pub mod cables;
 pub mod community;
+pub mod drum_ids;
 pub mod dx7;
 pub mod params;
 pub mod samples;
@@ -133,5 +134,11 @@ pub static ALL: &[Pass] = &[
         name: "dx7 engine",
         before: None,
         run: dx7::dx7_engine,
+    },
+    // Last: every pass above reads a kit row's drum by its position.
+    Pass {
+        name: "drum ids",
+        before: None,
+        run: drum_ids::drum_ids,
     },
 ];

@@ -157,7 +157,7 @@ pub fn main() {
         use std::time::{Duration, Instant};
 
         // Streaming scenario, opted into by DELUGE_STREAMING_SCENARIO_SONG (e.g.
-        // "SONGS/Cordae.XML"): load the song, play and record it, and step until
+        // "SONGS/Cordae.json"): load the song, play and record it, and step until
         // DELUGE_STREAMING_SCENARIO_BLOCKS blocks (default 500) have rendered. The card is a
         // private copy of DELUGE_SD_IMAGE if set, else of a FAT image packed from the golden
         // corpus, so every run starts from the same card whatever earlier runs recorded or saved.

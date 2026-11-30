@@ -314,7 +314,7 @@ KIT = """\
 		</kit>
 """
 DRUM = """\
-				<sound name="{name}" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+				<sound name="{name}" id="{id}" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
 					<osc1 type="sample" loopMode="0" reversed="0" timeStretchEnable="0" timeStretchAmount="0" transpose="0" cents="0" fileName="{file}">
 						<zone startSamplePos="0" endSamplePos="{frames}" />
 					</osc1>
@@ -330,7 +330,7 @@ KIT_CLIP = """\
 		</instrumentClip>
 """
 KIT_ROW = """\
-				<noteRow drumIndex="{index}" noteDataWithSplitProb="0x{position:08X}{length:08X}404014000000">
+				<noteRow drumId="{drum_id}" noteDataWithSplitProb="0x{position:08X}{length:08X}404014000000">
 {params}				</noteRow>
 """
 AUDIO_TRACK = """\
@@ -382,12 +382,14 @@ def row_params() -> str:
 def kit_song(voices: list[tuple[str, str, int]], fx: dict) -> str:
     frames = RATE * SAMPLE_SECONDS
     drums = "".join(
-        DRUM.format(name=name, file=file, frames=frames)
-        for name, file in (("RSD1", "SAMPLES/RS/A.WAV"), ("RSD2", "SAMPLES/RS/B.WAV"))
+        DRUM.format(name=name, id=i + 1, file=file, frames=frames)
+        for i, (name, file) in enumerate(
+            (("RSD1", "SAMPLES/RS/A.WAV"), ("RSD2", "SAMPLES/RS/B.WAV"))
+        )
     )
     rows = "".join(
         KIT_ROW.format(
-            index=i,
+            drum_id=i + 1,
             position=i * CLIP_TICKS // 2,
             length=CLIP_TICKS // 2,
             params=row_params(),
@@ -528,7 +530,7 @@ def _drum(
 
 
 DRUM_WITH = """\
-				<sound name="{name}" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none"{attrs}>
+				<sound name="{name}" id="{id}" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none"{attrs}>
 					<osc1 type="sample" loopMode="0" reversed="0" timeStretchEnable="0" timeStretchAmount="0" transpose="0" cents="0" fileName="{file}">
 						<zone startSamplePos="0" endSamplePos="{frames}" />
 					</osc1>
@@ -537,7 +539,7 @@ DRUM_WITH = """\
 {tags}				</sound>
 """
 KIT_ROW_NOTES = """\
-				<noteRow drumIndex="{index}" noteDataWithSplitProb="{notes}">
+				<noteRow drumId="{drum_id}" noteDataWithSplitProb="{notes}">
 {params}				</noteRow>
 """
 
@@ -561,15 +563,18 @@ def kit_parts(fx: dict, drums: list[dict], extra_tags: str = "") -> tuple[str, s
     sounds = "".join(
         DRUM_WITH.format(
             name=d["name"],
+            id=i + 1,
             file=d["file"],
             frames=frames,
             attrs=f" {d['attrs']}" if d["attrs"] else "",
             tags="".join(f"\t\t\t\t\t{tag}\n" for tag in d["tags"].split("\n") if tag),
         )
-        for d in drums
+        for i, d in enumerate(drums)
     )
     rows = "".join(
-        KIT_ROW_NOTES.format(index=i, notes=_notes(d["notes"]), params=_row_params(d))
+        KIT_ROW_NOTES.format(
+            drum_id=i + 1, notes=_notes(d["notes"]), params=_row_params(d)
+        )
         for i, d in enumerate(drums)
     )
     kit = KIT.format(drums=sounds, **fx)
@@ -1536,8 +1541,8 @@ def arrange_take_song(
         'lpfFrequency="0x7FFFFFFF"', f'lpfFrequency="{TAKE_SHORT_ROW_LPF}"', 1
     )
     kit_clip = kit_clip.replace(
-        '<noteRow drumIndex="1" ',
-        f'<noteRow drumIndex="1" length="{TAKE_SHORT_ROW_TICKS}" ',
+        '<noteRow drumId="2" ',
+        f'<noteRow drumId="2" length="{TAKE_SHORT_ROW_TICKS}" ',
     )
     track, audio_clip = audio_parts(TAKE_AUDIO)
     clips = [kit_clip, audio_clip]

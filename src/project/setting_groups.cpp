@@ -568,8 +568,9 @@ auto* resolve_note_row(SongT& song, const NoteRowAddress& address) {
 		return static_cast<Row*>(nullptr);
 	}
 	for (Row& row : clip->note_rows) {
-		const bool matches = address.is_kit ? (row.drum_id && *row.drum_id == static_cast<uint32_t>(address.row_key))
-		                                    : row.y == address.row_key;
+		const bool matches =
+		    address.is_kit ? (row.kit_row && std::to_underlying(*row.kit_row) == static_cast<uint32_t>(address.row_key))
+		                   : row.y == address.row_key;
 		if (matches) {
 			return &row;
 		}

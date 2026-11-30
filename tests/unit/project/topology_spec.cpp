@@ -23,6 +23,19 @@ describe topology("the song's topology records", ${
 		expect(a != b).to_equal(true);
 	});
 
+	it("mints note-row ids above every one it has held, across assign_lists", _ {
+		Topology t;
+		const NoteRowId a = t.mint_note_row();
+		const NoteRowId b = t.mint_note_row();
+		expect(std::to_underlying(b) > std::to_underlying(a)).to_equal(true);
+		Topology other;
+		for (int32_t i = 0; i < 10; i++) {
+			(void)other.mint_note_row();
+		}
+		t.assign_lists(std::move(other));
+		expect(std::to_underlying(t.mint_note_row()) > 10U).to_equal(true); // above the ten other minted
+	});
+
 	it("compares equal whatever its instance counter, and differs by any list", _ {
 		Topology a;
 		Topology b;

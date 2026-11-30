@@ -86,9 +86,15 @@ fn old_note_data_becomes_split_probability() {
 
 #[test]
 fn old_probability_bytes_become_fill_and_iterance() {
-    // Three notes: probability 0 (fill), 0x80 (not fill), 23 (iterance preset 3: 1 of 2).
+    // Probability 0 (fill), 0x80 (not fill), then the old iteration values 21 + n, decoded as the firmware decoded them
+    // (divisors 2, 3, 4, ... in turn; n counts their steps): 23 is 1 of 3, 26 is 1 of 4, 28 is 3 of 4, 55 is 8 of 8;
+    // 56 and 57 name none.
+    let notes_in: String = ["00", "80", "17", "1A", "1C", "37", "38"]
+        .iter()
+        .map(|probability| format!("00000000000000014040{probability}"))
+        .collect();
     let out = run(
-        r#"<noteRow noteDataWithLift="0x000000000000000140400000000000000000014040800000000000000001404017"/>"#,
+        &format!(r#"<noteRow noteDataWithLift="0x{notes_in}"/>"#),
         "4.1.4-alpha",
         old_note_data,
     );
@@ -104,10 +110,14 @@ fn old_probability_bytes_become_fill_and_iterance() {
         .chunks(28)
         .map(|c| std::str::from_utf8(c).unwrap())
         .collect();
-    assert_eq!(notes.len(), 3);
+    assert_eq!(notes.len(), 7);
     assert_eq!(&notes[0][18..], "4014000002");
     assert_eq!(&notes[1][18..], "4014000001");
-    assert_eq!(&notes[2][18..], "4014020100");
+    assert_eq!(&notes[2][18..], "4014030100");
+    assert_eq!(&notes[3][18..], "4014040100");
+    assert_eq!(&notes[4][18..], "4014040400");
+    assert_eq!(&notes[5][18..], "4014088000");
+    assert_eq!(&notes[6][18..], "4014000000");
 }
 
 #[test]

@@ -63,6 +63,7 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	// immediately.
 	id_ = loadedId != 0 ? loadedId : song.generateNewClipId();
 	docClip_ = &song.project.getOrCreateDocClip({.clip_id = id_});
+	topology_ = &song.project.topology;
 	soloingInSessionMode = false;
 	armState = ArmState::OFF;
 	activeIfNoSolo = true;

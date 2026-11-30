@@ -29,6 +29,7 @@
 #include "modulation/params/param.h"
 #include "project/doc_clip.h"
 #include "project/owner_plugin.h"
+#include "project/topology/topology.h"
 #include "util/c_string.h"
 
 #include <cstdint>
@@ -243,6 +244,8 @@ public:
 	/// points into a std::map (clip_structure), so it is address-stable across other clips' inserts; `~Clip` removes
 	/// the entry.
 	deluge::project::DocClip* docClip_{nullptr};
+	/// The song's topology: where this clip's rows get their ids.
+	deluge::project::Topology* topology_{nullptr};
 
 	// Before linear recording of this Clip began, and this Clip started getting extended to multiples of this
 	int32_t originalLength;

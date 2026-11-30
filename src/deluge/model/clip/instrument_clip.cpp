@@ -242,6 +242,10 @@ deleteClipAndGetOut:
 				continue;
 			}
 			deluge::project::DocNoteRow& d = newClip->docClip_->note_rows.emplace_back(*src);
+			// A clone's row is a new row: its own id
+			if (newClip->topology_ != nullptr) {
+				d.row_id = newClip->topology_->mint_note_row();
+			}
 			newClip->noteRows[n].bindDocNoteRow(&d);
 		}
 	}
@@ -1362,10 +1366,13 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	d.colour_offset = nr.colourOffset();
 	d.sequence_direction = nr.sequenceDirectionMode();
 	d.muted = nr.muted();
-	// Seed the drum_id shadow. `nr.drum` is a real pointer/nullptr here (bind runs at create/clone
-	// or pre-readFromTree, never while a load sentinel is stashed); a later setDrum/reconnection corrects it.
-	d.drum_id = (nr.drum != nullptr) ? nr.drum->id() : std::nullopt;
+	// A new record, so a new id (a cloned row is a new row); the link from the row's drum, which is a real pointer or
+	// nullptr here (bind runs at create/clone or before a load reads the row) and is kept in step from then on
+	if (topology_ != nullptr) {
+		d.row_id = topology_->mint_note_row();
+	}
 	nr.bindDocNoteRow(&d);
+	nr.sync_kit_row();
 }
 
 // On note-row delete, erase its DocNoteRow from the pool and unbind, keeping the pool size ==
@@ -2712,16 +2719,17 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-			int32_t drumIndex = 65535;
-
-			// If a Kit, and the drum isn't a GateDrum, see what Drum this NoteRow has
+			// A kit row names its drum by the drum's id. A row whose drum is not in the kit is not written, nor one
+			// whose drum has no id, which a song's drum always has (Song::adoptDrum): such a row could not find its
+			// drum again.
+			std::optional<uint32_t> drum_id;
 			if (output->type == OutputType::KIT && thisNoteRow->drum) {
-				drumIndex = ((Kit*)output)->getDrumIndex(thisNoteRow->drum);
+				drum_id = thisNoteRow->drum->id();
+				if (((Kit*)output)->getDrumIndex(thisNoteRow->drum) == -1 || !drum_id) {
+					continue;
+				}
 			}
-			// no matching drum found
-			if (drumIndex != -1) {
-				thisNoteRow->writeToFile(writer, drumIndex, this);
-			}
+			thisNoteRow->writeToFile(writer, drum_id, this);
 		}
 
 		writer.writeArrayEnding("noteRows");
@@ -2789,12 +2797,12 @@ ramError:
 		error = Error::INSUFFICIENT_RAM;
 
 someError:
-		// Clear out all NoteRows of phony info stored where their drum pointer would normally go
-
+		// No row keeps a drum, or the drum or gate channel the file named, that the load did not resolve
+		discard_loaded_row_links();
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 			thisNoteRow->drum = nullptr;
-			thisNoteRow->syncDrumId(); // phony sentinel cleared to real nullptr — safe to mirror
+			thisNoteRow->sync_kit_row();
 		}
 
 		return error;
@@ -4165,7 +4173,20 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 	return currentParamManager;
 }
 
+void InstrumentClip::discard_loaded_row_links() {
+	for (NoteRow& row : noteRows) {
+		(void)row.take_loaded_drum_id();
+		(void)row.take_loaded_gate_channel();
+	}
+}
+
 Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
+	// Each row's link is resolved once, here; whatever an early exit or a clip that is not a kit leaves is dropped, so
+	// it can never be taken for a later load's
+	struct DiscardLinksOnExit {
+		InstrumentClip& clip;
+		~DiscardLinksOnExit() { clip.discard_loaded_row_links(); }
+	} discard_on_exit{*this};
 
 	if (!output) { // Would only have an output already if file from before V2.0.0 I think? So, this block normally does
 		           // apply.
@@ -4201,19 +4222,19 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 			bool paramManagerCloned = false;
 
-			// Maybe we (cryptically) marked it as "no drum".
-			if ((uintptr_t)thisNoteRow->drum == 0xFFFFFFFF) {
+			const std::optional<int32_t> gate_channel = thisNoteRow->take_loaded_gate_channel();
+			const std::optional<uint32_t> drum_id = thisNoteRow->take_loaded_drum_id();
+			// A row the file names no drum for plays none
+			if (!gate_channel && !drum_id) {
 				thisNoteRow->drum = nullptr;
-				thisNoteRow->syncDrumId(); // sentinel resolved to real nullptr — safe to mirror
+				thisNoteRow->sync_kit_row();
 			}
-
 			// Or a gate drum from a pre-V2.0 Song file...
-			else if ((uintptr_t)thisNoteRow->drum > (0xFFFFFFFE - NUM_GATE_CHANNELS)) {
-
-				int32_t gateChannel = 0xFFFFFFFE - (uintptr_t)thisNoteRow->drum;
+			else if (gate_channel) {
+				int32_t gateChannel = *gate_channel;
 
 				thisNoteRow->drum = kit->getGateDrumForChannel(gateChannel);
-				thisNoteRow->syncDrumId(); // sentinel resolved to a real gate drum (or nullptr) — safe to mirror
+				thisNoteRow->sync_kit_row();
 
 				if (!thisNoteRow->drum) {
 					void* drumMemory = deluge::memory::alloc_fast(sizeof(GateDrum));
@@ -4226,7 +4247,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					// Set the channel after addDrum binds the DocDrum (setChannel writes the model).
 					newDrum->setChannel(gateChannel);
 					thisNoteRow->drum = newDrum;
-					thisNoteRow->syncDrumId(); // freshly-created real gate drum — safe to mirror
+					thisNoteRow->sync_kit_row();
 				}
 				thisNoteRow->giveMidiCommandsToDrum();
 				// A gate drum's row holds its own arp's set, starting at its drum's values.
@@ -4238,14 +4259,12 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.values);
 				}
 			}
-
-			// Otherwise, we know we've sneakily put an integer index in place of the pointer, so convert that back to
-			// an actual pointer now
+			// Otherwise the file named the drum by its id
 			else {
 
 				// Don't call setDrum(), because that would overwrite the NoteRow's paramManager. It already has the
 				// right one, loaded from file
-				Drum* drumFromIndex = kit->getDrumFromIndex((int32_t)(uintptr_t)thisNoteRow->drum);
+				Drum* drumFromIndex = kit->drumWithId(*drum_id);
 
 				ParamManagerForTimeline* otherParamManager;
 
@@ -4254,6 +4273,12 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 				Error error; // These declared here, to allow gotos
 				bool success;
+
+				// An id the kit does not hold: the row plays no drum
+				if (drumFromIndex == nullptr) {
+					thisNoteRow->deleteParamManager();
+					goto haveNoDrum;
+				}
 
 				// We need to see whether any other NoteRows *that we've assigned drums so far* had this same drum.
 				// TODO: this could be waaaay more efficient!
@@ -4271,7 +4296,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 				// Cool ok, we found our Drum!
 				thisNoteRow->drum = drumFromIndex;
-				thisNoteRow->syncDrumId(); // sentinel index resolved to the real Drum* — safe to mirror
+				thisNoteRow->sync_kit_row();
 				thisNoteRow->giveMidiCommandsToDrum();
 
 				// If we didn't get a paramManager (means pre-September-2016 song). TODO: this whole section would lead
@@ -4303,7 +4328,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 							FREEZE_WITH_ERROR("E011");
 haveNoDrum:
 							thisNoteRow->drum = nullptr;
-							thisNoteRow->syncDrumId(); // drum released to real nullptr — safe to mirror
+							thisNoteRow->sync_kit_row();
 						}
 					}
 				}
@@ -4341,7 +4366,7 @@ haveNoDrum:
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 			thisNoteRow->drum = nullptr;
-			thisNoteRow->syncDrumId(); // any stashed sentinel is now cleared to real nullptr — safe to mirror
+			thisNoteRow->sync_kit_row();
 		}
 
 		// And...

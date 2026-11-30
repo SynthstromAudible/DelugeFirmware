@@ -152,6 +152,24 @@ job = "storage"
 runtime_s = 10
 
 [[harness]]
+name = "kit-rows-differential"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "kit songs upgraded to drumId save and render exactly as they did with drumIndex on the firmware before the change"
+areas = ["upgrader", "model", "storage"]
+build = []
+run = ["python3", "tests/integration/corpus/kit_rows_differential.py"]
+builds = ["golden-vt-render"]
+requires = ["song-corpus"]
+tier = "manual"
+alone = true
+job = "storage"
+runtime_s = 900
+
+[[harness]]
 name = "upgrade-differential-corpus"
 path = "."
 level = "integration"
@@ -1437,7 +1455,7 @@ template = "render-song"
 override = ["tier", "runtime_s"]
 gates = "the render-song checks, on a real song from the maintainer's card backup (Cordae)"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
-env = { RENDER_SONG = "SONGS/Cordae.XML", GOLDEN_FIXTURE = "cordae" }
+env = { RENDER_SONG = "SONGS/Cordae.json", GOLDEN_FIXTURE = "cordae" }
 requires = ["song-corpus"]
 tier = "nightly"
 runtime_s = 30

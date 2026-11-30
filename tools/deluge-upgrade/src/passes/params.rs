@@ -287,7 +287,7 @@ pub(crate) fn clip_ref(clip: &Node) -> (Option<String>, Option<String>, Option<S
     )
 }
 
-fn names(
+pub(crate) fn names(
     instrument: &Node,
     (name, slot, sub_slot): &(Option<String>, Option<String>, Option<String>),
 ) -> bool {

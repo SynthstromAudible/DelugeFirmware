@@ -19,6 +19,7 @@
 
 #include "project/doc_note.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
 #include <cstdint>
 #include <optional>
@@ -39,12 +40,13 @@ struct DocNoteRow {
 	std::optional<int32_t> bend_range; ///< `bendRange`: a kit row's finger bend, semitones; none = the default
 	bool muted{false};
 
-	/// The durable id of this row's drum (`Drum::id()`), or nullopt if the row has no drum. Written from the engine
-	/// NoteRow's `drum` member via `NoteRow::syncDrumId()` at every real drum (re)assignment. Shadow only: nothing
-	/// reads it and it is NOT serialized (the on-disk join is the positional `drumIndex`/`gateOutput`).
-	// TODO: nothing reads drum_id; read it where a row's drum is looked up by id, or delete it and
-	// NoteRow::syncDrumId().
-	std::optional<uint32_t> drum_id;
+	/// The row's id, minted by the model each time a row is bound (a load, a new row, a clone's copy), every clip's
+	/// rows alike, and kept while the row lives; a row made again (as undoing its deletion does) gets a new one. Not
+	/// saved.
+	std::optional<NoteRowId> row_id;
+	/// The kit row a kit clip row plays (its drum's id), kept in step with the engine row's drum
+	/// (NoteRow::sync_kit_row()); nullopt for a row with no drum, and for a synth's row.
+	std::optional<KitRowId> kit_row;
 
 	/// The row's notes, in order: a decoded document's notes, or the save's projection of the engine's (rebuilt from
 	/// the engine note vector at write and freed after, so the live model never holds them twice). Nothing holds a
@@ -53,12 +55,12 @@ struct DocNoteRow {
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the persistent fields are. drum_id is a shadow; notes are left out because the live model holds them
-	/// only while it saves, so a round trip compares them by the text it writes.
+	/// Equal when the persistent fields are: row_id is not saved, so it is left out; notes are left out because the
+	/// live model holds them only while it saves, so a round trip compares them by the text it writes.
 	bool operator==(const DocNoteRow& other) const {
 		return y == other.y && loop_length_if_independent == other.loop_length_if_independent
 		       && colour_offset == other.colour_offset && sequence_direction == other.sequence_direction
-		       && muted == other.muted && extras == other.extras;
+		       && muted == other.muted && kit_row == other.kit_row && extras == other.extras;
 	}
 };
 

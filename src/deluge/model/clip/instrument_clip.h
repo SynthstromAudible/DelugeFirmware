@@ -262,6 +262,8 @@ public:
 	                              Sound* sound) override;
 	ParamManagerForTimeline* getCurrentParamManager() override;
 
+	/// @brief [load] Drops each row's drum link the file named and the load has not resolved.
+	void discard_loaded_row_links();
 	Error claimOutput(ModelStackWithTimelineCounter* modelStack) override;
 	char const* getXMLTag() override { return "instrumentClip"; }
 	void finishLinearRecording(ModelStackWithTimelineCounter* modelStack, Clip* nextPendingLoop,

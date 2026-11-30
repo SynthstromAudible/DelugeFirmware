@@ -189,6 +189,9 @@ Value encode(const DocNoteRow& row, bool in_kit) {
 	if (row.bend_range) {
 		map.set("bendRange", Value::makeNumber(*row.bend_range));
 	}
+	if (in_kit && row.kit_row) {
+		map.set("drumId", Value::makeNumber(static_cast<int32_t>(std::to_underlying(*row.kit_row))));
+	}
 	return map;
 }
 
@@ -214,6 +217,9 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 	}
 	if (auto bend = int_of(rowElement.find("bendRange"))) {
 		row.bend_range = *bend;
+	}
+	if (auto drum = int_of(rowElement.find("drumId"))) {
+		row.kit_row = KitRowId{static_cast<uint32_t>(*drum)};
 	}
 	row.y = static_cast<int16_t>(std::max<int32_t>(row.y, static_cast<int16_t>(min_y)));
 	min_y = row.y + 1;

@@ -49,6 +49,23 @@ describe structure_codec("the structure records", ${
 		});
 	});
 
+	it("round-trips a kit row's drum by its id, and a drumless row with none", _ {
+		DocNoteRow r{.colour_offset = 3};
+		r.kit_row = KitRowId{9};
+		const Value written = encode(r, true);
+		expect(written.find("drumId")).not_().to_be_null();
+		expect(written.find("drumIndex")).to_be_null();
+		DocNoteRow back;
+		int32_t minY = -32768;
+		expect(decode(written, back, minY, DecodeContext{})).to_have_value();
+		expect(back.kit_row.has_value()).to_be_true();
+		expect(std::to_underlying(back.kit_row.value_or(KitRowId{0}))).to_equal(9U);
+		DocNoteRow none{.colour_offset = 1};
+		DocNoteRow none_back;
+		(void)decode(encode(none, true), none_back, minY, DecodeContext{});
+		expect(none_back.kit_row.has_value()).to_be_false();
+	});
+
 	it("round-trips an audio clip, its sample positions as the int32 the file holds", _ {
 		DocAudioClip a{.file_path = "SAMPLES/A \"b\".WAV", .start_pos = 10, .end_pos = 0x90000000u, .transpose = -3,
 		               .cents = 7, .interpolation_mode = deluge::plugin::InterpolationMode::LINEAR,
