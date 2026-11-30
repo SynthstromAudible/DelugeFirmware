@@ -1869,7 +1869,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
 	if (displayVUMeter
-	    && ((activeModControllableModelStack.modControllable && getModKnobMode() == 0)
+	    && getModKnobMode() == 0)
 	        || (isClipContext() && renderedVUMeter))) {
 		PadLEDs::renderingLock = true;
 
