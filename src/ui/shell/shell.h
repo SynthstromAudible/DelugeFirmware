@@ -391,6 +391,12 @@ public:
 	/// @param velocity The press's velocity, 0 for a release. @param now_ms The wall clock.
 	/// @return True if the root scene reported `handled`.
 	bool route_live_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms);
+	/// @brief Hand the release of the pad at (@p x, @p y) to the root scene through `route_live_pad` when its press
+	///        went live, whatever now takes the input: a screen opened over the root after the press never sees the
+	///        release, and the note the root started ends.
+	/// @param now_ms The wall clock.
+	/// @return True when the release went to the root; false, doing nothing, when the press did not go live.
+	bool release_live_pad(uint8_t x, uint8_t y, uint32_t now_ms);
 	/// @}
 
 	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.
@@ -700,6 +706,8 @@ private:
 	bool tick_open_ = false;
 	/// The pads whose press went to the root through `route_live_pad`, so their release goes the same way.
 	widgets::core::PadMask live_pads_{};
+	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.
+	uint32_t live_root_generation_ = 0;
 	/// The host's own hold on the SD-routine lock (`set_sd_busy`); a scene's is asked each tick.
 	bool host_sd_busy_ = false;
 	/// @brief Hold the SD-routine lock while the host or a stacked scene asks for it; release it only when @p

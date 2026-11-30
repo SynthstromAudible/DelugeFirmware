@@ -174,6 +174,46 @@ describe live_pad("shell::Shell's same-moment pad path", $ {
 		expect(r.over.pads).to_equal(1);
 	});
 
+	it("hands a live press's release to the root while a scene over it takes the input", _ {
+		Rig r;
+		r.pad(2, 3, true, 5);
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(10);
+		expect(r.shell.release_live_pad(2, 3, 15)).to_equal(true);
+		r.shell.tick(20);
+		expect(r.root.log).to_equal(std::string{"2+@1 2-@2 "});
+		expect(r.over.pads).to_equal(0);
+		expect(r.shell.lowering().held_pads().test(2, 3)).to_equal(false);
+	});
+
+	it("leaves a release whose press did not go live to the caller", _ {
+		Rig r;
+		expect(r.shell.release_live_pad(2, 3, 5)).to_equal(false);
+		expect(r.root.log).to_equal(std::string{});
+	});
+
+	it("keeps no live mark once the release went back, so a later queued press keeps its order", _ {
+		Rig r;
+		r.pad(2, 3, true, 5);
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(10);
+		(void)r.shell.release_live_pad(2, 3, 15);
+		(void)r.shell.stack().pop();
+		r.shell.tick(20);
+		r.pad(12, 3, true, 25);
+		r.pad(2, 3, true, 26);
+		r.pad(2, 3, false, 27);
+		r.shell.tick(30);
+		expect(r.root.log).to_equal(std::string{"2+@1 2-@2 12+@3 2+@3 2-@3 "});
+	});
+
+	it("drops its live marks when the root scene changes, so the new root's pads keep their order", _ {
+		Rig r;
+		r.pad(2, 3, true, 5);
+		expect(r.shell.stack().replace_root({kRoot, 0})).to_equal(true);
+		expect(r.shell.live_pad_open(2, 3, false)).to_equal(false);
+	});
+
 	it("gives no live pads while input is locked", _ {
 		Rig r;
 		r.shell.lowering().set_input_lock(true);

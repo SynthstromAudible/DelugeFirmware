@@ -217,6 +217,14 @@ public:
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
 		if (!current()) {
+			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
+			// the note ends and the live mark with it.
+			if (velocity == 0
+			    && runtime_().shell().release_live_pad(static_cast<uint8_t>(x), static_cast<uint8_t>(y),
+			                                           runtime_().nowMs())) {
+				ShellRuntime::armTickSoon();
+				return ActionResult::DEALT_WITH;
+			}
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),

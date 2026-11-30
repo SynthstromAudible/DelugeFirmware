@@ -29,8 +29,10 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/slicing/slicer_scene.h"
 
 #include "support/menu_context.h"
+#include "support/slicer_host_open.h"
 #include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
@@ -610,6 +612,50 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		setRootUILowLevel(&keyboardScreen);
 		keyboardExitAuditionMode();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
+	it("ends a note played before the menu opened when its pad is let go under the menu, leaving no live mark", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		(void)getCurrentUI()->padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(shellRuntime().shell().live_pad_open(3, 3, false)).to_equal(false);
+	});
+
+	it("ends a note played before a screen taking every pad opened, and that screen never sees the release", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		auto* sample = new (deluge::memory::alloc_fast(sizeof(Sample))) Sample();
+		sample->byteDepth = 2;
+		sample->numChannels = 1;
+		sample->sampleRate = 44100;
+		sample->lengthInSamples = 16000;
+		{
+			const deluge::ui::scenes::spec::SliceHeld held{sample, "SAMPLES/KEYS.WAV"};
+			held.open();
+			// The guest over the keyboard, its input top a scene that takes every pad.
+			expect(open_menu_over_keyboard(r)).to_be_true();
+			expect(shellRuntime().shell().stack().push(SceneId{deluge::ui::scenes::slicing::kSlicerSceneKind, 0}))
+			    .to_be_true();
+			expect(getCurrentUI() == &shellHostUI).to_equal(true);
+			// Region mode: every pad but the audition column, so (3, 3) is the slicer's.
+			expect(shellRuntime().shell().stack().input_top().grid_pad_claim()
+			       == deluge::ui::shell::GridPadClaim::AllButAudition)
+			    .to_equal(true);
+			(void)getCurrentUI()->padAction(3, 3, 0);
+			expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+			expect(shellRuntime().shell().lowering().held_pads().test(3, 3)).to_equal(false);
+			nullifyUIs();
+		}
+		sample->~Sample();
+		deluge::memory::dealloc(sample);
 	});
 
 	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {

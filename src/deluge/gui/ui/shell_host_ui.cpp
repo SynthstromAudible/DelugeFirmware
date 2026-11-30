@@ -690,6 +690,13 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 		// shell for good.
 		const auto px = static_cast<uint8_t>(x);
 		const auto py = static_cast<uint8_t>(y);
+		// A pad pressed on the root view before this UI opened, its press gone live: the release is the root's, ahead
+		// of any claim, so the note it started ends and the scene on top never sees a release it had no press for.
+		if (velocity == 0 && shell().release_live_pad(px, py, nowMs())) {
+			refreshRootFacts();
+			armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
 		const bool release_of_fed = velocity == 0 && fedPads_.test(px, py);
 		if (release_of_fed || claimsGridPad(x, y, velocity)) {
 			// Why the menu may take a press without SHIFT, decided now and carried on the press itself: the audition
