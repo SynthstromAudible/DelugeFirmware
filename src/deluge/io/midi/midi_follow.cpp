@@ -201,6 +201,9 @@ void MidiFollow::clearMappings() {
 }
 
 void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
+	if (cc < 0 || cc > kMaxMIDIValue) {
+		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
+	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		soundArpParamToCC[target.id.value] = cc;
 	}
@@ -211,6 +214,9 @@ void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
 }
 
 void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
+	if (cc < 0 || cc > kMaxMIDIValue) {
+		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
+	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		globalArpParamToCC[target.id.value] = cc;
 	}

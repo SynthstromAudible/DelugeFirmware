@@ -62,7 +62,9 @@ void clamp(DocNote& note) {
 		note.velocity = kDefaultVelocity;
 	}
 	const int32_t chance = note.probability & ~kFollowPreviousProbability;
-	if (chance > kProbabilityValueCount || note.probability >= (kProbabilityValueCount | kFollowPreviousProbability)) {
+	// No chance at all (0, alone or following the previous roll) reads as always, as main does since #5385
+	if (chance == 0 || chance > kProbabilityValueCount
+	    || note.probability >= (kProbabilityValueCount | kFollowPreviousProbability)) {
 		note.probability = static_cast<uint8_t>(kProbabilityValueCount);
 	}
 	note.iterance = Iterance::from_packed(note.iterance).packed();

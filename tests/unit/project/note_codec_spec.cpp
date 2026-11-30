@@ -93,6 +93,14 @@ describe note_codec("a note row's notes", ${
 		                                              .iterance = 0, .fill = 0, .lift = kDefaultLift}});
 	});
 
+	it("reads a probability of 0, alone or following the previous roll, as always (main #5385)", _ {
+		const auto notes = notes_of(split_row(record("00000000", "00000001", "64", "40", "00", "0000", "00")
+		                                      + record("00000001", "00000001", "64", "40", "80", "0000", "00")));
+		expect(notes.size()).to_equal(std::size_t{2});
+		expect(int{notes[0].probability}).to_equal(int{kAlways});
+		expect(int{notes[1].probability}).to_equal(int{kAlways});
+	});
+
 	it("keeps a probability that follows the previous roll", _ {
 		const auto notes = notes_of(split_row(record("00000000", "00000001", "64", "40", "8A", "0000", "00")));
 		expect(int{notes[0].probability}).to_equal(int{kFollowPreviousProbability | 10});

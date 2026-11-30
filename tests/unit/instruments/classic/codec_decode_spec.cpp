@@ -78,6 +78,12 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(static_cast<int32_t>(unison(state).detune)).to_equal(50);
 		expect(static_cast<int32_t>(unison(state).spread)).to_equal(0);
 	});
+	it("reads a unison of no voices as one (main #5385)", _ {
+		auto doc = deluge::serialization::parseXml(R"(<sound><unison num="0"/></sound>)");
+		SoundState state;
+		(void)decode(*doc->find("sound"), state, kNewSong);
+		expect(static_cast<int32_t>(unison(state).count)).to_equal(1);
+	});
 	it("holds every tune's cents to a quarter tone either way", _ {
 		auto doc = deluge::serialization::parseXml(
 		    R"(<sound cents="99"><osc1 type="square" cents="-120"/><osc2 type="sine" cents="51"/></sound>)");

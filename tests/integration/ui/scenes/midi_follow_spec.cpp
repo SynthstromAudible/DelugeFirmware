@@ -271,6 +271,26 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		midiFollow.resetToDefaults();
 	});
 
+	it("leaves a file's entry unmapped when its CC is outside 0 to 127 (main #5385)", _ {
+		FollowWorld follow;
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
+		std::optional<storage::Value> tree = parseDocument(
+		    "<defaults><cc_mappings><arpRate>255</arpRate></cc_mappings></defaults>", storage::DocumentFormat::XML);
+		expect(tree.has_value()).to_be_true("the parsed follow file");
+		if (tree) {
+			storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
+			expect(openTreeFile(reader, "defaults")).to_equal(Error::NONE);
+			midiFollow.parseDefaults(reader);
+			int32_t mapped = 0;
+			for (int32_t cc = 0; cc <= kMaxMIDIValue; cc++) {
+				mapped += midiFollow.ccToSoundTarget[cc] == rate ? 1 : 0;
+				mapped += midiFollow.ccToGlobalTarget[cc] == rate ? 1 : 0;
+			}
+			expect(mapped).to_equal(0, "CCs following the arp rate");
+		}
+		midiFollow.resetToDefaults();
+	});
+
 	it("moves the param a synth's CC names, in one undo step, and marks no instrument edited", _ {
 		FollowWorld follow;
 		Songs s;

@@ -46,7 +46,7 @@ struct UnisonLayout {
 };
 
 /// @brief The layout of @p count parts spread over @p detune cents and @p spread of the stereo field.
-/// @param count Parts per voice.
+/// @param count Parts per voice, at least 1 (the codec and the settings table read no fewer).
 /// @param detune The cents between the lowest and highest part.
 /// @param spread How far the parts spread across the field, 0..50.
 [[nodiscard]] inline UnisonLayout derive_unison(uint8_t count, int8_t detune, uint8_t spread) noexcept {
