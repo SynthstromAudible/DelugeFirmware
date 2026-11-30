@@ -16,6 +16,8 @@ guidebook:
 ---
 
 import Figure from "../../../../components/guidebook/Figure.astro"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import fig_fig_16_2_1 from "../../../../assets/guidebook/figs/16-audio__02-getting-audio-into-deluge--1.svg?raw"
 
 <div data-pagefind-filter="source:guidebook" hidden />
@@ -30,3 +32,32 @@ There are three main ways to get audio into Deluge. Audio can be used in an osci
   }
   page={197}
 />
+
+<StepFocus />
+
+## Audio over USB <Badge text="C1.4" variant="tip" />
+
+Connected to a computer with a USB cable, Deluge also works as an audio interface, with no driver needed. The computer's audio can be played through Deluge's outputs or recorded into an audio clip, and Deluge's output can be recorded into the computer. USB MIDI keeps working as before. The settings are in SETTINGS &gt; USB AUDIO.
+
+<Steps>
+
+1. Connect Deluge to the computer with a USB cable.
+2. Choose Deluge as the audio input and/or output in the computer's sound settings or your DAW.
+3. The computer's audio plays through Deluge's outputs and headphones unless it is monitored by an audio clip or sampler. To stop this, set SETTINGS &gt; USB AUDIO &gt; INPUT to off.
+4. The computer receives Deluge's main mix. To send it the line input (or mic) as it arrives instead, set SETTINGS &gt; USB AUDIO &gt; OUTPUT to LINE IN.
+
+</Steps>
+
+### Recording the computer in an audio clip
+
+<Steps>
+
+1. In an audio clip, open the audio clip sound menu with :key[Shift + Select].
+2. Go to AUDIO SOURCE and select USB INPUT.
+3. Record as with any other source. SAMPLER and LOOPER clips monitor the computer's audio, PLAYER clips don't.
+
+</Steps>
+
+If a clip is monitoring the USB input while the DAW is also playing Deluge's input back to it, the sound feeds back. Turn off input monitoring in the DAW, or use a PLAYER clip.
+
+See [USB Audio](/features/usb_audio) for the full details.
