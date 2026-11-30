@@ -38,7 +38,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -60,6 +60,7 @@
 #include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -73,6 +74,7 @@
 #include "util/sound_menu_open.h"
 
 #include <atomic>
+#include <span>
 
 namespace deluge::gui::ui {
 namespace {
@@ -110,6 +112,11 @@ GuestServices& guestServices() {
 	return services;
 }
 
+/// @brief Is the performance view the root.
+bool rootIsPerformance() {
+	return getRootUI() == &performanceView;
+}
+
 /// @brief Give the knobs their `ViewState` block, read from the legacy views now.
 void setKnobViewState(GuestServices& services) {
 	// The questions about *which legacy view is on screen* that a service in `src/ui/scenes` has no way to ask. Each
@@ -117,7 +124,7 @@ void setKnobViewState(GuestServices& services) {
 	deluge::ui::scenes::services::ModKnobs::ViewState knobView;
 	knobView.in_automation_editor = getRootUI() == &automationView && automationView.inAutomationEditor();
 	knobView.automation_on_arranger = automationView.onArrangerView;
-	knobView.root_is_performance = getRootUI() == &performanceView;
+	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
 	knobView.root_is_timeline_view = getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr;
@@ -135,7 +142,7 @@ void setViewStates(GuestServices& services) {
 	// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI`, whose `toClipMinder()` is null; main's answers
 	// `lastUIBeforeNullifying`, which can itself be null (`origin/main:src/deluge/gui/ui/ui.cpp`).
 	controlView.current_ui_is_clip_minder = currentUIIsClipMinderScreen();
-	controlView.root_is_performance = getRootUI() == &performanceView;
+	controlView.root_is_performance = rootIsPerformance();
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
 	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =
@@ -496,6 +503,8 @@ void wireShellGuestServices() {
 	deluge::gui::shell_host::install_scene_ports();
 	// The clip-arm flash the audio clip view's macros column reads and re-arms.
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_global_controls(&services.controls);
+	// The SAVE and LOAD holds the performance view's layout chords end.
+	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

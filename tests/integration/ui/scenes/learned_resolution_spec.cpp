@@ -5,9 +5,10 @@
 ///        inputs, the held step region, a param that does not exist yet).
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
@@ -40,6 +41,7 @@
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include <optional>
 #include <string>
@@ -413,24 +415,36 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 			bool grid;
 			bool display;
 		};
+		// The performance view's display is its scene's FX display: what it shows before and after the follow.
+		const auto fx_shown = [] {
+			const auto& fx = deluge::ui::scenes::performance::performance_scene().state().fx_display;
+			return fx ? std::pair{fx->param.value, fx->value} : std::pair{uint32_t{0}, int32_t{-1000}};
+		};
 		const auto follow = [&](UI& root, const ParamAddress& address) {
 			setRootUILowLevel(&root);
 			whichMainRowsNeedRendering = 0;
 			const uint32_t drawn = deluge::hid::display::OLED::getMainImageGeneration();
+			const auto fx_before = fx_shown();
 			sink.learned_written(address, 5);
-			const Seen seen{whichMainRowsNeedRendering != 0, deluge::hid::display::OLED::getMainImageGeneration() != drawn};
+			const Seen seen{whichMainRowsNeedRendering != 0,
+			                deluge::hid::display::OLED::getMainImageGeneration() != drawn || fx_shown() != fx_before};
 			nullifyUIs();
 			return seen;
 		};
 		const bool savedArranger = automationView.onArrangerView;
-		const bool savedEditing = performanceView.defaultEditingMode;
-		const auto savedPress = performanceView.lastPadPress;
-		const bool savedParamEditing = performanceView.editingParam;
 		automationView.onArrangerView = false;
-		performanceView.defaultEditingMode = false;
-		performanceView.editingParam = false;
-		performanceView.lastPadPress.isActive = true;
-		performanceView.lastPadPress.param = volume.id;
+		// The performance view with its first column (the song's low-pass frequency) held, as a press leaves it.
+		const ParamAddress songLpf{.owner = OwnerId::song(),
+		                           .space = project::ParamSpace::ENGINE,
+		                           .id = deluge::host::chains::param::kLpfFrequency};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		scene.set_ports(&deluge::gui::shell_host::host_ports());
+		scene.reset();
+		setRootUILowLevel(&performanceView);
+		(void)performanceView.opened();
+		(void)performanceView.padAction(0, 4, 64);
+		(void)performanceView.timerCallback();
+		nullifyUIs();
 		// A clip's param: the editor's grid on the clip it shows, and nothing else.
 		expect(follow(automationView, lpf).grid).to_be_true();
 		expect(follow(automationView, lpf).display).to_be_false();
@@ -445,16 +459,17 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		expect(follow(automationView, songVolume).grid).to_be_true();
 		automationView.onArrangerView = false;
 		expect(follow(automationView, songVolume).grid).to_be_false();
-		expect(follow(performanceView, songVolume).display).to_be_true();
-		expect(follow(performanceView, songVolume).grid).to_be_false();
+		expect(follow(performanceView, songLpf).display).to_be_true();
+		expect(follow(performanceView, songLpf).grid).to_be_false();
 		// A session root follows nothing.
 		const Seen session = follow(sessionView, songVolume);
 		expect(session.grid).to_be_false("the session's grid");
 		expect(session.display).to_be_false("the session's display");
 		automationView.onArrangerView = savedArranger;
-		performanceView.defaultEditingMode = savedEditing;
-		performanceView.editingParam = savedParamEditing;
-		performanceView.lastPadPress = savedPress;
+		(void)performanceView.padAction(0, 4, 0);
+		scene.reset();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 });

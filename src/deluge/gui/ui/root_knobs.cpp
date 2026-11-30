@@ -28,7 +28,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/performance_view.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -53,7 +53,7 @@ using deluge::ui::scenes::services::ModTurn;
 /// @brief The gold knobs as the root views show them: the legacy display, `indicator_leds` and `View`, each method
 ///        the `View` code it stands for.
 class RootKnobPresentation final : public KnobPresentation {
-	/// @brief The turned param as the performance view and `View`'s popup number it.
+	/// @brief The turned param as `View`'s popup numbers it.
 	static deluge::bridge::RuntimeParam runtime_of(const ModTurn& turn) {
 		return deluge::bridge::runtimeParamOf(turn.param.plugin, turn.param.target)
 		    .value_or(deluge::bridge::RuntimeParam{});
@@ -63,10 +63,9 @@ public:
 	/// @brief Performance view showing this param itself (which draws its display here), or a song load in flight
 	///        (main's `View::modEncoderAction_existentParam`, `origin/main:src/deluge/gui/views/view.cpp`).
 	bool suppress_value_popup(const ModTurn& turn) override {
-		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
-		const bool performance_shows_it =
-		    getRootUI() == &performanceView
-		    && performanceView.possiblyRefreshPerformanceViewDisplay(runtime.kind, runtime.index, turn.new_knob_pos);
+		const bool performance_shows_it = turn.param.plugin == deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE
+		                                  && turn.param.target.space == deluge::project::ParamSpace::ENGINE
+		                                  && performanceViewShowsParam(turn.param.target.id, turn.new_knob_pos);
 		return performance_shows_it || songLoader.isLoadingSong();
 	}
 	void show_value_popup(const ModTurn& turn, PatchSource source1, PatchSource source2,

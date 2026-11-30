@@ -22,6 +22,7 @@ add_library(deluge_ui_views_oled STATIC
   menu_midi.cpp
   menu_output_source.cpp
   menu_readout.cpp
+  performance.cpp
   context_menu.cpp
 )
 target_include_directories(deluge_ui_views_oled PUBLIC ${SHARED_INCLUDE})

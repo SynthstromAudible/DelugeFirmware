@@ -1,0 +1,20 @@
+#pragma once
+#include "ui/widgets/grid/frame.h"
+
+#include <array>
+
+/// @file
+/// @brief The performance view's main pads: each of the sixteen FX columns' eight pads in the colour the scene's
+///        present step chose (the column's colour or tail, the lit row, the param editor's shortcuts).
+
+namespace deluge::ui::views::grid {
+
+/// @brief Every main pad's colour, `[column][row]`, row 0 at the bottom.
+struct PerformancePads {
+	std::array<std::array<RGB, 8>, 16> colour{};
+};
+
+/// @brief Paint the main pads as @p d gives them.
+void performance_pads(widgets::grid::GridFrame& main, const PerformancePads& d);
+
+} // namespace deluge::ui::views::grid

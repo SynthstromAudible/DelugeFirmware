@@ -44,6 +44,7 @@
 ///       library may not. Same rule `marker_scene_spec.cpp` and `slicer_scene_spec.cpp` run under.
 
 #include "support/audio_clip_rig.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/model_stack.h"
@@ -102,19 +103,22 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().kind()).to_equal(kAudioClipSceneKind);
 	});
 
-	it("is the FIRST root scene in the registry", _ {
-		// `AudioClipView` -> ... -> `TimelineView : public RootUI`. Every other registered scene is
-		// a plain `UI` in legacy, so this is the only one that may claim it -- asserted over the
-		// whole table so a later scene claiming it wrongly shows up here.
+	it("is one of the registry's two root scenes, with the performance view", _ {
+		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView` is a root too; every other
+		// registered scene is a plain `UI` in legacy -- asserted over the whole table so a later scene claiming it
+		// wrongly shows up here.
 		const deluge::ui::shell::SceneRegistry reg = scene_registry();
 		int32_t roots = 0;
 		for (deluge::ui::shell::Scene* s : reg.by_kind) {
 			if (s != nullptr && s->is_root()) {
 				roots++;
-				expect(s->kind()).to_equal(kAudioClipSceneKind);
+				const bool known = s->kind() == kAudioClipSceneKind
+				                   || s->kind() == deluge::ui::scenes::performance::kPerformanceSceneKind;
+				expect(std::to_string(static_cast<int>(s->kind())) + (known ? " known" : " unknown"))
+				    .to_equal(std::to_string(static_cast<int>(s->kind())) + " known");
 			}
 		}
-		expect(roots).to_equal(1);
+		expect(roots).to_equal(2);
 	});
 
 	it("is the grid base, occludes what is beneath, dims nothing and takes input", _ {

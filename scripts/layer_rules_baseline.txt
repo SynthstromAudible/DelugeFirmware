@@ -14,8 +14,6 @@ src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp	no-param-kind
 src/deluge/gui/views/automation/editor_layout/mod_controllable.h	no-param-kind-outside-runtime	5
 src/deluge/gui/views/automation_view.cpp	no-param-kind-outside-runtime	47
 src/deluge/gui/views/automation_view.h	no-param-kind-outside-runtime	2
-src/deluge/gui/views/performance_view.cpp	no-param-kind-outside-runtime	38
-src/deluge/gui/views/performance_view.h	no-param-kind-outside-runtime	7
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	no-param-kind-outside-runtime	5
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2

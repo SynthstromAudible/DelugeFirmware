@@ -46,7 +46,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/views/performance_view.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
 #include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/midi_device_manager.h"
@@ -56,6 +56,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
+#include "ui/scenes/performance/performance_state.h"
 
 #include <cstdio>
 #include <cstring>
@@ -107,9 +108,25 @@ struct SettingsChannelProbe {
 		runtimeFeatureSettings.startupSong = saved.startupSong;
 		runtimeFeatureSettings.unknownSettings = saved.unknown;
 	}
-	static void forgetPerformanceDefaults() { performanceView.successfullyReadDefaultsFromFile = false; }
-	static void readPerformanceDefaults() { performanceView.readDefaultsFromFile(); }
-	static bool performanceDefaultsLoaded() { return performanceView.successfullyReadDefaultsFromFile; }
+	/// The performance view's layout file, through the host's port the view's scene reads it through: forgotten, so
+	/// the next request reads the card again; requested, as the scene's first visit asks; and whether it was read.
+	static void forgetPerformanceDefaults() { deluge::gui::shell_host::forgetPerformanceLayoutRead(); }
+	static void readPerformanceDefaults() { deluge::gui::shell_host::performance_layouts().request_read(); }
+	static bool performanceDefaultsLoaded() {
+		deluge::ui::scenes::bind::PerformanceLayout layout{};
+		return deluge::gui::shell_host::performance_layouts().poll(layout)
+		       == deluge::ui::scenes::bind::LayoutRead::Ready;
+	}
+	/// The performance view's save: the default layout, through the same port.
+	static void savePerformanceDefaults() {
+		deluge::ui::scenes::bind::PerformanceLayout layout{};
+		const auto columns = deluge::ui::scenes::performance::default_layout();
+		for (size_t x = 0; x < columns.size(); x++) {
+			layout.columns[x].param = columns[x].param;
+			layout.columns[x].row_values = columns[x].row_values;
+		}
+		(void)deluge::gui::shell_host::performance_layouts().write(layout);
+	}
 };
 
 namespace {
@@ -479,7 +496,7 @@ void runTick() {
 		// send clock.
 		runtimeFeatureSettings.writeSettingsToFile();
 		midiFollow.writeDefaultsToFile();
-		performanceView.savePerformanceViewLayout();
+		SettingsChannelProbe::savePerformanceDefaults();
 		MIDIDeviceManager::dinMIDIPorts.sendClock = false;
 		MIDIDeviceManager::anyChangesToSave = true;
 		MIDIDeviceManager::writeDevicesToFile();

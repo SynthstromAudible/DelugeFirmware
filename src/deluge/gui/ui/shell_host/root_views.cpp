@@ -109,6 +109,8 @@ void dispatchRootViewOpens() {
 	case HostRootViews::Open::NONE:
 		break;
 	}
+	// The performance view's own transitions, asked for through its own port.
+	dispatchPerformanceRootOpens();
 }
 
 } // namespace deluge::gui::shell_host

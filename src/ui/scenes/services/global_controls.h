@@ -338,6 +338,13 @@ public:
 	/// deadline `tick()` fires and `next_timer()` reports, and a call while one is armed leaves it where it is.
 	/// @param now_ms The tick's wall clock to measure the deadline from.
 	void flash_play_enable(uint32_t now_ms);
+	/// @brief End a SAVE or LOAD hold without acting on it, so the button's release does nothing:
+	///        `exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON)` / `(UI_MODE_HOLDING_LOAD_BUTTON)`, as the performance view's
+	///        SAVE + KEYBOARD and LOAD + KEYBOARD chords end them.
+	void end_load_save_hold() {
+		holding_save_ = false;
+		holding_load_ = false;
+	}
 	/// @brief Disarm it and clear the phase -- `View::flashPlayDisable`.
 	///
 	/// Legacy's `flashPlayDisable` tail is a render request against `sessionView`/`performanceView`,

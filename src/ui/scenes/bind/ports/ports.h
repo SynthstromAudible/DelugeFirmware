@@ -20,6 +20,9 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -76,9 +79,12 @@ struct Ports {
 	ViewActions* view_actions{nullptr};           ///< the root view's actions
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros
-	Catalogue* catalogue{nullptr};                ///< the card's file listing the browsers show
-	CardActions* card_actions{nullptr};           ///< what a scene asks of the card's files
-	Favourites* favourites{nullptr};              ///< the browsers' favourites bank
+	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
+	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
+	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
+	Catalogue* catalogue{nullptr};                    ///< the card's file listing the browsers show
+	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
+	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

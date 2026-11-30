@@ -1,0 +1,655 @@
+/// @file
+/// @brief `PerformanceScene` against legacy `PerformanceView`'s frozen frames, case by case, through the differential
+///        driver: on the scene's own shell, and through its root view on the firmware's shell.
+///
+/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree). The
+/// frames, the layout files legacy wrote and its answers to outside writes and exits were recorded from the live view
+/// before it was deleted (`tests/golden/ui/performance_oracle/`).
+
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+#include "support/performance_rig.h"
+
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/views/automation_view.h"
+
+#include "cppspec.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace perf = deluge::ui::test::performance;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+/// @brief A case and the completeness-ledger row it closes; open until that row's task ports it.
+struct LedgerCase {
+	diff::Case c;
+	int ledger_row;
+	bool ported = false;
+};
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief @p held down, @p b tapped, @p held up.
+	Steps& chord(ButtonId held, ButtonId b) {
+		s.push_back(diff::Step::press(held, true));
+		tap(b);
+		s.push_back(diff::Step::press(held, false));
+		return *this;
+	}
+	Steps& pad(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	/// @brief @p b released (a press made before the case, as the KEYBOARD press that opened the view).
+	Steps& up(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+};
+
+/// @brief A column's param id, or 0 for none: comparable with `to_equal`.
+uint32_t id_of(const std::optional<deluge::plugin::ParamId>& param) {
+	return param ? param->value : 0;
+}
+
+/// @brief The main pads of @p f, as text: the sidebar is left out (an editing mode greys it, and legacy fades that in).
+std::string main_pads(const diff::Frame& f) {
+	static constexpr char kHex[] = "0123456789abcdef";
+	std::string out;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		for (size_t x = 0; x < 16; ++x) {
+			for (const uint8_t v : {f.pads[y][x].r, f.pads[y][x].g, f.pads[y][x].b}) {
+				out += kHex[v >> 4];
+				out += kHex[v & 0xF];
+			}
+			out += ' ';
+		}
+		out += '\n';
+	}
+	return out;
+}
+
+/// @brief The rig every case runs on.
+perf::Rig* g_rig = nullptr;
+
+/// @brief A fresh song for the scene's side.
+void reseed_song() {
+	g_rig->reseed();
+}
+
+/// @brief The sidebar is the session's, drawn through the scene's port as legacy draws it; on the scene's own shell its
+///        second column is left out (one of its pads reaches the frame one unit of blue apart, 005aa6 against 005aa5,
+///        and the session's scroll moves which). Through the root view (the shim side) it is compared: legacy's pad
+///        driver settles it.
+diff::Mask sidebar_open() {
+	diff::Mask m;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(17, y, 0);
+	}
+	return m;
+}
+
+/// @brief The sidebar under an editing mode's greyout, on the scene's own shell: legacy fades it in over
+///        `kGreyoutSpeed` and that shell greys it at once; through the root view the pad driver ramps it, and it is
+///        compared there.
+diff::Mask greyed_sidebar() {
+	diff::Mask m;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(16, y, 0);
+		m.mask_pad(17, y, 0);
+	}
+	return m;
+}
+
+/// @brief D235: BACK out of an editing mode, where legacy redraws no pad (its `closeUI` on the root returns first); the
+///        sidebar is greyed until then too.
+diff::Mask stale_after_back() {
+	diff::Mask m;
+	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			m.mask_pad(x, y, 235);
+		}
+	}
+	return m;
+}
+
+/// @brief The sidebar, and column @p x for D233 (an undone press's column follows the song, not its earlier press).
+diff::Mask undone_column(size_t x) {
+	diff::Mask m = sidebar_open();
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		m.mask_pad(x, y, 233);
+	}
+	return m;
+}
+
+std::vector<LedgerCase> cases() {
+	std::vector<LedgerCase> out;
+	// Rows 1, 2, 4: the view as it opens.
+	out.push_back({{.name = "opened", .steps = {}, .mask = sidebar_open()}, 1, true});
+	// Row 5 (and 2, 4, 7): every column at three values, as `p23` presses them.
+	for (uint8_t x = 0; x < 16; ++x) {
+		out.push_back({{.name = "columns_" + std::to_string(x),
+		                .steps = Steps{}.pad(x, 0).pad(x, 4).pad(x, 7).s,
+		                .mask = sidebar_open()},
+		               5,
+		               true});
+	}
+	out.push_back(
+	    {{.name = "two_pads", .steps = Steps{}.down(0, 3).down(0, 5).up(0, 5).up(0, 3).s, .mask = sidebar_open()},
+	     5,
+	     true});
+	out.push_back(
+	    {{.name = "stutter", .steps = Steps{}.down(15, 3).up(15, 3).pad(15, 6).s, .mask = sidebar_open()}, 6, true});
+	out.push_back({{.name = "held_turn",
+	                .steps = Steps{}.down(0, 4).turn(EncoderRole::Select, 3).up(0, 4).s,
+	                .mask = sidebar_open()},
+	               8,
+	               true});
+	out.push_back({{.name = "modes",
+	                .steps = Steps{}
+	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
+	                             .pad(0, 3)
+	                             .turn(EncoderRole::Select, 3)
+	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
+	                             .pad(2, 0)
+	                             .turn(EncoderRole::Select, 1)
+	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
+	                             .s,
+	                .mask = greyed_sidebar()},
+	               9,
+	               true});
+	out.push_back({{.name = "save",
+	                .steps = Steps{}
+	                             .chord(ButtonId::Shift, ButtonId::Keyboard)
+	                             .pad(0, 3)
+	                             .turn(EncoderRole::Select, 4)
+	                             .chord(ButtonId::Save, ButtonId::Keyboard)
+	                             .s,
+	                .mask = greyed_sidebar()},
+	               10,
+	               true});
+	out.push_back({{.name = "mode_back",
+	                .steps = Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Back).s,
+	                .mask = stale_after_back()},
+	               9,
+	               true});
+	out.push_back({{.name = "undo",
+	                .steps = Steps{}.pad(0, 4).tap(ButtonId::Back).chord(ButtonId::Shift, ButtonId::Back).s,
+	                .mask = undone_column(0)},
+	               11,
+	               true});
+	out.push_back(
+	    {{.name = "undo_two", .steps = Steps{}.pad(1, 4).pad(2, 4).tap(ButtonId::Back).s, .mask = undone_column(2)},
+	     11,
+	     true});
+	out.push_back(
+	    {{.name = "undo_held", .steps = Steps{}.down(0, 4).tap(ButtonId::Back).up(0, 4).s, .mask = undone_column(0)},
+	     11,
+	     true});
+	out.push_back({{.name = "encoders",
+	                .steps = Steps{}
+	                             .turn(EncoderRole::Horizontal, 1)
+	                             .turn(EncoderRole::Vertical, 1)
+	                             .tap(ButtonId::XEnc)
+	                             .tap(ButtonId::YEnc)
+	                             .s,
+	                .mask = sidebar_open()},
+	               14,
+	               true});
+	return out;
+}
+
+} // namespace
+
+/// @brief Where legacy's frozen answers are (`tests/golden/README.md`): recorded from the live `PerformanceView`
+///        before it was deleted, with `PERFORMANCE_ORACLE_OUT` set (the recording form is in history).
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "performance_oracle";
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief Legacy's frozen one-frame answer @p name.
+diff::Frame legacy_answer(std::string_view name) {
+	const std::optional<std::vector<diff::Frame>> frames = frozen(name);
+	return frames && !frames->empty() ? frames->front() : diff::Frame{.model = "not frozen: " + std::string{name}};
+}
+
+// clang-format off
+describe performance_differential("scenes/performance PerformanceScene against PerformanceView's frozen frames", $ {
+	it("holds a frozen file for every case, one frame before the steps and one after each", _ {
+		for (const LedgerCase& lc : cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			expect(frames.has_value()).to_be_true(lc.c.name + " is frozen");
+			if (frames) {
+				expect(frames->size()).to_equal(lc.c.steps.size() + 1);
+			}
+			expect(lc.ledger_row).to_be_greater_than(0);
+		}
+	});
+
+	it("agrees with legacy's frozen frames on every case, on the scene's own shell and through the root view", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		for (const LedgerCase& lc : cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			if (!frames) {
+				continue; // reported above
+			}
+			{
+				diff::FrozenSide legacy{*frames};
+				perf::SceneSide scene{reseed_song, rig.popups};
+				expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
+			}
+			{
+				// The greyout's fade, which the scene's own shell leaves out (D-row 0), is compared here, where the frames
+				// go through the pad driver; the sidebar's second column stays out (`sidebar_open`: a section pad one
+				// unit of blue apart).
+				diff::Case c = lc.c;
+				if (c.mask.pads_d_row == 0) {
+					c.mask = sidebar_open();
+				}
+				diff::FrozenSide legacy{*frames};
+				perf::ShimSide shim{reseed_song, rig.popups};
+				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+			}
+		}
+		g_rig = nullptr;
+	});
+});
+
+/// @brief A layout as the host's port carries it: every column on the low-pass filter, its rows a ramp, two columns on
+///        other params and one latched.
+deluge::ui::scenes::bind::PerformanceLayout host_layout() {
+	namespace gp = deluge::host::chains::param;
+	deluge::ui::scenes::bind::PerformanceLayout layout{};
+	for (size_t x = 0; x < 16; x++) {
+		layout.columns[x].param = gp::kLpfFrequency;
+		for (size_t y = 0; y < 8; y++) {
+			layout.columns[x].row_values[y] = static_cast<int32_t>(y * 10) - 40;
+		}
+	}
+	layout.columns[2].param = gp::kReverbAmount;
+	layout.columns[7].param = gp::kModFXDepth;
+	layout.columns[1].held = true;
+	layout.columns[1].held_row = 6;
+	layout.columns[1].previous_knob_pos = 12;
+	return layout;
+}
+
+/// @brief The layout file legacy wrote with some columns moved, one emptied, rows edited and two presses latched.
+std::string legacy_written_file() {
+	return legacy_answer("layout_file_legacy_wrote").model;
+}
+
+/// @brief The layout file legacy wrote again after reading the host's file for `host_layout()`.
+std::string legacy_rewrote_host_file() {
+	return legacy_answer("layout_file_legacy_rewrote").model;
+}
+
+describe performance_layout_file("the performance view's layout file, written and read by legacy and the host", $ {
+	it("reads what legacy writes: each column's param, its rows' values and its latched presses", _ {
+		namespace gp = deluge::host::chains::param;
+		std::string bytes = legacy_written_file();
+		const std::optional<deluge::ui::scenes::bind::PerformanceLayout> read =
+		    deluge::gui::shell_host::performance_layout_from_xml(
+		        std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()});
+		expect(read.has_value()).to_be_true();
+		if (read) {
+			expect(id_of(read->columns[0].param)).to_equal(gp::kLpfFrequency.value);
+			expect(id_of(read->columns[3].param)).to_equal(gp::kModFXDepth.value);
+			expect(id_of(read->columns[6].param)).to_equal(gp::kTrebleFreq.value);
+			expect(id_of(read->columns[9].param)).to_equal(0u);
+			expect(read->columns[0].row_values[5]).to_equal(33);
+			expect(read->columns[2].row_values[1]).to_equal(-7);
+			expect(read->columns[0].held).to_be_true();
+			expect(read->columns[0].held_row).to_equal(std::optional<int8_t>{5});
+			expect(read->columns[0].previous_knob_pos).to_equal(std::optional<int32_t>{-20});
+			expect(read->columns[5].held).to_be_true();
+			expect(read->columns[5].held_row).to_equal(std::optional<int8_t>{2});
+			expect(read->columns[5].previous_knob_pos).to_equal(std::optional<int32_t>{40});
+			expect(read->columns[1].held).to_be_false();
+		}
+	});
+
+	it("writes back, byte for byte, the file legacy wrote", _ {
+		const std::string file = legacy_written_file();
+		std::string bytes = file; // the reader parses in place
+		const std::optional<deluge::ui::scenes::bind::PerformanceLayout> read =
+		    deluge::gui::shell_host::performance_layout_from_xml(
+		        std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()});
+		expect(read.has_value()).to_be_true();
+		if (read) {
+			expect(deluge::gui::shell_host::performance_layout_to_xml(*read)).to_equal(file);
+		}
+	});
+
+	it("writes a file legacy reads back the same: legacy's own file for what it read is the host's, byte for byte", _ {
+		expect(deluge::gui::shell_host::performance_layout_to_xml(host_layout())).to_equal(legacy_rewrote_host_file());
+	});
+
+	it("reads no layout from bytes that are not a layout file", _ {
+		std::string bytes = "not a layout";
+		expect(deluge::gui::shell_host::performance_layout_from_xml(
+		           std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()})
+		           .has_value())
+		    .to_be_false();
+	});
+});
+
+/// @brief What both sides showed after an outside write.
+struct Both {
+	bool legacy_shown;
+	bool scene_shown;
+	std::string legacy_oled;
+	std::string scene_oled;
+	std::string legacy_pads;
+	std::string scene_pads;
+};
+
+describe performance_outside_writes("an outside write to a param, and the menu's editing mode, against legacy's", $ {
+	/// After @p press, @p scene_act on the scene; its frame after compared with legacy's frozen answer @p name.
+	auto both = [](std::string_view name, const std::vector<diff::Step>& press, auto&& scene_act) {
+		const diff::Frame lf = legacy_answer(name);
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide scene{reseed_song, rig.popups};
+		scene.enter();
+		uint32_t ms = 0;
+		(void)scene.frame(ms);
+		for (const diff::Step& st : press) {
+			scene.feed(st, ++ms);
+			(void)scene.frame(ms);
+		}
+		const bool scene_shown = scene_act();
+		const diff::Frame sf = scene.frame(++ms);
+		g_rig = nullptr;
+		return Both{lf.model == "shown", scene_shown, lf.oled, sf.oled, main_pads(lf), main_pads(sf)};
+	};
+	namespace gp = deluge::host::chains::param;
+
+	it("shows the held column's param at the written value, and claims the write", _ {
+		const Both r = both("outside_held_param", Steps{}.down(0, 4).s,
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("leaves the display and the write alone for a param the held column does not hold", _ {
+		const Both r = both("outside_other_param", Steps{}.down(0, 4).s,
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kReverbAmount, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("brings the view's own display back when no column is held", _ {
+		const Both r = both("outside_no_press", Steps{}.pad(0, 4).s,
+		     [] { return deluge::ui::scenes::performance::performance_scene().showing_param(gp::kLpfFrequency, 20); });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("takes value editing from the menu, the latched columns let go", _ {
+		const Both r = both("outside_value_editing", Steps{}.pad(0, 4).s,
+		     [] {
+			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Value);
+			     return false;
+		     });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+
+	it("takes param editing from the menu, the columns kept", _ {
+		const Both r = both("outside_param_editing", Steps{}.pad(0, 4).s,
+		     [] {
+			     deluge::ui::scenes::performance::performance_scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Param);
+			     return false;
+		     });
+		expect(r.scene_shown).to_equal(r.legacy_shown);
+		expect(r.scene_oled).to_equal(r.legacy_oled);
+		expect(r.scene_pads).to_equal(r.legacy_pads);
+	});
+});
+/// @brief Where an exit left each side: the root's type, whether a menu is over it, whether a stutter is still on, and
+///        whether the view's editing mode is still on.
+struct Exit {
+	int legacy_root;
+	int shim_root;
+	bool legacy_menu;
+	bool shim_menu;
+	bool legacy_stutter;
+	bool shim_stutter;
+	bool legacy_editing;
+	bool shim_editing;
+};
+
+/// @brief Play @p steps (the last at @p last_ms) into legacy's view seated as the root and into the scene's root view,
+///        @p setup run on each side's fresh song first (@p peek: the view opened by a KEYBOARD press at its entry).
+template <typename Setup>
+Exit exit_through(std::string_view name, const std::vector<diff::Step>& steps, Setup&& setup, bool peek = false,
+                  uint32_t last_ms = 0) {
+	Exit out{};
+	perf::Rig rig;
+	g_rig = &rig;
+	const diff::Frame answer = legacy_answer(name);
+	int root = -1;
+	int menu = 0;
+	int stutter = 0;
+	int editing = 0;
+	(void)std::sscanf(answer.model.c_str(), "root=%d menu=%d stutter=%d editing=%d", &root, &menu, &stutter, &editing);
+	out.legacy_root = root;
+	out.legacy_menu = menu != 0;
+	out.legacy_stutter = stutter != 0;
+	out.legacy_editing = editing != 0;
+	{
+		perf::ShimSide shim{reseed_song, rig.popups};
+		shim.enter();
+		setup();
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		if (peek) {
+			scene.keyboard_peek_from(deluge::gui::ui::shellRuntime().nowMs());
+		}
+		uint32_t ms = 0;
+		for (size_t i = 0; i < steps.size(); ++i) {
+			ms = i + 1 == steps.size() && last_ms != 0 ? last_ms : ms + 1;
+			shim.feed(steps[i], ms);
+			(void)shim.frame(ms);
+		}
+		out.shim_root = static_cast<int>(getRootUI()->getUIType());
+		out.shim_menu = getCurrentUI() == &shellHostUI;
+		out.shim_stutter = isUIModeActive(UI_MODE_STUTTERING);
+		out.shim_editing = scene.state().mode != deluge::ui::scenes::performance::EditingMode::Off;
+		currentUIMode = UI_MODE_NONE;
+	}
+	g_rig = nullptr;
+	return out;
+}
+
+/// @brief The song came from the arranger (its automation view off, or on).
+void from_arranger() {
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	automationView.onArrangerView = false;
+}
+void from_arranger_automation() {
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	automationView.onArrangerView = true;
+}
+void from_session() {}
+
+describe performance_exits("the view's exits, through the root view, against legacy's", $ {
+	it("goes back to the session on KEYBOARD", _ {
+		const Exit e = exit_through("exit_keyboard_session", Steps{}.tap(ButtonId::Keyboard).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::SESSION));
+	});
+
+	it("goes back to the arranger on KEYBOARD when the song came from it", _ {
+		const Exit e = exit_through("exit_keyboard_arranger", Steps{}.tap(ButtonId::Keyboard).s, from_arranger);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::ARRANGER));
+	});
+
+	it("goes back to the arranger's automation view on KEYBOARD when the song came from it", _ {
+		const Exit e = exit_through("exit_keyboard_automation", Steps{}.tap(ButtonId::Keyboard).s, from_arranger_automation);
+		automationView.onArrangerView = false;
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::AUTOMATION));
+	});
+
+	it("goes back when the KEYBOARD press that opened it is released after the hold time (the peek)", _ {
+		const Exit e = exit_through("exit_peek_after_hold", Steps{}.up(ButtonId::Keyboard).s, from_session, true, 2000);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::SESSION));
+	});
+
+	it("stays when the KEYBOARD press that opened it is released at once", _ {
+		const Exit e = exit_through("exit_peek_before_hold", Steps{}.up(ButtonId::Keyboard).s, from_session, true, 1);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_root).to_equal(static_cast<int>(UIType::PERFORMANCE));
+	});
+
+	it("leaves its editing mode off when it goes", _ {
+		const Exit e =
+		    exit_through("exit_editing_off", Steps{}.chord(ButtonId::Shift, ButtonId::Keyboard).tap(ButtonId::Keyboard).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+		expect(e.shim_editing).to_equal(e.legacy_editing);
+	});
+
+	it("opens the current clip on CLIP, as legacy does", _ {
+		const Exit e = exit_through("exit_clip", Steps{}.tap(ButtonId::Clip).s, from_session);
+		expect(e.shim_root).to_equal(e.legacy_root);
+	});
+
+	it("releases a held stutter on CLIP", _ {
+		const Exit e = exit_through("exit_stutter_clip", Steps{}.down(15, 3).tap(ButtonId::Clip).s, from_session);
+		expect(e.shim_stutter).to_equal(e.legacy_stutter);
+		expect(e.shim_stutter).to_be_false();
+		expect(e.shim_root).to_equal(e.legacy_root);
+	});
+
+	it("opens the song's menu on SELECT", _ {
+		const Exit e = exit_through("exit_select_menu", Steps{}.tap(ButtonId::SelectEnc).s, from_session);
+		expect(e.shim_menu).to_equal(e.legacy_menu);
+		expect(e.shim_menu).to_be_true();
+	});
+});
+/// @brief The scene's own shell from a fresh visit, fed step by step, each step followed by its frame.
+struct Played {
+	perf::SceneSide& scene;
+	uint32_t ms = diff::kFirstFrameMs;
+	explicit Played(perf::SceneSide& side) : scene(side) {
+		scene.enter();
+		(void)scene.frame(ms);
+	}
+	void steps(const std::vector<diff::Step>& steps) {
+		for (const diff::Step& st : steps) {
+			scene.feed(st, ++ms);
+			(void)scene.frame(ms);
+		}
+	}
+	/// @brief A write to the song's @p param that is not the view's own and not an undo (a gold knob's), its own step.
+	void outside_write(deluge::plugin::ParamId param, int32_t knob_pos) {
+		(void)deluge::gui::shell_host::host_ports().performance->set_knob_pos(param, knob_pos);
+		deluge::gui::shell_host::host_ports().performance->close_step(); // the knob's turn ends its own step
+		(void)scene.frame(++ms);
+	}
+};
+
+describe performance_undo_follows("an undo's re-derived columns, which legacy's frames cannot show", $ {
+	namespace gp = deluge::host::chains::param;
+
+	it("lets a column an undo re-derived go when its lit row is tapped", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone
+		// The column follows the song onto the row its value is on (the low-pass frequency's default, row 7), latched
+		// (D233).
+		const std::optional<int8_t> lit = scene.state().press[0].row;
+		expect(lit).to_equal(std::optional<int8_t>{7});
+		expect(scene.state().press[0].latched).to_be_true();
+		if (lit) {
+			p.steps(Steps{}.pad(0, static_cast<uint8_t>(*lit)).s);
+			expect(scene.state().press[0].row.has_value()).to_be_false();
+		}
+		g_rig = nullptr;
+	});
+
+	it("lights a column again when a redo brings back the press an undo left on no row (D239 fixed)", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.outside_write(gp::kLpfFrequency, 30);           // off every row, its own step
+		p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone: back to 30, no row
+		expect(scene.state().press[0].row.has_value()).to_be_false();
+		p.steps(Steps{}.chord(ButtonId::Shift, ButtonId::Back).s); // the redo
+		expect(scene.state().press[0].row).to_equal(std::optional<int8_t>{3});
+		expect(scene.state().press[0].latched).to_be_true();
+		g_rig = nullptr;
+	});
+
+	it("keeps a latched column whose param a knob moved through an undo of another column", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.steps(Steps{}.pad(0, 2).s);               // the low-pass frequency latched on row 2
+		p.outside_write(gp::kLpfFrequency, 30);     // a gold knob moves it
+		p.steps(Steps{}.pad(1, 5).tap(ButtonId::Back).s); // another column latched, then undone
+		expect(scene.state().press[0].latched).to_be_true();
+		expect(scene.state().press[0].row).to_equal(std::optional<int8_t>{2});
+		g_rig = nullptr;
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
+            performance_outside_writes, performance_exits, performance_undo_follows)

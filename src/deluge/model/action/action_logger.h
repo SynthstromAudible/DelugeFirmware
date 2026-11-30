@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "gui/views/performance_view.h"
 #include "model/action/action.h"
 #include <cstddef>
 #include <cstdint>
@@ -43,8 +42,6 @@ public:
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
-	Action* recordPerformanceViewPress(FXColumnPress fxPressBefore[kDisplayWidth],
-	                                   FXColumnPress fxPressAfter[kDisplayWidth], int32_t xDisplay);
 	void closeAction(ActionType actionType);
 	void closeActionUnlessCreatedJustNow(ActionType actionType);
 	void deleteAllLogs();
@@ -93,11 +90,15 @@ public:
 	void notifyClipRecordingAborted(Clip* clip);
 
 	Action* firstAction[2]{};
+	/// @brief How many undos and redos have been applied: what a view that keeps its own state beside the song's (the
+	///        performance view's presses) compares to tell an undo from any other write.
+	[[nodiscard]] uint32_t revertGeneration() const { return revertGeneration_; }
 
 	/// @brief The Action type a parameter change records into: the recording's while one runs, so live edits join it.
 	ActionType getParameterChangeActionType() const;
 
 private:
+	uint32_t revertGeneration_ = 0;
 	void revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time);
 	void deleteLastActionIfEmpty();
 	void deleteLastAction();

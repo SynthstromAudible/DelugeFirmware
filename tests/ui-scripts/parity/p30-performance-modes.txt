@@ -1,0 +1,34 @@
+# The performance view's two editing modes: SHIFT + KEYBOARD into value editing, a pad picked and its value turned with
+# the select encoder, SHIFT + KEYBOARD again into param editing, a column's param turned, and a third press out.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+1470  button Keyboard down
+1490  button Keyboard up
+1740  snapshot opened
+2000  button Shift down
+2100  button Keyboard down
+2120  button Keyboard up
+2200  button Shift up
+2900  snapshot value_mode
+3200  pad 0 3 down
+3320  pad 0 3 up
+3900  snapshot value_pad
+4200  encoder Select +3
+4900  snapshot value_turned
+5200  button Shift down
+5300  button Keyboard down
+5320  button Keyboard up
+5400  button Shift up
+6100  snapshot param_mode
+6400  pad 2 0 down
+6520  pad 2 0 up
+7100  snapshot param_pad
+7400  encoder Select +1
+8100  snapshot param_turned
+8400  button Shift down
+8500  button Keyboard down
+8520  button Keyboard up
+8600  button Shift up
+9300  snapshot out
+9600  quit

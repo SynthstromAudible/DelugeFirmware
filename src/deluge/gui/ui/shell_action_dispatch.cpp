@@ -33,7 +33,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/performance_view.h"
 #include "gui/views/session_view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -50,6 +49,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h" // SceneKind
 
@@ -65,68 +65,24 @@ using deluge::ui::shell::SceneKind;
 namespace {
 
 /// @brief `EditingMode::selectButtonPress`
-///        (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`), performed on the real
-///        `performanceView`.
+///        (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`): the menu closes and the
+///        performance view, the root beneath it, takes the mode (D236: main opens the view a second time over the
+///        menu, and leaving the mode returns to the menu page; here leaving it lands on the view).
 ///
-/// @param mode What `MenuActionRequest::arg` carried: a `PerformanceEditingMode`
-///        (`MenuActionRequest::arg`).
-///
-/// @par What `DISABLED` does here, and why it is not an assert
-///
-/// **It returns, doing nothing** -- and the reason is that legacy's `DISABLED` arm has no meaning on this side of the
-/// seam. `EditingMode::selectButtonPress`
-/// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`) answers it with `return nullptr`,
-/// which is `SelectChainFn`'s "go up a level" (`ui/scenes/menu/node.h`): a *navigation* answer to the select press. The
-/// dispatcher runs after `MenuScene::after_render` has finished with that press, so there is no navigation left for it
-/// to ask for.
-///
-/// It has also already happened. The port reproduces the whole of legacy's `DISABLED` arm on the
-/// **producing** side: `PerformEditorItem::render` leaves `MenuTick::render_resp.entered` set so
-/// `after_render`'s leaf arm ascends, and files no request at all
-/// (`PerformEditorItem::render`). That is what `MenuActionRequest::arg`'s "never `DISABLED`" promise is made of, and
-/// `tests/integration/ui/scenes/menu_actions_spec.cpp`'s "goes up a level on DISABLED and files nothing" example is
-/// what pins it. So this branch is unreachable through every real path, and is defence in depth rather than behaviour
-/// -- and, being unreachable, it is the one line here no example can redden.
-///
-/// Ignoring rather than asserting, deliberately: the only assert on the device is
-/// `FREEZE_WITH_ERROR`, a hard hang, and hanging the instrument over a menu press would be a worse
-/// answer than a press that does nothing. What must not happen is falling through -- the branch
-/// below is an `if`/`else` exactly as legacy's is, so a `DISABLED` reaching it would take the `else`
-/// that means `PARAM` and open the view in a mode nobody chose.
+/// @param mode What `MenuActionRequest::arg` carried: a `PerformanceEditingMode`, never `DISABLED`
+///        (`PerformEditorItem::render` files no request for it; `menu_actions_spec.cpp` pins that). A `DISABLED`
+///        that reached here anyway does nothing, rather than opening the view in a mode nobody chose.
 void openPerformanceView(PerformanceEditingMode mode) {
 	if (mode == PerformanceEditingMode::DISABLED) {
 		return;
 	}
-
-	// `EditingMode::selectButtonPress`
-	// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`), transcribed branch for branch
-	// rather than collapsed into one assignment, so the two writes stay legible against their source. What is owed here
-	// begins one line INSIDE this `else if`, because the first arm of that same function is the `DISABLED` arm handled
-	// above.
-	if (mode == PerformanceEditingMode::VALUE) {
-		performanceView.defaultEditingMode = true;
-		performanceView.editingParam = false;
-	}
-	else { // PerformanceEditingMode::PARAM
-		performanceView.defaultEditingMode = true;
-		performanceView.editingParam = true;
-	}
-
-	// The reset block of `EditingMode::selectButtonPress`
-	// (`origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`), guard and reason included:
-	// reset the view when the mode changes, but not in param-editing mode, "cause that would reset param assignments to
-	// FX columns".
-	if (!performanceView.editingParam) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStack =
-		    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-		performanceView.resetPerformanceView(modelStack);
-	}
-
-	// The `openUI` call. `origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`'s
-	// `return NO_NAVIGATION` -- stay on the menu page while the view opens over it -- is the producer's half and is
-	// already ported: `PerformEditorItem::render` clears `render_resp.entered`.
-	openUI(&performanceView);
+	closePortedMenu();
+	// The scene resets the presses for value editing and keeps the columns' params for param editing, as legacy's
+	// `resetPerformanceView` guard ("cause that would reset param assignments to FX columns") does.
+	deluge::ui::scenes::performance::performance_scene().set_editing_mode(
+	    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
+	                                          : deluge::ui::scenes::performance::EditingMode::Param);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
 } // namespace

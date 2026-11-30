@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-28 (the root-view program's first root scene: the audio clip view is `AudioClipScene`, `AudioClipView` deleted; params C5b done: the model names params by target, the automation selection a plugin param; C5a done: the UI names params by plugin id; R2 done: every scene on the UI's ports, and the scenes' link to the app cut; Track A step 3, the Deluge synth's state, done: plans A to E merged into `next`; step 1b-i, instrument events, merged, ed5eb290a; P3d-1d / params C4 merged, 77a23d631; the R1 ratchet in place; D18 fixed; the root-view program placed in wave 3; 3d done; the synth line re-planned as Track A and Track B; the UI read interface as of 2026-11-21). Status marks come from the local specs, ledgers and estate captures as last recorded, not from a fresh code audit. The same material, with diagrams, is in
+Last updated 2026-11-29 (the root-view program's second root scene: the performance view is `PerformanceScene`, `PerformanceView` deleted; its first: the audio clip view is `AudioClipScene`, `AudioClipView` deleted; params C5b done: the model names params by target, the automation selection a plugin param; C5a done: the UI names params by plugin id; R2 done: every scene on the UI's ports, and the scenes' link to the app cut; Track A step 3, the Deluge synth's state, done: plans A to E merged into `next`; step 1b-i, instrument events, merged, ed5eb290a; P3d-1d / params C4 merged, 77a23d631; the R1 ratchet in place; D18 fixed; the root-view program placed in wave 3; 3d done; the synth line re-planned as Track A and Track B; the UI read interface as of 2026-11-21). Status marks come from the local specs, ledgers and estate captures as last recorded, not from a fresh code audit. The same material, with diagrams, is in
 the Claude Doc "Deluge Firmware Roadmap".
 
 Items marked **(proposed)** are placements that no recorded plan or ruling fixes yet.
@@ -188,19 +188,22 @@ root views become scenes one at a time, and once none is left the shell is the r
 the rename screen and the context menu the menu opens, all hosted by `ShellHostUI`; the first root scene,
 `AudioClipScene`, which is the audio clip view (`AudioClipView` is deleted): `gui::ui::ShellRootView` roots it on the
 one shell `gui::ui::ShellRuntime` owns, under any menu the guest opens over it, woken every frame while its play cursor
-moves (`Scene::frame_driven`); `GlobalControls`' root-view arms, whose song browsers the host opens through
+moves (`Scene::frame_driven`); the second, `PerformanceScene`, which is the performance view (`PerformanceView` is
+deleted): its FX columns write the song's params through `PerformanceParams`, its layout file is the host's
+(`PerformanceLayouts`), and what it leaves to the session or arranger beneath it (their sidebar and encoders, the
+exits) goes through `PerformanceRoot`; `GlobalControls`' root-view arms, whose song browsers the host opens through
 `RootViews`; the song load and save browsers (`SongLoadScene`, `SaveScene`), on the browse core the sample browser
 shares (`browser::FileBrowse`, `browser::FavouritesRow`), driving the `SongLoader` and `SongSaver` machines through the
 `SongLoad`, `SongSave` and `SongPreview` ports, and its preset rows, whose documents the `DocumentSaver` machine
 writes through the `PresetSave` port. A root view's spec compares it with the legacy view's answers and frames, frozen before the view went
-(`tests/golden/ui/audio_clip_oracle/`), through the differential driver (`tests/integration/ui/scenes/support/differential/`).
+(`tests/golden/ui/audio_clip_oracle/`, `tests/golden/ui/performance_oracle/`), through the differential driver (`tests/integration/ui/scenes/support/differential/`).
 
 The small-UIs stage runs as five sub-projects (decided 2026-11-27):
 
 | # | Sub-project | Status |
 | --- | --- | --- |
 | 1 | The differential driver, the root-scene host, the audio clip view as a root scene | Done |
-| 2 | The performance view (the 2026-10-13 `PerformanceScene` design is an input; takes the view's 45 `no-param-kind-outside-runtime` entries) | Needs 1 |
+| 2 | The performance view | Done: `PerformanceScene` is the performance view, frozen against legacy's (`tests/golden/ui/performance_oracle/`); the view's 45 `no-param-kind-outside-runtime` entries are gone with it; a press files no undo record of its own (the param write's is the step, and an undo re-derives the lit rows from the song: D233, D234); the menu's editing-mode item closes the menu and sets the view's mode (D236) |
 | 3 | The keyboard view | Needs 1; may share a merge and an emulator sweep with 2 |
 | 4 | The load and save browsers (song, preset, pattern, kit row), a guest | 4a done: the song load and save browsers are scenes, frozen against legacy's (`tests/golden/ui/song_browser_oracle/`). 4b-1 done: the synth, kit, MIDI-preset and kit-row saves are rows of `SaveScene` on the `DocumentSaver` machine (`tests/golden/ui/preset_browser_oracle/`). 4b-2 done: the preset load browser is `PresetLoadScene` on the `PresetLoad` port, over the browse session (`PresetLoadSession`) and the preset acquirer (`PresetAcquirer`) taken out of the legacy UI (`tests/golden/ui/preset_load_oracle/`). 4c done: the pattern and MIDI device saves are `SaveScene` rows, the clip view's MIDI device load opens `BrowserScene`'s definition row, and the pattern load browser is `PatternLoadScene` on the `PatternLoad` port over `PatternLoader` (`tests/golden/ui/pattern_browser_oracle/`); `LoadUI`, `SaveUI` and `SlotBrowser` are gone |
 | 5 | The song context menus, and the context menu drawn as present step and view | Done: clear song, the stem export's two and the song menu's MIDI LEARN and SONG MACROS are context-menu descriptors. Rename and qwerty were already views; rename's remaining openers (the arranger's, clip settings', the automation view's) go with those views |
@@ -212,7 +215,7 @@ and the full sweep against `main` once per sub-project.
 
 | Stage | Wave | Delivers | Needs first |
 | --- | --- | --- | --- |
-| Small UIs | 3 | Scenes for the audio clip view (done), the keyboard view, the performance view, the song, preset, pattern and kit-row load and save browsers, the qwerty and rename screens, the song context menus and the clip view's MIDI-definition browser | R2 |
+| Small UIs | 3 | Scenes for the audio clip view (done), the keyboard view, the performance view (done), the song, preset, pattern and kit-row load and save browsers, the qwerty and rename screens, the song context menus and the clip view's MIDI-definition browser | R2 |
 | Big views | 3 | Scenes for the instrument clip view, the session view, the arranger and the automation view, built on P5's topology (track = chain, kit = a `Kit` of `KitRow`s) beside R3's re-keyed readers | Small UIs; P5 topology |
 | Shell as root | 3 | The shell boots into the root scenes; `ShellHostUI` and the glue that forwards input to legacy root views are deleted | Big views |
 

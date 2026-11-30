@@ -9,14 +9,20 @@
 #include "support/audio_clip_rig.h"
 
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/performance_root.h"
+#include "gui/views/view.h"
+#include "host/chains/params.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
@@ -24,6 +30,9 @@
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;
 using deluge::gui::ui::shellRuntime;
+using deluge::ui::scenes::performance::default_layout;
+using deluge::ui::scenes::performance::kPerformanceSceneKind;
+using deluge::ui::scenes::performance::performance_scene;
 
 namespace {
 
@@ -202,4 +211,247 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 });
 // clang-format on
 
-DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body)
+/// @brief A layout file that arrives late: pending until `arrive`, then the layout it was given.
+struct LateLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
+	deluge::ui::scenes::bind::PerformanceLayout layout{};
+	bool arrived = false;
+	bool absent = false; ///< the card has no layout file: the read ends Absent at the first poll
+	int requests = 0;
+	void request_read() override { requests++; }
+	[[nodiscard]] deluge::ui::scenes::bind::LayoutRead poll(deluge::ui::scenes::bind::PerformanceLayout& out) override {
+		if (absent) {
+			return deluge::ui::scenes::bind::LayoutRead::Absent;
+		}
+		if (!arrived) {
+			return deluge::ui::scenes::bind::LayoutRead::Pending;
+		}
+		out = layout;
+		return deluge::ui::scenes::bind::LayoutRead::Ready;
+	}
+	bool refuse = false; ///< the card refuses the write
+	bool write(const deluge::ui::scenes::bind::PerformanceLayout&) override { return !refuse; }
+};
+
+/// @brief The performance scene's ports for a spec: the app's, with @p layouts for the layout file. Put back at scope
+/// end.
+struct PerformancePorts {
+	explicit PerformancePorts(deluge::ui::scenes::bind::PerformanceLayouts& layouts)
+	    : ports(deluge::gui::shell_host::host_ports()) {
+		ports.performance_layouts = &layouts;
+		performance_scene().set_ports(&ports);
+		performance_scene().reset();
+	}
+	~PerformancePorts() {
+		performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		performance_scene().reset();
+	}
+	PerformancePorts(const PerformancePorts&) = delete;
+	PerformancePorts& operator=(const PerformancePorts&) = delete;
+	deluge::ui::scenes::bind::Ports ports;
+};
+
+/// @brief Seat the performance view's scene as legacy's root and open it.
+bool open_performance_root(Rig& r) {
+	r.seed(Sentinel{});
+	setRootUILowLevel(&performanceView);
+	return performanceView.opened();
+}
+
+// clang-format off
+describe shell_root_view_performance("gui::ui::ShellRootView over the performance scene", $ {
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kPerformanceSceneKind);
+		expect(shellRuntime().rootHost() == &performanceView).to_equal(true);
+		expect(open_menu_over(r)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kPerformanceSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(getCurrentUI() == &performanceView).to_equal(true);
+	});
+
+	it("shows its own display again when a menu over it closes, an FX display from a pad under the menu gone", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		expect(open_menu_over(r)).to_be_true();
+		// A pad the menu hands on (`SoundEditor::padAction`'s performance-view arm): the root scene's alone.
+		(void)performanceView.padAction(0, 4, 64);
+		expect(performance_scene().state().fx_display.has_value()).to_be_true();
+		(void)performanceView.padAction(0, 4, 0);
+		shellHostUI.closeNow();
+		expect(performance_scene().state().fx_display.has_value()).to_be_false();
+	});
+
+	it("leaves the sidebar's grid-mode pads to the menu over it, so no transition waits for the menu to close", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		r.seed(Sentinel{});
+		r.f.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		r.f.song->persistentView.lastClipInstanceEnteredStartPos = -1;
+		setRootUILowLevel(&performanceView);
+		expect(performanceView.opened()).to_be_true();
+		expect(open_menu_over(r)).to_be_true();
+		// The pad the menu hands on: a grid-mode pad of the sidebar's second column.
+		(void)performanceView.padAction(kDisplayWidth + 1, GridMode::GREEN, 64);
+		(void)performanceView.padAction(kDisplayWidth + 1, GridMode::GREEN, 0);
+		shellHostUI.closeNow();
+		(void)performanceView.timerCallback();
+		expect(getRootUI() == &performanceView).to_equal(true);
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == performance_scene().pad_regions()).to_equal(true);
+		expect(open_menu_over(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions() == performance_scene().pad_regions()).to_equal(true);
+	});
+
+	it("answers the performance view's own traits: the song's knobs, no clip screen, the view's type", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		expect(performanceView.getUIModControllableContext() == UIModControllableContext::SONG).to_equal(true);
+		expect(performanceView.toClipMinder() == nullptr).to_equal(true);
+		expect(rootUIIsClipMinderScreen()).to_be_false();
+		expect(performanceView.getUIType() == UIType::PERFORMANCE).to_equal(true);
+		expect(getRootUI() == &performanceView).to_equal(true);
+		expect(r.f.song->persistentView.affectEntire).to_be_true();
+	});
+
+	it("opens on the default layout before the layout file is read, and takes the file's once it arrives", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		namespace gp = deluge::host::chains::param;
+		for (auto& column : layouts.layout.columns) {
+			column.param = gp::kReverbAmount;
+		}
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		(void)performanceView.timerCallback();
+		expect(layouts.requests).to_equal(1);
+		expect(performance_scene().state().layout[0].param.value_or(deluge::plugin::ParamId{}).value)
+		    .to_equal(default_layout()[0].param.value_or(deluge::plugin::ParamId{}).value);
+		layouts.arrived = true;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		(void)performanceView.timerCallback();
+		expect(performance_scene().state().layout[0].param.value_or(deluge::plugin::ParamId{}).value)
+		    .to_equal(gp::kReverbAmount.value);
+	});
+
+	it("keeps a column's default row values for the rows its layout file does not give", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		namespace gp = deluge::host::chains::param;
+		layouts.layout.columns[0].param = gp::kLpfFrequency;
+		layouts.layout.columns[0].row_values[2] = 11; // the file gives row 3 alone
+		layouts.layout.columns[0].rows_read[2] = true;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		(void)performanceView.timerCallback();
+		const auto defaults = performance_scene().state().layout[0].row_values;
+		layouts.arrived = true;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		(void)performanceView.timerCallback();
+		const auto read = performance_scene().state().layout[0].row_values;
+		expect(read[2]).to_equal(11);
+		expect(read[5]).to_equal(defaults[5]);
+		expect(read[0]).to_equal(defaults[0]);
+	});
+
+	it("keeps its changes to save when the card refuses the layout file's write", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 64);
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 0);
+		(void)performanceView.timerCallback(); // latched: a change to save
+		expect(performance_scene().state().any_changes_to_save).to_be_true();
+		const auto chord = [] {
+			(void)performanceView.buttonAction(deluge::hid::button::SAVE, true);
+			(void)performanceView.timerCallback();
+			(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+			(void)performanceView.timerCallback();
+			(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, false);
+			(void)performanceView.buttonAction(deluge::hid::button::SAVE, false);
+			(void)performanceView.timerCallback();
+		};
+		layouts.refuse = true;
+		chord();
+		expect(performance_scene().state().any_changes_to_save).to_be_true();
+		layouts.refuse = false;
+		chord();
+		expect(performance_scene().state().any_changes_to_save).to_be_false();
+	});
+
+	it("gives a quantized stutter column its length rows when the knobs reach the song only at the view's focus", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts;
+		layouts.absent = true;
+		PerformancePorts ports{layouts};
+		r.seed(Sentinel{});
+		deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
+		                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		view.setActiveModControllableTimelineCounter(r.f.clip); // the knobs on a clip until the view's focus
+		setRootUILowLevel(&performanceView);
+		expect(performanceView.opened()).to_be_true();
+		(void)performanceView.timerCallback();
+		size_t stutter = 16;
+		for (size_t x = 0; x < 16; x++) {
+			if (performance_scene().state().layout[x].param == deluge::host::chains::param::kStutterRate) {
+				stutter = x;
+			}
+		}
+		expect(stutter).to_be_less_than(size_t{16});
+		if (stutter < 16) {
+			expect(performance_scene().state().layout[stutter].row_values[0])
+			    .to_equal(deluge::ui::scenes::performance::kQuantizedStutterRowValues[0]);
+		}
+	});
+
+	it("keeps its columns across a visit, and reads the file once", _ {
+		Guard guard;
+		Rig r;
+		LateLayouts layouts; // never arrives: the default layout's columns
+		PerformancePorts ports{layouts};
+		expect(open_performance_root(r)).to_be_true();
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 64);
+		(void)performanceView.timerCallback();
+		(void)performanceView.padAction(0, 4, 0);
+		(void)performanceView.timerCallback();
+		expect(performance_scene().state().press[0].latched).to_be_true();
+		expect(performanceView.opened()).to_be_true();
+		(void)performanceView.timerCallback();
+		expect(layouts.requests).to_equal(1);
+		expect(performance_scene().state().press[0].latched).to_be_true();
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance)
