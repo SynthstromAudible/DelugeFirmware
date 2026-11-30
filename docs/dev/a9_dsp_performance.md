@@ -1067,6 +1067,37 @@ voice-sample at the output rate:
 - `BENCH-INFO`: `build_saw_bands_cycles` 71,696,461 and `build_tri_bands_cycles` 39,297,114 (about 0.18 s and 0.10 s),
   caches cold, once at boot.
 
+### SUPER: seven copies of the phasor
+
+`Mode::SUPER` (`src/dsp/float/warp/warp_osc.h`) turns the oscillator's phasor into up to seven detuned copies, each
+read through the oscillator's shape and summed at Szabo's normalised gains; the other slot's warp acts on every copy,
+an output warp once on the sum. Six `float_warp` cases, three runs of one image on the rig (2026-11-30), cycles per
+voice-sample at n = 128, mean ± sd:
+
+| case | cycles | against |
+|---|---:|---|
+| fp_warp_super_x1_poly4 (saw, 7 copies, 1×) | 228.95 ± 0.01 | fp_warp_dry_x1_poly4 26.98: 32.7 per copy |
+| fp_warp_super_count3_x1_poly4 | 98.12 ± 0.01 | 32.7 per copy |
+| fp_warp_super_pulse_x1_poly4 | 326.91 ± 0.01 | 1.43× the saw (two reads per copy) |
+| fp_warp_super_x1_mono | 385.1 (two runs; the third 474.6, with 12 % more instructions) | Poly4 1.68× as fast per voice |
+| fp_warp_super_pm_poly4 (2×) | 666.28 ± 0.03 | fp_warp_pm_poly4 93.93: 7.1× |
+| fp_warp_super_fold_poly4 (2×) | 516.94 ± 0.06 | fp_warp_fold_poly4 113.71: 4.5× |
+
+- **A copy costs about 33 cycles**, a little over one plain oscillator at 1× (27): its own phasor pass, its read, and
+  the add at its gain. The cost is linear in the count.
+- **Beside a warp at 2×** a copy costs its phasor and read at twice the rate plus the warp's pass, so PM (a read warp,
+  per copy) costs 7.1× PM alone, and fold (an output warp, once on the sum) 4.5×. The spec's estimates (180–200 alone,
+  550–650 beside a read warp, 420–450 beside an output warp) were low by 15 to 25 %.
+- **The block carries three values, not fourteen.** The first build kept each copy's increment and gain in
+  `OscBlockT`, and the pool moved them every block for every warp voice, SUPER on or not: the Poly4 warp voice went
+  from 262.09 to 279.64 cycles per voice-sample (`fp_pool_warp_4`, data-cache stalls 2.3 → 14.6), dire 153.33 →
+  166.57. The block now carries the detune and the centre and side gains, and the render works out each copy's
+  increment once per block as linear FM works out an increment; the voice measures 259.95 (dire 151.15, Mono bank
+  669.51 against 685.90). The state still carries twelve phasors (the side copies and their dry phasors).
+- The plain oscillator cases moved with the render's new branch: dry 2× 65.71 (68.55 before), PM 93.93 (96.44),
+  sync 80.23, while the scalar PM case rose to 286.51 (274.18); the pool's Mono bank, the scalar path that matters,
+  fell.
+
 ## Float voice pool
 
 `float_pool` list (`docs/dev/device_benchmarking.md`): the float voice slice's BLEP voice (BLEP saw → LP SVF → envelope
