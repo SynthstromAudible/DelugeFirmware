@@ -8,12 +8,12 @@
 /// leave it.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
@@ -54,13 +54,13 @@ using deluge::ui::scenes::menu_scene;
 
 /// @brief The isomorphic keyboard on @p clip, scrolled to 60 with rows a fourth apart: a turn of 1 makes it 61.
 void seat_isomorphic(InstrumentClip* clip) {
-	clip->keyboardState.currentLayout = KeyboardLayoutType::KeyboardLayoutTypeIsomorphic;
-	clip->keyboardState.isomorphic.rowInterval = 5;
-	clip->keyboardState.isomorphic.scrollOffset = 60;
+	clip->keyboardState.layout = deluge::project::KeyboardLayout::Isomorphic;
+	clip->keyboardState.isomorphic.row_interval = 5;
+	clip->keyboardState.isomorphic.scroll_offset = 60;
 }
 
 int32_t keyboard_scroll(InstrumentClip* clip) {
-	return clip->keyboardState.isomorphic.scrollOffset;
+	return clip->keyboardState.isomorphic.scroll_offset;
 }
 
 /// @brief The LPF page (SHIFT + its frequency's pad) over @p root, on the guest, ticked once.

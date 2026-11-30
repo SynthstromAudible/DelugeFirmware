@@ -77,6 +77,7 @@ struct RecordingEdits final : bind::ClipEdits {
 		log.add(std::string{"affect_entire:"} + (on ? "1" : "0"));
 	}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
+	void set_on_automation(deluge::project::ClipAddress, bool) override {}
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}
 	void set_keyboard_state(deluge::project::ClipAddress, const deluge::project::KeyboardState&) override {}
 };

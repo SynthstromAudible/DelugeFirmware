@@ -8,6 +8,7 @@
 #include "ui/views/oled/clip_name.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -107,11 +108,14 @@ void KeyboardScene::bind_sidebar(const UiContext* ctx) {
 }
 
 void KeyboardScene::exit_audition() {
-	if (!refresh(nullptr)) {
-		return;
+	if (refresh(nullptr)) {
+		release_pads();
+		store();
 	}
-	release_pads();
-	store();
+	// Out of audition mode whether or not a note was held, as legacy's `exitAuditionMode` leaves it.
+	if (ports_ != nullptr && ports_->clip_notes != nullptr) {
+		ports_->clip_notes->set_auditioning(false);
+	}
 }
 
 void KeyboardScene::scale_changed() {
@@ -147,7 +151,8 @@ void KeyboardScene::kill_column_switch_key(int32_t x) {
 }
 
 void KeyboardScene::instrument_changed(bool synth, bool dx) {
-	if (!refresh(nullptr)) {
+	// A layout with columns follows the instrument; norns has none (legacy's `ColumnControlsKeyboard` override).
+	if (!refresh(nullptr) || !layout().has_columns()) {
 		return;
 	}
 	sidebar_.instrument_changed(synth, dx);
@@ -168,6 +173,11 @@ Layout& KeyboardScene::layout() {
 void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
 	clip_ = clip;
 	model_ = model;
+	clip_led_blinks_.reset();
+	clip_led_restart_ = false;
+	// The clip name's scrollers start over, as legacy's `renderOLED` set them up on each opening.
+	name_scroll_ = {};
+	info_scroll_ = {};
 	if (!refresh(nullptr)) {
 		return;
 	}
@@ -453,7 +463,25 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 			keyboard_used_ = false;
 		}
 		keyboard_held_ = event.on;
+		// Released unused, with nothing else going on: back to the clip's own view.
+		if (!event.on && !keyboard_used_ && !auditioning() && !scale_held_ && ports_->root_views != nullptr) {
+			if (ctx_.clip.on_automation) {
+				ports_->root_views->to_automation();
+			}
+			else {
+				ports_->root_views->to_instrument_clip();
+			}
+		}
 		return handled();
+	case ButtonId::Clip:
+		// The view KEYBOARD goes back to: the clip view or its automation view, CLIP's LED blinking for the latter.
+		if (event.on && ports_->clip_edits != nullptr) {
+			const bool to_automation = !ctx_.clip.on_automation;
+			ports_->clip_edits->set_on_automation(ctx_.clip.clip, to_automation);
+			clip_led_blinks_ = to_automation;
+			clip_led_restart_ = to_automation;
+		}
+		return repainted();
 	case ButtonId::XEnc:
 		x_enc_held_ = event.on;
 		break;
@@ -640,6 +668,14 @@ views::grid::Playhead KeyboardScene::present_playhead() const {
 	return d;
 }
 
+views::grid::NoteKeyboardPads KeyboardScene::transition_pads() {
+	if (refresh(nullptr)) {
+		layout().horizontal(0, false, pressed_, x_enc_held_);
+		layout().precalculate();
+	}
+	return present_pads();
+}
+
 void KeyboardScene::render_grid(widgets::grid::GridFrame& frame) {
 	views::grid::note_keyboard_pads(frame, present_pads());
 	// Last, over the whole image, as the driver applies legacy's tick squares on the way out.
@@ -657,6 +693,13 @@ void KeyboardScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFram
 
 void KeyboardScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Keyboard), kOn);
+	if (clip_led_blinks_) {
+		(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Clip),
+		                *clip_led_blinks_ ? widgets::core::LedState::shared(widgets::core::BlinkRate::Normal) : kOn);
+		if (std::exchange(clip_led_restart_, false)) {
+			frame.restart(widgets::core::BlinkRate::Normal);
+		}
+	}
 	if (refresh(nullptr)) {
 		controls_.leds(frame, ctx_.clip);
 	}

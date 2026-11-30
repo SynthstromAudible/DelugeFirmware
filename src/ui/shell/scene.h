@@ -638,7 +638,7 @@ public:
 	///     three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do (`gui/ui/ui.cpp`'s hooks call
 	///     `root_knobs::turn`/`mod_button`/`push` instead). `grep "public RootUI"` finds exactly two classes in the
 	///     tree, `TimelineView` (`gui/views/timeline_view.h`) and `KeyboardScreen`
-	///     (`gui/ui/keyboard/keyboard_screen.h`), and **both** forward to `View::buttonAction`
+	///     (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), and **both** forward to `View::buttonAction`
 	///     (`TimelineView::buttonAction` in `gui/views/timeline_view.cpp`, `KeyboardScreen::buttonAction`). So "is the
 	///     current UI the root UI" is not an approximation of that reachability rule -- it **is** the rule, exactly.
 	///

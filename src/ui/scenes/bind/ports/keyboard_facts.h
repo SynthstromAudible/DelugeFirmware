@@ -31,6 +31,7 @@ struct KeyboardClip {
 	int32_t colour_offset = 0;                          ///< the clip's colour offset (velocity drums' hues)
 	music::Scale scale = music::NO_SCALE;               ///< the song's scale, if it is a preset one
 	music::Spelling spelling = music::Spelling::Sharps; ///< how note names are spelled in the song's key
+	bool on_automation = false; ///< the clip's own view is its automation view (where KEYBOARD goes back to)
 	bool operator==(const KeyboardClip&) const = default;
 };
 

@@ -22,9 +22,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/keyboard/keyboard_state_bridge.h"
-#include "gui/ui/keyboard/layout.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -73,11 +70,6 @@ extern bool shiftCurrentlyStuck;
 
 /// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
 /// @{
-namespace deluge::gui::ui::keyboard {
-/// @brief Legacy's seven layouts (`keyboard_screen.cpp`), for resetting what each keeps of its own.
-extern std::array<KeyboardLayout*, KeyboardLayoutType::KeyboardLayoutTypeMaxElement> layout_list;
-} // namespace deluge::gui::ui::keyboard
-
 namespace PadLEDs {
 extern uint32_t greyoutCols;
 extern uint32_t greyoutRows;
@@ -155,12 +147,11 @@ inline std::string recorded() {
 inline std::string keyboard_state() {
 	const auto& k = static_cast<InstrumentClip*>(currentSong->getCurrentClip())->keyboardState;
 	return std::format("layout={} iso={},{} inkey={},{} piano={},{} drums={},{} chord={},{} lib={},{} cols={},{}",
-	                   static_cast<int32_t>(k.currentLayout), k.isomorphic.scrollOffset, k.isomorphic.rowInterval,
-	                   k.inKey.scrollOffset, k.inKey.rowInterval, k.piano.scrollOffset, k.piano.noteOffset,
-	                   k.drums.scroll_offset, k.drums.zoom_level, k.chord.noteOffset, k.chord.modOffset,
-	                   k.chordLibrary.scrollOffset, k.chordLibrary.noteOffset,
-	                   static_cast<int32_t>(k.columnControl.leftColFunc),
-	                   static_cast<int32_t>(k.columnControl.rightColFunc));
+	                   static_cast<int32_t>(k.layout), k.isomorphic.scroll_offset, k.isomorphic.row_interval,
+	                   k.in_key.scroll_offset, k.in_key.row_interval, k.piano.scroll_offset, k.piano.note_offset,
+	                   k.drums.scroll_offset, k.drums.zoom_level, k.chord.note_offset, k.chord.mod_offset,
+	                   k.chord_library.scroll_offset, k.chord_library.note_offset, static_cast<int32_t>(k.columns.left),
+	                   static_cast<int32_t>(k.columns.right));
 }
 
 /// @brief The digest both sides are compared on: the note log, the recorded notes, the keyboard state, the clip's
@@ -247,8 +238,7 @@ struct Rig {
 		spec::make_current(f.song);
 		f.song->setCurrentClip(f.clip);
 		if (kind == SongKind::SynthStored || kind == SongKind::SynthSavedDrums) {
-			namespace kbd = deluge::gui::ui::keyboard;
-			deluge::project::KeyboardState saved = kbd::to_project(f.clip->keyboardState);
+			deluge::project::KeyboardState& saved = f.clip->keyboardState;
 			if (kind == SongKind::SynthStored) {
 				saved.columns.left = deluge::project::KeyboardColumn::ChordMem;
 				saved.columns.right = deluge::project::KeyboardColumn::Chord;
@@ -263,7 +253,6 @@ struct Rig {
 			else {
 				saved.layout = deluge::project::KeyboardLayout::Drums;
 			}
-			kbd::from_project(saved, f.clip->keyboardState);
 		}
 		// The clip is its instrument's active clip, as a loaded song's current clip is: the mod column and the notes
 		// reach the instrument's params through it.
@@ -280,107 +269,6 @@ inline constexpr const char* kUiOverView = "(a UI over the view)";
 
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
-
-/// @brief Legacy's `KeyboardScreen`, driven through its own hooks with legacy's held-button state set first, read back
-///        through `UI`'s public render hooks (the screen's own are private).
-class LegacySide final : public diff::Side {
-public:
-	/// @param enter_view Runs the view's entry for a case: a fresh song of the case's kind, the view opened on it.
-	LegacySide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : enter_view_(enter_view), popups_(popups) {}
-
-	void enter() override {
-		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
-		display->cancelPopup();
-		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
-		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
-		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
-		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
-		currentUIMode = UI_MODE_NONE;
-		// The keyboard greys and flashes nothing: what the scene side's shell left is not legacy's.
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
-		// Each layout's velocity is the layout's own, not the clip's: as a fresh boot finds it, as the scene's reset.
-		// So are its notes: a layout left with a note held keeps it until it next evaluates (D245).
-		for (deluge::gui::ui::keyboard::KeyboardLayout* l : deluge::gui::ui::keyboard::layout_list) {
-			if (l != nullptr) {
-				l->velocity = 64;
-				l->getNotesState() = {};
-			}
-		}
-		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
-		AudioEngine::audioSampleTimer = base_samples_;
-		enter_view_();
-		(void)static_cast<UI&>(keyboardScreen).opened();
-		popups_.clear();
-	}
-
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			(void)keyboardScreen.buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)keyboardScreen.padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				keyboardScreen.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)keyboardScreen.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)keyboardScreen.verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t /*at_ms*/) override {
-		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		static_cast<UI&>(keyboardScreen).renderOLED(deluge::hid::display::OLED::main);
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		// The screen writes an occupancy mask on every render, so it gets one.
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
-			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
-			out.oled = kUiOverView;
-			out.pads = {};
-		}
-		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
-		popups_.clear();
-		return out;
-	}
-
-private:
-	static constexpr uint32_t kSamplesPerMs = 44;
-	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture& popups_;
-	uint32_t base_samples_ = 0;
-};
 
 /// @brief `KeyboardScene` on a shell of its own over fake surfaces, fed as the shell feeds a root scene (a pad at the
 ///        press, the rest lowered), the real services after it as the router runs them, read back from the surfaces.
@@ -545,7 +433,7 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `keyboardSceneView`, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
+/// @brief `keyboardScreen`, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
 class ShimSide final : public diff::Side {
 public:
 	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
@@ -579,6 +467,9 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
+		// The keyboard greys and flashes nothing: what an earlier case or spec left is not this case's.
+		::PadLEDs::greyoutCols = 0;
+		::PadLEDs::greyoutRows = 0;
 		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
 		currentUIMode = UI_MODE_NONE;
 		nullifyUIs();
@@ -596,9 +487,9 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&keyboardSceneView);
-		(void)keyboardSceneView.opened();
-		(void)keyboardSceneView.timerCallback();
+		setRootUILowLevel(&keyboardScreen);
+		(void)keyboardScreen.opened();
+		(void)keyboardScreen.timerCallback();
 		popups_.clear();
 	}
 
@@ -607,21 +498,21 @@ public:
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
-			(void)keyboardSceneView.buttonAction(legacy_button(s.button), s.down);
+			(void)keyboardScreen.buttonAction(legacy_button(s.button), s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)keyboardSceneView.padAction(s.x, s.y, s.down ? 64 : 0);
+			(void)keyboardScreen.padAction(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
 			if (s.encoder == widgets::core::EncoderRole::Select) {
-				keyboardSceneView.selectEncoderAction(s.detents);
+				keyboardScreen.selectEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)keyboardSceneView.horizontalEncoderAction(s.detents);
+				(void)keyboardScreen.horizontalEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)keyboardSceneView.verticalEncoderAction(s.detents);
+				(void)keyboardScreen.verticalEncoderAction(s.detents);
 			}
 			break;
 		}
@@ -630,7 +521,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The guest's timer: the shell draws and sends its frame.
-		(void)keyboardSceneView.timerCallback();
+		(void)keyboardScreen.timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -641,7 +532,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)keyboardSceneView.timerCallback();
+			(void)keyboardScreen.timerCallback();
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
@@ -649,8 +540,12 @@ public:
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)keyboardSceneView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)keyboardSceneView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		// While a pad animation runs (SESSION's collapse) the animation owns the pads, as legacy's `renderMainPads`
+		// answered by drawing nothing then.
+		if (!isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+			(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+			(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		}
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 				const RGB c =

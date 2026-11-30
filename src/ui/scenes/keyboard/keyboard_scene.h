@@ -52,6 +52,10 @@ public:
 	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
 	/// @brief Nothing: the view has no timeline scroll or zoom to restore (the root host's contract).
 	void navigation_restored() {}
+	/// @brief Legacy drew the whole screen again (the view opened, a UI over it closed, a popup ended), which set the
+	///        clip name's side-scrollers up afresh: the scrolls start over.
+	/// @return True: the screen is drawn again.
+	bool whole_screen_rendered() { return true; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
 	void instrument_changed(bool synth, bool dx);
 
@@ -92,6 +96,9 @@ public:
 
 	/// @brief The pads as drawn now (a spec reads it).
 	[[nodiscard]] views::grid::NoteKeyboardPads present_pads();
+	/// @brief The current clip's pads before the view opens on it, for the transition into the view: its scroll put
+	///        in range and its colours worked out, nothing stored.
+	[[nodiscard]] views::grid::NoteKeyboardPads transition_pads();
 	/// @brief The recording tick square: the top row's, red while recording linearly, as the play cursor setting
 	///        shows it (legacy's `graphicsRoutine`).
 	[[nodiscard]] views::grid::Playhead present_playhead() const;
@@ -157,6 +164,9 @@ private:
 
 	bool keyboard_held_ = false; ///< KEYBOARD down: SELECT cycles the layout
 	bool keyboard_used_ = false; ///< KEYBOARD's hold did something, so its release does not leave
+	/// CLIP's LED once CLIP has been pressed in the view: blinking while the clip's own view is its automation view.
+	std::optional<bool> clip_led_blinks_;
+	bool clip_led_restart_ = false; ///< the blink starts lit now, as legacy's `blinkLed` starts one
 	bool x_enc_held_ = false;
 	bool scale_held_ = false;   ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
 	bool scale_toggle_ = false; ///< SCALE's release toggles scale mode: nothing else used the hold

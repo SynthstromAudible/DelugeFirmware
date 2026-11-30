@@ -663,6 +663,7 @@ struct RecordingRootViews final : RootViews {
 	bool takes_shortcuts = false;   ///< what `menu_shortcut_pad` answers
 	void to_session_or_arranger() override { calls.emplace_back("session"); }
 	void to_automation() override { calls.emplace_back("automation"); }
+	void to_instrument_clip() override { calls.emplace_back("instrument clip"); }
 	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
 		calls.push_back(std::format("shortcut {} {} {}", x, y, on ? "on" : "off"));
 		return takes_shortcuts;

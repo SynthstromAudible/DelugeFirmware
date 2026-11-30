@@ -21,7 +21,9 @@
 /// @brief The keyboard view: `KeyboardScene` as a legacy root view, hosted on the shared shell, and what the code
 ///        outside the view asks of it.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 
@@ -30,12 +32,12 @@ class KeyboardScene;
 }
 class Instrument;
 
-/// @brief The keyboard scene as a root view. Until the flip legacy's `keyboardScreen` is the view the firmware roots;
-///        this instance is the one the specs drive.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardSceneView;
+/// @brief The keyboard view, which legacy code roots (`changeRootUI(&keyboardScreen)`) and compares against.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen;
 
-/// @name What the code outside the view asks of it while it is the root (legacy's `KeyboardScreen` members). Each does
-///       nothing under any other root.
+/// @name What the code outside the view asks of it (legacy's `KeyboardScreen` members). The layout refresh and the
+///       instrument change act on the current clip whichever view is the root, as legacy's did; the rest do nothing
+///       under any other root.
 /// @{
 /// @brief Let go of every held pad, ending its notes (`exitAuditionMode`).
 void keyboardExitAuditionMode();
@@ -49,4 +51,8 @@ void keyboardInstrumentChanged(Instrument* instrument);
 void keyboardKillColumnSwitchKey(int32_t x);
 /// @brief The view opened behind something else (`openedInBackground`).
 void keyboardOpenedInBackground();
+/// @brief The current clip's keyboard drawn into @p image for the transition into the view: every main pad occupied
+///        in @p occupancy, as legacy's `renderMainPads` marked them, and the sidebar too when @p sidebar.
+void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+                            uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar);
 /// @}

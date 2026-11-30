@@ -24,6 +24,7 @@ namespace grid = deluge::ui::widgets::grid;
 struct TickFacts final : bind::KeyboardFacts {
 	bind::TickSquare square;
 	bool has_clip = false;
+	bool on_automation = false;
 	std::array<uint8_t, 128> none{};
 	[[nodiscard]] std::optional<bind::KeyboardClip> current() const override {
 		if (!has_clip) {
@@ -31,6 +32,7 @@ struct TickFacts final : bind::KeyboardFacts {
 		}
 		bind::KeyboardClip clip{};
 		clip.kind = deluge::project::TrackKind::SYNTH;
+		clip.on_automation = on_automation;
 		return clip;
 	}
 	[[nodiscard]] std::optional<deluge::project::KeyboardState>
@@ -58,6 +60,28 @@ struct RecordingNotes final : bind::ClipNotes {
 	void select_drum(bind::PadNote) override {}
 	void set_auditioning(bool) override {}
 };
+
+/// @brief Clip edits that record which view the clip goes back to, and do nothing else.
+struct ViewEdits final : bind::ClipEdits {
+	std::string log;
+	bool enter_scale_mode(deluge::project::ClipAddress, std::optional<int8_t>) override { return false; }
+	bool exit_scale_mode(deluge::project::ClipAddress) override { return false; }
+	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return false; }
+	bool cycle_scale() override { return false; }
+	bool set_scale(deluge::music::Scale) override { return false; }
+	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
+	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
+	void set_affect_entire(deluge::project::ClipAddress, bool) override {}
+	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
+	void set_on_automation(deluge::project::ClipAddress, bool on) override { log += on ? "automation;" : "clip;"; }
+	void shift_colour(deluge::project::ClipAddress, int32_t) override {}
+	void set_keyboard_state(deluge::project::ClipAddress, const deluge::project::KeyboardState&) override {}
+};
+
+/// @brief A button event.
+deluge::ui::shell::UiEvent press(deluge::ui::shell::ButtonId b, bool on) {
+	return deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = b};
+}
 
 } // namespace
 
@@ -106,6 +130,61 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 			calls += call + ";";
 		}
 		expect(calls).to_equal(std::string{"session;"});
+		scene.set_ports(nullptr);
+	});
+
+	it("goes back to the clip's own view when KEYBOARD is let go unused, and stays while a note is held", _ {
+		using deluge::ui::shell::ButtonId;
+		using deluge::ui::shell::UiEvent;
+		TickFacts facts;
+		facts.has_clip = true;
+		bind::test::RecordingRootViews views;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.root_views = &views;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		(void)scene.handle(press(ButtonId::Keyboard, true), ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, false), ctx);
+		facts.on_automation = true;
+		(void)scene.handle(press(ButtonId::Keyboard, true), ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, false), ctx);
+		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 64, .on = true}, ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, true), ctx);
+		(void)scene.handle(press(ButtonId::Keyboard, false), ctx);
+		std::string calls;
+		for (const std::string& call : views.calls) {
+			calls += call + ";";
+		}
+		// The pad asks the shortcut first; with it held, KEYBOARD leaves nothing.
+		expect(calls).to_equal(std::string{"instrument clip;automation;shortcut 3 3 on;"});
+		scene.reset();
+		scene.set_ports(nullptr);
+	});
+
+	it("turns the clip's own view between the clip view and its automation view on CLIP", _ {
+		using deluge::ui::shell::ButtonId;
+		TickFacts facts;
+		facts.has_clip = true;
+		ViewEdits edits;
+		bind::Ports ports{};
+		ports.keyboard = &facts;
+		ports.clip_edits = &edits;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_ports(&ports);
+		scene.reset();
+		deluge::ui::shell::ButtonSet held;
+		deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{held, pads, false, false, 0, deluge::ui::scenes::deluge_profile()};
+		(void)scene.handle(press(ButtonId::Clip, true), ctx);
+		(void)scene.handle(press(ButtonId::Clip, false), ctx);
+		facts.on_automation = true;
+		(void)scene.handle(press(ButtonId::Clip, true), ctx);
+		expect(edits.log).to_equal(std::string{"automation;clip;"});
 		scene.set_ports(nullptr);
 	});
 

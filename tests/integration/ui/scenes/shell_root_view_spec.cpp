@@ -461,9 +461,9 @@ bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
 	r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
 	deluge::gui::ui::wireShellGuestServices();
 	deluge::ui::scenes::keyboard::keyboard_scene().reset();
-	setRootUILowLevel(&keyboardSceneView);
-	const bool opened = keyboardSceneView.opened();
-	(void)keyboardSceneView.timerCallback(); // the first frame, as the firmware's timer draws it
+	setRootUILowLevel(&keyboardScreen);
+	const bool opened = keyboardScreen.opened();
+	(void)keyboardScreen.timerCallback(); // the first frame, as the firmware's timer draws it
 	return opened;
 }
 
@@ -488,29 +488,29 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(open_keyboard_root(r)).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kKeyboardSceneKind);
-		expect(shellRuntime().rootHost() == &keyboardSceneView).to_equal(true);
+		expect(shellRuntime().rootHost() == &keyboardScreen).to_equal(true);
 		expect(open_menu_over_keyboard(r)).to_be_true();
 		expect(stack().root()->kind()).to_equal(kKeyboardSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
-		expect(getCurrentUI() == &keyboardSceneView).to_equal(true);
+		expect(getCurrentUI() == &keyboardScreen).to_equal(true);
 	});
 
 	it("plays a pad at once, and plays a pad the menu over it hands on with the menu staying on top", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		(void)keyboardSceneView.padAction(3, 3, 64);
+		(void)keyboardScreen.padAction(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		(void)keyboardSceneView.padAction(3, 3, 0);
+		(void)keyboardScreen.padAction(3, 3, 0);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 		expect(open_menu_over_keyboard(r)).to_be_true();
 		// A pad the menu hands on (`SoundEditor::padAction`'s keyboard arm): the root scene plays it under the menu.
-		(void)keyboardSceneView.padAction(3, 3, 64);
+		(void)keyboardScreen.padAction(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
-		(void)keyboardSceneView.padAction(3, 3, 0);
+		(void)keyboardScreen.padAction(3, 3, 0);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 		shellHostUI.closeNow();
 	});
@@ -530,23 +530,69 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		expect(keyboardSceneView.getUIModControllableContext() == UIModControllableContext::CLIP).to_equal(true);
-		expect(keyboardSceneView.toClipMinder() != nullptr).to_equal(true);
-		expect(keyboardSceneView.getUIType() == UIType::KEYBOARD_SCREEN).to_equal(true);
-		expect(keyboardSceneView.getUIContextType() == UIType::INSTRUMENT_CLIP).to_equal(true);
+		expect(keyboardScreen.getUIModControllableContext() == UIModControllableContext::CLIP).to_equal(true);
+		expect(keyboardScreen.toClipMinder() != nullptr).to_equal(true);
+		expect(keyboardScreen.getUIType() == UIType::KEYBOARD_SCREEN).to_equal(true);
+		expect(keyboardScreen.getUIContextType() == UIType::INSTRUMENT_CLIP).to_equal(true);
 		expect(r.f.clip->onKeyboardScreen).to_be_true();
+	});
+
+	it("lets go of a button released while another view was the root, when it opens again", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, true);
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SHIFT, true);
+		(void)keyboardScreen.timerCallback();
+		expect(shellRuntime().shell().lowering().shift()).to_be_true();
+		// SHIFT goes up under the clip view, which feeds the shell nothing.
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, false);
+		setRootUILowLevel(&keyboardScreen);
+		expect(keyboardScreen.opened()).to_be_true();
+		(void)keyboardScreen.timerCallback();
+		expect(shellRuntime().shell().lowering().shift()).to_be_false();
+	});
+
+	it("shows the menu's SHIFT overlay over the keyboard while SHIFT is held", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		// SELECT on the keyboard: the clip's own menu.
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		(void)keyboardScreen.timerCallback();
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		(void)keyboardScreen.timerCallback();
+		expect(isUIOpen(&shellHostUI)).to_be_true();
+		(void)shellHostUI.timerCallback();
+		RGB before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)shellHostUI.renderMainPads(0xFF, before, occupancy, true);
+		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
+		(void)shellHostUI.timerCallback();
+		RGB shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)shellHostUI.renderMainPads(0xFF, shifted, occupancy, true);
+		int32_t changed = 0;
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				changed += shifted[y][x] == before[y][x] ? 0 : 1;
+			}
+		}
+		expect(changed).to_be_greater_than(0);
+		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		shellHostUI.closeNow();
 	});
 
 	it("ends a held note when the code outside asks, and does nothing while another view is the root", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		(void)keyboardSceneView.padAction(3, 3, 64);
+		(void)keyboardScreen.padAction(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		setRootUILowLevel(&keyboardScreen);
+		setRootUILowLevel(&instrumentClipView);
 		keyboardExitAuditionMode();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		setRootUILowLevel(&keyboardSceneView);
+		setRootUILowLevel(&keyboardScreen);
 		keyboardExitAuditionMode();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 	});

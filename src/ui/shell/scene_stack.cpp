@@ -163,6 +163,46 @@ bool SceneStack::replace_root(SceneId id) {
 	return true;
 }
 
+bool SceneStack::insert_root(SceneId id) {
+	Scene* scene = reg_.find(id.kind);
+	const bool replacing = n_ > 0 && stack_[0]->is_root();
+	if (scene == nullptr || (!replacing && n_ == kStackDepth)) {
+		return false; // untouched stack, unflagged -- see `push`'s note on the refusal path
+	}
+	if (n_ == 0) {
+		if (!push(id)) {
+			return false;
+		}
+	}
+	else {
+		// The new root enters before the old one leaves, so a refusal leaves everything standing.
+		Scene* const old_root = replacing ? stack_[0] : nullptr;
+		if (!scene->on_enter(id)) {
+			return false;
+		}
+		changed_ = true;
+		if (old_root != nullptr) {
+			save_slot(*old_root);
+			old_root->on_exit();
+		}
+		else {
+			for (size_t j = n_; j > 0; j--) {
+				stack_[j] = stack_[j - 1];
+				ids_[j] = ids_[j - 1];
+			}
+			n_++;
+		}
+		stack_[0] = scene;
+		ids_[0] = id;
+	}
+	const size_t k = static_cast<size_t>(id.kind);
+	if (k < kMaxSceneKinds && slot_valid_[k]) {
+		// After `on_enter`, as `replace_root` restores one.
+		stack_[0]->restore_state(state_slots_[k]);
+	}
+	return true;
+}
+
 bool SceneStack::replace_top(SceneId id) {
 	Scene* scene = reg_.find(id.kind);
 	if (scene == nullptr) {

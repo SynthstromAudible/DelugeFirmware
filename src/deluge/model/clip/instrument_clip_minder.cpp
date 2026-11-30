@@ -18,7 +18,6 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
@@ -26,6 +25,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -439,8 +439,8 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 	// If we're in Chords mode, don't display the note name because the Chord class will display the chord name
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip->onKeyboardScreen
-	    && ((clip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeChordLibrary)
-	        || (clip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeChord))) {
+	    && (clip->keyboardState.layout == deluge::project::KeyboardLayout::ChordLibrary
+	        || clip->keyboardState.layout == deluge::project::KeyboardLayout::Chord)) {
 		return;
 	}
 

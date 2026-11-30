@@ -182,7 +182,7 @@ enum class String : size_t {
 	STRING_FOR_SEQUENCE,
 
 	// gui/menu_item/arpeggiator/chord_type.h
-	// gui/ui/keyboard/column_controls/chord.h
+	// origin/main:src/deluge/gui/ui/keyboard/column_controls/chord.h
 	STRING_FOR_FIFTH,
 	STRING_FOR_SUS2,
 	STRING_FOR_MINOR,

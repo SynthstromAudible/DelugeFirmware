@@ -8,7 +8,6 @@
 /// real `MenuScene` in a `Shell` of their own, with the automation view seated as legacy's root, and drain the menu's
 /// transition record after each tick as the guest's timer does.
 
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
@@ -16,6 +15,7 @@
 #include "gui/ui/ui.h" // currentUIMode, setRootUILowLevel
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "model/instrument/kit.h"

@@ -17,10 +17,10 @@
 
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -79,10 +79,9 @@ void UITimerManager::routine() {
 					break;
 
 				case TimerName::DEFAULT_ROOT_NOTE:
-					if (getCurrentUI() == &keyboardScreen) {
-						keyboardScreen.flashDefaultRootNote();
-					}
-					else if (getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
+					// The keyboard never arms this timer (its root-note flash was never wired).
+					if (getCurrentUI() != &keyboardScreen
+					    && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 						instrumentClipView.flashDefaultRootNote();
 					}
 					break;

@@ -41,6 +41,8 @@ public:
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
 	/// @brief Mark @p clip as shown on the keyboard (saved with the song: a reload opens it there).
 	virtual void set_on_keyboard(project::ClipAddress clip, bool on) = 0;
+	/// @brief Whether @p clip's own view is its automation view (CLIP on the keyboard toggles it).
+	virtual void set_on_automation(project::ClipAddress clip, bool on) = 0;
 	/// @brief Move @p clip's colours along the hue wheel by @p offset (SHIFT + a vertical turn); no undo step, as
 	/// legacy.
 	virtual void shift_colour(project::ClipAddress clip, int32_t offset) = 0;

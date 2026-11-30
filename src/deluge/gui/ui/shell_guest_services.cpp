@@ -25,7 +25,6 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -38,6 +37,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"

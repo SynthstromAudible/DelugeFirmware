@@ -123,7 +123,7 @@ struct KeyboardColumnsState {
 
 /// @brief A clip's keyboard state.
 struct KeyboardState {
-	KeyboardLayout layout = KeyboardLayout::Isomorphic; ///< a new clip takes the device's default layout instead
+	KeyboardLayout layout = KeyboardLayout::Isomorphic; ///< a new clip's is the device's default (`InstrumentClip`)
 	KeyboardIsomorphicState isomorphic;
 	KeyboardDrumsState drums;
 	KeyboardInKeyState in_key;

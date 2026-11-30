@@ -35,6 +35,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -190,8 +191,7 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	// you can't set a device
 	// norns midigrid mod sends deluge midi note_on messages on channel 16 to update pad brightness
 	// (an instrument with no clip, such as a track just added in the arranger, has no layout to check)
-	else if (instrumentClip != nullptr
-	         && instrumentClip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeNorns
+	else if (instrumentClip != nullptr && instrumentClip->keyboardState.layout == deluge::project::KeyboardLayout::Norns
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {

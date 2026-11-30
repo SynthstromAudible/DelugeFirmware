@@ -27,6 +27,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
+#include "hid/led/pad_leds.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -51,21 +52,29 @@ UIType keyboardContext() {
 	return UIType::INSTRUMENT_CLIP;
 }
 
-/// @brief Whether the keyboard scene is the root now, and if so the scene redrawn after @p change runs on it.
-template <typename F>
-void on_root(F change) {
-	if (getRootUI() != &keyboardSceneView) {
+/// @brief The keyboard redrawn, if it is the root.
+void redraw_if_root() {
+	if (getRootUI() != &keyboardScreen) {
 		return;
 	}
-	change(keyboard_scene());
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
+/// @brief @p change run on the scene, and the scene redrawn, if the keyboard is the root.
+template <typename F>
+void on_root(F change) {
+	if (getRootUI() != &keyboardScreen) {
+		return;
+	}
+	change(keyboard_scene());
+	redraw_if_root();
+}
+
 } // namespace
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardSceneView{
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen{
     &keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
     deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
                                     .knobs = UIModControllableContext::CLIP,
@@ -83,7 +92,9 @@ void keyboardScaleChanged() {
 }
 
 void keyboardLayoutRefresh() {
-	on_root([](auto& scene) { scene.refresh_layout(); });
+	// The current clip's layout, whichever view is the root: legacy's `selectLayout(0)` ran from the clip's change.
+	keyboard_scene().refresh_layout();
+	redraw_if_root();
 }
 
 void keyboardInstrumentChanged(Instrument* instrument) {
@@ -92,13 +103,35 @@ void keyboardInstrumentChanged(Instrument* instrument) {
 	}
 	const bool synth = instrument->type == OutputType::SYNTH;
 	const bool dx = synth && static_cast<SoundInstrument*>(instrument)->getSynthMode() == SynthMode::DX7;
-	on_root([&](auto& scene) { scene.instrument_changed(synth, dx); });
+	// The current clip's columns, whichever view is the root, as legacy's `checkNewInstrument` ran.
+	keyboard_scene().instrument_changed(synth, dx);
+	redraw_if_root();
 }
 
 void keyboardKillColumnSwitchKey(int32_t x) {
 	on_root([&](auto& scene) { scene.kill_column_switch_key(x); });
 }
 
+void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+                            uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar) {
+	const deluge::ui::views::grid::NoteKeyboardPads pads = keyboard_scene().transition_pads();
+	const int32_t columns = sidebar ? kDisplayWidth + kSideBarWidth : kDisplayWidth;
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		for (int32_t x = 0; x < columns; ++x) {
+			image[y][x] = pads.colour[x][y];
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[y][x] = 64;
+		}
+		if (sidebar) {
+			PadLEDs::refreshSidebarOccupancy(image[y], occupancy[y]);
+		}
+	}
+}
+
 void keyboardOpenedInBackground() {
-	on_root([](auto& scene) { scene.opened_in_background(); });
+	// Swapped in as the root under a UI open over it: the scene goes to the shell's root, beneath that UI.
+	if (getRootUI() == &keyboardScreen) {
+		keyboardScreen.openedInBackground();
+	}
 }

@@ -19,6 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"
+#include "model/song/song.h"
 
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions_cxx.hpp"

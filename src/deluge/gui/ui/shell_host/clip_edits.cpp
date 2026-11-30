@@ -6,7 +6,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_state_bridge.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
@@ -111,6 +110,12 @@ public:
 		view.setActiveModControllableTimelineCounter(ic);
 	}
 
+	void set_on_automation(project::ClipAddress clip, bool on) override {
+		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
+			ic->onAutomationClipView = on;
+		}
+	}
+
 	void set_on_keyboard(project::ClipAddress clip, bool on) override {
 		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
 			ic->onKeyboardScreen = on;
@@ -125,7 +130,7 @@ public:
 
 	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) override {
 		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
-			deluge::gui::ui::keyboard::from_project(state, ic->keyboardState);
+			ic->keyboardState = state;
 		}
 	}
 };

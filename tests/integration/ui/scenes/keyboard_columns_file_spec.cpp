@@ -2,8 +2,6 @@
 /// @brief A clip's keyboard columns in a song file: written byte for byte as the firmware has always written them, and
 ///        read back.
 
-#include "gui/ui/keyboard/keyboard_state_bridge.h"
-#include "gui/ui/keyboard/state_data.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "serialization/value.h"
 #include "storage/parse_xml.h"
@@ -35,6 +33,39 @@ KeyboardColumnsState rich() {
 	c.chord_mem.notes[4] = {55, 62};
 	return c;
 }
+
+/// @brief What legacy's `ColumnControlState::writeToFile` wrote for `rich()` inside a song's `columnControls`, as
+///        `origin/main` writes it.
+constexpr std::string_view kRichXml = "<song>\n"
+                                      "\t<columnControls>\n"
+                                      "\t\t<leftCol\n"
+                                      "\t\t\ttype=\"clip_chord_mem\" />\n"
+                                      "\t\t<rightCol\n"
+                                      "\t\t\ttype=\"session\" />\n"
+                                      "\t\t<chordMem>\n"
+                                      "\t\t\t<chordSlot>\n"
+                                      "\t\t\t</chordSlot>\n"
+                                      "\t\t\t<chordSlot>\n"
+                                      "\t\t\t\t<note\n"
+                                      "\t\t\t\t\tcode=\"60\" />\n"
+                                      "\t\t\t\t<note\n"
+                                      "\t\t\t\t\tcode=\"64\" />\n"
+                                      "\t\t\t\t<note\n"
+                                      "\t\t\t\t\tcode=\"67\" />\n"
+                                      "\t\t\t</chordSlot>\n"
+                                      "\t\t\t<chordSlot>\n"
+                                      "\t\t\t</chordSlot>\n"
+                                      "\t\t\t<chordSlot>\n"
+                                      "\t\t\t</chordSlot>\n"
+                                      "\t\t\t<chordSlot>\n"
+                                      "\t\t\t\t<note\n"
+                                      "\t\t\t\t\tcode=\"55\" />\n"
+                                      "\t\t\t\t<note\n"
+                                      "\t\t\t\t\tcode=\"62\" />\n"
+                                      "\t\t\t</chordSlot>\n"
+                                      "\t\t</chordMem>\n"
+                                      "\t</columnControls>\n"
+                                      "</song>\n";
 
 /// @brief What @p write writes inside a song's `columnControls` tag, as the XML a song file holds.
 template <typename Write>
@@ -71,14 +102,7 @@ std::optional<KeyboardColumnsState> read_back(std::string_view xml) {
 // clang-format off
 describe keyboard_columns_file("model/clip keyboard columns in a song file", $ {
 	it("writes the bytes legacy's ColumnControlState wrote, chord memory included", _ {
-		const KeyboardColumnsState c = rich();
-		deluge::gui::ui::keyboard::KeyboardState legacy;
-		deluge::project::KeyboardState plain = deluge::gui::ui::keyboard::to_project(legacy);
-		plain.columns = c;
-		deluge::gui::ui::keyboard::from_project(plain, legacy);
-		const std::string expected = written([&](Serializer& w) { legacy.columnControl.writeToFile(w); });
-		expect(expected.find("chordSlot") != std::string::npos ? 1 : 0).to_equal(1);
-		expect(written([&](Serializer& w) { deluge::model::write_keyboard_columns(w, c); })).to_equal(expected);
+		expect(written([](Serializer& w) { deluge::model::write_keyboard_columns(w, rich()); })).to_equal(std::string{kRichXml});
 	});
 
 	it("writes no chord memory when no slot is filled", _ {

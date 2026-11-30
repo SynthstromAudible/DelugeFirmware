@@ -4,10 +4,13 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "gui/ui/shell_runtime.h"
+
+#include "base/notify/dirty_set.h"
+
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
-#include "gui/ui/keyboard/keyboard_state_bridge.h"
 #include "gui/ui/ui.h"
+#include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
@@ -20,7 +23,8 @@
 
 namespace deluge::gui::shell_host {
 
-using deluge::gui::ui::keyboard::kHighestKeyboardNote;
+/// @brief The notes the keyboard can show: twelve octaves.
+constexpr int32_t kHighestKeyboardNote = 12 * 12;
 
 static_assert(kHighestKeyboardNote == 144, "shell_host.h names the highlight arrays' size");
 
@@ -69,7 +73,9 @@ void set_highlight(std::array<uint8_t, kHighestKeyboardNote>& notes, int32_t not
 	}
 	notes[note] = value;
 	++highlights().generation;
-	keyboardScreen.requestRendering();
+	// The keyboard's pads again, when it is the root.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
 class HostKeyboardFacts final : public deluge::ui::scenes::bind::KeyboardFacts {
@@ -95,6 +101,7 @@ public:
 		    .colour_offset = ic.colourOffset(),
 		    .scale = key.getCurrentScale(),
 		    .spelling = deluge::music::spelling_of(key),
+		    .on_automation = ic.onAutomationClipView,
 		};
 	}
 
@@ -103,7 +110,7 @@ public:
 		if (ic == nullptr) {
 			return std::nullopt;
 		}
-		return deluge::gui::ui::keyboard::to_project(ic->keyboardState);
+		return ic->keyboardState;
 	}
 
 	[[nodiscard]] deluge::ui::scenes::bind::PadColour note_colour(project::ClipAddress clip,
