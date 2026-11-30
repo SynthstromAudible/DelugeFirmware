@@ -83,7 +83,7 @@ StemExport::StemExport() {
 
 /// starts stem export process which includes setting up UI mode, timer, and preparing
 /// instruments / clips / kit rows for exporting
-void StemExport::startStemExportProcess(StemExportType stemExportType) {
+PLACE_SDRAM_TEXT void StemExport::startStemExportProcess(StemExportType stemExportType) {
 	// in case playback is active when you start stem export, stop it.
 	stopPlayback();
 

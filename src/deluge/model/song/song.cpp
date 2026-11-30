@@ -156,7 +156,7 @@ void resetSectionColours(Song& song) {
 
 } // namespace
 
-Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManager)) {
+PLACE_SDRAM_TEXT Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManager)) {
 	resetSectionColours(*this);
 	outputClipInstanceListIsCurrentlyInvalid = false;
 	insideWorldTickMagnitude = FlashStorage::defaultMagnitude;
@@ -282,7 +282,7 @@ Clip* Song::getCurrentClip() {
 }
 
 // It's not super clear to me why this isn't done as part of the constructor.
-void Song::setupDefault() {
+PLACE_SDRAM_TEXT void Song::setupDefault() {
 	inClipMinderViewOnLoad = true;
 
 	seedRandom();

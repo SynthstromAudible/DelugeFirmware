@@ -172,16 +172,12 @@ SECTIONS
 		*(.text._ZN14StorageManager* .text._ZN12FlashStorage* .text._ZN22RuntimeFeatureSettings*)
 		*(.text._ZN7smSysex*)
 		*(.text.*fileStringTo* .text.*NameForFile*)
-		/* Boot and object setup. Static constructors run after relocation (see
-		 * resetprg); deluge_main only sets up and then enters the task manager. */
+		/* Static constructors run after relocation (see resetprg). Other boot and setup
+		 * functions (deluge_main, Song/Sound constructors, WaveTable::setup, ...) are
+		 * marked PLACE_SDRAM_TEXT in the source and land in .sdram_text above. */
 		*(.text.startup .text.startup.*)
-		*(.text.deluge_main* .text._Z16setupStartupSongv .text._Z14setupBlankSongv .text._ZN4Song12setupDefaultEv)
-		*(.text._ZN4SongC* .text._ZN5SoundC* .text._ZN9EngineMkIC* .text._Z16dx_init_lut_datav)
-		*(.text._ZN16AudioFileManager4initEv* .text._ZN9WaveTable5setupE*)
-		/* UI event handlers and names: button/encoder actions, drum names,
-		 * favourites, stem export start. */
+		/* UI event handlers and names: button/encoder actions, drum names. */
 		*(.text.*uttonAction* .text.*ncoderAction* .text.*getDrumName*)
-		*(.text._ZNK17FavouritesManager18getFilenameForSave* .text._ZN10StemExport22startStemExportProcess*)
 		/* Display drawing and LED animation (deluge::hid::display, PadLEDs,
 		 * indicator_leds). Encoder and button handlers stay internal. */
 		*(.text._ZN6deluge3hid7display* .text._ZNK6deluge3hid7display*)
