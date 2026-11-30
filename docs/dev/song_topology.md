@@ -148,12 +148,15 @@ difference as a mismatch only when the latest generation has been published. A b
 behind a noted change, is stale. `render_song` and `render_preset` report the counts, and fail on a mismatch, when no
 block was compared, or on a long run of stale blocks. The golden harness fails any scenario on a mismatch.
 
-The instances are published apart from the snapshot, as `model::InstanceTable` (`model/topology/instance_table.h`):
-each output's instances with their clips resolved. Every write to the instances runs in a `model::InstanceOperation`,
-which holds the render off and, at its outermost end, publishes the table before the render resumes, so the table is
-never behind the store; an operation spans the write only, never a clip's or output's deletion (whose retire may wait
-on the render). A retire of a clip or output republishes it; a song's withdraws it; the job-end refresh republishes it
-for the outputs the list gained or lost.
+The instances and each kit's rows are published apart from the snapshot, as `model::TrackTable`
+(`model/topology/track_table.h`): each output's instances with their clips resolved, and each kit's drums in its rows'
+order. Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off
+and, at its outermost end, makes each kit's drums follow its rows (below) and publishes the table before the render
+resumes, so the table is never behind the store; an operation spans the write only, never a clip's or output's
+deletion (whose retire may wait on the render). A retire of a clip or output republishes it, as does a drum's when the
+table names the drum; a song's withdraws it; the job-end refresh republishes it for the outputs the list gained or
+lost. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
+through `model::kit_rows_of`, which falls back to the kit's list when the table does not hold the kit.
 
 Both tiers read the instances through `model::instances_of` and `model::for_each_track`
 (`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output, or, for an output
@@ -162,9 +165,10 @@ records, each clip found as it is read. Arrangement playback reads them so: the 
 and the position queries (the instance playing at a position, where a clip will cut, whether it will loop, the moves
 of the play position, an arrangement clip picked or ended at a position) read `instances_of`. The script gate
 `render-instance-reads` keeps any file under `src/` from naming an output's instance list again. In host builds the
-table is held to the records at every block start and every job end (`INSTANCE-TABLE agreed= mismatches=`: a mismatch
-is a write that did not publish, and fails the run and the golden harness), every table read is compared with the
-records (`RS-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`), and the render songs that play an arrangement
+table is held to the records at every block start and every job end (`TRACK-TABLE agreed= mismatches=`: a mismatch
+is a write that did not publish, and fails the run and the golden harness; the check covers the kits' rows, and every
+clip row's drum against its link), every table read is compared with the records (`RS-TOPOLOGY-INSTANCES snapshot=
+render= lists= mismatches=`), and the render songs that play an arrangement
 fail if no render-tier read took the table (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
 Each clip row's record (`project::DocNoteRow`) carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
@@ -174,6 +178,23 @@ writes the link whenever its drum changes (`NoteRow::sync_kit_row`). The file na
 `drumId`, and the load finds the drum by that id (`Kit::drumWithId`); a row naming an id its kit lacks plays no drum.
 Files that named the drum by its position (`drumIndex`) are converted by the upgrader's drum-ids pass
 (`tools/deluge-upgrade/src/passes/drum_ids.rs`), which gives each drum an id first.
+
+A kit's rows are records: `project::Kit::rows`, on the kit's track record, each a `KitRowId` whose `DocDrum` holds the
+drum's kind, name, preset path, arp (with what it generated: its locked sets and note pattern) and controls; the kit's
+selected drum is `DocOutput::selected_drum`. The records take a kit's rows from its list the first time they see the
+kit (`model::kit_record`). From then the rows are written only through the kit-row writes (`edits::writes::add_kit_row`,
+`remove_kit_row`, `move_kit_row`, `set_note_row_kit_row`) and the Edits over them, and the list follows: at the end of
+each record write the reconciler (`model::reconcile_kit`, `model/instrument/kit_reconciler.h`) gives each row with no
+drum the drum kept for it, or one built from its record (`model::build_drum`), detaches each drum whose row is gone,
+puts the list in the rows' order, and points each clip row whose link names a drum it does not hold at that drum. The
+list itself is spliced only inside the reconciler (`Kit::relink_drums`); the script gate `kit-row-writes` holds the
+other splices to a shrinking count. The load still reads drums from the file and the reconciler links them;
+`drum-rebuild` holds every drum built from its record to the drum the load read.
+
+A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
+params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
+let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
+the undo record that could is dropped unapplied, or the song goes. A save prunes drums no row plays the same way.
 
 The arranger names the instance under a held pad, and the one last touched, by `InstanceId`, found again in the
 output's instances when it is needed. An insert, removal or move of another instance leaves the handle naming its
@@ -196,6 +217,17 @@ which redo then applies. Edits that merge into one step, such as successive swin
 step keeps the oldest inverse. `SetSwing` and `SetTempo` are the first; the inverse of `SetTempo` is `RestoreTempo`. The arrangement's instances are edited the same way
 (`model/edits/instance_edits.h`): each Edit names its instance by `InstanceId` and keeps that id, a drag to another row
 and an undo's re-creation included. Ids are not saved; load mints them in output order, then position.
+
+A kit's rows and its clips' rows are edited the same way (`model/edits/kit_row_edits.h`): `AddKitRow`, `RemoveKitRow`,
+`AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow` and `SetNoteRowKitRow`, each naming its kit by its track, its clip by id
+and its rows by id. A kit row's removal refreshes its record's arp state from the drum, and its inverse re-adds the row
+at its place, under its id, from that record; the reconciler takes the hibernated drum back. A clip row's removal moves
+the row (its notes and expression) into its inverse, its params going to the song's backup under its drum and clip,
+where the re-added row finds them again. The legacy records of a kit clip's rows (note changes, mutes, lengths, shifts,
+the selected drum) find their row by its `NoteRowId`, so they survive rows moving. In the clip view, deleting a row or
+the unused rows, reordering rows by audition pad or drag, flipping a row's drum and adding a MIDI or gate drum are each
+one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
+load, which clears the history as before.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
