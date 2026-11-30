@@ -1155,6 +1155,30 @@ feedback 149.52 (176.38), FM linear 140.97 (147.11), hard sync 128.16 (138.10), 
 145.53 (177.99), fold 158.55 (182.05), two slots 172.74 (188.94), PM on one voice 307.90 (309.90), the decimator alone
 51.69 (51.69).
 
+### The decimator's outputs two at a time
+
+Two outputs' windows share 45 of their 47 inputs, so computing outputs in pairs halves the decimator's loads (27 per
+pair instead of 50). Three forms against the decimator as above, three rounds of one image each on the rig
+(2026-11-29), n = 128, cycles per voice-sample:
+
+| form | fp_halfband_poly4 | fp_warp_dry_x2_poly4 | fp_warp_pm_mono |
+|---|---:|---:|---:|
+| one output at a time | 51.68 ± 0.01 | 109.16 ± 0.02 | 310.23 ± 0.17 |
+| pairs | 57.34 ± 0.01 | 114.21 ± 0.03 | 291.12 ± 0.14 |
+| pairs, the taps in three q registers taken by lane | 52.38 ± 0.01 | 109.19 ± 0.02 | 291.05 ± 0.33 |
+| pairs for the scalar only (kept) | 51.54 ± 0.01 | 109.52 ± 0.04 | 291.12 ± 0.48 |
+
+- **Pack4 is not load-bound.** A pair's two windows and the twelve hoisted tap vectors do not fit sixteen q registers:
+  the paired loop gained 20 stack stores and 37 stack loads per pair (against 22 loads and no stores for two single
+  outputs). Taking the taps by lane (`vmul.f32 q, q, d[n]`, the taps hidden from the optimiser with an empty asm so
+  their splats are not hoisted back) removed most of that and only drew level: about 25 issue-empty cycles per
+  voice-sample in every form, so it waits on the NEON pipe's issue and latency, not on the loads. Fewer operations
+  (a shorter FIR, or an allpass half-band) is what is left for it.
+- **The scalar gains.** One voice has the registers to spare, and the pair's two chains fill each other's stalls:
+  PM on one voice is 19 cycles (6 %) cheaper at every block size (328.1 → 310.1 at n = 32, 316.5 → 297.7 at 64).
+  The kept form pairs only the scalar; Pack4 is within a cycle of before (−0.6 at n = 32, up to +1.0 at 128).
+- Every form gives the same outputs bit for bit (`halfband_spec`: each output equals its window alone).
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch

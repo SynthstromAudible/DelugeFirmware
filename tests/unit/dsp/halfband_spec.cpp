@@ -124,6 +124,28 @@ describe halfband_spec_body("half-band decimator", ${
 		expect(at).to_equal(x.size());
 		for (std::size_t m = 0; m < once.size(); ++m) { expect(pieces[m]).to_equal(once[m]); }
 	});
+	it("computes each output as its window alone, bit for bit, in pairs or not", _ {
+		std::vector<f32> x(600);
+		for (std::size_t i = 0; i < x.size(); ++i) {
+			x[i] = static_cast<f32>(std::sin(0.23 * static_cast<double>(i)) - 0.4 * std::sin(2.7 * static_cast<double>(i)));
+		}
+		// The input after the history's silence: output m's window starts at padded[2m + 1].
+		std::vector<f32> padded(fp::kHalfbandHistory, 0.f);
+		padded.insert(padded.end(), x.begin(), x.end());
+		// Odd and even output counts, inside and past the stitched outputs.
+		constexpr std::array<std::size_t, 6> kBlocks{2, 18, 44, 50, 94, 392};
+		fp::HalfbandDecimator<f32> d;
+		std::vector<f32> y(x.size() / 2);
+		std::size_t at = 0;
+		for (std::size_t block : kBlocks) {
+			d.decimate(std::span<const f32>{x}.subspan(at, block), std::span<f32>{y}.subspan(at / 2, block / 2));
+			at += block;
+		}
+		expect(at).to_equal(x.size());
+		for (std::size_t m = 0; m < y.size(); ++m) {
+			expect(y[m]).to_equal(fp::detail::halfband_window(padded.data() + (2 * m) + 1));
+		}
+	});
 	it("runs every lane as the scalar decimator, bit for bit", _ {
 		constexpr std::size_t kIn = 256;
 		std::vector<Pack<f32, 4>> in(kIn);

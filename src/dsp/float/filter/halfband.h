@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <span>
 #include <tuple>
@@ -68,6 +69,25 @@ template <class V>
 	}
 	return (a + b) + c;
 }
+
+/// Outputs from the windows at @p x, @p x + 2, …, one per element of @p out. A scalar takes them two at a time: a
+/// pair's windows share all but two of their loads, and its two independent chains fill each other's latency. A pack
+/// takes them one at a time, since a pair's windows and the twelve tap vectors do not fit its sixteen q registers.
+template <class V>
+[[gnu::always_inline]] inline void halfband_windows(const V* x, std::span<V> out) {
+	std::size_t m = 0;
+	if constexpr (std::same_as<V, f32>) {
+		for (; m + 1 < out.size(); m += 2) {
+			const V first = halfband_window(x + (2 * m));
+			const V second = halfband_window(x + (2 * m) + 2);
+			out[m] = first;
+			out[m + 1] = second;
+		}
+	}
+	for (; m < out.size(); ++m) {
+		out[m] = halfband_window(x + (2 * m));
+	}
+}
 } // namespace detail
 
 /// @brief @p in decimated into @p out, @p state carried: one output for every two inputs, low-passed at a quarter of
@@ -76,8 +96,9 @@ template <class V>
 /// block's first outputs, whose windows reach back into the block before, in a stitched copy of the previous block's
 /// last inputs and this block's first. Nothing is written per input; the history is copied once per block.
 /// **Three sums.** The taps split round-robin across three partial sums, added at the end, so no output waits on one
-/// long multiply-add chain. The order is fixed, so each lane's result is the scalar's bit for bit, and a signal
-/// decimated in blocks of any sizes gives the same output as in one block.
+/// long multiply-add chain. **Pairs.** The scalar computes outputs two at a time, each as it would be alone. The order
+/// is fixed, so each lane's result is the scalar's bit for bit, and a signal decimated in blocks of any sizes gives the
+/// same output as in one block.
 /// @pre `in.size() == 2 * out.size()`.
 template <class V>
 void halfband_decimate(HalfbandStateT<V>& state, std::span<V> stitched, std::span<const V> in, std::span<V> out) {
@@ -89,11 +110,10 @@ void halfband_decimate(HalfbandStateT<V>& state, std::span<V> stitched, std::spa
 	std::copy(state.history.begin(), state.history.end(), stitched.begin());
 	std::copy_n(in.begin(), head, stitched.begin() + kHalfbandHistory);
 	const std::size_t stitched_outputs = std::min(out.size(), kHalfbandHistory / 2);
-	for (std::size_t m = 0; m < stitched_outputs; ++m) {
-		out[m] = detail::halfband_window(stitched.data() + (2 * m) + 1);
-	}
-	for (std::size_t m = stitched_outputs; m < out.size(); ++m) {
-		out[m] = detail::halfband_window(in.data() + (2 * m) + 1 - kHalfbandHistory);
+	detail::halfband_windows(stitched.data() + 1, out.first(stitched_outputs));
+	if (out.size() > stitched_outputs) {
+		detail::halfband_windows(in.data() + (2 * stitched_outputs) + 1 - kHalfbandHistory,
+		                         out.subspan(stitched_outputs));
 	}
 	// The history is the last kHalfbandHistory inputs: from the block, or for a short block, the stitched copy's tail.
 	if (in.size() >= kHalfbandHistory) {
