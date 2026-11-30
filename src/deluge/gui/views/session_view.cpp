@@ -2182,7 +2182,8 @@ void SessionView::graphicsRoutine() {
 	}
 
 	uint8_t tickSquares[kDisplayHeight];
-	uint8_t colours[kDisplayHeight];
+	// Only set for rows that are recording; the rest must still index PadLEDs' flash colours (main #5385)
+	uint8_t colours[kDisplayHeight] = {};
 	int32_t newTickSquare;
 
 	bool anyLinearRecordingOnThisScreen = false;
@@ -2668,7 +2669,9 @@ bool SessionView::renderRow(ModelStack* modelStack, uint8_t yDisplay, RGB thisIm
 	if (clip) {
 
 		// If user assigning MIDI controls and this Clip has a command assigned, flash pink
-		if (view.midiLearnFlashOn && ((Instrument*)clip->output)->midiInput.containsSomething()) {
+		// An audio track's output is no Instrument, so has no MIDI input to learn (main #5385)
+		if (view.midiLearnFlashOn && clip->output->type != OutputType::AUDIO
+		    && ((Instrument*)clip->output)->midiInput.containsSomething()) {
 
 			for (int32_t xDisplay = 0; xDisplay < kDisplayWidth; xDisplay++) {
 				// We halve the intensity of the brightness in this case, because a lot of pads will be lit, it
