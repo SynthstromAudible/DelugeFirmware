@@ -24,6 +24,7 @@ namespace deluge::gui::ui::keyboard::controls {
 
 class SongChordMemColumn : public ControlColumn {
 public:
+	friend struct deluge::gui::ui::keyboard::KeyboardStateBridge;
 	SongChordMemColumn() = default;
 
 	void renderColumn(RGB image[][kDisplayWidth + kSideBarWidth], int32_t column, KeyboardLayout* layout) override;

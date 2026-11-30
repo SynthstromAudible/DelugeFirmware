@@ -23,6 +23,7 @@ namespace deluge::gui::ui::keyboard::controls {
 
 class ModColumn : public ControlColumn {
 public:
+	friend struct deluge::gui::ui::keyboard::KeyboardStateBridge;
 	ModColumn() = default;
 
 	void renderColumn(RGB image[][kDisplayWidth + kSideBarWidth], int32_t column, KeyboardLayout* layout) override;

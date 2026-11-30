@@ -23,6 +23,7 @@ namespace deluge::gui::ui::keyboard::controls {
 
 class VelocityColumn : public ControlColumn {
 public:
+	friend struct deluge::gui::ui::keyboard::KeyboardStateBridge;
 	explicit VelocityColumn(uint8_t velocity)
 	    : vDisplay(velocity << kVelModShift), storedVelocity(velocity << kVelModShift) {};
 

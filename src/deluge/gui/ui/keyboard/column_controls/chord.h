@@ -37,6 +37,7 @@ enum ChordModeChord {
 
 class ChordColumn : public ControlColumn {
 public:
+	friend struct deluge::gui::ui::keyboard::KeyboardStateBridge;
 	ChordColumn() = default;
 
 	void renderColumn(RGB image[][kDisplayWidth + kSideBarWidth], int32_t column, KeyboardLayout* layout) override;

@@ -25,6 +25,7 @@ namespace deluge::gui::ui::keyboard::controls {
 
 class ScaleModeColumn : public ControlColumn {
 public:
+	friend struct deluge::gui::ui::keyboard::KeyboardStateBridge;
 	ScaleModeColumn() = default;
 
 	void renderColumn(RGB image[][kDisplayWidth + kSideBarWidth], int32_t column, KeyboardLayout* layout) override;

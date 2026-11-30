@@ -23,7 +23,10 @@
 
 namespace deluge::gui::ui::keyboard {
 class KeyboardLayout;
-}
+/// Converts a clip's keyboard state to and from `project::KeyboardState` (`keyboard_state_bridge.h`); it reads and
+/// writes the columns' kept fields.
+struct KeyboardStateBridge;
+} // namespace deluge::gui::ui::keyboard
 
 namespace deluge::gui::ui::keyboard::controls {
 
