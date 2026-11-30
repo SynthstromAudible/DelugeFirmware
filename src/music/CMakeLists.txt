@@ -8,6 +8,7 @@ add_library(deluge_music STATIC
     preset_scales.cpp
     scale_change.cpp
     scale_mapper.cpp
+    spelling.cpp
     utils.cpp
 )
 # Scale and key queries run per gesture or per note-on, not per sample.
