@@ -181,6 +181,9 @@ public:
 	/// @brief The bottom scene.
 	/// @return The root scene, or null when the stack is empty.
 	Scene* root();
+	/// @brief A count that moves whenever the bottom scene is entered or left: a root pushed onto an empty stack,
+	///        replaced, inserted or popped. Equal counts mean the same visit of the same root.
+	[[nodiscard]] uint32_t root_generation() const { return root_generation_; }
 	/// @brief How many scenes are on the stack.
 	size_t depth() const { return n_; }
 	/// @brief The whole stack, root first, for a render pass that walks it bottom-up.
@@ -248,6 +251,7 @@ private:
 	std::array<bool, kMaxSceneKinds> slot_valid_{};
 	NullScene null_;
 	bool changed_ = false;
+	uint32_t root_generation_ = 0;
 };
 
 } // namespace deluge::ui::shell
