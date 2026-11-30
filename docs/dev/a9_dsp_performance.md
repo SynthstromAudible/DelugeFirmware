@@ -1179,6 +1179,34 @@ pair instead of 50). Three forms against the decimator as above, three rounds of
   The kept form pairs only the scalar; Pack4 is within a cycle of before (−0.6 at n = 32, up to +1.0 at 128).
 - Every form gives the same outputs bit for bit (`halfband_spec`: each output equals its window alone).
 
+### Fewer operations: a shorter FIR and an allpass half-band
+
+Two ways to fewer operations, timed alone (`fp_halfband_*`, `DELUGE_DSP_BENCH_ONLY=halfband`) beside the 47-tap FIR,
+three rounds of one image on the rig (2026-11-29), n = 128, cycles per voice-sample. The stopbands are f32-coefficient
+designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
+
+| decimator | stopband | operations per output | Poly4 | Mono |
+|---|---:|---|---:|---:|
+| FIR, 47 taps (kHalfbandTaps) | −75.2 dB | 12 mul, 24 add | 51.54 ± 0.00 | 60.63 ± 0.00 |
+| FIR, 35 taps (the same method at 9 taps) | −57.4 dB | 9 mul, 18 add | 39.73 ± 0.01 | 62.45 ± 0.05 |
+| allpass, 4 coefficients | −70.0 dB | 4 mul, 8 add | 11.92 ± 0.00 | 46.37 ± 0.01 |
+| allpass, 5 coefficients | −86.9 dB | 5 mul, 10 add | 14.71 ± 0.00 | 63.42 ± 0.01 |
+| allpass, 6 coefficients | −103.8 dB | 6 mul, 12 add | 21.01 ± 0.00 | 58.46 ± 0.00 |
+
+- **The allpass half-band** (`fp::AllpassHalfbandDecimator`, `src/dsp/float/filter/allpass_halfband.h`: two paths of
+  first-order sections at the output rate, de Soras' elliptic design) is 3.5× to 4.3× cheaper than the 47-tap FIR on
+  Poly4 at a comparable or better stopband. Its sections are recursive, but four voices in the lanes keep the NEON
+  pipe busy: 6 issue-empty cycles per voice-sample against the FIR's 25.
+- **One voice is latency-bound.** Each path is a serial chain of sections; taking the scalar's two paths as the two
+  lanes of a `Pack<f32, 2>` (sections i and i + 1 sit on different paths) ran them side by side: 4 coefficients
+  57.38 → 46.37, 6 coefficients 80.68 → 58.46, bit for bit the one-path-at-a-time form. An odd count leaves the newer
+  path's last section alone and scalar, so 5 coefficients gain less (74.50 → 63.42).
+- **The shorter FIR** saves a quarter of the operations and a quarter of the cycles on Poly4, and nothing on one voice
+  (it is unpaired); the allpass does better on both at a better stopband.
+- **The alias gate barely moves.** With each decimator in `warp_alias_spec`, every mode's 2× alias share is within
+  0.8 dB of the 47-tap FIR's except FM linear, which gains with the stopband (−55.0 dB with the FIR, −57.3 with 4
+  coefficients, −66.5 with 6): the warps' alias is mostly folded in the 2× render itself, below the decimator's band.
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch

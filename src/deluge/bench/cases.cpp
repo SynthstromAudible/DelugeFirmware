@@ -1077,7 +1077,8 @@ std::span<const Case> float_voice_list() {
 /// @brief The float warp list.
 std::span<const Case> float_warp_list() {
 	static const auto float_warp = [] {
-		CaseArray<16> list;
+		using Pack4 = dsp::Pack<dsp::f32, 4>;
+		CaseArray<26> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
 		DELUGE_BENCH_CASE(list, fp_warp_dry_x1_poly4, FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1}});
@@ -1102,7 +1103,22 @@ std::span<const Case> float_warp_list() {
 		    FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::PW_SQUEEZE}}});
 		DELUGE_BENCH_CASE(list, fp_warp_pm_mono,
 		                  FloatWarpCase<1>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF}}});
-		DELUGE_BENCH_CASE(list, fp_halfband_poly4, FloatHalfbandCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_poly4, FloatHalfbandCase<Pack4, dsp::fp::HalfbandDecimator<Pack4>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_mono, FloatHalfbandCase<dsp::f32, dsp::fp::HalfbandDecimator<dsp::f32>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_fir35_poly4, FloatHalfbandCase<Pack4, Halfband35Decimator<Pack4>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_fir35_mono, FloatHalfbandCase<dsp::f32, Halfband35Decimator<dsp::f32>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir4_poly4,
+		                  FloatHalfbandCase<Pack4, dsp::fp::AllpassHalfbandDecimator<Pack4, 4>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir4_mono,
+		                  FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 4>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir5_poly4,
+		                  FloatHalfbandCase<Pack4, dsp::fp::AllpassHalfbandDecimator<Pack4, 5>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir5_mono,
+		                  FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 5>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir6_poly4,
+		                  FloatHalfbandCase<Pack4, dsp::fp::AllpassHalfbandDecimator<Pack4, 6>>{});
+		DELUGE_BENCH_CASE(list, fp_halfband_iir6_mono,
+		                  FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 6>>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

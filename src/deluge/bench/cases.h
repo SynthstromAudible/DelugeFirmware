@@ -27,6 +27,7 @@
 /// **Rates.** Phase increments are UQ0.32 cycles per sample at 44.1 kHz: `frequency · 2^32 / 44100`.
 
 #include "bench/analog_drum_cases.h"
+#include "bench/halfband_candidates.h"
 #include "bench/layered_drum_cases.h"
 #include "bench/macro_cases.h"
 #include "bench/physical_cases.h"
@@ -70,6 +71,7 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/filter/halfband.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"
@@ -2500,14 +2502,15 @@ private:
 	FloatBenchFlush flush_;
 };
 
-/// @brief fp::HalfbandDecimator over N voices alone: a fixed 2x block in, one output block out.
-/// @details **Timed state:** the history carries from block to block from rest at setup. Cycles are per voice-sample
-/// at the output rate (`kLanes = N`).
-/// @tparam N The lane count: 2 or 4.
-template <std::size_t N>
+/// @brief A half-band decimator alone: a fixed 2x block in, one output block out.
+/// @details **Timed state:** the decimator's state carries from block to block from rest at setup. Cycles are per
+/// voice-sample at the output rate (`kLanes`: 1 for f32, 4 for Pack<f32, 4>).
+/// @tparam V The voice type: f32 or Pack<f32, 4>.
+/// @tparam D The decimator over V: fp::HalfbandDecimator, fp::AllpassHalfbandDecimator or Halfband35Decimator.
+template <class V, class D>
 class FloatHalfbandCase {
 public:
-	static constexpr std::size_t kLanes = N; ///< The voices per block.
+	static constexpr std::size_t kLanes = sizeof(V) / sizeof(dsp::f32); ///< The voices per block.
 	/// @brief Resets the history and fills the 2x input block.
 	/// @param n Block size, in output samples.
 	void setup(std::size_t n);
@@ -2516,6 +2519,7 @@ public:
 	void block(std::size_t n);
 
 private:
+	D decimator_;
 	FloatBenchFlush flush_;
 };
 

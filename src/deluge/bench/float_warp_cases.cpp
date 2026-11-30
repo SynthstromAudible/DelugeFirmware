@@ -130,25 +130,34 @@ void FloatWarpCase<N>::block(std::size_t n) {
 	}
 }
 
-template <std::size_t N>
-void FloatHalfbandCase<N>::setup(std::size_t n) {
+template <class V, class D>
+void FloatHalfbandCase<V, D>::setup(std::size_t n) {
 	flush_.enable();
-	auto& b = warp_blocks<dsp::Pack<dsp::f32, N>>();
-	b.decimator.reset();
+	auto& b = warp_blocks<V>();
+	decimator_.reset();
 	for (std::size_t i = 0; i < 2 * n; ++i) {
-		b.render[i] = dsp::Pack<dsp::f32, N>{triangle_at(0.013f, i)};
+		b.render[i] = V{triangle_at(0.013f, i)};
 	}
 }
 
-template <std::size_t N>
-void FloatHalfbandCase<N>::block(std::size_t n) {
+template <class V, class D>
+void FloatHalfbandCase<V, D>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
-	auto& b = warp_blocks<dsp::Pack<dsp::f32, N>>();
-	b.decimator.decimate(std::span<const dsp::Pack<dsp::f32, N>>{b.render.data(), 2 * n}, std::span{b.out.data(), n});
+	auto& b = warp_blocks<V>();
+	decimator_.decimate(std::span<const V>{b.render.data(), 2 * n}, std::span{b.out.data(), n});
 }
 
 template class FloatWarpCase<1>;
 template class FloatWarpCase<4>;
-template class FloatHalfbandCase<4>;
+template class FloatHalfbandCase<dsp::f32, dsp::fp::HalfbandDecimator<dsp::f32>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::HalfbandDecimator<dsp::Pack<dsp::f32, 4>>>;
+template class FloatHalfbandCase<dsp::f32, Halfband35Decimator<dsp::f32>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, Halfband35Decimator<dsp::Pack<dsp::f32, 4>>>;
+template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 4>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 4>>;
+template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 5>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 5>>;
+template class FloatHalfbandCase<dsp::f32, dsp::fp::AllpassHalfbandDecimator<dsp::f32, 6>>;
+template class FloatHalfbandCase<dsp::Pack<dsp::f32, 4>, dsp::fp::AllpassHalfbandDecimator<dsp::Pack<dsp::f32, 4>, 6>>;
 
 } // namespace deluge::bench
