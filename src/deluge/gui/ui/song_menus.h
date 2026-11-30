@@ -15,6 +15,7 @@ enum class SongMenu : uint8_t {
 	DoneStemExport,   ///< "DONE EXPORT STEMS": the export has ended.
 	MidiLearnMode,    ///< "MIDI LEARN": holds the song view's MIDI learn mode; EXIT ends it.
 	SongMacros,       ///< "SONG MACROS": holds the song view's macro configuration; EXIT ends it.
+	SelectScale,      ///< "SCALE": the song's active scales; SELECT changes to one (SHIFT + SCALE, main #5345).
 };
 
 /// @brief Open @p menu with the app's ports: over the open guest, in place of a context menu already up there, or in a

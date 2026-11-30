@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/param_info.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/views/waveform/peaks.h"
 
@@ -317,6 +318,19 @@ struct FakeMidiDevices final : MidiDevices {
 	/// @param device      The device that connects.
 	/// @param device_name What `name` answers for it.
 	void connect(midi::DeviceId device, std::string_view device_name);
+};
+
+/// @brief SongActions that records the scales it is asked to set, and does nothing else.
+struct RecordingSongActions final : SongActions {
+	std::vector<uint8_t> scales; ///< every select_scale, in order
+	void clear_song() override {}
+	void cancel_stem_export() override {}
+	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
+	void exit_midi_learn() override {}
+	void enter_macros_config() override {}
+	void exit_macros_config() override {}
+	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override { return std::nullopt; }
+	void select_scale(uint8_t scale) override { scales.push_back(scale); }
 };
 
 /// @brief DeviceActions that records every action, in order.

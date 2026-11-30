@@ -1,8 +1,9 @@
-# Accidentals in the boot clip view's scale-mode synth clip (main #5345). A held note moved a semitone with SHIFT +
-# vertical leaves the scale and is drawn, washed out, on the in-scale row it hangs off; an in-scale note beside it on
-# that row keeps its own colour; SHIFT + vertical with no note held still shifts the clip colour; a screen transpose
-# (X held + vertical) keeps the accidental beside its row; a new root (SCALE + audition pad) can move it to the row
-# above (a flat key); a short press on its washed-out square deletes it.
+# Accidentals in the boot clip view's scale-mode synth clip, and SHIFT + SCALE's scale list (main #5345). A held note
+# moved a semitone with SHIFT + vertical leaves the scale and is drawn, washed out, on the in-scale row it hangs off; an
+# in-scale note beside it on that row keeps its own colour; SHIFT + vertical with no note held still shifts the clip
+# colour; a screen transpose (X held + vertical) keeps the accidental beside its row; a new root (SCALE + audition pad)
+# can move it to the row above (a flat key); a short press on its washed-out square deletes it. SHIFT + SCALE lists the
+# active scales, opening on the current one; SELECT changes to the highlighted one.
 # card: content/bare.img
 # card: content/card.img
 100   snapshot boot
@@ -34,3 +35,13 @@
 7400  pad 2 3 down
 7450  pad 2 3 up
 8100  snapshot after-presses
+8400  button Shift down
+8500  button Scale down
+8520  button Scale up
+8600  button Shift up
+9300  snapshot scale-list
+9500  encoder Select +2
+10200 snapshot scale-list-moved
+10400 button SelectEnc down
+10420 button SelectEnc up
+11100 snapshot scale-chosen

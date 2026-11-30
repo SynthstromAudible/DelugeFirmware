@@ -224,13 +224,16 @@ ActionResult InstrumentClipView::commandLearnUserScale() {
 	return ActionResult::DEALT_WITH;
 }
 
-ActionResult InstrumentClipView::commandCycleThroughScales() {
-	cycleThroughScales();
+ActionResult InstrumentClipView::commandSelectScale() {
+	(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale);
+	return ActionResult::DEALT_WITH;
+}
+
+void InstrumentClipView::onScaleChanged() {
 	recalculateColours();
 	uiNeedsRendering(this);
 	// Hook point for specificMidiDevice
 	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_CHANGE_SCALE);
-	return ActionResult::DEALT_WITH;
 }
 
 ActionResult InstrumentClipView::commandFlashRootNote() {
@@ -876,7 +879,7 @@ ActionResult InstrumentClipView::handleScaleButtonAction(bool on) {
 	else if (on && inScaleMode && Buttons::isShiftButtonPressed()) {
 		// If we're note in scale mode, we defer to commands that
 		// will instead enter the scale mode.
-		return commandCycleThroughScales();
+		return commandSelectScale();
 	}
 	else if (on && oneNoteAuditioning()) {
 		if (inScaleMode) {

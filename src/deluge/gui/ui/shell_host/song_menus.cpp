@@ -10,6 +10,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
+#include "model/song/song.h"
 
 #include <utility>
 
@@ -31,6 +32,8 @@ deluge::ui::scenes::context_menu::DescriptorId descriptor_of(SongMenu menu) {
 		return DescriptorId::MidiLearnMode;
 	case SongMenu::SongMacros:
 		return DescriptorId::SongMacros;
+	case SongMenu::SelectScale:
+		return DescriptorId::SelectScale;
 	}
 	return DescriptorId::ClearSong;
 }
@@ -42,6 +45,8 @@ bool openSongMenu(SongMenu menu) {
 	const cm::DescriptorId id = descriptor_of(menu);
 	deluge::ui::scenes::menu::MenuContext ctx{};
 	ctx.ports = deluge::gui::shell_host::host_ports();
+	// The scale list reads the song's scales from its model
+	ctx.model = currentSong != nullptr ? &currentSong->project : nullptr;
 	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
 	if (isUIOpen(&shellHostUI)) {
 		deluge::ui::shell::SceneStack& stack = shellHostUI.shell().stack();

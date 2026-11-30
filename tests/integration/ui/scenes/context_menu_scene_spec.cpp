@@ -21,6 +21,8 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "hid/display/screensaver.h"
+#include "music/preset_scales.h"
+#include "project/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -307,7 +309,38 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		// `audio_clip::AudioSourceSelector`, the sample browser's three, the song menus the app opens through
 		// `gui::ui::openSongMenu`, the save browser's OVERWRITE and OPTIONS, and the preset load browser's LOAD PRESET --
 		// and nothing else. See the note on `DescriptorId`.
-		expect(static_cast<int>(DescriptorId::Count)).to_equal(17);
+		expect(static_cast<int>(DescriptorId::Count)).to_equal(18);
+	});
+
+	it("lists the song's active scales under SCALE, opening on the current one, as main's SelectScale does", _ {
+		const Descriptor& d = context_menu::descriptor(DescriptorId::SelectScale);
+		expect(static_cast<int>(d.title)).to_equal(static_cast<int>(String::STRING_FOR_SCALE));
+		expect(d.options.size()).to_equal(size_t{deluge::music::NUM_PRESET_SCALES + 1});
+		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(String::STRING_FOR_USER_SCALE));
+		deluge::project::Song model;
+		model.scale.key.modeNotes = deluge::music::presetScaleNotes[deluge::music::DORIAN_SCALE];
+		model.scale.disabled_preset_scales[deluge::music::DORIAN_SCALE] = true; // listed anyway: it is the current one
+		model.scale.disabled_preset_scales[deluge::music::LYDIAN_SCALE] = true;
+		MenuContext ctx{};
+		ctx.model = &model;
+		std::array<uint8_t, context_menu::kMaxOptions> listed{};
+		const size_t count = d.options_now(ctx, listed);
+		// every preset but lydian, and no user scale: the song has none
+		expect(count).to_equal(size_t{deluge::music::NUM_PRESET_SCALES - 1});
+		expect(std::ranges::count(std::span{listed.data(), count}, uint8_t{deluge::music::LYDIAN_SCALE}))
+		    .to_equal(std::ptrdiff_t{0});
+		expect(static_cast<int>(listed[d.initial_option(ctx)])).to_equal(static_cast<int>(deluge::music::DORIAN_SCALE));
+		model.scale.user_scale_notes = deluge::music::NoteSet{0, 1, 4, 7};
+		expect(d.options_now(ctx, listed)).to_equal(size_t{deluge::music::NUM_PRESET_SCALES});
+	});
+
+	it("sets the chosen scale through the song actions port, and closes", _ {
+		deluge::ui::scenes::bind::test::RecordingSongActions actions;
+		MenuContext ctx{};
+		ctx.ports.song_actions = &actions;
+		const Descriptor& d = context_menu::descriptor(DescriptorId::SelectScale);
+		expect(d.accept(ctx, deluge::music::BLUES_SCALE)).to_equal(context_menu::AfterAccept::Close);
+		expect(actions.scales).to_equal(std::vector<uint8_t>{deluge::music::BLUES_SCALE});
 	});
 
 	it("gives LOAD PRESET main's heading and its one option, CLONE, as a loading menu accepted on LOAD", _ {

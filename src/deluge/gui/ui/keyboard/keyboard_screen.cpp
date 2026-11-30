@@ -18,6 +18,7 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/song_menus.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
@@ -375,6 +376,11 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 	}
 }
 
+void KeyboardScreen::onScaleChanged() {
+	layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->precalculate();
+	requestRendering();
+}
+
 ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 	using namespace deluge::hid::button;
 
@@ -393,10 +399,9 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 		if (on) {
 			if (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED) {
 
-				// If user holding shift and we're already in scale mode, cycle through available scales
+				// If user holding shift and we're already in scale mode, pick a scale from a list
 				if (Buttons::isShiftButtonPressed() && inScaleMode) {
-					cycleThroughScales();
-					requestRendering();
+					(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale);
 				}
 
 				// Or, no shift button - normal behaviour
@@ -528,8 +533,7 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 	         && currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED) {
 		toggleScaleModeOnButtonRelease = false;
 		cycleThroughScales();
-		layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->precalculate();
-		requestRendering();
+		onScaleChanged();
 	}
 
 	// store if the user is holding the x encoder

@@ -99,6 +99,7 @@ public:
 	void exit_midi_learn() override { log_call("exit_midi_learn()"); }
 	void enter_macros_config() override { log_call("enter_macros()"); }
 	void exit_macros_config() override { log_call("exit_macros()"); }
+	void select_scale(uint8_t scale) override { log_call(std::format("select_scale({})", scale)); }
 	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override {
 		return g_macro_kind != nullptr ? std::optional<std::string_view>{g_macro_kind} : std::nullopt;
 	}

@@ -56,7 +56,9 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::MidiLearnMode) == 12);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::SongMacros) == 13);
 // The save browser's menus (14, 15) and the preset load browser's LOAD PRESET are opened by those browsers.
 static_assert(static_cast<uint16_t>(cm::DescriptorId::LoadPreset) == 16);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 17,
+// SHIFT + SCALE's scale list is opened by `gui::ui::openSongMenu`, from the clip view and the keyboard.
+static_assert(static_cast<uint16_t>(cm::DescriptorId::SelectScale) == 17);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 18,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace
