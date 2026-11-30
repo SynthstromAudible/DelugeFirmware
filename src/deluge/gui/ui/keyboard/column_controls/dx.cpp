@@ -18,6 +18,7 @@
 #include "dx.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "gui/ui/keyboard/layout/column_controls.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "hid/buttons.h"
 #include "model/edits/setting_edit.h"
 #include "processing/dx7/dx_patch.h"
@@ -100,12 +101,7 @@ void DXColumn::handlePad(ModelStackWithTimelineCounter* modelStackWithTimelineCo
 	}
 	else if (op < 6) {
 		// The column's patch is the current synth's DX7's (getCurrentDxPatch).
-		auto* sound = static_cast<SoundInstrument*>(getCurrentInstrument());
-		if (std::optional<deluge::instruments::classic::DxPatchState> changed = sound->dx7Patch.state()) {
-			changed->params[155] ^=
-			    static_cast<uint8_t>(1 << op); // the op switches: one bit per op, as DxPatch::opSwitch reads them
-			deluge::edits::dxPatchFor(*sound, *changed);
-		}
+		deluge::gui::shell_host::keyboard_columns().toggle_dx_operator(op);
 	}
 };
 } // namespace deluge::gui::ui::keyboard::controls

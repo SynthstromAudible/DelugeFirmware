@@ -31,8 +31,8 @@ deluge::project::KeyboardState varied() {
 	s.chord_library.row_colour_multiplier = 3;
 	s.chord_library.voicing_offset[4] = 2;
 	s.chord_library.chord_row_offset = 6;
-	s.columns.velocity = {.stored = 100u << 24, .display = 90u << 24};
-	s.columns.mod = {.stored = 30u << 24, .display = 20u << 24};
+	s.columns.velocity = {.stored = 100u << 24, .display = 90u << 24, .min = 20u << 24, .max = 110u << 24};
+	s.columns.mod = {.stored = 30u << 24, .display = 20u << 24, .min = 5u << 24, .max = 100u << 24};
 	s.columns.chord = {.semitone_offsets = {4, 7, 11, 0}, .active_chord = 4, .default_chord = 3};
 	s.columns.chord_mem.note_count[1] = 3;
 	s.columns.chord_mem.notes[1] = {60, 64, 67};

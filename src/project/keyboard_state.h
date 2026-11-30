@@ -70,11 +70,15 @@ struct KeyboardChordLibraryState {
 struct VelocityColumnState {
 	uint32_t stored = 64u << kKeyboardColumnValueShift; ///< the latched velocity
 	uint32_t display = 64u << kKeyboardColumnValueShift;
+	uint32_t min = 15u << kKeyboardColumnValueShift;  ///< the bottom pad's velocity (a vertical turn on it moves it)
+	uint32_t max = 127u << kKeyboardColumnValueShift; ///< the top pad's
 	bool operator==(const VelocityColumnState&) const = default;
 };
 struct ModColumnState {
 	uint32_t stored = 0;
 	uint32_t display = 0;
+	uint32_t min = 0;
+	uint32_t max = 127u << kKeyboardColumnValueShift;
 	bool operator==(const ModColumnState&) const = default;
 };
 struct ChordColumnState {

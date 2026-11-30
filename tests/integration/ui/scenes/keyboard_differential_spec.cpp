@@ -11,6 +11,7 @@
 #include "cppspec.hpp"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -79,6 +80,12 @@ void enter_legacy_view() {
 	g_rig->reseed(g_song);
 }
 
+/// @brief The scene's entry for every case: a fresh song of the case's kind, the keyboard the current root UI as the
+///        root host makes it on the device (the host's legacy code asks `getCurrentUI()`), its legacy hooks not run.
+void enter_scene_view() {
+	g_rig->reseed(g_song);
+}
+
 std::vector<LedgerCase> cases() {
 	using K = kb::SongKind;
 	std::vector<LedgerCase> out;
@@ -125,6 +132,10 @@ std::vector<LedgerCase> cases() {
 	add("kit_notes", K::Kit, 7, Steps{}.pad(0, 0).down(1, 0).down(0, 1).up(1, 0).up(0, 1));
 	add("midi_notes", K::Midi, 6, Steps{}.pad(2, 2).down(3, 3).up(3, 3));
 	add("cv_notes", K::Cv, 6, Steps{}.pad(2, 2));
+	// A saved clip opened in the view: its chord memory slots played and its latched chord on a note; a saved layout
+	// its output type cannot show falls back as `selectLayout(0)` does.
+	add("stored_columns", K::SynthStored, 53, Steps{}.pad(16, 1).pad(16, 4).pad(3, 3).pad(17, 3).pad(3, 3));
+	add("saved_layout_unsupported", K::SynthSavedDrums, 42, Steps{}.pad(3, 3).cycle());
 	// K8-K9: recording (play and record start the song; the count-in is the live-note scenario's).
 	add("record_synth", K::Synth, 8,
 	    Steps{}.tap(ButtonId::Record).tap(ButtonId::Play).pad(0, 3).pad(2, 3).pad(4, 3).tap(ButtonId::Play));
@@ -190,6 +201,15 @@ std::vector<LedgerCase> cases() {
 	        .hold(ButtonId::XEnc)
 	        .tap(ButtonId::Back)
 	        .release(ButtonId::XEnc));
+	// The cases the scene plays: these run against it, the rest against legacy alone.
+	for (LedgerCase& lc : out) {
+		for (const std::string_view name :
+		     {"layouts_synth", "layouts_midi", "layouts_cv", "velocity_drums", "one_note", "three_notes", "ten_notes",
+		      "held_scroll", "held_horizontal", "shift_pad", "kit_notes", "midi_notes", "cv_notes", "stored_columns",
+		      "saved_layout_unsupported"}) {
+			lc.ported = lc.ported || lc.c.name == name;
+		}
+	}
 	return out;
 }
 
@@ -200,7 +220,7 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 	it("plays every open case into legacy, which shows a frame for each step", _ {
 		kb::Rig rig;
 		g_rig = &rig;
-		kb::LegacySide legacy{enter_legacy_view};
+		kb::LegacySide legacy{enter_legacy_view, rig.popups};
 		for (const LedgerCase& lc : cases()) {
 			g_song = lc.song;
 			legacy.enter();
@@ -217,11 +237,26 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 		g_rig = nullptr;
 	});
 
+	it("agrees with legacy on every ported case", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		kb::LegacySide legacy{enter_legacy_view, rig.popups};
+		kb::SceneSide scene{enter_scene_view, rig.popups};
+		for (const LedgerCase& lc : cases()) {
+			if (!lc.ported) {
+				continue;
+			}
+			g_song = lc.song;
+			expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
+		}
+		g_rig = nullptr;
+	});
+
 	it("draws the open view and logs a held note on the instrument", _ {
 		kb::Rig rig;
 		g_rig = &rig;
 		g_song = kb::SongKind::Synth;
-		kb::LegacySide legacy{enter_legacy_view};
+		kb::LegacySide legacy{enter_legacy_view, rig.popups};
 		legacy.enter();
 		const diff::Frame opened = legacy.frame(diff::kFirstFrameMs);
 		legacy.feed(diff::Step::pad(2, 3, true), diff::kFirstFrameMs + 50);

@@ -56,6 +56,17 @@ ChordQuality quality_on(music::NoteSet scale, int32_t steps) {
 
 } // namespace
 
+void note_popup(int32_t note, music::Spelling spelling) {
+	const bool sharps = spelling == music::Spelling::Sharps;
+	const music::NoteName name = music::note_name(note, sharps);
+	std::string text(1, name.letter);
+	if (name.accidental != music::Accidental::NONE) {
+		text += sharps ? '#' : '\x81'; // the display font's flat
+	}
+	text += std::to_string(name.octave);
+	Layout::popup(text);
+}
+
 void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::Spelling spelling) {
 	const bool sharps = spelling == music::Spelling::Sharps;
 	std::string text(1, music::note_letter(root, sharps));

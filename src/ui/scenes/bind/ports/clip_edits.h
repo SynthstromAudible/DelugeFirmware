@@ -39,6 +39,8 @@ public:
 	virtual bool add_kit_row(project::ClipAddress clip) = 0;
 	/// @brief Whether @p clip's knobs reach its whole kit rather than its selected drum.
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
+	/// @brief Mark @p clip as shown on the keyboard (saved with the song: a reload opens it there).
+	virtual void set_on_keyboard(project::ClipAddress clip, bool on) = 0;
 	/// @brief Keep @p state as @p clip's keyboard state. Saved with the clip; no undo step.
 	virtual void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) = 0;
 };

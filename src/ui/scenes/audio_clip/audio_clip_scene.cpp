@@ -1436,8 +1436,8 @@ void AudioClipScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 void AudioClipScene::render_oled(SurfaceRole role, OledFrame& f) {
 	(void)role;
-	if (const std::optional<deluge::ui::views::oled::AudioClipName> name = present_name(name_text_)) {
-		deluge::ui::views::oled::audio_clip_name(f, *name, name_scroll_, info_scroll_);
+	if (const std::optional<deluge::ui::views::oled::ClipNameScreen> name = present_name(name_text_)) {
+		deluge::ui::views::oled::clip_name_screen(f, *name, name_scroll_, info_scroll_);
 	}
 }
 

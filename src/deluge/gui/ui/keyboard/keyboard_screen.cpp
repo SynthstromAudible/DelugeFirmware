@@ -295,7 +295,7 @@ void KeyboardScreen::updateActiveNotes() {
 	if (lastNotesState.count != 0 && currentNotesState.count == 0) {
 		notes.set_auditioning(false);
 
-		deluge::hid::display::OLED::removePopup();
+		display->cancelPopup(); // the OLED's removePopup; a 7-segment display's popup too (D244)
 	}
 }
 

@@ -22,7 +22,9 @@
 /// `FirstApp + 9` the audio clip view (`audio_clip::kAudioClipSceneKind`) -- the first ROOT scene
 /// in this table -- `FirstApp + 10` the save browser (`save::kSaveSceneKind`), `FirstApp + 11` the song browser
 /// (`song_load::kSongLoadSceneKind`), `FirstApp + 12` the preset load browser (`preset_load::kPresetLoadSceneKind`) and
-/// `FirstApp + 13` the pattern load browser (`pattern_load::kPatternLoadSceneKind`).
+/// `FirstApp + 13` the pattern load browser (`pattern_load::kPatternLoadSceneKind`), `FirstApp + 14` the performance
+/// view
+/// (`performance::kPerformanceSceneKind`) and `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`).
 
 #include "ui/shell/scene.h"
 

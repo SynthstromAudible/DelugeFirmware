@@ -50,8 +50,14 @@ project::KeyboardState KeyboardStateBridge::read(const KeyboardState& s) {
 	p.chord_library.chord_row_offset = s.chordLibrary.chordList.chordRowOffset;
 
 	const lc::ColumnControlState& c = s.columnControl;
-	p.columns.velocity = {.stored = c.velocityColumn.storedVelocity, .display = c.velocityColumn.vDisplay};
-	p.columns.mod = {.stored = c.modColumn.storedMod, .display = c.modColumn.modDisplay};
+	p.columns.velocity = {.stored = c.velocityColumn.storedVelocity,
+	                      .display = c.velocityColumn.vDisplay,
+	                      .min = c.velocityColumn.velocityMin,
+	                      .max = c.velocityColumn.velocityMax};
+	p.columns.mod = {.stored = c.modColumn.storedMod,
+	                 .display = c.modColumn.modDisplay,
+	                 .min = c.modColumn.modMin,
+	                 .max = c.modColumn.modMax};
 	std::ranges::copy(c.chordColumn.chordSemitoneOffsets, p.columns.chord.semitone_offsets.begin());
 	p.columns.chord.active_chord = static_cast<uint8_t>(c.chordColumn.activeChord);
 	p.columns.chord.default_chord = static_cast<uint8_t>(c.chordColumn.defaultChord);
@@ -95,8 +101,14 @@ void KeyboardStateBridge::write(const project::KeyboardState& p, KeyboardState& 
 	lc::ColumnControlState& c = s.columnControl;
 	c.velocityColumn.storedVelocity = p.columns.velocity.stored;
 	c.velocityColumn.vDisplay = p.columns.velocity.display;
+	c.velocityColumn.velocityMin = p.columns.velocity.min;
+	c.velocityColumn.velocityMax = p.columns.velocity.max;
+	c.velocityColumn.velocityStep = (p.columns.velocity.max - p.columns.velocity.min) / 7;
 	c.modColumn.storedMod = p.columns.mod.stored;
 	c.modColumn.modDisplay = p.columns.mod.display;
+	c.modColumn.modMin = p.columns.mod.min;
+	c.modColumn.modMax = p.columns.mod.max;
+	c.modColumn.modStep = (p.columns.mod.max - p.columns.mod.min) / 7;
 	std::ranges::copy(p.columns.chord.semitone_offsets, c.chordColumn.chordSemitoneOffsets);
 	c.chordColumn.activeChord = static_cast<controls::ChordModeChord>(p.columns.chord.active_chord);
 	c.chordColumn.defaultChord = static_cast<controls::ChordModeChord>(p.columns.chord.default_chord);

@@ -55,6 +55,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
@@ -505,6 +506,8 @@ void wireShellGuestServices() {
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_global_controls(&services.controls);
 	// The SAVE and LOAD holds the performance view's layout chords end.
 	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
+	// The clip-arm flash the keyboard view's session column reads and re-arms.
+	deluge::ui::scenes::keyboard::keyboard_scene().set_global_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

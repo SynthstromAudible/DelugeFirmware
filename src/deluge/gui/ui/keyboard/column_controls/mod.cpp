@@ -17,6 +17,7 @@
 
 #include "mod.h"
 #include "gui/ui/keyboard/layout/column_controls.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "storage/flash_storage.h"
 
 using namespace deluge::gui::ui::keyboard::layout;
@@ -60,8 +61,7 @@ void ModColumn::handleLeavingColumn(ModelStackWithTimelineCounter* modelStackWit
                                     KeyboardLayout* layout) {
 	// Restore previously set Modwheel
 	modDisplay = storedMod;
-	getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, storedMod,
-	                                                         modelStackWithTimelineCounter);
+	deluge::gui::shell_host::keyboard_columns().mod_wheel(storedMod);
 };
 
 void ModColumn::handlePad(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, PressedPad pad,
@@ -69,20 +69,17 @@ void ModColumn::handlePad(ModelStackWithTimelineCounter* modelStackWithTimelineC
 
 	if (pad.active) {
 		modDisplay = modMin + pad.y * modStep;
-		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, modDisplay,
-		                                                         modelStackWithTimelineCounter);
+		deluge::gui::shell_host::keyboard_columns().mod_wheel(modDisplay);
 		display->displayPopup((modDisplay + kHalfStep) >> kVelModShift);
 	}
 	else if (!pad.padPressHeld || FlashStorage::keyboardFunctionsModwheelGlide) {
 		// short press or momentary velocity is off, latch the display mod from the ON press
 		storedMod = modDisplay;
-		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, storedMod,
-		                                                         modelStackWithTimelineCounter);
+		deluge::gui::shell_host::keyboard_columns().mod_wheel(storedMod);
 	}
 	else {
 		modDisplay = storedMod;
-		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, storedMod,
-		                                                         modelStackWithTimelineCounter);
+		deluge::gui::shell_host::keyboard_columns().mod_wheel(storedMod);
 	}
 };
 } // namespace deluge::gui::ui::keyboard::controls

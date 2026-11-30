@@ -1,0 +1,132 @@
+#pragma once
+/// @file
+/// @brief The keyboard view: the clip on screen played from the pads through one of seven layouts, with two sidebar
+///        columns of controls, as a root scene.
+///
+/// A press reaches the scene at once (`claims_live_pad`), the layout turns the held pads into notes, and the scene
+/// starts and stops the difference through `bind::ClipNotes`, which sounds and records them as MIDI input does. The
+/// clip's keyboard state (layout, scrolls, columns) is read through `bind::KeyboardFacts` and written back through
+/// `bind::ClipEdits` after each gesture that changes it; it files no undo step. The buttons the keyboard does not take
+/// go to `services::ClipControls`, the instrument clip screen's.
+
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/keyboard/columns/sidebar.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/layouts/basic.h"
+#include "ui/scenes/keyboard/layouts/chords.h"
+#include "ui/scenes/keyboard/layouts/velocity_drums.h"
+#include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/services/clip_controls.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/note_keyboard.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <array>
+#include <optional>
+
+namespace deluge::project {
+struct Song;
+}
+
+namespace deluge::ui::scenes::keyboard {
+
+/// @brief The keyboard's scene kind: `FirstApp + 15` (`registry.h`).
+inline constexpr shell::SceneKind kKeyboardSceneKind =
+    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 15);
+
+class KeyboardScene final : public shell::Scene {
+public:
+	/// @brief Open on the current clip: its layout made valid for its kind, the scroll put in range.
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void set_ports(const bind::Ports* ports) {
+		ports_ = ports;
+		controls_.set_ports(ports);
+	}
+	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
+	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
+	void instrument_changed(bool synth, bool dx);
+	/// @brief Forget the held pads and notes, as a fresh boot finds the scene.
+	void reset();
+
+	[[nodiscard]] shell::SceneKind kind() const override { return kKeyboardSceneKind; }
+	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief Every pad plays or sets something the moment it is pressed: the main pads notes, the sidebar a column.
+	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
+		(void)y;
+		return x < kWidth + kSidebarWidth;
+	}
+	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	void render_grid(widgets::grid::GridFrame& frame) override;
+	void leds(widgets::core::LedFrame& frame) override;
+	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
+	bool on_enter(const shell::SceneId& id) override;
+	[[nodiscard]] bool occludes_grid() const override { return true; }
+
+	/// @brief The pads as drawn now (a spec reads it).
+	[[nodiscard]] views::grid::NoteKeyboardPads present_pads();
+	/// @brief The notes the held pads play now.
+	[[nodiscard]] const NotesState& notes() const { return notes_; }
+
+private:
+	/// @brief Re-read the clip and its keyboard state, and bind the layouts to them. False with no instrument clip.
+	bool refresh(const shell::UiContext* ctx);
+	/// @brief Write the keyboard state back if a gesture changed it.
+	void store();
+	[[nodiscard]] Layout& layout();
+	shell::Result pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief The layout's notes from the held pads (legacy's `evaluateActiveNotes`).
+	void evaluate();
+	/// @brief Start and stop what changed since the last evaluation (legacy's `updateActiveNotes`).
+	void play_changes();
+	void select_layout(int8_t offset);
+	void enter_scale_mode(std::optional<int8_t> root);
+	void exit_scale_mode();
+	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	[[nodiscard]] bool auditioning() const { return notes_.count != 0; }
+	/// @brief Whether nothing but playing pads is going on (legacy's `padActionUIModes`: none, auditioning, the
+	///        count-in), so a scroll re-plays the held pads and SHIFT reaches the layout.
+	[[nodiscard]] bool pads_only() const { return true; }
+
+	/// @brief Bind the sidebar to the state, the ports and the modifiers of @p ctx (null: keep the last ones).
+	void bind_sidebar(const shell::UiContext* ctx);
+
+	const bind::Ports* ports_ = nullptr;
+	services::GlobalControls* global_controls_ = nullptr;
+	const project::Song* model_ = nullptr;
+	Sidebar sidebar_;
+	bool shift_ = false;
+	bool affect_entire_ = false;
+	services::ClipControls controls_;
+	LayoutContext ctx_{};
+	project::KeyboardState state_{};
+	project::KeyboardState stored_{};
+	std::array<PressedPad, kMaxPressedPads> pressed_{};
+	NotesState notes_{};
+	NotesState last_notes_{};
+
+	IsomorphicLayout isomorphic_;
+	InKeyLayout in_key_;
+	PianoLayout piano_;
+	ChordKeyboardLayout chord_;
+	ChordLibraryLayout chord_library_;
+	VelocityDrumsLayout drums_;
+	NornsLayout norns_;
+	/// @brief The layouts in `project::KeyboardLayout`'s order.
+	std::array<Layout*, 7> layouts_{&isomorphic_, &in_key_, &piano_, &chord_, &chord_library_, &drums_, &norns_};
+
+	bool keyboard_held_ = false; ///< KEYBOARD down: SELECT cycles the layout
+	bool keyboard_used_ = false; ///< KEYBOARD's hold did something, so its release does not leave
+	bool x_enc_held_ = false;
+	widgets::core::ScrollText name_scroll_{};
+	widgets::core::ScrollText info_scroll_{};
+};
+
+/// @brief The scene the registry holds at `kKeyboardSceneKind`.
+KeyboardScene& keyboard_scene();
+
+} // namespace deluge::ui::scenes::keyboard

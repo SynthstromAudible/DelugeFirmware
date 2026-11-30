@@ -17,6 +17,7 @@
 
 #include "session.h"
 #include "gui/ui/keyboard/layout/column_controls.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -40,40 +41,7 @@ void SessionColumn::renderColumn(RGB image[][kDisplayWidth + kSideBarWidth], int
 }
 
 bool SessionColumn::handleVerticalEncoder(int8_t pad, int32_t offset) {
-	SessionMacro& m = currentSong->project.arrangement.session_macros[pad];
-	int kindIndex = std::to_underlying(m.kind) + offset;
-	if (kindIndex >= std::to_underlying(SessionMacroKind::NUM_KINDS)) {
-		kindIndex = 0;
-	}
-	else if (kindIndex < 0) {
-		kindIndex = std::to_underlying(SessionMacroKind::NUM_KINDS) - 1;
-	}
-
-	m.kind = static_cast<SessionMacroKind>(kindIndex);
-	m.clip_id.reset();
-	m.output_id.reset();
-	m.section = 0;
-
-	switch (m.kind) {
-	case SessionMacroKind::CLIP_LAUNCH:
-		if (Clip* clip = getCurrentClip()) {
-			m.clip_id = clip->id();
-		}
-		break;
-
-	case SessionMacroKind::OUTPUT_CYCLE:
-		if (Output* output = getCurrentOutput()) {
-			m.output_id = currentSong->outputIdFor(*output);
-		}
-		break;
-
-	case SessionMacroKind::SECTION:
-		m.section = getCurrentClip()->section();
-
-	default:
-		break;
-	}
-
+	deluge::gui::shell_host::keyboard_columns().cycle_macro(static_cast<uint8_t>(pad), offset);
 	return true;
 };
 

@@ -28,6 +28,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -102,6 +103,8 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(pattern_load::kPatternLoadSceneKind)] = &pattern_load::pattern_load_scene();
 		// `FirstApp + 14`: the performance view, a root scene.
 		table[static_cast<size_t>(performance::kPerformanceSceneKind)] = &performance::performance_scene();
+		// `FirstApp + 15`: the keyboard view, a root scene.
+		table[static_cast<size_t>(keyboard::kKeyboardSceneKind)] = &keyboard::keyboard_scene();
 		// `SceneKind::Screensaver` -- one of the SHELL's own kinds, not `FirstApp + N`, because
 		// `shell::Screensaver` pushes it by name (`Screensaver::tick`). The shell overwrites
 		// the `Popup`/`Console`/`Working`/`Loading`/`Notification` slots with its own instances but deliberately

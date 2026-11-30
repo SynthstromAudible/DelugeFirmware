@@ -56,6 +56,8 @@ struct KeyboardSettings {
 	bool velocity_glide = false;           ///< `keyboardFunctionsVelocityGlide`: a velocity column release keeps it
 	bool modwheel_glide = false;           ///< `keyboardFunctionsModwheelGlide`: a mod column release keeps it
 	uint8_t default_velocity = 64;         ///< the device's default velocity (velocity drums' one-pad zoom)
+	bool norns_layout = false;             ///< `DisplayNornsLayout`: norns is in the layout cycle
+	bool chord_layouts = false;            ///< `DisplayChordKeyboard`: the two chord layouts are in the cycle
 	bool operator==(const KeyboardSettings&) const = default;
 };
 

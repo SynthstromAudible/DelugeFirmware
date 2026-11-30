@@ -1,0 +1,447 @@
+#include "ui/scenes/keyboard/keyboard_scene.h"
+
+#include "base/notify/notice_queue.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/views/oled/clip_name.h"
+
+#include <algorithm>
+
+namespace deluge::ui::scenes::keyboard {
+
+namespace {
+
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+using widgets::core::EncoderRole;
+
+constexpr widgets::core::LedState kOn{widgets::core::LedState::Kind::On, 0, 0};
+
+Result handled() {
+	Result r;
+	r.handled = true;
+	return r;
+}
+
+Result repainted() {
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::Repaint, .surface = shell::SurfaceRole::Main});
+	return r;
+}
+
+} // namespace
+
+KeyboardScene& keyboard_scene() {
+	static KeyboardScene scene;
+	return scene;
+}
+
+void KeyboardScene::reset() {
+	pressed_ = {};
+	notes_ = {};
+	last_notes_ = {};
+	keyboard_held_ = false;
+	keyboard_used_ = false;
+	x_enc_held_ = false;
+	for (Layout* l : layouts_) {
+		l->velocity = 64;
+	}
+}
+
+bool KeyboardScene::refresh(const UiContext* ctx) {
+	const bind::KeyboardFacts* facts = ports_ != nullptr ? ports_->keyboard : nullptr;
+	const std::optional<bind::KeyboardClip> clip = facts != nullptr ? facts->current() : std::nullopt;
+	if (!clip) {
+		return false;
+	}
+	const std::optional<project::KeyboardState> state = facts->keyboard_state(clip->clip);
+	if (!state) {
+		return false;
+	}
+	state_ = *state;
+	stored_ = *state;
+	ctx_.clip = *clip;
+	ctx_.state = &state_;
+	ctx_.facts = facts;
+	ctx_.settings = facts->settings();
+	ctx_.notes = ports_->clip_notes;
+	ctx_.edits = ports_->clip_edits;
+	if (ctx != nullptr) {
+		ctx_.now_ms = ctx->now_ms;
+		ctx_.hold_ms = ctx->lowering != nullptr ? ctx->lowering->hold_time_ms() : 100;
+	}
+	for (Layout* l : layouts_) {
+		l->bind(ctx_);
+		l->columns = &sidebar_;
+	}
+	bind_sidebar(ctx);
+	return true;
+}
+
+void KeyboardScene::bind_sidebar(const UiContext* ctx) {
+	if (ctx != nullptr) {
+		shift_ = ctx->shift;
+		affect_entire_ = ctx->held.has(ButtonId::AffectEntire);
+	}
+	sidebar_.bind(SidebarBinding{
+	    .state = &state_,
+	    .layout = &layout(),
+	    .pressed = pressed_,
+	    .port = ports_->keyboard_columns,
+	    .edits = ports_->clip_edits,
+	    .macros = ports_->macros,
+	    .global = global_controls_,
+	    .settings = ctx_.settings,
+	    .scale = ctx_.clip.scale,
+	    .shift = shift_,
+	    .affect_entire = affect_entire_,
+	    .now_ms = ctx_.now_ms,
+	});
+}
+
+void KeyboardScene::instrument_changed(bool synth, bool dx) {
+	if (!refresh(nullptr)) {
+		return;
+	}
+	sidebar_.instrument_changed(synth, dx);
+	store();
+}
+
+void KeyboardScene::store() {
+	if (state_ != stored_ && ports_ != nullptr && ports_->clip_edits != nullptr) {
+		ports_->clip_edits->set_keyboard_state(ctx_.clip.clip, state_);
+		stored_ = state_;
+	}
+}
+
+Layout& KeyboardScene::layout() {
+	return *layouts_[std::min<size_t>(static_cast<size_t>(state_.layout), layouts_.size() - 1)];
+}
+
+void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
+	(void)clip;
+	model_ = model;
+	if (!refresh(nullptr)) {
+		return;
+	}
+	if (ports_->clip_edits != nullptr) {
+		ports_->clip_edits->set_on_keyboard(ctx_.clip.clip, true);
+	}
+	// `focusRegained`: KEYBOARD's release after opening does not leave, and the clip's saved layout is made one its
+	// kind can show.
+	keyboard_used_ = true;
+	select_layout(0);
+	// `openedInBackground`: the scroll put in range.
+	layout().horizontal(0, false, pressed_, x_enc_held_);
+	layout().precalculate();
+	store();
+}
+
+bool KeyboardScene::on_enter(const shell::SceneId& id) {
+	(void)id;
+	open(std::nullopt, model_);
+	return true;
+}
+
+void KeyboardScene::select_layout(int8_t offset) {
+	const auto count = static_cast<int32_t>(layouts_.size());
+	const auto last = state_.layout;
+	int32_t next = static_cast<int32_t>(state_.layout) + offset;
+	int32_t searched = 0;
+	const bool kit = ctx_.clip.kind == project::TrackKind::KIT;
+	for (; searched < count; ++searched) {
+		next = next < 0 ? count - 1 : next >= count ? 0 : next;
+		const auto candidate = static_cast<project::KeyboardLayout>(next);
+		const bool hidden =
+		    (!ctx_.settings.norns_layout && candidate == project::KeyboardLayout::Norns)
+		    || (!ctx_.settings.chord_layouts
+		        && (candidate == project::KeyboardLayout::Chord || candidate == project::KeyboardLayout::ChordLibrary));
+		if (!hidden && (kit ? layouts_[next]->supports_kit() : layouts_[next]->supports_instrument())) {
+			break;
+		}
+		// One layout at a time whatever the turn's size, in the turn's direction.
+		next += offset >= 0 ? 1 : -1;
+	}
+	state_.layout =
+	    searched >= count ? project::KeyboardLayout::Isomorphic : static_cast<project::KeyboardLayout>(next);
+	if (state_.layout != last) {
+		deluge::base::notify::notice_string(static_cast<uint16_t>(layout().name()));
+	}
+
+	// The scale mode the new layout needs. The edits re-read the clip, so the new layout is stored first.
+	store();
+	if (!kit) {
+		const RequiredScaleMode required = layout().required_scale_mode();
+		if (required == RequiredScaleMode::Enabled && !ctx_.clip.in_scale_mode) {
+			if (ports_->clip_edits != nullptr) {
+				(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, static_cast<int8_t>(ctx_.clip.root_note));
+			}
+			(void)refresh(nullptr);
+		}
+		else if (required == RequiredScaleMode::Disabled) {
+			// Legacy leaves scale mode here and again in its `exitScaleMode`.
+			if (ports_->clip_edits != nullptr) {
+				(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip);
+			}
+			exit_scale_mode();
+		}
+	}
+	layout().horizontal(0, false, pressed_, x_enc_held_);
+	layout().precalculate();
+}
+
+void KeyboardScene::enter_scale_mode(std::optional<int8_t> root) {
+	if (layout().required_scale_mode() == RequiredScaleMode::Disabled) {
+		return;
+	}
+	const project::KeyboardState kept = state_;
+	if (ports_->clip_edits != nullptr) {
+		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, root);
+	}
+	(void)refresh(nullptr);
+	state_ = kept;
+	evaluate();
+	play_changes();
+}
+
+void KeyboardScene::exit_scale_mode() {
+	if (layout().required_scale_mode() == RequiredScaleMode::Enabled) {
+		return;
+	}
+	const project::KeyboardState kept = state_;
+	if (ports_->clip_edits != nullptr) {
+		(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip);
+	}
+	(void)refresh(nullptr);
+	state_ = kept;
+	evaluate();
+	play_changes();
+}
+
+void KeyboardScene::evaluate() {
+	last_notes_ = notes_;
+	layout().evaluate(pressed_);
+	notes_ = layout().notes();
+}
+
+void KeyboardScene::play_changes() {
+	bind::ClipNotes* const port = ports_ != nullptr ? ports_->clip_notes : nullptr;
+	if (port == nullptr) {
+		return;
+	}
+	const auto pad_note = [&](uint8_t note) {
+		return bind::PadNote{.clip = ctx_.clip.clip, .note = note, .kit = ctx_.clip.kind == project::TrackKind::KIT};
+	};
+	// The index each note held now had last time, if it was held then.
+	std::array<std::optional<uint8_t>, kMaxActiveNotes> was{};
+	for (uint8_t i = 0; i < notes_.count; ++i) {
+		if (!last_notes_.enabled(notes_.notes[i].note)) {
+			continue;
+		}
+		for (uint8_t j = 0; j < last_notes_.count; ++j) {
+			if (last_notes_.notes[j].note == notes_.notes[i].note) {
+				was[i] = j;
+				break;
+			}
+		}
+	}
+	// Retriggers end first.
+	for (uint8_t i = 0; i < notes_.count; ++i) {
+		if (was[i] && last_notes_.notes[*was[i]].activation_count < notes_.notes[i].activation_count) {
+			port->note_off(pad_note(notes_.notes[i].note));
+		}
+	}
+	for (uint8_t i = 0; i < notes_.count; ++i) {
+		const NoteState& n = notes_.notes[i];
+		bind::NoteOnCause cause = bind::NoteOnCause::Press;
+		if (was[i]) {
+			if (last_notes_.notes[*was[i]].activation_count >= n.activation_count) {
+				continue;
+			}
+			cause = bind::NoteOnCause::Retrigger;
+		}
+		else if (notes_.count == 1 && !n.generated) {
+			cause = bind::NoteOnCause::SolePress;
+		}
+		if (!port->note_on(pad_note(n.note), n.velocity, n.mpe, cause)) {
+			continue; // its row is playing its sequence
+		}
+		if (cause != bind::NoteOnCause::Retrigger) {
+			// The note's name, a melodic pad's own; the chord layouts name the chord instead.
+			if (!n.generated && ctx_.clip.kind != project::TrackKind::KIT
+			    && state_.layout != project::KeyboardLayout::Chord
+			    && state_.layout != project::KeyboardLayout::ChordLibrary) {
+				note_popup(n.note, ctx_.clip.spelling);
+			}
+			port->set_auditioning(true);
+		}
+	}
+	for (uint8_t j = 0; j < last_notes_.count; ++j) {
+		if (!notes_.enabled(last_notes_.notes[j].note)) {
+			port->note_off(pad_note(last_notes_.notes[j].note));
+		}
+	}
+	if (last_notes_.count != 0 && notes_.count == 0) {
+		port->set_auditioning(false);
+		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
+	}
+}
+
+Result KeyboardScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	// A SHIFT + pad menu shortcut goes first.
+	if (ports_ != nullptr && ports_->root_views != nullptr && ports_->root_views->menu_shortcut_pad(x, y, on)) {
+		return handled();
+	}
+	std::optional<size_t> dead;
+	if (on) {
+		std::optional<size_t> free;
+		for (size_t i = 0; i < pressed_.size(); ++i) {
+			PressedPad& p = pressed_[i];
+			if (!p.active) {
+				free = i;
+				continue;
+			}
+			if (p.x == x && p.y == y) {
+				free.reset(); // already down: no second entry
+				if (ctx.now_ms - p.time_last_press > ctx_.hold_ms) {
+					p.held = true;
+				}
+				break;
+			}
+		}
+		if (free) {
+			pressed_[*free] =
+			    PressedPad{.x = x, .y = y, .time_last_press = ctx.now_ms, .held = false, .active = true, .dead = false};
+		}
+	}
+	else {
+		for (size_t i = 0; i < pressed_.size(); ++i) {
+			if (pressed_[i].active && pressed_[i].x == x && pressed_[i].y == y) {
+				pressed_[i].active = false;
+				pressed_[i].held = false;
+				dead = i;
+				break;
+			}
+		}
+	}
+	evaluate();
+	if (dead) {
+		pressed_[*dead].dead = true;
+	}
+	play_changes();
+	store();
+	return repainted();
+}
+
+Result KeyboardScene::turn(const UiEvent& event, const UiContext& ctx) {
+	switch (event.encoder) {
+	case EncoderRole::Select:
+		if (keyboard_held_) {
+			keyboard_used_ = true;
+			select_layout(static_cast<int8_t>(event.delta));
+			store();
+			return repainted();
+		}
+		controls_.select_turn(static_cast<int8_t>(event.delta), ctx);
+		layout().horizontal(0, false, pressed_, x_enc_held_);
+		layout().precalculate();
+		store();
+		return repainted();
+	case EncoderRole::Vertical:
+		layout().vertical(event.delta);
+		if (pads_only()) {
+			evaluate();
+			play_changes();
+		}
+		store();
+		return repainted();
+	case EncoderRole::Horizontal:
+		layout().horizontal(event.delta, ctx.shift && pads_only(), pressed_, x_enc_held_);
+		if (pads_only()) {
+			evaluate();
+			play_changes();
+		}
+		store();
+		return repainted();
+	default:
+		return {};
+	}
+}
+
+Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
+	switch (event.button) {
+	case ButtonId::Keyboard:
+		if (event.on) {
+			keyboard_used_ = false;
+		}
+		keyboard_held_ = event.on;
+		return handled();
+	case ButtonId::XEnc:
+		x_enc_held_ = event.on;
+		break;
+	default:
+		break;
+	}
+	if (controls_.button(event.button, event.on, ctx, ctx_.clip, !auditioning())) {
+		return repainted();
+	}
+	return {};
+}
+
+Result KeyboardScene::handle(const UiEvent& event, const UiContext& ctx) {
+	if (!refresh(&ctx)) {
+		return {};
+	}
+	switch (event.kind) {
+	case UiEvent::Kind::Pad:
+		return pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::Encoder:
+		return turn(event, ctx);
+	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton:
+		return button(event, ctx);
+	default:
+		return {};
+	}
+}
+
+views::grid::NoteKeyboardPads KeyboardScene::present_pads() {
+	views::grid::NoteKeyboardPads out;
+	if (!refresh(nullptr)) {
+		return out;
+	}
+	layout().notes() = notes_;
+	PadImage image{};
+	layout().render(image);
+	layout().render_sidebar(image);
+	for (size_t y = 0; y < image.size(); ++y) {
+		for (size_t x = 0; x < image[y].size(); ++x) {
+			out.colour[x][y] = image[y][x];
+		}
+	}
+	return out;
+}
+
+void KeyboardScene::render_grid(widgets::grid::GridFrame& frame) {
+	views::grid::note_keyboard_pads(frame, present_pads());
+}
+
+void KeyboardScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {
+	if (role != shell::SurfaceRole::Main || ports_ == nullptr || ports_->clip_screen == nullptr || !refresh(nullptr)) {
+		return;
+	}
+	const bind::ClipScreenName name = ports_->clip_screen->name(ctx_.clip.clip);
+	views::oled::clip_name_screen(frame, {.type_text = name.type_text, .name = name.name, .info = name.info},
+	                              name_scroll_, info_scroll_);
+}
+
+void KeyboardScene::leds(widgets::core::LedFrame& frame) {
+	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Keyboard), kOn);
+	if (refresh(nullptr)) {
+		controls_.leds(frame, ctx_.clip);
+	}
+}
+
+} // namespace deluge::ui::scenes::keyboard

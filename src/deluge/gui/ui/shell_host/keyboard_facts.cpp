@@ -132,7 +132,9 @@ public:
 		        .sidebar_menu_exit = on(RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit),
 		        .velocity_glide = FlashStorage::keyboardFunctionsVelocityGlide,
 		        .modwheel_glide = FlashStorage::keyboardFunctionsModwheelGlide,
-		        .default_velocity = FlashStorage::defaultVelocity};
+		        .default_velocity = FlashStorage::defaultVelocity,
+		        .norns_layout = on(RuntimeFeatureSettingType::DisplayNornsLayout),
+		        .chord_layouts = on(RuntimeFeatureSettingType::DisplayChordKeyboard)};
 	}
 
 	[[nodiscard]] TickSquare recording_tick_square() const override {

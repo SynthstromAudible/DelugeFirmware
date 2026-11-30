@@ -111,6 +111,12 @@ public:
 		view.setActiveModControllableTimelineCounter(ic);
 	}
 
+	void set_on_keyboard(project::ClipAddress clip, bool on) override {
+		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
+			ic->onKeyboardScreen = on;
+		}
+	}
+
 	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) override {
 		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
 			deluge::gui::ui::keyboard::from_project(state, ic->keyboardState);

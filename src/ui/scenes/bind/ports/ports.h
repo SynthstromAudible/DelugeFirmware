@@ -18,6 +18,7 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -93,6 +94,7 @@ struct Ports {
 	ClipEdits* clip_edits{nullptr};                   ///< the clip-screen edits: scale mode, key, instrument, kit rows
 	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
 	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
+	KeyboardColumns* keyboard_columns{nullptr};       ///< what the keyboard's sidebar columns act on
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

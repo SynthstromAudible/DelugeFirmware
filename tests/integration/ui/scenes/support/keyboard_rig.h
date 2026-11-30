@@ -8,10 +8,23 @@
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
 #include "support/differential/differential.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
+#include "support/real_services.h"
 #include "support/song_fixture.h"
 
+#include "base/notify/notice_queue.h"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/shell.h"
+
 #include "gui/ui/keyboard/keyboard_screen.h"
+#include "gui/ui/keyboard/keyboard_state_bridge.h"
+#include "gui/ui/keyboard/layout.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -37,6 +50,8 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,13 +66,29 @@ extern bool shiftCurrentlyStuck;
 } // namespace Buttons
 /// @}
 
+/// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
+/// @{
+namespace deluge::gui::ui::keyboard {
+/// @brief Legacy's seven layouts (`keyboard_screen.cpp`), for resetting what each keeps of its own.
+extern std::array<KeyboardLayout*, KeyboardLayoutType::KeyboardLayoutTypeMaxElement> layout_list;
+} // namespace deluge::gui::ui::keyboard
+
+namespace PadLEDs {
+extern uint32_t greyoutCols;
+extern uint32_t greyoutRows;
+extern uint8_t slowFlashSquares[kDisplayHeight];
+} // namespace PadLEDs
+/// @}
+
 namespace deluge::ui::test::keyboard {
 
 namespace diff = deluge::ui::test::differential;
 using deluge::ui::shell::ButtonId;
 
 /// @brief Which song a case plays on.
-enum class SongKind : uint8_t { Synth, Kit, Midi, Cv };
+/// `SynthStored`: a synth clip saved with chord memory in two slots, the chord memory column on the left and a latched
+/// chord on the right. `SynthSavedDrums`: a synth clip saved on velocity drums, a layout a synth cannot show.
+enum class SongKind : uint8_t { Synth, Kit, Midi, Cv, SynthStored, SynthSavedDrums };
 
 /// @brief How many steps the undo log holds.
 inline int32_t undo_steps() {
@@ -171,6 +202,8 @@ inline void legacy_hold(ButtonId b, bool on) {
 /// @brief A song of the case's kind whose one clip is current, with the keyboard view as its root. `reseed()` puts a
 ///        fresh song in its place, so every case starts from the same model.
 struct Rig {
+	/// The popups both sides raise: each side clears it on entry and takes a step's popups from it.
+	deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
 	deluge::ui::scenes::spec::SongFixture f{};
 	Song* const saved_song = currentSong;
 	explicit Rig(SongKind kind = SongKind::Synth) { reseed(kind); }
@@ -190,6 +223,8 @@ struct Rig {
 		actionLogger.deleteAllLogs();
 		switch (kind) {
 		case SongKind::Synth:
+		case SongKind::SynthStored:
+		case SongKind::SynthSavedDrums:
 			f = spec::make_synth_song();
 			break;
 		case SongKind::Kit:
@@ -206,6 +241,25 @@ struct Rig {
 		}
 		spec::make_current(f.song);
 		f.song->setCurrentClip(f.clip);
+		if (kind == SongKind::SynthStored || kind == SongKind::SynthSavedDrums) {
+			namespace kbd = deluge::gui::ui::keyboard;
+			deluge::project::KeyboardState saved = kbd::to_project(f.clip->keyboardState);
+			if (kind == SongKind::SynthStored) {
+				saved.columns.left = deluge::project::KeyboardColumn::ChordMem;
+				saved.columns.right = deluge::project::KeyboardColumn::Chord;
+				saved.columns.chord_mem.note_count[1] = 3;
+				saved.columns.chord_mem.notes[1] = {60, 64, 67};
+				saved.columns.chord_mem.note_count[4] = 2;
+				saved.columns.chord_mem.notes[4] = {55, 62};
+				saved.columns.chord.default_chord = 4;
+				saved.columns.chord.active_chord = 4;
+				saved.columns.chord.semitone_offsets = {0, 4, 7, 0};
+			}
+			else {
+				saved.layout = deluge::project::KeyboardLayout::Drums;
+			}
+			kbd::from_project(saved, f.clip->keyboardState);
+		}
 		// The clip is its instrument's active clip, as a loaded song's current clip is: the mod column and the notes
 		// reach the instrument's params through it.
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -224,9 +278,12 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 class LegacySide final : public diff::Side {
 public:
 	/// @param enter_view Runs the view's entry for a case: a fresh song of the case's kind, the view opened on it.
-	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
+	LegacySide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups) {}
 
 	void enter() override {
+		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
+		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -234,11 +291,21 @@ public:
 			std::ranges::fill(column, false);
 		}
 		currentUIMode = UI_MODE_NONE;
+		// The keyboard greys and flashes nothing: what the scene side's shell left is not legacy's.
+		::PadLEDs::greyoutCols = 0;
+		::PadLEDs::greyoutRows = 0;
+		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
+		// Each layout's velocity is the layout's own, not the clip's: as a fresh boot finds it, as the scene's reset.
+		for (deluge::gui::ui::keyboard::KeyboardLayout* l : deluge::gui::ui::keyboard::layout_list) {
+			if (l != nullptr) {
+				l->velocity = 64;
+			}
+		}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		enter_view_();
 		(void)static_cast<UI&>(keyboardScreen).opened();
-		seen_ = popups_.events().size();
+		popups_.clear();
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
@@ -284,19 +351,169 @@ public:
 			}
 		}
 		out.model = model_digest();
-		const auto& events = popups_.events();
-		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
-		                                                        events.end()};
-		seen_ = events.size();
-		out.popups = diff::popups_text(fresh);
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
 		return out;
 	}
 
 private:
 	static constexpr uint32_t kSamplesPerMs = 44;
 	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture popups_;
-	size_t seen_ = 0;
+	deluge::ui::scenes::spec::PopupCapture& popups_;
+	uint32_t base_samples_ = 0;
+};
+
+/// @brief `KeyboardScene` on a shell of its own over fake surfaces, fed as the shell feeds a root scene (a pad at the
+///        press, the rest lowered), the real services after it as the router runs them, read back from the surfaces.
+class SceneSide final : public diff::Side {
+public:
+	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
+	SceneSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups),
+	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		ports_ = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports_);
+	}
+	~SceneSide() override {
+		shell_.set_services({});
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::keyboard::keyboard_scene().reset();
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
+		display->cancelPopup();
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
+		                                                               deluge::ui::shell::LoweringConfig{});
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		currentUIMode = UI_MODE_NONE;
+		enter_view_();
+		services_.emplace();
+		services_->song = currentSong;
+		services_->installer()(shell_);
+		// Notices an earlier spec left queued would otherwise be drawn as this case's popups.
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		epoch_ms_ += kGapBetweenCasesMs;
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.set_global_controls(&*services_->controls);
+		scene.reset();
+		scene.open(std::nullopt, &currentSong->project);
+		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::keyboard::kKeyboardSceneKind, 0});
+		shell_.tick(epoch_ms_);
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		lowering_->begin_tick(at_ms);
+		using deluge::ui::shell::UiEvent;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			// The hardware state the host's legacy code reads (`isShiftButtonPressed`), set before the shell runs as
+			// `Buttons::buttonAction` sets it on the device.
+			legacy_hold(s.button, s.down);
+			const auto [x, y] = matrix_xy(s.button);
+			lowering_->on_board_event(
+			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
+			UiEvent e{UiEvent::Kind::AllReleased};
+			while (lowering_->next(e)) {
+				route(e, at_ms);
+			}
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			// The live path: the pad reaches the scene at the press, the matrix's state set first as on the device.
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
+			route(UiEvent{.kind = UiEvent::Kind::Pad,
+			              .x = s.x,
+			              .y = s.y,
+			              .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
+			              .on = s.down},
+			      at_ms);
+			break;
+		case diff::Step::Kind::Encoder:
+			route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
+			break;
+		}
+		lowering_->end_tick(at_ms);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		shell_.boot();
+		shell_.tick(at_ms);
+		diff::Frame out;
+		out.oled = fake_.pbm(0);
+		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = model_digest();
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
+		return deluge::ui::shell::UiContext{
+		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
+		    lowering_->profile(), lowering_.get()};
+	}
+	/// @brief The scene, then each service in the router's order until one handles @p e.
+	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
+		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
+		const deluge::ui::shell::Result r = deluge::ui::scenes::keyboard::keyboard_scene().handle(e, ctx);
+		popups_.take(r);
+		if (r.handled) {
+			return;
+		}
+		for (deluge::ui::shell::Service* service : {static_cast<deluge::ui::shell::Service*>(&*services_->knobs),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
+			const deluge::ui::shell::Result sr = service->handle(e, ctx);
+			popups_.take(sr);
+			if (sr.handled) {
+				return;
+			}
+		}
+	}
+
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture& popups_;
+	deluge::ui::scenes::bind::Ports ports_{};
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	::uitest::FakeSurfaceSet fake_;
+	deluge::ui::shell::Shell shell_;
+	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
+	std::optional<deluge::ui::scenes::spec::RealServices> services_;
+	uint32_t epoch_ms_ = 0;
 	uint32_t base_samples_ = 0;
 };
 

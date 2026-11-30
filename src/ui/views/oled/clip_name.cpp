@@ -1,4 +1,4 @@
-#include "ui/views/oled/audio_clip.h"
+#include "ui/views/oled/clip_name.h"
 
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
@@ -8,8 +8,8 @@
 
 namespace deluge::ui::views::oled {
 
-void audio_clip_name(widgets::oled::OledFrame& f, const AudioClipName& d, widgets::core::ScrollText& name_scroll,
-                     widgets::core::ScrollText& info_scroll) {
+void clip_name_screen(widgets::oled::OledFrame& f, const ClipNameScreen& d, widgets::core::ScrollText& name_scroll,
+                      widgets::core::ScrollText& info_scroll) {
 	// **`name_empty` is deliberately false even when the name IS empty**, and this is a real difference between the
 	// widget and this screen. `widgets::oled::output_name`'s `name_empty` branch draws a SLOT, which is legacy's
 	// substitution for an unnamed **MIDI or CV** output (`views/view.cpp`). `drawOutputNameFromDetails`' name block is

@@ -174,6 +174,8 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
 /// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipEdits& clip_edits();
+/// @brief The keyboard's sidebar columns' actions (`shell_host/keyboard_columns.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).
