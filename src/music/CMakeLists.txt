@@ -2,11 +2,14 @@
 # (plus base/panic.h and the plugin/types sync words); scripts/check_layers.py (its library in scripts/layers.toml)
 # enforces that.
 add_library(deluge_music STATIC
+    accidentals.cpp
+    degree_letters.cpp
     musical_key.cpp
     note_length.cpp
     note_set.cpp
     preset_scales.cpp
     scale_change.cpp
+    scale_changes.cpp
     scale_mapper.cpp
     spelling.cpp
     utils.cpp
