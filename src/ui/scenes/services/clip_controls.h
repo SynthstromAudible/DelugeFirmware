@@ -1,0 +1,44 @@
+#pragma once
+/// @file
+/// @brief `ClipControls`: the buttons an instrument clip screen hands its clip's own minder (legacy's
+///        `InstrumentClipMinder::buttonAction`, `selectEncoderAction`, `setLedStates` and `renderOLED`), as scene code
+///        the keyboard consults now and the instrument clip scene will.
+///
+/// It decides which arm a press takes, from the press, what is held and the clip, and runs the arm through the ports:
+/// the instrument buttons and AFFECT ENTIRE through `bind::ClipEdits`; the SAVE- and LOAD-held browsers, the menu,
+/// clearing the clip, stepping presets and a MIDI CC's choice through `bind::ClipScreen`, whose host runs the arm's
+/// body as legacy's minder runs it.
+
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <cstdint>
+
+namespace deluge::ui::scenes::services {
+
+class ClipControls {
+public:
+	void set_ports(const bind::Ports* ports) { ports_ = ports; }
+
+	/// @brief A button the clip screen did not take. @p idle is legacy's `currentUIMode == UI_MODE_NONE` as the screen
+	///        knows it (no note auditioned, no hold of its own).
+	/// @return Whether one of the minder's arms took it.
+	bool button(shell::ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle);
+
+	/// @brief A select turn the clip screen did not take: a MIDI CC's choice while one is being chosen, otherwise the
+	///        next or previous preset.
+	void select_turn(int8_t offset, const shell::UiContext& ctx);
+
+	/// @brief The minder's LEDs: the clip's kind, CROSS SCREEN for wrapping edits, SCALE for scale mode, BACK off.
+	void leds(widgets::core::LedFrame& frame, const bind::KeyboardClip& clip) const;
+
+private:
+	const bind::Ports* ports_ = nullptr;
+	[[nodiscard]] bind::ClipScreen* screen() const { return ports_ != nullptr ? ports_->clip_screen : nullptr; }
+	[[nodiscard]] bind::ClipEdits* edits() const { return ports_ != nullptr ? ports_->clip_edits : nullptr; }
+};
+
+} // namespace deluge::ui::scenes::services

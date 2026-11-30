@@ -55,6 +55,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .clip_notes = &gui::shell_host::clip_notes(),
 	    .clip_edits = &gui::shell_host::clip_edits(),
 	    .keyboard = &gui::shell_host::keyboard_facts(),
+	    .clip_screen = &gui::shell_host::clip_screen(),
 	};
 	return ports;
 }

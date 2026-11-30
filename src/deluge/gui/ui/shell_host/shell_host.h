@@ -174,6 +174,8 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
 /// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipEdits& clip_edits();
+/// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::KeyboardFacts& keyboard_facts();
 /// @brief The colour @p clip draws @p note (a pitch, or a kit row's index) in on the keyboard.

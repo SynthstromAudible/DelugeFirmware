@@ -119,6 +119,8 @@ add_library(deluge_ui_scenes STATIC
     services/guest_knob_presentation.cpp
     # What a gold knob's push and a mod button's press do, over the song's records. See `services/knob_push.h`.
     services/knob_push.cpp
+    # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
+    services/clip_controls.cpp
     # A patch source's short and full names, which the popup, the mod matrix and the push all show.
     services/source_names.cpp
     # A sample's full-screen waveform on the main pads, for the marker editor, the slicer and the sample browser.

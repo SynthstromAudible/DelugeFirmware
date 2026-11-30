@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -91,6 +92,7 @@ struct Ports {
 	ClipNotes* clip_notes{nullptr};                   ///< plays a scene's pad notes on a clip's instrument
 	ClipEdits* clip_edits{nullptr};                   ///< the clip-screen edits: scale mode, key, instrument, kit rows
 	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
+	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {
