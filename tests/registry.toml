@@ -152,6 +152,24 @@ job = "storage"
 runtime_s = 10
 
 [[harness]]
+name = "kit-rows-differential"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "kit songs upgraded to drumId save and render exactly as they did with drumIndex on the firmware before the change"
+areas = ["upgrader", "model", "storage"]
+build = []
+run = ["python3", "tests/integration/corpus/kit_rows_differential.py"]
+builds = ["golden-vt-render"]
+requires = ["song-corpus"]
+tier = "manual"
+alone = true
+job = "storage"
+runtime_s = 900
+
+[[harness]]
 name = "upgrade-differential-corpus"
 path = "."
 level = "integration"

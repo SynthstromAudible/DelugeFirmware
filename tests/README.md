@@ -32,6 +32,7 @@ builds only `golden-vt-render`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | fs-differential | component | cargo | differential | gate | embedded-fatfs must agree with the reference FAT implementation on every filesystem operation | storage | pr | storage | ~1m |
 | upgrade-differential | integration | script | differential | gate | a file the upgrader (tools/deluge-upgrade) writes as JSON must load to exactly what its original loaded | upgrader, platform, host-app, storage, model, synth, effects | nightly | storage | ~10s |
+| kit-rows-differential | integration | script | differential | gate | kit songs upgraded to drumId save and render exactly as they did with drumIndex on the firmware before the change | upgrader, model, storage | manual | storage | ~15m |
 | upgrade-differential-corpus | integration | script | differential | gate | the upgrader against a real card backup | upgrader, platform, host-app, storage, model, synth, effects | nightly | storage | ~10m |
 | upgrader | unit | cargo | unit | gate | the file upgrader reads a Deluge document as the firmware's parser does, converts it as official firmware loaded it, and writes the firmware's JSON | upgrader | pr | storage | ~30s |
 | load-policy | integration | scenario | regression | gate | the sample loader's candidate order, admission rule, build contract and stream paths, policies no loader state can show | platform, host-app, storage, model, ui, synth | pr | app | ~10s |
