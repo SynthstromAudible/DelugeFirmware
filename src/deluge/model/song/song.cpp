@@ -159,7 +159,7 @@ void resetSectionColours(Song& song) {
 
 } // namespace
 
-PLACE_SDRAM_TEXT Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManager)) {
+PLACE_SDRAM_TEXT Song::Song() {
 	resetSectionColours(*this);
 	outputClipInstanceListIsCurrentlyInvalid = false;
 	insideWorldTickMagnitude = FlashStorage::defaultMagnitude;
@@ -1192,6 +1192,8 @@ void Song::writeTemplateSong(const char* templatePath) {
 }
 
 void Song::writeToFile() {
+	// Linked edits made while the song is written wait until it's written, so it holds the state it began with.
+	Output::SongWrite writing(this);
 
 	setupClipIndexesForSaving();
 	Serializer& writer = GetSerializer();
@@ -3652,6 +3654,9 @@ traverseClips:
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
+	newOutput->trackLink = oldOutput->trackLink;
+	oldOutput->trackLink = false;
+
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
 	// Properly do away with the oldInstrument
@@ -5415,6 +5420,9 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
+	newOutput->trackLink = oldOutput->trackLink;
+	oldOutput->trackLink = false;
+
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
 	// Properly do away with the oldInstrument
@@ -6177,10 +6185,6 @@ void Song::displayMasterTransposeInterval() {
 		}
 	}
 	display->displayPopup(popupMsg.c_str());
-}
-
-ModelStackWithThreeMainThings* Song::setupModelStackWithSongAsTimelineCounter(void* memory) {
-	return setupModelStackWithThreeMainThingsButNoNoteRow(memory, this, &globalEffectable, this, &paramManager);
 }
 
 ModelStackWithTimelineCounter* Song::setupModelStackWithCurrentClip(void* memory) {

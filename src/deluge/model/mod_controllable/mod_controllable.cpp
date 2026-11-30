@@ -25,23 +25,21 @@ int32_t ModControllable::getKnobPosForNonExistentParam(int32_t whichModEncoder, 
 	return -64;
 }
 
-void setTheAutoParamToNull(ModelStackWithThreeMainThings* modelStack) {
-	ModelStackWithAutoParam* modelStackWithAutoParam = (ModelStackWithAutoParam*)modelStack;
-	modelStackWithAutoParam->autoParam = nullptr;
+// No parameter. The collection and ID are cleared too, as callers reuse the stack a previous lookup filled.
+ModelStackWithAutoParam* setTheAutoParamToNull(ModelStackWithThreeMainThings* modelStack) {
+	return modelStack->addParamCollectionAndId(nullptr, nullptr, 0)->addAutoParam(nullptr);
 }
 
 ModelStackWithAutoParam* ModControllable::getParamFromModEncoder(int32_t whichModEncoder,
                                                                  ModelStackWithThreeMainThings* modelStack,
                                                                  bool allowCreation) {
-	setTheAutoParamToNull(modelStack);
-	return (ModelStackWithAutoParam*)modelStack;
+	return setTheAutoParamToNull(modelStack);
 }
 
 ModelStackWithAutoParam* ModControllable::getParamFromMIDIKnob(MIDIKnob& knob,
                                                                ModelStackWithThreeMainThings* modelStack) {
 
-	setTheAutoParamToNull(modelStack);
-	return (ModelStackWithAutoParam*)modelStack;
+	return setTheAutoParamToNull(modelStack);
 }
 
 uint8_t* ModControllable::getModKnobMode() {

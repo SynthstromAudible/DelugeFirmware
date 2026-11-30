@@ -120,21 +120,6 @@ std::array<ParamValue, 7> dxSynthParams() {
 	}};
 }
 
-struct CableDefault {
-	PatchSource source;
-	int32_t param;
-	int8_t userAmount;
-};
-
-/// The expression cables a new sound gets: pressure to volume, and Y to the brightness control for the synth mode
-std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode) {
-	return {{
-	    {PatchSource::AFTERTOUCH, params::LOCAL_VOLUME, 33},
-	    synth_mode::hasModulators(synthMode) ? CableDefault{PatchSource::Y, params::LOCAL_MODULATOR_0_VOLUME, 15}
-	                                         : CableDefault{PatchSource::Y, params::LOCAL_LPF_FREQ, 20},
-	}};
-}
-
 // A new synth (setupAsNewSynth)
 constexpr int32_t kNewSynthOscBVolume = 0x47AE1457; // what the old default synth had
 constexpr int8_t kNewSynthLpfFreq = 40;             // user value
@@ -333,7 +318,7 @@ void Sound::possiblySetupDefaultExpressionPatching(ParamManager* paramManager) {
 
 void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
-	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+	for (auto [source, p, userAmount] : deluge::defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
 			return;
 		}
@@ -3153,25 +3138,27 @@ void Sound::calculateEffectiveVolume() {
 	volumeNeutralValueForUnison = (float)134217728 / sqrtf(numUnison);
 }
 
-void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack) {
+// With Track Link, the routes a template adds where the edited clip lacks them are linked edits, which create them in
+// every clip sharing the sound (see deluge::soundTemplateFits()).
+PLACE_SDRAM_TEXT bool Sound::templateFits(deluge::SoundTemplate soundTemplate,
+                                          ModelStackWithThreeMainThings const* modelStack,
+                                          PatchingReservation& reservation) const {
+	return deluge::soundTemplateFits(soundTemplate, synthMode, modelStack, reservation);
+}
+
+// One case per template, each a list of the values it sets.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack) {
 	using deluge::SoundTemplate;
 	using deluge::modulation::EnvelopeFollow;
 	using deluge::modulation::EnvelopeMode;
 
-	// Each cable a template adds where the sound lacks it needs a free slot. Checked before changing anything, so the
-	// template applies whole or not at all. The DX7 and sample templates delete the sound's cables first.
-	if (soundTemplate == SoundTemplate::ADSR || soundTemplate == SoundTemplate::DRUM) {
-		PatchCableSet* cables = modelStack->paramManager->getPatchCableSet();
-		int32_t missing = 0;
-		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
-			ParamDescriptor destination;
-			destination.setToHaveParamOnly(p);
-			missing += static_cast<int32_t>(cables->getPatchCableIndex(source, destination) == 255);
-		}
-		if (cables->numPatchCables + missing > kMaxNumPatchCables) {
-			display->displayError(Error::INSUFFICIENT_RAM);
-			return;
-		}
+	// Deleting and adding cables rebuilds the patching. Memory for that, and with Track Link room in every clip for
+	// the routes added, first, so the template applies whole or not at all.
+	PatchingReservation reservation;
+	if (!templateFits(soundTemplate, modelStack, reservation)) {
+		display->displayError(Error::INSUFFICIENT_RAM);
+		return false;
 	}
 
 	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
@@ -3210,15 +3197,19 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		}
 		ParamDescriptor cable;
 		cable.setToHaveParamAndSource(p, s);
-		ModelStackWithAutoParam* modelStackWithParam =
-		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
-		if (modelStackWithParam->autoParam != nullptr) {
-			patchCableSet->setValueFromControl(getParamFromUserValue(params::PATCH_CABLE, userAmount),
-			                                   modelStackWithParam);
+		int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
+		ModelStackWithParamId* model_stack_with_id = cablesModelStack()->addParamId(static_cast<int32_t>(cable.data));
+		if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
+			patchCableSet->setValueFromControl(amount, model_stack_with_id);
+			return;
+		}
+		ModelStackWithAutoParam* model_stack_with_param = patchCableSet->getAutoParamFromId(model_stack_with_id, true);
+		if (model_stack_with_param->autoParam != nullptr) {
+			patchCableSet->setValueFromControl(amount, model_stack_with_param);
 		}
 	};
 	auto addExpressionCables = [&] {
-		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+		for (auto [source, p, userAmount] : deluge::defaultExpressionCables(synthMode)) {
 			addCable(source, p, userAmount);
 		}
 	};
@@ -3226,7 +3217,10 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	auto deleteCablesIf = [&](auto shouldDelete) {
 		for (int32_t c = 0; c < patchCableSet->numPatchCables;) {
 			if (shouldDelete(patchCableSet->patchCables[c])) {
-				patchCableSet->deletePatchCable(cablesModelStack(), c);
+				// Reserved above, so this can't fail; if it did, the cable would stay and retrying would loop.
+				if (!patchCableSet->deletePatchCable(cablesModelStack(), c)) {
+					return;
+				}
 				c = 0;
 			}
 			else {
@@ -3272,17 +3266,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		// The envelopes now carry the expression, so drop cables that would apply it a second time: pressure to
 		// volume (envelope 1 is the volume envelope), and Y to anything envelope 2 is already patched to. Cables
 		// adjusting those cables' depth go with them
-		deleteCablesIf([&](const PatchCable& cable) {
-			auto doublesUp = [&](PatchSource s, int32_t p) {
-				return (s == PatchSource::AFTERTOUCH && p == params::LOCAL_VOLUME)
-				       || (s == PatchSource::Y && cableIndex(PatchSource::ENVELOPE_1, p) != 255);
-			};
-			const ParamDescriptor& to = cable.destinationParamDescriptor;
-			if (to.isJustAParam()) {
-				return doublesUp(cable.from, to.getJustTheParam());
-			}
-			return to.hasJustOneSource() && doublesUp(to.getTopLevelSource(), to.getJustTheParam());
-		});
+		deleteCablesIf([&](const PatchCable& cable) { return deluge::mpeTemplateDropsCable(cable, *patchCableSet); });
 		break;
 
 	case SoundTemplate::DX7:
@@ -3336,6 +3320,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		break;
 	}
 	}
+	return true;
 }
 
 // May change mod knob functions. You must update mod knob levels after calling this
@@ -5265,42 +5250,6 @@ bool Sound::renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack) {
 
 	// No stereo stuff found - we're rendering in mono.
 	return false;
-}
-
-ModelStackWithAutoParam* Sound::getParamFromMIDIKnob(MIDIKnob& knob, ModelStackWithThreeMainThings* modelStack) {
-
-	ParamCollectionSummary* summary;
-	int32_t paramId;
-
-	if (knob.paramDescriptor.isJustAParam()) {
-
-		int32_t p = knob.paramDescriptor.getJustTheParam();
-
-		// Unpatched parameter
-		if (p >= params::UNPATCHED_START) {
-			return ModControllableAudio::getParamFromMIDIKnob(knob, modelStack);
-		}
-
-		// Actual (patched) parameter
-		else {
-			summary = modelStack->paramManager->getPatchedParamSetSummary();
-			paramId = p;
-		}
-	}
-
-	// Patch cable strength
-	else {
-		summary = modelStack->paramManager->getPatchCableSetSummary();
-		paramId = knob.paramDescriptor.data;
-	}
-
-	ModelStackWithParamId* modelStackWithParamId =
-	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
-
-	ModelStackWithAutoParam* modelStackWithAutoParam = summary->paramCollection->getAutoParamFromId(
-	    modelStackWithParamId, true); // Allow patch cable creation. TODO: think this through better...
-
-	return modelStackWithAutoParam;
 }
 
 const Sound::ActiveVoice& Sound::acquireVoice() noexcept(false) {

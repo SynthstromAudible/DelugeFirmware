@@ -282,6 +282,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		if (usbBus_ != 0) {
 			writer.writeAttribute("usbBus", usbBus_);
 		}
+		writer.writeAttribute("trackLink", static_cast<int32_t>(trackLink));
 
 		if (clipInstances.getNumElements()) {
 			writer.insertCommaIfNeeded();
@@ -341,6 +342,11 @@ Error Output::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t
 
 // If this returns false, the caller has to call reader.exitTag();
 bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
+	if (strcmp(tagName, "trackLink") == 0) {
+		trackLink = (reader.readTagOrAttributeValueInt() != 0);
+		reader.exitTag(tagName);
+		return true;
+	}
 
 	if (!strcmp(tagName, "isMutedInArrangement")) {
 		mutedInArrangementMode = reader.readTagOrAttributeValueInt();
@@ -477,7 +483,7 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	newClip->section = 255;
 	newClip->loopLength = kMaxSequenceLength;
 
-	song->arrangementOnlyClips.insertClipAtIndex(newClip, 0); // Will succeed - we checked above
+	Output::SongWrite::addArrangementOnlyClip(song, newClip); // Will succeed - we checked above
 
 	// Set the ClipInstance's length to just 1, which kinda is how long it logically "is" at this point in time before
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create

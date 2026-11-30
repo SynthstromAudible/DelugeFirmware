@@ -210,7 +210,9 @@ private:
 	                                       ModelStackWithAutoParam* modelStackWithParam);
 	void modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offset,
 	                                    ModelStackWithAutoParam* modelStackWithParam, bool noteTailsAllowedBefore);
-	ModelStackWithAutoParam* getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore);
+	// The parameter a gold knob controls. forEdit creates a route or MIDI CC the clip lacks, unless a linked edit will.
+	ModelStackWithAutoParam* getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore,
+	                                                bool forEdit = true);
 
 	// mod encoder button action
 	void modEncoderButtonAction_deleteAutomation(uint8_t whichModEncoder);

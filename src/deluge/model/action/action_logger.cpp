@@ -42,14 +42,17 @@
 #include "model/consequence/consequence_swing_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
+#include "model/output.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include <array>
 #include <memory>
 #include <new>
 #include <string.h>
@@ -101,7 +104,8 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for loadPatternUI which does edit note rows on the grid
 	if (!actionAllowedFromUI(getCurrentUI() == getRootUI(), getCurrentUI() == &soundEditor,
 	                         soundEditor.inNoteEditor() || soundEditor.inNoteRowEditor(),
-	                         getCurrentUI() == &loadPatternUI, origin)) {
+	                         getCurrentUI() == &loadPatternUI, origin,
+	                         Output::SongWrite::replaying() || Output::SongWrite::recordingInput())) {
 		return nullptr;
 	}
 
@@ -250,10 +254,12 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 	// parameter itself has no automation. Otherwise these edits (e.g. MIDI
 	// expression) split RECORD actions, repeatedly snapshotting the same note
 	// and automation data until undo history consumes all available memory.
-	if (playbackHandler.recording == RecordingMode::NORMAL && playbackHandler.isEitherClockActive()) {
-		return ActionType::RECORD;
-	}
-	return ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE;
+	return parameterChangeActionType(playbackHandler.recording == RecordingMode::NORMAL,
+	                                 playbackHandler.isEitherClockActive());
+}
+
+Action* ActionLogger::getParameterChangeAction(ActionOrigin origin) {
+	return getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED, origin);
 }
 
 void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
@@ -363,7 +369,7 @@ Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDi
 // Clip resize. You must not call this during the card routine - though I've lost track of the exact reason why not - is
 // it just because we could then be in the middle of executing whichever function accessed the card and we don't know if
 // things will break?
-bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
+PLACE_SDRAM_TEXT bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
 	D_PRINTLN("ActionLogger::revert");
 
 	deleteLastActionIfEmpty();
@@ -378,6 +384,18 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		// If we're in a UI mode, and reverting this Action would mean changing UI, we have to disallow that.
 		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
 			return false;
+		}
+
+		// Memory each consequence's revert needs, held until every one has reverted, so none fails midway for it.
+		// Reserved before anything changes: without it, the action and the history stay as they were.
+		PatchingReservation reservation;
+		{
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			if (!toRevert->reservePatching(time, setupModelStackWithSong(model_stack_memory.data(), currentSong),
+			                               reservation)) {
+				display->displayError(Error::INSUFFICIENT_RAM);
+				return false;
+			}
 		}
 
 		firstAction[time] = firstAction[time]->nextAction;

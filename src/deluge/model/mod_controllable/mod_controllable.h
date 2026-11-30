@@ -51,6 +51,8 @@ public:
 	[[nodiscard]] virtual bool presetValuesMayBeLate() const { return false; }
 	// A preset save just set every baseline to a value saved, so none is late any more.
 	virtual void presetValuesEstablished() {}
+	// A quantized stutter centres the stutter rate's clip value while it runs.
+	[[nodiscard]] virtual bool isQuantizedStuttering() const { return false; }
 	virtual int32_t* getPresetValueStorage(deluge::modulation::params::Kind /*kind*/, int32_t /*id*/) {
 		return nullptr;
 	}

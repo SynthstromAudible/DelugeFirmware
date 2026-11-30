@@ -76,7 +76,9 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/params/param_control.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "processing/audio_output.h"
@@ -834,11 +836,15 @@ void View::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 
 	if (activeModControllableModelStack.modControllable) {
 
-		bool noteTailsAllowedBefore;
+		bool noteTailsAllowedBefore = false;
 		ModelStackWithAutoParam* modelStackWithParam = getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore);
 
-		// If non-existent param, still let the ModControllable know
-		if (!modelStackWithParam || !modelStackWithParam->autoParam) {
+		// If non-existent param, still let the ModControllable know. A linked edit of a route this clip lacks goes to
+		// the shared baseline, which creates the route where needed.
+		if (modelStackWithParam == nullptr
+		    || (modelStackWithParam->autoParam == nullptr
+		        && !Output::linkedEditCreatesRoute(modelStackWithParam,
+		                                           (modLength != 0u) && modelStackWithParam->timelineCounterIsSet()))) {
 			modEncoderAction_nonExistentParam(whichModEncoder, offset, modelStackWithParam);
 		}
 
@@ -941,15 +947,16 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 		return;
 	}
 
-	// midi follow and midi feedback enabled
-	// re-send midi cc because learned parameter value has changed
-	sendMidiFollowFeedback(modelStackWithParam, newKnobPos);
+	// The stack MIDI feedback reads the edited value from, before stutter's copy below drops its timeline.
+	ModelStackWithAutoParam* feedback_stack = modelStackWithParam;
 
 	char newModelStackMemory[MODEL_STACK_MAX_SIZE];
 
 	// Hack to make it so stutter can't be automated
 	if (modelStackWithParam->timelineCounterIsSet()
-	    && !modelStackWithParam->paramCollection->doesParamIdAllowAutomation(modelStackWithParam)) {
+	    && !params::retainControlTimeline(
+	        modelStackWithParam->paramCollection->doesParamIdAllowAutomation(modelStackWithParam),
+	        ParamCollection::getLinkedOutput(modelStackWithParam) != nullptr, editing_region)) {
 		copyModelStack(newModelStackMemory, modelStackWithParam, sizeof(ModelStackWithAutoParam));
 		modelStackWithParam = (ModelStackWithAutoParam*)newModelStackMemory;
 		modelStackWithParam->setTimelineCounter(nullptr);
@@ -965,6 +972,13 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 	else {
 		modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 	}
+
+	// midi follow and midi feedback enabled
+	// re-send midi cc because learned parameter value has changed. A linked edit can fail, e.g. without a cable slot
+	// in another clip, leaving the value as it was, so this sends the value the parameter now has.
+	sendMidiFollowFeedback(feedback_stack, editing_region
+	                                           ? newKnobPos
+	                                           : feedback_stack->paramCollection->knobPosForFollow(feedback_stack));
 
 	if (activeModControllableModelStack.timelineCounterIsSet()) {
 		bool noteTailsAllowedAfter =
@@ -1012,7 +1026,8 @@ int32_t View::calculateKnobPosForModEncoderTurn(params::Kind kind, int32_t knobP
 
 // get's modelStackWithParam for use with Gold Knobs and ModEncoderAction above
 // also used with ModButtonAction to display name's of parameters assigned to gold knobs
-ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore) {
+ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore,
+                                                      bool forEdit) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	if (activeModControllableModelStack.modControllable) {
@@ -1046,7 +1061,14 @@ ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, b
 		}
 
 		modelStackWithParam = activeModControllableModelStack.modControllable->getParamFromModEncoder(
-		    whichModEncoder, &activeModControllableModelStack);
+		    whichModEncoder, &activeModControllableModelStack, false);
+		// Only an edit creates a parameter the clip lacks, and not a linked one's, which creates it in every clip.
+		if (forEdit && modelStackWithParam != nullptr && modelStackWithParam->autoParam == nullptr
+		    && !Output::linkedEditCreatesRoute(modelStackWithParam,
+		                                       (modLength != 0u) && modelStackWithParam->timelineCounterIsSet())) {
+			modelStackWithParam = activeModControllableModelStack.modControllable->getParamFromModEncoder(
+			    whichModEncoder, &activeModControllableModelStack);
+		}
 	}
 
 	return modelStackWithParam;
@@ -1058,8 +1080,10 @@ void View::getParameterNameFromModEncoder(int32_t whichModEncoder, char* paramet
 	parameterName[0] = '\0';
 	parameterName[29] = '\0'; // strncpy(..., 29) below doesn't terminate a 29-char name
 	bool noteTailsAllowedBefore;
-	ModelStackWithAutoParam* modelStackWithParam = getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore);
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	// Naming the knob's parameter creates nothing: a route or MIDI CC the clip lacks still has its name.
+	ModelStackWithAutoParam* modelStackWithParam =
+	    getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore, false);
+	if (modelStackWithParam != nullptr && modelStackWithParam->paramCollection != nullptr) {
 		params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
 
 		if (kind == params::Kind::PATCH_CABLE) {
@@ -1466,9 +1490,10 @@ void View::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 }
 
 void View::modEncoderButtonAction_deleteAutomation(uint8_t whichModEncoder) {
+	// A parameter the clip lacks has no automation to delete, so it isn't created to find that out.
 	ModelStackWithAutoParam* modelStackWithParam =
-	    activeModControllableModelStack.modControllable->getParamFromModEncoder(whichModEncoder,
-	                                                                            &activeModControllableModelStack);
+	    activeModControllableModelStack.modControllable->getParamFromModEncoder(
+	        whichModEncoder, &activeModControllableModelStack, false);
 
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
 		Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
@@ -1527,15 +1552,39 @@ void View::setKnobIndicatorLevel(uint8_t whichModEncoder) {
 	int32_t knob_pos = kKnobPosOffset;
 	bool isBipolar = false;
 	auto* param_collection = modelStackWithParam->paramCollection;
-	auto kind = param_collection != nullptr ? param_collection->getParamKind() : params::Kind::NONE;
-	bool editing_region = modLength != 0 && modelStackWithParam->timelineCounterIsSet();
-	bool show_control_value = !editing_region && !playbackHandler.isEitherClockActive();
-	if (modelStackWithParam->autoParam != nullptr && param_collection != nullptr) {
-		int32_t value;
-		if (instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &value) == HeldNoteLock::NONE) {
-			value = show_control_value ? param_collection->getValueForControl(modelStackWithParam)
-			                           : modelStackWithParam->autoParam->getValuePossiblyAtPos(
-			                                 static_cast<int32_t>(modPos), modelStackWithParam);
+	auto kind = (param_collection != nullptr) ? param_collection->getParamKind() : params::Kind::NONE;
+	bool editing_region = (modLength != 0u) && modelStackWithParam->timelineCounterIsSet();
+	bool show_linked_preset = !editing_region && kind != params::Kind::EXPRESSION
+	                          && (ParamCollection::getLinkedOutput(modelStackWithParam) != nullptr);
+	bool show_control_value = show_linked_preset || (!editing_region && !playbackHandler.isEitherClockActive());
+	// The lookup creates nothing, so a MIDI CC the clip lacks shows the value a control reads of it, as a linked route
+	// does.
+	bool shows_missing_param = (show_linked_preset && kind == params::Kind::PATCH_CABLE) || kind == params::Kind::MIDI;
+
+	if (param_collection != nullptr && ((modelStackWithParam->autoParam != nullptr) || shows_missing_param)) {
+		int32_t value = 0;
+		// Held note pads show their lock instead.
+		bool held_note =
+		    (modelStackWithParam->autoParam != nullptr)
+		    && instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &value) != HeldNoteLock::NONE;
+		if (!held_note && show_control_value) {
+			// Stopped controls show the clip scalar; linked controls show the shared
+			// baseline. Neither should inherit the last automation value.
+			if (modelStackWithParam->autoParam != nullptr) {
+				value = param_collection->getValueForControl(modelStackWithParam);
+			}
+			else if (kind == params::Kind::MIDI) {
+				auto* instrument = static_cast<MIDIInstrument*>(modelStackWithParam->modControllable);
+				value = (instrument != nullptr) ? instrument->getPresetMidiValue(modelStackWithParam->paramId) : 0;
+			}
+			else {
+				value = static_cast<PatchCableSet*>(param_collection)
+				            ->getValueForControl(modelStackWithParam->paramId, modelStackWithParam);
+			}
+		}
+		else if (!held_note) {
+			value = param_collection->getValueToShow(modelStackWithParam,
+			                                         modLength != 0u ? static_cast<int32_t>(modPos) : -1);
 		}
 		isBipolar = isParamBipolar(kind, modelStackWithParam->paramId);
 		knob_pos = param_collection->paramValueToKnobPos(value, modelStackWithParam);
@@ -1848,7 +1897,9 @@ void View::sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam, 
 	if (midiFollow.isFeedbackEnabled()) {
 		// check if we're dealing with a clip context param (don't send feedback for song params)
 		if (isClipContext()) {
-			if (modelStackWithParam && modelStackWithParam->autoParam) {
+			// A route the clip lacks has no autoParam, e.g. a linked edit's, which creates it after: its edit is
+			// still one parameter's, so it mustn't resend every learned CC.
+			if (modelStackWithParam != nullptr && modelStackWithParam->paramCollection != nullptr) {
 				params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
 				int32_t ccNumber = midiFollow.getCCFromParam(kind, modelStackWithParam->paramId);
 				if (ccNumber != MIDI_CC_NONE) {

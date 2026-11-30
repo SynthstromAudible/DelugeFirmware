@@ -44,12 +44,20 @@ public:
 	virtual ~ParamCollection();
 
 	virtual ClipParamValue* getClipValueStorage(int32_t /*paramId*/) { return nullptr; }
-	// Sets a region of the stack's parameter, then gives the stack the parameter again: a write which leaves a
-	// patch cable or MIDI CC without effect deletes it, which can move another into its place. False if it's gone.
+	static Output* getLinkedOutput(ModelStackWithThreeMainThings const* modelStack);
+	// The same for a control of one parameter. While a quantized stutter runs, its rate control edits the
+	// stutter's centred clip value rather than the shared baseline.
+	static Output* getLinkedOutput(ModelStackWithThreeMainThings const* modelStack,
+	                               deluge::modulation::params::Kind kind, int32_t id);
+	static Output* getLinkedOutput(ModelStackWithParamId const* modelStack);
+	// Sets a region of the stack's parameter, which must exist. A write which leaves a patch cable or MIDI CC without
+	// effect deletes it, so the stack's parameter is looked up again afterwards: false if the write deleted it.
 	static bool setRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length, int32_t value);
 	// As setRegionValue(), setting the region to the parameter's whole value at its start.
 	static bool holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length);
 	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
+	// Whether a control's edit of this timeline's parameters records its automation: playback is recording into it.
+	static bool recordsAutomation(TimelineCounter const* timelineCounter);
 	// Collections choose which value layer their normal panel controls edit.
 	int32_t getValueForControl(ModelStackWithParamId const* modelStack);
 	virtual int32_t getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) = 0;
@@ -58,9 +66,17 @@ public:
 	// edits.
 	bool controlFollowsPlayingValue(ModelStackWithAutoParam const* modelStack);
 	int32_t getValueForFollow(ModelStackWithAutoParam const* modelStack);
+	// The value every control shows of the parameter, and picks up from: its knob indicator, the automation editor,
+	// performance view, MIDI Follow. At pos, where a pad, region or held note selects one (pos >= 0), its automation's
+	// value there; otherwise getValueForFollow(), so a clip selected while another plays shows the clip value a turn
+	// edits, not the last value its automation reached.
+	int32_t getValueToShow(ModelStackWithAutoParam* modelStack, int32_t pos);
 	// Sets a value a controller following the parameter sent. One following the value playing sets the clip value
 	// under the curve so the curve plays that value, moving the rest of the curve with it.
 	void setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack);
+	// After an edit, the knob position a controller following the parameter shows: what the parameter has, as the edit
+	// may have failed, e.g. a linked edit without a cable slot in another clip, or deleted it.
+	int32_t knobPosForFollow(ModelStackWithAutoParam* modelStack);
 	void setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 

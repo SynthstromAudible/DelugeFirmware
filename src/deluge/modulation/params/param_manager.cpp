@@ -36,9 +36,12 @@
 #include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <new>
+#include <span>
+#include <utility>
 
 ParamManager::ParamManager() {
 	summaries[0] = {0};
@@ -799,11 +802,11 @@ public:
 			return Error::NONE;
 		}
 		if (time == BEFORE) {
-			if (cable) {
-				static_cast<PatchCableSet*>(collection)->deleteRoute(stack, stack->paramId);
-			}
-			else {
+			if (!cable) {
 				static_cast<MIDIParamCollection*>(collection)->deleteParam(stack->paramId);
+			}
+			else if (!static_cast<PatchCableSet*>(collection)->deleteRoute(stack, stack->paramId)) {
+				return Error::INSUFFICIENT_RAM;
 			}
 			return Error::NONE;
 		}
@@ -836,7 +839,51 @@ public:
 		}
 	}
 
+	// A route the reset created: undo deletes it, freeing its slot, and redo creates it again, needing one, each
+	// rebuilding its set's patching. A MIDI CC the reset created: redo needs room for it in the clip's CC array,
+	// which undo deleting its only CC frees.
+	PLACE_SDRAM_TEXT bool reservePatching(TimeType time, ModelStack* modelStack,
+	                                      PatchingReservation& reservation) override {
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+		auto* recorded = reinterpret_cast<ModelStackWithParamId*>(model_stack_memory_.data());
+		// A row not found may be in a backup which the action gives back to it first.
+		if (!created_ || !applied_
+		    || (belongs_to_note_row_ && !ConsequenceParamChange::refreshNoteRowPointers(*recorded)
+		        && !ConsequenceParamChange::isBackedUp(modelStack->song, recorded->paramCollection))) {
+			return true;
+		}
+		auto* collection = recorded->paramCollection;
+		if (collection->getParamKind() == deluge::modulation::params::Kind::MIDI) {
+			return time == BEFORE || reserveMidiCcs(static_cast<MIDIParamCollection*>(collection));
+		}
+		if (collection->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE) {
+			return true;
+		}
+		auto* cables = static_cast<PatchCableSet*>(collection);
+		if (time == BEFORE) {
+			return cables->getClipValueStorage(recorded->paramId) == nullptr ? reservation.add(cables)
+			                                                                 : reservation.removeRoute(cables);
+		}
+		return cables->getClipValueStorage(recorded->paramId) != nullptr || reservation.addRoute(cables);
+	}
+
 private:
+	// Room for every CC of the collection which this and the later entries of the action create again, so the
+	// first of them to reserve makes room for all.
+	PLACE_SDRAM_TEXT bool reserveMidiCcs(MIDIParamCollection* ccs) const {
+		int32_t missing = 0;
+		for (Consequence const* cons = this; cons != nullptr; cons = cons->next) {
+			if (cons->type != RESET_PARAM_ENTRY) {
+				continue;
+			}
+			auto const* entry = static_cast<ConsequenceResetEntry const*>(cons);
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+			auto const* stack = reinterpret_cast<ModelStackWithParamId const*>(entry->model_stack_memory_.data());
+			missing += static_cast<int32_t>(entry->created_ && entry->applied_ && stack->paramCollection == ccs
+			                                && ccs->getClipValueStorage(stack->paramId) == nullptr);
+		}
+		return missing == 0 || ccs->params.reserve(missing);
+	}
 	PLACE_SDRAM_TEXT void setPolarity(PatchCableSet* cables, int32_t id) const {
 		PatchCable* cable = findRouteCable(cables, id);
 		if (cable != nullptr && PatchCable::hasPolarity(cable->from)) {
@@ -978,6 +1025,20 @@ PLACE_SDRAM_TEXT Error resetParameterValue(ParamCollection* collection, ParamCol
 	notifyResetValue(collection, stack, old_value, automated);
 	return Error::NONE;
 }
+// Whether a reset deletes a route, one unautomated at a zero baseline, or recreates one missing with a nonzero
+// baseline. Either rebuilds the clip's patching.
+PLACE_SDRAM_TEXT bool resetChangesRoutes(PatchCableSet* cables, const PatchCablePresetValues& preset) {
+	for (int32_t c = 0; std::cmp_less(c, cables->numPatchCables); ++c) {
+		auto& cable = cables->patchCables[c];
+		if (cable.clipValue.getPresetValue() == 0 && !cable.param.isAutomated()) {
+			return true;
+		}
+	}
+	return std::ranges::any_of(std::span(preset.entries).first(preset.count), [cables](const auto& entry) {
+		return entry.value != 0 && cables->getParam(static_cast<int32_t>(entry.id)) == nullptr;
+	});
+}
+
 template <typename Reset>
 PLACE_SDRAM_TEXT Error resetPatchCableValues(PatchCableSet* cables, const PatchCablePresetValues& preset,
                                              const Reset& reset) {
@@ -1027,6 +1088,20 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 	// resetting to would keep the edits.
 	if (modelStack->modControllable->presetValuesMayBeLate()) {
 		return Error::INSUFFICIENT_RAM;
+	}
+	// Deleting or recreating a route rebuilds the clip's patching. Memory for that first, so a route the reset
+	// deletes can't stay, playing nothing, in a slot. A reset which neither needs none.
+	PatchingReservation reservation;
+	for (auto* summary = summaries; apply && summary->paramCollection != nullptr; ++summary) {
+		if (summary->paramCollection->getParamKind() != Kind::PATCH_CABLE) {
+			continue;
+		}
+		auto* cables = static_cast<PatchCableSet*>(summary->paramCollection);
+		const auto& preset =
+		    static_cast<ModControllableAudio*>(modelStack->modControllable)->getPresetPatchCableValues();
+		if (resetChangesRoutes(cables, preset) && !reservation.add(cables)) {
+			return Error::INSUFFICIENT_RAM;
+		}
 	}
 	for (auto* summary = summaries; summary->paramCollection != nullptr; ++summary) {
 		auto* collection = summary->paramCollection;

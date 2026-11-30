@@ -223,7 +223,7 @@ public:
 	Instrument*
 	    firstHibernatingInstrument; // All Instruments have inValidState set to false when they're added to this list
 
-	OrderedResizeableArrayWithMultiWordKey backedUpParamManagers;
+	OrderedResizeableArrayWithMultiWordKey backedUpParamManagers{sizeof(BackedUpParamManager)};
 
 	uint32_t xZoom[2];  // Set default zoom at max zoom-out;
 	int32_t xScroll[2]; // Leave this as signed

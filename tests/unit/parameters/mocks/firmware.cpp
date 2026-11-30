@@ -4,6 +4,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_engine.h"
+#include "mocks/sound_services.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -19,6 +20,7 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <source_location>
 
 namespace {
@@ -34,10 +36,8 @@ namespace {
 // Only static service instances use these constructors; their storage is zero-initialized.
 // Playback/UI methods below fail before reading any service state.
 // NOLINTBEGIN(cppcoreguidelines-pro-type-member-init,bugprone-throwing-static-initialization)
-ActionLogger::ActionLogger() = default;
 PlaybackHandler::PlaybackHandler() = default;
 View::View() = default;
-ActionLogger actionLogger;
 PlaybackHandler playbackHandler;
 namespace deluge::gui {
 View view;
@@ -73,58 +73,47 @@ PatchSource stringToSource(char const* name) {
 	std::from_chars(name, name + strlen(name), number);
 	return static_cast<PatchSource>(number);
 }
-void copyModelStack(void* /*unused*/, void const* /*unused*/, int32_t /*unused*/) {
-	unexpectedService();
-}
 namespace deluge::gui {
 bool isUIModeActive(uint32_t /*unused*/) {
 	unexpectedService();
 }
 } // namespace deluge::gui
-Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/, ActionOrigin /*unused*/) {
-	unexpectedService();
-}
 bool PlaybackHandler::isCurrentlyRecording() {
 	unexpectedService();
 }
 uint32_t PlaybackHandler::getTimePerInternalTick() {
-	unexpectedService();
+	if (parameter_test::time_per_internal_tick == 0) {
+		unexpectedService();
+	}
+	return parameter_test::time_per_internal_tick;
 }
 uint32_t PlaybackHandler::getTimePerInternalTickInverse(bool /*unused*/) {
-	unexpectedService();
+	if (parameter_test::time_per_internal_tick_inverse == 0) {
+		unexpectedService();
+	}
+	return parameter_test::time_per_internal_tick_inverse;
 }
-bool Clip::isActiveOnOutput() {
-	unexpectedService();
-}
+// The tests choose routes a sound accepts.
 PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource /*unused*/, uint8_t /*unused*/,
                                                   ParamManager* /*unused*/) {
-	unexpectedService();
+	return PatchCableAcceptance::ALLOWED;
 }
+// Rendering isn't run, so a playing clip's sound has no voices to move to a changed value.
 void Sound::notifyValueChangeViaLPF(int32_t /*unused*/, bool /*unused*/,
                                     ModelStackWithThreeMainThings const* /*unused*/, int32_t /*unused*/,
                                     int32_t /*unused*/, bool /*unused*/) {
-	unexpectedService();
 }
+namespace parameter_test {
+int32_t patching_recalculations = 0;
+int32_t expected_events = 0;
+uint32_t time_per_internal_tick = 0;
+uint32_t time_per_internal_tick_inverse = 0;
+bool clips_active = false;
+Error displayed_error = Error::NONE;
+} // namespace parameter_test
+// Rendering isn't run, so a sound only counts its patching recalculations.
 void Sound::recalculatePatchingToParam(uint8_t /*unused*/, ParamManagerForTimeline* /*unused*/) {
-	unexpectedService();
-}
-void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* /*unused*/, bool /*unused*/) {
-	unexpectedService();
-}
-bool Action::containsConsequenceParamChange(ParamCollection* /*unused*/, int32_t /*unused*/) {
-	unexpectedService();
-}
-void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* /*unused*/, bool /*unused*/) {
-	unexpectedService();
-}
-int32_t ModelStackWithNoteRow::getLoopLength() const {
-	unexpectedService();
-}
-int32_t ModelStackWithNoteRow::getLastProcessedPos() const {
-	unexpectedService();
-}
-int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
-	unexpectedService();
+	++parameter_test::patching_recalculations;
 }
 // Static host service storage only; no MIDI methods are exercised.
 // NOLINTBEGIN(cppcoreguidelines-pro-type-member-init,bugprone-throwing-static-initialization)
@@ -144,7 +133,4 @@ bool Song::isOutputActiveInArrangement(Output* /*unused*/) {
 void Song::updateBPMFromAutomation(bool /*unused*/) {
 	unexpectedService();
 }
-// Only used by the zero-initialized static MidiEngine adapter.
-// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-LearnedMIDI::LearnedMIDI() = default;
 // NOLINTEND(readability-convert-member-functions-to-static)
