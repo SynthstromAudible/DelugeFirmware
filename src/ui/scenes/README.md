@@ -594,8 +594,8 @@ only a folder change waits.
 * **Two listers.** The browsers list through `shell_host::lister()`; the preset walks a view starts (the select
   encoder's preset turn, SYNTH/KIT change-type, a new track's preset, a new instrument's slot name; in
   `gui/ui/shell_host/walks/`) list through the one `InstrumentLoad` owns. A walk runs only when no browser is up; one
-  that asks while the browsers' lister has a job out is refused with `Error::BUG` and counted
-  (`HostLister::collisions`). The browsers' lister is never refused: the channel keys answers by path, so a displaced
+  that asks while the browsers' lister has a job out is counted (`HostLister::collisions`) and, in alpha and beta
+  builds, refused with `Error::BUG`. The browsers' lister is never refused: the channel keys answers by path, so a displaced
   open asks again.
 * **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
   a tick every `kListingPollMs` while one is out.

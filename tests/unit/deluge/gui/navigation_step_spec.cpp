@@ -30,88 +30,88 @@ describe navigation_step_group("navigation step", ${
 	// ── One preset on, landing where main's doPresetNavigation lands ─────────────
 	it("forward lands on the entry after the listed old one", _ {
 		const std::array items{F, O, F, F};
-		checkLand(self, decideNavigation(items, 1, true, 1, false), 2, 0);
+		checkLand(self, decideNavigation(items, 1, true, 1, false, true), 2, 0);
 	});
 
 	it("backward lands on the entry before it", _ {
 		const std::array items{F, O, F, F};
-		checkLand(self, decideNavigation(items, 1, true, -1, false), 0, 0);
+		checkLand(self, decideNavigation(items, 1, true, -1, false, true), 0, 0);
 	});
 
 	it("steps from where an unlisted old name sorts", _ {
 		const std::array items{F, F, F};
-		checkLand(self, decideNavigation(items, 1, false, 1, false), 1, 0);
-		checkLand(self, decideNavigation(items, 1, false, -1, false), 0, 0);
+		checkLand(self, decideNavigation(items, 1, false, 1, false, true), 1, 0);
+		checkLand(self, decideNavigation(items, 1, false, -1, false, true), 0, 0);
 	});
 
 	it("moves one entry whatever the turn's size", _ {
 		const std::array items{F, F, F, F, F};
-		checkLand(self, decideNavigation(items, 0, true, 3, false), 1, 0);
-		checkLand(self, decideNavigation(items, 4, true, -3, false), 3, 0);
+		checkLand(self, decideNavigation(items, 0, true, 3, false, true), 1, 0);
+		checkLand(self, decideNavigation(items, 4, true, -3, false, true), 3, 0);
 	});
 
 	it("gets out of an empty folder", _ {
 		const std::array<NavigationItem, 0> items{};
-		expect(std::holds_alternative<GetOut>(decideNavigation(items, 0, false, 1, false))).to_be_true();
+		expect(std::holds_alternative<GetOut>(decideNavigation(items, 0, false, 1, false, true))).to_be_true();
 	});
 
 	it("gets out of a folder holding only the old instrument", _ {
 		const std::array items{O};
-		expect(std::holds_alternative<GetOut>(decideNavigation(items, 0, true, 1, false))).to_be_true();
+		expect(std::holds_alternative<GetOut>(decideNavigation(items, 0, true, 1, false, true))).to_be_true();
 	});
 
 	it("lands on a preset in the song when not skipping", _ {
 		const std::array items{O, S, F};
-		checkLand(self, decideNavigation(items, 0, true, 1, false), 1, 0);
+		checkLand(self, decideNavigation(items, 0, true, 1, false, true), 1, 0);
 	});
 
 	it("skips presets in the song", _ {
 		const std::array items{O, S, S, F};
-		checkLand(self, decideNavigation(items, 0, true, 1, true), 3, 0);
+		checkLand(self, decideNavigation(items, 0, true, 1, true, true), 3, 0);
 	});
 
 	it("skips presets in the song backward", _ {
 		const std::array items{F, S, S, O};
-		checkLand(self, decideNavigation(items, 3, true, -1, true), 0, 0);
+		checkLand(self, decideNavigation(items, 3, true, -1, true, true), 0, 0);
 	});
 
-	it("wraps off the end to the start, and off the start to the end", _ {
+	it("reads the whole folder again from its far end when nothing lies past the old one, counting no wrap", _ {
 		const std::array items{F, F, O};
-		checkLand(self, decideNavigation(items, 2, true, 1, false), 0, 1);
+		checkLand(self, decideNavigation(items, 2, true, 1, false, true), 0, 0);
 		const std::array back{O, F, F};
-		checkLand(self, decideNavigation(back, 0, true, -1, false), 2, 1);
+		checkLand(self, decideNavigation(back, 0, true, -1, false, true), 2, 0);
 	});
 
-	it("stops skipping once it has wrapped twice, within main's first read when nothing lies before the name", _ {
-		// Main's read holds 1 and 2, both in the song: past its end (one wrap) it starts again at 1, never at the old
-		// one, and past its end again (two) it lands on 1.
+	it("reads the whole folder again when main's first read holds only the instrument moved on from", _ {
+		const std::array items{F, O};
+		checkLand(self, decideNavigation(items, 1, false, 1, false, true), 0, 0);
+	});
+
+	it("reads the folder again off the far end of its first read when the old name was found, and lands on it last", _ {
+		// Main's read holds 1 and 2, both in the song, and the name moved on from sits before them: past their end main reads the
+		// whole folder from its start, counting its wraps afresh, and after that read's second wrap lands on 0, the old
+		// preset itself.
 		const std::array items{O, S, S};
-		const auto d = decideNavigation(items, 0, true, 1, true);
-		checkLand(self, d, 1, 2);
-		expect(std::get<Land>(d).windowWraps).to_equal(2); // both within the read: a pile goes on from them
+		checkLand(self, decideNavigation(items, 0, true, 1, true, true), 0, 2);
+		const std::array back{S, S, O};
+		checkLand(self, decideNavigation(back, 2, true, -1, true, true), 2, 2);
 	});
 
-	it("lands after two wraps backward when the whole folder is in the song", _ {
-		const std::array items{S, S, O};
-		checkLand(self, decideNavigation(items, 2, true, -1, true), 1, 2);
+	it("wraps within its first read when nothing of the folder lies on the name's other side", _ {
+		// The name not in main's read and sorting first: past the read's end it starts again at its own start, two wraps
+		// counted, and lands there.
+		const std::array items{S, S};
+		checkLand(self, decideNavigation(items, 0, false, 1, true, false), 0, 2);
 	});
 
-	it("counts a wrap that reads the folder again from its far end, but not towards main's count for a pile", _ {
-		// Nothing past the old one, the rest before it: main reads the folder again from its start, a wrap, and goes
-		// on there, where the old one is listed too.
+	it("goes on past a preset in the song after reading the folder again", _ {
+		// Nothing past the old one: main reads from the folder's start, where 0 is in the song and 1 is not.
 		const std::array items{S, F, O};
-		const auto d = decideNavigation(items, 2, true, 1, true);
-		checkLand(self, d, 1, 1);
-		expect(std::get<Land>(d).windowWraps).to_equal(0);
-	});
-
-	it("reads the folder again when the step runs off the far end with entries on the other side", _ {
+		checkLand(self, decideNavigation(items, 2, true, 1, true, true), 1, 0);
 		// From the old one at 1, on: 2 is in the song, past the end, and 0 lies before the name, so main reads again
 		// from the start: 0.
-		const std::array items{F, O, S};
-		const auto d = decideNavigation(items, 1, true, 1, true);
-		checkLand(self, d, 0, 1);
-		expect(std::get<Land>(d).windowWraps).to_equal(0);
+		const std::array more{F, O, S};
+		checkLand(self, decideNavigation(more, 1, true, 1, true, true), 0, 0);
 	});
 
 	// ── A pile of detents, moved from the landed entry as main's moveAgain does ───

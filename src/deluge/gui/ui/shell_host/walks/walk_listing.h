@@ -28,9 +28,9 @@ struct WalkHit {
 [[nodiscard]] deluge::ui::scenes::bind::ListingSpec walk_spec(std::string_view dir, OutputType type, bool folders,
                                                               bool songInstruments);
 
-/// @brief Drop the song instruments @p requirement rules out, as legacy's `deleteFolderAndDuplicateItems` did after its
-///        read: under INSTRUMENT_UNUSED every one live in the song; under INSTRUMENT_AVAILABLE_IN_SESSION every one
-///        with an active clip in the session.
+/// @brief Drop the song instruments @p requirement rules out, as main's `Browser::deleteFolderAndDuplicateItems` does
+///        after its read: under INSTRUMENT_UNUSED every one live in the song; under INSTRUMENT_AVAILABLE_IN_SESSION
+///        every one with an active clip in the session.
 void drop_unavailable(deluge::ui::scenes::bind::FolderListing& listing, Availability requirement);
 
 /// @return The hit for the entry at @p index of @p listing, which must be in range.

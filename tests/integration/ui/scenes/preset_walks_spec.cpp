@@ -225,6 +225,17 @@ describe preset_walks("the preset walks", $ {
 			expect(walk.reReads()).to_equal(0);
 		});
 
+		it("lands on a hibernating instrument under INSTRUMENT_UNUSED: it is not in the song", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
+			(void)walk.tick();
+			lister.land_entries("SYNTHS", {{"A.XML", false, false, kLive}, {"B.XML"}});
+			expect(walk.tick()).to_be_false();
+			expect(file_of(walk.result())).to_equal(std::string{"A.XML"});
+			expect(walk.result()->inSong).to_be_false();
+		});
+
 		it("fails NO_FURTHER_FILES_THIS_DIRECTION when nothing anywhere is usable", _ {
 			FakeLister lister;
 			deluge::gui::PresetWalk walk;
@@ -463,6 +474,30 @@ describe preset_walks("the preset walks", $ {
 			auto n = turn_on(lister, "A", 3, nullptr, Availability::ANY,
 			                 deluge::storage::NavigationPile{.dirPath = "SYNTHS", .landed = "BB.XML"});
 			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML"}, {"C.XML"}, {"D.XML"}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"C.XML"});
+		});
+
+		it("lands back on the old preset when every other one is in the song, as main's second read of the folder does", _ {
+			Scope scope;
+			scope.song.clip->activeIfNoSolo = false; // the old synth stays listed
+			FakeLister lister;
+			auto n = turn_on(lister, "A", 1, scope.song.instrument, Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", {{"A.XML", false, true, id_of(scope.song.instrument)},
+			                               {"B.XML", false, true, kLive},
+			                               {"C.XML", false, true, kLive}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"A.XML"});
+		});
+
+		it("steps one on from a landing that has since started playing in the session", _ {
+			Scope scope;
+			FakeLister lister;
+			auto n = turn_on(lister, "A", 2, nullptr, Availability::ANY,
+			                 deluge::storage::NavigationPile{
+			                     .dirPath = "SYNTHS", .landed = "B.XML", .landedInstrument = scope.song.instrument});
+			lister.land_entries(
+			    "SYNTHS", {{"A.XML"}, {"B.XML", false, true, id_of(scope.song.instrument)}, {"C.XML"}, {"D.XML"}});
 			expect(n.tick()).to_be_false();
 			expect(file_of(n.result())).to_equal(std::string{"C.XML"});
 		});

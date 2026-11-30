@@ -373,8 +373,8 @@ bool InstrumentLoad::stepWalk() {
 			PresetAcquirer::countRun();
 		}
 		walkOut_ = walk_;
-		// Every kind runs here now, on the interaction tier, a folder at a time into a listing of its own: the
-		// Unlaunched search through PresetWalk, the slot name through SlotNameScan, the preset scroll through
+		// Every kind runs here, on the interaction tier, a whole folder at a time through the walks' lister: the
+		// Unlaunched search through PresetWalk, the slot name through SlotNameScan, the preset turn through
 		// PresetNavigation, and the change-type through ConfirmPreset. Nothing is dispatched.
 		walkRunning_ = true;
 		walkStarted_ = true;

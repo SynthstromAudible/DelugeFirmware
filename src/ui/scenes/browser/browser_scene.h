@@ -162,8 +162,8 @@ struct Descriptor {
 	const ui::gfx::oled::Icon* file_icon_pt2;
 
 	/// @brief `Browser::shouldInterpretNoteNamesForThisBrowser` (`origin/main:src/deluge/gui/ui/browser/browser.h`),
-	/// threaded through
-	///        the listing rather than read off a browser -- see `FileCatalogue`'s own note.
+	///        threaded through the listing request (`bind::ListingSpec::interpret_note_names`) rather than read off a
+	///        browser.
 	bool interpret_note_names;
 
 	/// @brief `Browser::allowFoldersSharingNameWithFile`. `SampleBrowser::opened` sets it true

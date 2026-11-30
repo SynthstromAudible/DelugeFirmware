@@ -71,7 +71,7 @@ void FolderListing::sort() {
 }
 
 void FolderListing::drop_shadowed() {
-	// Compacted in place, as `FileCatalogue::deleteFolderAndDuplicateItems` does: nothing is allocated.
+	// Compacted in place: nothing is allocated.
 	std::size_t write = 0;
 	for (std::size_t i = 0; i < rows_.size(); ++i) {
 		const Row row = rows_[i];

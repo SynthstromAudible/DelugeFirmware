@@ -342,7 +342,7 @@ private:
 	/// The Unlaunched search, a folder at a time.
 	PresetWalk walk_machine_{};
 	/// The walks' lister. A walk runs only from a view, when no browser is up, so it never lists while the browsers'
-	/// lister does; `HostLister` refuses a walk's request made while it does, and counts it.
+	/// lister does; `HostLister` counts a walk's request made while it does, and refuses it in alpha and beta builds.
 	deluge::gui::shell_host::HostLister walkLister_{};
 	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
 	SlotNameScan slot_scan_{};

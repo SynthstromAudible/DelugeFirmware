@@ -73,6 +73,11 @@ bool PresetNavigation::tick() {
 }
 
 void PresetNavigation::decide(FolderListing listing) {
+	// Whether main's read, which keeps what availability drops until after it has cut the folder at the name, found
+	// anything on the name's other side: the name itself counts.
+	const std::string& from = pile_.has_value() ? pile_->landed : oldName_;
+	const auto raw = listing.search(from);
+	const bool otherSide = offset_ >= 0 ? raw.index + (raw.exact ? 1 : 0) > 0 : raw.index < listing.size();
 	drop_unavailable(listing, Availability::INSTRUMENT_AVAILABLE_IN_SESSION);
 	std::vector<NavigationItem> items;
 	items.reserve(listing.size());
@@ -97,11 +102,10 @@ void PresetNavigation::decide(FolderListing listing) {
 	}
 	else {
 		// One preset on from the name moved on from; for a pile whose landing has gone (a file removed meanwhile, or
-		// a preset it loaded now an instrument with a clip), from that landing's name. The name is passed over when
-		// listed, as the read from it never offered it.
-		const std::string& from = pile_.has_value() ? pile_->landed : oldName_;
+		// a preset it loaded, since an instrument playing in the session), from that landing's name. The name is passed
+		// over when listed, as the read from it never offered it.
 		const auto at = listing.search(from);
-		decision = decideNavigation(items, static_cast<int32_t>(at.index), at.exact, offset_, skipInSong_);
+		decision = decideNavigation(items, static_cast<int32_t>(at.index), at.exact, offset_, skipInSong_, otherSide);
 	}
 	const Land* land = std::get_if<Land>(&decision);
 	if (land == nullptr) {
@@ -110,7 +114,7 @@ void PresetNavigation::decide(FolderListing listing) {
 	}
 	WalkHit hit = hit_of(listing, static_cast<std::size_t>(land->index));
 	landing_ = deluge::storage::NavigationPile{
-	    .dirPath = hit.dir, .landed = hit.fileName, .landedInstrument = hit.instrument, .wraps = land->windowWraps};
+	    .dirPath = hit.dir, .landed = hit.fileName, .landedInstrument = hit.instrument, .wraps = land->wraps};
 	finish(std::move(hit));
 }
 

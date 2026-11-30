@@ -41,14 +41,14 @@ Land walkFrom(std::span<const NavigationItem> items, int32_t i, int32_t offset, 
 			i += offset;
 			continue;
 		}
-		return Land{.index = i, .wraps = wraps, .windowWraps = wraps};
+		return Land{.index = i, .wraps = wraps};
 	}
 }
 
 } // namespace
 
 NavigationDecision decideNavigation(std::span<const NavigationItem> items, int32_t start, bool startListed,
-                                    int32_t offset, bool skipInSong) {
+                                    int32_t offset, bool skipInSong, bool otherSide) {
 	const auto size = static_cast<int32_t>(items.size());
 	const bool forward = offset >= 0;
 	if (offset == 0) {
@@ -57,35 +57,30 @@ NavigationDecision decideNavigation(std::span<const NavigationItem> items, int32
 	// Main's first read: the entries past the name, the name itself left out.
 	const int32_t begin = forward ? (startListed ? start + 1 : start) : 0;
 	const int32_t end = forward ? size : start;
-	// Whether any entry lies on the name's other side: then off the read's far end main reads the folder again.
-	const bool otherSide = forward ? start > 0 : (startListed ? start + 1 : start) < size;
-	int32_t wraps = 0;
-	if (begin < end) {
+	const bool onlyOld = end - begin == 1 && items[begin].isOld;
+	if (begin < end && !onlyOld) {
+		int32_t wraps = 0;
 		int32_t i = forward ? begin : end - 1;
 		for (;;) {
 			if (i < begin || i >= end) {
-				++wraps;
 				if (otherSide) {
-					break; // read again from the far end
+					break; // main reads the whole folder again from its far end
 				}
+				++wraps;
 				i = forward ? begin : end - 1;
 			}
 			if (skipInSong && items[i].inSong && wraps < 2) {
 				i += offset;
 				continue;
 			}
-			return Land{.index = i, .wraps = wraps, .windowWraps = wraps};
+			return Land{.index = i, .wraps = wraps};
 		}
 	}
-	else {
-		wraps = 1; // nothing past the name: main reads again from the far end, a wrap
-	}
-	// The whole folder, from its far end.
+	// The whole folder, from its far end, its wraps counted afresh.
 	if (size == 0 || (size == 1 && items[0].isOld)) {
 		return GetOut{};
 	}
-	const Land land = walkFrom(items, forward ? 0 : size - 1, offset, skipInSong, wraps);
-	return Land{.index = land.index, .wraps = land.wraps, .windowWraps = land.wraps - wraps};
+	return walkFrom(items, forward ? 0 : size - 1, offset, skipInSong, 0);
 }
 
 NavigationDecision movePile(std::span<const NavigationItem> items, int32_t landed, int32_t offset, bool skipInSong,

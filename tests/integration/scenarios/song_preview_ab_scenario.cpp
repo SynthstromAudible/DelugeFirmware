@@ -1506,8 +1506,7 @@ constexpr int32_t kAcqEnterY = kGridHeight - 1;
 // rather than skipping quietly.
 int32_t g_acqAuditionRow = -1;
 
-/// The instrument name an acquisition settled on, or "" if it failed. Reads the Output's name
-/// rather than any FileItem -- a FileItem does not survive emptyFileItems().
+/// The instrument name an acquisition settled on, or "" if it failed: the Output's own name.
 std::string acquiredName(Output* output) {
 	return (output != nullptr) ? output->name : std::string{};
 }

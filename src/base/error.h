@@ -62,8 +62,8 @@ enum class Error : int32_t {
 	///
 	/// The caller got no listing this time and lets the browser's per-tick surface run the attempt again. Only
 	/// produced after boot, where every directory open goes through `libdeluge/file_directory.h`. It is not
-	/// `LOAD_IN_PROGRESS` because a listing can itself reach the sample loader (`addInstrumentsToFileItems`), and the
-	/// catch site must tell the two deferrals apart.
+	/// `LOAD_IN_PROGRESS` because a caller waiting on a listing can also be waiting on the sample loader, and the catch
+	/// site must tell the two deferrals apart.
 	///
 	/// @warning Must not re-request, report a failure, or commit anything on the strength of this result.
 	LISTING_DEFERRED,

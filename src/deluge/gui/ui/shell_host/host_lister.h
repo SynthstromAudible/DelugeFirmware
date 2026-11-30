@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The host's `bind::Lister`: one folder listed through the directory channel, walked whole from its snapshot,
-///        merged with the song's instruments, sorted and de-duplicated as the legacy catalogue listed.
+///        merged with the song's instruments, sorted and de-duplicated as main's browser lists.
 
 #include "definitions_cxx.hpp"
 #include "storage/directory_open.h"
@@ -20,8 +20,8 @@ namespace deluge::gui::shell_host {
 /// a view starts. The channel holds one request, keyed by its path: a lister whose request another displaced asks
 /// again when it next polls, so two listers listing at once cost each other re-requests, never a wrong folder. A walk
 /// runs only when no browser is up, so the two should never meet; a walk's request made while the browsers' lister
-/// has a job out is refused with `Error::BUG` and counted (`collisions`). The browsers' lister is never refused: a
-/// browser that opens over a walk still out lists, and the walk's open asks again.
+/// has a job out is counted (`collisions`) and, in alpha and beta builds, refused with `Error::BUG`. The browsers'
+/// lister is never refused: a browser that opens over a walk still out lists, and the walk's open asks again.
 class HostLister final : public deluge::ui::scenes::bind::Lister {
 public:
 	/// @brief Who lists through an instance.
@@ -43,7 +43,7 @@ public:
 
 	/// @return When the open out gives up on the card, on the app loop's clock; `runtime::kNever` with no job out.
 	[[nodiscard]] uint64_t waitDeadlineUs() const;
-	/// @return Walk requests refused because the browsers' lister had a job out.
+	/// @return Walk requests made while the browsers' lister had a job out.
 	[[nodiscard]] static int32_t collisions();
 
 private:
