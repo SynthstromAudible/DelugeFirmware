@@ -194,19 +194,13 @@ modulation on one voice, SUPER (seven copies at 1×, a pulse, three copies, one 
 extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
 are in `docs/dev/a9_dsp_performance.md`.
 
-The `float_wavetable` list is the float warp engine's wavetable layout probe (T0 of
-`docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`, `dsp::fp::wt_probe`): a synthetic int16 table read
-at 1×, over four voices (110 Hz · 1.5^lane) unless a case ends in `_mono`. The flat loop (WAVETABLE) reads frame-major,
-phase-pair and frame-pair layouts at 64 frames in both gather forms, and frame-major at 256 (both forms) and 8
-(staged). The rotated loop (WAVETABLE_2D) reads frame-major and 4 × 4 tiles at 256 frames (45° and 90° in both forms,
-20° and 0° with lane loads, and with a prefetch of each lane's cell eight samples ahead at 45° and 90°), and 2 × 2 quads,
-frame-major and tiles at 64. The gather forms: `staged` is Argon's gathers with 32-bit offsets
-(`LoadGatherOffsetBytes[Widen]`, a scalar load per lane on NEON) at the layout's entry width; `lanes` is Argon lane
-loads (`vld1`/`vld2`/`vld4` to a lane). One voice has no lane form, so the `_mono` cases are staged. The table (about
-4.8 MiB) is one SDRAM static, rewritten at each case's setup. Cycles are per voice-sample. It runs as three images, each
-keeping the table saw and the two controls: `DELUGE_DSP_BENCH_SKIP=wt_rot` (flat); `DELUGE_DSP_BENCH_SKIP=wt_flat,f64`
-(rotated, 256 frames); `DELUGE_DSP_BENCH_SKIP=wt_flat,f256` (rotated, 64 frames). The figures go into
-`docs/dev/a9_dsp_performance.md` when the list has run on the rig.
+The `float_wavetable` list times the wavetable read the float warp engine's layout probe chose (T0 of
+`docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`, `dsp::fp::wt_probe`): a synthetic int16 table stored
+frame-major and read bilinearly with Argon lane loads at 1×, over four voices (110 Hz · 1.5^lane) and one: the flat
+loop (WAVETABLE) at 64 and 256 frames, the rotated loop (WAVETABLE_2D) at 0°, 20°, 45° and 90° at 256 frames and at 45°
+at 64, beside the table saw and the two controls. The table (about 4.8 MiB) is one SDRAM static, rewritten at each
+case's setup. Cycles are per voice-sample. The figures, and those of the layouts and gather forms the probe rejected,
+are in `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
 The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning

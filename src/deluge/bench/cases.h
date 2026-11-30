@@ -2541,14 +2541,13 @@ struct FloatWavetableSettings {
 template <class V>
 [[nodiscard]] std::span<V> float_wavetable_out();
 
-/// @brief The wavetable layout probe (dsp::fp::wt_probe) at 1×: one read loop in one layout and gather form, over N
+/// @brief The wavetable read the layout probe chose (dsp::fp::wt_probe: frame-major, Argon lane loads) at 1×, over N
 /// voices.
 /// @details **Timed state:** lane l plays 110 Hz · 1.5^l, its band by the probe's rule, at position 0.3 (flat) or 0.5
 /// (rotated) and the case's angle; the phasors carry from block to block from rest at setup, under flush-to-zero. The
 /// table (synthetic, `wt_probe::probe_sample`) is written at setup, untimed. Cycles are per voice-sample.
-/// @tparam L The layout. @tparam G The gather form. @tparam kRotated The rotated loop (WAVETABLE_2D) or the flat one.
-/// @tparam kPrefetch The rotated loop's prefetch. @tparam N 1 or 4 voices.
-template <dsp::fp::wt_probe::Layout L, dsp::fp::wt_probe::Gather G, bool kRotated, bool kPrefetch, std::size_t N>
+/// @tparam kRotated The rotated loop (WAVETABLE_2D) or the flat one (WAVETABLE). @tparam N 1 or 4 voices.
+template <bool kRotated, std::size_t N>
 class FloatWavetableCase {
 public:
 	static constexpr std::size_t kLanes = N; ///< The voices per block.
@@ -2561,8 +2560,8 @@ public:
 	void setup(std::size_t /*n*/) {
 		flush_.enable();
 		const std::span<std::byte> table = float_wavetable_table();
-		dsp::fp::wt_probe::write_layout(L, settings_.frames, table);
-		const dsp::fp::wt_probe::View view{table.data(), L, settings_.frames};
+		dsp::fp::wt_probe::write_table(settings_.frames, table);
+		const dsp::fp::wt_probe::View view{table.data(), settings_.frames};
 		for (std::size_t lane = 0; lane < N; ++lane) {
 			const auto b = dsp::fp::wt_probe::block_of(view, float_wavetable_lane_frequency(lane),
 			                                           kRotated ? 0.5f : 0.3f, kRotated ? settings_.angle : 0.f);
@@ -2578,13 +2577,13 @@ public:
 	/// @brief Renders one block.
 	void block(std::size_t n) {
 		[[maybe_unused]] const auto flush = flush_.scope();
-		const dsp::fp::wt_probe::View view{float_wavetable_table().data(), L, settings_.frames};
+		const dsp::fp::wt_probe::View view{float_wavetable_table().data(), settings_.frames};
 		const std::span<V> out = float_wavetable_out<V>().first(n);
 		if constexpr (kRotated) {
-			dsp::fp::wt_probe::render_rotated<L, G, kPrefetch, V>(view, block_, state_, out);
+			dsp::fp::wt_probe::render_rotated<V>(view, block_, state_, out);
 		}
 		else {
-			dsp::fp::wt_probe::render_flat<L, G, V>(view, block_, state_, out);
+			dsp::fp::wt_probe::render_flat<V>(view, block_, state_, out);
 		}
 	}
 
@@ -2737,10 +2736,10 @@ enum class CaseList : uint8_t {
 	/// engine's decimator and the 47-tap FIR alone over four voices and one, then the feedback chain's two cases from
 	/// the chain list, as in the delay list.
 	FLOAT_WARP,
-	/// The calibration loop, the float table saw for reference, the wavetable layout probe (T0 of the float warp
-	/// wavetable design) at 1×: the flat read in three layouts and the rotated read in three, in staged and lane
-	/// gathers (docs/dev/device_benchmarking.md lists the cases), then the feedback chain's two cases from the chain
-	/// list, as in the delay list.
+	/// The calibration loop, the float table saw for reference, the wavetable read the layout probe chose (T0 of the
+	/// float warp wavetable design) at 1×: the flat read at 64 and 256 frames, the rotated read at 0°, 20°, 45° and
+	/// 90°, each over four voices and one, then the feedback chain's two cases from the chain list, as in the delay
+	/// list.
 	FLOAT_WAVETABLE,
 	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
 	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two

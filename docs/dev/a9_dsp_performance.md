@@ -1308,6 +1308,94 @@ designs over 0.3 to 0.5 of the input rate, the passband to 0.2 in every case:
   decimators alone as `fp_halfband_allpass_*` and `fp_halfband_fir_*`. The dry 2× path is now 2.4× the 1× path
   (28.46), its decimator 17 % of it.
 
+## Float wavetable
+
+The `float_wavetable` list (`docs/dev/device_benchmarking.md`) is the layout probe for the float warp engine's two
+wavetable shapes (T0 of `docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`): a synthetic int16 table
+in the float band geometry, read bilinearly at 1× by the flat loop (WAVETABLE) and the rotated loop (WAVETABLE_2D) of
+`dsp::fp::wt_probe`, over four voices (110 Hz · 1.5^lane) unless a case ends in `_mono`. Two gather forms: `staged`
+is Argon's gathers with 32-bit offsets at the layout's entry width (`LoadGatherOffsetBytes[Widen]`: a scalar load
+per lane, assembled into the vector), `lanes` Argon lane loads (`vld1`/`vld2`/`vld4` to a lane). Three images, three
+rounds each, interleaved, on 15ae01808 (Argon aa7d06f) on the rig, 2026-11-30. Cycles per voice-sample, mean ± sd;
+stalls per voice-sample at n = 128. Controls: `calibration_loop` 32.02, `delay_feedback_chain_analog` 165.93,
+`delay_feedback_chain_digital` 12.41 in every image, the table saw 30.87–30.88.
+
+**The flat read (WAVETABLE)**, 64 frames unless named:
+
+| case | n = 32 | n = 64 | n = 128 | dc stall |
+|---|---:|---:|---:|---:|
+| fp_table_saw_poly4 (reference) | 31.64 ± 0.01 | 31.14 ± 0.01 | 30.88 ± 0.00 | 0.00 |
+| frame-major, staged | 55.01 ± 0.01 | 54.88 ± 0.01 | 54.81 ± 0.00 | 0.00 |
+| frame-major, lanes | 38.38 ± 0.01 | 38.22 ± 0.00 | 38.14 ± 0.00 | 0.00 |
+| phase pairs, staged | 42.79 ± 0.06 | 42.58 ± 0.05 | 42.63 ± 0.02 | 0.32 |
+| phase pairs, lanes | 38.50 ± 0.03 | 38.32 ± 0.02 | 38.33 ± 0.01 | 0.23 |
+| frame pairs, staged | 44.49 ± 0.03 | 44.37 ± 0.00 | 44.32 ± 0.01 | 0.01 |
+| frame pairs, lanes | 38.80 ± 0.00 | 38.65 ± 0.01 | 38.57 ± 0.01 | 0.00 |
+| frame-major, staged, 256 frames | 55.00 ± 0.00 | 54.87 ± 0.00 | 54.81 ± 0.01 | 0.00 |
+| frame-major, lanes, 256 frames | 38.38 ± 0.00 | 38.22 ± 0.00 | 38.14 ± 0.00 | 0.00 |
+| frame-major, staged, 8 frames | 55.00 ± 0.00 | 54.87 ± 0.01 | 54.81 ± 0.00 | 0.00 |
+| frame-major, one voice | 85.60 ± 0.02 | 85.34 ± 0.01 | 85.14 ± 0.01 | 0.00 |
+
+**The rotated read (WAVETABLE_2D)**, 256 frames unless named:
+
+| case | n = 32 | n = 64 | n = 128 | dc stall |
+|---|---:|---:|---:|---:|
+| frame-major, lanes, 0° | 53.49 ± 0.04 | 53.25 ± 0.03 | 53.12 ± 0.01 | 0.02 |
+| frame-major, lanes, 20° | 55.00 ± 0.11 | 54.51 ± 0.12 | 54.44 ± 0.07 | 1.32 |
+| frame-major, lanes, 45° | 56.33 ± 0.23 | 55.43 ± 0.05 | 55.25 ± 0.12 | 2.12 |
+| frame-major, lanes, 90° | 75.88 ± 0.32 | 74.27 ± 0.08 | 73.59 ± 0.06 | 20.48 |
+| frame-major, staged, 45° | 74.04 ± 0.25 | 73.17 ± 0.18 | 73.12 ± 0.14 | 1.55 |
+| frame-major, staged, 90° | 88.61 ± 0.40 | 86.85 ± 0.16 | 85.96 ± 0.08 | 16.99 |
+| 4 × 4 tiles, lanes, 20° | 79.65 ± 0.22 | 79.02 ± 0.06 | 78.75 ± 0.08 | 2.12 |
+| 4 × 4 tiles, lanes, 45° | 78.81 ± 0.17 | 77.84 ± 0.02 | 77.56 ± 0.01 | 0.93 |
+| 4 × 4 tiles, lanes, 90° | 77.01 ± 0.02 | 76.75 ± 0.01 | 76.63 ± 0.00 | 0.01 |
+| 4 × 4 tiles, staged, 45° | 82.06 ± 0.09 | 81.32 ± 0.05 | 81.15 ± 0.05 | 0.75 |
+| 4 × 4 tiles, staged, 90° | 80.97 ± 0.01 | 80.72 ± 0.01 | 80.62 ± 0.00 | 0.01 |
+| frame-major, lanes, prefetch, 45° | 89.41 ± 0.10 | 88.93 ± 0.05 | 88.69 ± 0.03 | 0.49 |
+| frame-major, lanes, prefetch, 90° | 105.32 ± 0.26 | 103.98 ± 0.55 | 103.28 ± 0.17 | 14.76 |
+| 4 × 4 tiles, lanes, prefetch, 45° | 164.47 ± 0.04 | 164.04 ± 0.02 | 163.84 ± 0.01 | 0.16 |
+| 4 × 4 tiles, lanes, prefetch, 90° | 164.22 ± 0.01 | 163.86 ± 0.00 | 163.68 ± 0.00 | 0.00 |
+| frame-major, one voice (staged), 45° | 135.08 ± 0.20 | 134.28 ± 0.03 | 133.59 ± 0.02 | 0.41 |
+| frame-major, lanes, 45°, 64 frames | 53.64 ± 0.09 | 53.37 ± 0.09 | 53.21 ± 0.02 | 0.10 |
+| 4 × 4 tiles, lanes, 45°, 64 frames | 77.64 ± 0.06 | 77.56 ± 0.03 | 77.26 ± 0.02 | 0.67 |
+| 2 × 2 quads, lanes, 45°, 64 frames | 52.79 ± 0.08 | 52.74 ± 0.04 | 52.75 ± 0.03 | 0.91 |
+| 2 × 2 quads, lanes, 90°, 64 frames | 113.98 ± 0.18 | 113.92 ± 0.23 | 113.67 ± 0.14 | 61.55 |
+| 2 × 2 quads, staged, 45°, 64 frames | 60.23 ± 0.11 | 60.00 ± 0.08 | 59.72 ± 0.02 | 1.09 |
+| 2 × 2 quads, staged, 90°, 64 frames | 118.68 ± 0.45 | 118.88 ± 0.15 | 118.89 ± 0.08 | 60.00 |
+
+- **Lane loads win in every layout.** Frame-major's flat read is 38.14 against 54.81 staged (−30 %), its rotated read
+  at 45° 55.25 against 73.12. The staged gather issues a scalar load per lane and assembles the vector from core
+  registers (26–27 issue-empty cycles per voice-sample against 20); the lane loads go straight into the NEON register,
+  and a `vld2.16` to a lane brings a sample and its neighbour in one instruction.
+- **The pair layouts buy nothing over frame-major.** With lane loads frame-major already loads a phase pair per
+  instruction (`vld2.16`), so phase pairs (38.33) and frame pairs (38.57) cost the same loads for twice the memory.
+  Staged, pairs halve the gathers (42.6 and 44.3 against 54.8) but stay behind frame-major's lane loads.
+- **The flat read never misses.** It touches two frames at one index, walking along the phase: 256 frames cost what 8
+  do (38.14, no stall). The wavetable shape is the table saw plus the second frame's loads and blend: 7.3 cycles.
+- **The rotated read misses only when it walks the frames fast.** At 20° and 45° the stalls are 1–2 cycles; at 90°
+  every sample moves about a frame (4 KB apart in band 0), and the stalls are 20 cycles of 73.6. Rotation's arithmetic
+  is 15 cycles over the flat read (53.12 at 0° against 38.14).
+- **Tiles trade the stalls for arithmetic and lose.** 4 × 4 tiles keep the 90° read in its lines (0.01 stall) but their
+  addressing (the tile-row split, two selects for the crossing offsets, four separate `vld1.16` per lane) costs 77–79
+  at every angle, more than frame-major's worst (73.6).
+- **Quads are 1 % faster at 45° and much slower at 90°.** One `vld4.16` per lane gives 52.75 against 53.21 at 64
+  frames, for four times the memory; at 90° the 4× table thrashes (61.6 stall cycles, 113.7).
+- **Prefetch costs more than it saves.** The prefetch case also recomputes the next cell's address in full (an
+  affine step would be cheaper), but even at 90° it removes only about 6 stall cycles while adding 30; with tiles its
+  second address doubles the arithmetic (164).
+- **One voice:** the flat read 85.14, the rotated 133.59 at 45° (scalar loads; a voice has no lane form).
+
+**Decision (2026-11-30):** both shapes store frame-major (the 1× layout, so the memory rule's ×2 and ×4 layouts are
+moot) and read it with lane loads, without prefetch: WAVETABLE 38.14 (target ≤ 45), WAVETABLE_2D 55.25 at 45° and
+256 frames (target ≤ 60), 73.59 at 90° (reported, not booked). The other layouts and gather forms are gone from the
+probe; their figures stay here. The lane gather the reads need — de-interleaving lane loads from 32-bit offsets — is
+the Argon operation to add (its `LoadGatherOffsetBytesWiden` is the staged form above).
+
+**After the cut** (the probe keeps frame-major and lane loads; `float_wavetable` is now one image of 13 cases), three
+rounds, n = 128: flat 38.14 (64 and 256 frames), rotated 53.13 at 0°, 54.03 at 20°, 54.86 at 45°, 73.11 at 90° (256
+frames), 53.18 at 45° (64 frames), one voice 85.14 flat and 133.52 rotated: within 1 % of the probe's figures, the
+controls unchanged.
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch

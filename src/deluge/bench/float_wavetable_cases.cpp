@@ -22,7 +22,6 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -30,13 +29,8 @@ namespace deluge::bench {
 
 namespace {
 
-using dsp::fp::wt_probe::Layout;
-using dsp::fp::wt_probe::layout_bytes;
-
-/// The largest table the list writes: a 1× layout at 256 frames, or a 2× or 4× layout at 64.
-constexpr std::size_t kTableBytes = std::max({layout_bytes(Layout::FRAME_MAJOR, 256), layout_bytes(Layout::TILES, 256),
-                                              layout_bytes(Layout::PHASE_PAIRS, 64),
-                                              layout_bytes(Layout::FRAME_PAIRS, 64), layout_bytes(Layout::QUADS, 64)});
+/// The largest table the list writes: 256 frames.
+constexpr std::size_t kTableBytes = dsp::fp::wt_probe::table_bytes(256);
 
 /// The table, in SDRAM as a loaded wavetable's bands would be (about 4.8 MiB).
 alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kTableBytes> wavetable_table;
