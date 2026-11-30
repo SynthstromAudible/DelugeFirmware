@@ -242,18 +242,21 @@ The song's `GlobalEffectableForSong` owns its baseline. New songs capture their
 initialized values; loaded songs capture their saved, resolved song scalars after
 loading and migration. Each load therefore establishes a fresh baseline. Song
 value offsets become zero except for hidden scalar overshoot retained by the
-relative metadata. Song automation stays relative to the independent song scalar.
+relative metadata. Song automation stays relative to the independent song scalar, except tempo
+automation, which holds absolute tempos as song files do; changing the tempo
+scalar never moves it.
 Song files retain evaluated parameter values and absolute automation values for
 released firmware, plus full-width relative metadata; historical song baselines
 are not saved. Leaving
 arrangement playback clears the current automation offset and reveals the
-song scalar, including edits or resets made during playback. Tempo encoder
-edits apply the effective BPM delta to the scalar, retaining relative automation.
-Tap tempo and tempo taken from an audio clip set the clock exactly; the scalar
-follows as for an encoder edit.
+song scalar, including edits or resets made during playback. A tempo edit
+sets the scalar of unautomated tempo; like any live input, it overrides automated
+tempo until the next node, or records it. Tap tempo and tempo taken from an audio
+clip set the clock exactly; the scalar of unautomated tempo follows.
 Tempo undo/redo restores the scalar together with the timer period. Clock-facing
-reads clamp nonpositive automation results to 0.01 BPM without altering stored
-curves. A reset which changes the tempo scalar forces a clock refresh; otherwise an exact
+reads clamp a nonpositive tempo, which only a damaged file could hold, to 0.01 BPM
+without altering stored curves. A reset which changes the tempo scalar leaves tempo automation's absolute tempos
+unchanged and forces a clock refresh; otherwise an exact
 tapped clock is kept.
 Leaving arrangement playback refreshes the clock unless it already plays the
 song tempo, so an exact tapped clock is kept.

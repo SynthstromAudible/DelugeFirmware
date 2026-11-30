@@ -51,8 +51,7 @@ do not validate firmware allocator size classes, voice stealing, or playback/UI
 behavior.
 
 Value tests exercise full-width detachment/rebinding
-and MIDI backup destruction with the real storage classes. AutoParam tests cover
-effective-tempo edits with positive and negative automation offsets.
+and MIDI backup destruction with the real storage classes.
 
 These cases do not simulate physical encoder input, whole UI transactions or menu reset
 commands. Changing a ClipParamValue directly tests that value object's behavior,
@@ -67,7 +66,7 @@ serializer and reader with positive and negative overshoot, retained timeline
 limits, and saturated cloning. Preset rebasing tests preserve another clip's
 hidden overshoot and leave unrelated owners untouched. Tempo tests exercise the
 clock-value boundary and the production undo transaction, including coalesced
-edits and redo with a relative curve. Whole-song UI save/reset/stop routing is
+edits and redo with an automation curve. Whole-song UI save/reset/stop routing is
 validated separately in delugemu; these unit tests do not emulate those UIs.
 
 Preset-save tests also verify that the scoped snapshot retains the actual

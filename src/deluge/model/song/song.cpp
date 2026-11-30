@@ -3228,22 +3228,14 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 
 	int64_t scalar_before = tempoParam->autoParam->getUnclampedClipValue();
 	uint64_t ticks_before = timePerTimerTickBig;
-	// A held arranger pad writes automation over its region. Otherwise song loading and
-	// initialization reconcile the live tempo without editing the saved scalar, and user
-	// encoder edits apply their delta to the scalar and request undo logging.
-	if (length != 0) {
-		tempoParam->paramCollection->setValueFromControl(intTempo, tempoParam, pos, length);
-	}
-	else if (!shouldLogAction) {
+	// Song loading and initialization reconcile the live tempo without editing the saved scalar.
+	// Otherwise a held arranger pad writes automation over its region, and user edits set the
+	// scalar, or override or record absolute tempo automation, and request undo logging.
+	if (length == 0 && !shouldLogAction) {
 		tempoParam->autoParam->setCurrentValueWithNoReversionOrRecording(tempoParam, intTempo);
 	}
 	else {
-		bool edit_scalar = ParamCollection::controlsEditClipValue(tempoParam);
-		int32_t target = edit_scalar ? tempoParam->autoParam->getScalarForEffectiveValue(intTempo) : intTempo;
-		tempoParam->paramCollection->setValueFromControl(target, tempoParam);
-		if (edit_scalar) {
-			tempoBPM = static_cast<float>(tempoParam->autoParam->getCurrentValue()) / 100;
-		}
+		tempoParam->paramCollection->setValueFromControl(intTempo, tempoParam, pos, length);
 	}
 	setBPMInner(tempoBPM, false);
 	if (shouldLogAction) {
@@ -3263,7 +3255,7 @@ void Song::clearTempoAutomation() {
 }
 
 void Song::setBPMInner(float tempoBPM, bool shouldLogAction) {
-	// Relative tempo curves can cross zero. Keep the clock period positive.
+	// Keep the clock period positive, whatever tempo a damaged file holds.
 	tempoBPM = std::max(tempoBPM, 0.01f);
 	if (insideWorldTickMagnitude > 0) {
 		tempoBPM *= ((uint32_t)1 << (insideWorldTickMagnitude));
@@ -6225,10 +6217,10 @@ void Song::followClockWithTempoScalar() {
 	auto* stack = setupModelStackWithSongAsTimelineCounter(memory.data());
 	auto* tempo_param = getModelStackWithParam(stack, params::UNPATCHED_TEMPO);
 	int32_t tempo = clockTempo();
-	// Like an encoder edit, keep any automation offset relative to the scalar.
-	paramManager.getUnpatchedParamSet()
-	    ->getClipValueStorage(params::UNPATCHED_TEMPO)
-	    ->setValue(tempo_param->autoParam->getScalarForEffectiveValue(tempo));
+	// Tempo automation holds absolute tempos, so the clock leaves it, and the tempo used without it, alone.
+	if (!tempo_param->autoParam->isAutomated()) {
+		paramManager.getUnpatchedParamSet()->getClipValueStorage(params::UNPATCHED_TEMPO)->setValue(tempo);
+	}
 	// The clock already plays this tempo, so automation playback need not set it again.
 	intBPM = tempo;
 }

@@ -66,7 +66,7 @@ void AutoParamData::bindClipValue(ClipParamValue* clip) {
 	rebaseNodes(int64_t{old_base} - getNodeBase());
 }
 
-PLACE_SDRAM_TEXT void AutoParamData::restoreClipValueFromFile(int32_t value) {
+PLACE_SDRAM_TEXT void AutoParamData::setClipValueKeepingCurve(int32_t value) {
 	int32_t old_base = getNodeBase();
 	restoreClipValue(value);
 	rebaseNodes(int64_t{old_base} - getNodeBase());
@@ -290,10 +290,4 @@ Error AutoParamData::copyNodesForTrim(int32_t num_nodes, LazyParamNodeVector& tr
 	// Copy before undo can take ownership of the original vector.
 	trimmed.get()->copyPlaybackStateFrom(*nodes.get());
 	return Error::NONE;
-}
-
-// Tempo controls start from the audible BPM, unlike scalar parameter menus.
-// Apply their delta to the scalar, retaining the relative curve and saturation.
-int32_t AutoParamData::getScalarForEffectiveValue(int32_t value) const {
-	return ClipParamValue::resolve(int64_t{getClipValue()} + value - getCurrentValue());
 }

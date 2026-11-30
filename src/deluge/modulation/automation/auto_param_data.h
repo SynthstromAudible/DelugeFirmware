@@ -136,7 +136,6 @@ public:
 	[[nodiscard]] int64_t getUnclampedClipValue() const {
 		return clipValue() != nullptr ? clipValue()->getUnclampedValue() : standaloneValue();
 	}
-	[[nodiscard]] int32_t getScalarForEffectiveValue(int32_t value) const;
 	void captureState(AutoParamState& state, bool stealNodes);
 	void swapStateBasicForSetup(AutoParamState* state);
 	// Stores back any ramp a collection holds for this parameter, as LazyParamNodeVector::get() does.
@@ -157,7 +156,7 @@ public:
 	}
 	int32_t getNodeValue(const ParamNode* node) const;
 	void setNodeValue(ParamNode* node, int32_t value);
-	void restoreClipValueFromFile(int32_t value);
+	void setClipValueKeepingCurve(int32_t value);
 	void writeRelativeToFile(Serializer& writer) const;
 	bool readRelativeFromFile(Deserializer& reader);
 	void clearAutomationOffset() {

@@ -45,7 +45,6 @@ public:
 	using AutoParamData::getClipValue;
 	using AutoParamData::getCurrentValue;
 	using AutoParamData::getNodeValue;
-	using AutoParamData::getScalarForEffectiveValue;
 	using AutoParamData::getUnclampedClipValue;
 	using AutoParamData::getValueAtPos;
 	using AutoParamData::getValueForClip;
@@ -135,7 +134,7 @@ public:
 	using AutoParamData::readFromFile;
 	using AutoParamData::readRelativeFromFile;
 	using AutoParamData::rebindClipValueAfterMove;
-	using AutoParamData::restoreClipValueFromFile;
+	using AutoParamData::setClipValueKeepingCurve;
 	using AutoParamData::setCurrentValueBasicForSetup;
 	using AutoParamData::storeHeldRamp;
 	void releaseNodes() { nodes.empty(); }

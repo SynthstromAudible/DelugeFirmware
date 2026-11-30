@@ -6,8 +6,8 @@
 #include <cstdint>
 
 namespace deluge::tempo {
-// Tempo automation uses hundredths of a BPM. Relative curves may cross zero;
-// limit only the clock-facing result, never the stored scalar or curve.
+// Tempo automation uses hundredths of a BPM. Limit only the clock-facing result,
+// never the stored scalar or curve, so a nonpositive tempo can't stop the clock.
 constexpr int32_t clockValue(int32_t value) {
 	return std::max(value, int32_t{1});
 }

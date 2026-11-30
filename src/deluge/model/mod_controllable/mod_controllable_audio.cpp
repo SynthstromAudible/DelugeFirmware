@@ -843,7 +843,7 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::readClipParamTag(Deserializer& reade
 		readParameterValueObject(
 		    reader, patched ? "clipPatchedValues" : "clipUnpatchedValues", [&](uint32_t id, int32_t value) {
 			    if (set != nullptr && std::cmp_less(id, set->getNumParams()) && set->params[id].isAutomated()) {
-				    set->params[id].restoreClipValueFromFile(value);
+				    set->params[id].setClipValueKeepingCurve(value);
 			    }
 		    });
 		return true;

@@ -823,7 +823,7 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 	if (has_clip_value && !has_relative_value && (midiParamCollection != nullptr)) {
 		auto* entry = midiParamCollection->params.getParamFromCC(cc);
 		if ((entry != nullptr) && entry->param.isAutomated()) {
-			entry->param.restoreClipValueFromFile(clip_value);
+			entry->param.setClipValueKeepingCurve(clip_value);
 		}
 	}
 	if (getCC) {

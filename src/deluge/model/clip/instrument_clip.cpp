@@ -3090,7 +3090,7 @@ expressionParam:
 			}
 
 			if (has_clip_value && !has_relative_value && (param != nullptr) && param->isAutomated()) {
-				param->restoreClipValueFromFile(clip_value);
+				param->setClipValueKeepingCurve(clip_value);
 			}
 			reader.exitTag("param");
 		}

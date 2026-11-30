@@ -115,8 +115,10 @@ void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId c
 		}
 		return;
 	}
+	// An edit of absolute automation overrides or records it, like live input, rather than moving it with the scalar.
+	bool absolute = hasAbsoluteAutomation(getParamKind(), modelStack->paramId);
 	// Avoid even resolving AutoParam for a scalar edit which changes nothing.
-	if (layer == ControlLayer::CLIP && clip != nullptr && value == clip->getValue()) {
+	if (layer == ControlLayer::CLIP && !absolute && clip != nullptr && value == clip->getValue()) {
 		return;
 	}
 	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
@@ -128,7 +130,7 @@ void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId c
 		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
 		return;
 	}
-	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated()) {
+	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated() || absolute) {
 		param_stack->autoParam->setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
 		return;
 	}

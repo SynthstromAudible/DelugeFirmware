@@ -33,6 +33,11 @@ constexpr ControlLayer controlLayer(Kind kind, bool hasScalar, bool editScalar, 
 	return linked ? ControlLayer::PRESET : ControlLayer::CLIP;
 }
 
+// Song tempo automation holds absolute tempos, as song files do, so changing the tempo scalar never moves it.
+constexpr bool hasAbsoluteAutomation(Kind kind, int32_t id) {
+	return kind == Kind::UNPATCHED_GLOBAL && id == UNPATCHED_TEMPO;
+}
+
 // Non-automatable controls still need the timeline for ordinary linked edits.
 constexpr bool retainControlTimeline(bool allowsAutomation, bool linked, bool region) {
 	return allowsAutomation || (linked && !region);

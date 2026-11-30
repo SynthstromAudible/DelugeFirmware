@@ -979,7 +979,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::readPatchCablesFromFile(Deserializer& reade
 							reader.match('}'); // leave value
 							reader.match('}'); // leave box.
 							if (has_range_clip && !has_relative_range && tempRangeParam.isAutomated()) {
-								tempRangeParam.restoreClipValueFromFile(saved_range_clip);
+								tempRangeParam.setClipValueKeepingCurve(saved_range_clip);
 							}
 							if (rangeSource != PatchSource::NONE
 							    && (has_range_clip || tempRangeParam.containsSomething(0))) {
@@ -1006,7 +1006,7 @@ doneWithThisRangeCable:
 				reader.exitTag();
 			}
 			if (has_clip_value && !has_relative_value && tempParam.isAutomated()) {
-				tempParam.restoreClipValueFromFile(saved_clip_value);
+				tempParam.setClipValueKeepingCurve(saved_clip_value);
 			}
 			if (source != PatchSource::NONE && !destinationParamDescriptor.isNull()
 			    && (has_clip_value || tempParam.containsSomething(0))) {

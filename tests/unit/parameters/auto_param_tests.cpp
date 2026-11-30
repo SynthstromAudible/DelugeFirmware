@@ -94,7 +94,7 @@ TEST(AutoParamTests, ReadingAbsoluteNodesAndRestoringScalarReconstructsOffsets) 
 	MemoryDeserializer reader;
 	reader.bytes = "0x0000009100000087000000000000009B80000010";
 	CHECK(param.readFromFile(reader, 32) == Error::NONE);
-	param.restoreClipValueFromFile(125);
+	param.setClipValueKeepingCurve(125);
 	CHECK_EQUAL(145, param.getCurrentValue());
 	CHECK_EQUAL(125, param.getClipValue());
 	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
@@ -535,35 +535,6 @@ TEST(AutoParamTests, UndoPreservesAutomatedScalarOvershootAndRelativeNodes) {
 	CHECK_EQUAL(110, param.getCurrentValue());
 }
 
-TEST(AutoParamTests, EffectiveTempoEditAppliesDeltaWithoutDoubleCountingAutomation) {
-	clip.setValue(12000);
-	CHECK(param.setNodeAtPos(0, 14000, false) >= 0);
-	CHECK(param.setNodeAtPos(16, 16000, false) >= 0);
-	param.grabValueFromPos(0, 32);
-	clip.setValue(param.getScalarForEffectiveValue(14100));
-	CHECK_EQUAL(12100, clip.getValue());
-	CHECK_EQUAL(14100, param.getCurrentValue());
-	CHECK_EQUAL(14100, param.getValueAtPos(0, 32));
-	CHECK_EQUAL(16100, param.getValueAtPos(16, 32));
-	CHECK_EQUAL(2000, param.editNodes().getElement(0)->offset);
-	CHECK_EQUAL(4000, param.editNodes().getElement(1)->offset);
-	param.deleteAutomationBasicForSetup();
-	CHECK_EQUAL(12100, param.getCurrentValue());
-}
-
-TEST(AutoParamTests, EffectiveTempoEditWithoutAutomationSetsScalarDirectly) {
-	CHECK_EQUAL(15000, param.getScalarForEffectiveValue(15000));
-}
-
-TEST(AutoParamTests, EffectiveTempoEditHandlesNegativeOffset) {
-	clip.setValue(12000);
-	CHECK(param.setNodeAtPos(0, 10000, false) >= 0);
-	param.grabValueFromPos(0, 32);
-	clip.setValue(param.getScalarForEffectiveValue(10100));
-	CHECK_EQUAL(12100, clip.getValue());
-	CHECK_EQUAL(10100, param.getCurrentValue());
-}
-
 TEST(AutoParamTests, RelativeFileMetadataPreservesSaturatedCurveAndScalar) {
 	clip.setValue(INT32_MAX - 100);
 	CHECK(param.setNodeAtPos(0, INT32_MAX, false) >= 0);
@@ -828,7 +799,7 @@ TEST(AutoParamTests, ReconcilingLoadedTempoDoesNotShiftSavedScalarOrNodes) {
 	clip.setValue(12000);
 	CHECK(param.setNodeAtPos(0, 15000, false) >= 0);
 	CHECK(param.grabValueFromPos(0, 96));
-	// The setup wrapper used by Song::setBPM(..., false) calls this production operation.
+	// Song::setBPM(..., false) reaches this production operation through setCurrentValueWithNoReversionOrRecording.
 	// Reconcile the effective BPM from the saved timer, rather than editing its clip scalar.
 	param.setCurrentValueBasicForSetup(14000);
 	CHECK_EQUAL(12000, preset);

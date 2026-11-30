@@ -30,6 +30,7 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/params/param_control.h"
 #include "modulation/params/param_set.h"
 #include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -849,8 +850,13 @@ PLACE_SDRAM_TEXT Error resetParameterValue(ParamCollection* collection, ParamCol
 	int32_t old_value = existed ? stack->autoParam->getCurrentValue() : 0;
 	bool automated = stack->autoParam->isAutomated();
 	// Restore the clip scalar directly rather than through the recording-sensitive control setter,
-	// so reset applies even while recording or playing.
-	scalar->setValue(scalar->getPresetValue());
+	// so reset applies even while recording or playing. Absolute automation keeps its values.
+	if (automated && deluge::modulation::params::hasAbsoluteAutomation(collection->getParamKind(), id)) {
+		stack->autoParam->setClipValueKeepingCurve(scalar->getPresetValue());
+	}
+	else {
+		scalar->setValue(scalar->getPresetValue());
+	}
 	notifyResetValue(collection, stack, old_value, automated);
 	return Error::NONE;
 }
