@@ -214,7 +214,7 @@ ActionResult InstrumentClipView::commandLearnUserScale() {
 	if (!clip->inScaleMode) {
 		commandEnterScaleMode();
 	}
-	NoteSet notes = currentSong->notesInScaleModeClips();
+	NoteSet notes = currentSong->anchorsInScaleModeClips(currentSong->project.scale.key);
 	currentSong->setScaleNotes(notes);
 	recalculateColours();
 	uiNeedsRendering(this);
@@ -1447,7 +1447,7 @@ ramError:
 			}
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(yNote, modelStack, action, nullptr);
+			    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(yNote, modelStack);
 			NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 			if (!thisNoteRow) {
 				goto ramError;
@@ -5721,7 +5721,7 @@ doneLookingForRootNoteOnScreen:
 	// Need to figure out the scale first...
 	getCurrentInstrumentClip()->inScaleMode = true;
 	// Computation to find out what notes in scale
-	currentSong->setRootNote(newRootNote, getCurrentInstrumentClip());
+	currentSong->setRootNoteForClipEnteringScaleMode(newRootNote, *getCurrentInstrumentClip());
 
 	int32_t yVisual = getCurrentInstrumentClip()->getYVisualFromYNote(pinAnimationToYNote, currentSong);
 
@@ -6360,7 +6360,7 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	// Third pass: add notes to destination rows
 	for (auto& ntm : notesToMove) {
 		// Get or create destination row
-		ModelStackWithNoteRow* destModelStack = clip->getOrCreateNoteRowForYNote(ntm.destYNote, modelStack, action);
+		ModelStackWithNoteRow* destModelStack = clip->getOrCreateNoteRowForYNote(ntm.destYNote, modelStack);
 		if (destModelStack) {
 			NoteRow* destRow = destModelStack->getNoteRowAllowNull();
 			if (destRow) {

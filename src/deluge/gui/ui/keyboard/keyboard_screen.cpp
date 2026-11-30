@@ -318,21 +318,12 @@ void KeyboardScreen::updateActiveNotes() {
 			}
 
 			else {
-				Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
-				bool scaleAltered = false;
-
-				ModelStackWithNoteRow* modelStackWithNoteRow = getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(
-				    newNote, modelStackWithTimelineCounter, action, &scaleAltered);
+				ModelStackWithNoteRow* modelStackWithNoteRow =
+				    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(newNote, modelStackWithTimelineCounter);
 				NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (thisNoteRow) {
 					getCurrentInstrumentClip()->recordNoteOn(modelStackWithNoteRow,
 					                                         currentNotesState.notes[idx].velocity);
-
-					// If this caused the scale to change, update scroll
-					if (action && scaleAltered) {
-						action->updateYScrollClipViewAfter();
-					}
 				}
 			}
 		}

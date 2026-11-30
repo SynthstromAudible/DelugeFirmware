@@ -156,8 +156,17 @@ public:
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
 	/// can result in a new user scale being set.
 	void setRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor = nullptr);
-	/// Returns a NoteSet with all notes currently in used in scale mdoe clips.
+	/// Sets the root for a clip being put into scale mode. The clip takes on the key: its notes outside it become
+	/// accidentals, and the scale is kept whenever the notes counted fit it (even a user scale), so entering scale mode
+	/// does not change the scale. The clip's scroll is left to the caller.
+	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
+	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
+	/// root.
 	NoteSet notesInScaleModeClips();
+	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
+	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
+	/// note it hangs off. @p clipToSkip, if given, is not counted.
+	NoteSet anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
@@ -314,13 +323,11 @@ public:
 	/// @return The master chain's inputs for the half before the reverb, read before that tick.
 	deluge::effects::MasterChainInputs renderAudio(std::span<StereoSample> outputBuffer,
 	                                               deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending);
-	bool isYNoteAllowed(int32_t yNote, bool inKeyMode);
 	void setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction = false);
 	bool hasAnySwing();
 	void resyncLFOs(bool reset_state = false);
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Sound* sound);
 	bool areAllClipsInSectionPlaying(int32_t section);
-	void removeYNoteFromMode(int32_t yNoteWithinOctave);
 	void turnSoloingIntoJustPlaying(bool getRidOfArmingToo = true);
 	void reassessWhetherAnyClipsSoloing();
 	float getTimePerTimerTickFloat();
@@ -536,6 +543,8 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
+	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
 	Error readClipsFromFile(Deserializer& reader, ClipArray* clipArray);
 	void addInstrumentToHibernationList(Instrument* instrument);

@@ -29,7 +29,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_note_row_mute.h"
-#include "model/consequence/consequence_scale_add_note.h"
 #include "model/drum/drum_name.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
@@ -56,6 +55,8 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "music/accidentals.h"
+#include "music/spelling.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -557,13 +558,11 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 		if (!melodicInstrument->earlyNotes.empty()) {
 
 			Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-			bool scaleAltered = false;
 
 			for (auto [note, noteInfo] : melodicInstrument->earlyNotes) {
 				const auto [velocity, still_active] = noteInfo;
 
-				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    getOrCreateNoteRowForYNote(note, modelStack, action, &scaleAltered);
+				ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYNote(note, modelStack);
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (noteRow != nullptr) {
 					int32_t probability = noteRow->getDefaultProbability();
@@ -578,10 +577,6 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 				}
 			}
 
-			// If this caused the scale to change, update scroll
-			if (action != nullptr && scaleAltered) {
-				action->updateYScrollClipViewAfter();
-			}
 			melodicInstrument->earlyNotes.clear();
 		}
 	}
@@ -1218,59 +1213,15 @@ foundIt:
 	return modelStack->addNoteRow(i, thisNoteRow);
 }
 
-// Beware - this may change yScroll (via currentSong->setRootNote())
-// *scaleAltered will not be set to false first - set it yourself. So that this can be called multiple times
+// This never changes the scale: a note outside the scale of a scale-mode clip gets a row of its own, an accidental.
 ModelStackWithNoteRow* InstrumentClip::getOrCreateNoteRowForYNote(int32_t yNote,
-                                                                  ModelStackWithTimelineCounter* modelStack,
-                                                                  Action* action, bool* scaleAltered) {
+                                                                  ModelStackWithTimelineCounter* modelStack) {
 	ModelStackWithNoteRow* modelStackWithNoteRow = getNoteRowForYNote(yNote, modelStack);
-
-	// If one didn't already exist, create one
-	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
+	if (modelStackWithNoteRow->getNoteRowAllowNull() == nullptr) {
 		int32_t noteRowIndex;
 		NoteRow* thisNoteRow = noteRows.insertNoteRowAtY(yNote, &noteRowIndex);
-
-		// If that created successfully (i.e. enough RAM)...
-		if (thisNoteRow) {
+		if (thisNoteRow != nullptr) { // enough RAM
 			bindNoteRowStructure(*thisNoteRow);
-
-			// Check that this yNote is allowed within our scale, if we have a scale. And if not allowed, then...
-			if (!modelStack->song->isYNoteAllowed(yNote, inScaleMode)) {
-
-				if (scaleAltered) {
-					*scaleAltered = true;
-				}
-
-				// Recalculate the scale
-				int32_t newI = thisNoteRow->notes.insertSorted(0).value_or(
-				    -1); // Total hack - make it look like the NoteRow has a Note, so it doesn't get discarded during
-				         // setRootNote(). We set it back (and then will soon give it a real note) really soon
-				modelStack->song->setRootNote(modelStack->song->project.scale.key.rootNote);
-
-				thisNoteRow = getNoteRowForYNote(yNote); // Must re-get it
-				if (!thisNoteRow) {
-					FREEZE_WITH_ERROR("E -1");
-					return modelStackWithNoteRow; // Still has no NoteRow - same as the out-of-RAM case
-				}
-
-				thisNoteRow->notes.clear(); // Undo our "total hack", above
-
-				if (action) {
-					void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceScaleAddNote));
-
-					if (consMemory) {
-						ConsequenceScaleAddNote* newConsequence =
-						    new (consMemory) ConsequenceScaleAddNote((yNote + 120) % 12);
-						action->addConsequence(newConsequence);
-					}
-					else {
-						actionLogger.note_record_failed();
-					}
-
-					action->modeNotes[AFTER] = modelStack->song->project.scale.key.modeNotes;
-				}
-			}
-
 			modelStackWithNoteRow->setNoteRow(thisNoteRow, yNote);
 		}
 	}
@@ -1462,24 +1413,6 @@ void InstrumentClip::replaceMusicalMode(const ScaleChange& changes, ModelStackWi
 	yScroll = yOctave * newSize + yDegree;
 }
 
-void InstrumentClip::noteRemovedFromMode(int32_t yNoteWithinOctave, Song* song) {
-	if (!isScaleModeClip()) {
-		return;
-	}
-
-	for (int32_t i = 0; i < std::ssize(noteRows);) {
-		NoteRow* thisNoteRow = &noteRows[i];
-
-		if ((thisNoteRow->y() + 120) % 12 == yNoteWithinOctave) {
-			unbindNoteRowStructure(noteRows[i]);
-			noteRows.deleteNoteRowAtIndex(i);
-		}
-		else {
-			i++;
-		}
-	}
-}
-
 void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOctavePresent, MusicalKey key) {
 	for (int32_t i = 0; i < std::ssize(noteRows);) {
 		NoteRow* thisNoteRow = &noteRows[i];
@@ -1495,6 +1428,44 @@ void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOcta
 			noteRows.deleteNoteRowAtIndex(i);
 		}
 	}
+}
+
+void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent,
+                                                          const deluge::music::MusicalKey& key,
+                                                          const deluge::music::MusicalKey& lineageKey) {
+	const deluge::music::SpelledKey spelledLineageKey{lineageKey};
+	for (int32_t i = 0; i < std::ssize(noteRows);) {
+		NoteRow* thisNoteRow = &noteRows[i];
+		// A row with no notes is deleted, or the scale change to come would have it in its way
+		if (thisNoteRow->hasNoNotes()) {
+			unbindNoteRowStructure(noteRows[i]);
+			noteRows.deleteNoteRowAtIndex(i);
+			continue;
+		}
+		// An in-key row is its own anchor, and an accidental row has the anchor it is displayed on. Its unmarked notes
+		// share that, so only the first of them counts; marked notes name their own.
+		const int32_t y = thisNoteRow->getNoteCode();
+		bool unmarkedCounted = false;
+		for (const Note& note : thisNoteRow->notes) {
+			if (note.anchor.is_derived() && unmarkedCounted) {
+				continue;
+			}
+			unmarkedCounted = unmarkedCounted || note.anchor.is_derived();
+			const int32_t anchor = deluge::music::lineage_anchor(y, note.anchor, spelledLineageKey);
+			// An anchor no longer in the key counts for nothing
+			if (deluge::music::is_in_key(lineageKey, anchor)) {
+				anchorsWithinOctavePresent.add(static_cast<int8_t>(key.intervalOf(anchor)));
+			}
+		}
+		i++;
+	}
+}
+
+int32_t InstrumentClip::getDisplayAnchorYNote(int32_t yNote, Song* song) {
+	if (!isScaleModeClip()) {
+		return yNote;
+	}
+	return deluge::music::SpelledKey{song->project.scale.key}.display_anchor(yNote);
 }
 
 /* Chromatic tranpose of all notes by fixed semitone amount */
@@ -1708,86 +1679,6 @@ int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
 	else {
 		return song->project.scale.key.getYNoteFromYVisual(yVisual, inScaleMode);
 	}
-}
-
-int32_t InstrumentClip::guessRootNote(Song* song, int32_t previousRoot) {
-	NoteSet notesPresent;
-
-	// It's important this comes before std::ssize(noteRows), since fetching
-	// used notes also deletes empty note rows!
-	seeWhatNotesWithinOctaveArePresent(notesPresent, song->project.scale.key);
-
-	// If no NoteRows, not much we can do
-	if (noteRows.empty()) {
-		return previousRoot;
-	}
-
-	previousRoot = previousRoot % 12;
-	if (previousRoot < 0) {
-		previousRoot += 12;
-	}
-
-	int32_t lowestNote = noteRows[0].getNoteCode() % 12;
-	if (lowestNote < 0) {
-		lowestNote += 12;
-	}
-
-	uint8_t lowestIncompatibility = 255;
-	uint8_t mostViableRoot = 0;
-
-	// Go through each possible root note
-	for (int32_t root = 0; root < 12; root++) {
-		uint8_t incompatibility = 255;
-
-		if (notesPresent.has(root)) { // || root == previousRoot) {
-			// Assess viability of this being the root note
-			uint8_t majorIncompatibility = 0;
-			if (notesPresent.has((root + 1) % 12)) {
-				majorIncompatibility++;
-			}
-			if (notesPresent.has((root + 3) % 12)) {
-				majorIncompatibility += 2;
-			}
-			if (notesPresent.has((root + 6) % 12)) {
-				majorIncompatibility++;
-			}
-			if (notesPresent.has((root + 8) % 12)) {
-				majorIncompatibility++;
-			}
-			if (notesPresent.has((root + 10) % 12)) {
-				majorIncompatibility++;
-			}
-
-			uint8_t minorIncompatibility = 0;
-			if (notesPresent.has((root + 1) % 12)) {
-				minorIncompatibility++;
-			}
-			if (notesPresent.has((root + 4) % 12)) {
-				minorIncompatibility += 2;
-			}
-			if (notesPresent.has((root + 6) % 12)) {
-				minorIncompatibility++;
-			}
-			if (notesPresent.has((root + 9) % 12)) {
-				minorIncompatibility++;
-			}
-			if (notesPresent.has((root + 11) % 12)) {
-				minorIncompatibility++;
-			}
-
-			incompatibility = std::min(majorIncompatibility, minorIncompatibility);
-		}
-
-		if (incompatibility < lowestIncompatibility
-		    || (incompatibility == lowestIncompatibility
-		        && (root == lowestNote || root == previousRoot // Favour the previous root and the lowest note
-		            ))) {
-			lowestIncompatibility = incompatibility;
-			mostViableRoot = root;
-		}
-	}
-
-	return mostViableRoot;
 }
 
 int32_t InstrumentClip::getNumNoteRows() {

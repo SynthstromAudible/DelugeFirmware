@@ -704,20 +704,46 @@ NoteSet Song::notesInScaleModeClips() {
 	return notes;
 }
 
+NoteSet Song::anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip) {
+	NoteSet notes;
+	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
+		if (instrumentClip != clipToSkip && instrumentClip->isScaleModeClip()) {
+			instrumentClip->seeWhatAnchorsWithinOctaveArePresent(notes, project.scale.key, lineageKey);
+		}
+	}
+	return notes;
+}
+
 void Song::setRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor) {
-	// Setting the new root affects interpretation of existing notes done by notesInScaleModeClips(),
-	// so we need to do it before anything else.
+	changeRootNote(newRootNote, clipToAvoidAdjustingScrollFor, nullptr);
+}
+
+void Song::setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip) {
+	changeRootNote(newRootNote, &clip, &clip);
+}
+
+void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
+                          InstrumentClip* clipEnteringScaleMode) {
+	// Setting the new root affects how anchorsInScaleModeClips() reads the notes, so it comes first. Accidentals
+	// (notes outside the old key) must not influence the new scale: they count as the old key's notes they hang off.
 	int32_t oldRootNote = project.scale.key.rootNote;
+	const MusicalKey oldKey = project.scale.key;
 	project.scale.key.rootNote = newRootNote;
 
 	int32_t oldNumModeNotes = project.scale.key.modeNotes.count();
-	NoteSet notesWithinOctavePresent = notesInScaleModeClips();
+	NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
+	if (clipEnteringScaleMode != nullptr) {
+		// A clip entering scale mode takes on the key: its notes outside it become accidentals rather than changing
+		// the scale. They are judged against the new root, the key the clip is entering.
+		clipEnteringScaleMode->seeWhatAnchorsWithinOctaveArePresent(notesWithinOctavePresent, project.scale.key,
+		                                                            project.scale.key);
+	}
 
-	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale.
-	// Check if the previously set scale could fit the notes present in the clips
-	// If so, we need no check at all, we can directly go back to previous scale safely
-	bool previousScaleFits = project.scale.key.getCurrentScale() < NUM_PRESET_SCALES
-	                         && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
+	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale. If the previous scale fits the
+	// notes present in the clips, go back to it. Entering scale mode keeps a user scale too.
+	bool previousScaleFits =
+	    (project.scale.key.getCurrentScale() < NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
+	    && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
 	if (!previousScaleFits) {
 		project.scale.key.modeNotes = notesWithinOctavePresent.toImpliedScale();
 		// If this is not a preset, save as the current user scale.
@@ -805,41 +831,6 @@ void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change) {
 	changes.target = changes.applyTo(changes.source);
 
 	replaceMusicalMode(changes, true);
-}
-
-bool Song::isYNoteAllowed(int32_t yNote, bool inKeyMode) {
-	if (!inKeyMode) {
-		return true;
-	}
-	return project.scale.key.modeNotes.has(project.scale.key.intervalOf(yNote));
-}
-
-void Song::removeYNoteFromMode(int32_t yNoteWithinOctave) {
-
-	// Why did I get rid of this again?
-
-	/*
-	int32_t i = 0;
-	while (i < key.modeNotes.count) {
-	    if (key.modeNotes[i] == yNoteWithinOctave) goto foundIt;
-	    i++;
-	}
-
-	return;
-
-	foundIt:
-
-	key.modeNotes.count--;
-	while (i < key.modeNotes.count) {
-	    key.modeNotes[i] = key.modeNotes[i + 1];
-	    i++;
-	}
-
-	*/
-
-	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
-		instrumentClip->noteRemovedFromMode(yNoteWithinOctave, this);
-	}
 }
 
 bool Song::areAllClipsInSectionPlaying(int32_t section) {

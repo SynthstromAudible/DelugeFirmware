@@ -79,6 +79,15 @@ public:
 	            bool useActualPosForParamManagers = true) override;
 	void replaceMusicalMode(const ScaleChange& changes, ModelStackWithTimelineCounter* modelStack);
 	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey);
+	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
+	///        lineage anchor under @p lineageKey (music/accidentals.h), as an interval above @p key's root. So an
+	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
+	///        counts for nothing. Deletes empty rows too.
+	void seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent, const deluge::music::MusicalKey& key,
+	                                          const deluge::music::MusicalKey& lineageKey);
+	/// @return The pitch whose row @p yNote is drawn on: the in-key note below it in a sharp key, above it in a flat
+	///         key; @p yNote itself when in key, or when this clip is not in scale mode.
+	int32_t getDisplayAnchorYNote(int32_t yNote, Song* song);
 	void transpose(int32_t, ModelStackWithTimelineCounter* modelStack);
 	/// Returns false, changing nothing, if the transpose would leave the playable note range.
 	bool nudgeNotesVertically(int32_t direction, VerticalNudgeType, ModelStackWithTimelineCounter* modelStack);
@@ -88,7 +97,6 @@ public:
 	int32_t getYVisualFromYNote(int32_t, Song* song);
 	int32_t getYNoteFromYVisual(int32_t, Song* song);
 	int32_t getYNoteFromYDisplay(int32_t yDisplay, Song* song);
-	int32_t guessRootNote(Song* song, int32_t previousRoot);
 	int32_t getNumNoteRows();
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(ModelStackWithTimelineCounter* modelStack,
 	                                                            Sound* sound);
@@ -181,8 +189,9 @@ public:
 	ModelStackWithNoteRow* getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack);
 	ModelStackWithNoteRow* getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum);
 	NoteRow* getNoteRowForDrum(Drum* drum, int32_t* getIndex = nullptr);
-	ModelStackWithNoteRow* getOrCreateNoteRowForYNote(int32_t yNote, ModelStackWithTimelineCounter* modelStack,
-	                                                  Action* action = nullptr, bool* scaleAltered = nullptr);
+	/// @brief The row at @p yNote, made if there is none. Never changes the scale: a pitch outside a scale-mode clip's
+	///        scale gets a row of its own, an accidental.
+	ModelStackWithNoteRow* getOrCreateNoteRowForYNote(int32_t yNote, ModelStackWithTimelineCounter* modelStack);
 
 	bool hasSameInstrument(InstrumentClip* otherClip);
 	bool isScaleModeClip();
@@ -195,7 +204,6 @@ public:
 	void reGetParameterAutomation(ModelStackWithTimelineCounter* modelStack) override;
 	void stopAllNotesForMIDIOrCV(ModelStackWithTimelineCounter* modelStack);
 	void sendMIDIPGM();
-	void noteRemovedFromMode(int32_t yNoteWithinOctave, Song* song);
 	void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,
 	           bool clearSequenceAndMPE) override;
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);

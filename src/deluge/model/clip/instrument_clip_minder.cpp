@@ -540,16 +540,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 }
 
 void InstrumentClipMinder::calculateDefaultRootNote() {
-	// If there are any other Clips in scale-mode, we use their root note
-	if (currentSong->anyScaleModeClips()) {
-		defaultRootNote = currentSong->project.scale.key.rootNote;
-
-		// Otherwise, intelligently guess the root note
-	}
-	else {
-		defaultRootNote =
-		    getCurrentInstrumentClip()->guessRootNote(currentSong, currentSong->project.scale.key.rootNote);
-	}
+	// Entering scale mode keeps the song's key: the root changes only when the user picks one (audition pad + scale).
+	// Guessing it from the clip's notes would let notes outside the scale (accidentals) change the key.
+	defaultRootNote = currentSong->project.scale.key.rootNote;
 }
 
 void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
