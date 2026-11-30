@@ -13,7 +13,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
 #include "cppspec.hpp"
@@ -41,7 +41,8 @@ void run_out() {
 struct Scope {
 	fx::SongFixture song = fx::make_synth_song();
 	Song* const saved = currentSong;
-	const int owner = 0;
+	/// SYNTHS, as the browser would hold it; the port reads it through `show_listing`.
+	inline static bind::FolderListing listing;
 	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
 	Scope() {
 		fx::write_load_presets();
@@ -53,13 +54,14 @@ struct Scope {
 		setRootUILowLevel(&instrumentClipView); // the browser is opened over the clip's view
 		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
 		port.begin();
-		(void)deluge::gui::shell_host::catalogue().claim(&owner);
-		(void)deluge::gui::shell_host::catalogue().list(
-		    bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
+		bind::Lister& lister = deluge::gui::shell_host::lister();
+		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
+		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
+		port.show_listing(&listing);
 	}
 	~Scope() {
 		run_out();
-		deluge::gui::shell_host::catalogue().release(&owner);
+		port.show_listing(nullptr);
 		nullifyUIs();
 		fx::make_current(saved);
 	}
@@ -68,12 +70,14 @@ struct Scope {
 
 	/// @return The target of the listed entry @p name (without its extension).
 	[[nodiscard]] static bind::LoadTarget at(std::string_view name) {
-		auto& catalogue = deluge::gui::shell_host::catalogue();
 		bind::LoadTarget target{.name = std::string{name}, .dir = "SYNTHS"};
-		for (std::size_t i = 0; i < catalogue.count(); ++i) {
-			const std::optional<bind::CatalogueEntry> e = catalogue.entry(i);
-			if (e && (e->name == name || e->name == std::string{name} + ".XML")) {
-				target.entry = i;
+		for (std::size_t i = 0; i < listing.size(); ++i) {
+			const bind::ListingEntry e = *listing.at(i);
+			if (e.name == name || e.name == std::string{name} + ".XML") {
+				target.entry = bind::LoadEntry{.name = std::string{e.name},
+				                               .folder = e.folder,
+				                               .maybe_on_card = e.maybe_on_card,
+				                               .instrument = e.instrument};
 			}
 		}
 		return target;

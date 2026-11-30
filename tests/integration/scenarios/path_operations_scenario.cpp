@@ -37,6 +37,9 @@
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/tier_window.h"
+
+#include "libdeluge/file_directory.h"
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load/preset_folder_reader.h"
@@ -102,9 +105,9 @@ public:
 	static std::string currentDir() { return std::string{deluge::ui::scenes::save::save_scene().current_dir()}; }
 	/// Whether a file named `name` is in the listing.
 	static bool listed(const char* name) {
-		auto& catalogue = deluge::gui::shell_host::catalogue();
-		for (std::size_t i = 0; i < catalogue.count(); ++i) {
-			const auto entry = catalogue.entry(i);
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		for (int32_t i = 0; i < browser.entry_count(); ++i) {
+			const auto entry = browser.entry_at(i);
 			if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
 				return true;
 			}
@@ -114,13 +117,13 @@ public:
 	/// Turn the browser onto the listed file named `name`, extension included. False when it is not listed or the
 	/// browser does not land on it.
 	static bool select(const char* name) {
-		auto& catalogue = deluge::gui::shell_host::catalogue();
+		auto& browser = deluge::ui::scenes::save::save_scene();
 		for (int32_t attempt = 0; attempt < 4; ++attempt) {
 			int32_t target = -1;
-			for (std::size_t i = 0; i < catalogue.count(); ++i) {
-				const auto entry = catalogue.entry(i);
+			for (int32_t i = 0; i < browser.entry_count(); ++i) {
+				const auto entry = browser.entry_at(i);
 				if (entry.has_value() && deluge::string::caselessEquals(entry->name, name)) {
-					target = static_cast<int32_t>(i);
+					target = i;
 				}
 			}
 			if (target < 0) {
@@ -158,6 +161,11 @@ public:
 	}
 	/// @}
 };
+
+namespace {
+/// Each leg's browser, from its open to its first folder landed.
+deluge::harness::TierWindow g_listingTier;
+} // namespace
 
 namespace {
 
@@ -261,6 +269,15 @@ constexpr int32_t kMaxNestedTicks = 900;
 /// The delete stages: the folder they list and the file each deletes. `.XML` because the save browser lists nothing
 /// else.
 constexpr const char* kDeleteDir = "PO_TEST/DELETE";
+/// PO-MKFOLDER: the folder CREATE FOLDER asked for, whether the browser deferred input as it asked, and the channel's
+/// served count before it.
+std::string g_madeFolder;
+bool g_madeDeferred = false;
+bool g_madeDone = false;
+/// PO-LISTING: how long the directory channel holds the save browser's opening listing, and the ticks it waited.
+constexpr uint32_t kListingHoldMs = 40;
+int32_t g_listingWaits = 0;
+int32_t g_madeServedBefore = 0;
 constexpr const char* kDeleteA = "DELA.XML";
 constexpr const char* kDeleteB = "DELB.XML";
 constexpr const char* kDeleteC = "DELC.XML";
@@ -309,6 +326,9 @@ enum class Stage : uint8_t {
 	StallAccept,
 	StallWait,
 	StallCheck,
+	MakeFolder,
+	MakeFolderWait,
+	MakeFolderBack,
 	DeleteClose,
 	Report,
 	Summary,
@@ -575,6 +595,9 @@ void runTick() {
 	case Stage::DeleteOpen:
 		g_wait = Wait{g_report, "the delete folder listed", kMaxDeleteTicks};
 		g_songDirBefore = currentSong->project.metadata.dir_path;
+		g_listingTier.open();
+		// The directory channel holds the opening listing's open, so the browser is seen waiting on it while it ticks.
+		deluge_file_directory_set_latency_ms(kListingHoldMs);
 		if (!PathOperationsBrowserProbe::openSaveBrowserOn(kDeleteDir)) {
 			g_report.fail("DELETE fixture: the save browser did not open");
 			g_stage = Stage::DeleteClose;
@@ -587,8 +610,10 @@ void runTick() {
 		// The browser lists the song's folder, which DeleteOpen pointed at the delete folder.
 		const WaitState listed = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress());
 		if (listed == WaitState::Pending) {
+			g_listingWaits++;
 			break;
 		}
+		deluge_file_directory_set_latency_ms(0);
 		if (listed == WaitState::Expired) {
 			g_stage = Stage::DeleteClose;
 			break;
@@ -609,6 +634,11 @@ void runTick() {
 		if (settled == WaitState::Expired) {
 			g_stage = Stage::DeleteClose;
 			break;
+		}
+		g_listingTier.close(); // the save browser's opening listing has landed
+		printf("PO-LISTING waits=%d holdMs=%u\n", g_listingWaits, kListingHoldMs);
+		if (g_listingWaits == 0) {
+			g_report.fail("LISTING the save browser's listing never waited on the directory channel");
 		}
 		if (!PathOperationsBrowserProbe::listed(kDeleteA) || !PathOperationsBrowserProbe::listed(kDeleteB)
 		    || !PathOperationsBrowserProbe::listed(kDeleteC)) {
@@ -736,6 +766,12 @@ void runTick() {
 	}
 
 	case Stage::StallAccept:
+		// PO-MKFOLDER first, while the channel is free: the stall leg leaves its worker asleep on the held removal.
+		if (!g_madeDone) {
+			g_madeDone = true;
+			g_stage = Stage::MakeFolder;
+			break;
+		}
 		// PO-DELETE-STALL. The channel sits on the removal far past its stall bound.
 		g_stage = startDelete("DELETE-STALL", kDeleteC, kStallHoldMs, "the stalled delete giving up", kMaxStallTicks)
 		              ? Stage::StallWait
@@ -768,6 +804,60 @@ void runTick() {
 			g_report.fail("DELETE-STALL the menu is still open after the delete gave up");
 		}
 		g_stage = Stage::DeleteClose;
+		break;
+	}
+
+	case Stage::MakeFolder: {
+		// PO-MKFOLDER. CREATE FOLDER from the save browser: the folder of the entered name is made through the byte
+		// channel while the browser waits with input held, and the browser goes into it once it is made.
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		g_madeFolder = std::string{browser.current_dir()} + "/" + std::string{browser.entered_text()};
+		g_madeServedBefore = deluge::storage::bytes::channelServedOps();
+		(void)browser.option_chosen(deluge::ui::scenes::save::SaveOption::CreateFolder);
+		g_madeDeferred = browser.defers_input();
+		g_wait = Wait{g_report, "the folder made and listed", kMaxDeleteTicks};
+		g_stage = Stage::MakeFolderWait;
+		break;
+	}
+
+	case Stage::MakeFolderWait: {
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		deluge::harness::guestTick();
+		const WaitState done = g_wait.poll(!browser.defers_input() && !browser.listing_busy());
+		if (done == WaitState::Pending) {
+			break;
+		}
+		const bool made = directoryExists(g_madeFolder.c_str());
+		const bool into = PathOperationsBrowserProbe::currentDir() == g_madeFolder;
+		const int32_t served = deluge::storage::bytes::channelServedOps() - g_madeServedBefore;
+		printf("PO-MKFOLDER deferred=%d made=%d into=%d served=%d\n", g_madeDeferred ? 1 : 0, made ? 1 : 0,
+		       into ? 1 : 0, served);
+		if (!g_madeDeferred) {
+			g_report.fail("MKFOLDER the browser did not wait for the folder it asked for");
+		}
+		if (!made || !into) {
+			g_report.fail("MKFOLDER %s was not made and gone into (now in %s)", g_madeFolder.c_str(),
+			              PathOperationsBrowserProbe::currentDir().c_str());
+		}
+		if (served <= 0) {
+			g_report.fail("MKFOLDER the byte channel served nothing for the folder");
+		}
+		// Back up to the delete folder for the stall leg.
+		if (into) {
+			deluge::harness::guestBack();
+		}
+		g_wait = Wait{g_report, "the delete folder listed again", kMaxDeleteTicks};
+		g_stage = Stage::MakeFolderBack;
+		break;
+	}
+
+	case Stage::MakeFolderBack: {
+		const WaitState back = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress()
+		                                   && PathOperationsBrowserProbe::currentDir() == kDeleteDir);
+		if (back == WaitState::Pending) {
+			break;
+		}
+		g_stage = back == WaitState::Met ? Stage::StallAccept : Stage::DeleteClose;
 		break;
 	}
 
@@ -817,6 +907,12 @@ void runTick() {
 	}
 
 	case Stage::Summary:
+		// PO-LISTING-TIER: the save browser, from its open to its first folder landed, made no card call on the
+		// interaction tier.
+		if (g_listingTier.report("PO-LISTING") != 0) {
+			g_report.fail(
+			    "LISTING-TIER the save browser's listing made synchronous card calls on the interaction tier");
+		}
 		g_report.printResult();
 		// Piped into a script stdout is block-buffered and the harness exits without flushing C
 		// stdio, so without this the entire gate output vanishes while the run reports success.

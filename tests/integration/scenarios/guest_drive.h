@@ -35,7 +35,6 @@
 #include "model/favourite/favourite_manager.h"
 #include "model/favourite/favourites_policy.h"
 #include "processing/engines/audio_engine.h"
-#include "storage/file_catalogue.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/shell/shell.h"
@@ -115,31 +114,34 @@ inline bool guestPickOption(uint8_t option) {
 	return true;
 }
 
-/// The browser's selected item's name, its extension included, as legacy's `getCurrentFileItem()->filename`: the
-/// browser selects by index into the shared listing. Empty with no browser on top or nothing selected.
+/// The browser's selected item's name, its extension included, as legacy's `getCurrentFileItem()->filename`. Empty
+/// with no browser on top or nothing selected.
 inline std::string guestSelectedName() {
-	const auto& items = deluge::storage::FileCatalogue::fileItems;
-	const int32_t index = deluge::ui::scenes::browser::browser_scene().file_index();
-	if (!browserOnTop() || index < 0 || index >= static_cast<int32_t>(items.size())) {
+	if (!browserOnTop()) {
 		return {};
 	}
-	return items[index].filename;
+	const auto entry = deluge::ui::scenes::browser::browser_scene().entry_at(
+	    deluge::ui::scenes::browser::browser_scene().file_index());
+	return entry.has_value() ? std::string{entry->name} : std::string{};
 }
 
 /// Turn the browser's select encoder onto @p name in the folder it lists: one fast turn, so that only the item it
 /// lands on is previewed, as a user's spin of the encoder previews only where it stops.
 /// @return Whether the browser's selection is @p name.
 inline bool guestTurnTo(std::string_view name) {
-	const auto& items = deluge::storage::FileCatalogue::fileItems;
+	auto& browser = deluge::ui::scenes::browser::browser_scene();
 	for (int32_t attempt = 0; attempt < 4 && guestSelectedName() != name; attempt++) {
-		const auto found = std::find_if(items.begin(), items.end(), [name](const FileItem& item) {
-			return std::string_view{item.filename} == name;
-		});
-		if (found == items.end()) {
+		int32_t found = -1;
+		for (int32_t i = 0; i < browser.entry_count(); ++i) {
+			if (browser.entry_at(i)->name == name) {
+				found = i;
+				break;
+			}
+		}
+		if (found < 0) {
 			return false;
 		}
-		const int32_t offset =
-		    static_cast<int32_t>(found - items.begin()) - deluge::ui::scenes::browser::browser_scene().file_index();
+		const int32_t offset = found - browser.file_index();
 		shellHostUI.selectEncoderAction(static_cast<int8_t>(std::clamp<int32_t>(offset, -63, 63)));
 		guestTick();
 	}

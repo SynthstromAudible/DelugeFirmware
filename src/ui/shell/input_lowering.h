@@ -82,8 +82,10 @@ class InputLowering {
 public:
 	/// @brief How many lowered events the routed FIFO holds before the oldest is dropped.
 	static constexpr uint8_t kQueueCapacity = 16;
-	/// @brief How many board events are held while the SD routine has the lock.
-	static constexpr uint8_t kDeferredCapacity = 8;
+	/// @brief How many board events are held while the SD routine has the lock: as many as the routed queue takes,
+	/// which
+	///        the release replays them into.
+	static constexpr uint8_t kDeferredCapacity = kQueueCapacity;
 	/// @brief How many pad events one tick's snapshot can carry.
 	///
 	/// A 33rd pad event in one tick is missing from `snapshot().pads` but still reaches
@@ -120,11 +122,10 @@ public:
 	/// @brief Lower the A-pin edges one encoder has accumulated -- the device path
 	///        (`deluge_encoder_take_quadrature_edges`, folded in by `hid/encoder_input.cpp`'s `interpretEncoders`).
 	///
-	/// @note Unlike `on_board_event`, this is never deferred by `sd_busy()`: the legacy
-	///       `applyEdges` runs unconditionally and leaves the detents pending in the encoder's own
-	///       accumulator for whenever the routine ends, and the routed FIFO plays that part here.
-	///       `input_locked()` does drop it, matching the stem-export bail-out at
-	///       `encoder_input.cpp`'s `interpretEncoders`.
+	/// @note While `sd_busy()` the edges are held with the board's events and handed over when it is released, in
+	///       arrival order: legacy's encoders kept counting while a card routine ran and were acted on after it. A run
+	///       of one encoder's edges is held as one entry. `input_locked()` drops them, matching the stem-export
+	///       bail-out at `encoder_input.cpp`'s `interpretEncoders`.
 	/// @param index  The board's encoder index, looked up in `BoardProfile::encoder_by_index`.
 	/// @param edges  Signed A-pin edge count since the last call.
 	/// @param now_ms The wall clock.
@@ -225,8 +226,9 @@ public:
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
 	/// @brief Drop what was lowered and not yet routed: the queue, the events carried to the next tick, and this
 	///        tick's detent sums, edges and pads. The held buttons and pads, the shift machine and each encoder's
-	///        partial detent stay, as a physical encoder's remainder does. Events held back while the card is busy
-	///        stay too: they are not lowered yet, and a release among them is what lets go of its button.
+	///        partial detent stay, as a physical encoder's remainder does. Of the events held back while the card is
+	///        busy, the releases stay -- they are not lowered yet, and a release is what lets go of its button -- and
+	///        the presses and turns go, as the UI they were for has.
 	void discard_pending();
 	/// @brief Is the sticky-shift feature enabled?
 	bool shift_is_sticky() const { return cfg_.shift_is_sticky; }
@@ -344,8 +346,8 @@ public:
 	/// @{
 	/// @brief Take or release the SD-routine lock.
 	///
-	/// While set, `on_board_event` queues instead of lowering; releasing it replays the queue in
-	/// arrival order, each event with the clock it arrived at. `DELUGE_EVENT_NO_PRESSES` is
+	/// While set, `on_board_event`, `on_host_pad` and `on_encoder_edges` queue instead of lowering; releasing it
+	/// replays the queue in arrival order, each event with the clock it arrived at. `DELUGE_EVENT_NO_PRESSES` is
 	/// deferred like everything else rather than dropped -- dropping it strands whatever the
 	/// firmware still believes is held (issue #3168; `dispatchInputEvent` in `src/deluge/deluge.cpp` handles it).
 	///
@@ -401,10 +403,12 @@ private:
 		DelugeInputEvent ev{};
 		uint32_t now_ms = 0;
 		bool shortcut_without_shift = false;
+		uint64_t time_us = 0; ///< an encoder's edges: when the last of them arrived
 	};
 
-	void dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift = false);
-	void defer(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift = false);
+	void dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift = false,
+	              uint64_t time_us = 0);
+	void defer(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift = false, uint64_t time_us = 0);
 	/// @brief Turn one board encoder event's edge count into detents and emit a `UiEvent`.
 	///
 	/// @warning **`edges` is an `int8_t` and `dispatch` narrows into it with no clamp** --

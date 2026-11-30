@@ -40,6 +40,9 @@ using fx::FakePatternLoad;
 
 /// @brief The pattern load browser opened over a fake loader, as the host opens it, with the opening listing landed.
 struct Opened {
+	/// A lister the next fixture binds in place of the host's, which lands at once: one that holds the opening listing
+	/// out. Reset by each fixture.
+	inline static deluge::ui::scenes::bind::Lister* held_lister = nullptr;
 	FakePatternLoad load;
 	bind::test::RecordingCardActions cards;
 	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
@@ -49,7 +52,7 @@ struct Opened {
 		load.bound_row = row;
 		load.bound_mode = mode;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
 		ctx.ports.pattern_load = &load;
 		ctx.ports.card_actions = &cards;
 		pt::pattern_load_scene().open(ctx);
@@ -157,6 +160,29 @@ const std::string kPat000 = "preview(PATTERNS/MELODIC/PAT000.XML)";
 
 // clang-format off
 describe pattern_load_scene("the pattern load browser", $ {
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(pt::pattern_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(pt::pattern_load_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		held.land("PATTERNS/MELODIC", {{"PAT000.XML", false}});
+		(void)pt::pattern_load_scene().after_render();
+		expect(pt::pattern_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
+	it("defers input while its folder lists, and takes it once the folder lands", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(pt::pattern_load_scene().defers_input()).to_be_true();
+		held.land("PATTERNS/MELODIC", {{"PAT000.XML", false}});
+		(void)pt::pattern_load_scene().after_render();
+		expect(pt::pattern_load_scene().defers_input()).to_be_false();
+	});
+
 	it("names each row by its title and folder, blinking LOAD and BACK with SAVE off", _ {
 		expect(std::string{pt::descriptor(bind::PatternRow::Melodic).title}).to_equal(std::string{"Load Pattern"});
 		expect(std::string{pt::descriptor(bind::PatternRow::Kit).title}).to_equal(std::string{"Load Kit Pattern"});

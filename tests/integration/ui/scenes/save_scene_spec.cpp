@@ -12,6 +12,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "base/notify/notice_queue.h"
 #include "cppspec.hpp"
 #include "fakes.h"
 
@@ -30,13 +31,16 @@ using deluge::ui::scenes::spec::FakeSongSave;
 
 /// @brief The save browser opened over fakes, as the host opens it.
 struct Opened {
+	/// A lister the next fixture binds in place of the host's, which lands at once: one that holds the opening listing
+	/// out. Reset by each fixture.
+	inline static deluge::ui::scenes::bind::Lister* held_lister = nullptr;
 	FakeSongSave save;
 	bind::test::RecordingCardActions cards;
 	/// @param name The song's name; empty for a song never saved.
 	explicit Opened(std::string name = "SONG001") {
 		save.name = std::move(name);
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &save;
 		ctx.ports.card_actions = &cards;
 		sv::save_scene().open(ctx);
@@ -106,6 +110,29 @@ int popup_of(const deluge::ui::shell::Result& r) {
 
 // clang-format off
 describe save_scene("the save browser", $ {
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(sv::save_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(sv::save_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		held.land("SONGS", {{"SONG000.XML", false}});
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
+	it("defers input while its folder lists, and takes it once the folder lands", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(sv::save_scene().defers_input()).to_be_true();
+		held.land("SONGS", {{"SONG000.XML", false}});
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_false();
+	});
+
 	it("offers the song's next free name, and saves it collecting media from the options", _ {
 		Opened o;
 		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG001A"});
@@ -129,11 +156,79 @@ describe save_scene("the save browser", $ {
 		expect(sv::save_scene().file_index()).to_equal(-1);
 	});
 
-	it("makes a folder of the typed name and goes into it", _ {
+	it("asks the card for a folder of the typed name, waits for it, and goes into it once made", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
 		Opened o;
+		Opened::held_lister = nullptr;
+		lister.land("SONGS", {{"SONG001.XML", false}, {"SONG002.XML", false}});
+		(void)sv::save_scene().after_render();
+		o.save.folder_polls = 1;
+		const std::string name{sv::save_scene().entered_text()};
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		bool working = false;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			working = working || n.kind == deluge::base::notify::Notice::Kind::Working;
+		}
+		expect(working).to_be_true();
 		expect(o.save.folders_made.size()).to_equal(std::size_t{1});
-		expect(o.save.folders_made[0]).to_equal(std::string{"SONGS/SONG001A"});
+		expect(o.save.folders_made[0]).to_equal("SONGS/" + name);
+		// Still being made: input waits, and nothing is listed yet.
+		const std::size_t listed = lister.requested.size();
+		expect(sv::save_scene().defers_input()).to_be_true();
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_true();
+		expect(lister.requested.size()).to_equal(listed);
+		(void)sv::save_scene().after_render(); // made: into it
+		expect(lister.requested.size()).to_equal(listed + 1);
+		expect(static_cast<int>(lister.requested.back().step))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::bind::ListingStep::INTO_FOLDER));
+		expect(lister.requested.back().path).to_equal(name);
+	});
+
+	it("refuses a name the folder already holds with the card error, making nothing", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
+		Opened o;
+		Opened::held_lister = nullptr;
+		// A folder named as the typed name, in another case: the card compares names caselessly.
+		lister.land("SONGS", {{"SONG001.XML", false}, {"song1", true}});
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG1"});
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		int16_t error = 0;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			if (n.kind == deluge::base::notify::Notice::Kind::Error) {
+				error = n.error_code;
+			}
+		}
+		expect(error).to_equal(static_cast<int16_t>(Error::SD_CARD));
+		expect(o.save.folders_made.empty()).to_be_true();
+		expect(sv::save_scene().defers_input()).to_be_false();
+		expect(std::string{sv::save_scene().current_dir()}).to_equal(std::string{"SONGS"});
+	});
+
+	it("shows the card's error and stays where it is when the folder cannot be made", _ {
+		Opened o;
+		o.save.folder_error = 9;
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_false();
+		expect(std::string{sv::save_scene().current_dir()}).to_equal(std::string{"SONGS"});
+		bool shown = false;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			shown = shown || (n.kind == deluge::base::notify::Notice::Kind::Error && n.error_code == 9);
+		}
+		expect(shown).to_be_true();
 	});
 
 	it("asks the card to delete the selected file, and offers DELETE only on a file", _ {
@@ -202,7 +297,7 @@ describe save_scene("the save browser", $ {
 	it("opens a preset row on the preset's own name with no entry selected, and offers no COLLECT MEDIA", _ {
 		deluge::ui::scenes::spec::FakePresetSave preset;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &preset;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -222,7 +317,7 @@ describe save_scene("the save browser", $ {
 		pattern.name.clear();
 		pattern.dir.clear();
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &pattern;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -246,7 +341,7 @@ describe save_scene("the save browser", $ {
 		device.name = "DEV001";
 		device.dir = "MIDI_DEVICES/DEFINITION";
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &device;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(
@@ -262,7 +357,7 @@ describe save_scene("the save browser", $ {
 	it("does not open a preset row without a preset saver", _ {
 		FakeSongSave song;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &song;
 		sv::save_scene().open(ctx);
 		expect(sv::save_scene().on_enter(

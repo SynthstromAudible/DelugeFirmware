@@ -35,6 +35,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/byte_channel.h"
+#include "storage/directory_open.h"
 #include "storage/file_item.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"
@@ -65,23 +66,8 @@ namespace {
 int32_t g_unusedSlotCalls = 0;
 /// See Browser::totalDirectoryOpens().
 int32_t g_totalDirectoryOpens = 0;
-/// See Browser::directoryRequests().
-int32_t g_directoryRequests = 0;
-/// How long the directory open in hand has gone unanswered by the channel. See Browser::openDirectoryForListing().
-deluge::io::StallBound g_directoryWait{Browser::kDirectoryStallUs};
-
-/// Note one unanswered tick of the open in hand.
-///
-/// Giving up needs no cleanup: the channel copied the path at the request, and an answer that arrives later holds one
-/// directory handle only until the next publish displaces it and the driver closes it.
-/// @return Whether the open has now gone unanswered for the whole bound, in which case the span starts again.
-bool waitedPastBound() {
-	if (!g_directoryWait.tick()) {
-		return false;
-	}
-	g_directoryWait.reset();
-	return true;
-}
+/// The directory open in hand, for every listing and prediction this browser runs.
+deluge::storage::DirectoryOpen g_directoryOpen;
 /// See Browser::listingFailures().
 int32_t g_listingFailures = 0;
 /// See Browser::lastListingFailure().
@@ -99,7 +85,7 @@ int32_t Browser::totalDirectoryOpens() {
 }
 
 int32_t Browser::directoryRequests() {
-	return g_directoryRequests;
+	return deluge::storage::directoryRequests();
 }
 
 int32_t Browser::listingFailures() {
@@ -147,7 +133,7 @@ Browser::Browser() {
 bool Browser::beginListing(ListingRequest req) {
 	// A new listing's opens start their wait from nothing: an earlier listing abandoned mid-wait does not count
 	// against them.
-	g_directoryWait.reset();
+	g_directoryOpen.reset();
 	pendingListing_ = std::move(req);
 	listingRestored_ = false;
 	if (!listingRestoreTaken_) {
@@ -172,90 +158,16 @@ bool Browser::beginListing(ListingRequest req) {
 	return true;
 }
 
-/// @brief Map a DIRECTORY open's status onto an Error.
-///
-/// Exists because `delugeStatusToError` is shared with the file paths and collapses
-/// `DELUGE_ERR_NOT_FOUND` onto `Error::FILE_NOT_FOUND`. For a directory open that is the wrong
-/// answer, and not merely imprecise: `Error::FOLDER_DOESNT_EXIST` is what the missing-folder fallback
-/// tests for, and what the change-type walk (`ConfirmPreset`) tests for before degrading to the
-/// whole-type Unlaunched search. Both went dead when the filesystem moved to efatfs and the
-/// directory open started routing through the shared mapping -- silently, because "folder missing"
-/// and "file missing" both stop a listing, just with the wrong recovery and the wrong message.
-///
-/// Deliberately NOT a change to `delugeStatusToError` itself: a FILE that is not there really is
-/// `FILE_NOT_FOUND`, and this is the one place that knows it opened a directory.
-static Error directoryOpenError(DelugeStatus status) {
-	return status == DELUGE_ERR_NOT_FOUND ? Error::FOLDER_DOESNT_EXIST : delugeStatusToError(status);
-}
-
 bool Browser::usingDirectoryChannel() {
-	// Every caller that reaches readFileItemsForFolder after boot can suspend: listings and typing predictions resume
-	// from graphicsRoutine(). Before boot there is no driver running to answer, and the unit tests (which link no
-	// BSP) never finish booting; both open directly, which is legal there.
-	return deluge::boot::finished();
+	return deluge::storage::usingDirectoryChannel();
 }
 
 std::expected<deluge::io::Directory, Error> Browser::openDirectoryForListing(char const* path, bool createIfMissing) {
-	// A path the channel cannot key is refused HERE, with a real error, rather than passed on.
-	// `deluge_file_directory_request` silently drops an over-long path and the collect then answers
-	// UNKNOWN forever — which for the audio loader is a benign "ask again" but here is the attempt's
-	// only forward path, so the browser would re-run the listing every tick with no error ever shown.
-	// Deeply nested user folders can exceed the bound.
-	if (strlen(path) >= DELUGE_PATH_MAX) {
-		return std::unexpected(Error::FILE_NOT_FOUND);
-	}
-
-	if (!usingDirectoryChannel()) {
-		// Counted, and frozen in alpha and beta builds, if it is ever reached after boot. The
-		// selector above rules that out; this keeps it ruled out.
-		deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Browser);
-		auto opened = deluge::io::Directory::open(path);
-		if (!opened.has_value()) {
-			return std::unexpected(directoryOpenError(deluge::io::to_deluge_status(opened.error())));
-		}
-		return std::move(*opened);
-	}
-
-	DelugeHandle handle = DELUGE_HANDLE_NONE;
-	DelugeStatus status = DELUGE_OK;
-	switch (deluge_file_directory_collect(path, &handle, &status)) {
-	case DELUGE_CHANNEL_READY:
-		g_directoryWait.reset();
-		return deluge::io::Directory::adopt(handle);
-	case DELUGE_CHANNEL_UNKNOWN:
-		// "Request it (again)" — the documented meaning, and never a failure to report. This is also
-		// where the FIRST request for a path is issued: the attempt names a directory the channel has
-		// not been told about, so its opening drive lands here.
-		if (waitedPastBound()) {
-			// The channel has left this open unanswered for the whole bound. A listing reports the card error through
-			// onListingFailed(), and a prediction through its own error path, instead of showing "Working" for good.
-			return std::unexpected(Error::SD_CARD);
-		}
-		deluge_file_directory_request(path, createIfMissing);
-		g_directoryRequests++;
+	auto opened = g_directoryOpen.poll(path, createIfMissing);
+	if (!opened.has_value() && opened.error() == Error::LISTING_DEFERRED) {
 		listing_.deferrals++;
-		return std::unexpected(Error::LISTING_DEFERRED);
-	case DELUGE_CHANNEL_PENDING:
-		// Requested or being opened. Ask again next tick and do NOT re-request, which would replace a
-		// request that is about to be served.
-		if (waitedPastBound()) {
-			return std::unexpected(Error::SD_CARD); // see the UNKNOWN arm
-		}
-		listing_.deferrals++;
-		return std::unexpected(Error::LISTING_DEFERRED);
-	case DELUGE_CHANNEL_FAILED:
-		// Terminal: the channel will not retry and neither may we, or a folder that cannot be opened
-		// would be re-requested on every tick for as long as the browser sits on it. Mapped exactly as
-		// the synchronous arm maps it, so the fallback fires on both.
-		g_directoryWait.reset();
-		return std::unexpected(directoryOpenError(status));
-	default:
-		// Not reachable through this header, and NOT folded into the FAILED arm above. `out_status`
-		// is only written on FAILED, so an unrecognised status carries DELUGE_OK — and mapping that
-		// through delugeStatusToError yields Error::NONE, which a caller reads as "the listing
-		// succeeded and the folder is empty". A wrong status must not be able to become success.
-		return std::unexpected(Error::UNSPECIFIED);
 	}
+	return opened;
 }
 
 void Browser::captureListingRestore() {
@@ -304,7 +216,7 @@ bool Browser::restoreListing() {
 }
 
 uint64_t Browser::directoryWaitDeadlineUs() {
-	return g_directoryWait.deadlineUs();
+	return g_directoryOpen.deadlineUs();
 }
 
 void Browser::runPendingListing() {
@@ -442,7 +354,7 @@ bool Browser::opened() {
 }
 
 void Browser::close() {
-	g_directoryWait.reset(); // an open abandoned by closing does not count against the next browser's
+	g_directoryOpen.reset(); // an open abandoned by closing does not count against the next browser's
 	// Cancel any attempt still in flight: a listing can span several ticks, so it can outlive the
 	// browser that asked for it, and committing into a closed browser would put one folder's contents
 	// behind another's name. Cancelling HERE rather than testing getCurrentUI() in the pump because
@@ -1330,7 +1242,7 @@ Error Browser::reloadImpl(int32_t direction) {
 }
 
 bool Browser::predictExtendedText(std::optional<int32_t> editPosOnFailure) {
-	g_directoryWait.reset(); // a new prediction's reads start their wait from nothing
+	g_directoryOpen.reset(); // a new prediction's reads start their wait from nothing
 	arrivedAtFileByTyping = true;
 	shouldInterpretNoteNames = shouldInterpretNoteNamesForThisBrowser;
 	octaveStartsFromA = false;

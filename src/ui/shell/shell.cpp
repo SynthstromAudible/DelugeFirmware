@@ -354,8 +354,20 @@ void Shell::set_sd_busy(bool busy) {
 	// `last_ms_` is the clock to open at: `begin_tick`'s stamp is provisional (`end_tick(now_ms)`
 	// overwrites it with the tick's own), and each replayed event carries the clock it originally
 	// arrived at, so nothing downstream reads this value.
+	host_sd_busy_ = busy;
 	ensure_tick_window(last_ms_);
-	lowering_.set_sd_busy(busy);
+	lowering_.set_sd_busy(busy
+	                      || std::ranges::any_of(stack_.scenes(), [](const Scene* s) { return s->defers_input(); }));
+}
+
+void Shell::sync_sd_busy(bool may_release) {
+	const bool want =
+	    host_sd_busy_ || std::ranges::any_of(stack_.scenes(), [](const Scene* s) { return s->defers_input(); });
+	if (want == lowering_.sd_busy() || (!want && !may_release)) {
+		return;
+	}
+	ensure_tick_window(last_ms_);
+	lowering_.set_sd_busy(want);
 }
 
 // -- The tick ---------------------------------------------------------------------------------
@@ -375,7 +387,9 @@ void Shell::tick(uint32_t now_ms) {
 		notices_.drain(base::notify::notices(), now_ms);
 	}
 	// 3. Lower, route and apply, in arrival order. A widget-owned shape the input-frontmost scene's
-	// widgets own stays in the snapshot for step 5's render instead.
+	// widgets own stays in the snapshot for step 5's render instead. A scene that stopped waiting on the card since
+	// the last tick lets the input held for it go first, so it is routed here with the rest.
+	sync_sd_busy(/*may_release=*/true);
 	pump_input(now_ms);
 	// A `Action::Kind::Popup` applied anywhere above leaves its string id on the router; the
 	// router has no l10n and `Notices` takes text, so the shell is the one place both are in
@@ -602,6 +616,8 @@ void Shell::tick(uint32_t now_ms) {
 	for (Scene* scene : stack_.scenes()) {
 		(void)up_at_last_tick_.push_back(scene);
 	}
+	// A scene that started waiting on the card this tick holds what arrives before the next one.
+	sync_sd_busy(/*may_release=*/false);
 	// The lowering's tick window closes here and not before: the render's claims and the press
 	// edges belong to this tick until the *next* `begin_tick()` clears them.
 	tick_open_ = false;
@@ -670,6 +686,12 @@ void Shell::pump_input(uint32_t now_ms) {
 	widgets::core::InputClaims owned_presses{};
 	UiEvent event{UiEvent::Kind::AllReleased};
 	while (lowering_.next(event)) {
+		// A scene that waits on the card holds input until it stops: what this tick lowered after the event that set
+		// it waiting is routed on the tick after, as what arrives while it waits is (`sync_sd_busy`).
+		if (std::ranges::any_of(stack_.scenes(), [](const Scene* s) { return s->defers_input(); })) {
+			lowering_.defer_rest(event);
+			break;
+		}
 		// Asked per event: an earlier event this tick may have pushed the scene that takes this one.
 		const bool widget = is_widget_owned_shape(event) && lowering_.last_in_snapshot();
 		Scene& top = stack_.input_top();

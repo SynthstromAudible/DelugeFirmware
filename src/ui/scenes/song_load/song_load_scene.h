@@ -63,13 +63,20 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
+	/// input go.
+	void tick(uint32_t /*dt_ms*/) override { browse_.advance(); }
+	/// While its folder lists, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::All; }
 	bool occludes_grid() const override { return false; }
 	/// `LoadSongUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 
 	// --- for specs ----------------------------------------------------------------------------
 
@@ -86,7 +93,6 @@ public:
 	/// @brief The card removed @p path: it leaves the list and the neighbour is selected, the preview left as it is
 	///        (`Browser::currentFileDeleted`'s `currentFileChanged(0)`). Ignored while closed.
 	void file_deleted(std::string_view path);
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	/// @brief Answer the browse core: close on a failed listing; preview the song a listing or a move lands on.

@@ -83,7 +83,7 @@ gfx::grid::PadGrid grid_of(const bind::PreviewPads& pads) {
 
 bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	if (ctx_.ports.song_load == nullptr || ctx_.ports.song_preview == nullptr || ctx_.ports.song_save == nullptr
-	    || ctx_.ports.catalogue == nullptr) {
+	    || ctx_.ports.lister == nullptr) {
 		ctx_ = {};
 		return false;
 	}
@@ -120,7 +120,7 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 		name.append(song.song_extension());
 	}
 	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, "SONG");
-	browse_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_lister(ctx_.ports.lister);
 	browse_.begin({.kinds = bind::FileKinds::XML, .slot_prefix = kSlotPrefix});
 	browse_.open(std::move(dir), std::move(name), std::string{kDefaultDir});
 	// `LoadSongUI::opened`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
@@ -139,9 +139,6 @@ void SongLoadScene::on_exit() {
 	browse_.select_none();
 	if (ctx_.ports.song_preview != nullptr) {
 		ctx_.ports.song_preview->request({}); // `cancelPreview`
-	}
-	if (ctx_.ports.catalogue != nullptr) {
-		ctx_.ports.catalogue->clear();
 	}
 	ctx_ = menu::MenuContext{};
 	backspace_due_ms_.reset();
@@ -168,7 +165,7 @@ Result SongLoadScene::close() {
 // --- the listing, the preview and the load ---------------------------------------------------------
 
 void SongLoadScene::preview_selected(int8_t direction) {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	const bool file = item.has_value() && !item->folder;
 	if (direction != 0 && !keys_always_visible_) {
 		// `currentFileChanged`: the keys go, and the pads slide out the way the selection went while the preview is
@@ -217,7 +214,7 @@ Result SongLoadScene::answer(const browser::Browsed& b) {
 }
 
 Result SongLoadScene::enter_key_press() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item.has_value()) {
 		// `LoadSongUI::performLoad` with no file: the OLED's "file not found".
 		base::notify::notice_error_code(static_cast<int16_t>(Error::FILE_NOT_FOUND));
@@ -238,7 +235,7 @@ Result SongLoadScene::enter_key_press() {
 // --- input ----------------------------------------------------------------------------------------
 
 Result SongLoadScene::favourite_press(uint8_t position) {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	const std::string file = item.has_value() && !item->folder ? browse_.selected_path() : std::string{};
 	const browser::FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	Result r = favourites_.take_dirty() ? repaint_all() : handled();
@@ -257,7 +254,7 @@ Result SongLoadScene::favourite_press(uint8_t position) {
 }
 
 void SongLoadScene::delete_selected() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (ctx_.ports.card_actions == nullptr || !item.has_value() || item->folder) {
 		return; // only a file is deleted
 	}
@@ -309,7 +306,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!ctx.shift) {
 				return Result::unhandled();
 			}
-			const std::optional<bind::CatalogueEntry> item = browse_.selected();
+			const std::optional<bind::ListingEntry> item = browse_.selected();
 			if (scrolling() || !item.has_value()) {
 				return handled();
 			}
@@ -389,6 +386,8 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 // --- the tick -------------------------------------------------------------------------------------
 
 Result SongLoadScene::after_render() {
+	// The lister moves the listing on; a folder that landed is applied below.
+	browse_.advance();
 	const deluge::ui::widgets::core::Response resp = std::exchange(resp_, {});
 	const std::optional<deluge::ui::widgets::core::PadEvent> reveal = std::exchange(reveal_press_, std::nullopt);
 	const bool grid_pass = std::exchange(grid_pass_, false);
@@ -430,10 +429,7 @@ Result SongLoadScene::after_render() {
 	if (browse_.has_result()) {
 		return answer(browse_.collect());
 	}
-	if (browse_.retry_due()) {
-		return browse_.collect().event == browser::BrowseEvent::Repaint ? repaint_all() : Result{};
-	}
-	if (browse_.listing_in_flight() || state_ != State::Browsing || !grid_pass) {
+	if (browse_.waiting() || state_ != State::Browsing || !grid_pass) {
 		return {};
 	}
 
@@ -490,7 +486,7 @@ Result SongLoadScene::after_render() {
 }
 
 std::optional<uint32_t> SongLoadScene::next_timer() const {
-	if (state_ == State::Staging || browse_.awaiting_listing()) {
+	if (state_ == State::Staging || browse_.waiting()) {
 		return kPollMs;
 	}
 	if (vertical_due_ || preview_slide_.has_value()) {
@@ -508,6 +504,9 @@ std::optional<uint32_t> SongLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 void SongLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -519,7 +518,7 @@ void SongLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled:
 	if (edit.cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		f.gate().request_repaint_after(deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, now), now);
 	}
-	if (browse_.awaiting_listing() || state_ == State::Staging) {
+	if (browse_.waiting() || state_ == State::Staging) {
 		f.gate().request_repaint_after(kPollMs, now);
 	}
 	browse_.set_visible_rows(
@@ -540,6 +539,9 @@ deluge::ui::views::grid::KeyboardPads SongLoadScene::present_keys() const {
 }
 
 void SongLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	if (std::exchange(vertical_due_, false)) {

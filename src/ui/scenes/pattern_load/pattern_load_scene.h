@@ -14,7 +14,7 @@
 /// The reads and the undo actions are `bind::PatternLoad`'s; the loader shows a read's error itself.
 /// `bind::PatternRow` is the table's index.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -68,6 +68,11 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
+	/// input go.
+	void tick(uint32_t /*dt_ms*/) override { browse_.advance(); }
+	/// While its folder lists, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	/// The main pads: the sidebar is the clip view's, drawn beneath under the greyout; its pads are this browser's to
@@ -77,9 +82,14 @@ public:
 	bool occludes_grid() const override { return false; }
 	/// `LoadPatternUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// `LoadPatternUI::getGreyoutColsAndRows` with the keys up: the sidebar alone.
-	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {.cols = 0b11, .rows = 0}; }
+	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override {
+		return browse_.shown() ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0b11, .rows = 0}
+		                       : deluge::ui::widgets::grid::GreyoutMask{};
+	}
 
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
@@ -97,8 +107,6 @@ public:
 	[[nodiscard]] bind::PatternRow row() const { return row_; }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
 	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	[[nodiscard]] const PatternLoadDescriptor& d() const { return descriptor(row_); }

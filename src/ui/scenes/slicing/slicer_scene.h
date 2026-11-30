@@ -202,7 +202,7 @@ struct SliceCommit {
 /// those functions that is state, arithmetic or a guard, which is the part an oracle can compare
 /// against legacy.
 ///
-/// The same split `scenes::browser::Listing` makes for the card, and for the same reason: one named place that
+/// The same split the lister port (`bind::Lister`) makes for the card, and for the same reason: one named place that
 /// knows how to reach the thing, rather than a hole in the layer rule.
 ///
 /// @warning **A null `SlicerScene::ops()` is not an error and not a stub.** The application wires the host's ops at

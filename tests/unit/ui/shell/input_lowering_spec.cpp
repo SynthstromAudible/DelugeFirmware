@@ -297,25 +297,66 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 2, 1010)).to_be_within(1e-9).of(1.5);
 	});
 
-	it("defers events while sd_busy and replays them in order; drops oldest past 8", _ {
+	it("defers events while sd_busy and replays them in order; drops the oldest past its capacity", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(100);
 		in.set_sd_busy(true);
-		for (uint8_t x = 0; x < 10; x++) {
-			in.on_board_event(pad_ev(x, 0, 64), 100);
+		constexpr uint8_t kCap = InputLowering::kDeferredCapacity;
+		for (uint8_t i = 0; i < kCap + 2; i++) {
+			in.on_board_event(pad_ev(i % 16, i / 16, 64), 100);
 		}
 		UiEvent e;
 		expect(in.next(e)).to_be_false();
 		expect(in.deferred_dropped()).to_equal(uint32_t(2));
 
 		in.set_sd_busy(false);
-		for (uint8_t x = 2; x < 10; x++) {
+		for (uint8_t i = 2; i < kCap + 2; i++) {
 			expect(in.next(e)).to_be_true();
 			expect(e.kind).to_equal(UiEvent::Kind::Pad);
-			expect(e.x).to_equal(x);
+			expect(e.x).to_equal(static_cast<uint8_t>(i % 16));
 		}
 		expect(in.next(e)).to_be_false();
 		expect(in.queue_dropped()).to_equal(uint32_t(0));
+	});
+
+	it("keeps only the releases the card held back when what was lowered is dropped", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(10);
+		in.set_sd_busy(true);
+		in.on_board_event(button_ev(7, 1, true), 10);  // Back, pressed
+		in.on_board_event(button_ev(8, 3, false), 11); // Play, released
+		in.on_encoder_edges(2, 2, 12);                 // Tempo turned
+		in.discard_pending();
+		in.set_sd_busy(false);
+		UiEvent e;
+		expect(in.next(e)).to_be_true();
+		expect(e.button).to_equal(ButtonId::Play);
+		expect(e.on).to_be_false();
+		expect(in.next(e)).to_be_false();
+	});
+
+	it("holds encoder edges while sd_busy and hands them over on release, in arrival order with the board's", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(10);
+		in.set_sd_busy(true);
+		in.on_encoder_edges(2, 2, 10); // Tempo turn
+		in.on_board_event(pad_ev(1, 0, 64), 11);
+		in.on_encoder_edges(3, 2, 12); // Select turn
+		in.on_encoder_edges(3, 2, 13); // and another detent of it, folded into the one held
+		UiEvent e;
+		expect(in.next(e)).to_be_false();
+		expect(in.deferred_dropped()).to_equal(uint32_t(0));
+
+		in.set_sd_busy(false);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Encoder);
+		expect(e.encoder).to_equal(EncoderRole::Tempo);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Pad);
+		expect(in.next(e)).to_be_true();
+		expect(e.encoder).to_equal(EncoderRole::Select);
+		expect(static_cast<int>(e.delta)).to_equal(2);
+		expect(in.next(e)).to_be_false();
 	});
 
 	it("carries the host's shortcut reason on a pad press, never on its release, and through a deferral", _ {

@@ -171,6 +171,20 @@ void InputLowering::discard_pending() {
 	pad_events_.clear();
 	turns_.clear();
 	turns_first_ = 0;
+	// What the card held back for a UI that is gone: its releases stay, to let go of what they release; its presses
+	// and turns go, or the next UI would act on them.
+	uint8_t kept = 0;
+	for (uint8_t i = 0; i < deferred_count_; i++) {
+		const DeferredEvent& d = deferred_[(deferred_head_ + i) % kDeferredCapacity];
+		const bool release = d.ev.kind == DELUGE_EVENT_NO_PRESSES
+		                     || (d.ev.kind == DELUGE_EVENT_BUTTON && d.ev.value == 0)
+		                     || (d.ev.kind == DELUGE_EVENT_PAD && d.ev.value == 0);
+		if (release) {
+			deferred_[(deferred_head_ + kept) % kDeferredCapacity] = d;
+			kept++;
+		}
+	}
+	deferred_count_ = kept;
 }
 
 void InputLowering::end_tick(uint32_t now_ms) {
@@ -221,7 +235,8 @@ void InputLowering::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool sho
 	dispatch(ev, now_ms, shortcut_without_shift);
 }
 
-void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift) {
+void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift,
+                             uint64_t time_us) {
 	switch (ev.kind) {
 	case DELUGE_EVENT_PAD:
 		on_pad(ev.x, ev.y, static_cast<uint8_t>(ev.value), shortcut_without_shift);
@@ -230,7 +245,7 @@ void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool s
 		on_matrix(ev.x, ev.y, ev.value != 0, now_ms);
 		break;
 	case DELUGE_EVENT_ENCODER:
-		apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), now_ms);
+		apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), now_ms, time_us);
 		break;
 	case DELUGE_EVENT_NO_PRESSES:
 		clear_all_held(now_ms);
@@ -238,14 +253,14 @@ void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool s
 	}
 }
 
-void InputLowering::defer(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift) {
+void InputLowering::defer(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift, uint64_t time_us) {
 	if (deferred_count_ == kDeferredCapacity) {
 		deferred_head_ = static_cast<uint8_t>((deferred_head_ + 1) % kDeferredCapacity);
 		deferred_count_--;
 		deferred_dropped_++;
 	}
 	deferred_[(deferred_head_ + deferred_count_) % kDeferredCapacity] =
-	    DeferredEvent{ev, now_ms, shortcut_without_shift};
+	    DeferredEvent{ev, now_ms, shortcut_without_shift, time_us};
 	deferred_count_++;
 }
 
@@ -269,12 +284,28 @@ void InputLowering::set_sd_busy(bool busy) {
 		if (input_locked_ && d.ev.kind != DELUGE_EVENT_NO_PRESSES) {
 			continue;
 		}
-		dispatch(d.ev, d.now_ms, d.shortcut_without_shift);
+		dispatch(d.ev, d.now_ms, d.shortcut_without_shift, d.time_us);
 	}
 }
 
 void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_ms, uint64_t time_us) {
 	if (input_locked_) {
+		return;
+	}
+	if (sd_busy_) {
+		// Held with the board's events, as legacy's encoders kept counting while a card routine ran. A run of one
+		// encoder's edges is one held entry, so a spin does not push the presses before it out of the queue.
+		if (deferred_count_ > 0) {
+			DeferredEvent& last = deferred_[(deferred_head_ + deferred_count_ - 1) % kDeferredCapacity];
+			const int32_t sum = last.ev.value + edges;
+			if (last.ev.kind == DELUGE_EVENT_ENCODER && last.ev.x == index && sum >= INT8_MIN && sum <= INT8_MAX) {
+				last.ev.value = static_cast<int16_t>(sum);
+				last.now_ms = now_ms;
+				last.time_us = time_us;
+				return;
+			}
+		}
+		defer(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, edges}, now_ms, false, time_us);
 		return;
 	}
 	apply_encoder_edges(index, edges, now_ms, time_us);

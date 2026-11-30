@@ -13,7 +13,7 @@
 /// The work is `bind::SongSave`'s: the scene hands it a folder, a name and two flags, and reads back how the save
 /// ended. `SaveTarget` is the table's index, so the preset, kit-row and pattern saves become rows rather than scenes.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -112,6 +112,11 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
+	/// input go.
+	void tick(uint32_t /*dt_ms*/) override { browse_.advance(); }
+	/// While its folder lists, or a folder it asked for is being made, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting() || folder_being_made_.has_value(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	/// The sidebar too: `SaveUI::opened` clears it, and the browser leaves it dark.
@@ -119,7 +124,9 @@ public:
 	bool occludes_grid() const override { return false; }
 	/// `SaveSongUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// No greyout of its own (`SaveUI` leaves `getGreyoutColsAndRows` to the UI beneath): over the sound menu the
 	/// menu's stands, over a view the view's.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {}; }
@@ -146,13 +153,13 @@ public:
 
 	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	[[nodiscard]] int32_t entry_count() const { return browse_.entry_count(); }
+	[[nodiscard]] std::optional<bind::ListingEntry> entry_at(int32_t index) const { return browse_.entry_at(index); }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
 	[[nodiscard]] bool listing_busy() const { return browse_.busy(); }
 	[[nodiscard]] int32_t cursor() const { return browse_.edit().cursor; }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] State state() const { return state_; }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	/// @brief The name survey a listing feeds: the family of the name the browser opened on.
@@ -204,7 +211,10 @@ private:
 	[[nodiscard]] std::string_view target_extension() const;
 	[[nodiscard]] std::expected<void, bind::SaveRefusal> port_save(const bind::SaveRequest& request);
 	[[nodiscard]] std::optional<bind::SaveOutcome> port_take_outcome();
-	[[nodiscard]] std::expected<void, int16_t> port_make_folder(std::string_view path);
+	void port_request_make_folder(std::string_view path);
+	[[nodiscard]] std::optional<std::expected<void, int16_t>> port_take_make_folder();
+	/// @return Whether the folder listed holds an entry named @p name, caselessly, as the card compares names.
+	[[nodiscard]] bool name_in_folder(std::string_view name);
 	/// @}
 
 	menu::MenuContext ctx_{};
@@ -216,6 +226,8 @@ private:
 	bool opening_ = false;         ///< the opening listing has not landed yet
 	bool collect_media_ = false;   ///< the running save collects media: OVERWRITE's OK asks the same
 	bool delete_menu_due_ = false; ///< DELETE was chosen in the options: open its menu next tick
+	/// CREATE FOLDER's folder, asked of the card and not yet answered: it is gone into once it is made.
+	std::optional<std::string> folder_being_made_;
 	bool shift_ = false;
 
 	/// The press of Select or SAVE that a release enters, and when it becomes a long press.

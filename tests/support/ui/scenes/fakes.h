@@ -728,55 +728,35 @@ struct FakeFavourites final : Favourites {
 	}
 };
 
-/// @brief A Catalogue a spec fills directly: its entries, its folder, the next listing's outcome, and every listing
-///        asked of it, in order.
-struct FakeCatalogue final : Catalogue {
-	/// @brief One entry: its name and whether it is a folder.
-	struct Entry {
-		std::string name; ///< the entry's name
-		bool folder{};    ///< whether it is a folder
-	};
-	std::vector<Entry> entries;      ///< what `entry` and `count` answer
-	std::string folder;              ///< what `dir` answers
-	ListingOutcome next_outcome;     ///< what the next `list` answers
-	std::vector<ListingSpec> listed; ///< every listing asked, in order
-	bool before{false};              ///< what `culled_before` answers
-	bool after{false};               ///< what `culled_after` answers
-	const void* holder{nullptr};     ///< who holds the claim
+/// @brief A Lister a spec drives: it records each request and answers `Waiting` until the spec lands or fails it.
+struct FakeLister final : Lister {
+	std::vector<ListingSpec> requested; ///< every request, in order
+	std::optional<FolderListing> ready; ///< what the next poll lands, once `land` sets it
+	ListingOutcome result;              ///< what `outcome` answers
+	bool waiting{false};                ///< a request is out
+	int polls_before_landing{0};        ///< polls that answer Waiting before a set landing is answered
+	int dropped{0};                     ///< how many times `drop` found a request out
 
-	[[nodiscard]] bool claim(const void* owner) override {
-		if (holder != nullptr && holder != owner) {
-			return false;
+	void request(const ListingSpec& spec) override {
+		requested.push_back(spec);
+		waiting = true;
+		ready.reset();
+		result = {};
+	}
+	[[nodiscard]] ListerPoll poll() override;
+	[[nodiscard]] FolderListing take() override;
+	[[nodiscard]] ListingOutcome outcome() const override { return result; }
+	void drop() override {
+		if (waiting) {
+			++dropped;
 		}
-		holder = owner;
-		return true;
+		waiting = false;
+		ready.reset();
 	}
-	void release(const void* owner) override {
-		if (holder == owner) {
-			holder = nullptr;
-		}
-	}
-	[[nodiscard]] ListingOutcome list(const ListingSpec& spec) override {
-		listed.push_back(spec);
-		return next_outcome;
-	}
-	[[nodiscard]] std::string_view dir() const override { return folder; }
-	[[nodiscard]] std::size_t count() const override { return entries.size(); }
-	[[nodiscard]] std::optional<CatalogueEntry> entry(std::size_t index) const override {
-		if (index >= entries.size()) {
-			return std::nullopt;
-		}
-		return CatalogueEntry{.name = entries[index].name, .folder = entries[index].folder};
-	}
-	[[nodiscard]] SearchHit search(std::string_view name) override;
-	[[nodiscard]] bool culled_before() const override { return before; }
-	[[nodiscard]] bool culled_after() const override { return after; }
-	void erase(std::size_t index) override {
-		if (index < entries.size()) {
-			entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(index));
-		}
-	}
-	void clear() override { entries.clear(); }
+	/// @brief The request out lands with @p entries (name, folder) in @p dir, sorted ignoring case.
+	void land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries);
+	/// @brief The request out fails with @p error.
+	void fail(int16_t error) { result.error = error; }
 };
 
 /// @brief One of every fake, and the Ports that point at them: a spec's whole host.
@@ -805,7 +785,7 @@ struct FakeHost {
 	RecordingViewActions view_actions;           ///< the view actions' recorder
 	RecordingRootViews root_views;               ///< the root views' recorder
 	FakeSessionMacros macros;                    ///< the session macros' fake
-	FakeCatalogue catalogue;                     ///< the card catalogue's fake
+	FakeLister lister;                           ///< the lister's fake
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
 	/// The wipe, the drum's name, the tick clear, the take's begin and the audition end, in the order they came.
@@ -846,7 +826,7 @@ struct FakeHost {
 		        .view_actions = &view_actions,
 		        .root_views = &root_views,
 		        .macros = &macros,
-		        .catalogue = &catalogue,
+		        .lister = &lister,
 		        .card_actions = &card_actions,
 		        .favourites = &favourites};
 	}

@@ -15,7 +15,7 @@
 /// The loads are `bind::PresetLoad`'s: the scene hands it the selected entry, and reads back how a load ended. The
 /// loader shows a load's error itself. `bind::PresetLoadRow` is the table's index.
 
-#include "ui/scenes/bind/ports/catalogue.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -76,6 +76,11 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// The listing is moved on every tick, drawn or not: a browser something covers still lands its folder and lets
+	/// input go.
+	void tick(uint32_t /*dt_ms*/) override { browse_.advance(); }
+	/// While its folder lists, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	/// The main pads, and the sidebar only over a view whose own sidebar is not the clip's (the keyboard's), where the
@@ -88,7 +93,9 @@ public:
 	bool occludes_grid() const override { return false; }
 	/// `LoadInstrumentPresetUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// `LoadInstrumentPresetUI::getGreyoutColsAndRows`: the mute column over a clip's view, every column otherwise.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override;
 
@@ -108,6 +115,8 @@ public:
 
 	[[nodiscard]] std::string_view entered_text() const { return browse_.entered_text(); }
 	[[nodiscard]] int32_t file_index() const { return browse_.file_index(); }
+	/// @return The selected entry, or none.
+	[[nodiscard]] std::optional<bind::ListingEntry> selected() const { return browse_.selected(); }
 	[[nodiscard]] std::string_view current_dir() const { return browse_.current_dir(); }
 	[[nodiscard]] bind::PresetLoadRow row() const { return row_; }
 	/// @return Whether a listing is out, queued, or landed and not yet applied: the selection is not final until not.
@@ -117,8 +126,6 @@ public:
 	/// @brief Land on the file @p path names, as a favourite's recall does: its folder is listed, and the landing loads
 	///        it.
 	void select_path(std::string path) { browse_.by_path(std::move(path)); }
-	/// @brief Install a dispatcher other than the inline one on the browser's listing.
-	void set_dispatch(browser::Listing::Dispatch dispatch) { browse_.set_dispatch(dispatch); }
 
 private:
 	[[nodiscard]] const PresetLoadDescriptor& d() const { return descriptor(row_); }

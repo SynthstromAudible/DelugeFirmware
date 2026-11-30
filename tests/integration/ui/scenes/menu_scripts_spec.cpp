@@ -1266,10 +1266,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// legacy's `shouldGoUpOneLevelOnBegin`) then went up from the item the jump re-rooted onto, at
 		// depth 0, which closed the menu too: `after_close.state` names no menu scene.
 		expect(browser::browser_scene().browser_id()).to_equal(browser::BrowserId::Sample);
-		// `on_exit` -> `FileCatalogue::emptyFileItems()` really ran. `browser_scene.h`'s own note
-		// says an uncollected result holds the catalogue's claim and refuses every later listing --
-		// this layer's or a legacy `Browser`'s -- for the life of the process, so this is the one
-		// assertion the NEXT spec in this executable depends on.
+		// `on_exit` let the listing go: none is left out behind the browser for the NEXT spec in this executable.
 		expect(browser::browser_scene().listing_in_flight()).to_be_false();
 	});
 

@@ -1,5 +1,6 @@
 #include "ui/scenes/browser/core/file_browse.h"
 
+#include "base/notify/notice_queue.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/oled/text.h"
 
@@ -98,29 +99,30 @@ std::string_view row_label(std::string_view name, bool is_folder) {
 	return dot == std::string_view::npos ? name : name.substr(0, dot);
 }
 
-void FileBrowse::set_catalogue(bind::Catalogue* catalogue) {
-	catalogue_ = catalogue;
-	listing_.set_catalogue(catalogue);
-}
-
 void FileBrowse::begin(const Config& config) {
 	config_ = config;
 	entered_.clear();
 	file_index_ = -1;
 	scroll_ = 0;
 	edit_ = deluge::ui::widgets::oled::TextEditState{};
-	pending_.reset();
-	searching_ = false;
+	// The listing is the visit's, let go by `end()`: a browser that begins again mid-visit (a preset type switch) keeps
+	// the folder it is in drawn until the next lands.
 	select_after_listing_.clear();
 }
 
 void FileBrowse::end() {
-	// `Browser::close()` empties the catalogue. Collect first: an uncollected result still holds the catalogue's claim,
-	// and leaving it held would refuse every later listing for the life of the process. A listing still in flight
-	// cannot be collected and is not waited for (the seam has no cancel); see `Listing`.
-	(void)listing_.take_result();
-	pending_.reset();
-	searching_ = false;
+	// A listing still out is no longer wanted: the lister forgets it, and the busy indicator goes with it.
+	if (waiting_) {
+		if (lister_ != nullptr) {
+			lister_->drop();
+		}
+		base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
+	}
+	waiting_ = false;
+	landing_.reset();
+	// `Browser::close()` empties the list and keeps the folder it was in.
+	listing_.clear();
+	shown_ = false;
 	select_after_listing_.clear();
 }
 
@@ -183,69 +185,73 @@ void FileBrowse::by_path(std::string path) {
 }
 
 void FileBrowse::file_request(bind::ListingSpec req) {
-	if (listing_.request(req) != RequestOutcome::Accepted) {
-		// `Busy` (something else holds the catalogue), `ResultPending` (this seam owes a collect) or `Dropped` (the
-		// owner's queue was full). None of the three loses the request: it is kept and retried from `collect()`.
-		pending_ = std::move(req);
+	if (lister_ == nullptr) {
+		return; // no lister: the browser lists nothing
+	}
+	req.base_dir = std::string{current_dir()};
+	// The busy indicator, as legacy's `Browser::beginListing` shows "Working": once, however many requests replace
+	// one another before the folder lands.
+	if (!waiting_) {
+		base::notify::notice_text("Working", base::notify::Notice::Kind::Working);
+	}
+	waiting_ = true;
+	waiting_step_ = req.step;
+	landing_.reset();
+	lister_->request(req);
+	// One poll as it asks: a folder the lister can answer at once (before boot, where the open is direct) is held
+	// before the next render, as legacy's listing was; otherwise this only puts the open to the channel.
+	advance();
+}
+
+void FileBrowse::advance() {
+	if (!waiting_ || lister_ == nullptr) {
 		return;
 	}
-	pending_.reset();
+	const bind::ListerPoll poll = lister_->poll();
+	if (poll == bind::ListerPoll::Waiting) {
+		return;
+	}
+	waiting_ = false;
+	base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
+	const bind::ListingOutcome outcome = lister_->outcome();
+	Landing landing{.step = waiting_step_, .entered_text = outcome.entered_text};
+	if (poll == bind::ListerPoll::Landed) {
+		listing_ = lister_->take();
+		shown_ = true;
+	}
+	else {
+		// Failed, or a lister that forgot the request: either way the listing ended without a folder.
+		landing.error = outcome.error.value_or(static_cast<int16_t>(-1));
+		// `Browser::onListingFailed`'s `displayError`; a reload is legacy's one silent failure.
+		if (waiting_step_ != bind::ListingStep::RELOAD) {
+			base::notify::notice_error_code(*landing.error);
+		}
+	}
+	landing_ = std::move(landing);
 }
 
 Browsed FileBrowse::collect() {
-	// Every tick: a seam left `Ready` refuses every later request (`listing.h`).
-	if (const std::optional<ListingResult> out = listing_.take_result(); out.has_value()) {
-		return apply(*out);
+	if (!landing_.has_value()) {
+		return {};
 	}
-	// A refused request is retried: `Busy` can clear at any tick, `Dropped` as soon as the owner's queue drains.
-	if (pending_.has_value() && !listing_.in_flight()) {
-		bind::ListingSpec req = std::move(*pending_);
-		pending_.reset();
-		file_request(std::move(req));
-		return pending_.has_value() ? Browsed{} : kRepaint;
-	}
-	return {};
+	const Landing out = std::move(*landing_);
+	landing_.reset();
+	return apply(out);
 }
 
-Browsed FileBrowse::apply(const ListingResult& out) {
-	// `runPendingListing`'s failure arm -> `Browser::onListingFailed`: `displayError` (already raised by the seam) then
-	// `close()`. Reload is legacy's one silent exception: it empties the catalogue and leaves the browser standing.
+Browsed FileBrowse::apply(const Landing& out) {
+	// `runPendingListing`'s failure arm -> `Browser::onListingFailed`: `displayError` (raised by `advance()`) then
+	// `close()`. Reload is legacy's one silent exception: it empties the list and leaves the browser standing.
 	if (out.error.has_value()) {
 		if (out.step != bind::ListingStep::RELOAD) {
 			return Browsed{.event = BrowseEvent::ListFailed};
 		}
+		listing_.clear();
 		entered_.clear();
 		file_index_ = -1;
 		scroll_ = 0;
 		edit_ = deluge::ui::widgets::oled::TextEditState{};
-		searching_ = false;
 		return kRepaint;
-	}
-
-	// The second pass of `Browser::continuePrediction`'s `doNewRead` arm, one tick later: the folder has been re-read
-	// around the typed text, so run the search again.
-	if (searching_) {
-		searching_ = false;
-		const auto [found, moved] = search_for_entered_text();
-		if (found != SearchOutcome::Found) {
-			undo_unmatched(search_revert_cursor_);
-		}
-		clamp();
-		return moved ? Browsed{.event = BrowseEvent::Predicted} : kRepaint;
-	}
-
-	if (out.step == bind::ListingStep::RELOAD) {
-		// `reloadImpl`'s tail.
-		const int32_t count = entry_count();
-		int32_t index = 0;
-		if (reload_from_end_) {
-			index = (reload_direction_ == bind::SearchFrom::LEFT) ? count - 1 : 0;
-		}
-		else {
-			index = search_index(entered_text()) + reload_offset_;
-		}
-		const Browsed moved = finish_select(index, reload_offset_);
-		return moved.event == BrowseEvent::None ? kRepaint : moved;
 	}
 
 	// `arrivedInNewFolder`'s post-read tail.
@@ -275,12 +281,6 @@ Browsed FileBrowse::apply(const ListingResult& out) {
 		const bind::SearchHit hit = search(name);
 		if (hit.exact) {
 			file_index_ = static_cast<int32_t>(hit.index);
-		}
-		else if (culled_before()) {
-			// `noExactFileFound`'s re-read: the search string culled entries off the start of the folder and the
-			// browser is about to fall back to "the first one", so the window is read again without it.
-			file_request(make_request(bind::ListingStep::OPEN));
-			return kRepaint;
 		}
 	}
 
@@ -332,7 +332,7 @@ void FileBrowse::set_entered_text(std::string_view s) {
 
 void FileBrowse::set_entered_text_from_current_filename() {
 	// `Browser::setEnteredTextFromCurrentFilename`: the entry's display name, with the extension cut off for a file.
-	const std::optional<bind::CatalogueEntry> item = selected();
+	const std::optional<bind::ListingEntry> item = selected();
 	if (!item) {
 		entered_.clear();
 		return;
@@ -340,28 +340,19 @@ void FileBrowse::set_entered_text_from_current_filename() {
 	set_entered_text(row_label(item->name, item->folder));
 }
 
-std::pair<FileBrowse::SearchOutcome, bool> FileBrowse::search_for_entered_text() {
+std::pair<bool, bool> FileBrowse::search_for_entered_text() {
 	// The in-memory half of `Browser::predictExtendedText`, which searches for the text **left of the cursor**, not the
-	// whole string: typing over a prediction searches for the prefix rather than for the prediction. The catalogue
-	// port's search re-pins the name comparator to the last sort's, the only one under which the order means anything.
+	// whole string: typing over a prediction searches for the prefix rather than for the prediction. The listing holds
+	// the whole folder, so a search that lands past its end, or on an entry the text does not start, finds nothing.
 	const size_t n = static_cast<size_t>(std::max<int32_t>(edit_.cursor, 0));
 	const std::string search{entered_text().substr(0, std::min(n, entered_.size()))};
-	const int32_t count = entry_count();
-
 	const int32_t i = search_index(search);
-	// "If that search takes us off the right-hand end of the list...": the window cannot answer, so the folder is read
-	// again around the search string.
-	if (i >= count) {
-		return {SearchOutcome::NeedsRead, false};
+	if (i >= entry_count()) {
+		return {false, false};
 	}
-
-	const bind::CatalogueEntry item = *entry_at(i);
+	const bind::ListingEntry item = *entry_at(i);
 	if (!case_prefix_equal(item.name, search, search.size())) {
-		// "If the search landed on the first cached item, the folder cache may be missing earlier entries" (#4584).
-		if (i == 0) {
-			return {SearchOutcome::NeedsRead, false};
-		}
-		return {SearchOutcome::NotFound, false};
+		return {false, false};
 	}
 
 	const bool moved = i != file_index_;
@@ -371,32 +362,17 @@ std::pair<FileBrowse::SearchOutcome, bool> FileBrowse::search_for_entered_text()
 	// The found entry's name replaces the typed text; the cursor stays where the typing left it, which is what the text
 	// field draws as the prediction.
 	set_entered_text_from_current_filename();
-	return {SearchOutcome::Found, moved};
+	return {true, moved};
 }
 
 Browsed FileBrowse::run_search_after_typing(int32_t revert_cursor_to) {
 	const auto [found, moved] = search_for_entered_text();
-	switch (found) {
-	case SearchOutcome::Found:
-		// "If we're now on a different file than before, preview it".
-		return moved ? Browsed{.event = BrowseEvent::Predicted} : kRepaint;
-	case SearchOutcome::NotFound:
+	if (!found) {
 		undo_unmatched(revert_cursor_to);
 		return kRepaint;
-	case SearchOutcome::NeedsRead: {
-		// Legacy loops synchronously (`doNewRead`); the seam cannot, so the read is dispatched and the search runs
-		// again when it lands, a window either side of the search string. The cursor to fall back to travels with it: a
-		// typed character that needs a re-read and still finds nothing is undone a tick later.
-		search_revert_cursor_ = revert_cursor_to;
-		bind::ListingSpec req = make_request(bind::ListingStep::RELOAD);
-		req.start_at = entered_;
-		req.search = bind::SearchFrom::BOTH;
-		searching_ = true;
-		file_request(std::move(req));
-		return kRepaint;
 	}
-	}
-	return kRepaint;
+	// "If we're now on a different file than before, preview it".
+	return moved ? Browsed{.event = BrowseEvent::Predicted} : kRepaint;
 }
 
 void FileBrowse::undo_unmatched(int32_t revert_cursor_to) {
@@ -518,60 +494,25 @@ Browsed FileBrowse::step(int32_t offset, bool shift) {
 		index = file_index_ + offset;
 	}
 
-	// From here a reload of the folder window off the card may be needed; `apply()` runs the tail once it lands, as
-	// legacy's `reloadImpl` does.
+	// Past either end the walk wraps, as legacy's does at the folder's real ends.
 	if (index < 0) {
-		if (culled_before()) {
-			scroll_ = 9999;
-			request_reload(/*from_end=*/false, bind::SearchFrom::BOTH, offset);
-			return {};
-		}
 		scroll_ = 0;
-		if (culled_after()) {
-			request_reload(/*from_end=*/true, bind::SearchFrom::LEFT, offset);
-			return {};
-		}
 		index = count - 1;
 	}
 	else if (index >= count) {
-		if (culled_after()) {
-			scroll_ = 0;
-			request_reload(/*from_end=*/false, bind::SearchFrom::BOTH, offset);
-			return {};
-		}
 		scroll_ = 9999;
-		if (culled_before()) {
-			request_reload(/*from_end=*/true, bind::SearchFrom::RIGHT, offset);
-			return {};
-		}
 		index = 0;
 	}
 	return finish_select(index, offset);
 }
 
-void FileBrowse::request_reload(bool from_end, bind::SearchFrom direction, int32_t offset) {
-	// Legacy's `Browser::ReloadTail` carries the same facts: what `reloadImpl` needs and `bind::ListingSpec` does not.
-	reload_from_end_ = from_end;
-	reload_direction_ = direction;
-	reload_offset_ = offset;
-	bind::ListingSpec req = make_request(bind::ListingStep::RELOAD);
-	if (from_end) {
-		req.search = direction;
-	}
-	else {
-		req.start_at = entered_;
-		req.search = bind::SearchFrom::BOTH;
-	}
-	file_request(std::move(req));
-}
-
 bool FileBrowse::selected_file_deleted(std::string_view path) {
 	// `Browser::currentFileDeleted`, only while the deleted file is still the one selected.
-	const std::optional<bind::CatalogueEntry> item = selected();
+	const std::optional<bind::ListingEntry> item = selected();
 	if (!item || item->folder || selected_path() != path) {
 		return false;
 	}
-	catalogue_->erase(static_cast<size_t>(file_index_));
+	listing_.erase(static_cast<size_t>(file_index_));
 	if (file_index_ == entry_count()) {
 		file_index_--; // none left after it: the one before, or no selection
 		entered_.clear();
@@ -585,41 +526,33 @@ bool FileBrowse::selected_file_deleted(std::string_view path) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The catalogue
+// The listing
 
 std::string_view FileBrowse::current_dir() const {
-	return catalogue_ != nullptr ? catalogue_->dir() : std::string_view{};
+	return listing_.dir();
 }
 
-std::optional<bind::CatalogueEntry> FileBrowse::entry_at(int32_t index) const {
-	if (index < 0 || catalogue_ == nullptr) {
+std::optional<bind::ListingEntry> FileBrowse::entry_at(int32_t index) const {
+	if (index < 0) {
 		return std::nullopt;
 	}
-	return catalogue_->entry(static_cast<size_t>(index));
+	return listing_.at(static_cast<size_t>(index));
 }
 
 int32_t FileBrowse::entry_count() const {
-	return catalogue_ != nullptr ? static_cast<int32_t>(catalogue_->count()) : 0;
+	return static_cast<int32_t>(listing_.size());
 }
 
-bind::SearchHit FileBrowse::search(std::string_view name) {
-	return catalogue_ != nullptr ? catalogue_->search(name) : bind::SearchHit{};
+bind::SearchHit FileBrowse::search(std::string_view name) const {
+	return listing_.search(name);
 }
 
-int32_t FileBrowse::search_index(std::string_view name) {
+int32_t FileBrowse::search_index(std::string_view name) const {
 	return static_cast<int32_t>(search(name).index);
 }
 
-bool FileBrowse::culled_before() const {
-	return catalogue_ != nullptr && catalogue_->culled_before();
-}
-
-bool FileBrowse::culled_after() const {
-	return catalogue_ != nullptr && catalogue_->culled_after();
-}
-
 std::string FileBrowse::selected_path() const {
-	const std::optional<bind::CatalogueEntry> item = selected();
+	const std::optional<bind::ListingEntry> item = selected();
 	if (!item) {
 		return {};
 	}
@@ -658,8 +591,8 @@ views::oled::BrowserList FileBrowse::present_rows(const widgets::core::Style& st
 		if (i >= count) {
 			break;
 		}
-		const bind::CatalogueEntry item = *entry_at(i);
-		// The name points into the catalogue, which nothing changes between this and the list's draw.
+		const bind::ListingEntry item = *entry_at(i);
+		// The name points into the listing, which nothing changes between this and the list's draw.
 		const bool selected = i == file_index_;
 		rows[n++] = {.label = row_label(item.name, item.folder),
 		             .folder = item.folder,

@@ -598,7 +598,7 @@ void advancePending() {
 			return; // Refused this tick; ask again on the next one.
 		case ByteIo::Ready:
 		case ByteIo::Failed:
-			finish(); // Unkeyable path: re-requesting will never help.
+			finishWith(SettingsOutcome::WriteFailed); // Unkeyable path: re-requesting will never help.
 			return;
 		}
 		return;
@@ -606,11 +606,11 @@ void advancePending() {
 	case Step::MkdirAllCollect:
 		switch (collectMkdirAll(g_pending.path, &status)) {
 		case ByteIo::Ready:
+			// Made, or there already: what a caller asking for the folder wants either way.
+			finishWith(SettingsOutcome::Written);
+			return;
 		case ByteIo::Failed:
-			// Terminal either way. The caller is long gone -- this is a fire-and-forget creation --
-			// so there is nobody to report a failure to; what the collect is FOR is taking the answer
-			// out of the slot and letting the served count see that the channel did the work.
-			finish();
+			finishWith(SettingsOutcome::WriteFailed);
 			return;
 		case ByteIo::Pending:
 			return;

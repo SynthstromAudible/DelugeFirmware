@@ -25,6 +25,7 @@
 #include "io/debug/log.h"
 #include "model/favourite/favourite_manager.h"
 #include "storage/deferred_load.h"
+#include "storage/directory_open.h"
 #include "storage/file_item.h"
 #include "util/containers.h"
 
@@ -167,10 +168,9 @@ public:
 	/// @brief The error the most recent of those failures reported. For gates only.
 	[[nodiscard]] static Error lastListingFailure();
 
-	/// @brief How long a directory open may go unanswered by the channel before the listing gives up, in
-	///        microseconds: 9 s, two and a half channel stall bounds, long enough for a slow card and short enough that
-	///        a dead one ends the listing with an error.
-	static constexpr uint64_t kDirectoryStallUs = 9'000'000;
+	/// @brief How long a directory open may go unanswered by the channel before the listing gives up
+	/// (`storage::kDirectoryStallUs`).
+	static constexpr uint64_t kDirectoryStallUs = deluge::storage::kDirectoryStallUs;
 
 	/// @brief When the directory open in hand gives up if the channel does not answer it first, on the app loop's
 	///        clock (µs); kNever when no open is waiting. A caller that runs only when woken and was told

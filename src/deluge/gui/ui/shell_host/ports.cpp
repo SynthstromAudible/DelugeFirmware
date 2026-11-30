@@ -49,7 +49,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .performance = &gui::shell_host::performance_params(),
 	    .performance_layouts = &gui::shell_host::performance_layouts(),
 	    .performance_root = &gui::shell_host::performance_root(),
-	    .catalogue = &gui::shell_host::catalogue(),
+	    .lister = &gui::shell_host::lister(),
 	    .card_actions = &gui::shell_host::card_actions(),
 	    .favourites = &gui::shell_host::favourites(),
 	};

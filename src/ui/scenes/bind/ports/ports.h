@@ -9,7 +9,6 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
-#include "ui/scenes/bind/ports/catalogue.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
@@ -17,6 +16,7 @@
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
@@ -82,7 +82,7 @@ struct Ports {
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them
 	PerformanceLayouts* performance_layouts{nullptr}; ///< the performance view's layout file
 	PerformanceRoot* performance_root{nullptr};       ///< the session or arranger under the performance view
-	Catalogue* catalogue{nullptr};                    ///< the card's file listing the browsers show
+	Lister* lister{nullptr};                          ///< lists the folder a browser shows
 	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.

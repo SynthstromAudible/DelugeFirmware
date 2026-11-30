@@ -340,7 +340,8 @@ bool submitRead(const char* path, const char* legacyPath, ParseFn parse, AbsentF
 /// collect to the pump instead.
 ///
 /// @param path   The directory path to create, every segment. COPIED.
-/// @param onDone Called exactly once when the creation ends. May be nullptr.
+/// @param onDone Called exactly once when the creation ends: `Written` when the folders are there (made, or there
+///               already), `WriteFailed` otherwise. May be nullptr.
 /// @param ctx    Passed through to @p onDone.
 /// @return true when the channel took it, in flight or queued. **false when the caller must create the
 ///         directories itself**, because the channel is not the place for it here or @p path does not fit.

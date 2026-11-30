@@ -531,20 +531,51 @@ void RecordingTakeActions::orphan() {
 	}
 }
 
-SearchHit FakeCatalogue::search(std::string_view name) {
-	const auto lower = [](std::string_view s) {
-		std::string out{s};
-		std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		return out;
-	};
-	const std::string key = lower(name);
-	for (std::size_t i = 0; i < entries.size(); ++i) {
-		const std::string here = lower(entries[i].name);
-		if (here >= key) {
-			return SearchHit{.index = i, .exact = here == key};
+namespace {
+/// The fakes' name order: ASCII case ignored.
+int caseless(const char* a, const char* b, bool /*note_names*/) {
+	for (;; ++a, ++b) {
+		const int x = std::tolower(static_cast<unsigned char>(*a));
+		const int y = std::tolower(static_cast<unsigned char>(*b));
+		if (x != y || x == 0) {
+			return x - y;
 		}
 	}
-	return SearchHit{.index = entries.size(), .exact = false};
+}
+} // namespace
+
+ListerPoll FakeLister::poll() {
+	if (!waiting) {
+		return ready.has_value() ? ListerPoll::Landed : ListerPoll::Idle;
+	}
+	if (polls_before_landing > 0) {
+		--polls_before_landing;
+		return ListerPoll::Waiting;
+	}
+	if (ready.has_value()) {
+		waiting = false;
+		return ListerPoll::Landed;
+	}
+	if (result.error.has_value()) {
+		waiting = false;
+		return ListerPoll::Failed;
+	}
+	return ListerPoll::Waiting;
+}
+
+FolderListing FakeLister::take() {
+	FolderListing out = ready.has_value() ? std::move(*ready) : FolderListing{};
+	ready.reset();
+	return out;
+}
+
+void FakeLister::land(std::string dir, const std::vector<std::pair<std::string, bool>>& entries) {
+	FolderListing listing{std::move(dir), &caseless, false};
+	for (const auto& [name, folder] : entries) {
+		(void)listing.add(name, folder);
+	}
+	listing.sort();
+	ready = std::move(listing);
 }
 
 } // namespace deluge::ui::scenes::bind::test

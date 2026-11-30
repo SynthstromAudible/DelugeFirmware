@@ -28,6 +28,7 @@
 #include "instruments/classic/deluge_synth.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/tier_window.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -121,6 +122,11 @@
 #endif
 
 DELUGE_SCENARIO_DECLARE(sample_claim);
+
+namespace {
+/// Each leg's browser, from its open to its first folder landed.
+deluge::harness::TierWindow g_listingTier;
+} // namespace
 
 namespace {
 
@@ -747,6 +753,9 @@ bool openBrowser(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum = null
 		}
 	}
 	printf("SC-SETUP leg=%s opened=%d browserOnTop=%d\n", leg, opened ? 1 : 0, browserOnTop() ? 1 : 0);
+	if (browserOnTop()) {
+		g_listingTier.open();
+	}
 	return browserOnTop() || setupFailed(leg, "the sample browser could not be opened");
 }
 
@@ -2827,6 +2836,11 @@ void runTick() {
 		}
 	}
 	if (g_leg == Leg::Done) {
+		// SC-LISTING-TIER: each leg's browser, from its open to its first folder landed, made no card call on the
+		// interaction tier.
+		if (g_listingTier.report("SC-LISTING") != 0) {
+			g_report.fail("LISTING-TIER a browser's listing made synchronous card calls on the interaction tier");
+		}
 		g_report.printResult();
 		fflush(stdout);
 		g_summaryPrinted = true;
@@ -2864,6 +2878,7 @@ void runTick() {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:
+			g_listingTier.close(); // the browser's opening listing has landed
 			break;
 		case WaitState::Expired:
 			nextLeg();

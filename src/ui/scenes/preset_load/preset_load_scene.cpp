@@ -137,7 +137,7 @@ const PresetLoadDescriptor& descriptor(bind::PresetLoadRow row) noexcept {
 // --- entering and leaving -------------------------------------------------------------------------
 
 bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
-	if (ctx_.ports.preset_load == nullptr || ctx_.ports.catalogue == nullptr) {
+	if (ctx_.ports.preset_load == nullptr || ctx_.ports.lister == nullptr) {
 		ctx_ = {};
 		return false;
 	}
@@ -160,7 +160,8 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 	row_ = load.row();
 	type_ = d().type;
 	load.begin();
-	browse_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_lister(ctx_.ports.lister);
+	load.show_listing(&browse_.listing());
 	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
 	if (bind::Indicators* i = ctx_.ports.indicators) {
 		i->clear_tick_squares();
@@ -173,13 +174,11 @@ void PresetLoadScene::on_exit() {
 	// However the browser goes, no load of its own stays out behind it.
 	if (ctx_.ports.preset_load != nullptr) {
 		ctx_.ports.preset_load->cancel_loads();
+		ctx_.ports.preset_load->show_listing(nullptr);
 	}
 	favourites_.close();
 	browse_.end();
 	browse_.select_none();
-	if (ctx_.ports.catalogue != nullptr) {
-		ctx_.ports.catalogue->clear();
-	}
 	ctx_ = menu::MenuContext{};
 	holding_.reset();
 	hold_deadline_ms_.reset();
@@ -225,8 +224,11 @@ Result PresetLoadScene::leave() {
 bind::LoadTarget PresetLoadScene::target(int8_t direction) const {
 	bind::LoadTarget at{
 	    .name = std::string{browse_.entered_text()}, .dir = std::string{browse_.current_dir()}, .direction = direction};
-	if (browse_.file_index() >= 0 && browse_.selected().has_value()) {
-		at.entry = static_cast<std::size_t>(browse_.file_index());
+	if (const std::optional<bind::ListingEntry> e = browse_.selected(); browse_.file_index() >= 0 && e.has_value()) {
+		at.entry = bind::LoadEntry{.name = std::string{e->name},
+		                           .folder = e->folder,
+		                           .maybe_on_card = e->maybe_on_card,
+		                           .instrument = e->instrument};
 	}
 	return at;
 }
@@ -271,7 +273,7 @@ Result PresetLoadScene::answer(const browser::Browsed& b) {
 }
 
 Result PresetLoadScene::enter_key_press() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item.has_value()) {
 		return handled();
 	}
@@ -292,7 +294,7 @@ void PresetLoadScene::clone_chosen() {
 }
 
 Result PresetLoadScene::long_press() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	// Folders have no menu.
 	if (!item.has_value() || item->folder) {
 		return handled();
@@ -328,7 +330,7 @@ Result PresetLoadScene::change_type(bind::PresetType type) {
 }
 
 void PresetLoadScene::delete_selected() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (ctx_.ports.card_actions == nullptr || !item.has_value() || item->folder) {
 		return; // only a file is deleted
 	}
@@ -345,7 +347,7 @@ void PresetLoadScene::file_deleted(std::string_view path) {
 // --- input ----------------------------------------------------------------------------------------
 
 Result PresetLoadScene::favourite_press(uint8_t position) {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	const std::string file = item.has_value() && !item->folder ? browse_.selected_path() : std::string{};
 	const browser::FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	Result r = favourites_.take_dirty() ? repaint_all() : handled();
@@ -414,7 +416,7 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!event.on || holding_.has_value() || load.ui_mode_set()) {
 				return handled();
 			}
-			const std::optional<bind::CatalogueEntry> item = browse_.selected();
+			const std::optional<bind::ListingEntry> item = browse_.selected();
 			if (!item.has_value()) {
 				return handled();
 			}
@@ -514,6 +516,8 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 // --- the tick -------------------------------------------------------------------------------------
 
 Result PresetLoadScene::after_render() {
+	// The lister moves the listing on; a folder that landed is applied below.
+	browse_.advance();
 	const deluge::ui::widgets::core::Response resp = std::exchange(resp_, {});
 	const bool grid_pass = std::exchange(grid_pass_, false);
 
@@ -529,10 +533,7 @@ Result PresetLoadScene::after_render() {
 	if (browse_.has_result()) {
 		return answer(browse_.collect());
 	}
-	if (browse_.retry_due()) {
-		return browse_.collect().event == browser::BrowseEvent::Repaint ? repaint_all() : Result{};
-	}
-	if (browse_.listing_in_flight() || ctx_.ports.preset_load->commit_in_flight()) {
+	if (browse_.waiting() || ctx_.ports.preset_load->commit_in_flight()) {
 		return {};
 	}
 
@@ -590,7 +591,7 @@ std::optional<uint32_t> PresetLoadScene::next_timer() const {
 	if (ctx_.ports.preset_load->in_flight()) {
 		return 0;
 	}
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		return kPollMs;
 	}
 	std::optional<uint32_t> due;
@@ -611,6 +612,9 @@ std::optional<uint32_t> PresetLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 deluge::ui::widgets::grid::GreyoutMask PresetLoadScene::greyout_mask() const {
+	if (!browse_.shown()) {
+		return {};
+	}
 	// The column bits count from the grid's right edge: bit 1 is the mute column.
 	if (is_open() && ctx_.ports.preset_load->root_shows_audition()) {
 		return {.cols = 0b10, .rows = 0};
@@ -619,6 +623,9 @@ deluge::ui::widgets::grid::GreyoutMask PresetLoadScene::greyout_mask() const {
 }
 
 void PresetLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -630,7 +637,7 @@ void PresetLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::ole
 	if (edit.cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		f.gate().request_repaint_after(deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, now), now);
 	}
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		f.gate().request_repaint_after(kPollMs, now);
 	}
 	browse_.set_visible_rows(
@@ -652,6 +659,9 @@ deluge::ui::views::grid::KeyboardPads PresetLoadScene::present_keys() const {
 }
 
 void PresetLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);

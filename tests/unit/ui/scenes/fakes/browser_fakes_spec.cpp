@@ -1,6 +1,6 @@
 /// @file
 /// @brief The browser, the context menu and the rename scene over the ports' fakes, with no app: the browser lists and
-///        walks a catalogue fake's entries, each context-menu reset lands on the device actions' recorder, and the
+///        walks a lister fake's entries, each context-menu reset lands on the device actions' recorder, and the
 ///        rename keyboard types by the text keyboard's DEVICE row.
 
 #include "ui/scenes/browser/browser_scene.h"
@@ -55,24 +55,6 @@ namespace {
 /// The select encoder's index on the board.
 constexpr uint8_t kSelectEncoder = 3;
 
-/// @brief The browser's listing work, parked until the spec runs it, as the host's card channel would.
-struct Deferred {
-	static inline void (*fn)(void*) = nullptr;
-	static inline void* ctx = nullptr;
-	static bool dispatch(void (*f)(void*), void* c) {
-		fn = f;
-		ctx = c;
-		return true;
-	}
-	static void run() {
-		if (fn != nullptr) {
-			auto* f = fn;
-			fn = nullptr;
-			f(ctx);
-		}
-	}
-};
-
 /// @brief A `Shell` over fake surfaces with the scenes' own registry: the whole stack a scene runs on, with no app.
 struct Rig {
 	deluge::ui::shell::SceneRegistry reg = deluge::ui::scenes::scene_registry();
@@ -107,37 +89,31 @@ struct Rig {
 
 /// @brief The sample browser over the fixture's audio clip, its listing landed on @p entries.
 void open_sample(Rig& r, deluge::ui::scenes::bind::test::ModelFixture& f) {
-	f.host.catalogue.entries = {{"KICK.WAV", false}, {"SNARE.WAV", false}};
-	f.host.catalogue.folder = "SAMPLES";
 	MenuContext ctx{};
 	ctx.model = &f.song;
 	ctx.is_audio_clip = true;
 	ctx.addresses.clip = deluge::ui::scenes::bind::test::kAudioClip;
 	ctx.ports = f.ports();
-	browser_scene().set_dispatch(&Deferred::dispatch);
 	browser_scene().open(ctx);
 	r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::Sample)});
 	r.shell.tick(0);
-	Deferred::run();
+	f.host.lister.land("SAMPLES", {{"KICK.WAV", false}, {"SNARE.WAV", false}});
 	r.step();
 	r.step();
 }
 
 /// @brief The MIDI browser over the fixture's MIDI track, its listing landed on @p entries.
 void open_midi(Rig& r, deluge::ui::scenes::bind::test::ModelFixture& f,
-               std::vector<deluge::ui::scenes::bind::test::FakeCatalogue::Entry> entries) {
-	f.host.catalogue.entries = std::move(entries);
-	f.host.catalogue.folder = "MIDI_DEVICES/DEFINITION";
+               const std::vector<std::pair<std::string, bool>>& entries) {
 	MenuContext ctx{};
 	ctx.model = &f.song;
 	ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
 	ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
 	ctx.ports = f.ports();
-	browser_scene().set_dispatch(&Deferred::dispatch);
 	browser_scene().open(ctx);
 	r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::MidiDeviceDefinition)});
 	r.shell.tick(0);
-	Deferred::run();
+	f.host.lister.land("MIDI_DEVICES/DEFINITION", entries);
 	r.step();
 	r.step();
 }
@@ -180,26 +156,23 @@ std::array<int32_t, 2> qwerty_pad(char c) {
 
 // clang-format off
 describe browser_fakes("the browser, the context menu and the rename scene over the fakes", ${
-	it("lists a catalogue's entries and walks them with the select encoder", _ {
-		// Declared first: the scene exits through the catalogue it was opened with as the rig tears down. The MIDI
+	it("lists a lister's entries and walks them with the select encoder", _ {
+		// Declared first: the scene exits through the lister it was opened with as the rig tears down. The MIDI
 		// browser opens on a MIDI track, which the fixture's song holds.
 		deluge::ui::scenes::bind::test::ModelFixture f;
-		f.host.catalogue.entries = {{"A.XML", false}, {"B", true}, {"C.XML", false}};
-		f.host.catalogue.folder = "MIDI_DEVICES/DEFINITION";
-		MenuContext ctx{};
+			MenuContext ctx{};
 		ctx.model = &f.song;
 		ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
 		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
 		ctx.ports = f.ports();
 		Rig r;
-		browser_scene().set_dispatch(&Deferred::dispatch);
-		browser_scene().open(ctx);
+			browser_scene().open(ctx);
 		r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::MidiDeviceDefinition)});
 		r.shell.tick(0);
-		Deferred::run();
+		f.host.lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B", true}, {"C.XML", false}});
 		r.step();
 		r.step();
-		expect(f.host.catalogue.listed.size()).to_equal(std::size_t{1});
+		expect(f.host.lister.requested.size()).to_equal(std::size_t{1});
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"A"});
 		r.turn(1);
 		expect(browser_scene().file_index()).to_equal(1);
@@ -208,19 +181,16 @@ describe browser_fakes("the browser, the context menu and the rename scene over 
 
 	it("presents the listed rows: each name as drawn, the folder, and the selection", _ {
 		deluge::ui::scenes::bind::test::ModelFixture f;
-		f.host.catalogue.entries = {{"A.XML", false}, {"B", true}, {"C.XML", false}, {"D.XML", false}};
-		f.host.catalogue.folder = "MIDI_DEVICES/DEFINITION";
-		MenuContext ctx{};
+			MenuContext ctx{};
 		ctx.model = &f.song;
 		ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
 		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
 		ctx.ports = f.ports();
 		Rig r;
-		browser_scene().set_dispatch(&Deferred::dispatch);
-		browser_scene().open(ctx);
+			browser_scene().open(ctx);
 		r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::MidiDeviceDefinition)});
 		r.shell.tick(0);
-		Deferred::run();
+		f.host.lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B", true}, {"C.XML", false}, {"D.XML", false}});
 		r.step();
 		r.step();
 		std::array<deluge::ui::views::oled::BrowserRow, deluge::ui::scenes::browser::kMaxBrowserRows> rows{};
@@ -243,18 +213,15 @@ describe browser_fakes("the browser, the context menu and the rename scene over 
 
 	it("presents the DX7 browser's keys dark: they type, and show nothing", _ {
 		deluge::ui::scenes::bind::test::ModelFixture f;
-		f.host.catalogue.entries = {{"BANK.SYX", false}};
-		f.host.catalogue.folder = "DX7";
-		MenuContext ctx{};
+			MenuContext ctx{};
 		ctx.model = &f.song;
 		ctx.addresses.slot = deluge::ui::scenes::bind::test::kSynth;
 		ctx.ports = f.ports();
 		Rig r;
-		browser_scene().set_dispatch(&Deferred::dispatch);
-		browser_scene().open(ctx);
+			browser_scene().open(ctx);
 		r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::DxSyx)});
 		r.shell.tick(0);
-		Deferred::run();
+		f.host.lister.land("DX7", {{"BANK.SYX", false}});
 		r.step();
 		r.step();
 		expect(browser_scene().browser_id()).to_equal(BrowserId::DxSyx);

@@ -163,17 +163,9 @@ public:
 	///
 	/// `fileItems`, `currentDir` and the cull window are one shared set of statics, so two listings
 	/// running over them do not merely race for a request slot: they interleave two directory reads
-	/// into one vector. Both dispatch paths in this tree therefore claim *here* rather than each
-	/// keeping its own flag:
-	///
-	/// - `Browser::beginListing` (`gui/ui/browser/browser.cpp`), and
-	/// - the scenes layer's tick-driven seam, `deluge::ui::scenes::browser::Listing::request`, which
-	///   claims through the catalogue port the host answers here (`gui/ui/shell_host/catalogue.cpp`).
-	///
-	/// A guard of each caller's own would leave the two mutually invisible: a legacy browser listing
-	/// and a scenes listing could both believe they were the only one, over one shared vector, for as
-	/// long as the legacy UI and the scenes stack coexist. Putting the guard with the resource makes
-	/// it structural rather than a convention two files have to keep agreeing on.
+	/// into one vector. Legacy's browsers therefore claim *here* (`Browser::beginListing`,
+	/// `gui/ui/browser/browser.cpp`) rather than each keeping its own flag. The scene browsers do not list into
+	/// this catalogue: each owns a listing of its own (`ui/scenes/bind/ports/lister.h`).
 	///
 	/// @par The contract: hold it until the CONSUMER has finished reading, not until the read ends
 	///

@@ -7,16 +7,12 @@
 /// over the async listing seam, and its navigation and pixels compared **against what main's
 /// `Browser` answers for the same inputs** -- see the `browser_main_pixels` group.
 ///
-/// @par Why every example installs a deferring dispatcher
+/// @par Why every example lists through a held lister
 ///
-/// **The shipped dispatcher, `deluge::ui::scenes::run_inline` (`ui/scenes/run_inline.h`), runs the op on the
-/// caller's stack**, so with it a listing has already finished by the time `request()` returns, and the in-flight
-/// state -- which is most of this scene -- can never be observed at all. `BrowserScene::set_dispatch`
-/// exists for that and nothing else; `Deferred` below stores the op and runs it when an example says
-/// so. That reproduces the one property of the Embassy path the scene depends on -- *dispatch
-/// returns before the op runs* -- and reproduces nothing else. Every "in flight" assertion here is
-/// an assertion about ordering, not about a second execution context. See `listing.h`'s own honesty
-/// note; it applies unchanged one layer up.
+/// Before boot the host's lister lands a listing on its first poll, so the in-flight state -- which is most of this
+/// scene -- could not be observed at all. `Deferred` (`support/browser_scene_fixtures.h`) wraps the host's lister and
+/// holds each listing out until an example says it lands. Every "in flight" assertion here is an assertion about
+/// ordering, not about a second execution context.
 ///
 /// @par Card hygiene
 ///
@@ -68,7 +64,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "storage/file_catalogue.h"
 #include "storage/file_item.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
@@ -108,7 +103,6 @@
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
-using deluge::storage::FileCatalogue;
 using deluge::ui::scenes::browser::AcceptOutcome;
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;
@@ -189,15 +183,15 @@ const BoardProfile& profile_64() {
 	return p;
 }
 
-/// @brief The catalogue's contents as one comma-joined string, so an order mismatch prints as an
-///        order rather than as a container diff.
+/// @brief The browser's listed entries as one comma-joined string, so an order mismatch prints as an order rather
+///        than as a container diff.
 std::string catalogue_order() {
 	std::string out;
-	for (const FileItem& item : FileCatalogue::fileItems) {
+	for (int32_t i = 0; i < browser_scene().entry_count(); ++i) {
 		if (!out.empty()) {
 			out += ",";
 		}
-		out += item.displayName();
+		out += std::string{browser_scene().entry_at(i)->name};
 	}
 	return out;
 }
@@ -556,19 +550,21 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		expect(browser_scene().last_enter_refused()).to_be_true();
 	});
 
-	it("reads its entries through the catalogue port it is opened with", _ {
-		// Declared first so it outlives the cleanup, which exits the scene through the catalogue it was opened with.
-		deluge::ui::scenes::bind::test::FakeCatalogue catalogue;
+	it("reads its entries through the lister it is opened with", _ {
+		// Declared first so it outlives the cleanup, which exits the scene through the lister it was opened with.
+		deluge::ui::scenes::bind::test::FakeLister lister;
 		CleanBrowser clean;
 		spec::SongFixture f = spec::make_midi_song();
-		catalogue.entries = {{"A.XML", false}, {"B", true}, {"C.XML", false}};
-		catalogue.folder = "MIDI_DEVICES/DEFINITION";
 		MenuContext ctx = context_of(f);
-		ctx.ports.catalogue = &catalogue;
+		ctx.ports.lister = &lister;
 		Rig r;
-		r.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
-		expect(catalogue.listed.size()).to_equal(std::size_t{1});
-		expect(static_cast<int>(catalogue.listed[0].kinds))
+		r.open(ctx, BrowserId::MidiDeviceDefinition);
+		r.tick(0);
+		lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B", true}, {"C.XML", false}});
+		r.step();
+		r.step();
+		expect(lister.requested.size()).to_equal(std::size_t{1});
+		expect(static_cast<int>(lister.requested[0].kinds))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::bind::FileKinds::XML));
 		expect(browser_scene().file_index()).to_equal(0);
 		expect(browser_scene().current_is_folder()).to_be_false();
@@ -667,7 +663,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 });
 
 describe browser_in_flight("scenes::browser::BrowserScene while a listing is in flight", $ {
-	it("shows the Working scene, locks input, and refuses presses until the listing lands", _ {
+	it("shows the Working scene, and holds presses until the listing lands, then acts on them", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -675,26 +671,24 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		r.open(context_of(f), BrowserId::Sample);
 		r.tick(0);
 
-		// `Listing::request` raises `Notice::Kind::Working`, which `Notices` turns into a
-		// pushed `SceneKind::Working` (`Notices::drain`). Nothing in this scene draws a
-		// spinner; the busy indicator is the seam's.
+		// The request raises `Notice::Kind::Working`, which `Notices` turns into a pushed `SceneKind::Working`
+		// (`Notices::drain`). Nothing in this scene draws a spinner.
 		expect(browser_scene().listing_in_flight()).to_be_true();
 		expect(r.working_shown()).to_be_true();
-		expect(static_cast<int>(FileCatalogue::fileItems.size())).to_equal(0);
+		expect(browser_scene().entry_count()).to_equal(0);
 
-		// Legacy's `if (listingInProgress_) return;` at the top of `padAction`/`backButtonAction`
-		// (`gui/ui/browser/browser.cpp`): the press reaches the scene and does nothing at all -- it
-		// does not close the browser and does not start a second listing.
+		// Legacy's SD-routine gate: a press while the folder lists waits for it. It does not close the browser yet,
+		// and does not start a second listing.
 		r.button(kBackX, kBackY, true, 10);
 		r.tick(10);
 		expect(r.browser_on_stack()).to_be_true();
 		expect(browser_scene().listing_in_flight()).to_be_true();
 
-		// And now it lands: the animation comes down and the entries are there.
+		// And now it lands: the animation comes down, and the held BACK, replayed after it, closes the browser at the
+		// top folder, as it would have once main's listing returned.
 		r.land();
-		expect(browser_scene().listing_in_flight()).to_be_false();
 		expect(r.working_shown()).to_be_false();
-		expect(static_cast<int>(FileCatalogue::fileItems.size())).to_equal(5);
+		expect(r.browser_on_stack()).to_be_false();
 	});
 
 	it("never takes the shell's input lock, and leaves it clear across a whole listing", _ {
@@ -723,50 +717,62 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		browser_scene().on_exit();
 		expect(r.shell.lowering().input_locked()).to_be_false();
 
-		// And the op still lands harmlessly -- `on_exit` collected nothing because nothing had
-		// landed, so the seam is left holding the catalogue until the next collect, which is the
-		// documented jam rather than a corrupted vector (`browser_scene.cpp`'s `on_exit`).
+		// And nothing lands behind it: `on_exit` dropped the listing still out.
 		Deferred::run();
+		expect(Deferred::pending()).to_be_false();
 		expect(r.shell.lowering().input_locked()).to_be_false();
 	});
 
-	it("refuses input while a refused request is still parked, so it cannot be overwritten", _ {
-		// `pending_` is a single slot, and it is occupied in exactly the state the other two busy tests
-		// miss: a `Busy` refusal leaves nothing in flight and no result owed. With an `Open` parked, a
-		// BACK press must not reach `back()` and file an `UpLevel` straight over it -- that would lose
-		// the `Open` and then list a directory derived from the FOREIGN holder's `currentDir`.
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
-
-		// Someone else holds the catalogue, and has left `currentDir` somewhere of their own.
-		int other = 0;
-		expect(FileCatalogue::claim(&other)).to_be_true();
-		FileCatalogue::currentDir = "MIDI_DEVICES/DEFINITION";
-
 		Rig r;
 		r.open(context_of(f), BrowserId::Sample);
 		r.tick(0);
-		expect(browser_scene().listing_in_flight()).to_be_false();
-
-		// BACK, and the select-encoder release: both are swallowed, and neither files a listing.
-		DirectCtx d(r.clock);
-		const Result back_result = browser_scene().handle(
-		    UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Back}, d.ctx);
-		expect(back_result.handled).to_be_true();
-		expect(back_result.actions.empty()).to_be_true();
-		const Result enter_result = browser_scene().handle(
-		    UiEvent{.kind = UiEvent::Kind::Button, .on = false, .button = ButtonId::SelectEnc}, d.ctx);
-		expect(enter_result.handled).to_be_true();
-		expect(enter_result.actions.empty()).to_be_true();
-
-		// The parked `Open` survives, and when the claim frees it lists what it always meant to.
-		FileCatalogue::release(&other);
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(browser_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		r.land();
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+		// A later folder change keeps the folder it is in drawn until the next lands.
+		r.turn(1, r.clock + 5); // onto CLIPS, a folder
+		r.step();
+		r.enter();
 		r.step();
 		expect(browser_scene().listing_in_flight()).to_be_true();
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
+	it("lands its folder and lets input go on its tick alone, as when something covers it", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open(context_of(f), BrowserId::Sample);
+		r.tick(0);
+		expect(browser_scene().defers_input()).to_be_true();
+		Deferred::run();
+		browser_scene().tick(10); // no render, no after_render
+		expect(browser_scene().defers_input()).to_be_false();
+	});
+
+	it("defers input while its folder lists, and acts on a turn made meanwhile once the folder lands", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open(context_of(f), BrowserId::Sample);
+		r.tick(0);
+		expect(browser_scene().defers_input()).to_be_true();
+		expect(r.shell.lowering().sd_busy()).to_be_true();
+		// A turn while the folder lists is held, not lost and not acted on over an empty list.
+		r.turn(1, r.clock + 5);
+		expect(browser_scene().file_index()).to_equal(-1);
 		r.land();
-		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES"});
-		expect(catalogue_order()).to_equal(std::string("CLAP.WAV,CLIPS,KICKS,SNARE.WAV,TOM.WAV"));
+		expect(browser_scene().defers_input()).to_be_false();
+		r.step();
+		r.step();
+		expect(browser_scene().file_index()).to_equal(1);
 	});
 
 	it("collects a listing that lands on a tick with NO input at all", _ {
@@ -789,8 +795,8 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		expect(armed.has_value()).to_be_true();
 		to_be_at_most(expect(armed.value()), browser::kListingPollMs);
 
-		// Run the op the way the owner fiber would -- from outside the UI entirely, with no event
-		// queued -- and then tick without touching a single control.
+		// Let the listing land from outside the UI entirely, with no event queued, and then tick without touching a
+		// single control.
 		Deferred::run();
 		expect(browser_scene().file_index()).to_equal(-1); // not collected yet
 		r.tick(50);
@@ -798,73 +804,6 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLAP"});
 	});
 
-	it("retries a listing refused as Busy on a quiet tick, with no notice to wake it", _ {
-		// **This is the example `kListingPollMs` exists for, and the only one that can be.** A
-		// `Dropped` dispatch and a completed listing both move the notice queue (`Working` up,
-		// `ClearWorking` down), and `Notices` pushing or popping `SceneKind::Working` is itself
-		// enough to bring a frame back -- so neither can tell whether the scene asked to be woken.
-		// A `Busy` refusal is different: `Listing::request` tests `FileCatalogue::claim` BEFORE it
-		// raises anything (`Listing::request`), so the queue never moves. Nothing else in the shell
-		// has any reason to render this scene again, and without the poll the retry never happens.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-
-		// Something else holds the catalogue -- a second seam, or a legacy `Browser` mid-listing;
-		// the claim is on the resource, so a raw token stands in for either.
-		int other = 0;
-		expect(FileCatalogue::claim(&other)).to_be_true();
-
-		Rig r;
-		r.open(context_of(f), BrowserId::Sample);
-		r.tick(0);
-		expect(browser_scene().listing_in_flight()).to_be_false();
-		expect(Deferred::pending()).to_be_false();
-		// Nothing was raised, so nothing in `Notices` will redraw this scene for us.
-		deluge::base::notify::Notice n;
-		int raised = 0;
-		while (deluge::base::notify::notices().pop(n)) {
-			raised++;
-		}
-		expect(raised).to_equal(0);
-		// The scene owes a listing and says so.
-		const std::optional<uint32_t> armed = browser_scene().next_timer();
-		expect(armed.has_value()).to_be_true();
-		to_be_at_most(expect(armed.value()), browser::kListingPollMs);
-
-		// The other holder finishes. Now tick with no input and no notice at all: the scene's own
-		// gate arm is the only thing that can bring it back to retry.
-		FileCatalogue::release(&other);
-		r.tick(browser::kListingPollMs);
-		expect(browser_scene().listing_in_flight()).to_be_true();
-		r.land();
-		expect(browser_scene().file_index()).to_equal(0);
-		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLAP"});
-	});
-
-	it("keeps a dropped dispatch and retries it on a later tick", _ {
-		// A dispatcher answering false is a drop, not a failure: `Listing::request` (`ui/scenes/browser/listing.cpp`) puts
-		// the seam back to idle, so the request can be filed again. Here the request is kept and re-filed from
-		// `after_render`, which is what makes the retry happen with no input at all.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		Rig r;
-		Deferred::accept = false;
-		r.open(context_of(f), BrowserId::Sample);
-		r.tick(0);
-
-		expect(browser_scene().listing_in_flight()).to_be_false();
-		expect(Deferred::pending()).to_be_false();
-		// It did not give up: the scene still asks to be woken, because it still owes a listing.
-		expect(browser_scene().next_timer().has_value()).to_be_true();
-
-		Deferred::accept = true;
-		r.step();
-		expect(browser_scene().listing_in_flight()).to_be_true();
-		r.land();
-		expect(static_cast<int>(FileCatalogue::fileItems.size())).to_equal(5);
-	});
 });
 
 describe browser_preview("scenes::browser::BrowserScene asking for previews", $ {
@@ -1882,13 +1821,10 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		expect(browser_scene().cursor()).to_equal(1);
 	});
 
-	it("reverts the cursor when a search that needed a re-read still finds nothing", _ {
-		// Legacy decrements `enteredTextEditPos` whenever
-		// `predictExtendedText()` answers false (`QwertyUI::padAction` in `qwerty_ui.cpp`), and that includes the
-		// `doNewRead -> doSearch -> notFound` route. Here the re-read lands a whole tick later, so
-		// the cursor to fall back to has to travel with the request; without that the cursor ends
-		// one column past legacy's, the prediction highlight starts a column late, and the next
-		// keystroke truncates at the wrong index.
+	it("reverts the cursor when a search that runs off the folder's end finds nothing", _ {
+		// Legacy decrements `enteredTextEditPos` whenever `predictExtendedText()` answers false (`QwertyUI::padAction`
+		// in `qwerty_ui.cpp`), the run off the right-hand end included. Without that the cursor ends one column past
+		// legacy's, the prediction highlight starts a column late, and the next keystroke truncates at the wrong index.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -1896,14 +1832,13 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		r.open_and_land(context_of(f), BrowserId::Sample);
 		expect(browser_scene().cursor()).to_equal(0);
 
-		// 'Z' sorts past every entry, so the cached-window search runs off the right-hand end
-		// (`Browser::continuePrediction` in `gui/ui/browser/browser.cpp`) and the scene dispatches a re-read rather than answering.
+		// 'Z' sorts past every entry, so the search runs off the right-hand end of the folder, which the listing holds
+		// whole: nothing is listed again.
 		r.type('Z');
-		expect(browser_scene().listing_in_flight()).to_be_true();
-		r.land();
+		expect(browser_scene().listing_in_flight()).to_be_false();
 
-		// The re-read finds nothing either. Legacy's `notFound` arm puts the selected file's name
-		// back AND undoes the cursor advance -- both, not just the first.
+		// Legacy's `notFound` arm puts the selected file's name back AND undoes the cursor advance -- both, not just
+		// the first.
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLAP"});
 		expect(browser_scene().cursor()).to_equal(0);
 		expect(browser_scene().file_index()).to_equal(0);
@@ -1915,17 +1850,11 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		expect(browser_scene().cursor()).to_equal(1);
 	});
 
-	it("searches under the comparator the listing sorted with, not whatever is pinned now", _ {
-		// The sample descriptor interprets note names, so the listing
-		// leaves `CLIPS` ordered C3, A3, C4 -- and `searchFileItems` is a binary search over exactly
-		// that order. The comparator's globals live in `util/name_compare.h`, which this layer may
-		// not include, so the scene calls `FileCatalogue::repinComparator()` before every search
-		// instead of relying on nothing having disturbed them since the sort.
-		//
-		// The window is real, not hypothetical: the op is dispatched and the result is
-		// collected a tick later, so anything else sharing these globals in between -- a legacy
-		// browser, a save UI's default-name search -- re-pins them under the scene. The deferred
-		// dispatcher lets that window be entered exactly.
+	it("searches under the order the listing sorted with, not whatever is pinned now", _ {
+		// The sample descriptor interprets note names, so the listing leaves `CLIPS` ordered C3, A3, C4, and a search
+		// is a binary search over exactly that order. The comparator's globals (`util/name_compare.h`) are shared with
+		// legacy's browsers and the save browser's name search, so the listing searches in its own order whatever
+		// they were left pinned to.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -1936,24 +1865,18 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		Rig r;
 		r.open(context_of(f), BrowserId::Sample);
 		r.tick(0);
-		Deferred::run(); // the listing has now read and sorted, pinning note names on
-
-		bool sorted_with = false;
-		expect(FileCatalogue::sortedComparator(sorted_with)).to_be_true();
-		expect(sorted_with).to_be_true();
-		expect(catalogue_order()).to_equal(std::string("C3.WAV,A3.WAV,C4.WAV,TEMP"));
-
-		// Something else re-pins the comparator in the window before the collect.
-		shouldInterpretNoteNames = false;
-		octaveStartsFromA = false;
-
-		// The collect searches for "A3.WAV". Under the order the folder was actually sorted into it
-		// is at index 1; under the plain comparator the search stops at index 0 (C3) instead, which
-		// is what this example fails with if the re-pin is removed.
+		Deferred::run();
 		r.step();
 		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES/CLIPS"});
+		expect(catalogue_order()).to_equal(std::string("C3.WAV,A3.WAV,C4.WAV,TEMP"));
 		expect(browser_scene().file_index()).to_equal(1);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"A3"});
+
+		// Something else re-pins the comparator. Under the plain order a search for "A3.WAV" stops at C3 (index 0);
+		// under the listing's own it is at index 1.
+		shouldInterpretNoteNames = false;
+		octaveStartsFromA = false;
+		expect(browser_scene().search_index("A3.WAV")).to_equal(1);
 	});
 
 	it("refuses a non-alphanumeric first character", _ {
@@ -2490,7 +2413,7 @@ describe browser_long_press("scenes::browser::BrowserScene holding Select", $ {
 		Rig r;
 		r.open_and_land(ctx, BrowserId::Sample);
 		const int32_t before = browser_scene().file_index();
-		expect(static_cast<int32_t>(FileCatalogue::fileItems.size())).to_be_greater_than(1);
+		expect(browser_scene().entry_count()).to_be_greater_than(1);
 		// `Browser::selectEncoderAction` turns only with no UI mode set, and the load holds one.
 		r.turn(1, r.clock + 10);
 		r.settle();
@@ -3893,16 +3816,18 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 
 describe browser_present("scenes::browser::BrowserScene present", $ {
 	it("presents as many rows as the taller panel's style has room for", _ {
-		deluge::ui::scenes::bind::test::FakeCatalogue catalogue;
+		deluge::ui::scenes::bind::test::FakeLister lister;
 		CleanBrowser clean;
 		spec::SongFixture f = spec::make_midi_song();
-		catalogue.entries = {{"A.XML", false}, {"B.XML", false}, {"C.XML", false}, {"D.XML", false},
-		                     {"E.XML", false}, {"F.XML", false}, {"G.XML", false}, {"H.XML", false}};
-		catalogue.folder = "MIDI_DEVICES/DEFINITION";
 		MenuContext ctx = context_of(f);
-		ctx.ports.catalogue = &catalogue;
+		ctx.ports.lister = &lister;
 		Rig r64{board_64(), profile_64()};
-		r64.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
+		r64.open(ctx, BrowserId::MidiDeviceDefinition);
+		r64.tick(0);
+		lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B.XML", false}, {"C.XML", false}, {"D.XML", false},
+		                                        {"E.XML", false}, {"F.XML", false}, {"G.XML", false}, {"H.XML", false}});
+		r64.step();
+		r64.step();
 		std::array<deluge::ui::views::oled::BrowserRow, browser::kMaxBrowserRows> rows{};
 		const deluge::ui::views::oled::BrowserList list =
 		    browser_scene().present_list(deluge::ui::widgets::core::kDelugeStyle64, 128, rows);
@@ -3912,31 +3837,38 @@ describe browser_present("scenes::browser::BrowserScene present", $ {
 		}
 	});
 
-	it("presents the second folder's names once the catalogue lists it, not the first one's", _ {
-		deluge::ui::scenes::bind::test::FakeCatalogue catalogue;
+	it("presents the second folder's names once it lands, not the first one's", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
 		CleanBrowser clean;
 		spec::SongFixture f = spec::make_midi_song();
-		catalogue.entries = {{"A.XML", false}, {"B", true}, {"KICKS.XML", false}};
-		catalogue.folder = "MIDI_DEVICES/DEFINITION";
 		MenuContext ctx = context_of(f);
-		ctx.ports.catalogue = &catalogue;
+		ctx.ports.lister = &lister;
 		Rig r;
-		r.open_and_land(ctx, BrowserId::MidiDeviceDefinition);
+		r.open(ctx, BrowserId::MidiDeviceDefinition);
+		r.tick(0);
+		lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B", true}, {"KICKS.XML", false}});
+		r.step();
+		r.step();
 		std::array<deluge::ui::views::oled::BrowserRow, browser::kMaxBrowserRows> first{};
 		const deluge::ui::views::oled::BrowserList one =
 		    browser_scene().present_list(deluge::ui::widgets::core::kDelugeStyle48, 128, first);
 		expect(std::string{one.rows[2].label}).to_equal(std::string{"KICKS"});
-		catalogue.entries = {{"KICK.XML", false}, {"SNARE", true}, {"A.XML", false}};
-		catalogue.folder = "MIDI_DEVICES/DEFINITION/B";
+		// Into B: the first folder stays drawn until the second lands.
+		r.turn(1, r.clock + 10);
+		r.step();
+		r.enter();
+		r.step();
+		lister.land("MIDI_DEVICES/DEFINITION/B", {{"KICK.XML", false}, {"SNARE", true}, {"A.XML", false}});
+		r.step();
 		r.step();
 		std::array<deluge::ui::views::oled::BrowserRow, browser::kMaxBrowserRows> second{};
 		const deluge::ui::views::oled::BrowserList two =
 		    browser_scene().present_list(deluge::ui::widgets::core::kDelugeStyle48, 128, second);
 		expect(two.rows.size()).to_equal(std::size_t{3});
 		if (two.rows.size() == 3) {
-			expect(std::string{two.rows[0].label}).to_equal(std::string{"KICK"});
-			expect(std::string{two.rows[1].label}).to_equal(std::string{"SNARE"});
-			expect(std::string{two.rows[2].label}).to_equal(std::string{"A"});
+			expect(std::string{two.rows[0].label}).to_equal(std::string{"A"});
+			expect(std::string{two.rows[1].label}).to_equal(std::string{"KICK"});
+			expect(std::string{two.rows[2].label}).to_equal(std::string{"SNARE"});
 		}
 	});
 });

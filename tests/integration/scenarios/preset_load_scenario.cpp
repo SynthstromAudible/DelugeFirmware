@@ -29,6 +29,7 @@
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/tier_window.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -177,6 +178,11 @@ public:
 		arrangerView.outputsOnScreen[0] = nullptr;
 	}
 };
+
+namespace {
+/// Each leg's browser, from its open to its first folder landed.
+deluge::harness::TierWindow g_listingTier;
+} // namespace
 
 namespace {
 
@@ -739,10 +745,8 @@ bool presetBrowserOnTop() {
 
 /// The preset browser's selected entry's file name, its extension included; empty with nothing selected.
 std::string presetBrowserFileName() {
-	const auto& items = deluge::storage::FileCatalogue::fileItems;
-	const int32_t index = presetBrowser().file_index();
-	return index >= 0 && index < static_cast<int32_t>(items.size()) ? std::string{items[index].filename.c_str()}
-	                                                                : std::string{};
+	const auto entry = presetBrowser().selected();
+	return entry.has_value() ? std::string{entry->name} : std::string{};
 }
 
 /// One guest tick when the guest is up: a press fed to it reaches the browser there, and a load's end closes it there.
@@ -828,6 +832,7 @@ bool openLeg() {
 	}
 	g_outputsBefore = countOutputs();
 	g_tierMark = markTier();
+	g_listingTier.open();
 	const bool opened =
 	    (g_leg == Leg::Row
 	         ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row, rowIndex)
@@ -3052,6 +3057,11 @@ void nextLeg() {
 
 void runTick() {
 	if (g_leg == Leg::Done) {
+		// PL-LISTING-TIER: each leg's browser, from its open to its first folder landed, made no card call on the
+		// interaction tier: the folder was listed through the directory channel.
+		if (g_listingTier.report("PL-LISTING") != 0) {
+			g_report.fail("LISTING-TIER a browser's listing made synchronous card calls on the interaction tier");
+		}
 		g_report.printResult();
 		fflush(stdout);
 		g_summaryPrinted = true;
@@ -3090,6 +3100,7 @@ void runTick() {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:
+			g_listingTier.close(); // the browser's opening listing has landed
 			break;
 		case WaitState::Expired:
 			probeExpired();

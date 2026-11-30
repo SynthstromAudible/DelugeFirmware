@@ -121,6 +121,7 @@ public:
 	}
 	Result handle(const UiEvent& event, const UiContext&) override {
 		events++;
+		waiting = waiting || wait_on_event;
 		last_event_kind = event.kind;
 		order += event.kind == UiEvent::Kind::Pad ? 'P' : event.kind == UiEvent::Kind::Encoder ? 'E' : 'B';
 		if (emit_repaint_from_handle) {
@@ -176,6 +177,7 @@ public:
 	std::optional<uint32_t> next_timer() const override { return timer; }
 	Scene::RepaintSurfaces timer_repaints() const override { return timer_repaints_; }
 	bool frame_driven() const override { return frame; }
+	bool defers_input() const override { return waiting; }
 
 	/// The local row `render_oled` draws its Main rule on.
 	static constexpr int32_t kMainLineY = 10;
@@ -212,6 +214,10 @@ public:
 	std::optional<uint32_t> timer;
 	/// What `frame_driven()` answers.
 	bool frame = false;
+	/// What `defers_input` answers: the scene is waiting on the card.
+	bool waiting = false;
+	/// The next event this scene handles makes it start waiting, as a browser's request does.
+	bool wait_on_event = false;
 	/// What `timer_repaints()` answers. Spelled out rather than left default-constructed: a
 	/// default-constructed `RepaintSurfaces` is `{false, false}` (so that a designated initializer
 	/// cannot arm an unnamed surface), while the value this double must
@@ -1210,6 +1216,64 @@ describe shell_tick("shell::Shell::tick", $ {
 		// The replay also counts as input, so the tick that delivers it renders a frame and, being
 		// unbusy, flush blits it straight away.
 		expect(r.fake.blits.size()).to_be_greater_than(blits_before);
+	});
+
+	it("holds input while a stacked scene waits on the card and routes it, in order, the tick after it stops", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+
+		// A press makes the scene start waiting during this tick: the lock is up by the tick's end, so what arrives
+		// before the next tick is held, not routed by it.
+		r.base.wait_on_event = true;
+		r.shell.on_board_event(button_ev(8, 3, true), 5); // Play
+		r.shell.tick(10);
+		expect(r.base.events).to_equal(1);
+		expect(r.shell.lowering().sd_busy()).to_be_true();
+		r.base.wait_on_event = false;
+		r.shell.on_board_event(button_ev(7, 1, true), 15); // Back
+		r.shell.on_encoder_edges(2, 2, 16);               // Tempo
+		r.shell.tick(20);
+		expect(r.base.events).to_equal(1);
+
+		// It stops waiting: the next tick lets the held input go before routing, the press first.
+		r.base.waiting = false;
+		r.shell.tick(30);
+		expect(r.shell.lowering().sd_busy()).to_be_false();
+		expect(r.base.events).to_equal(3);
+		expect(r.base.last_event_kind).to_equal(UiEvent::Kind::Encoder);
+	});
+
+	it("holds the rest of a tick's input once an event in it sets a scene waiting", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.base.wait_on_event = true;
+		r.shell.on_board_event(button_ev(8, 3, true), 5); // Play: sets the scene waiting
+		r.shell.on_board_event(button_ev(7, 1, true), 6); // Back, lowered in the same tick
+		r.shell.tick(10);
+		expect(r.base.events).to_equal(1);
+		r.base.wait_on_event = false;
+		r.shell.tick(20);
+		expect(r.base.events).to_equal(1);
+		r.base.waiting = false;
+		r.shell.tick(30);
+		expect(r.base.events).to_equal(2);
+		expect(r.base.last_event_kind).to_equal(UiEvent::Kind::Button);
+	});
+
+	it("keeps the host's own hold on the lock when no scene waits", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.set_sd_busy(true);
+		r.shell.tick(10);
+		r.shell.tick(20);
+		expect(r.shell.lowering().sd_busy()).to_be_true();
+		r.shell.set_sd_busy(false);
+		expect(r.shell.lowering().sd_busy()).to_be_false();
 	});
 
 	it("state_lines reports the stack top first, then the lock", _ {

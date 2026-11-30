@@ -220,7 +220,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.view_actions).not_().to_be_null();
 		expect(p.root_views).not_().to_be_null();
 		expect(p.macros).not_().to_be_null();
-		expect(p.catalogue).not_().to_be_null();
+		expect(p.lister).not_().to_be_null();
 		expect(p.card_actions).not_().to_be_null();
 		expect(p.favourites).not_().to_be_null();
 		if (p.audio != nullptr && p.take_actions != nullptr) {
@@ -359,24 +359,15 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			    .to_be_true();
 		}
 	});
-	it("holds the catalogue contract on the app's catalogue, over a listing of the card's SETTINGS folder", _ {
-		bind::Catalogue* catalogue = deluge::gui::shell_host::host_ports().catalogue;
-		expect(catalogue).not_().to_be_null();
-		if (catalogue == nullptr) {
+	it("holds the lister contract on the app's lister, over a listing of the card's SETTINGS folder", _ {
+		bind::Lister* lister = deluge::gui::shell_host::host_ports().lister;
+		expect(lister).not_().to_be_null();
+		if (lister == nullptr) {
 			return;
 		}
-		expect(bind::contract::catalogue_claim_is_single(*catalogue)).to_be_true();
-		const int owner = 0;
-		expect(catalogue->claim(&owner)).to_be_true();
-		const bind::ListingOutcome out =
-		    catalogue->list(bind::ListingSpec{.step = bind::ListingStep::OPEN, .path = "SETTINGS"});
-		expect(out.error.has_value()).to_be_false();
-		expect(catalogue->dir()).to_equal(std::string_view{"SETTINGS"});
-		expect(bind::contract::catalogue_ends_at_its_count(*catalogue)).to_be_true();
-		expect(bind::contract::catalogue_search_past_the_end(*catalogue)).to_be_true();
-		expect(bind::contract::catalogue_erase_closes_the_gap(*catalogue)).to_be_true();
-		expect(bind::contract::catalogue_clear_empties(*catalogue)).to_be_true();
-		catalogue->release(&owner);
+		const bind::ListingSpec spec{.step = bind::ListingStep::OPEN, .path = "SETTINGS"};
+		expect(bind::contract::lister_lands_once(*lister, spec)).to_be_true();
+		expect(bind::contract::lister_drop_forgets(*lister, spec)).to_be_true();
 	});
 
 	it("answers the song's clip navigation, the arrangement's mode, and a tempo grab off an audio clip as nothing", _ {

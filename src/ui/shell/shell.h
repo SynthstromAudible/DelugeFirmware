@@ -378,10 +378,11 @@ public:
 	bool route_to_root(const UiEvent& event, uint32_t now_ms);
 	/// @}
 
-	/// @brief Take or release the SD-routine lock, deferring board input while it is held.
+	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.
 	///
-	/// Releasing it replays the deferred queue, so this opens the lowering's tick window like any
-	/// other feed does -- see the tick-window note on this class.
+	/// The lock is held while the host holds it or a stacked scene defers input (`Scene::defers_input`). Releasing it
+	/// replays the deferred queue, so this opens the lowering's tick window like any other feed does -- see the
+	/// tick-window note on this class.
 	/// @param busy True to take the lock.
 	void set_sd_busy(bool busy);
 
@@ -682,6 +683,11 @@ private:
 	bool had_input_ = false;
 	/// Whether the lowering's tick window is open; see the class note on the tick window.
 	bool tick_open_ = false;
+	/// The host's own hold on the SD-routine lock (`set_sd_busy`); a scene's is asked each tick.
+	bool host_sd_busy_ = false;
+	/// @brief Hold the SD-routine lock while the host or a stacked scene asks for it; release it only when @p
+	/// may_release.
+	void sync_sd_busy(bool may_release);
 	/// Whether `tick()` has ever run, so the first tick's `dt` is 0 rather than the boot clock.
 	bool ticked_ = false;
 	/// `set_owns_notices`.

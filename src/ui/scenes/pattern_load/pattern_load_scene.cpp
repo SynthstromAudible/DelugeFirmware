@@ -80,7 +80,7 @@ const PatternLoadDescriptor& descriptor(bind::PatternRow row) noexcept {
 // --- entering and leaving -------------------------------------------------------------------------
 
 bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
-	if (ctx_.ports.pattern_load == nullptr || ctx_.ports.catalogue == nullptr) {
+	if (ctx_.ports.pattern_load == nullptr || ctx_.ports.lister == nullptr) {
 		ctx_ = {};
 		return false;
 	}
@@ -117,7 +117,7 @@ bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
 	}
 	favourites_.close();
 	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, d().default_dir);
-	browse_.set_catalogue(ctx_.ports.catalogue);
+	browse_.set_lister(ctx_.ports.lister);
 	browse_.begin({.kinds = bind::FileKinds::XML});
 	opening_listing_ = true;
 	browse_.open(std::string{d().default_dir}, std::string{}, std::string{d().default_dir});
@@ -132,9 +132,6 @@ void PatternLoadScene::on_exit() {
 	favourites_.close();
 	browse_.end();
 	browse_.select_none();
-	if (ctx_.ports.catalogue != nullptr) {
-		ctx_.ports.catalogue->clear();
-	}
 	ctx_ = menu::MenuContext{};
 	holding_.reset();
 	hold_deadline_ms_.reset();
@@ -158,7 +155,7 @@ Result PatternLoadScene::leave() {
 // --- the listing and the reads --------------------------------------------------------------------
 
 std::optional<std::string> PatternLoadScene::selected_file() const {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item.has_value() || item->folder) {
 		return std::nullopt;
 	}
@@ -191,7 +188,7 @@ Result PatternLoadScene::answer(const browser::Browsed& b) {
 }
 
 Result PatternLoadScene::enter_key_press() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (!item.has_value()) {
 		return handled();
 	}
@@ -219,7 +216,7 @@ Result PatternLoadScene::play(bool on) {
 }
 
 void PatternLoadScene::delete_selected() {
-	const std::optional<bind::CatalogueEntry> item = browse_.selected();
+	const std::optional<bind::ListingEntry> item = browse_.selected();
 	if (ctx_.ports.card_actions == nullptr || !item.has_value() || item->folder) {
 		return; // only a file is deleted
 	}
@@ -282,7 +279,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (!event.on || holding_.has_value() || load.ui_mode_set()) {
 				return handled();
 			}
-			const std::optional<bind::CatalogueEntry> item = browse_.selected();
+			const std::optional<bind::ListingEntry> item = browse_.selected();
 			if (!item.has_value()) {
 				return handled();
 			}
@@ -369,6 +366,8 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 // --- the tick -------------------------------------------------------------------------------------
 
 Result PatternLoadScene::after_render() {
+	// The lister moves the listing on; a folder that landed is applied below.
+	browse_.advance();
 	// A delete moved the selection between ticks; input waiting is kept for the next tick.
 	if (std::exchange(deleted_repaint_, false)) {
 		return repaint_all();
@@ -385,10 +384,7 @@ Result PatternLoadScene::after_render() {
 	if (browse_.has_result()) {
 		return answer(browse_.collect());
 	}
-	if (browse_.retry_due()) {
-		return browse_.collect().event == browser::BrowseEvent::Repaint ? repaint_all() : Result{};
-	}
-	if (browse_.listing_in_flight()) {
+	if (browse_.waiting()) {
 		return {};
 	}
 
@@ -446,7 +442,7 @@ std::optional<uint32_t> PatternLoadScene::next_timer() const {
 	if (ctx_.ports.pattern_load->in_flight() || deleted_repaint_) {
 		return 0;
 	}
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		return kPollMs;
 	}
 	std::optional<uint32_t> due;
@@ -467,6 +463,9 @@ std::optional<uint32_t> PatternLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 void PatternLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -478,7 +477,7 @@ void PatternLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::ol
 	if (edit.cursor == static_cast<int16_t>(browse_.entered_text().size())) {
 		f.gate().request_repaint_after(deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, now), now);
 	}
-	if (browse_.awaiting_listing()) {
+	if (browse_.waiting()) {
 		f.gate().request_repaint_after(kPollMs, now);
 	}
 	browse_.set_visible_rows(
@@ -500,6 +499,9 @@ deluge::ui::views::grid::KeyboardPads PatternLoadScene::present_keys() const {
 }
 
 void PatternLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);

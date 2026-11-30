@@ -40,9 +40,9 @@ constexpr uint16_t sid(String s) {
 	return static_cast<uint16_t>(s);
 }
 
-/// `display->displayLoadingAnimationText("Working")`, raised the way `browser::Listing`
-/// raises the same thing: `Notices::drain` turns a `Working` notice into `SceneKind::Working` over
-/// this scene (`ui/shell/notices.cpp`), and `ClearWorking` takes it away again.
+/// `display->displayLoadingAnimationText("Working")`, raised the way a browser's listing
+/// (`browser::FileBrowse`) raises the same thing: `Notices::drain` turns a `Working` notice into `SceneKind::Working`
+/// over this scene (`ui/shell/notices.cpp`), and `ClearWorking` takes it away again.
 constexpr std::string_view kWorking = "Working";
 
 /// `opened()`'s `display->displayPopup("Loading")`: a literal, as legacy's is.

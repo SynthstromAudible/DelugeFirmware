@@ -136,7 +136,7 @@ public:
 			                                                .error = static_cast<int16_t>(Error::WRITE_FAIL)});
 		}
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &save_;
 		ctx.ports.card_actions = &cards_;
 		sv::save_scene().open(ctx);
@@ -282,7 +282,7 @@ public:
 	void enter() override {
 		offset_ms_ = 0;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.song_load = &load_;
 		ctx.ports.song_preview = &preview_;
 		ctx.ports.song_save = &song_;

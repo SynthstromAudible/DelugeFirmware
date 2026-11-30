@@ -965,8 +965,8 @@ describe browser_choice_claim(
 
 	    it(
 	        "requests the guest's claim of the chosen file on the press, carrying its own path", _ {
-		        // The claim carries its file: the browser is up, waiting, with its listing still in the scenes'
-		        // catalogue, which the claim reads none of.
+		        // The claim carries its file: the browser is up, waiting, with its listing still held, which the claim
+		        // reads none of.
 		        CleanBrowser clean;
 		        ClaimSpy spy;
 		        ScratchCard card;
@@ -975,7 +975,7 @@ describe browser_choice_claim(
 		        r.enter();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(ClaimSpy::last_is_guest_claim_of("SAMPLES/OSC_A/A1.WAV", "A1")).to_be_true();
-		        expect(deluge::storage::FileCatalogue::fileItems.empty()).to_be_false();
+		        expect(browser::browser_scene().entry_count()).to_be_greater_than(0);
 		        expect(browser::browser_scene().awaiting_deferred_load()).to_be_true();
 	        });
 
@@ -1525,8 +1525,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
-		for (const FileItem& item : deluge::storage::FileCatalogue::fileItems) {
-			expect(std::string{"SAMPLES/OSC_A/"} + item.filename).not_().to_equal(std::string{kChosenPath});
+		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
+			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
+			    .not_()
+			    .to_equal(std::string{kChosenPath});
 		}
 	});
 

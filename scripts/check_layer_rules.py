@@ -110,11 +110,8 @@ STEM_EXPORT_PROCESS_CALLS = (
 # would actually be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 # The `FileCatalogue` entry points that DISPATCH a listing -- they read the card, refill or
-# re-order the single shared `FileCatalogue::fileItems`, and so may only be called while the
-# catalogue's single-flight claim is held (`storage/file_catalogue.h`, `claim`/`release`). The
-# read-only and per-item spellings (`fileItems`, `currentDir`, `searchFileItems`,
-# `repinComparator`, `emptyFileItems`) are deliberately NOT here: `BrowserScene` calls those on
-# a landed result and must keep being able to.
+# re-order the single shared `FileCatalogue::fileItems`, and so may only be called by legacy's browsers, under the
+# catalogue's single-flight claim (`storage/file_catalogue.h`, `claim`/`release`). A scene lists through the lister.
 CATALOGUE_DISPATCH_CALLS = (
     "readFileItemsForFolder",
     "sortFileItems",
@@ -628,19 +625,10 @@ RULES = [
         "2026-08-26-ui-migration-design.md",
     ),
     (
-        # The async listing seam, stated as a rule. `storage::FileCatalogue` holds ONE shared
-        # `fileItems` vector and ONE single-flight claim, and the claim is what stops a scenes
-        # listing and a legacy `Browser` listing from interleaving over it (the guard is on the
-        # resource, so both dispatch paths claim through the same object). `browser::Listing` is the only thing in this layer that claims, so it must
-        # be the only thing in this layer that dispatches -- a scene calling
-        # `FileCatalogue::readFileItemsForFolder` for itself would refill the vector with no claim
-        # held, exactly the exposure the guard exists to close.
-        #
-        # It is deliberately a SYMBOL row rather than an include row: `browser_scene.cpp` already
-        # includes `storage/file_catalogue.h` legitimately (it renders `fileItems` and searches
-        # them on a landed result), so gating the include would gate the wrong thing. The
-        # alternatives are `CATALOGUE_DISPATCH_CALLS` above, which records why the read-only
-        # spellings are excluded.
+        # Listing through the lister, stated as a rule. A scene lists a folder through the lister port
+        # (`bind::Lister`), whose host opens through the directory channel; a scene calling
+        # `FileCatalogue::readFileItemsForFolder` for itself would read the card on the interaction tier and refill
+        # legacy's shared `fileItems` with no claim held.
         #
         # Same ratchet-not-proof caveat as the rows above: a dispatch reached through some other
         # spelling (a member function pointer, say) slips past. It catches the habit.
@@ -713,12 +701,11 @@ RULES = [
     (
         # No scene raises `Action::Kind::LockInput`. It is the shell's own
         # word (`ui/shell/scene.h`'s `Action` enum carries the warning), and the scenes library has
-        # @warnings saying "must not, and does not" (`browser/listing.h`, `browser/browser_scene.h`,
+        # @warnings saying "must not, and does not" (`browser/browser_scene.h`,
         # `marker/marker_scene.h`, `recorder/recorder_scene.h`, `overlay/count_in_scene.h`); this
         # row is the mechanism behind them.
         #
-        # The reason it matters is in `listing.h`: a scene that takes the lock across an operation
-        # with no cancel and no timeout leaves the whole UI deaf.
+        # A scene that takes the lock across an operation it cannot release from `on_exit` leaves the whole UI deaf.
         # `src/ui/shell/**` is NOT in scope -- the shell defines the enum and `Router::route` is what
         # honours it (`router.cpp`'s `case Action::Kind::LockInput`).
         "scenes-no-input-lock",

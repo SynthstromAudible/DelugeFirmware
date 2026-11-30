@@ -247,7 +247,7 @@ public:
 			                                           .clip = song_.song.clip});
 		}
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
 		ctx.ports.card_actions = &cards_;
 		sv::save_scene().open(ctx);

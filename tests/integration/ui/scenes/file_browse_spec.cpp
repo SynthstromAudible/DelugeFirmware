@@ -3,13 +3,19 @@
 ///        and where it leaves the selection, the folder and the typed name. An entry is asked for by its filename,
 ///        extension and all.
 
-// Before <cppspec.hpp>: it #defines `it` (see `support/listing_rig.h`).
-#include "support/listing_rig.h"
+// Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the headers this pulls in.
+#include "support/card_access.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/browser/core/file_browse.h"
 
+#include "fakes.h"
+
 #include "cppspec.hpp"
+
+#include <format>
+#include <utility>
+#include <vector>
 
 #include <cstdint>
 #include <string>
@@ -20,7 +26,7 @@
 using deluge::ui::scenes::browser::Browsed;
 using deluge::ui::scenes::browser::BrowseEvent;
 using deluge::ui::scenes::browser::FileBrowse;
-using namespace deluge::ui::scenes::spec::listing;
+using deluge::ui::scenes::spec::QuietAudio;
 
 namespace {
 
@@ -33,21 +39,20 @@ constexpr int kMoved = static_cast<int>(BrowseEvent::Moved);
 constexpr int kPredicted = static_cast<int>(BrowseEvent::Predicted);
 constexpr int kRepaint = static_cast<int>(BrowseEvent::Repaint);
 
-/// @brief A core over the app's catalogue, its listings deferred until `land()`.
+/// @brief A core over the app's lister, which lands each listing on its first poll before boot, as specs run.
 struct Browse {
 	FileBrowse core;
 	/// @param slot_prefix As `FileBrowse::Config::slot_prefix`.
 	explicit Browse(std::string_view slot_prefix = {}) {
-		core.set_dispatch(&Deferred::dispatch);
-		core.set_catalogue(&deluge::gui::shell_host::catalogue());
+		core.set_lister(&deluge::gui::shell_host::lister());
 		core.begin(FileBrowse::Config{.slot_prefix = slot_prefix});
 	}
 	~Browse() { core.end(); }
 	Browse(const Browse&) = delete;
 	Browse& operator=(const Browse&) = delete;
-	/// @brief Run the deferred listing and collect it.
+	/// @brief Poll the listing in and apply it.
 	Browsed land() {
-		Deferred::run();
+		core.advance();
 		return core.collect();
 	}
 };
@@ -56,8 +61,64 @@ struct Browse {
 
 // clang-format off
 describe file_browse("the browse core", $ {
+	it("waits while the listing is out and applies it on the tick it lands", _ {
+		FileBrowse b;
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		b.set_lister(&lister);
+		b.begin({});
+		b.open("SONGS", "", "SONGS");
+		lister.polls_before_landing = 2;
+		lister.land("SONGS", {{"SONG000.XML", false}, {"SONG001.XML", false}});
+		b.advance();
+		expect(b.waiting()).to_be_true();
+		b.advance();
+		expect(b.waiting()).to_be_true();
+		expect(event_of(b.collect())).to_equal(static_cast<int>(BrowseEvent::None));
+		b.advance();
+		expect(b.waiting()).to_be_false();
+		expect(event_of(b.collect())).to_equal(kArrived);
+		expect(b.entry_count()).to_equal(2);
+		expect(b.shown()).to_be_true();
+		b.end();
+	});
+
+	it("walks past the twentieth entry without listing again", _ {
+		FileBrowse b;
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		b.set_lister(&lister);
+		b.begin({});
+		b.open("SAMPLES", "", "SAMPLES");
+		std::vector<std::pair<std::string, bool>> many;
+		for (int i = 0; i < 50; ++i) {
+			many.emplace_back(std::format("S{:03}.WAV", i), false);
+		}
+		lister.land("SAMPLES", many);
+		b.advance();
+		(void)b.collect();
+		(void)b.step(30);
+		expect(b.file_index()).to_equal(30);
+		(void)b.step(19);
+		expect(b.file_index()).to_equal(49);
+		(void)b.step(1);
+		expect(b.file_index()).to_equal(0); // the walk wraps at the folder's end
+		expect(lister.requested.size()).to_equal(std::size_t{1});
+		b.end();
+	});
+
+	it("drops a listing still out when the visit ends", _ {
+		FileBrowse b;
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		b.set_lister(&lister);
+		b.begin({});
+		b.open("SONGS", "", "SONGS");
+		b.end();
+		expect(lister.dropped).to_equal(1);
+		expect(b.waiting()).to_be_false();
+		expect(b.shown()).to_be_false();
+	});
+
 	it("opens a folder on the entry asked for, and is busy until the listing is collected", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		expect(b.core.busy()).to_be_true();
@@ -71,7 +132,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("steps whole slots with SHIFT, past a slot's letter variations, in both directions", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b{"SONG"};
 		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
 		(void)b.land();
@@ -88,7 +149,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("steps one entry with SHIFT where there is no slot prefix", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SLOTS", "SONG003A.XML", "SLOTS");
 		(void)b.land();
@@ -97,7 +158,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("moves one entry a turn and wraps at the end", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();
@@ -113,7 +174,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("goes into a folder and comes back out onto it, and has nowhere above the top", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "LIVE", "SONGS");
 		(void)b.land();
@@ -132,7 +193,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("predicts the entry a typed letter starts, and undoes a letter none starts", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();
@@ -146,7 +207,7 @@ describe file_browse("the browse core", $ {
 	});
 
 	it("walks the text cursor within the text and no further", _ {
-		CleanListing clean;
+		QuietAudio quiet;
 		Browse b;
 		b.core.open("SONGS", "SONG001.XML", "SONGS");
 		(void)b.land();

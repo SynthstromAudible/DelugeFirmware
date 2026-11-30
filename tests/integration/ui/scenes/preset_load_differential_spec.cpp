@@ -408,7 +408,7 @@ public:
 			                                                     spec_.root == Root::Clip ? song_.song.clip : nullptr);
 		}
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.catalogue = &deluge::gui::shell_host::catalogue();
+		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_load = &deluge::gui::shell_host::preset_load();
 		ctx.ports.favourites = &deluge::gui::shell_host::favourites();
 		ctx.ports.card_actions = &cards_;
