@@ -457,7 +457,7 @@ void InstrumentLoad::beginWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::UnusedSlot) {
 		// Counted for the preset-load gate (AQ-SLOT): a walk begun.
 		slotScans_++;
-		slot_scan_.arm(presetFolderReader, walkOut_.dirPath, walkOut_.outputType);
+		slot_scan_.arm(walkLister_, walkOut_.dirPath, walkOut_.outputType);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Navigate) {

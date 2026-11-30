@@ -22,7 +22,8 @@
 #include "gui/ui/load/confirm_preset.h"
 #include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/load/preset_walk.h"
-#include "gui/ui/load/slot_name_scan.h"
+#include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "playback/render_requests.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
@@ -345,8 +346,10 @@ private:
 	/// The Unlaunched search, a folder at a time. Holds its OWN listing, so it reads folders without
 	/// touching what the browser is showing.
 	PresetWalk walk_machine_{};
-	/// The UnusedSlot walk: one folder read naming a new instrument's slot. Like @ref walk_machine_, it holds its own
-	/// listing.
+	/// The walks' lister. A walk runs only from a view, when no browser is up, so it never lists while the browsers'
+	/// lister does; `HostLister` refuses a walk's request made while it does, and counts it.
+	deluge::gui::shell_host::HostLister walkLister_{};
+	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
 	SlotNameScan slot_scan_{};
 	/// The Navigate walk: the preset scroll, a window at a time, into its own listing.
 	PresetNavigation navigation_{};

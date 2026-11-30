@@ -4,6 +4,8 @@
 
 #include "support/song_fixture.h"
 
+#include "gui/ui/browser/default_name.h"
+#include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "gui/ui/shell_host/walks/walk_listing.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -27,6 +29,7 @@ using deluge::gui::shell_host::drop_unavailable;
 using deluge::gui::shell_host::hit_of;
 using deluge::gui::shell_host::WalkHit;
 using deluge::ui::scenes::bind::FolderListing;
+using deluge::ui::scenes::bind::SongInstruments;
 using deluge::ui::scenes::bind::test::FakeEntry;
 using deluge::ui::scenes::bind::test::FakeLister;
 
@@ -106,6 +109,53 @@ describe preset_walks("the preset walks", $ {
 			const WalkHit file = hit_of(l, l.search("FILE.XML").index);
 			expect(file.instrument).to_be_null();
 			expect(file.inSong).to_be_false();
+		});
+	});
+
+	context("SlotNameScan", _ {
+		it("lists the folder's files and the song's synths, no folders, and names the slot after the highest", _ {
+			FakeLister lister;
+			deluge::gui::SlotNameScan scan;
+			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
+			expect(scan.tick()).to_be_true();
+			expect(lister.requested.size()).to_equal(std::size_t{1});
+			expect(lister.requested[0].path).to_equal(std::string{"SYNTHS"});
+			expect(lister.requested[0].allow_folders).to_be_false();
+			expect(static_cast<int>(lister.requested[0].song_instruments))
+			    .to_equal(static_cast<int>(SongInstruments::SYNTH));
+			lister.land_entries("SYNTHS", {{"BASS.XML"}, {"SYNT004.XML"}, {"SYNT010.XML", false, true, 1}, {"ZED.XML"}});
+			expect(scan.tick()).to_be_false();
+			expect(scan.result().value_or("")).to_equal(std::string{"SYNT011"});
+		});
+
+		it("names a kit's slot from the kits", _ {
+			FakeLister lister;
+			deluge::gui::SlotNameScan scan;
+			scan.arm(lister, "KITS", OutputType::KIT);
+			lister.land_entries("KITS", {{"KIT007.XML"}, {"KIT012.XML"}});
+			expect(scan.tick()).to_be_false();
+			expect(scan.result().value_or("")).to_equal(std::string{"KIT013"});
+		});
+
+		it("names the first slot in a folder with nothing before the numbered names", _ {
+			FakeLister lister;
+			deluge::gui::SlotNameScan scan;
+			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
+			lister.land_entries("SYNTHS", {{"ZED.XML"}});
+			expect(scan.tick()).to_be_false();
+			expect(scan.result().value_or("")).to_equal(deluge::gui::browser::nextSlotName({}, "SYNT"));
+		});
+
+		it("keeps waiting while the lister waits, and fails with the lister's error", _ {
+			FakeLister lister;
+			deluge::gui::SlotNameScan scan;
+			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
+			expect(scan.tick()).to_be_true();
+			expect(scan.tick()).to_be_true();
+			expect(scan.running()).to_be_true();
+			lister.fail(static_cast<int16_t>(Error::SD_CARD));
+			expect(scan.tick()).to_be_false();
+			expect(static_cast<int>(scan.result().error())).to_equal(static_cast<int>(Error::SD_CARD));
 		});
 	});
 });
