@@ -20,6 +20,7 @@
 #include "model/topology/instance_list.h"
 #include "project/topology/ids.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -50,16 +51,24 @@ struct InstanceTable {
 	/// @param output An output.
 	/// @return Its track, or nullptr when the table has none for it (an output that joined the list since).
 	[[nodiscard]] const TrackInstances* find(const Output& output) const noexcept;
+
+	/// @brief @p output's track, the search starting at @p cursor and leaving it past the track found: a walk over the
+	///        outputs in list order finds each at once.
+	/// @param output An output.
+	/// @param cursor Where to start; moved past the track found.
+	/// @return Its track, or nullptr.
+	[[nodiscard]] const TrackInstances* find(const Output& output, std::size_t& cursor) const noexcept;
 };
 
 /// @brief [interaction] Builds @p song's table from its instance store and publishes it, retiring the one it replaces
-///        through the engine's retire list. Called at the end of the outermost InstanceOperation, at load, and when a
-///        retire takes an output or clip the table may name.
+///        through the engine's retire list. On a failure to allocate, the table is withdrawn: readers read the records.
+///        Called at the end of the outermost InstanceOperation, at load, and when a retire takes an output or clip the
+///        table may name.
 /// @param song The current song.
-void publish_instances(::Song& song);
+void publish_instances(::Song& song) noexcept;
 
 /// @brief [interaction] Withdraws the published table, retiring it: its song is going.
-void clear_published_instances();
+void clear_published_instances() noexcept;
 
 /// @brief [audio] [interaction] The table published last.
 /// @return The table, or nullptr when none is published.
@@ -104,7 +113,7 @@ struct InstanceShadowCounts {
 
 /// @brief [audio] [interaction] Whether the published table holds @p song's instances: each output's track equal to
 ///        its instances, and an output the table has no track for holding none. Never follows a pointer from the
-///        table.
+///        table: a clip is compared with the one its record names.
 /// @param song The current song.
 /// @return True when they agree, or when no table is the song's.
 [[nodiscard]] bool instance_table_agrees(const ::Song& song) noexcept;

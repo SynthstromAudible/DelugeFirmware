@@ -321,7 +321,7 @@ moveAfterClipInstance:
 					}
 				}
 
-				// Look at the next ClipInstance
+				// Look at the next instance
 				i++;
 				otherInstance = i >= 0 && i < instances.size() ? std::optional{instances[i]} : std::nullopt;
 				if (otherInstance) {

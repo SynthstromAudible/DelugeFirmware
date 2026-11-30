@@ -25,7 +25,6 @@
 
 #include <optional>
 
-class ClipInstance;
 class InstrumentClip;
 class Instrument;
 class ParamManagerForTimeline;

@@ -60,9 +60,11 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 /// @param song   The song @p output is in.
 /// @param table  The table, or nullptr.
 /// @param output The output whose instances to read.
+/// @param cursor Where the table's search starts (instances_in's walk keeps it across the outputs).
 /// @return The list.
-[[nodiscard]] inline InstanceList instances_in(const ::Song& song, const InstanceTable* table, const Output& output) {
-	const TrackInstances* track = table != nullptr ? table->find(output) : nullptr;
+[[nodiscard]] inline InstanceList instances_in(const ::Song& song, const InstanceTable* table, const Output& output,
+                                               std::size_t& cursor) {
+	const TrackInstances* track = table != nullptr ? table->find(output, cursor) : nullptr;
 	const InstanceList list =
 	    track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}} : records_of(song, output);
 #ifdef DELUGE_HOST
@@ -94,12 +96,13 @@ template <class Visit>
 requires std::invocable<Visit&, Output&, InstanceList>
 void for_each_track(const ::Song& song, Visit&& visit) {
 	const InstanceTable* table = instances_table_of(song);
+	std::size_t cursor = 0;
 	if (const TopologySnapshot* snapshot = render_topology(song)) {
 #ifdef DELUGE_HOST
 		const uint32_t generation = topology_generation();
 #endif
 		for (const TrackView& track : snapshot->tracks) {
-			std::invoke(visit, *track.runtime, instances_in(song, table, *track.runtime));
+			std::invoke(visit, *track.runtime, instances_in(song, table, *track.runtime, cursor));
 		}
 #ifdef DELUGE_HOST
 		note_render_walk(true, topology_generation() != generation); // a change noted mid-walk is counted and fails
@@ -108,7 +111,7 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 	}
 	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
 		next = output->next; // read before the visit, beside the fields the visitor reads first
-		std::invoke(visit, *output, instances_in(song, table, *output));
+		std::invoke(visit, *output, instances_in(song, table, *output, cursor));
 	}
 #ifdef DELUGE_HOST
 	note_render_walk(false, false);

@@ -19,6 +19,7 @@
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
 #include "processing/engines/audio_engine.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -46,9 +47,8 @@ void destroy_table(void* table) {
 	delete static_cast<InstanceTable*>(table);
 }
 
-/// Puts @p next in the slot and retires what it held.
-void swap_in(std::unique_ptr<InstanceTable> next) {
-	AudioEngine::reserveRetirements(1);
+/// Puts @p next in the slot and retires what it held; the room on the retire list is made by the caller.
+void swap_in(std::unique_ptr<InstanceTable> next) noexcept {
 	if (InstanceTable* old = g_published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
 		AudioEngine::retireMemory(old, &destroy_table);
 	}
@@ -57,9 +57,16 @@ void swap_in(std::unique_ptr<InstanceTable> next) {
 } // namespace
 
 const TrackInstances* InstanceTable::find(const Output& output) const noexcept {
-	for (const TrackInstances& track : tracks) {
-		if (track.runtime == &output) {
-			return &track;
+	std::size_t cursor = 0;
+	return find(output, cursor);
+}
+
+const TrackInstances* InstanceTable::find(const Output& output, std::size_t& cursor) const noexcept {
+	for (std::size_t step = 0; step < tracks.size(); step++) {
+		const std::size_t at = (cursor + step) % tracks.size();
+		if (tracks[at].runtime == &output) {
+			cursor = at + 1;
+			return &tracks[at];
 		}
 	}
 	return nullptr;
@@ -70,49 +77,67 @@ std::span<const InstanceView> InstanceTable::of(const Output& output) const noex
 	return track != nullptr ? std::span<const InstanceView>{track->views} : std::span<const InstanceView>{};
 }
 
-void publish_instances(::Song& song) {
-	// Every clip either list holds, by id, so each instance's clip is found once per publish
-	std::vector<std::pair<uint32_t, Clip*>> clips;
-	clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
-	for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
-		for (Clip* clip : *list) {
-			clips.emplace_back(clip->id(), clip);
+void publish_instances(::Song& song) noexcept {
+	// Room on the retire list and the table first, with the render running; on a failure the table is withdrawn, so
+	// readers read the records rather than a table that is no longer theirs
+	try {
+		AudioEngine::reclaimRetired(); // the tables earlier publishes retired, freed once the render is past them
+		AudioEngine::reserveRetirements(1);
+		// Every clip either list holds, by id, so each instance's clip is found once per publish
+		std::vector<std::pair<uint32_t, Clip*>> clips;
+		clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
+		for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+			for (Clip* clip : *list) {
+				clips.emplace_back(clip->id(), clip);
+			}
 		}
-	}
-	std::ranges::sort(clips, {}, &std::pair<uint32_t, Clip*>::first);
-	const auto clip_for = [&](project::ClipId id) -> Clip* {
-		const auto at = std::ranges::lower_bound(clips, std::to_underlying(id), {}, &std::pair<uint32_t, Clip*>::first);
-		return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
-	};
+		std::ranges::sort(clips, {}, &std::pair<uint32_t, Clip*>::first);
+		const auto clip_for = [&](project::ClipId id) -> Clip* {
+			const auto at =
+			    std::ranges::lower_bound(clips, std::to_underlying(id), {}, &std::pair<uint32_t, Clip*>::first);
+			return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
+		};
 
-	auto table = std::make_unique<InstanceTable>();
-	table->song = &song;
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		const project::TrackId id{output->id().value_or(0)};
-		TrackInstances& track = table->tracks.emplace_back(TrackInstances{.id = id, .runtime = output});
-		const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
-		if (record == nullptr) {
-			continue; // an output the records do not hold yet holds no instance
+		auto table = std::make_unique<InstanceTable>();
+		table->song = &song;
+		table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
+		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+			const project::TrackId id{output->id().value_or(0)};
+			TrackInstances& track = table->tracks.emplace_back(TrackInstances{.id = id, .runtime = output});
+			const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
+			if (record == nullptr) {
+				continue; // an output the records do not hold yet holds no instance
+			}
+			track.views.reserve(record->instances.size());
+			for (const project::Instance& instance : record->instances) {
+				track.views.push_back(
+				    InstanceView{.id = instance.id,
+				                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
+				                 .pos = instance.pos,
+				                 .length = instance.length});
+			}
 		}
-		track.views.reserve(record->instances.size());
-		for (const project::Instance& instance : record->instances) {
-			track.views.push_back(
-			    InstanceView{.id = instance.id,
-			                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
-			                 .pos = instance.pos,
-			                 .length = instance.length});
-		}
-	}
-	AudioExcludedSection section; // the render reads the slot: swap it with the render held off
-	swap_in(std::move(table));
+		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
+		swap_in(std::move(table));
 #ifdef DELUGE_HOST
-	g_publishes.fetch_add(1, std::memory_order_relaxed);
+		g_publishes.fetch_add(1, std::memory_order_relaxed);
 #endif
+	} catch (...) {
+		AudioExcludedSection section;
+		// The old table cannot go on the retire list without room: it is let go of, not freed
+		(void)g_published.exchange(nullptr, std::memory_order_acq_rel);
+	}
 }
 
-void clear_published_instances() {
-	AudioExcludedSection section;
-	swap_in(nullptr);
+void clear_published_instances() noexcept {
+	try {
+		AudioEngine::reserveRetirements(1);
+		AudioExcludedSection section;
+		swap_in(nullptr);
+	} catch (...) {
+		AudioExcludedSection section;
+		(void)g_published.exchange(nullptr, std::memory_order_acq_rel); // let go of, not freed: no room to retire it
+	}
 }
 
 const InstanceTable* published_instances() noexcept {
@@ -144,7 +169,9 @@ bool instance_table_agrees(const ::Song& song) noexcept {
 	if (table == nullptr) {
 		return true;
 	}
-	// Each output's track against its records; an output the table has no track for must hold none
+	// Each output's track against its records, clips compared by pointer to the clip each record names; an output the
+	// table has no track for must hold none. A track for an output since taken off the list is not a difference: no
+	// reader asks the table for it, and its retire, or the next refresh, republishes.
 	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const project::Track* record =
 		    output->id() ? song.project.topology.track(project::TrackId{*output->id()}) : nullptr;
@@ -159,11 +186,11 @@ bool instance_table_agrees(const ::Song& song) noexcept {
 		if (track->views.size() != held) {
 			return false;
 		}
-		for (size_t i = 0; i < held; i++) {
+		for (std::size_t i = 0; i < held; i++) {
 			const InstanceView& view = track->views[i];
 			const project::Instance& instance = record->instances[i];
-			const uint32_t clip = view.clip != nullptr ? view.clip->id() : 0;
-			if (view.id != instance.id || clip != std::to_underlying(instance.clip) || view.pos != instance.pos
+			const Clip* named = std::to_underlying(instance.clip) != 0 ? clip_named(song, instance.clip) : nullptr;
+			if (view.id != instance.id || view.clip != named || view.pos != instance.pos
 			    || view.length != instance.length) {
 				return false;
 			}

@@ -1399,14 +1399,6 @@ void testTwoOutputsOneIdInFile() {
 		check(deluge::harness::topology_incoherence(*song).empty(), "topology: the records follow an added instance");
 	}
 	{
-		// Room for an instance is storage, not an instance
-		const uint32_t before = deluge::model::topology_generation();
-		deluge::edits::Context reserve_ctx{*song, song->project};
-		(void)deluge::edits::writes::reserve(reserve_ctx, *synths[0], 1);
-		check(deluge::model::topology_generation() == before,
-		      "topology: reserving room for an output's instances does not mark the topology");
-	}
-	{
 		// A first id makes a drum one the topology counts; a second changes nothing it counts
 		GateDrum drum;
 		const uint32_t before = deluge::model::topology_generation();

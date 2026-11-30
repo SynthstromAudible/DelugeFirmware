@@ -28,6 +28,7 @@
 #include "project/topology/topology.h"
 
 #include <optional>
+#include <utility>
 
 namespace deluge::bridge {
 namespace {
@@ -117,7 +118,10 @@ Topology read_topology(::Song& song, Topology& ids) {
 
 void refresh_topology(::Song& song) {
 	Topology& records = song.project.topology;
-	records.assign_lists(read_topology(song, records));
+	Topology read = read_topology(song, records);
+	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
+	AudioExcludedSection section;
+	records.assign_lists(std::move(read));
 }
 
 void refresh_topology_if_dirty(::Song& song) {

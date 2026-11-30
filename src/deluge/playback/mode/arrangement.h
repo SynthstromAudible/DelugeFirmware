@@ -25,7 +25,6 @@ namespace deluge::model {
 struct InstanceView;
 } // namespace deluge::model
 
-class ClipInstance;
 class Output;
 class Song;
 

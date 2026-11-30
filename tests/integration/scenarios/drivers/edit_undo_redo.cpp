@@ -150,7 +150,11 @@ void check_topology(const char* when) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;
 	}
-	if (!deluge::model::instance_table_agrees(*currentSong)) {
+	if (deluge::model::instances_table_of(*currentSong) == nullptr) {
+		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: no instance table is published for the song\n", when);
+		failures++;
+	}
+	else if (!deluge::model::instance_table_agrees(*currentSong)) {
 		std::fprintf(io.err, "INSTANCE-TABLE FAIL after %s: the published instance table is not the instances\n", when);
 		failures++;
 	}

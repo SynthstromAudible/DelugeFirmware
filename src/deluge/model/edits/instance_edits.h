@@ -21,9 +21,6 @@ class Topology;
 /// inverse, made from the data it replaced, so undo and redo restore an instance under the id it had.
 namespace deluge::edits {
 
-/// @return The index of the instance with @p id in @p output's arrangement in @p song, or nullopt.
-[[nodiscard]] std::optional<int32_t> instance_index(const ::Song& song, const Output& output, project::InstanceId id);
-
 /// @brief [interaction] Removes the instance @p id from @p output's arrangement, then its clip if that is an
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
 ///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
@@ -57,12 +54,9 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip);
 /// @brief Erases every instance of @p output.
 void clear(Context& ctx, Output& output);
 
-/// @brief Swaps two outputs' instances, ids kept (an instrument replaced by another).
+/// @brief Swaps two outputs' instances, ids kept (an instrument replaced by another), and the instances a load staged
+///        on them. Both outputs must have ids: the records hold no track for one without.
 void swap(Context& ctx, Output& a, Output& b);
-
-/// @brief Makes room for @p count more instances in @p output's arrangement.
-/// @return Whether there is room.
-[[nodiscard]] bool reserve(Context& ctx, Output& output, std::size_t count);
 
 } // namespace writes
 

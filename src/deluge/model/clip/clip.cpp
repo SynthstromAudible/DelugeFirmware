@@ -1114,7 +1114,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			if (type == ClipType::AUDIO) {
 
 				// So, we want to create a bunch of repeats. Often there'll be many at the start which just repeat with
-				// untouched params, so that can all be one ClipInstance
+				// untouched params, so that can all be one instance
 
 				if (repeatCount >= 1) {
 					// The repeats so far end it, and a new instance begins for the repeat we're gonna record some

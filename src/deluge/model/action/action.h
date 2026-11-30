@@ -37,7 +37,6 @@ class Note;
 class ActionClipState;
 class RootUI;
 class Instrument;
-class ClipInstance;
 class Song;
 class Output;
 class Clip;

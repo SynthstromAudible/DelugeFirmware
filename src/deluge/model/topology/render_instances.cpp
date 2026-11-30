@@ -44,7 +44,8 @@ InstanceList records_of(const ::Song& song, const Output& output) {
 }
 
 InstanceList instances_of(const ::Song& song, const Output& output) {
-	return instances_in(song, instances_table_of(song), output);
+	std::size_t cursor = 0;
+	return instances_in(song, instances_table_of(song), output, cursor);
 }
 
 std::optional<InstanceView> instance_view(const ::Song& song, const Output& output, project::InstanceId id) {

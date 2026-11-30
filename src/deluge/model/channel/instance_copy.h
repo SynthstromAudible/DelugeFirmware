@@ -28,11 +28,11 @@ class Song;
 /// A take's arrangement instances on the working-copy channel (working_copy_table.h).
 ///
 /// While a take records into the arrangement, the render writes the instances it makes into a copy it owns, one per
-/// recording output, and reads its own from there; it writes no `Output::clipInstances`. Before every job, and before
-/// the interaction tier reads a take's instances, the commit brings each entry into the store with the instance Edits
-/// (no undo record, except for a linear take's own instance, whose creation and final length the commit records into
-/// the RECORD step). Applied entries that are closed leave the copy, their ids kept for the take's undo, so the copy
-/// needs room only for what a job's span adds.
+/// recording output, and reads its own from there; it writes no `Output::arrangement instances`. Before every job, and
+/// before the interaction tier reads a take's instances, the commit brings each entry into the store with the instance
+/// Edits (no undo record, except for a linear take's own instance, whose creation and final length the commit records
+/// into the RECORD step). Applied entries that are closed leave the copy, their ids kept for the take's undo, so the
+/// copy needs room only for what a job's span adds.
 namespace deluge::channel {
 
 /// The entries one copy holds between two commits.

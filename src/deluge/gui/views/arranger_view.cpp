@@ -192,7 +192,7 @@ void ArrangerView::moveClipToSession() {
 	}
 	Clip* clip = clipInstance->clip;
 
-	// Empty ClipInstance - can't do
+	// Empty instance - can't do
 	if (!clip) {
 		display->displayPopup(
 		    deluge::l10n::get(deluge::l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION));
@@ -553,9 +553,9 @@ void ArrangerView::clearArrangement() {
 	// One structural operation: the render's lanes and topology are published once, after the whole clear
 	deluge::modulation::LaneOperation operation;
 
-	// We go through deleting the ClipInstances one by one. This is actually quite inefficient, but complicated to
+	// We go through deleting the instances one by one. This is actually quite inefficient, but complicated to
 	// improve on because the deletion of the Clips themselves, where there are arrangement-only ones, causes the
-	// calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra ClipInstances don't exist at any
+	// calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra instances don't exist at any
 	// instant in time, or else it'll look at those to pick the new activeClip, which might not exist anymore.
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
 		for (int32_t i = instances_on(*output).size() - 1; i >= 0; i--) {
@@ -1383,7 +1383,7 @@ void ArrangerView::editPadAction(int32_t x, int32_t y, bool on) {
 	Output* output = outputsOnScreen[y];
 	uint32_t xScroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 
-	// Shift button pressed - clone ClipInstance to white / unique
+	// Shift button pressed - clone instance to white / unique
 	if (Buttons::isShiftButtonPressed() && (currentUIMode == UI_MODE_NONE)) {
 		if (on) {
 			cloneClipInstanceToWhite(output, x, y, xScroll);
@@ -1550,7 +1550,7 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 			clipInstance = createClipInstance(output, y, squareStart);
 		}
 		else {
-			// If still here, the ClipInstance overlaps this square, so select it
+			// If still here, the instance overlaps this square, so select it
 			press_instance(*output, clipInstance->id);
 
 			pressedHead = (clipInstance->pos >= squareStart);
@@ -1559,7 +1559,7 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 		}
 	}
 
-	// Or, if no ClipInstance anywhere to the left, make a new one
+	// Or, if no instance anywhere to the left, make a new one
 	else {
 		clipInstance = createClipInstance(output, y, squareStart);
 	}
@@ -1575,7 +1575,7 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 /// tries to create a new clip instance and assign a clip to that instance
 std::optional<InstanceView> ArrangerView::createClipInstance(Output* output, int32_t y, int32_t squareStart) {
 	std::optional<InstanceView> clipInstance;
-	// Decide what Clip / section to make this new ClipInstance
+	// Decide what Clip / section to make this new instance
 	Clip* newClip;
 
 	Output* lastOutputInteractedWith = currentSong->getOutputFromIndex(lastInteractedOutputIndex);
@@ -1703,7 +1703,7 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 	int32_t oldSquareStart = getPosFromSquare(x);
 	int32_t oldSquareEnd = getPosFromSquare(x + 1);
 
-	// Search for previously pressed ClipInstance
+	// Search for previously pressed instance
 	std::optional<InstanceView> clipInstance = pressed_instance();
 	if (!clipInstance) {
 		return;
@@ -1732,7 +1732,7 @@ void ArrangerView::adjustClipInstanceLength(Output* output, int32_t x, int32_t y
 
 		int32_t newLength = squareEnd - clipInstance->pos;
 
-		// Make sure it doesn't collide with next ClipInstance
+		// Make sure it doesn't collide with next instance
 		const std::optional<InstanceView> nextClipInstance = instance_after_pressed();
 		if (nextClipInstance) {
 			int32_t maxLength = nextClipInstance->pos - clipInstance->pos;
@@ -2252,17 +2252,10 @@ itsInvalid:
 		}
 	}
 
-	// Unless the order of elements and the Output both stay, the ClipInstance is taken out of its old place before it
-	// goes into the new one: make sure that insert cannot fail first.
+	// Unless the order of elements and the Output both stay, the instance is taken out of its old place and put into
+	// the new one
 	const bool movesInArray =
 	    newOutputToDragInto != pressedClipInstanceOutput || (!is_self(prevClipInstance) && !is_self(nextClipInstance));
-	if (movesInArray) {
-		deluge::edits::Context reserveCtx{*currentSong, currentSong->project};
-		if (!deluge::edits::writes::reserve(reserveCtx, *newOutputToDragInto, 1)) {
-			display->displayError(Error::INSUFFICIENT_RAM);
-			goto itsInvalid;
-		}
-	}
 
 	pressedClipInstanceIsInValidPosition = true;
 
@@ -3033,7 +3026,7 @@ ActionResult ArrangerView::horizontalEncoderAction(int32_t offset) {
 		}
 	}
 
-	// Encoder button not pressed - we'll just scroll (and possibly drag a ClipInstance horizontally)
+	// Encoder button not pressed - we'll just scroll (and possibly drag a instance horizontally)
 	else if (isUIModeWithinRange(horizontalEncoderScrollUIModes)) {
 
 		actionOnDepress = false;

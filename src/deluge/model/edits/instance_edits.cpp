@@ -83,21 +83,16 @@ namespace {
 }
 
 /// @brief Inserts an instance in position order into @p record.
-/// @return Its index.
-int32_t store_insert(project::Track& record, project::Instance instance) {
+void store_insert(project::Track& record, project::Instance instance) {
 	const auto at = std::ranges::lower_bound(record.instances, instance.pos, {}, &project::Instance::pos);
-	const int32_t index = static_cast<int32_t>(at - record.instances.begin());
 	AudioExcludedSection section; // the render may read the records for an output the table does not hold yet
 	record.instances.insert(at, instance);
-	bridge::mark_topology_dirty();
-	return index;
 }
 
 /// @brief Erases the instance at @p index of @p record.
 void store_erase(project::Track& record, int32_t index) {
 	AudioExcludedSection section;
 	record.instances.erase(record.instances.begin() + index);
-	bridge::mark_topology_dirty();
 }
 
 /// @brief Sets the instance at @p index of @p record: its position, length and clip, each when given.
@@ -114,15 +109,9 @@ void store_set(project::Track& record, int32_t index, std::optional<int32_t> pos
 	if (clip) {
 		instance.clip = record_clip(*clip);
 	}
-	bridge::mark_topology_dirty();
 }
 
 } // namespace
-
-std::optional<int32_t> instance_index(const ::Song& song, const Output& output, project::InstanceId id) {
-	const project::Track* record = record_of(song.project.topology, output);
-	return record != nullptr ? index_in(*record, id) : std::nullopt;
-}
 
 Error remove_instance_and_its_clip(Context& ctx, Output& output, project::InstanceId id, Action* step) {
 	deluge::modulation::LaneOperation operation; // one structural change: published once both are gone
@@ -150,7 +139,7 @@ std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* cl
 		return std::nullopt;
 	}
 	const project::InstanceId id = ctx.model.topology.mint_instance();
-	(void)store_insert(*record, project::Instance{.id = id, .clip = record_clip(clip), .pos = pos, .length = length});
+	store_insert(*record, project::Instance{.id = id, .clip = record_clip(clip), .pos = pos, .length = length});
 	return id;
 }
 
@@ -192,13 +181,13 @@ void clear(Context& ctx, Output& output) {
 	if (project::Track* record = record_of(ctx, output)) {
 		AudioExcludedSection section;
 		record->instances.clear();
-		bridge::mark_topology_dirty();
 	}
 }
 
 void swap(Context& ctx, Output& a, Output& b) {
 	model::InstanceOperation operation{ctx.song};
-	(void)record_of(ctx, a); // both made first: making one may move the other
+	a.loaded_instances.swap(b.loaded_instances); // a swap during a load: the instances the file held move too
+	(void)record_of(ctx, a);                     // both made first: making one may move the other
 	(void)record_of(ctx, b);
 	project::Track* record_a = record_of(ctx, a);
 	project::Track* record_b = record_of(ctx, b);
@@ -207,16 +196,6 @@ void swap(Context& ctx, Output& a, Output& b) {
 	}
 	AudioExcludedSection section;
 	std::swap(record_a->instances, record_b->instances);
-	bridge::mark_topology_dirty();
-}
-
-bool reserve(Context& ctx, Output& output, std::size_t count) {
-	project::Track* record = record_of(ctx, output);
-	if (record == nullptr) {
-		return false;
-	}
-	record->instances.reserve(record->instances.size() + count);
-	return true;
 }
 
 } // namespace writes
@@ -231,8 +210,8 @@ std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 	}
 	const project::InstanceId id = id_ ? *id_ : ctx.model.topology.mint_instance();
 	Inverse inverse = make_inverse<RemoveInstance>(track_, id);
-	(void)store_insert(
-	    *record, project::Instance{.id = id, .clip = record_clip(*clip), .pos = fields_.pos, .length = fields_.length});
+	store_insert(*record,
+	             project::Instance{.id = id, .clip = record_clip(*clip), .pos = fields_.pos, .length = fields_.length});
 	id_ = id;
 	return inverse;
 }
@@ -276,8 +255,7 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 	}
 	AudioExcludedSection section; // the render sees it gone from one place and in the other at once
 	store_erase(*from_record, *index);
-	(void)store_insert(*to_record,
-	                   project::Instance{.id = id_, .clip = moved.clip, .pos = pos_, .length = moved.length});
+	store_insert(*to_record, project::Instance{.id = id_, .clip = moved.clip, .pos = pos_, .length = moved.length});
 	return inverse;
 }
 

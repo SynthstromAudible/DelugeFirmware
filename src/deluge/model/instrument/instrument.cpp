@@ -33,7 +33,7 @@
 /*
 Instrument::~Instrument() {
     // Arrangement-only Clips won't get deallocated here - that'll happen from the Song.
-    // ClipInstances will all get deallocated by the vector destructor
+    // instances will all get deallocated by the vector destructor
 }
 */
 
