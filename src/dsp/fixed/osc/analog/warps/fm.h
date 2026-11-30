@@ -44,14 +44,9 @@ struct FmWarp {
 	/// How many octaves full-scale timbre moves the ratio, each way
 	static constexpr float kRatioOctaves = 8.f;
 
-	static uint32_t increment(uint32_t target_increment, const BlockParams& params) {
-		const float octaves = std::clamp(params.timbre.start, -1.f, 1.f) * kRatioOctaves;
-		float increment = static_cast<float>(target_increment) * std::exp2(octaves);
-		// Keep the warper below Nyquist, an octave at a time so it stays in tune with its target
-		while (increment >= 0x1p31f) {
-			increment *= 0.5f;
-		}
-		return static_cast<uint32_t>(increment);
+	/// A ratio of the target's own pitch, so the ratio holds whatever the target's transpose
+	static uint32_t increment(TargetPitch target, const BlockParams& params) {
+		return ratio_increment(target.increment, params.timbre.start, kRatioOctaves);
 	}
 
 	static BlockParams::Ramp feedback(const BlockParams& params) {
@@ -59,15 +54,15 @@ struct FmWarp {
 	}
 
 	/// Adds the sine times the depth to the target's phase offsets
-	static void publish(std::span<const float> rendered, const BlockParams& params, EffectsBuilder& target) {
-		const auto n = static_cast<int32_t>(rendered.size());
+	static void publish(const UnitOutput& rendered, const BlockParams& params, EffectsBuilder& target) {
+		const auto n = static_cast<int32_t>(rendered.samples.size());
 		std::span<uint32_t> offsets = target.phase_offset();
 		const float start = std::abs(params.colour.start) * kMaxDepth;
 		const float per_sample = (std::abs(params.colour.end) * kMaxDepth - start) / static_cast<float>(n);
 		Argon<float> depth = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
 		const Argon<float> depth_step{per_sample * 4.f};
 		for (int32_t i = 0; i < n; i += 4) {
-			const Argon<float> cycles = Argon<float>::Load(rendered.data() + i) * depth;
+			const Argon<float> cycles = Argon<float>::Load(rendered.samples.data() + i) * depth;
 			const Argon<uint32_t> sum = Argon<uint32_t>::Load(offsets.data() + i) + phase_of(cycles);
 			sum.StoreTo(offsets.data() + i);
 			depth = depth + depth_step;

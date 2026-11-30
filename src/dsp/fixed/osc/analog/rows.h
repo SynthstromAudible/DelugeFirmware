@@ -18,7 +18,9 @@
 
 #include "dsp/fixed/osc/analog/cores/saw.h"
 #include "dsp/fixed/osc/analog/cores/sine.h"
+#include "dsp/fixed/osc/analog/cores/square.h"
 #include "dsp/fixed/osc/analog/warps/fm.h"
+#include "dsp/fixed/osc/analog/warps/sync.h"
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -32,15 +34,17 @@ namespace deluge::dsp::fixed::analog {
 enum class Model : uint8_t {
 	SAW,
 	SINE,
+	SQUARE,
 };
-inline constexpr size_t kNumModels = 2;
+inline constexpr size_t kNumModels = 3;
 
 /// The warper type pad
 enum class WarpType : uint8_t {
 	OFF,
 	FM,
+	SYNC,
 };
-inline constexpr size_t kNumWarpTypes = 2; // OFF has no row
+inline constexpr size_t kNumWarpTypes = 3; // OFF has no row
 
 /// A row: the enum value a pad sets, and the type it stands for
 template <auto kKey, class T>
@@ -49,8 +53,8 @@ struct Row {
 	using Type = T;
 };
 
-using CoreRows = std::tuple<Row<Model::SAW, SawCore>, Row<Model::SINE, SineCore>>;
-using WarpRows = std::tuple<Row<WarpType::FM, FmWarp>>;
+using CoreRows = std::tuple<Row<Model::SAW, SawCore>, Row<Model::SINE, SineCore>, Row<Model::SQUARE, SquareCore>>;
+using WarpRows = std::tuple<Row<WarpType::FM, FmWarp>, Row<WarpType::SYNC, SyncWarp>>;
 
 namespace rows_internal {
 
@@ -78,7 +82,8 @@ static_assert(rows_internal::covers<WarpRows, WarpType>(1, kNumWarpTypes), "ever
 /// @return false if no row has @p key
 template <class Rows, class Key, class F>
 [[gnu::always_inline]] inline bool with_row(Key key, F&& f) {
-	return [&]<size_t... I>(std::index_sequence<I...>) {
+	// The inner lambda forced inline too: with a few rows GCC otherwise makes it a call, every block
+	return [&]<size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
 		return ((key == std::tuple_element_t<I, Rows>::key
 		             ? (f.template operator()<typename std::tuple_element_t<I, Rows>::Type>(), true)
 		             : false)

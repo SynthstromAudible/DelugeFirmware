@@ -1124,7 +1124,8 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				if (modulatorsActive[m]) {
+				// The virtual analog engine ramps a warper's level itself (as its colour)
+				if (modulatorsActive[m] && !synth_mode::usesAnalogOscillators(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
 					                                    - modulatorAmplitudeLastTime[m]),
@@ -1144,7 +1145,8 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	if (synth_mode::oscTypeApplies(synthMode)) {
+	// The virtual analog engine ramps the wave index itself (as the oscillator's colour)
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesAnalogOscillators(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),

@@ -21,6 +21,8 @@
 #include <cstdint>
 #include <cstring>
 
+class Sound;
+
 /// What a virtual analog warper does (the Mod 1 and Mod 2 menus' type). Saved as warpTypeToString()
 enum class AnalogWarpType : uint8_t {
 	OFF,
@@ -65,4 +67,20 @@ struct VirtualAnalogControls {
 	/// Each oscillator's output fed back into its phase, in cycles per unit of output
 	std::array<float, kNumSources> oscillatorFeedback;
 	std::array<Unit, kNumModulators> warpers;
+	/// Which were read for the block these are from (a voice's copy): one that wasn't starts its next block from that
+	/// block's controls, not from these
+	std::array<bool, kNumSources> oscillatorsRead;
+	bool warpersRead;
 };
+
+/// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
+/// (Sound::render), rather than by each voice
+struct VirtualAnalogBlock {
+	std::array<uint8_t, kNumSources> models;     ///< Each oscillator's core (analog::Model, as its value)
+	std::array<float, kNumSources> untransposed; ///< For sync: each oscillator's pitch before its transpose, a factor
+	uint32_t bandLimitAbove;                     ///< Band limit an oscillator whose increment is above this
+	bool anySync;                                ///< Whether either warper is set to sync
+};
+
+/// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)
+VirtualAnalogBlock virtualAnalogBlock(const Sound& sound);

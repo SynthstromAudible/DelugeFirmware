@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/fast_exp2.h"
 #include "dsp/fixed/osc/analog/core.h"
 #include <algorithm>
 #include <concepts>
@@ -32,18 +33,31 @@
 /// once, for every unit.
 namespace deluge::dsp::fixed::analog {
 
+/// A hard sync: the unit's phase restarts from 0 between two samples
+struct Reset {
+	int32_t sample; ///< The first sample after the restart
+	float fraction; ///< How long before that sample it restarted, in samples: in [0, 1)
+};
+
+/// The most resets a block can have: a warper below Nyquist wraps at most every other sample
+inline constexpr size_t kMaxResets = (kMaxBlock / 2) + 1;
+
 /// What the warpers left for one unit, for one block. An empty span means no warp gave it that effect
 struct Effects {
 	/// FM / PM: added to the phase each sample is read at, UQ32 (2^32 is a cycle; wraps). Every warp's offsets summed
 	std::span<const uint32_t> phase_offset;
+	/// Sync: where its phase restarts, in time order. Every warp's merged
+	std::span<const Reset> resets;
 };
 
 /// Collects what the warpers leave for one target over a block, into storage the caller owns
 class EffectsBuilder {
 public:
 	/// @param phase_offset_storage Room for the block's phase offsets, its size rounded up to 4
+	/// @param reset_storage Room for kMaxResets resets
 	/// @param n The block's length
-	EffectsBuilder(std::span<uint32_t> phase_offset_storage, size_t n) : phase_offset_{phase_offset_storage}, n_{n} {}
+	EffectsBuilder(std::span<uint32_t> phase_offset_storage, std::span<Reset> reset_storage, size_t n)
+	    : phase_offset_{phase_offset_storage}, resets_{reset_storage}, n_{n} {}
 
 	/// The target's phase offsets, for a warp to add into. All zero the first time a warp asks for them in a block, so
 	/// the first warp to give a target FM starts them and any other adds on top
@@ -55,10 +69,24 @@ public:
 		return phase_offset_.first(padded());
 	}
 
+	/// Restarts the target's phase. Kept in time order, so a second warp's resets merge with the first's
+	void add_reset(Reset reset) {
+		if (num_resets_ == resets_.size()) {
+			return;
+		}
+		size_t at = num_resets_++;
+		while (at > 0 && resets_[at - 1].sample > reset.sample) {
+			resets_[at] = resets_[at - 1];
+			at--;
+		}
+		resets_[at] = reset;
+	}
+
 	/// The effects the warps gave the target
 	[[nodiscard]] Effects effects() const {
 		return {.phase_offset = has_phase_offset_ ? std::span<const uint32_t>{phase_offset_.first(n_)}
-		                                          : std::span<const uint32_t>{}};
+		                                          : std::span<const uint32_t>{},
+		        .resets = std::span<const Reset>{resets_.first(num_resets_)}};
 	}
 
 	[[nodiscard]] size_t size() const { return n_; }
@@ -67,24 +95,59 @@ private:
 	[[nodiscard]] size_t padded() const { return (n_ + 3) & ~size_t{3}; }
 
 	std::span<uint32_t> phase_offset_;
+	std::span<Reset> resets_;
 	size_t n_;
+	size_t num_resets_ = 0;
 	bool has_phase_offset_ = false;
 };
 
-/// A warp type (FM, and later sync, sub, ...):
+/// The pitch a warper's is worked out from: its target's
+struct TargetPitch {
+	uint32_t increment;      ///< The target's phase increment, UQ32
+	uint32_t base_increment; ///< The same, before the target's own transpose: the note's pitch (sync follows this)
+};
+
+/// A warper's increment as a ratio of @p increment: 2^(timbre · @p octaves), timbre clamped to ±1. Kept below Nyquist
+/// an octave at a time, so it stays in tune with what it follows
+[[gnu::always_inline]] inline uint32_t ratio_increment(uint32_t increment, float timbre, float octaves) {
+	float ratioed = static_cast<float>(increment);
+	if (timbre != 0.f) {
+		ratioed *= fast_exp2(std::clamp(timbre, -1.f, 1.f) * octaves);
+	}
+	while (ratioed >= 0x1p31f) {
+		ratioed *= 0.5f;
+	}
+	return static_cast<uint32_t>(ratioed);
+}
+
+/// Where a unit's samples were read, for a warp that needs its own phase (sync)
+struct UnitTrack {
+	const uint32_t* phases; ///< Each sample's read phase, or null if they're a plain ramp
+	uint32_t before;        ///< The read phase of the sample before the block
+	uint32_t start;         ///< For a ramp: sample k was read at start + (k + 1) · increment
+	uint32_t increment;
+};
+
+/// A unit's rendered block: its samples (float, ±1) and where it read them
+struct UnitOutput {
+	std::span<const float> samples;
+	UnitTrack track;
+};
+
+/// A warp type (FM, sync, and later sub, ...):
 ///  - `Core`: its base shape, an OscillatorCore, rendered by the driver like any oscillator so that a warp can itself
 ///    be warped (warper 2 on warper 1)
-///  - `increment(target_increment, params)`: its pitch, a ratio of its target's
+///  - `increment(target, params)`: its pitch, from its target's (TargetPitch)
 ///  - `feedback(params)`: how much its base shape's output feeds back into its own phase (cycles per unit of output,
 ///    ramped across the block), 0 for none
-///  - `publish(rendered, params, target)`: turns its rendered block (float, ±1) into effects for its target
+///  - `publish(rendered, params, target)`: turns its rendered block (UnitOutput) into effects for its target
 template <class W>
-concept Warp = requires(uint32_t target_increment, const BlockParams& params, std::span<const float> rendered,
-                        EffectsBuilder& target) {
-	requires OscillatorCore<typename W::Core>;
-	{ W::increment(target_increment, params) } -> std::same_as<uint32_t>;
-	{ W::feedback(params) } -> std::same_as<BlockParams::Ramp>;
-	W::publish(rendered, params, target);
-};
+concept Warp =
+    requires(TargetPitch pitch, const BlockParams& params, const UnitOutput& rendered, EffectsBuilder& target) {
+	    requires OscillatorCore<typename W::Core>;
+	    { W::increment(pitch, params) } -> std::same_as<uint32_t>;
+	    { W::feedback(params) } -> std::same_as<BlockParams::Ramp>;
+	    W::publish(rendered, params, target);
+    };
 
 } // namespace deluge::dsp::fixed::analog

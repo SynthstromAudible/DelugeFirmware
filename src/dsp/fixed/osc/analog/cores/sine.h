@@ -47,7 +47,10 @@ struct SineCore {
 		return z * series;
 	}
 
-	static EdgeList edges(const Coeffs& /*coeffs*/) { return {}; }
+	static EdgeList edges(const Coeffs& /*coeffs*/) {
+		EdgeList none; // not `{}`, which zeroes its array: a memset every block
+		return none;
+	}
 };
 static_assert(OscillatorCore<SineCore>);
 
