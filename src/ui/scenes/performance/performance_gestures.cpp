@@ -84,7 +84,8 @@ void PerformanceScene::normal_pad(uint8_t x, uint8_t y, bool on, uint32_t now_ms
 				}
 				press.previous_knob_pos = state_.press[i].previous_knob_pos;
 				state_.press[i] = ColumnPress{};
-				log_press(i);
+				// Legacy logged this column without closing the step (`logPerformanceViewPress(i, false)`); with no
+				// press record that is nothing, and the step stays open for this press's write.
 			}
 		}
 		press_pad(x, y, now_ms);
@@ -105,7 +106,7 @@ void PerformanceScene::normal_pad(uint8_t x, uint8_t y, bool on, uint32_t now_ms
 		press.latched = true;
 	}
 	if (state_.mode == EditingMode::Off) {
-		log_press(x);
+		log_press();
 	}
 	update_change_status();
 }
@@ -240,6 +241,15 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED)});
 		return r;
 	}
+	// The peek's release goes back whatever else is held (`buttonAction`'s KEYBOARD release arm tests no SHIFT).
+	if (event.button == ButtonId::Keyboard && !event.on && keyboard_peek_from_ && ctx.lowering != nullptr
+	    && ctx.now_ms - *keyboard_peek_from_ >= ctx.lowering->hold_time_ms()) {
+		if (ports_ != nullptr && ports_->performance_root != nullptr) {
+			release_view_on_exit();
+			ports_->performance_root->leave();
+		}
+		return repainted();
+	}
 	if (event.button == ButtonId::Keyboard && ctx.shift) {
 		if (event.on) {
 			walk_editing_mode();
@@ -361,11 +371,9 @@ bool PerformanceScene::showing_param(deluge::plugin::ParamId param, int32_t knob
 		if (state_.last_press.param != param || ports_ == nullptr || ports_->performance == nullptr) {
 			return false;
 		}
-		bind::PerformanceParams& params = *ports_->performance;
-		const bool quantized = params.quantized_stutter(param);
-		state_.fx_display = FxDisplay{.param = param,
-		                              .value = quantized ? knob_pos : params.display_value(param, knob_pos),
-		                              .quantized = quantized};
+		// `possiblyRefreshPerformanceViewDisplay` shows the number, a quantized stutter's too (its length words are the
+		// pads' own display).
+		state_.fx_display = FxDisplay{.param = param, .value = ports_->performance->display_value(param, knob_pos)};
 		return true;
 	}
 	if (!state_.last_press.active && state_.mode != EditingMode::Param) {
@@ -527,7 +535,7 @@ bool PerformanceScene::any_press_changed() const {
 	return state_.backed_up && state_.backup != state_.press;
 }
 
-void PerformanceScene::log_press(uint8_t /*x*/) {
+void PerformanceScene::log_press() {
 	// No undo record carries the columns' press (their lit rows are re-derived from the song after an undo); the
 	// param writes made their own. The step they joined ends here, so the next press starts its own.
 	if (any_press_changed() && ports_ != nullptr && ports_->performance != nullptr) {
@@ -544,9 +552,17 @@ void PerformanceScene::rederive_presses() {
 		return;
 	}
 	// Only an undo or a redo: any other write to a column's param (a gold knob, MIDI, automation) leaves its press, as
-	// legacy's presses are left.
+	// legacy's presses are left, and is taken as the value the column now holds, so a later undo of something else
+	// leaves the column alone.
 	const uint32_t generation = ports_->performance->undo_generation();
 	if (generation == seen_undo_generation_) {
+		for (size_t x = 0; x < kColumns; x++) {
+			if (state_.layout[x].param && state_.press[x].current_knob_pos) {
+				if (const std::optional<int32_t> now = ports_->performance->knob_pos(*state_.layout[x].param)) {
+					state_.written[x] = *now;
+				}
+			}
+		}
 		return;
 	}
 	seen_undo_generation_ = generation;
@@ -572,21 +588,18 @@ void PerformanceScene::rederive_presses() {
 			}
 			continue;
 		}
-		press = ColumnPress{
-		    .row = static_cast<int8_t>(row - layout.row_values.begin()), .latched = true, .current_knob_pos = *now};
+		// Latched on the row it now lights, its reset value the value it holds: a tap or a reset lets it go (a write of
+		// the value it already has, which records nothing).
+		press = ColumnPress{.row = static_cast<int8_t>(row - layout.row_values.begin()),
+		                    .latched = true,
+		                    .previous_knob_pos = *now,
+		                    .current_knob_pos = *now};
+		state_.written[x] = *now;
 	}
 	// The song changed under the columns (an undo redraws the whole view): the view's own display again.
 	if (followed) {
 		state_.fx_display.reset();
 	}
-}
-
-void PerformanceScene::reset_presses() {
-	state_.press = {};
-	state_.backup = {};
-	state_.backed_up = false;
-	state_.first_press = PadPress{};
-	state_.last_press = PadPress{};
 }
 
 } // namespace deluge::ui::scenes::performance

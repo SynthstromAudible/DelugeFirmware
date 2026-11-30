@@ -26,7 +26,7 @@ public:
 	virtual void render_sidebar(SidebarImage& out) = 0;
 	/// @brief Whether a press of sidebar pad (@p x, @p y) leaves the performance view (the session grid's green and
 	/// blue
-	///        pads).
+	///        pads, while the sidebar is the view's: no VU meter over it, no menu over the view).
 	[[nodiscard]] virtual bool sidebar_pad_leaves(uint8_t x, uint8_t y) const = 0;
 	/// @brief A sidebar pad, as the session or arranger takes it.
 	virtual void sidebar_pad(uint8_t x, uint8_t y, bool on) = 0;

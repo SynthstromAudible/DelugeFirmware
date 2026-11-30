@@ -166,6 +166,12 @@ void forgetPerformanceLayoutRead();
 [[nodiscard]] deluge::ui::scenes::bind::PerformanceRoot& performance_root();
 /// @brief Apply the transition the performance view asked for this turn, after the scene's turn.
 void dispatchPerformanceRootOpens();
+/// @brief The performance view's graphics routine: the session's or arranger's per-frame cues beneath it.
+void performanceRootGraphicsRoutine();
+/// @brief The session's or arranger's own timer, under the performance view, when it is due.
+void performanceRootTimer();
+/// @return Milliseconds until that timer is due, or -1 with none set.
+[[nodiscard]] int32_t performanceRootTimerMs();
 
 /// @brief The layout file's bytes read into columns; none when they are not a layout file.
 [[nodiscard]] std::optional<deluge::ui::scenes::bind::PerformanceLayout>

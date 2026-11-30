@@ -38,9 +38,8 @@ inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind =
 class PerformanceScene final : public deluge::ui::shell::Scene {
 public:
 	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is kept only for it).
-	/// The
-	///        first visit of a boot starts on the default layout and asks for the card's layout file; later visits find
-	///        the columns, presses and edits as they were left.
+	///        The first visit of a boot starts on the default layout and asks for the card's layout file; later visits
+	///        find the columns, presses and edits as they were left.
 	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes, which
 	///        here only rebinds.
@@ -137,6 +136,7 @@ private:
 	void walk_editing_mode();
 	void reset_view();
 	void release_view_on_exit();
+	void quantize_stutter_rows();
 	void release_stutter();
 	void param_editor_pad(uint8_t x, uint8_t y, bool on);
 	void reset_column(uint8_t x);
@@ -153,8 +153,7 @@ private:
 	[[nodiscard]] bool restore_latched(uint8_t x) const;
 	void restore_latched_press(uint8_t x);
 	[[nodiscard]] bool any_press_changed() const;
-	void log_press(uint8_t x);
-	void reset_presses();
+	void log_press();
 	/// @}
 
 	[[nodiscard]] std::string_view fx_value_text(const FxDisplay& fx) const;

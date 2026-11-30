@@ -311,7 +311,9 @@ void HostEditSink::learned_written(const project::ParamAddress& address, int32_t
 		automationView.possiblyRefreshAutomationEditorGrid(of_song ? nullptr : clip, lane->kind, lane->id);
 	}
 	else {
-		(void)performanceViewShowsParam(address.id, knob_pos);
+		if (address.space == project::ParamSpace::ENGINE) {
+			(void)performanceViewShowsParam(address.id, knob_pos);
+		}
 	}
 }
 

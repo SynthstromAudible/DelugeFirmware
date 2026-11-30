@@ -103,14 +103,19 @@ void PerformanceScene::open(std::optional<deluge::project::ClipAddress> clip, co
 	if (layout_pending_) {
 		ports_->performance_layouts->request_read();
 	}
+	quantize_stutter_rows();
+}
+
+void PerformanceScene::quantize_stutter_rows() {
 	// `loadDefaultLayout`: a quantized stutter's column takes one row per stutter length.
-	if (ports_ != nullptr && ports_->performance != nullptr) {
-		for (size_t x = 0; x < kColumns; x++) {
-			ColumnLayout& column = state_.layout[x];
-			if (column.param && ports_->performance->quantized_stutter(*column.param)) {
-				column.row_values = kQuantizedStutterRowValues;
-				state_.saved.layout[x].row_values = kQuantizedStutterRowValues;
-			}
+	if (ports_ == nullptr || ports_->performance == nullptr) {
+		return;
+	}
+	for (size_t x = 0; x < kColumns; x++) {
+		ColumnLayout& column = state_.layout[x];
+		if (column.param && ports_->performance->quantized_stutter(*column.param)) {
+			column.row_values = kQuantizedStutterRowValues;
+			state_.saved.layout[x].row_values = kQuantizedStutterRowValues;
 		}
 	}
 }

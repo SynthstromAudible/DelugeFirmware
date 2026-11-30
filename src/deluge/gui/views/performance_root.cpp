@@ -23,6 +23,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
@@ -90,7 +91,10 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::
                                     .triplets = true,
                                     .context_type = &performanceContext,
                                     .mod_encoder_turned = &performanceKnobTurned,
-                                    .mod_encoder_pushed = &performanceKnobPushed},
+                                    .mod_encoder_pushed = &performanceKnobPushed,
+                                    .graphics_routine = &deluge::gui::shell_host::performanceRootGraphicsRoutine,
+                                    .legacy_timer = &deluge::gui::shell_host::performanceRootTimer,
+                                    .legacy_timer_ms = &deluge::gui::shell_host::performanceRootTimerMs},
     &performanceFocusRegained};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
@@ -98,11 +102,17 @@ bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) 
 		return false;
 	}
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	const bool had = scene.state().fx_display.has_value();
 	const bool shown = scene.showing_param(param, knob_pos);
-	// The redraw is the FX display's own: the notice drain's whole-screen render it causes must not take it down.
-	scene.expect_own_render();
-	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	if (shown || had != scene.state().fx_display.has_value()) {
+		// The redraw is the FX display's own when it shows the write: the notice drain's whole-screen render it causes
+		// must not take it down.
+		if (shown) {
+			scene.expect_own_render();
+		}
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 	return shown;
 }
 

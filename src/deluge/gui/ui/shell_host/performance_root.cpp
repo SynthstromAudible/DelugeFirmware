@@ -3,10 +3,13 @@
 ///        it; its transitions out deferred to `dispatchPerformanceRootOpens`, after the scene's turn.
 
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/session_view.h"
@@ -19,10 +22,13 @@
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "util/menu_entry.h"
 
 #include <cstring>
+#include <optional>
 #include <utility>
 
 namespace deluge::gui::shell_host {
@@ -36,32 +42,105 @@ bool in_arranger() {
 class HostPerformanceRoot final : public deluge::ui::scenes::bind::PerformanceRoot {
 public:
 	void render_sidebar(deluge::ui::scenes::bind::SidebarImage& out) override {
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		// One image kept across renders: the VU meter redraws its columns only when the level moved
+		// (`View::potentiallyRenderVUMeter`), leaving the last drawing in place otherwise.
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		if (in_arranger()) {
-			arrangerView.renderSidebar(0xFFFFFFFFu, image, occupancy);
-		}
-		else {
-			sessionView.renderSidebar(0xFFFFFFFFu, image, occupancy);
-		}
+		with_legacy_timer([&] {
+			if (in_arranger()) {
+				arrangerView.renderSidebar(0xFFFFFFFFu, image_, occupancy);
+			}
+			else {
+				sessionView.renderSidebar(0xFFFFFFFFu, image_, occupancy);
+			}
+		});
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t c = 0; c < kSideBarWidth; c++) {
-				const RGB& pad = image[y][kDisplayWidth + c];
+				const RGB& pad = image_[y][kDisplayWidth + c];
 				out[static_cast<size_t>(c)][static_cast<size_t>(y)] = {pad.r, pad.g, pad.b};
 			}
 		}
 	}
 
 	[[nodiscard]] bool sidebar_pad_leaves(uint8_t x, uint8_t y) const override {
-		return !in_arranger() && currentSong->persistentView.sessionLayout != SessionLayoutType::SessionLayoutTypeRows
+		return sidebar_pads_taken() && !in_arranger()
+		       && currentSong->persistentView.sessionLayout != SessionLayoutType::SessionLayoutTypeRows
 		       && x != kDisplayWidth && (y == GridMode::GREEN || y == GridMode::BLUE);
 	}
 
 	void sidebar_pad(uint8_t x, uint8_t y, bool on) override {
 		// `PerformanceView::padAction`'s sidebar arm.
-		if (view.knobFocus().vu_meter && view.knobMode() == 0) {
+		if (!sidebar_pads_taken()) {
 			return;
 		}
+		with_legacy_timer([&] { sidebar_pad_now(x, y, on); });
+	}
+
+	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs, the sidebar's VU meter (redrawn through the
+	///        scene's frame), the launch countdown popup and the launch playhead, as the session draws them.
+	void graphics_routine() {
+		sessionView.potentiallyUpdateCompressorLEDs();
+		if (!(in_arranger() && arrangerView.getClipForSelection()) && view.knobFocus().vu_meter
+		    && (view.knobMode() == 0 || view.vuMeterRendered())) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
+		const bool really_no_tick_square =
+		    !playbackHandler.isEitherClockActive() || currentUIMode == UI_MODE_EXPLODE_ANIMATION
+		    || currentUIMode == UI_MODE_IMPLODE_ANIMATION || in_arranger() || !session.launchEventAtSwungTickCount;
+		int32_t sixteenth_notes_remaining = 0;
+		if (!really_no_tick_square) {
+			sixteenth_notes_remaining = sessionView.displayLoopsRemainingPopup();
+		}
+		sessionView.potentiallyRenderClipLaunchPlayhead(really_no_tick_square, sixteenth_notes_remaining);
+	}
+
+	/// @brief `PerformanceView::timerCallback`, when the deadline the session or arranger set has passed: their own
+	///        `timerCallback` (a section pad's hold opening its repeats editor, the record-arming blink).
+	void run_due_timer() {
+		if (!legacy_deadline_ || static_cast<int32_t>(AudioEngine::audioSampleTimer - *legacy_deadline_) < 0) {
+			return;
+		}
+		legacy_deadline_.reset();
+		with_legacy_timer([] {
+			if (in_arranger()) {
+				(void)arrangerView.timerCallback();
+			}
+			else {
+				(void)sessionView.timerCallback();
+			}
+		});
+	}
+
+	/// @return Milliseconds until the session's or arranger's own timer is due, or -1 with none set.
+	[[nodiscard]] int32_t legacy_timer_ms() const {
+		if (!legacy_deadline_) {
+			return -1;
+		}
+		const int32_t samples = static_cast<int32_t>(*legacy_deadline_ - AudioEngine::audioSampleTimer);
+		return samples <= 0 ? 0 : (samples + 43) / 44;
+	}
+
+	/// @brief A session or arranger arm run under the performance view, the `UI_SPECIFIC` timer it sets or unsets taken
+	///        as theirs: legacy forwarded its whole timer to them, but here the timer is the shell's, so their deadline
+	///        is kept apart (`run_due_timer`) and the shell's put back.
+	template <typename F>
+	void with_legacy_timer(F&& arm) {
+		Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
+		const Timer before = timer;
+		arm();
+		if (timer.active != before.active || timer.triggerTime != before.triggerTime) {
+			if (timer.active) {
+				legacy_deadline_ = timer.triggerTime;
+			}
+			else {
+				legacy_deadline_.reset();
+			}
+			timer = before;
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
+	}
+
+	void sidebar_pad_now(uint8_t x, uint8_t y, bool on) {
 		if (in_arranger()) {
 			if (x == kDisplayWidth) {
 				arrangerView.handleStatusPadAction(y, on, getRootUI());
@@ -205,6 +284,13 @@ public:
 	}
 
 private:
+	/// @return Whether the sidebar's pads are the view's now: not under the VU meter, which takes them
+	///         (`PerformanceView::padAction`'s guard), and not under a menu, which hands every pad on: a grid-mode
+	///         pad's transition there would wait for the menu to close.
+	[[nodiscard]] static bool sidebar_pads_taken() {
+		return !(view.knobFocus().vu_meter && view.knobMode() == 0) && getCurrentUI() == getRootUI();
+	}
+
 	enum class Open : uint8_t { NONE, CLIP, LEAVE, MENU, SESSION_GRID };
 	struct GridPad {
 		uint8_t x = 0;
@@ -214,6 +300,8 @@ private:
 	Open pending_ = Open::NONE;
 	GridPad grid_pad_{};
 	bool session_active_ = false;
+	RGB image_[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+	std::optional<uint32_t> legacy_deadline_; ///< the session's or arranger's own `UI_SPECIFIC` deadline, in samples
 	bool session_used_ = false;
 };
 
@@ -230,6 +318,18 @@ deluge::ui::scenes::bind::PerformanceRoot& performance_root() {
 
 void dispatchPerformanceRootOpens() {
 	host_performance_root().dispatch();
+}
+
+void performanceRootGraphicsRoutine() {
+	host_performance_root().graphics_routine();
+}
+
+void performanceRootTimer() {
+	host_performance_root().run_due_timer();
+}
+
+int32_t performanceRootTimerMs() {
+	return host_performance_root().legacy_timer_ms();
 }
 
 } // namespace deluge::gui::shell_host

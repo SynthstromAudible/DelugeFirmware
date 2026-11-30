@@ -16,6 +16,7 @@ struct PerformanceLayout {
 	struct Column {
 		std::optional<deluge::plugin::ParamId> param; ///< none: an empty column
 		std::array<int32_t, 8> row_values{};          ///< knob positions, -64..64
+		std::array<bool, 8> rows_read{};              ///< which rows the file gave (the others keep their values)
 		bool held = false;                            ///< the file's hold status: the column's press is latched
 		std::optional<int8_t> held_row;               ///< the latched row
 		std::optional<int32_t> previous_knob_pos;     ///< where the latched param returns on release

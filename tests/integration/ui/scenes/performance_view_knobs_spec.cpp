@@ -3,20 +3,24 @@
 // quantized, and the gold knob's popup suppressed for the param the view already shows.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
+#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
+#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -39,6 +43,7 @@ deluge::ui::scenes::performance::PerformanceScene& scene() {
 struct PerformanceRig {
 	deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved_song = currentSong;
+	const uint32_t saved_samples = AudioEngine::audioSampleTimer;
 	PerformanceRig() {
 		currentSong = f.song;
 		scene().set_ports(&deluge::gui::shell_host::host_ports());
@@ -58,6 +63,7 @@ struct PerformanceRig {
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		scene().reset();
 		currentSong = saved_song;
+		AudioEngine::audioSampleTimer = saved_samples; // the examples move the clock
 	}
 	/// @brief The guest's timer: the shell takes the input fed since, and draws.
 	static void tick() { (void)performanceView.timerCallback(); }
@@ -249,6 +255,70 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		scene().set_editing_mode(deluge::ui::scenes::performance::EditingMode::Value);
 		expect(restarted()).to_be_true();
 		expect(restarted()).to_be_false();
+	});
+
+	it("runs the session's own timer beneath it: a held section pad opens its repeats editor", _ {
+		// `PerformanceView::timerCallback` forwarded to `sessionView.timerCallback`; here the session's deadline is kept
+		// apart from the shell's timer and run when due.
+		deluge::ui::scenes::spec::PopupCapture popups;
+		PerformanceRig rig;
+		rig.f.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+		int32_t row = -1; // the row the song's one clip is on
+		for (int32_t y = 0; y < kDisplayHeight && row < 0; y++) {
+			row = sessionView.getClipOnScreen(y) != nullptr ? y : -1;
+		}
+		expect(row).to_be_greater_than(-1);
+		PerformanceRig::pad(kDisplayWidth + 1, row, 64); // its section pad
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_SECTION_PAD));
+		expect(deluge::gui::shell_host::performanceRootTimerMs()).to_be_greater_than(-1);
+		popups.clear();
+		AudioEngine::audioSampleTimer += 400 * 44;
+		PerformanceRig::tick();
+		std::string seen;
+		for (const std::string& p : popups.seen()) {
+			seen += p;
+		}
+		expect(seen.find("Repeats") != std::string::npos || seen.find("Launch") != std::string::npos).to_equal(true);
+		PerformanceRig::pad(kDisplayWidth + 1, row, 0);
+	});
+
+	it("leaves the next whole-screen render alone after an outside write it did not show", _ {
+		PerformanceRig rig;
+		PerformanceRig::pad(0, 4, 127); // the low-pass frequency held, its FX display up
+		expect(performanceViewShowsParam(deluge::host::chains::param::kReverbAmount, 10)).to_be_false();
+		performanceView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
+		expect(scene().state().fx_display.has_value()).to_be_false();
+		PerformanceRig::pad(0, 4, 0);
+	});
+
+	it("shows an outside write to a quantized stutter column's param as a number, as main's refresh did", _ {
+		PerformanceRig rig;
+		deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		PerformanceRig::pad(kStutterColumn, 7, 127);
+		expect(std::string{scene().present_display().value}).to_equal("64ths"); // the pad's own display
+		const auto stutter = scene().state().layout[kStutterColumn].param;
+		expect(stutter.has_value()).to_be_true();
+		if (stutter) {
+			expect(performanceViewShowsParam(*stutter, 20)).to_be_true();
+			expect(std::string{scene().present_display().value})
+			    .to_equal(std::to_string(deluge::gui::shell_host::host_ports().performance->display_value(*stutter, 20)));
+		}
+		PerformanceRig::pad(kStutterColumn, 7, 0);
+	});
+
+	it("goes back on the peek's KEYBOARD release with SHIFT held, as main's release arm tests no SHIFT", _ {
+		PerformanceRig rig;
+		performanceViewOpenedByKeyboard();
+		AudioEngine::audioSampleTimer += 20 * 44;
+		PerformanceRig::tick();
+		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, true);
+		AudioEngine::audioSampleTimer += 2000 * 44;
+		PerformanceRig::tick();
+		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
+		AudioEngine::audioSampleTimer += 20 * 44;
+		PerformanceRig::tick();
+		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, false);
+		expect(getRootUI() == &performanceView).to_equal(false);
 	});
 
 	it("claims no write while another view is the root", _ {

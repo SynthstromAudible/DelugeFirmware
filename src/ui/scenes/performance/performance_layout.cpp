@@ -17,6 +17,9 @@ void PerformanceScene::poll_layout() {
 	case bind::LayoutRead::Absent:
 	case bind::LayoutRead::Malformed:
 		layout_pending_ = false; // the default layout, already in place
+		// Legacy laid the defaults out after its focus put the knobs on the song (`focusRegained`'s read): the
+		// stutter's quantizing reads true only then, which `open`, before the focus, may not have seen.
+		quantize_stutter_rows();
 		return;
 	case bind::LayoutRead::Ready:
 		layout_pending_ = false;
@@ -40,7 +43,10 @@ void PerformanceScene::apply_layout(const bind::PerformanceLayout& read) {
 				break;
 			}
 		}
-		column.row_values = c.row_values;
+		// A row the file does not give keeps the value it had, as legacy's reader left `defaultFXValues` alone.
+		for (size_t y = 0; y < kRows; y++) {
+			column.row_values[y] = c.rows_read[y] ? c.row_values[y] : state_.layout[x].row_values[y];
+		}
 		if (column.param && ports_ != nullptr && ports_->performance != nullptr
 		    && ports_->performance->quantized_stutter(*column.param)) {
 			column.row_values = kQuantizedStutterRowValues;
@@ -80,11 +86,14 @@ void PerformanceScene::save_layout() {
 		                                                 .held = press.latched,
 		                                                 .held_row = press.row,
 		                                                 .previous_knob_pos = press.previous_knob_pos};
-		state_.saved.layout[x] = column;
-		state_.saved.press[x] = press.latched ? press : ColumnPress{};
 	}
-	if (ports_ != nullptr && ports_->performance_layouts != nullptr) {
-		(void)ports_->performance_layouts->write(out);
+	// The card's copy is what was written: a refused write leaves the changes to save, as legacy's did.
+	if (ports_ == nullptr || ports_->performance_layouts == nullptr || !ports_->performance_layouts->write(out)) {
+		return;
+	}
+	for (size_t x = 0; x < kColumns; x++) {
+		state_.saved.layout[x] = state_.layout[x];
+		state_.saved.press[x] = state_.press[x].latched ? state_.press[x] : ColumnPress{};
 	}
 	update_change_status();
 }

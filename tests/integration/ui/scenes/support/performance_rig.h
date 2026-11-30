@@ -192,8 +192,7 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	}
 };
 
-/// @brief `PerformanceScene` hosted as legacy's root view (`performanceView`, `gui/views/performance_root.h`) on
-/// the
+/// @brief `PerformanceScene` hosted as legacy's root view (`performanceView`, `gui/views/performance_root.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
 ///        through the pad driver, greyout included).
@@ -212,7 +211,11 @@ public:
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		deluge::ui::scenes::performance::performance_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
+		// the sample clock where the side found it.
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::performance::performance_scene().reset();
+		AudioEngine::audioSampleTimer = saved_samples_;
 	}
 	ShimSide(const ShimSide&) = delete;
 	ShimSide& operator=(const ShimSide&) = delete;
@@ -312,6 +315,7 @@ private:
 	void (*reseed_)();
 	deluge::ui::scenes::spec::PopupCapture& popups_;
 	uint32_t idle_ms_;
+	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	AbsentLayouts layouts_;
 	deluge::ui::scenes::bind::Ports ports_{};
 	uint32_t base_samples_ = 0;
@@ -336,8 +340,9 @@ public:
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
-		deluge::ui::scenes::performance::performance_scene().set_ports(nullptr);
-		deluge::ui::scenes::performance::performance_scene().set_global_controls(nullptr);
+		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit.
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::performance::performance_scene().reset();
 	}
 	SceneSide(const SceneSide&) = delete;
 	SceneSide& operator=(const SceneSide&) = delete;

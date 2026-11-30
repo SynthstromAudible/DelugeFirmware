@@ -77,13 +77,13 @@ struct FxDisplay {
 	bool quantized = false; ///< the value is shown as a stutter length
 };
 
-/// @brief The scene's state.
 /// @brief What the card's layout file holds, the change status compares against.
 struct SavedLayout {
 	std::array<ColumnLayout, kColumns> layout{};
 	std::array<ColumnPress, kColumns> press{};
 };
 
+/// @brief The scene's state.
 struct PerformanceState {
 	std::array<ColumnLayout, kColumns> layout{};
 	SavedLayout saved{}; ///< the layout as last read from or written to the card

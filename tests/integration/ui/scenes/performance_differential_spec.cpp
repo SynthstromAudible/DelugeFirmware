@@ -124,9 +124,9 @@ diff::Mask sidebar_open() {
 	return m;
 }
 
-/// @brief The sidebar under an editing mode's greyout: legacy fades it in over `kGreyoutSpeed` and the shell greys it
-/// at
-///        once, a fade the root host's side settles (its frames reach legacy's pad driver, which ramps them).
+/// @brief The sidebar under an editing mode's greyout, on the scene's own shell: legacy fades it in over
+///        `kGreyoutSpeed` and that shell greys it at once; through the root view the pad driver ramps it, and it is
+///        compared there.
 diff::Mask greyed_sidebar() {
 	diff::Mask m;
 	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
@@ -576,7 +576,65 @@ describe performance_exits("the view's exits, through the root view, against leg
 		expect(e.shim_menu).to_be_true();
 	});
 });
+/// @brief The scene's own shell from a fresh visit, fed step by step, each step followed by its frame.
+struct Played {
+	perf::SceneSide& scene;
+	uint32_t ms = diff::kFirstFrameMs;
+	explicit Played(perf::SceneSide& side) : scene(side) {
+		scene.enter();
+		(void)scene.frame(ms);
+	}
+	void steps(const std::vector<diff::Step>& steps) {
+		for (const diff::Step& st : steps) {
+			scene.feed(st, ++ms);
+			(void)scene.frame(ms);
+		}
+	}
+	/// @brief A write to the song's @p param that is not the view's own and not an undo (a gold knob's), its own step.
+	void outside_write(deluge::plugin::ParamId param, int32_t knob_pos) {
+		(void)deluge::gui::shell_host::host_ports().performance->set_knob_pos(param, knob_pos);
+		deluge::gui::shell_host::host_ports().performance->close_step(); // the knob's turn ends its own step
+		(void)scene.frame(++ms);
+	}
+};
+
+describe performance_undo_follows("an undo's re-derived columns, which legacy's frames cannot show", $ {
+	namespace gp = deluge::host::chains::param;
+
+	it("lets a column an undo re-derived go when its lit row is tapped", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone
+		// The column follows the song onto the row its value is on (the low-pass frequency's default, row 7), latched
+		// (D227).
+		const std::optional<int8_t> lit = scene.state().press[0].row;
+		expect(lit).to_equal(std::optional<int8_t>{7});
+		expect(scene.state().press[0].latched).to_be_true();
+		if (lit) {
+			p.steps(Steps{}.pad(0, static_cast<uint8_t>(*lit)).s);
+			expect(scene.state().press[0].row.has_value()).to_be_false();
+		}
+		g_rig = nullptr;
+	});
+
+	it("keeps a latched column whose param a knob moved through an undo of another column", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.steps(Steps{}.pad(0, 2).s);               // the low-pass frequency latched on row 2
+		p.outside_write(gp::kLpfFrequency, 30);     // a gold knob moves it
+		p.steps(Steps{}.pad(1, 5).tap(ButtonId::Back).s); // another column latched, then undone
+		expect(scene.state().press[0].latched).to_be_true();
+		expect(scene.state().press[0].row).to_equal(std::optional<int8_t>{2});
+		g_rig = nullptr;
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
-            performance_outside_writes, performance_exits)
+            performance_outside_writes, performance_exits, performance_undo_follows)

@@ -87,6 +87,7 @@ void read_rows(Deserializer& reader, PerformanceLayout::Column& column) {
 			intToString(y + 1, row_name);
 			if (!std::strcmp(tag, row_name)) {
 				column.row_values[static_cast<size_t>(y)] = knob_from_file(reader.readTagOrAttributeValueInt());
+				column.rows_read[static_cast<size_t>(y)] = true;
 				break;
 			}
 		}
@@ -223,17 +224,22 @@ public:
 	}
 
 	bool write(const PerformanceLayout& layout) override {
-		layout_ = layout;
-		state_ = LayoutRead::Ready;
 		pending_write_ = layout;
+		bool written = false;
 		if (deluge::storage::bytes::usingByteChannel()) {
 			const std::string bytes = performance_layout_to_xml(layout);
-			if (deluge::storage::bytes::submitWrite(kPath, bytes.data(), static_cast<uint32_t>(bytes.size()))) {
-				return true;
-			}
+			written = deluge::storage::bytes::submitWrite(kPath, bytes.data(), static_cast<uint32_t>(bytes.size()));
 		}
-		return deluge::storage::bytes::runDuringBoot(
-		    [](void* ctx) { static_cast<HostPerformanceLayouts*>(ctx)->write_inline(); }, this);
+		if (!written) {
+			written = deluge::storage::bytes::runDuringBoot(
+			    [](void* ctx) { static_cast<HostPerformanceLayouts*>(ctx)->write_inline(); }, this);
+		}
+		// What a later read answers is what was written; a refused write leaves the last read in place.
+		if (written) {
+			layout_ = layout;
+			state_ = LayoutRead::Ready;
+		}
+		return written;
 	}
 
 private:

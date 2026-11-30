@@ -26,12 +26,14 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
@@ -60,6 +62,14 @@ struct RootViewTraits {
 	void (*mod_encoder_turned)() = nullptr;
 	/// The view's own half of a gold knob's push, before `root_knobs`'; true takes the push from them. Null for none.
 	bool (*mod_encoder_pushed)(uint8_t which, bool on) = nullptr;
+	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
+	/// none.
+	void (*graphics_routine)() = nullptr;
+	/// The legacy views' own timer the view hosts (the performance view's session or arranger): run before each tick,
+	/// it runs what is due; null for none.
+	void (*legacy_timer)() = nullptr;
+	/// Milliseconds until that timer is due, or -1 with none set; the view wakes by then.
+	int32_t (*legacy_timer_ms)() = nullptr;
 };
 
 /// @brief A legacy root view whose body is a scene.
@@ -200,15 +210,23 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
-	/// @brief Nothing: the scene draws on the shell's frames (`Scene::frame_driven`). `UI::graphicsRoutine` would
+	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
+	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one.
-	void graphicsRoutine() override {}
+	void graphicsRoutine() override {
+		if (traits_.graphics_routine != nullptr && current()) {
+			traits_.graphics_routine();
+		}
+	}
 
 	ActionResult timerCallback() override {
 		// Legacy's pad animation from this view runs on the pads alone (`AudioClipView::graphicsRoutine` stood down):
 		// the shell neither draws nor re-arms until it ends.
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH;
+		}
+		if (traits_.legacy_timer != nullptr) {
+			traits_.legacy_timer();
 		}
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
@@ -220,6 +238,7 @@ public:
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
 		rt.rearm(now, this);
+		wakeForLegacyTimer();
 		reassessGreyout();
 		return ActionResult::DEALT_WITH;
 	}
@@ -344,6 +363,22 @@ private:
 		greyout_ = now;
 		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
+	}
+
+	/// @brief Wake by the hosted legacy views' own timer, when it falls before the shell's next wake.
+	void wakeForLegacyTimer() {
+		if (traits_.legacy_timer_ms == nullptr || !current()) {
+			return;
+		}
+		const int32_t ms = traits_.legacy_timer_ms();
+		if (ms < 0) {
+			return;
+		}
+		const Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
+		const int32_t shell_samples = static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer);
+		if (!timer.active || shell_samples > ms * 44) {
+			uiTimerManager.setTimer(TimerName::UI_SPECIFIC, ms);
+		}
 	}
 
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
