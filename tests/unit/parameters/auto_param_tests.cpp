@@ -259,6 +259,29 @@ TEST(AutoParamTests, RenderReadReusesCurveValueUntilABaselineChanges) {
 	CHECK_EQUAL(180, param.getCurrentValue());
 }
 
+TEST(AutoParamTests, OwnerClipValueEditUpdatesOnlyItsParameter) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	int32_t slot = param.getValueForRender();
+	CHECK_EQUAL(145, slot);
+	uint32_t baseline = parameter_baseline_epoch;
+	uint32_t version = parameter_value_epoch;
+	// A control writes the value without announcing it, then its collection updates just this parameter.
+	clip.setValueForOwner(160);
+	param.clipValueChangedLocally(&slot);
+	CHECK_EQUAL(180, slot);
+	CHECK_EQUAL(180, param.getValueForRender());
+	CHECK_EQUAL(180, param.getCurrentValue());
+	CHECK_EQUAL(baseline, parameter_baseline_epoch);
+	CHECK_EQUAL(version, parameter_value_epoch);
+	// Without a curve, the resolved value is the clip value.
+	param.deleteAutomationBasicForSetup();
+	clip.setValueForOwner(130);
+	param.clipValueChangedLocally(&slot);
+	CHECK_EQUAL(130, slot);
+	CHECK_EQUAL(130, param.getCurrentValue());
+}
+
 TEST(AutoParamTests, ValueChangesOutsidePlaybackAdvanceTheValueVersion) {
 	addCurve();
 	uint32_t version = parameter_value_epoch;

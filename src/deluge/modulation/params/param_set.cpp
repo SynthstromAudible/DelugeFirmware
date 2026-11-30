@@ -81,6 +81,11 @@ void verifyRenderValue(const ParamCollectionSummary& summary, int32_t p, int32_t
 }
 #endif
 
+void ParamSet::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
+	modelStack->autoParam->clipValueChangedLocally(renderValues() != nullptr ? resolvedSlot(modelStack->paramId)
+	                                                                         : nullptr);
+}
+
 void ParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	// The source's ramps stay with it.
 	forgetRampSteps();

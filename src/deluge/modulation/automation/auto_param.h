@@ -129,6 +129,7 @@ public:
 	void cloneFrom(AutoParam* other, bool copyAutomation) { AutoParamData::cloneFrom(other, copyAutomation); }
 	using AutoParamData::bindClipValue;
 	using AutoParamData::captureState;
+	using AutoParamData::clipValueChangedLocally;
 	using AutoParamData::deleteAutomationBasicForSetup;
 	using AutoParamData::init;
 	using AutoParamData::readFromFile;

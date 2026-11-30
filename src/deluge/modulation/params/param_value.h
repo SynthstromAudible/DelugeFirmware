@@ -113,10 +113,15 @@ public:
 		parameterBaselinesChanged();
 	}
 	void setValue(int32_t value) {
+		setValueForOwner(value);
+		parameterBaselinesChanged();
+	}
+	// Only the parameter bound to this value reads it. Its collection, which knows that parameter,
+	// then invalidates just it (ParamCollection::clipValueChanged) rather than every curve and collection.
+	void setValueForOwner(int32_t value) {
 		valueAtEdit_ = value;
 		presetAtEdit_ = getPresetValue();
 		presetAndOffset_ = (presetAndOffset_ & ~uintptr_t{3}) | uintptr_t{value != presetAtEdit_};
-		parameterBaselinesChanged();
 	}
 	// Used when replacing a zero baseline slot with the permanent zero baseline.
 	// Both baselines are equal, so retain even offsets hidden by saturation.

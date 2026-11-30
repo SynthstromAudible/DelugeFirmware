@@ -156,6 +156,12 @@ A curve reuses its evaluated value while the global baseline version
 automated parameters do not read the clip or preset layers. `ClipParamValue`
 edits, binding changes and baseline writes advance the version; code that
 writes baseline storage directly must call `parameterBaselinesChanged()`.
+A control edit of a clip value is the exception, since only its own parameter
+reads it: `ParamCollection::setValueFromControl` writes it with
+`setValueForOwner()`, and the collection's `clipValueChanged()` updates just that
+parameter's curve, held ramp and resolved value. Collections without resolved
+values announce the change globally instead. Turning a knob therefore doesn't
+make every curve evaluate and every collection resolve again.
 Attaching, copying or structurally editing a curve marks its evaluation as
 unchecked, so an emptied curve reads as unautomated.
 

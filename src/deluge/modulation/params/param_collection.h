@@ -105,6 +105,9 @@ public:
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
 	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
 	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
+	// After a control set a parameter's clip value with ClipParamValue::setValueForOwner(). Collections
+	// which know where they hold the parameter's resolved value invalidate only that parameter.
+	virtual void clipValueChanged(ModelStackWithAutoParam const* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
 	const int32_t objectSize;

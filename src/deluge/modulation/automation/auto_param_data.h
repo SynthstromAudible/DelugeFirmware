@@ -141,6 +141,18 @@ public:
 	// Stores back any ramp a collection holds for this parameter, as LazyParamNodeVector::get() does.
 	// Call before the collection holding the ramp rearranges its storage.
 	void storeHeldRamp() const { static_cast<void>(nodes.get()); }
+	// After setValueForOwner() changed this parameter's clip value: only its own curve and resolved
+	// value depend on it. slot, if given, is the resolved render value its collection holds.
+	void clipValueChangedLocally(int32_t* slot) {
+		// Stores any ramp the collection held, which was relative to the old value.
+		ParamNodeVector* curve = nodes.get();
+		if (curve != nullptr) {
+			curve->value.invalidate();
+		}
+		if (slot != nullptr) {
+			*slot = getValueForRender();
+		}
+	}
 	void rebindClipValueAfterMove(ClipParamValue* clip) {
 		// A held ramp is relative to the old binding's base.
 		storeHeldRamp();

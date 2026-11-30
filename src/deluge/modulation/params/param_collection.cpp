@@ -130,15 +130,22 @@ void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId c
 		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
 		return;
 	}
-	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated() || absolute) {
+	if (layer == ControlLayer::LIVE || absolute || clip == nullptr) {
 		param_stack->autoParam->setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
 		return;
 	}
-	actionLogger.recordUnautomatedParamChange(param_stack);
-	int32_t old_value =
-	    setClipValueFromControl(*getClipValueStorage(modelStack->paramId), param_stack->autoParam->data(), value);
-	view.notifyParamAutomationOccurred(param_stack->paramManager);
-	notifyParamModifiedInSomeWay(param_stack, old_value, false, true, true);
+	bool automated = param_stack->autoParam->isAutomated();
+	int32_t old_value = param_stack->autoParam->getCurrentValue();
+	if (old_value != value || automated) {
+		actionLogger.recordUnautomatedParamChange(param_stack);
+	}
+	// A clip value is read only by its own parameter, so invalidate just that parameter.
+	clip->setValueForOwner(value);
+	clipValueChanged(param_stack);
+	if (automated) {
+		view.notifyParamAutomationOccurred(param_stack->paramManager);
+	}
+	notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 }
 
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
@@ -186,6 +193,10 @@ int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAuto
 
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 	ticksTilNextEvent = 0;
+}
+
+void ParamCollection::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
+	parameterBaselinesChanged();
 }
 
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {

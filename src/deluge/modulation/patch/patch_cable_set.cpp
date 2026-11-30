@@ -146,6 +146,14 @@ Destination* PatchCableSet::getDestinationForParam(int32_t p) {
 const int32_t neutralRangeAdjustmentValue = 536870912;
 extern int32_t rangeFinalValues[];
 
+void PatchCableSet::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
+	PatchSource source = PatchSource::NOT_AVAILABLE;
+	ParamDescriptor destination;
+	dissectParamId(modelStack->paramId, &destination, &source);
+	uint8_t c = getPatchCableIndex(source, destination);
+	modelStack->autoParam->clipValueChangedLocally((c < kMaxNumPatchCables) ? &resolvedStrengths_[c] : nullptr);
+}
+
 void PatchCableSet::refreshResolved() const {
 	for (int32_t c = 0; c < kMaxNumPatchCables; ++c) {
 		resolvedStrengths_[c] = patchCables[c].param.getValueForRender();
