@@ -135,66 +135,38 @@ SECTIONS
 		.	= ALIGN(0x4);
 		abt_stack_end = .;
 	} >RAM012L
-	
-	.bss (NOLOAD) :
-	{
-		 _bss = .;
-		 PROVIDE(__bss_start__ = .);
-		 *(EXCLUDE_FILE (*src/deluge/gui/*.obj) .bss)
-		 *(EXCLUDE_FILE (*src/deluge/gui/*.obj) .bss.**)
-		 *(EXCLUDE_FILE (*src/deluge/gui/*.obj) COMMON)
-		 . = ALIGN(0x4);
-		 PROVIDE(__bss_end__ = .);
-		 _ebss = .;
-	} >RAM012L
-	
-	/* ALIGN(0x20) is only necessary for v0 bootloaders */
-  	.reset : ALIGN(0x20) /* 0x10 isn't enough. Not sure why any of this is necessary though. */
-	{
-        PROVIDE(program_code_start = .);
 
-		execute = .;
-		*start.S.obj (.text)
-		*start.S.obj (.rodata)
-		*start.S.obj (.data)
-		
-		*access.S.obj (.text)
-		*access.S.obj (.rodata)
-		*access.S.obj (.data)
-
-		*initsct.S.obj (.text)
-		*initsct.S.obj (.rodata)
-		*initsct.S.obj (.data)
-
-		*reset_handler.S.obj (.text)
-		*reset_handler.S.obj (.rodata)
-		*reset_handler.S.obj (.data)
-
-		*ttb_init.S.obj (.text)
-		*ttb_init.S.obj (.rodata)
-		*ttb_init.S.obj (.data)
-		address_end_reset = .;
-
-    } > RAM012L
-
-	/* GUI sources are compiled without LTO so their object paths survive.
-	 * Select their code before the internal .text wildcard. The filename '*'
-	 * also matches nested directories, so new GUI compilation units need no
-	 * linker changes. Shared COMDAT helpers follow the retained object copy.
-	 * resetprg relocates this section and synchronizes caches before constructors.
+	/* Everything placed in SDRAM. These output sections come before the internal
+	 * .bss, .text, .rodata and .data so that their name patterns win: the linker
+	 * gives an input section to the first rule that matches it, in script order.
+	 * The SDRAM layout is unchanged (text, rodata, data, exceptions, bss), so the
+	 * external heap still starts at __sdram_bss_end. resetprg relocates the loaded
+	 * sections and synchronizes caches before constructors; nothing that runs before
+	 * that may be placed here.
 	 */
 	.sdram_text : AT(__sdram_text_load)
 	{
 		. = ALIGN(4);
 		PROVIDE(__sdram_text_start = .);
 		*(.sdram_text .sdram_text*)
-		*src/deluge/gui/*.obj(.text .text.* .gnu.linkonce.t.*)
+		/* GUI code: everything owned by deluge::gui (classes, free functions, lambdas, local statics,
+		 * anonymous namespaces), selected by its mangled owner N6deluge3gui / NK6deluge3gui, plus
+		 * deluge::l10n and velocity_edit (still global namespaces).
+		 * New GUI code is covered automatically. Header code that GUI files instantiate, such as the
+		 * reverb models, keeps its own name and stays internal. Static destructors never run.
+		 */
+		*(.text.*ZN6deluge3gui* .text.*ZNK6deluge3gui* .text.*ZN6deluge4l10n* .text.*ZNK6deluge4l10n*)
+		*(.text.*ZN13velocity_edit*)
+		/* Non-virtual thunks for GUI classes with several bases: _ZThn<offset>_N6deluge3gui... */
+		*(.text.*_ZThn?_N6deluge3gui* .text.*_ZThn??_N6deluge3gui* .text.*_ZThn???_N6deluge3gui*)
+		*(.text.*_ZThn?_NK6deluge3gui* .text.*_ZThn??_NK6deluge3gui* .text.*_ZThn???_NK6deluge3gui*)
+		*(.text.exit*)
 
 		/* Cold code, selected by mangled name because LTO hides object paths.
 		 * Everything here runs only on load/save, at boot or at UI rate, never
 		 * in render or an ISR. LTO keeps one section per function (link flags).
 		 */
-		/* Song/preset/settings serialization: anything named *FromFile/*ToFile
+		/* Song/preset/settings serialization: anything named *FromFile or *ToFile
 		 * or taking a (De)Serializer. */
 		*(.text.*FromFile* .text.*ToFile* .text.*Serializer* .text.*Deserializer*)
 		*(.text._ZN14StorageManager* .text._ZN12FlashStorage* .text._ZN22RuntimeFeatureSettings*)
@@ -237,6 +209,98 @@ SECTIONS
 		PROVIDE(__sdram_text_end = .);
 	} > SDRAM
 
+    .sdram_rodata : AT(__sdram_rodata_load)
+    {
+        . = ALIGN(0x4);
+        PROVIDE(__sdram_rodata_start = .);
+        INPUT_SECTION_FLAGS(SHF_STRINGS) *(.rodata*) /* there's a bunch of different patterns for string constant sections */
+        *(.sdram_rodata)
+        *(.sdram_rodata*)
+        . = ALIGN(0x4);
+        PROVIDE(__sdram_rodata_end = .);
+    } > SDRAM
+
+	.sdram_data : AT(__sdram_data_load)
+	{
+        . = ALIGN(4);
+        PROVIDE(__sdram_data_start = .);
+        *(.sdram_data .sdram_data*)
+		/* GUI data, selected like .sdram_text: objects, statics, vtables and typeinfo (_ZT?N...) of
+		 * deluge::gui and deluge::l10n, and the fonts.
+		 */
+		*(.data.*ZN6deluge3gui* .data.*ZNK6deluge3gui* .data.*_ZT?N6deluge3gui*)
+		*(.rodata.*ZN6deluge3gui* .rodata.*ZNK6deluge3gui* .rodata.*_ZT?N6deluge3gui*)
+		*(.data.*ZN6deluge4l10n* .data.*_ZT?N6deluge4l10n* .rodata.*ZN6deluge4l10n* .rodata.*_ZT?N6deluge4l10n*)
+		*(.data*.font_* .rodata.font_*)
+        . = ALIGN(4);
+		KEEP(*(.sdram_data))
+        PROVIDE(__sdram_data_end = .);
+	} > SDRAM
+
+    .exceptions : AT(__reloc_sections_load) {
+        PROVIDE(__reloc_sections_start__ = .);
+        *(.ARM.extab)
+        *(.ARM.extab.*)
+        PROVIDE_HIDDEN(__exidx_start = .);
+         *(.ARM.exidx*)
+         *(.gnu.linkonce.armexidx.*)
+        PROVIDE_HIDDEN(__exidx_end = .);
+        PROVIDE(__reloc_sections_end__ = .);
+    } > SDRAM
+
+    .sdram_bss (NOLOAD) :
+    {
+        . = ALIGN(4);
+        PROVIDE(__sdram_bss_start = .);
+        *(.sdram_bss .sdram_bss*)
+		/* GUI storage, selected like .sdram_data. Cleared before constructors. */
+		*(.bss.*ZN6deluge3gui* .bss.*ZNK6deluge3gui* .bss.*ZN6deluge4l10n*)
+        . = ALIGN(4);
+		KEEP(*(.sdram_bss))
+        PROVIDE(__sdram_bss_end = .);
+    } > SDRAM
+	
+	.bss (NOLOAD) :
+	{
+		 _bss = .;
+		 PROVIDE(__bss_start__ = .);
+		 *(.bss)
+		 *(.bss.*)
+		 *(COMMON)
+		 . = ALIGN(0x4);
+		 PROVIDE(__bss_end__ = .);
+		 _ebss = .;
+	} >RAM012L
+	
+	/* ALIGN(0x20) is only necessary for v0 bootloaders */
+  	.reset : ALIGN(0x20) /* 0x10 isn't enough. Not sure why any of this is necessary though. */
+	{
+        PROVIDE(program_code_start = .);
+
+		execute = .;
+		*start.S.obj (.text)
+		*start.S.obj (.rodata)
+		*start.S.obj (.data)
+		
+		*access.S.obj (.text)
+		*access.S.obj (.rodata)
+		*access.S.obj (.data)
+
+		*initsct.S.obj (.text)
+		*initsct.S.obj (.rodata)
+		*initsct.S.obj (.data)
+
+		*reset_handler.S.obj (.text)
+		*reset_handler.S.obj (.rodata)
+		*reset_handler.S.obj (.data)
+
+		*ttb_init.S.obj (.text)
+		*ttb_init.S.obj (.rodata)
+		*ttb_init.S.obj (.data)
+		address_end_reset = .;
+
+    } > RAM012L
+
     .text : ALIGN(0x4) {
 		_stext = .;
 		
@@ -248,21 +312,6 @@ SECTIONS
         PROVIDE(program_code_end = .);
 
 	} > RAM012L
-
-    .sdram_rodata : AT(__sdram_rodata_load)
-    {
-        . = ALIGN(0x4);
-        PROVIDE(__sdram_rodata_start = .);
-        /* GUI constants, fonts, option tables and vtables are selected before
-         * internal .rodata/.data. Match paths so new GUI sources follow suit.
-         */
-        *src/deluge/gui/*.obj(.rodata .rodata.* .data.rel.ro .data.rel.ro.* .gnu.linkonce.r.*)
-        INPUT_SECTION_FLAGS(SHF_STRINGS) *(.rodata*) /* there's a bunch of different patterns for string constant sections */
-        *(.sdram_rodata)
-        *(.sdram_rodata*)
-        . = ALIGN(0x4);
-        PROVIDE(__sdram_rodata_end = .);
-    } > SDRAM
 
 	.rodata :
 	{
@@ -285,8 +334,8 @@ SECTIONS
 		address_start_data_ROM = .;
 		_data = .;
 		_sdata = .;
-		*(EXCLUDE_FILE (*src/deluge/gui/*.obj) .data)
-		*(EXCLUDE_FILE (*src/deluge/gui/*.obj) .data*)
+		*(.data)
+		*(.data*)
 		*(.igot.plt)
 		*(.got.plt) 
 		*(.got)
@@ -348,39 +397,18 @@ SECTIONS
 		PROVIDE(_nl_heap_end = .);
 	} > RAM012L
 
-	/* Resolve the forward load address after internal sections are laid out. */
+	/* Resolve the forward load addresses after internal sections are laid out.
+	 * The SDRAM sections precede .heap in the script, so their AT() must use these
+	 * symbols rather than ADDR(.heap) directly.
+	 */
 	__sdram_text_load = ADDR(.heap);
-
-	.sdram_data : AT(ADDR(.heap) + SIZEOF(.sdram_text))
-	{
-        . = ALIGN(4);
-        PROVIDE(__sdram_data_start = .);
-        *(.sdram_data .sdram_data*)
-        /* Initialized GUI objects and pointer arrays must be copied, not zeroed. */
-        *src/deluge/gui/*.obj(.data .data.* .gnu.linkonce.d.*)
-        . = ALIGN(4);
-		KEEP(*(.sdram_data))
-        PROVIDE(__sdram_data_end = .);
-	} > SDRAM
-
-    .exceptions : AT(ADDR(.heap) + SIZEOF(.sdram_text) + SIZEOF(.sdram_data) + SIZEOF(.sdram_rodata)) {
-        PROVIDE(__reloc_sections_start__ = .);
-        *(.ARM.extab)
-        *(.ARM.extab.*)
-        PROVIDE_HIDDEN(__exidx_start = .);
-         *(.ARM.exidx*)
-         *(.gnu.linkonce.armexidx.*)
-        PROVIDE_HIDDEN(__exidx_end = .);
-        PROVIDE(__reloc_sections_end__ = .);
-    } > SDRAM
-
-	__sdram_data_load = LOADADDR(.sdram_data);
+	__sdram_data_load = ADDR(.heap) + SIZEOF(.sdram_text);
 	/* Keep the boot image packed in text/data/rodata order even though
 	 * rodata is selected earlier and has a different SDRAM placement order.
 	 * resetprg uses each section's load address rather than a shared offset.
 	 */
 	__sdram_rodata_load = ADDR(.heap) + SIZEOF(.sdram_text) + SIZEOF(.sdram_data);
-	__reloc_sections_load = LOADADDR(.exceptions);
+	__reloc_sections_load = ADDR(.heap) + SIZEOF(.sdram_text) + SIZEOF(.sdram_data) + SIZEOF(.sdram_rodata);
 
 	/* Reset location counter to RAM012L. Warning: Changing relocation sections before that will require change here */
 	. = ADDR(.heap) + SIZEOF(.sdram_text) + SIZEOF(.sdram_data) + SIZEOF(.sdram_rodata) + SIZEOF(.exceptions);
@@ -395,17 +423,6 @@ SECTIONS
 
 	/* EVERYTHING PLACED AFTER END SECTION WILL NOT BE COPIED TO RAM!!!!! */
 	
-    .sdram_bss (NOLOAD) :
-    {
-        . = ALIGN(4);
-        PROVIDE(__sdram_bss_start = .);
-        *(.sdram_bss .sdram_bss*)
-        /* GUI storage excluded from internal BSS above; cleared before constructors. */
-        *src/deluge/gui/*.obj(.bss .bss.* .gnu.linkonce.b.* COMMON)
-        . = ALIGN(4);
-		KEEP(*(.sdram_bss))
-        PROVIDE(__sdram_bss_end = .);
-    } > SDRAM
 
 	.program_stack (INTERNAL_RAM_END - PROGRAM_STACK_SIZE) (NOLOAD) :
 	{
