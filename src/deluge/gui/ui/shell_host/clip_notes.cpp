@@ -11,6 +11,7 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -126,6 +127,15 @@ public:
 		deluge::model::live_note::melodic_off(*stack->addTimelineCounter(instrument.getActiveClip()),
 		                                      static_cast<MelodicInstrument&>(instrument), note.note, kDefaultLiftValue,
 		                                      active_on_instrument && playbackHandler.shouldRecordNotesNow());
+	}
+
+	void select_drum(PadNote note) override {
+		InstrumentClip* clip = instrument_clip_at(note.clip);
+		if (clip == nullptr || clip->output == nullptr || clip->output->type != OutputType::KIT) {
+			return;
+		}
+		Drum* drum = static_cast<Kit*>(clip->output)->getDrumFromNoteCode(clip, note.note);
+		instrumentClipView.setSelectedDrum(drum, true, nullptr, /*shouldSendMidiFeedback=*/false);
 	}
 
 	void set_auditioning(bool on) override {

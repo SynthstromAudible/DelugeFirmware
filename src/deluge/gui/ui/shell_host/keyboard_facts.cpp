@@ -11,9 +11,12 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "util/sound_menu_open.h"
 
 namespace deluge::gui::shell_host {
 
@@ -89,6 +92,9 @@ public:
 		    .kit_rows = static_cast<int32_t>(ic.noteRows.size()),
 		    .active_on_instrument = instrument.getActiveClip() == clip,
 		    .affect_entire = ic.affectEntire,
+		    .colour_offset = ic.colourOffset(),
+		    .scale = key.getCurrentScale(),
+		    .spelling = deluge::music::spelling_of(key),
 		};
 	}
 
@@ -113,6 +119,21 @@ public:
 	[[nodiscard]] std::span<const uint8_t> highlighted_notes() const override { return highlights().highlighted; }
 	[[nodiscard]] std::span<const uint8_t> norns_notes() const override { return highlights().norns; }
 	[[nodiscard]] uint32_t highlights_generation() const override { return highlights().generation; }
+
+	[[nodiscard]] bool note_in_open_range(int32_t note) const override {
+		return deluge::gui::ui::rangeDependentMenuOpen() && deluge::gui::ui::noteWithinCurrentRange(note);
+	}
+
+	[[nodiscard]] deluge::ui::scenes::bind::KeyboardSettings settings() const override {
+		const auto on = [](RuntimeFeatureSettingType t) {
+			return runtimeFeatureSettings.get(t) == RuntimeFeatureStateToggle::On;
+		};
+		return {.highlight_incoming_notes = on(RuntimeFeatureSettingType::HighlightIncomingNotes),
+		        .sidebar_menu_exit = on(RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit),
+		        .velocity_glide = FlashStorage::keyboardFunctionsVelocityGlide,
+		        .modwheel_glide = FlashStorage::keyboardFunctionsModwheelGlide,
+		        .default_velocity = FlashStorage::defaultVelocity};
+	}
 
 	[[nodiscard]] TickSquare recording_tick_square() const override {
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;

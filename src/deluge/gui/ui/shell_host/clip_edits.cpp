@@ -60,6 +60,10 @@ public:
 		       && deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{}) == Error::NONE;
 	}
 
+	bool set_scale(deluge::music::Scale scale) override {
+		return static_cast<InstrumentClipMinder&>(instrumentClipView).setScale(scale);
+	}
+
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
 		if (instrument_clip_at(clip) == nullptr) {
 			return false;

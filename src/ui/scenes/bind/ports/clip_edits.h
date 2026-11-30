@@ -28,6 +28,8 @@ public:
 	virtual bool change_root_note(project::ClipAddress clip, int8_t root) = 0;
 	/// @brief Cycle the song's scale to the next: one undo step.
 	virtual bool cycle_scale() = 0;
+	/// @brief Set the song's scale to @p scale, with the scale's name in a popup (legacy's `setScale`): one undo step.
+	virtual bool set_scale(music::Scale scale) = 0;
 	/// @brief The instrument button for @p kind on @p clip, as the keyboard's: with SHIFT held a new instrument (an FM
 	///        synth with MOD7 held), otherwise the clip's instrument changed to @p kind. A synth or kit completes
 	///        later, when the preset acquirer lands it; the keyboard's layout is refreshed then.

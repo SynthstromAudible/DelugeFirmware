@@ -5,6 +5,8 @@
 ///        keyboard state, its colours, and the notes incoming MIDI lights.
 
 #include "music/note_set.h"
+#include "music/preset_scales.h"
+#include "music/spelling.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
@@ -26,6 +28,9 @@ struct KeyboardClip {
 	int32_t kit_rows = 0;          ///< a kit clip's rows
 	bool active_on_instrument = false;
 	bool affect_entire = false;
+	int32_t colour_offset = 0;                          ///< the clip's colour offset (velocity drums' hues)
+	music::Scale scale = music::NO_SCALE;               ///< the song's scale, if it is a preset one
+	music::Spelling spelling = music::Spelling::Sharps; ///< how note names are spelled in the song's key
 	bool operator==(const KeyboardClip&) const = default;
 };
 
@@ -44,6 +49,16 @@ struct TickSquare {
 	bool operator==(const TickSquare&) const = default;
 };
 
+/// @brief The device and community settings the keyboard reads.
+struct KeyboardSettings {
+	bool highlight_incoming_notes = false; ///< `HighlightIncomingNotes`
+	bool sidebar_menu_exit = false;        ///< `EnableKeyboardViewSidebarMenuExit`
+	bool velocity_glide = false;           ///< `keyboardFunctionsVelocityGlide`: a velocity column release keeps it
+	bool modwheel_glide = false;           ///< `keyboardFunctionsModwheelGlide`: a mod column release keeps it
+	uint8_t default_velocity = 64;         ///< the device's default velocity (velocity drums' one-pad zoom)
+	bool operator==(const KeyboardSettings&) const = default;
+};
+
 /// @brief The keyboard's reads. The app answers from the song; a spec from its fixtures.
 class KeyboardFacts {
 public:
@@ -59,6 +74,11 @@ public:
 	[[nodiscard]] virtual std::span<const uint8_t> norns_notes() const = 0;
 	/// @brief Bumps on every write of either, so the scene repaints.
 	[[nodiscard]] virtual uint32_t highlights_generation() const = 0;
+	/// @brief Whether a sound editor page that picks a note range is open with @p note inside its range (the layouts
+	///        brighten it).
+	[[nodiscard]] virtual bool note_in_open_range(int32_t note) const = 0;
+	/// @brief The settings above, read now.
+	[[nodiscard]] virtual KeyboardSettings settings() const = 0;
 	/// @brief The recording playhead's square on the pads' top row (legacy's `graphicsRoutine` rule).
 	[[nodiscard]] virtual TickSquare recording_tick_square() const = 0;
 };
