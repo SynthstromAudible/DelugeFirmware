@@ -1396,6 +1396,33 @@ rounds, n = 128: flat 38.14 (64 and 256 frames), rotated 53.13 at 0°, 54.03 at 
 frames), 53.18 at 45° (64 frames), one voice 85.14 flat and 133.52 rotated: within 1 % of the probe's figures, the
 controls unchanged.
 
+### The table build (T1)
+
+The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its
+cases: `BENCH-INFO` lines, PMU cycles, caches as the previous build left them, the transforms built first. The source
+is 2048-sample cycles of a sine morphing to a naive saw, generated as each cycle is added (standing in for the file's
+read). Three rounds on 996b8514e, 2026-11-30, within 0.1 % of each other; the split from a fourth image:
+
+| build or part | cycles | at 400 MHz |
+|---|---:|---:|
+| plain, 256 frames | 479,600,000 | 1.20 s |
+| rotating, 256 frames | 3,557,300,000 | 8.89 s |
+| rotating, 8 frames (upsampled to 64) | 117,700,000 | 0.29 s |
+| frame map 256 → 256 (weights and application) | 2,832,444,612 | 7.08 s |
+| 256 forward transforms, 2048 points | 24,256,606 | 0.061 s |
+| 256 inverse transforms, 2048 points | 23,650,093 | 0.059 s |
+
+- **The FFT is not the cost.** A 2048-point float transform (the Ne10-derived port) takes about 93,000 cycles, 45 per
+  sample, either way.
+- **The frame map is.** Applying the 256 × 256 weights to 256 spectra is 134 M multiply-adds at about 21 cycles each:
+  for each output frame `apply_frame_map` streams all 256 input spectra (2 MB, SDRAM) and stores every partial sum, so
+  the loop waits on SDRAM and on NEON-sourced stores (about 512 MB read in all).
+- **The plain build** is the synthesis: two passes (peak, then quantise) of 11 bands × 256 frames of inverse transforms,
+  and per-sample scalar loops (`std::lround`, `std::fabs`, clamping) over every band's samples.
+- **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 8.9× over. Blocking the map
+  (accumulators in registers over a few columns, the input block resident in L1) and vectorising the quantise loop
+  are the levers the split names; neither is in T1.
+
 ## Per-block divides
 
 The voice's per-block ramp steps (a level's change over the block, divided by the block's length) and the time-stretch

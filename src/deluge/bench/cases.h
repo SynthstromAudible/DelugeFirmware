@@ -83,6 +83,7 @@
 #include "dsp/float/osc/wavetable_probe.h"
 #include "dsp/float/vca/vca.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
@@ -2537,6 +2538,19 @@ struct FloatWavetableSettings {
 [[nodiscard]] std::span<std::byte> float_wavetable_table();
 /// @brief f0/fs of lane @p lane at 44.1 kHz: 110 Hz · 1.5^lane, as the warp cases' lanes play.
 [[nodiscard]] dsp::f32 float_wavetable_lane_frequency(std::size_t lane);
+/// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch and builds
+/// their tables: call once before timing build_float_wavetable().
+void prepare_float_wavetable_build();
+/// @brief Builds a table of @p kind from @p frames synthetic 2048-sample cycles (a sine morphing to a naive saw, by the
+/// polynomial sine, generated as each cycle is added) into the list's table, with the scratch in SDRAM.
+/// @return Whether it built.
+bool build_float_wavetable(dsp::fp::wavetable::Kind kind, uint32_t frames);
+
+/// @brief The build's parts alone, for the bench's split: the 256 → 256 frame map (weights and application), and
+/// @p count forward or inverse 2048-point transforms over the scratch. After prepare_float_wavetable_build().
+void float_wavetable_map_256();
+void float_wavetable_transforms(bool inverse, uint32_t count);
+
 /// @brief An output block of kMaxBlock samples over V (f32 or Pack<f32, 4>), in on-chip SRAM on the device.
 template <class V>
 [[nodiscard]] std::span<V> float_wavetable_out();

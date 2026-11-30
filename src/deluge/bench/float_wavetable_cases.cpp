@@ -21,9 +21,15 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "dsp/float/fft/real_fft.h"
+#include "dsp/float/fft/twiddles.h"
+#include "dsp/float/math/sine.h"
+#include "dsp/float/wavetable/frame_map.h"
+#include "dsp/float/wavetable/table_builder.h"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 namespace deluge::bench {
 
@@ -38,7 +44,108 @@ alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kTableBytes> wavetable_table;
 alignas(16) std::array<dsp::f32, kMaxBlock> wavetable_out_mono{};
 alignas(16) std::array<dsp::Pack<dsp::f32, 4>, kMaxBlock> wavetable_out_poly4{};
 
+namespace fft = dsp::fp::fft;
+namespace wt = dsp::fp::wavetable;
+
+/// The largest build the bench times: 256 frames of 2048, rotating (the same buffers as plain).
+constexpr wt::Source kLargestSource{.cycle_size = 2048, .cycles = 256};
+constexpr std::size_t kSpectraFloats = std::size_t{256} * wt::kSpectrumFloats;
+constexpr std::size_t kWeightsFloats = std::size_t{256} * 256;
+constexpr std::size_t kCycleFloats = 2048;
+constexpr std::size_t kBins = 1025;
+constexpr int32_t kFirstMagnitude = 9;
+constexpr int32_t kLastMagnitude = 11;
+
+/// The build's scratch: two spectra sets, the weights, a cycle, the bins, then each transform's block.
+constexpr std::size_t transform_bytes() {
+	std::size_t bytes = 0;
+	for (int32_t m = kFirstMagnitude; m <= kLastMagnitude; ++m) {
+		bytes += fft::storage_bytes(m);
+	}
+	return bytes;
+}
+constexpr std::size_t kScratchBytes = (sizeof(dsp::f32) * ((2 * kSpectraFloats) + kWeightsFloats + kCycleFloats))
+                                      + (sizeof(fft::Complex) * kBins) + transform_bytes();
+alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kScratchBytes> wavetable_scratch;
+
+std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms{};
+
+const fft::RealFft* bench_transform(int32_t magnitude) {
+	if (magnitude < kFirstMagnitude || magnitude > kLastMagnitude || !wavetable_transforms[magnitude]) {
+		return nullptr;
+	}
+	return &*wavetable_transforms[magnitude];
+}
+
 } // namespace
+
+void prepare_float_wavetable_build() {
+	std::byte* at = wavetable_scratch.data() + (kScratchBytes - transform_bytes());
+	for (int32_t m = kFirstMagnitude; m <= kLastMagnitude; ++m) {
+		fft::Layout layout = fft::lay_out({at, fft::storage_bytes(m)}, m);
+		fft::factor(layout.twiddles);
+		fft::generate_stage_twiddles(layout.twiddles);
+		fft::generate_super_twiddles(layout.twiddles);
+		wavetable_transforms[m].emplace(layout.twiddles, layout.scratch);
+		at += fft::storage_bytes(m);
+	}
+}
+
+bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const wt::Source source{.cycle_size = 2048, .cycles = frames};
+	auto* floats = reinterpret_cast<dsp::f32*>(wavetable_scratch.data());
+	const std::span<dsp::f32> spectra_in{floats, kSpectraFloats};
+	const std::span<dsp::f32> spectra_out{floats + kSpectraFloats, kSpectraFloats};
+	const std::span<dsp::f32> weights{floats + (2 * kSpectraFloats), kWeightsFloats};
+	const std::span<dsp::f32> cycle{floats + (2 * kSpectraFloats) + kWeightsFloats, kCycleFloats};
+	const std::span<fft::Complex> bins{reinterpret_cast<fft::Complex*>(cycle.data() + kCycleFloats), kBins};
+	static_assert(kLargestSource.cycles * wt::kSpectrumFloats <= kSpectraFloats);
+	wt::TableBuilder builder{
+	    source,
+	    kind,
+	    {.spectra_in = spectra_in, .spectra_out = spectra_out, .weights = weights, .cycle = cycle, .bins = bins},
+	    bench_transform};
+	for (uint32_t j = 0; j < frames; ++j) {
+		const dsp::f32 t = frames > 1 ? static_cast<dsp::f32>(j) / static_cast<dsp::f32>(frames - 1) : 0.f;
+		const std::span<dsp::f32> in = builder.cycle_input();
+		for (std::size_t n = 0; n < in.size(); ++n) {
+			const dsp::f32 phase = static_cast<dsp::f32>(n) / 2048.f;
+			in[n] = ((1.f - t) * dsp::fp::sine_unit(phase)) + (t * ((2.f * phase) - 1.f));
+		}
+		if (builder.add_cycle() != wt::BuildError::NONE) {
+			return false;
+		}
+	}
+	const std::span<int16_t> table{reinterpret_cast<int16_t*>(wavetable_table.data()), wt::table_samples(256)};
+	std::array<dsp::f32, dsp::fp::kSawBands> gains{};
+	return builder.finish(table, gains) == wt::BuildError::NONE;
+}
+
+void float_wavetable_map_256() {
+	auto* floats = reinterpret_cast<dsp::f32*>(wavetable_scratch.data());
+	const std::span<dsp::f32> spectra_in{floats, kSpectraFloats};
+	const std::span<dsp::f32> spectra_out{floats + kSpectraFloats, kSpectraFloats};
+	const std::span<dsp::f32> weights{floats + (2 * kSpectraFloats), kWeightsFloats};
+	wt::frame_map(256, 256, 32.f, weights);
+	wt::apply_frame_map(weights, 256, 256, spectra_in, spectra_out, wt::kSpectrumFloats, wt::kSpectrumFloats,
+	                    wt::kSpectrumFloats);
+}
+
+void float_wavetable_transforms(bool inverse, uint32_t count) {
+	auto* floats = reinterpret_cast<dsp::f32*>(wavetable_scratch.data());
+	const std::span<dsp::f32> samples{floats + (2 * kSpectraFloats) + kWeightsFloats, kCycleFloats};
+	const std::span<fft::Complex> bins{reinterpret_cast<fft::Complex*>(samples.data() + kCycleFloats), kBins};
+	const fft::RealFft& transform = *bench_transform(11);
+	for (uint32_t i = 0; i < count; ++i) {
+		if (inverse) {
+			transform.inverse(bins, samples);
+		}
+		else {
+			transform.forward(samples, bins);
+		}
+	}
+}
 
 std::span<std::byte> float_wavetable_table() {
 	return wavetable_table;
