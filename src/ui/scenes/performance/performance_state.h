@@ -88,6 +88,8 @@ struct PerformanceState {
 	std::array<ColumnLayout, kColumns> layout{};
 	SavedLayout saved{}; ///< the layout as last read from or written to the card
 	std::array<ColumnPress, kColumns> press{};
+	/// A press an undo left on no row: a redo that brings its value back restores it (as legacy's press record did).
+	std::array<std::optional<ColumnPress>, kColumns> undone{};
 	std::array<ColumnPress, kColumns> backup{}; ///< the presses before the last press changed them
 	bool backed_up = false;
 	PadPress first_press{};

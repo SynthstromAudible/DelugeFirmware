@@ -117,6 +117,7 @@ void PerformanceScene::press_pad(uint8_t x, uint8_t y, uint32_t now_ms, bool ren
 		return;
 	}
 	ColumnPress& press = state_.press[x];
+	state_.undone[x].reset(); // a new press is the column's now
 	press.latched = false;
 	press.row = static_cast<int8_t>(y);
 	press.pressed_at_ms = now_ms;
@@ -486,7 +487,8 @@ void PerformanceScene::param_editor_pad(uint8_t x, uint8_t y, bool on) {
 }
 
 void PerformanceScene::reset_column(uint8_t x) {
-	// `resetFXColumn`: a latched column lets its param go.
+	// `resetFXColumn`: a latched column lets its param go (and an undone press of the param it had is gone).
+	state_.undone[x].reset();
 	if (state_.press[x].latched && state_.layout[x].param) {
 		release_pad(x, false);
 	}
@@ -570,6 +572,17 @@ void PerformanceScene::rederive_presses() {
 	for (size_t x = 0; x < kColumns; x++) {
 		ColumnPress& press = state_.press[x];
 		const ColumnLayout& layout = state_.layout[x];
+		if (layout.param && !press.current_knob_pos && state_.undone[x]) {
+			// A press an undo left on no row: back when the song's value is its value again (a redo).
+			const std::optional<int32_t> now = ports_->performance->knob_pos(*layout.param);
+			if (now && *now == state_.undone[x]->current_knob_pos) {
+				press = *state_.undone[x];
+				state_.undone[x].reset();
+				state_.written[x] = *now;
+				followed = true;
+			}
+			continue;
+		}
 		if (!layout.param || !press.current_knob_pos) {
 			continue; // a column with no press has nothing to follow
 		}
@@ -581,6 +594,7 @@ void PerformanceScene::rederive_presses() {
 		followed = true;
 		const auto row = std::ranges::find(layout.row_values, *now);
 		if (row == layout.row_values.end()) {
+			state_.undone[x] = press;
 			press = ColumnPress{};
 			state_.written[x].reset();
 			if (state_.last_press.x == static_cast<int8_t>(x)) {

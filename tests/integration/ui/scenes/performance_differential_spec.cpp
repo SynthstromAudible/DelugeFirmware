@@ -620,6 +620,21 @@ describe performance_undo_follows("an undo's re-derived columns, which legacy's 
 		g_rig = nullptr;
 	});
 
+	it("lights a column again when a redo brings back the press an undo left on no row (D233 fixed)", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		perf::SceneSide side{reseed_song, rig.popups};
+		auto& scene = deluge::ui::scenes::performance::performance_scene();
+		Played p{side};
+		p.outside_write(gp::kLpfFrequency, 30);           // off every row, its own step
+		p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone: back to 30, no row
+		expect(scene.state().press[0].row.has_value()).to_be_false();
+		p.steps(Steps{}.chord(ButtonId::Shift, ButtonId::Back).s); // the redo
+		expect(scene.state().press[0].row).to_equal(std::optional<int8_t>{3});
+		expect(scene.state().press[0].latched).to_be_true();
+		g_rig = nullptr;
+	});
+
 	it("keeps a latched column whose param a knob moved through an undo of another column", _ {
 		perf::Rig rig;
 		g_rig = &rig;

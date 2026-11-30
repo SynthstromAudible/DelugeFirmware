@@ -52,6 +52,7 @@ void PerformanceScene::apply_layout(const bind::PerformanceLayout& read) {
 			column.row_values = kQuantizedStutterRowValues;
 		}
 		state_.layout[x] = column;
+		state_.undone[x].reset();
 		ColumnPress press{};
 		// The hold status: a latched press, except on the stutter column, which never latches.
 		if (c.held && column.param != deluge::host::chains::param::kStutterRate) {
