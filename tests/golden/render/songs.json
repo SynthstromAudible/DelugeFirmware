@@ -79,9 +79,9 @@
  },
  "RS_AUDIO_FX": {
   "frames": 384000,
-  "peak": 1075748096,
-  "rms_db": -22.75,
-  "sha256": "15509971ae678972d332e758dab40de8eb967f7baff2f0d18d2cedcb3a3a325f"
+  "peak": 948271104,
+  "rms_db": -22.74,
+  "sha256": "5541674bcf6ae51097cec60139f8a2c6ba98c62d1e74d9a7fea3bd42fe4ea79c"
  },
  "RS_AUDIO_STRETCH": {
   "frames": 384000,
@@ -183,7 +183,7 @@
   "frames": 384000,
   "peak": 1111040000,
   "rms_db": -21.19,
-  "sha256": "1a4349a8bf9df9a9567bb9eca116520bf94647d35a8ccb72028f67b3ed3a5483"
+  "sha256": "b99ab3f1eb51338e3201484bcde52ea9077712cecda8fcafeabdcd541006c1e8"
  },
  "RS_KIT_COMP": {
   "frames": 384000,
@@ -212,8 +212,8 @@
  "RS_KIT_FX": {
   "frames": 384000,
   "peak": 759232512,
-  "rms_db": -23.6,
-  "sha256": "b15e219289ce15f334ba5dafd3df9ae92812e3c393419ad4184b573424638f13"
+  "rms_db": -23.59,
+  "sha256": "91cb0314d2b0eb98ee0c1d31dac415ac1095ae7e4c50184c808198c0d494a6de"
  },
  "RS_KIT_PINGPONG": {
   "frames": 384000,
@@ -271,39 +271,39 @@
  },
  "RS_MODFX_CLEAR": {
   "frames": 384000,
-  "peak": 1127436288,
-  "rms_db": -21.88,
-  "sha256": "9f02c5a8f9302ad610570121cf05d7c7349a33e414b91d498189496a2d146867"
+  "peak": 1536671744,
+  "rms_db": -22.95,
+  "sha256": "78ab9ed0bcb715e018a5b6a739c669150c61b9434edba590907e0bdc7f130a0a"
  },
  "RS_MODFX_MONO": {
   "frames": 384000,
-  "peak": 1580326912,
-  "rms_db": -12.06,
-  "sha256": "2e959c35c702dcfb6a0e0418b076ffd592536129b0988ded11fd6ba0a458c326"
+  "peak": 1563295488,
+  "rms_db": -12.08,
+  "sha256": "0d708c5393aa69bbbffd2dccce9ca4ad85c14030826d7cbd98c7e3b1a113d129"
  },
  "RS_MODFX_SOFT_OFF": {
   "frames": 384000,
-  "peak": 1222706944,
-  "rms_db": -21.14,
-  "sha256": "66287ca311754db3a34b435dd0cc5c94198f167ee2189f32a62e51b08e445244"
+  "peak": 1695703808,
+  "rms_db": -21.96,
+  "sha256": "f47215d0db9dc323b248ae20d8afaa5d709de2e4885c59bbc418b5ce3bb3aefa"
  },
  "RS_MODFX_STEREO_A": {
   "frames": 384000,
-  "peak": 1452845824,
-  "rms_db": -26.94,
-  "sha256": "2f94f1023bc3903a34b0332ffc7699e1d47893afa91c3a8b4836bf0f9be572fd"
+  "peak": 1447516928,
+  "rms_db": -26.92,
+  "sha256": "d8e06d7db1b939af1d216a005ef916d453550b8a90a9bdc2af314b350e4357b1"
  },
  "RS_MODFX_STEREO_B": {
   "frames": 384000,
-  "peak": 867592704,
-  "rms_db": -18.39,
-  "sha256": "6ee78ead9766156540e1f85856b9839aec461bf78fe28761a3845eb21d0e0185"
+  "peak": 855717120,
+  "rms_db": -18.48,
+  "sha256": "2f4957d426b0b8402d01a02102a9ac84e2244e26fbf594502d7d2da81b9ccc4f"
  },
  "RS_MODFX_SWITCH": {
   "frames": 384000,
-  "peak": 1799701504,
-  "rms_db": -11.88,
-  "sha256": "2463fbc7fbf968260b0d406745b1d8e71ae315e2fd1a533730373138c8665342"
+  "peak": 1794496768,
+  "rms_db": -11.9,
+  "sha256": "18e21701cca8f26c04070eb2998fdf0af4de0ac212e2a21410f8216827c321a3"
  },
  "RS_PINGPONG_SWEEP": {
   "frames": 384000,

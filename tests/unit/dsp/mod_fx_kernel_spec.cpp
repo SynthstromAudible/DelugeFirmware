@@ -114,7 +114,13 @@ public:
 
 	/// @brief Renders @p frames in place for @p block, scaling @p volume (Q27) as the owner does.
 	void process(const mw::ModFxBlock& block, std::span<RawFrame> frames, int32_t& volume) {
-		if (!block.sound || block.type == ModFXType::NONE || block.type == ModFXType::GRAIN) {
+		if (block.sound) {
+			frames_without_input_ = 0;
+		}
+		else if (frames_without_input_ < ModFx::kTailFramesWithFeedback) {
+			frames_without_input_ += static_cast<int32_t>(frames.size());
+		}
+		if (block.type == ModFXType::NONE || block.type == ModFXType::GRAIN) {
 			return;
 		}
 		const ModFx::Mode mode = mode_of(block.type, block.stereo);
@@ -124,6 +130,9 @@ public:
 		                 .offset = deluge::dsp::Q<31>::from_raw(block.offset),
 		                 .feedback = deluge::dsp::Q<31>::from_raw(block.feedback)});
 		volume = ModFx::post_fx_volume(mono_.coefficients(), deluge::dsp::Q<27>::from_raw(volume)).raw();
+		if (!block.sound && frames_without_input_ > ModFx::tail_frames(mode)) {
+			return;
+		}
 		if (mode != ModFx::Mode::PHASER && mono_.state().ring == nullptr) {
 			return;
 		}
@@ -154,6 +163,7 @@ public:
 private:
 	Mono<ModFx> mono_;
 	std::array<StereoSample, ModFx::kRingFrames> ring_{};
+	int32_t frames_without_input_ = 0; ///< As the owner counts them, for the tail (main #5385).
 	std::set<ModFx::Mode> modes_;
 };
 

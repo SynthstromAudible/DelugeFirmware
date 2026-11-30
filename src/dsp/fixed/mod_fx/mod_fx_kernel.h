@@ -71,10 +71,26 @@ struct ModFx {
 	static constexpr int32_t kFlangerAmplitude = kMaxDelay - kFlangerMinTime;     ///< 16.16 frames.
 	static constexpr int32_t kFlangerOffset = (kMaxDelay + kFlangerMinTime) >> 1; ///< 16.16 frames.
 	static constexpr std::size_t kAllpassStages = 6;                              ///< The phaser's stages.
+	/// @brief How long a chorus or dimension rings on once its input stops, in frames: what its ring holds.
+	static constexpr int32_t kTailFramesWithoutFeedback = 20 * 44;
+	/// @brief How long a flanger, warble or phaser rings on once its input stops, in frames: they feed back.
+	static constexpr int32_t kTailFramesWithFeedback = 90 * 441;
 	/// @brief The second warbler's rate: 0.97 of full scale (2^31 − 1), truncated. q<31>(0.97) rounds 0.97 × 2^31
 	/// instead, a word two higher, so the word is spelt out.
 	static constexpr Q<31> kWarbleWidth = Q<31>::from_raw(static_cast<int32_t>(0.97 * 2147483647.0));
 	static_assert(kWarbleWidth.raw() == 2083059137);
+
+	/// @brief How long @p mode rings on once its input stops, in frames (main #5385).
+	[[nodiscard]] static constexpr int32_t tail_frames(Mode mode) {
+		switch (mode) {
+		case Mode::CHORUS:
+		case Mode::CHORUS_MONO:
+		case Mode::DIMENSION:
+			return kTailFramesWithoutFeedback;
+		default:
+			return kTailFramesWithFeedback;
+		}
+	}
 
 	/// @brief The LFO's wave in each mode.
 	enum class Wave : uint8_t { SINE, TRIANGLE, WARBLER };

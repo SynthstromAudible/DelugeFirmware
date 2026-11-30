@@ -352,8 +352,8 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		std::memset(ring, 0x5A, 16); // a marker where a second zeroing would erase it
 		ModFxInputs chorus = flanger_inputs();
 		chorus.active = ModFXType::CHORUS;
-		chorus.sound = false;
-		owner.fx().render(typed_frames(std::span{frames}), chorus, volume, deluge::synth_noise);
+		// A block of no frames: it renders nothing into the ring, so only a zeroing could reach the marker
+		owner.fx().render(std::span<StereoSample>{}, chorus, volume, deluge::synth_noise);
 		expect(static_cast<int>(ring[0])).to_equal(0x5A);
 	});
 

@@ -57,7 +57,7 @@ struct ModFxBlock {
 	int32_t offset;        ///< The offset param, Q31.
 	int32_t feedback;      ///< The feedback param, Q31.
 	uint16_t n;            ///< Frames in the block.
-	bool sound;            ///< Whether anything rendered into the block; else the effect returns at once.
+	bool sound;            ///< Whether anything rendered into the block; else the effect rings out its tail.
 	Event event;           ///< Applied before the block.
 	bool extremes = false; ///< The input is INT32_MAX and INT32_MIN alternating, rather than @ref stereo_input.
 };
@@ -218,6 +218,20 @@ private:
 				b.one(ModFXType::CHORUS, Event::NONE, i % 3 != 0);
 			}
 			w.push_back(b.build("SILENT_BLOCKS"));
+		}
+		// The input stops: a tail rings on for its length and then stops, the post-FX volume set throughout (main
+		// #5385). Chorus rings 880 frames, a feedback type 39690; the blocks average about 17 frames.
+		for (const ModFXType type : {ModFXType::CHORUS, ModFXType::DIMENSION, ModFXType::FLANGER}) {
+			Builder b;
+			b.run(type, true, 1, Event::SETUP).run(type, true, 3);
+			const std::size_t silent = type == ModFXType::FLANGER ? 2400 : 80;
+			for (std::size_t i = 0; i < silent; ++i) {
+				b.one(type, Event::NONE, false);
+			}
+			b.run(type, true, 2);
+			w.push_back(b.build(type == ModFXType::CHORUS      ? "SILENT_TAIL_CHORUS"
+			                    : type == ModFXType::DIMENSION ? "SILENT_TAIL_DIMENSION"
+			                                                   : "SILENT_TAIL_FLANGER"));
 		}
 		return w;
 	}();

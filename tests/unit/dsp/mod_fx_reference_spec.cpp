@@ -22,6 +22,7 @@
 #include "mod_fx_workloads.h"
 #include "reference_mod_fx.h"
 
+#include <algorithm>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -148,7 +149,7 @@ describe reference_mod_fx("the mod FX reference", ${
 		}
 	});
 
-	it("leaves the volume and the audio alone for the type NONE and for a block with nothing in it", _ {
+	it("leaves the volume and the audio alone for the type NONE", _ {
 		const mw::ModFxWorkload& soft_off = workload_named("SOFT_OFF");
 		const mw::ModFxTrace off = render(soft_off);
 		for (std::size_t b = 0; b < soft_off.blocks.size(); ++b) {
@@ -156,12 +157,40 @@ describe reference_mod_fx("the mod FX reference", ${
 				expect(off.volumes[b]).to_equal(mw::kStartVolume);
 			}
 		}
-		const mw::ModFxWorkload& silent = workload_named("SILENT_BLOCKS");
-		const mw::ModFxTrace quiet = render(silent);
-		for (std::size_t b = 0; b < silent.blocks.size(); ++b) {
-			if (!silent.blocks[b].sound) {
-				expect(quiet.volumes[b]).to_equal(mw::kStartVolume);
+	});
+
+	it("rings its tail on once the input stops, at the post-FX volume, and passes the audio through after it (main "
+	   "#5385)", _ {
+		for (const auto& [name, tail] : {std::pair{"SILENT_TAIL_CHORUS", 20 * 44}, std::pair{"SILENT_TAIL_DIMENSION", 20 * 44},
+		                                 std::pair{"SILENT_TAIL_FLANGER", 90 * 441}}) {
+			const mw::ModFxWorkload& workload = workload_named(name);
+			const mw::ModFxTrace trace = render(workload);
+			std::size_t at = 0;
+			int32_t silent_frames = 0;
+			int32_t rang = 0;
+			int32_t passed = 0;
+			for (std::size_t b = 0; b < workload.blocks.size(); ++b) {
+				const mw::ModFxBlock& block = workload.blocks[b];
+				const std::size_t words = std::size_t{block.n} * 2;
+				const bool unchanged = std::equal(trace.samples.begin() + at, trace.samples.begin() + at + words,
+				                                  trace.inputs.begin() + at);
+				at += words;
+				if (block.sound) {
+					silent_frames = 0;
+					continue;
+				}
+				silent_frames += block.n;
+				expect(trace.volumes[b]).not_().to_equal(mw::kStartVolume, name);
+				if (silent_frames > tail) {
+					passed += unchanged ? 1 : 0;
+					expect(unchanged).to_equal(true, name);
+				}
+				else {
+					rang += unchanged ? 0 : 1;
+				}
 			}
+			expect(rang).to_be_greater_than(0, name);
+			expect(passed).to_be_greater_than(0, name);
 		}
 	});
 

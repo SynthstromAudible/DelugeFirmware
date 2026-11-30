@@ -156,6 +156,7 @@ public:
 	std::array<RawFrame, kModFXBufferSize> ring{};
 	bool held{false};
 	uint16_t modFXBufferWriteIndex{0};
+	uint32_t samplesWithoutInput{0}; // Rendered since sound last came in
 	ReferenceLfo modFXLFO;
 	ReferenceLfo modFXLFOStereo;
 
@@ -163,9 +164,15 @@ public:
 	void processModFX(std::span<RawFrame> buffer, const ModFXType& modFXType, int32_t modFXRate, int32_t modFXDepth,
 	                  int32_t* postFXVolume, int32_t modFXOffset, int32_t modFXFeedback, bool stereo,
 	                  bool anySoundComingIn) {
-		// if nothing rendered into the clip then we can just return
-		if (anySoundComingIn == false)
-			return;
+		// How long the comb mod FX ring on once their input stops (main #5385)
+		constexpr int32_t kModFXTailSamplesWithoutFeedback = 20 * 44;
+		constexpr int32_t kModFXTailSamplesWithFeedback = 90 * 441;
+		if (anySoundComingIn) {
+			samplesWithoutInput = 0;
+		}
+		else if (samplesWithoutInput < kModFXTailSamplesWithFeedback) {
+			samplesWithoutInput += buffer.size();
+		}
 		if (modFXType != ModFXType::NONE) {
 
 			LFOType modFXLFOWaveType{};
@@ -182,6 +189,17 @@ public:
 			         || modFXType == ModFXType::DIMENSION) {
 				setupChorus(modFXType, modFXDepth, postFXVolume, modFXOffset, modFXLFOWaveType, modFXDelayOffset,
 				            thisModFXDelayDepth);
+			}
+
+			// Once no sound has come in for longer than the tail rings, there's nothing left to render. (Still set up
+			// above, as that sets the volume of what follows, e.g. delay repeats, to match the level while sound was
+			// coming in.)
+			bool hasFeedback =
+			    (modFXType == ModFXType::FLANGER || modFXType == ModFXType::PHASER || modFXType == ModFXType::WARBLE);
+			if (!anySoundComingIn
+			    && samplesWithoutInput
+			           > (hasFeedback ? kModFXTailSamplesWithFeedback : kModFXTailSamplesWithoutFeedback)) {
+				return;
 			}
 
 			switch (modFXType) {

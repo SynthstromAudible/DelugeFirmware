@@ -80,7 +80,13 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 		mono_.on<&Kernel::zero_ring>();
 		soft_off_ = false;
 	}
-	if (!in.sound || in.active == ModFXType::NONE || in.active == ModFXType::GRAIN) {
+	if (in.sound) {
+		frames_without_input_ = 0;
+	}
+	else if (frames_without_input_ < Kernel::kTailFramesWithFeedback) {
+		frames_without_input_ += static_cast<int32_t>(block.size());
+	}
+	if (in.active == ModFXType::NONE || in.active == ModFXType::GRAIN) {
 		return;
 	}
 	// The knobs arrive as final_value's words: the rate UQ0.32 per frame, the rest Q31.
@@ -95,7 +101,11 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 		mono_.configure(settings);
 		settings_ = settings;
 	}
+	// Set while the input is silent too: it is the level of what follows, a delay's repeats among it
 	post_fx_volume = Kernel::post_fx_volume(mono_.coefficients(), post_fx_volume);
+	if (!in.sound && frames_without_input_ > Kernel::tail_frames(settings.mode)) {
+		return; // the tail has rung out
+	}
 	if (ring_type && !holdsRing()) {
 		return;
 	}
