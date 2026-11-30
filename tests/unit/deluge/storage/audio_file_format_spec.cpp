@@ -458,6 +458,22 @@ describe audio_file_format("audio file header parser", $ {
 			expect((int)f.sampleRate).to_equal(44100);
 			expect((int)f.audioDataLengthBytes).to_equal(64);
 		});
+
+		// An SSND chunk claiming more than the file holds, with an offset that puts its audio past the end of the
+		// file: main #5384 rejects it rather than index clusters the file does not have.
+		it("rejects an AIFF whose audio data starts past the end of the file", _ {
+			ByteWriter comm; comm.tag("COMM"); comm.be32(18);
+			comm.be16(1); comm.be32(64); comm.be16(16);
+			comm.raw({0x40,0x0E,0xAC,0x44,0x00,0x00,0x00,0x00,0x00,0x00}); // 44100.0
+			ByteWriter ssnd; ssnd.tag("SSND"); ssnd.be32(8 + 1'000'000); ssnd.be32(100'000); ssnd.be32(0); ssnd.zeros(64);
+			ByteWriter w; w.tag("FORM"); w.be32(static_cast<uint32_t>(4 + comm.bytes.size() + ssnd.bytes.size()));
+			w.tag("AIFF"); w.append(comm); w.append(ssnd);
+			auto r = parseSample(w.bytes);
+			expect(r.has_value()).to_equal(false);
+			if (!r.has_value()) {
+				expect(static_cast<int>(r.error())).to_equal(static_cast<int>(Error::FILE_CORRUPTED));
+			}
+		});
 	});
 });
 // clang-format on
