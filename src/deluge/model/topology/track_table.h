@@ -25,16 +25,19 @@
 #include <span>
 #include <vector>
 
+class Drum;
+class Kit;
 class Output;
 class Song;
 
 namespace deluge::model {
 
-/// @brief One track's arrangement instances as both tiers read them, each with its clip resolved.
+/// @brief One track as both tiers read it: its arrangement instances, each with its clip resolved, and a kit's rows.
 struct TrackEntry {
 	project::TrackId id{};           ///< The track's id: its output's.
 	Output* runtime{nullptr};        ///< The output that plays them.
 	std::vector<InstanceView> views; ///< Its instances, by position.
+	std::vector<Drum*> rows;         ///< A kit's rows' drums, in the records' order; empty for any other device.
 };
 
 /// @brief Every track's arrangement instances, published whole. Immutable once built.
@@ -79,10 +82,19 @@ void clear_published_tracks() noexcept;
 /// @return The table, or nullptr.
 [[nodiscard]] const TrackTable* tracks_table_of(const ::Song& song) noexcept;
 
-/// @brief [interaction] A write to the arrangement's instances: holds the render off while it lives and, when the
+/// @brief [interaction] Whether the published table names @p drum among a kit's rows.
+[[nodiscard]] bool published_tracks_name(const Drum* drum) noexcept;
+
+/// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: the published table's when it is
+///        @p song's and its rows are the whole kit, else the kit's list (which holds a drum the records do not name).
+/// @param scratch Where the list's drums are gathered when the table does not hold the kit.
+[[nodiscard]] std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch);
+
+/// @brief [interaction] A write to the records: holds the render off while it lives and, when the
 ///        outermost one ends, publishes the table before the render resumes, so the render never reads instances the
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
-///        current (a load) publishes nothing. An operation spans the write only: never a clip's or output's deletion,
+///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first
+///        (model/instrument/kit_reconciler.h). An operation spans the write only: never a clip's or output's deletion,
 ///        whose retire may wait on the render.
 class RecordOperation {
 public:
@@ -111,9 +123,10 @@ struct TrackShadowCounts {
 	uint32_t publishes;  ///< Tables published.
 };
 
-/// @brief [audio] [interaction] Whether the published table holds @p song's instances: each output's track equal to
-///        its instances, and an output the table has no track for holding none. Never follows a pointer from the
-///        table: a clip is compared with the one its record names.
+/// @brief [audio] [interaction] Whether the published table holds @p song's records: each output's track equal to its
+///        instances and a kit's rows, an output the table has no track for holding none, and every kit clip row playing
+///        the drum its link names. Never follows a pointer from the table: a clip is compared with the one its record
+///        names, a drum with the kit's own.
 /// @param song The current song.
 /// @return True when they agree, or when no table is the song's.
 [[nodiscard]] bool track_table_agrees(const ::Song& song) noexcept;

@@ -30,10 +30,9 @@
 namespace deluge::model {
 namespace {
 
-/// The song's runtime objects by id: outputs, drums and clips.
+/// The song's runtime objects by id: outputs and clips.
 struct RuntimeIndex {
 	std::unordered_map<uint32_t, Output*> outputs;
-	std::unordered_map<uint32_t, Drum*> drums;
 	std::unordered_map<uint32_t, Clip*> clips;
 };
 
@@ -47,25 +46,13 @@ void index_clips(const ClipArray& clips, RuntimeIndex& index) {
 	RuntimeIndex index;
 	// Room for what the records name, made before the render is held off, so the walk below allocates nothing while
 	// the records are current
-	size_t rows = 0;
-	for (const project::Track& track : topology.tracks) {
-		rows += track.device.kit ? track.device.kit->rows.size() : 0;
-	}
 	index.outputs.reserve(topology.tracks.size());
-	index.drums.reserve(rows);
 	index.clips.reserve(topology.clips.size());
 	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
 	AudioExcludedSection section;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		if (const std::optional<uint32_t> id = output->id()) {
 			index.outputs.emplace(*id, output);
-		}
-		if (output->type == OutputType::KIT) {
-			for (Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
-				if (const std::optional<uint32_t> id = drum->id()) {
-					index.drums.emplace(*id, drum);
-				}
-			}
 		}
 	}
 	index_clips(song.live.clips.session_clips, index);
@@ -99,39 +86,16 @@ template <class T>
 	if (output == nullptr) {
 		return std::nullopt;
 	}
-	TrackView view{.id = track.id, .runtime = output};
-	if (track.device.kit) {
-		view.rows.reserve(track.device.kit->rows.size());
-		for (const project::KitRow& row : track.device.kit->rows) {
-			Drum* drum = lookup(index.drums, std::to_underlying(row.id));
-			if (drum == nullptr) {
-				return std::nullopt;
-			}
-			view.rows.push_back(drum);
-		}
-	}
-	return view;
+	return TrackView{.id = track.id, .runtime = output};
 }
 
-/// Whether @p snapshot holds exactly the outputs on @p song's list, in its order, and exactly each kit's drums, in
-/// theirs: the same objects, not only as many (two outputs on one id resolve to one).
+/// Whether @p snapshot holds exactly the outputs on @p song's list, in its order: the same objects, not only as many
+/// (two outputs on one id resolve to one).
 [[nodiscard]] bool holds_every_object(const TopologySnapshot& snapshot, const ::Song& song) {
 	const Output* output = song.live.media.first_output;
 	for (const TrackView& track : snapshot.tracks) {
 		if (output == nullptr || track.runtime != output) {
 			return false;
-		}
-		if (output->type == OutputType::KIT) {
-			const Drum* drum = static_cast<const ::Kit*>(output)->firstDrum;
-			for (const Drum* row : track.rows) {
-				if (drum == nullptr || row != drum) {
-					return false;
-				}
-				drum = drum->next;
-			}
-			if (drum != nullptr) {
-				return false;
-			}
 		}
 		output = output->next;
 	}

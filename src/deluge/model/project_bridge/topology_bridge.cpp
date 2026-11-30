@@ -106,9 +106,13 @@ Topology read_topology(::Song& song, Topology& ids) {
 			continue;
 		}
 		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-		// The instances are the records' own: every write changes them there, so the track keeps what it held
+		// The instances are the records' own: every write changes them there, so the track keeps what it held; so are a
+		// kit's rows, once the records have seen the kit
 		if (const Track* held = ids.track(TrackId{*id})) {
 			track.instances = held->instances;
+			if (held->device.kit && track.device.kit) {
+				track.device.kit = held->device.kit;
+			}
 		}
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);

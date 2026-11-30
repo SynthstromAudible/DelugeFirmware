@@ -40,12 +40,14 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/instrument/kit_reconciler.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_set.h"
@@ -55,6 +57,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/topology/topology.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
@@ -97,8 +100,37 @@ void Kit::select_drum(Drum* drum) {
 }
 
 void Kit::resolve_selected_drum() {
-	selected_drum_ =
-	    docOutput_ != nullptr && docOutput_->selected_drum ? drumWithId(*docOutput_->selected_drum) : nullptr;
+	if (docOutput_ != nullptr) {
+		selected_drum_ = docOutput_->selected_drum ? drumWithId(*docOutput_->selected_drum) : nullptr;
+	}
+}
+
+std::span<Drum* const> Kit::list_of(std::vector<Drum*>& scratch) const {
+	scratch.clear();
+	for (Drum* drum = firstDrum; drum != nullptr; drum = drum->next) {
+		scratch.push_back(drum);
+	}
+	return scratch;
+}
+
+void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
+	bool same = true;
+	const Drum* listed = firstDrum;
+	for (const Drum* drum : drums) {
+		same = same && listed == drum;
+		listed = listed != nullptr ? listed->next : nullptr;
+	}
+	if (same && listed == nullptr) {
+		return;
+	}
+	AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
+	noteDrumListEdit(&song);
+	Drum** link = &firstDrum;
+	for (Drum* drum : drums) {
+		*link = drum;
+		link = &drum->next;
+	}
+	*link = nullptr;
 }
 
 Kit::~Kit() {
@@ -356,6 +388,18 @@ moveOn:
 		*newLastDrum = firstDrum;
 		firstDrum = newFirstDrum;
 	}
+	// The save reorders the rows and drops those no clip plays: the records' rows follow
+	if (song != nullptr) {
+		if (deluge::project::Kit* rows = deluge::model::kit_record(*song, *this)) {
+			deluge::model::RecordOperation operation{song};
+			rows->rows.clear();
+			for (const Drum* drum = firstDrum; drum != nullptr; drum = drum->next) {
+				if (const std::optional<uint32_t> drum_id = drum->id()) {
+					rows->rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
+				}
+			}
+		}
+	}
 
 	if (selectedDrumIndex != -1) {
 		writer.writeTag((char*)"selectedDrumIndex", selectedDrumIndex);
@@ -536,6 +580,27 @@ deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadV
 }
 
 void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
+	newDrum->kit = this;
+	Song* song = adoptSong != nullptr ? adoptSong : currentSong;
+	// A kit the records hold rows for gains the drum as a row: its record first, then the row, which the reconciler
+	// gives the drum (handed to it through the hibernation); what the drum brings arrives once it is in the list
+	if (song != nullptr && deluge::model::kit_record(*song, *this) != nullptr) {
+		song->adoptDrum(newDrum, false);
+		if (const std::optional<uint32_t> drum_id = newDrum->id()) {
+			const deluge::project::KitRowId row{*drum_id};
+			song->live.drum_hibernation.keep(row, newDrum); // first: the write's end reconciles, and takes it
+			{
+				deluge::model::RecordOperation operation{song};
+				deluge::project::Kit& rows = *deluge::model::kit_record(*song, *this);
+				if (!std::ranges::contains(rows.rows, row, &deluge::project::KitRow::id)) {
+					rows.rows.push_back(deluge::project::KitRow{.id = row});
+				}
+			}
+			deluge::model::reconcile_kit(*song, *this); // inside an outer write, the drum is linked now all the same
+			song->drum_arrived(*newDrum);
+			return;
+		}
+	}
 	Drum** prevPointer = &firstDrum;
 	while (*prevPointer != nullptr) {
 		prevPointer = &((*prevPointer)->next);
@@ -565,6 +630,19 @@ void Kit::removeDrumFromKitArpeggiator(int32_t drumIndex) {
 }
 
 void Kit::removeDrum(Drum* drum) {
+	// A kit the records hold rows for loses the row; the reconciler detaches the drum, which the caller takes back
+	if (currentSong != nullptr && drum->id().has_value() && deluge::model::kit_record(*currentSong, *this) != nullptr) {
+		const deluge::project::KitRowId row{*drum->id()};
+		{
+			deluge::model::RecordOperation operation{currentSong};
+			deluge::project::Kit& rows = *deluge::model::kit_record(*currentSong, *this);
+			std::erase_if(rows.rows, [&](const deluge::project::KitRow& r) { return r.id == row; });
+		}
+		deluge::model::reconcile_kit(*currentSong, *this);
+		(void)currentSong->live.drum_hibernation.take(row);
+		drumRemoved(drum);
+		return;
+	}
 	removeDrumFromLinkedList(drum);
 	drumRemoved(drum);
 }
@@ -1457,7 +1535,10 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 }
 
 GateDrum* Kit::getGateDrumForChannel(int32_t gateChannel) {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	std::vector<Drum*> scratch;
+	const std::span<Drum* const> rows =
+	    currentSong != nullptr ? deluge::model::kit_rows_of(*currentSong, *this, scratch) : list_of(scratch);
+	for (Drum* thisDrum : rows) {
 		if (thisDrum->type == DrumType::GATE) {
 			GateDrum* gateDrum = (GateDrum*)thisDrum;
 			if (gateDrum->channel() == gateChannel) {
@@ -1830,7 +1911,8 @@ void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithT
                                   MIDIMatchType match, uint8_t channel, uint8_t data1, uint8_t data2,
                                   bool* doingMidiThru) {
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	std::vector<Drum*> scratch;
+	for (Drum* thisDrum : deluge::model::kit_rows_of(*modelStackWithTimelineCounter->song, *this, scratch)) {
 		receivedPitchBendForDrum(modelStackWithTimelineCounter, thisDrum, data1, data2, match, channel, doingMidiThru);
 	}
 }

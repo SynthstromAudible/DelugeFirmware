@@ -2,6 +2,7 @@
 
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
+#include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/clips.h"
 #include "model/project_bridge/media_pool.h"
 #include "model/project_bridge/param_backup.h"
@@ -30,4 +31,6 @@ struct SongLive {
 	/// Parked ParamManagers, keyed by their owner's address and clip id; for a given owner the null-clip entry sorts
 	/// first. Node-based, so a ParamManager never moves in memory.
 	deluge::bridge::ParamBackup param_backup;
+	/// Drums whose kit rows are gone, kept so a row re-added takes its drum back (the kit-row reconciler's).
+	deluge::model::DrumHibernation drum_hibernation;
 };

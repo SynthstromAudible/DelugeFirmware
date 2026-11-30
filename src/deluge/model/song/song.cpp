@@ -314,6 +314,7 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
+	live.drum_hibernation.let_go_all(*this); // nothing can re-add their rows now
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -1358,7 +1359,7 @@ void Song::assignMissingIds() {
 // assignMissingIds does via generateNewDrumId), seed the record from the engine drum, and point docDrum_ at it.
 // Idempotent: a drum already bound returns immediately, so the assignMissingIds and Kit::addDrum call sites compose
 // without double-binding or double-minting.
-void Song::adoptDrum(Drum* drum) {
+void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (drum->docDrum_ != nullptr) {
 		return;
 	}
@@ -1397,16 +1398,9 @@ void Song::adoptDrum(Drum* drum) {
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
 		deluge::bridge::adoptSoundState(*sound, d.instrument, *this);
 		d.controls = deluge::bridge::controlsOf(*sound); // its knobs are its record's from now on
-		if (!readingFromFile_) {
-			// A row added to a running song (a kit row's preset) brings the files it loaded: what loading made of them
-			// reaches its record, as a song's load records its rows
-			deluge::bridge::recordLoadedSound(*sound, *this);
-		}
 	}
-	// A row added to a running song brings the bindings its preset read. A song's own read leaves them to the sweep
-	// once every id is final.
-	if (!readingFromFile_) {
-		deluge::bridge::recordArrivingDrum(*drum, *this);
+	if (arrive) {
+		drum_arrived(*drum);
 	}
 	live.param_backup.adopt(*drum); // its backups, made before it had its id here, go under its id now
 }
@@ -1425,6 +1419,18 @@ bool Song::bind_drum_record(Drum& drum) {
 	}
 	live.param_backup.adopt(drum);
 	return true;
+}
+
+void Song::drum_arrived(Drum& drum) {
+	if (readingFromFile_) {
+		return; // a song's own read records its rows, and its bindings wait for the sweep once every id is final
+	}
+	// A row added to a running song (a kit row's preset) brings the files it loaded: what loading made of them reaches
+	// its record, as a song's load records its rows; and the bindings its preset read
+	if (drum.type == DrumType::SOUND) {
+		deluge::bridge::recordLoadedSound(*static_cast<Sound*>(static_cast<SoundDrum*>(&drum)), *this);
+	}
+	deluge::bridge::recordArrivingDrum(drum, *this);
 }
 
 // Drop a drum's structural record on genuine destruction. Callers guard on currentSong && drum->docDrum_
@@ -3676,6 +3682,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		newOutput->setId(generateNewOutputId());
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
+	// A kit put on a track (its id one another kit held) brings its own rows: the records take them from it
+	if (newOutput->type == OutputType::KIT && newOutput->id()) {
+		deluge::model::forget_kit_rows(*this, deluge::project::TrackId{*newOutput->id()});
+	}
 
 	// Migrate input MIDI channel / device. Putting this up here before any calls to changeInstrument() is good,
 	// because then if a default velocity is set, for the MIDIDevice, that gets grabbed by the Clip's ParamManager

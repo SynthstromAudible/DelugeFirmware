@@ -114,22 +114,7 @@ std::atomic<uint32_t> longest_stale_run{0};
 }
 
 [[nodiscard]] bool track_agrees(const Output& output, const TrackView& view) {
-	if (&output != view.runtime) {
-		return false;
-	}
-	size_t row = 0;
-	if (output.type == OutputType::KIT) {
-		for (const Drum* drum = static_cast<const ::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
-			if (!drum->id()) {
-				continue;
-			}
-			if (row >= view.rows.size() || view.rows[row] != drum) {
-				return false;
-			}
-			++row;
-		}
-	}
-	return row == view.rows.size();
+	return &output == view.runtime;
 }
 
 [[nodiscard]] bool snapshot_agrees(const ::Song& song, const TopologySnapshot& snapshot) {
@@ -184,7 +169,7 @@ std::atomic<uint32_t> retired_while_named{0};
 [[nodiscard]] bool names(const TopologySnapshot& snapshot, const void* object) {
 	const auto is = [object](const void* pointer) { return pointer == object; };
 	for (const TrackView& track : snapshot.tracks) {
-		if (is(track.runtime) || std::ranges::any_of(track.rows, is)) {
+		if (is(track.runtime)) {
 			return true;
 		}
 	}
@@ -201,7 +186,8 @@ namespace {
 	}
 	return std::ranges::any_of(table->tracks, [&](const TrackEntry& track) {
 		return track.runtime == object
-		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
+		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; })
+		       || std::ranges::contains(track.rows, object);
 	});
 }
 } // namespace

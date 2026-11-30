@@ -17,6 +17,11 @@
 #include "model/topology/track_table.h"
 
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/kit_reconciler.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
@@ -108,6 +113,15 @@ void publish_tracks(::Song& song) noexcept {
 			if (record == nullptr) {
 				continue; // an output the records do not hold yet holds no instance
 			}
+			if (record->device.kit && output->type == OutputType::KIT) {
+				const auto& kit = static_cast<const ::Kit&>(*output);
+				track.rows.reserve(record->device.kit->rows.size());
+				for (const project::KitRow& row : record->device.kit->rows) {
+					if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
+						track.rows.push_back(drum);
+					}
+				}
+			}
 			track.views.reserve(record->instances.size());
 			for (const project::Instance& instance : record->instances) {
 				track.views.push_back(
@@ -127,6 +141,33 @@ void publish_tracks(::Song& song) noexcept {
 		// The old table cannot go on the retire list without room: it is let go of, not freed
 		(void)g_published.exchange(nullptr, std::memory_order_acq_rel);
 	}
+}
+
+bool published_tracks_name(const Drum* drum) noexcept {
+	const TrackTable* table = published_tracks();
+	return table != nullptr && std::ranges::any_of(table->tracks, [&](const TrackEntry& track) {
+		       return std::ranges::contains(track.rows, drum);
+	       });
+}
+
+std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch) {
+	// The table's rows, when they are the whole kit: a drum the records do not name (one with no id) is only listed
+	if (const TrackTable* table = tracks_table_of(song)) {
+		if (const TrackEntry* track = table->find(kit); track != nullptr) {
+			std::size_t listed = 0;
+			for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+				++listed;
+			}
+			if (listed == track->rows.size()) {
+				return track->rows;
+			}
+		}
+	}
+	scratch.clear();
+	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		scratch.push_back(drum);
+	}
+	return scratch;
 }
 
 void clear_published_tracks() noexcept {
@@ -157,6 +198,10 @@ RecordOperation::RecordOperation(::Song* song) : song_{song} {
 }
 
 RecordOperation::~RecordOperation() {
+	if (g_depth.load(std::memory_order_relaxed) == 1 && song_ != nullptr) {
+		// The runtime follows the records before anyone reads them: each kit's drums its rows
+		reconcile_kit_rows(*song_);
+	}
 	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
 		publish_tracks(*song_);
@@ -164,6 +209,51 @@ RecordOperation::~RecordOperation() {
 }
 
 #ifdef DELUGE_HOST
+namespace {
+
+/// Whether @p track holds @p output's rows as its records name them, and each row of the kit's clips plays the drum its
+/// link names (none where the link is cleared; a row on a drum with no id holds no link). True for any other output.
+[[nodiscard]] bool kit_agrees(const ::Song& song, const Output& output, const project::Track* record,
+                              const TrackEntry& track) {
+	if (output.type != OutputType::KIT) {
+		return track.rows.empty();
+	}
+	const auto& kit = static_cast<const ::Kit&>(output);
+	std::size_t at = 0;
+	if (record != nullptr && record->device.kit) {
+		for (const project::KitRow& row : record->device.kit->rows) {
+			const Drum* drum = kit.drumWithId(std::to_underlying(row.id));
+			if (drum == nullptr) {
+				continue; // a row whose drum is not built yet: the table holds none for it either
+			}
+			if (at >= track.rows.size() || track.rows[at] != drum) {
+				return false;
+			}
+			++at;
+		}
+	}
+	if (at != track.rows.size()) {
+		return false;
+	}
+	for (const ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (const Clip* clip : *clips) {
+			if (clip->output != &output || clip->type != ClipType::INSTRUMENT) {
+				continue;
+			}
+			for (const NoteRow& row : static_cast<const InstrumentClip*>(clip)->noteRows) {
+				const std::optional<project::KitRowId> link = row.doc_kit_row();
+				const Drum* named = link ? kit.drumWithId(std::to_underlying(*link)) : nullptr;
+				if (link ? row.drum != named : row.drum != nullptr && row.drum->id().has_value()) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+} // namespace
+
 bool track_table_agrees(const ::Song& song) noexcept {
 	const TrackTable* table = tracks_table_of(song);
 	if (table == nullptr) {
@@ -184,6 +274,9 @@ bool track_table_agrees(const ::Song& song) noexcept {
 			continue;
 		}
 		if (track->views.size() != held) {
+			return false;
+		}
+		if (!kit_agrees(song, *output, record, *track)) {
 			return false;
 		}
 		for (std::size_t i = 0; i < held; i++) {

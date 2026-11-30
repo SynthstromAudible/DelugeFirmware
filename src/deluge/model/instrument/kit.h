@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <span>
+
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "model/fx/track_channel.h"
@@ -34,6 +36,10 @@ class GateDrum;
 class ModelStack;
 class ModelStackWithNoteRow;
 enum class MIDIMatchType;
+namespace deluge::model {
+void reconcile_kit(::Song& song, ::Kit& kit);
+}
+
 class Kit final : public Instrument {
 public:
 	Kit();
@@ -146,6 +152,8 @@ public:
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
+	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
+	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
 	void resolve_selected_drum();
 
@@ -196,6 +204,12 @@ private:
 	                     int32_t* selectedDrumIndex, int32_t* drumIndex, Song* song);
 	void removeDrumFromLinkedList(Drum* drum);
 	void drumRemoved(Drum* drum);
+	/// @brief Make the kit's list exactly @p drums, in that order (the kit-row reconciler's alone: the records say
+	///        what the list holds).
+	/// @param drums The drums, each with `kit` this kit.
+	/// @param song  The song the kit is part of.
+	void relink_drums(std::span<Drum* const> drums, const Song& song);
+	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp

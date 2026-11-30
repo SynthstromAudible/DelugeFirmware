@@ -39,12 +39,11 @@ struct InstanceView {
 	bool operator==(const InstanceView&) const = default;
 };
 
-/// @brief One track as the render would walk it: its runtime output and its kit rows' drums. Its instances are the
-///        track table's (model/topology/track_table.h).
+/// @brief One track as the render would walk it: its runtime output. Its instances and a kit's rows are the track
+///        table's (model/topology/track_table.h).
 struct TrackView {
 	project::TrackId id{};    ///< The track's id: its output's.
 	Output* runtime{nullptr}; ///< The output that plays it.
-	std::vector<Drum*> rows;  ///< A kit's rows in order; empty for any other device.
 	bool operator==(const TrackView&) const = default;
 };
 

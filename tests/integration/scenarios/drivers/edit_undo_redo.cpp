@@ -33,6 +33,7 @@
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_address_for.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
@@ -155,7 +156,7 @@ void check_topology(const char* when) {
 		failures++;
 	}
 	else if (!deluge::model::track_table_agrees(*currentSong)) {
-		std::fprintf(io.err, "TRACK-TABLE FAIL after %s: the published track table is not the instances\n", when);
+		std::fprintf(io.err, "TRACK-TABLE FAIL after %s: the published track table is not the records\n", when);
 		failures++;
 	}
 	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
@@ -2283,6 +2284,68 @@ void kitAddTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
+/// The kit-row writes, records only, each followed by the reconciler: a gate row added (its drum built from its
+/// record), moved to the front, linked from a clip row, removed (its drum hibernates) and added back under its id (the
+/// same drum returns). The topology is checked after each.
+void kitRowWritesTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* cl = song->live.clips.session_clips[c];
+		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
+		    && !((InstrumentClip*)cl)->noteRows.empty() && cl->output->id()) {
+			clip = (InstrumentClip*)cl;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-kit-clip-for-row-writes\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-row-writes\n");
+	auto* kit = static_cast<Kit*>(clip->output);
+	deluge::edits::Context ctx{*song, song->project};
+	const int32_t before = drumCount(kit);
+
+	const auto added = deluge::edits::writes::add_kit_row(
+	    ctx, *kit, before, deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "WR"});
+	check(added.has_value(), "kit-row-writes: the row is added");
+	if (!added) {
+		return;
+	}
+	const uint32_t id = std::to_underlying(*added);
+	check_topology("kit-row-writes add");
+	Drum* drum = kit->drumWithId(id);
+	check(drum != nullptr && drumCount(kit) == before + 1, "kit-row-writes: the reconciler built its drum");
+
+	deluge::edits::writes::move_kit_row(ctx, *kit, *added, 0);
+	check_topology("kit-row-writes move");
+	check(kit->firstDrum == drum, "kit-row-writes: the drum is first, as its row");
+
+	NoteRow& row = clip->noteRows[0];
+	const std::optional<deluge::project::KitRowId> was = row.doc_kit_row();
+	check(deluge::edits::writes::set_note_row_kit_row(ctx, *clip, *row.row_id(), *added) == Error::NONE,
+	      "kit-row-writes: the link is written");
+	check_topology("kit-row-writes link");
+	check(row.drum == drum, "kit-row-writes: the row plays the drum its link names");
+	check(deluge::edits::writes::set_note_row_kit_row(ctx, *clip, *row.row_id(), was) == Error::NONE,
+	      "kit-row-writes: the link is written back");
+	check(row.doc_kit_row() == was && (was.has_value() ? row.drum == kit->drumWithId(std::to_underlying(*was)) : true),
+	      "kit-row-writes: the row plays its drum again");
+
+	deluge::edits::writes::remove_kit_row(ctx, *kit, *added);
+	check_topology("kit-row-writes remove");
+	check(kit->drumWithId(id) == nullptr && drumCount(kit) == before, "kit-row-writes: the drum left the kit");
+	check(song->live.drum_hibernation.holds(*added), "kit-row-writes: the drum hibernates");
+
+	const auto again = deluge::edits::writes::add_kit_row(ctx, *kit, before, deluge::project::DocDrum{}, *added);
+	check_topology("kit-row-writes re-add");
+	check(again.has_value() && kit->drumWithId(id) == drum, "kit-row-writes: the same drum came back");
+
+	deluge::edits::writes::remove_kit_row(ctx, *kit, *added);
+	song->live.drum_hibernation.let_go(*song, *added);
+	check_topology("kit-row-writes let go");
+	check(!song->live.drum_hibernation.holds(*added), "kit-row-writes: the drum was let go of");
+}
+
 // Delete a SOUND-drum kit row via RemoveKitRow (apply-only — non-undoable by design).
 /// Whether a row of any clip, other than @p except's, plays @p drum. Compares addresses only.
 bool anyRowPlays(Song* song, const Drum* drum, const Clip* except = nullptr) {
@@ -3158,6 +3221,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	pasteTarget(song);
 	kitAddTarget(song);
 	kitRemoveTarget(song);
+	kitRowWritesTarget(song);
 	arrangementTarget(song);
 	launchStyleTarget(song);
 	colourTarget(song);
