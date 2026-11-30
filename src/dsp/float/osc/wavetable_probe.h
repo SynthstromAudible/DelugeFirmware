@@ -18,6 +18,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/sine.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
@@ -25,6 +26,7 @@
 #include <array>
 #include <bit>
 #include <cassert>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -231,13 +233,6 @@ struct BandT {
 	        .row_bytes = static_cast<f32>(row_bytes(t.layout, band))};
 }
 
-/// @brief @p y reflected into [0, 1]: 1 − |1 − |y||, for y in [−1, 2].
-template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline V mirror_unit(V y) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	return V{1.f} - abs(V{1.f} - abs(y));
-}
-
 namespace detail {
 
 /// @brief @p x (non-negative, below 2^31) as u32, truncated.
@@ -413,47 +408,145 @@ template <Layout L>
 
 } // namespace detail
 
-/// @brief The bilinear read of @p t at phase @p x and frame position @p y in [0, 1].
+/// @brief @p y reflected into [0, 1], for y in [−1, 2]: min(|y|, 2 − |y|). Exact everywhere (2 − |y| by Sterbenz on
+/// [1, 2]), so y in [0, 1] comes back bit for bit and a rotated read at θ = 0 is the flat read.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V mirror_unit(V y) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const V a = abs(y);
+	return detail::lower(a, V{2.f} - a);
+}
+
+namespace detail {
+
+/// @brief Where a read lands: the cell's byte offsets and the fractions within it.
+template <class V>
+struct Located {
+	CellOffsets<U32Of<V>> o; ///< The cell's samples.
+	V tx;                    ///< The fraction along the phase.
+	V ty;                    ///< The fraction toward the next frame.
+};
+
+/// @brief The cell of @p t at phase @p x and frame position @p y in [0, 1], per lane.
 /// @details The sample index is x's top `bits` bits and its fraction the rest, as read_band; the frame is
 /// `min(trunc(y · (F′ − 1)), F′ − 2)` and its fraction the rest. Row offsets are f32 products, converted.
-template <Layout L, Gather G, class V>
-[[nodiscard]] [[gnu::always_inline]] inline V read_bilinear(const View& t, const BandT<V>& band, U32Of<V> x, V y) {
+template <Layout L, class V>
+[[nodiscard]] [[gnu::always_inline]] inline Located<V> locate(const View& t, const BandT<V>& band, U32Of<V> x, V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using P = U32Of<V>;
 	const P n = x >> (P{uint32_t{32}} - band.bits);
-	const V tx = to_unit(x << band.bits);
 	const f32 top = static_cast<f32>(stored_frames(t.frames) - 1);
 	const V fy = y * V{top};
-	const V jf = detail::lower(trunc_nonnegative(fy), V{top - 1.f});
-	const V ty = fy - jf;
-	const P rb = detail::to_u32(band.row_bytes);
-	detail::CellOffsets<P> o{.at = band.offset_bytes, .d01 = P{uint32_t{2}}, .d10 = rb, .d11 = rb + P{uint32_t{2}}};
+	const V jf = lower(trunc_nonnegative(fy), V{top - 1.f});
+	const P rb = to_u32(band.row_bytes);
+	CellOffsets<P> o{.at = band.offset_bytes, .d01 = P{uint32_t{2}}, .d10 = rb, .d11 = rb + P{uint32_t{2}}};
 	if constexpr (L == Layout::TILES) {
-		const P j = detail::to_u32(jf);
+		const P j = to_u32(jf);
 		const P tile_row = j >> 2;
 		const P jr = j - (tile_row << 2);
 		const P nt = n >> 2;
 		const P nr = n - (nt << 2);
-		o.at = o.at + detail::to_u32(trunc_nonnegative(jf * V{0.25f}) * band.row_bytes) + (nt << 5) + (jr << 3)
-		       + (nr << 1);
-		o.d01 = detail::below_or(nr, 3U, P{uint32_t{2}}, P{uint32_t{26}});
-		o.d10 = detail::below_or(jr, 3U, P{uint32_t{8}}, rb - P{uint32_t{24}});
+		o.at = o.at + to_u32(trunc_nonnegative(jf * V{0.25f}) * band.row_bytes) + (nt << 5) + (jr << 3) + (nr << 1);
+		o.d01 = below_or(nr, 3U, P{uint32_t{2}}, P{uint32_t{26}});
+		o.d10 = below_or(jr, 3U, P{uint32_t{8}}, rb - P{uint32_t{24}});
 		o.d11 = o.d01 + o.d10;
 	}
 	else {
 		constexpr int kShift = std::countr_zero(entry_bytes(L));
-		o.at = o.at + detail::to_u32(jf * band.row_bytes) + (n << kShift);
+		o.at = o.at + to_u32(jf * band.row_bytes) + (n << kShift);
 	}
+	return {.o = o, .tx = to_unit(x << band.bits), .ty = fy - jf};
+}
+
+} // namespace detail
+
+/// @brief The bilinear read of @p t at phase @p x and frame position @p y in [0, 1] (detail::locate's rule).
+template <Layout L, Gather G, class V>
+[[nodiscard]] [[gnu::always_inline]] inline V read_bilinear(const View& t, const BandT<V>& band, U32Of<V> x, V y) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const detail::Located<V> at = detail::locate<L, V>(t, band, x, y);
 	detail::Cell<V> c;
 	if constexpr (G == Gather::LANES && std::same_as<V, Pack<f32, 4>>) {
-		c = detail::load_lanes<L>(t.base, o);
+		c = detail::load_lanes<L>(t.base, at.o);
 	}
 	else {
-		c = detail::load_staged<L, V>(t.base, o);
+		c = detail::load_staged<L, V>(t.base, at.o);
 	}
-	const V a = mul_add(c.s00, tx, c.s01 - c.s00);
-	const V b = mul_add(c.s10, tx, c.s11 - c.s10);
-	return mul_add(a, ty, b - a);
+	const V a = mul_add(c.s00, at.tx, c.s01 - c.s00);
+	const V b = mul_add(c.s10, at.tx, c.s11 - c.s10);
+	return mul_add(a, at.ty, b - a);
+}
+
+/// @brief A render's block values over V: one pitch, band, position and angle per lane.
+template <class V>
+struct BlockT {
+	U32Of<V> inc{uint32_t{0}}; ///< The phase increment.
+	BandT<V> band{};           ///< The band read.
+	V position{0.f};           ///< The frame position in [0, 1].
+	V cos_minus_1{0.f};        ///< cos θ − 1: exactly 0 at θ = 0, so the rotated x is then the phase.
+	V sin{0.f};                ///< sin θ.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields =
+	    std::tuple{&BlockT::inc, &BlockT::band, &BlockT::position, &BlockT::cos_minus_1, &BlockT::sin};
+};
+
+/// @brief A render's carried state over V.
+template <class V>
+struct StateT {
+	U32Of<V> phase{uint32_t{0}}; ///< The phasor.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{&StateT::phase};
+};
+
+/// @brief One lane's block values: @p frequency (f0/fs) at @p position and @p angle_degrees, the band chosen by
+/// `saw_band_for(frequency · (|cos θ| + |sin θ|))` (the design's band rule for rotation).
+[[nodiscard]] inline BlockT<f32> block_of(const View& t, f32 frequency, f32 position, f32 angle_degrees) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const f32 turn = angle_degrees / 360.f;
+	const f32 s = sine_unit(turn);
+	const f32 c = sine_unit(turn + 0.25f);
+	const f32 half = sine_unit(turn * 0.5f);
+	const std::size_t band = saw_band_for(frequency * (std::fabs(c) + std::fabs(s)));
+	return {.inc = increment_of(frequency),
+	        .band = band_of(t, band),
+	        .position = position,
+	        .cos_minus_1 = -2.f * (half * half),
+	        .sin = s};
+}
+
+/// @brief The flat read (WAVETABLE): per sample, the phase steps, then the read at (phase, position).
+template <Layout L, Gather G, class V>
+void render_flat(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> out) {
+	for (V& o : out) {
+		st.phase = st.phase + c.inc;
+		o = read_bilinear<L, G, V>(t, c.band, st.phase, c.position);
+	}
+}
+
+/// @brief The rotated read (WAVETABLE_2D): per sample, the phase steps, then u = phase − ½,
+/// x = phase + phase_of(u · (cos θ − 1)), y = mirror(position + u · sin θ), and the read at (x, y).
+/// @tparam kPrefetch Whether each sample also prefetches every lane's cell eight samples ahead.
+template <Layout L, Gather G, bool kPrefetch, class V>
+void render_rotated(const View& t, const BlockT<V>& c, StateT<V>& st, std::span<V> out) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	using P = U32Of<V>;
+	const auto at = [&c](P p) {
+		const V u = to_unit(p) - V{0.5f};
+		return std::pair{p + phase_of(u * c.cos_minus_1), mirror_unit(mul_add(c.position, u, c.sin))};
+	};
+	const P ahead = c.inc << 3;
+	for (V& o : out) {
+		st.phase = st.phase + c.inc;
+		const auto [x, y] = at(st.phase);
+		if constexpr (kPrefetch) {
+			const auto [x8, y8] = at(st.phase + ahead);
+			const detail::Located<V> next = detail::locate<L, V>(t, c.band, x8, y8);
+			for (std::size_t i = 0; i < kLanesOf<V>; ++i) {
+				__builtin_prefetch(t.base + detail::lane_of(next.o.at, i));
+			}
+		}
+		o = read_bilinear<L, G, V>(t, c.band, x, y);
+	}
 }
 
 } // namespace deluge::dsp::fp::wt_probe

@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -206,6 +207,116 @@ bool every_form_matches() {
 	       && pack_reads_match<L, Gather::STAGED>(64) && pack_reads_match<L, Gather::LANES>(64);
 }
 
+/// f0/fs of lane @p lane at 44.1 kHz: 110 Hz · 1.5^lane, as the bench's lanes play.
+f32 lane_frequency(std::size_t lane) {
+	f32 f = 110.f / 44100.f;
+	for (std::size_t i = 0; i < lane; ++i) {
+		f = f * 1.5f;
+	}
+	return f;
+}
+
+constexpr std::size_t kRender = 256;
+
+template <Layout L, Gather G>
+std::vector<f32> flat_render(const View& view, const BlockT<f32>& block, uint32_t phase) {
+	StateT<f32> st{.phase = phase};
+	std::vector<f32> out(kRender);
+	render_flat<L, G, f32>(view, block, st, out);
+	return out;
+}
+
+template <Layout L, Gather G, bool kPrefetch>
+std::vector<f32> rotated_render(const View& view, const BlockT<f32>& block, uint32_t phase) {
+	StateT<f32> st{.phase = phase};
+	std::vector<f32> out(kRender);
+	render_rotated<L, G, kPrefetch, f32>(view, block, st, out);
+	return out;
+}
+
+/// At angle 0 the rotated loop renders the flat loop's samples exactly.
+template <Layout L>
+bool rotation_zero_is_flat() {
+	const std::vector<std::byte> t = written(L, 64);
+	const View view{t.data(), L, 64};
+	for (f32 position : {0.f, 0.1f, 0.3f, 0.71f, 1.f}) {
+		const BlockT<f32> block = block_of(view, 0.013f, position, 0.f);
+		if (rotated_render<L, Gather::STAGED, false>(view, block, 0x12345678U)
+		    != flat_render<L, Gather::STAGED>(view, block, 0x12345678U)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// Each lane of a Pack<f32, 4> render equals the scalar render of that lane's block.
+template <Layout L, Gather G, bool kRotated, bool kPrefetch>
+bool lanes_render_as_scalars(uint32_t frames) {
+	using P4 = Pack<f32, 4>;
+	const std::vector<std::byte> t = written(L, frames);
+	const View view{t.data(), L, frames};
+	constexpr std::array<f32, 4> kPositions{0.f, 0.3f, 0.7f, 1.f};
+	constexpr std::array<f32, 4> kAngles{0.f, 20.f, 45.f, 90.f};
+	BlockT<P4> block{};
+	StateT<P4> st{};
+	std::array<BlockT<f32>, 4> scalar{};
+	for (std::size_t i = 0; i < 4; ++i) {
+		scalar[i] = block_of(view, lane_frequency(i), kPositions[i], kRotated ? kAngles[i] : 0.f);
+		set_lane(block, i, scalar[i]);
+		st.phase.set(i, 0x01000000U * static_cast<uint32_t>(i + 1));
+	}
+	std::vector<P4> out(kRender);
+	if constexpr (kRotated) {
+		render_rotated<L, G, kPrefetch, P4>(view, block, st, out);
+	}
+	else {
+		render_flat<L, G, P4>(view, block, st, out);
+	}
+	for (std::size_t i = 0; i < 4; ++i) {
+		const uint32_t phase = 0x01000000U * static_cast<uint32_t>(i + 1);
+		const std::vector<f32> want = kRotated ? rotated_render<L, Gather::STAGED, false>(view, scalar[i], phase)
+		                                       : flat_render<L, Gather::STAGED>(view, scalar[i], phase);
+		for (std::size_t k = 0; k < kRender; ++k) {
+			if (out[k].get(i) != want[k]) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+template <Layout L>
+bool every_render_matches() {
+	return lanes_render_as_scalars<L, Gather::STAGED, false, false>(64)
+	       && lanes_render_as_scalars<L, Gather::LANES, false, false>(64)
+	       && lanes_render_as_scalars<L, Gather::STAGED, true, false>(64)
+	       && lanes_render_as_scalars<L, Gather::LANES, true, false>(64)
+	       && lanes_render_as_scalars<L, Gather::LANES, true, true>(64)
+	       && lanes_render_as_scalars<L, Gather::LANES, true, true>(6);
+}
+
+/// The rotated read evaluated in double: the spec's coordinates, bilinear over probe_sample.
+double reference_rotated(uint32_t frames, std::size_t band, uint32_t phase, double position, double degrees) {
+	const double theta = degrees * 3.14159265358979323846 / 180.0;
+	const double u = static_cast<double>(phase) / 4294967296.0 - 0.5;
+	double x = static_cast<double>(phase) / 4294967296.0 + u * (std::cos(theta) - 1.0);
+	x -= std::floor(x);
+	double y = position + u * std::sin(theta);
+	y = y < 0.0 ? -y : (y > 1.0 ? 2.0 - y : y);
+	const std::size_t size = band_size(band);
+	const uint32_t stored = stored_frames(frames);
+	const double fx = x * static_cast<double>(size);
+	const double fy = y * static_cast<double>(stored - 1);
+	const std::size_t n = std::min(static_cast<std::size_t>(fx), size - 1);
+	const auto j = std::min(static_cast<uint32_t>(fy), stored - 2);
+	const double tx = fx - static_cast<double>(n);
+	const double ty = fy - static_cast<double>(j);
+	const auto q = [](int16_t v) { return static_cast<double>(v) / 32768.0; };
+	const double a = q(source(frames, j, band, n)) * (1.0 - tx) + q(source(frames, j, band, n + 1)) * tx;
+	const double b = q(source(frames, j + 1, band, n)) * (1.0 - tx) + q(source(frames, j + 1, band, n + 1)) * tx;
+	return a * (1.0 - ty) + b * ty;
+}
+
 } // namespace
 
 // clang-format off
@@ -297,6 +408,36 @@ describe wavetable_probe_spec_body("wavetable probe", ${
 			expect(mirror_unit(1.f)).to_equal(1.f);
 			const Pack<f32, 4> m = mirror_unit(Pack<f32, 4>{-0.5f});
 			expect(m.get(3)).to_equal(0.5f);
+		});
+	});
+	context("renders", _ {
+		it("rotates to the flat read at angle 0", _ {
+			expect(rotation_zero_is_flat<Layout::FRAME_MAJOR>()).to_be_true();
+			expect(rotation_zero_is_flat<Layout::PHASE_PAIRS>()).to_be_true();
+			expect(rotation_zero_is_flat<Layout::FRAME_PAIRS>()).to_be_true();
+			expect(rotation_zero_is_flat<Layout::QUADS>()).to_be_true();
+			expect(rotation_zero_is_flat<Layout::TILES>()).to_be_true();
+		});
+		it("renders each lane as its scalar, flat and rotated, in every layout and gather form", _ {
+			expect(every_render_matches<Layout::FRAME_MAJOR>()).to_be_true();
+			expect(every_render_matches<Layout::PHASE_PAIRS>()).to_be_true();
+			expect(every_render_matches<Layout::FRAME_PAIRS>()).to_be_true();
+			expect(every_render_matches<Layout::QUADS>()).to_be_true();
+			expect(every_render_matches<Layout::TILES>()).to_be_true();
+		});
+		it("follows the reference rotation", _ {
+			const std::vector<std::byte> t = written(Layout::FRAME_MAJOR, 64);
+			const View view{t.data(), Layout::FRAME_MAJOR, 64};
+			const BlockT<f32> block = block_of(view, 0.013f, 0.4f, 45.f);
+			const std::size_t band = saw_band_for(0.013f * (std::cos(0.785398163f) + std::sin(0.785398163f)));
+			StateT<f32> st{.phase = 0x12345678U};
+			uint32_t phase = 0x12345678U;
+			std::vector<f32> out(kRender);
+			render_rotated<Layout::FRAME_MAJOR, Gather::STAGED, false, f32>(view, block, st, out);
+			for (std::size_t k = 0; k < kRender; ++k) {
+				phase += block.inc;
+				expect(static_cast<double>(out[k])).to_be_within(1e-3).of(reference_rotated(64, band, phase, 0.4, 45.0));
+			}
 		});
 	});
 });
