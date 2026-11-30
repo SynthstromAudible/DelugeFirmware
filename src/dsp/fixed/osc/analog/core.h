@@ -18,6 +18,7 @@
 
 #include <argon.hpp>
 #include <array>
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,12 @@ struct BlockParams {
 	struct Ramp {
 		float start;
 		float end;
+
+		/// Whether it's 0 all block (either zero, + or −). Tested as bits in the core registers: a float compare has to
+		/// wait for the VFP's flags (vmrs), which holds the A9 up, and these are asked several times a block
+		[[nodiscard]] bool is_zero() const {
+			return ((std::bit_cast<uint32_t>(start) | std::bit_cast<uint32_t>(end)) << 1) == 0;
+		}
 	};
 	Ramp timbre;
 	Ramp colour;
@@ -89,9 +96,46 @@ concept OscillatorCore = requires(const typename C::Coeffs& coeffs, const Lanes&
 	{ C::edges(coeffs) } -> std::same_as<EdgeList>;
 };
 
+/// Whether core @p C is smooth: it says so with `static constexpr bool kSmooth = true` (a sine). A smooth core has no
+/// edges whatever its params, so the driver skips its band limiting altogether, at compile time, and can render it
+/// with phase effects as cheaply as on a ramp
+template <class C>
+inline constexpr bool kSmoothCore = requires { requires C::kSmooth; };
+
 /// A phase in [0, 1), from UQ32, for a core's arithmetic
 [[gnu::always_inline]] inline Argon<float> unit_phase(Argon<uint32_t> phase) {
 	return phase.ConvertTo<float, 32>();
+}
+
+/// @p value in every lane, broadcast right here rather than wherever the compiler likes. For loops short of
+/// registers: GCC hoists any vector that doesn't change out of a loop, and where the loop needs more than NEON's 16
+/// (the fused FM pass, part.cpp) it then spills them to the stack and reloads each with two loads every pass. This
+/// keeps @p value in a core register (a float as its bits, so it's never moved over from a VFP register, which stalls
+/// the A9) and makes it a vdup in the loop: one instruction, no vector register held
+template <class T>
+requires(sizeof(T) == 4)
+[[gnu::always_inline]] inline Argon<T> splat_here(T value) {
+#if defined(__arm__)
+	uint32x4_t lanes;
+	asm volatile("vdup.32 %q0, %1" : "=w"(lanes) : "r"(std::bit_cast<uint32_t>(value))); // volatile: stays here
+	return Argon<uint32_t>{lanes}.As<T>();
+#else // (a host build: the compiler's own choice)
+	return Argon<T>{value};
+#endif
+}
+
+/// The 4 floats at @p four (16-byte aligned), loaded right here, as splat_here(): one load in the loop, rather than a
+/// vector register held all through it or a stack spill
+[[gnu::always_inline]] inline Argon<float> load_here(const float* four) {
+#if defined(__arm__)
+	float32x4_t lanes;
+	asm volatile("vld1.32 {%e0-%f0}, [%1:128]"
+	             : "=w"(lanes)
+	             : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
+	return lanes;
+#else
+	return Argon<float>::Load(four);
+#endif
 }
 
 } // namespace deluge::dsp::fixed::analog

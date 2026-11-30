@@ -97,12 +97,13 @@ void readWarperControls(VirtualAnalogControls& controls, const Sound& sound,
 	}
 }
 
-BlockParams rampBetween(const VirtualAnalogControls::Unit& from, const VirtualAnalogControls::Unit& to) {
-	return {
-	    .timbre = {.start = from.timbre, .end = to.timbre},
-	    .colour = {.start = from.colour, .end = to.colour},
-	    .shape = {.start = from.shape, .end = to.shape},
-	};
+/// @p params ramped from @p from to @p to. Written in place, field by field: building a BlockParams and copying it
+/// over costs a copy every block, for every unit
+[[gnu::always_inline]] inline void rampBetween(BlockParams& params, const VirtualAnalogControls::Unit& from,
+                                               const VirtualAnalogControls::Unit& to) {
+	params.timbre = {.start = from.timbre, .end = to.timbre};
+	params.colour = {.start = from.colour, .end = to.colour};
+	params.shape = {.start = from.shape, .end = to.shape};
 }
 
 /// One part's working memory, shared by every part of every voice: they render one after another
@@ -184,25 +185,34 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 		}
 	}
 
-	// What's the same for every unison part
-	std::array<OscillatorSetup, 2> setups; // filled in only for the sources that sound
+	// What's the same for every unison part. Filled in only for the sources that sound, field by field (as
+	// rampBetween()); the pitch, band limiting and state come per part, below
+	std::array<OscillatorSetup, 2> setups;
 	for (int32_t s = 0; s < kNumSources; s++) {
 		if (!sounding[s]) {
 			continue;
 		}
-		setups[s] = {
-		    .model = static_cast<Model>(block.models[s]),
-		    .increment = 0,
-		    .base_increment = 0,
-		    .params = rampBetween(last.oscillators[s], now.oscillators[s]),
-		    .feedback = {.start = last.oscillatorFeedback[s], .end = now.oscillatorFeedback[s]},
-		    // Its amplitude as the gain the engine mixes it at: a wave at full scale (±1) comes out at half the
-		    // amplitude, the level the subtractive mode's saw has
-		    .gain = {.start = static_cast<float>(amplitudes[s]) * 0.5f,
-		             .end = static_cast<float>(amplitudes[s] + (amplitudeIncrements[s] * numSamples)) * 0.5f},
-		    .band_limit = false,
-		    .state = nullptr,
-		};
+		OscillatorSetup& setup = setups[s];
+		setup.model = static_cast<Model>(block.models[s]);
+		setup.base_increment = 0; // (only sync reads it: set per part when there is one)
+		rampBetween(setup.params, last.oscillators[s], now.oscillators[s]);
+		setup.feedback = {.start = last.oscillatorFeedback[s], .end = now.oscillatorFeedback[s]};
+		// Its amplitude as the gain the engine mixes it at: a wave at full scale (±1) comes out at half the amplitude,
+		// the level the subtractive mode's saw has
+		setup.gain = {.start = static_cast<float>(amplitudes[s]) * 0.5f,
+		              .end = static_cast<float>(amplitudes[s] + (amplitudeIncrements[s] * numSamples)) * 0.5f};
+	}
+
+	// The warpers, the same for every part but their state
+	std::array<WarperSetup, 2> warpers;
+	if (warped) [[unlikely]] {
+		for (int32_t m = 0; m < kNumModulators; m++) {
+			WarperSetup& setup = warpers[m];
+			setup.type = warpTypes[m];
+			setup.target = m == 0 ? Target::OSC1 : (sound.modulator1ToModulator0 ? Target::WARP1 : Target::OSC2);
+			rampBetween(setup.params, last.warpers[m], now.warpers[m]);
+			setup.feedback_path = FeedbackPath::LAGGED; // TESTING: EXACT is the serial, one-sample-at-a-time loop
+		}
 	}
 
 	// Mono, each part adds straight into oscBuffer. With stereo unison each part goes to a spare row (oscBuffer has
@@ -249,21 +259,10 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			oscillators[s] = &setup;
 		}
 
-		auto warper = [&](int32_t m) __attribute__((always_inline)) {
-			Target target = m == 0 ? Target::OSC1 : Target::OSC2;
-			if (m == 1 && sound.modulator1ToModulator0) {
-				target = Target::WARP1;
-			}
-			return WarperSetup{
-			    .type = warpTypes[m],
-			    .target = target,
-			    .params = rampBetween(last.warpers[m], now.warpers[m]),
-			    .feedback_path = FeedbackPath::LAGGED, // TESTING: EXACT is the serial, one-sample-at-a-time loop
-			    .state = &part.sources[m].oscAux.analog.warper,
-			};
-		};
 		if (warped) [[unlikely]] {
-			render_part(oscillators, {warper(0), warper(1)}, true, out, output, scratch);
+			warpers[0].state = &part.sources[0].oscAux.analog.warper;
+			warpers[1].state = &part.sources[1].oscAux.analog.warper;
+			render_part(oscillators, warpers, true, out, output, scratch);
 		}
 		else {
 			render_part(oscillators, kNoWarpers, true, out, output, scratch);
