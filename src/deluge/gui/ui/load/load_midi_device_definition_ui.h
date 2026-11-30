@@ -21,6 +21,8 @@
 #include "gui/ui/load/load_ui.h"
 #include "hid/button.h"
 
+namespace deluge::gui {
+
 class LoadMidiDeviceDefinitionUI final : public LoadUI {
 public:
 	LoadMidiDeviceDefinitionUI() = default;
@@ -56,3 +58,8 @@ private:
 };
 
 extern LoadMidiDeviceDefinitionUI loadMidiDeviceDefinitionUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::LoadMidiDeviceDefinitionUI;
+using deluge::gui::loadMidiDeviceDefinitionUI;

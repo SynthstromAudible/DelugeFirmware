@@ -27,6 +27,8 @@
 #include "util/functions.h"
 #include <string.h>
 
+namespace deluge::gui {
+
 // Todo: turn this into the open() function - which will need to also be able to return error codes?
 Error SlotBrowser::beginSlotSession(bool shouldDrawKeys, bool allowIfNoFolder) {
 
@@ -136,3 +138,5 @@ Error SlotBrowser::getCurrentFilePath(String* path) {
 
 	return error;
 }
+
+} // namespace deluge::gui

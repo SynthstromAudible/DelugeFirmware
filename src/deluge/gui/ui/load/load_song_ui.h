@@ -20,6 +20,8 @@
 #include "gui/ui/load/load_ui.h"
 #include "hid/button.h"
 
+namespace deluge::gui {
+
 class LoadSongUI final : public LoadUI {
 public:
 	LoadSongUI();
@@ -65,3 +67,9 @@ private:
 extern LoadSongUI loadSongUI;
 
 extern char loopsRemainingText[];
+
+} // namespace deluge::gui
+
+using deluge::gui::LoadSongUI;
+using deluge::gui::loadSongUI;
+using deluge::gui::loopsRemainingText;

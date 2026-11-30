@@ -22,8 +22,16 @@
 #include "mode.h"
 #include "off_time.h"
 
+namespace deluge::gui {
+
 extern deluge::gui::menu_item::gate::OffTime gateOffTimeMenu;
 extern deluge::gui::menu_item::gate::Mode gateModeMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::gateModeMenu;
+using deluge::gui::gateOffTimeMenu;
+
 namespace deluge::gui::menu_item::gate {
 
 class Selection final : public menu_item::Selection {

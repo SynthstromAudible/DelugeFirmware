@@ -94,9 +94,15 @@ namespace encoders = deluge::hid::encoders;
 using namespace deluge;
 using namespace gui;
 
+namespace deluge::gui {
+
 View view{};
 
+} // namespace deluge::gui
+
 extern GlobalMIDICommand pendingGlobalMIDICommand;
+
+namespace deluge::gui {
 
 View::View() {
 	midiLearnFlashOn = false;
@@ -133,7 +139,11 @@ void View::focusRegained() {
 	cachedMaxYDisplayForVUMeterR = 255;
 }
 
+} // namespace deluge::gui
+
 extern GlobalMIDICommand pendingGlobalMIDICommandNumClustersWritten;
+
+namespace deluge::gui {
 
 ActionResult View::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
@@ -3077,6 +3087,8 @@ Clip* View::findNextClipForOutput(Output* output) {
 
 	return nullptr;
 }
+
+} // namespace deluge::gui
 
 /*
 char modelStackMemory[MODEL_STACK_MAX_SIZE];

@@ -27,7 +27,9 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
-PLACE_SDRAM_BSS RenameDrumUI renameDrumUI{"Drum Name"};
+namespace deluge::gui {
+
+RenameDrumUI renameDrumUI{"Drum Name"};
 
 std::string_view RenameDrumUI::getCurrentName() const {
 	Kit* kit = getCurrentKit();
@@ -53,3 +55,5 @@ bool RenameDrumUI::trySetName(std::string_view name) {
 	kit->selectedDrum->drumName = name;
 	return true;
 }
+
+} // namespace deluge::gui

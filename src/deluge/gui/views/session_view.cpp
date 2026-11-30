@@ -95,7 +95,9 @@ extern "C" {
 using namespace deluge;
 using namespace gui;
 
-PLACE_SDRAM_BSS SessionView sessionView{};
+namespace deluge::gui {
+
+SessionView sessionView{};
 
 namespace {
 // Keyboard view's sidebar columns morph to/from the Session colours of the clip's row. The mute colour PadLEDs
@@ -5246,3 +5248,5 @@ void SessionView::gridPulseSelectedClip() {
 	// action the colour change / render the pulse on the grid
 	PadLEDs::sendOutMainPadColours();
 }
+
+} // namespace deluge::gui

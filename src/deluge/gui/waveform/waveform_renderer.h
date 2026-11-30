@@ -27,6 +27,8 @@ class Cluster;
 class Sample;
 class MultisampleRange;
 class SampleRecorder;
+namespace deluge::gui {
+
 struct WaveformRenderData;
 
 struct MarkerColumn {
@@ -141,3 +143,10 @@ private:
 };
 
 extern WaveformRenderer waveformRenderer;
+
+} // namespace deluge::gui
+
+using deluge::gui::MarkerColumn;
+using deluge::gui::WaveformRenderData;
+using deluge::gui::WaveformRenderer;
+using deluge::gui::waveformRenderer;

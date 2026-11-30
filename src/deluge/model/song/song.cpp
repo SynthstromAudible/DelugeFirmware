@@ -156,7 +156,7 @@ void resetSectionColours(Song& song) {
 
 } // namespace
 
-Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManager)) {
+PLACE_SDRAM_TEXT Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManager)) {
 	resetSectionColours(*this);
 	outputClipInstanceListIsCurrentlyInvalid = false;
 	insideWorldTickMagnitude = FlashStorage::defaultMagnitude;
@@ -268,16 +268,21 @@ Song::~Song() {
 #include "gui/menu_item/key_range.h"
 #include "model/song/note_spelling.h"
 #include "timers_interrupts/timers_interrupts.h"
-extern gui::menu_item::IntegerRange defaultTempoMenu;
-extern gui::menu_item::IntegerRange defaultSwingAmountMenu;
-extern gui::menu_item::KeyRange defaultKeyMenu;
+namespace deluge::gui {
+extern menu_item::IntegerRange defaultTempoMenu;
+extern menu_item::IntegerRange defaultSwingAmountMenu;
+extern menu_item::KeyRange defaultKeyMenu;
+} // namespace deluge::gui
+using deluge::gui::defaultKeyMenu;
+using deluge::gui::defaultSwingAmountMenu;
+using deluge::gui::defaultTempoMenu;
 
 Clip* Song::getCurrentClip() {
 	return currentClip;
 }
 
 // It's not super clear to me why this isn't done as part of the constructor.
-void Song::setupDefault() {
+PLACE_SDRAM_TEXT void Song::setupDefault() {
 	inClipMinderViewOnLoad = true;
 
 	seedRandom();

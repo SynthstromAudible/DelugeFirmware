@@ -27,6 +27,8 @@
 using namespace deluge;
 using mic_velocity::SpeakerCalibration;
 
+namespace deluge::gui {
+
 MicVelocitySpeakers micVelocitySpeakers{};
 
 bool MicVelocitySpeakers::opened() {
@@ -84,3 +86,5 @@ void MicVelocitySpeakers::renderOLED(deluge::hid::display::oled_canvas::Canvas& 
 	canvas.drawString(l10n::get(l10n::String::STRING_FOR_LISTENING), 0, OLED_MAIN_TOPMOST_PIXEL + 14, kTextSpacingX,
 	                  kTextSpacingY);
 }
+
+} // namespace deluge::gui

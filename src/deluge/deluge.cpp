@@ -570,7 +570,7 @@ void setUIForLoadedSong(Song* song) {
 	}
 }
 
-void setupBlankSong() {
+PLACE_SDRAM_TEXT void setupBlankSong() {
 	void* songMemory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Song));
 	if (songMemory == nullptr) {
 		// No RAM for even a blank Song. This is the last-resort fallback (we get here when we have no song at all), so
@@ -597,7 +597,7 @@ void setupBlankSong() {
 }
 
 /// Can only happen after settings, which includes default settings, have been read
-void setupStartupSong() {
+PLACE_SDRAM_TEXT void setupStartupSong() {
 
 	auto startupSongMode = FlashStorage::defaultStartupSongMode;
 	auto defaultSongFullPath = "SONGS/DEFAULT.XML";
@@ -839,7 +839,8 @@ void mainLoop() {
 		audioRecorder.slowRoutine();
 	}
 }
-extern "C" int32_t deluge_main(void) {
+// Boot only: sets everything up, then enters the task manager, which runs from internal RAM.
+extern "C" PLACE_SDRAM_TEXT int32_t deluge_main(void) {
 	// Piggyback off of bootloader DMA setup.
 	uint32_t oledSPIDMAConfig = (0b1101000 | (OLED_SPI_DMA_CHANNEL & 7));
 	bool have_oled = ((DMACn(OLED_SPI_DMA_CHANNEL).CHCFG_n & oledSPIDMAConfig) == oledSPIDMAConfig);

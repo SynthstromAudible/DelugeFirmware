@@ -111,6 +111,8 @@ using deluge::modulation::params::unpatchedNonGlobalParamShortcuts;
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 // Set true to use the MIDI Follow shortcut layout instead of the sequential CC overview.
 constexpr bool kUseMIDIFollowAutomationOverview = false;
 
@@ -321,7 +323,7 @@ constexpr uint8_t kPadSelectionShortcutY = 7;
 constexpr uint8_t kVelocityShortcutX = 15;
 constexpr uint8_t kVelocityShortcutY = 1;
 
-PLACE_SDRAM_BSS AutomationView automationView{};
+AutomationView automationView{};
 
 namespace {
 VelocityFold& velocityFold() {
@@ -3503,3 +3505,5 @@ void AutomationView::blinkPadSelectionShortcut() {
 	uiTimerManager.setTimer(TimerName::PAD_SELECTION_SHORTCUT_BLINK, 3000);
 	padSelectionShortcutBlinking = true;
 }
+
+} // namespace deluge::gui

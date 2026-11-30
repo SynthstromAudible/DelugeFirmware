@@ -50,7 +50,11 @@
 #include "util/try.h"
 #include <string.h>
 
-PLACE_SDRAM_BSS LoadSongUI loadSongUI{};
+namespace deluge::gui {
+
+LoadSongUI loadSongUI{};
+
+} // namespace deluge::gui
 
 extern void songLoaded(Song* song);
 extern void setUIForLoadedSong(Song* song);
@@ -61,6 +65,8 @@ extern void setupBlankSong();
 
 using namespace deluge::gui;
 namespace encoders = deluge::hid::encoders;
+
+namespace deluge::gui {
 
 LoadSongUI::LoadSongUI() {
 	qwertyAlwaysVisible = false;
@@ -951,3 +957,5 @@ ActionResult LoadSongUI::padAction(int32_t x, int32_t y, int32_t on) {
 	}
 	return ActionResult::DEALT_WITH;
 }
+
+} // namespace deluge::gui

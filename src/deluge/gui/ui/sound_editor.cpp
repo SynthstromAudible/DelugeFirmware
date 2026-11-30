@@ -61,6 +61,8 @@ using namespace deluge::gui::menu_item;
 
 #define comingSoonMenu (MenuItem*)0xFFFFFFFF
 
+namespace deluge::gui {
+
 // 255 means none. 254 means soon
 PatchSource modSourceShortcuts[2][8] = {
     {
@@ -127,7 +129,7 @@ constexpr RGB mod_source_colour = colours::blue;
 constexpr RGB none_colour = colours::black;
 constexpr RGB meta_colour = colours::white;
 // clang-format off
-PLACE_SDRAM_RODATA constexpr RGB shortcut_colours [][kDisplayHeight] = {
+constexpr RGB shortcut_colours [][kDisplayHeight] = {
   // Post V3
     {sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,		sample_colour,		sample_colour		},
 	{sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,		sample_colour,		sample_colour		},
@@ -157,7 +159,7 @@ static bool isDxShortcutLayoutActive() {
 // Each column lists rows from bottom to top: LFO, pitch envelope/global, then operators 1–6.
 // The last three columns select velocity sensitivity, amplitude modulation sensitivity, and rate scaling.
 // clang-format off
-PLACE_SDRAM_RODATA constexpr RGB dx_shortcut_colours[][kDisplayHeight] = {
+constexpr RGB dx_shortcut_colours[][kDisplayHeight] = {
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
@@ -373,7 +375,7 @@ void SoundEditor::setShortcutsVersion(int32_t newVersion) {
 	}
 }
 
-PLACE_SDRAM_BSS SoundEditor soundEditor{};
+SoundEditor soundEditor{};
 
 SoundEditor::SoundEditor() {
 	currentParamShortcutX = kNoSelection;
@@ -1783,7 +1785,11 @@ void SoundEditor::enterOrUpdateSoundEditor(bool on) {
 	}
 }
 
+} // namespace deluge::gui
+
 extern uint16_t batteryMV;
+
+namespace deluge::gui {
 
 ActionResult SoundEditor::padAction(int32_t x, int32_t y, int32_t on) {
 	if (sdRoutineLock) {
@@ -2487,6 +2493,8 @@ void SoundEditor::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) 
 		currentMenuItem->renderOLED();
 	}
 }
+
+} // namespace deluge::gui
 
 /*
 char modelStackMemory[MODEL_STACK_MAX_SIZE];

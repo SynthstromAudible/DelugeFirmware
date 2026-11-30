@@ -39,7 +39,9 @@
 
 using namespace deluge;
 
-PLACE_SDRAM_BSS SaveInstrumentPresetUI saveInstrumentPresetUI{};
+namespace deluge::gui {
+
+SaveInstrumentPresetUI saveInstrumentPresetUI{};
 
 bool SaveInstrumentPresetUI::opened() {
 
@@ -248,6 +250,8 @@ fail:
 	close();
 	return true;
 }
+
+} // namespace deluge::gui
 
 /*
 void SaveInstrumentPresetUI::selectEncoderAction(int8_t offset) {

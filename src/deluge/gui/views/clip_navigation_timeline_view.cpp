@@ -21,6 +21,8 @@
 #include "hid/led/pad_leds.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 int32_t ClipNavigationTimelineView::xScrollBeforeFollowingAutoExtendingLinearRecording; // -1 means none
 
 void ClipNavigationTimelineView::focusRegained() {
@@ -49,3 +51,5 @@ void ClipNavigationTimelineView::horizontalScrollForLinearRecording(int32_t newX
 		}
 	}
 }
+
+} // namespace deluge::gui

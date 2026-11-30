@@ -43,6 +43,8 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 String Browser::currentDir{};
 bool Browser::qwertyVisible;
 
@@ -1998,3 +2000,5 @@ bool Browser::isBanksVisible() {
 	        && FlashStorage::defaultFavouritesLayout
 	               == FavouritesDefaultLayout::FavouritesDefaultLayoutFavouritesAndBanks);
 }
+
+} // namespace deluge::gui

@@ -18,6 +18,10 @@
 #include "gui/ui/root_ui.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 bool RootUI::getAffectEntire() {
 	return currentSong->affectEntire;
 }
+
+} // namespace deluge::gui

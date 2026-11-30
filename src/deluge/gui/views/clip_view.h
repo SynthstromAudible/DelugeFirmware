@@ -23,6 +23,8 @@
 class Action;
 class ModControllableAudio;
 
+namespace deluge::gui {
+
 class ClipView : public ClipNavigationTimelineView {
 public:
 	ClipView() = default;
@@ -52,3 +54,7 @@ protected:
 	bool renderedShortcutOverview{false};
 	bool exitedShortcutOverview{false};
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::ClipView;

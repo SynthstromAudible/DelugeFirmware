@@ -70,6 +70,8 @@ using namespace gui;
 
 using namespace deluge::modulation::params;
 
+namespace deluge::gui {
+
 // Performance View constants
 constexpr int32_t kNumParamsForPerformance = 20;
 
@@ -176,7 +178,7 @@ const int32_t nonDelayPadPressValues[kDisplayHeight] = {0, 18, 37, 55, 73, 91, 1
 const int32_t delayPadPressValues[kDisplayHeight] = {0, 9, 18, 27, 36, 45, 54, 63};
 const int32_t quantizedStutterPressValues[kDisplayHeight] = {-52, -37, -22, -7, 8, 23, 38, 53};
 
-PLACE_SDRAM_BSS PerformanceView performanceView{};
+PerformanceView performanceView{};
 
 // initialize variables
 PerformanceView::PerformanceView() {
@@ -2093,3 +2095,5 @@ void PerformanceView::initializeHeldFX(int32_t xDisplay) {
 		initFXPress(backupXMLDefaultFXPress[xDisplay]);
 	}
 }
+
+} // namespace deluge::gui

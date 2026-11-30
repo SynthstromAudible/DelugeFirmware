@@ -19,7 +19,13 @@
 
 #include "gui/context_menu/context_menu.h"
 
+namespace deluge::gui {
+
 class SaveUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveUI;
 
 namespace deluge::gui::context_menu {
 class OverwriteFile final : public ContextMenuForSaving {

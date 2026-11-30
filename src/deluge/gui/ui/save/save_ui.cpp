@@ -28,6 +28,8 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 bool SaveUI::currentFolderIsEmpty;
 
 SaveUI::SaveUI() {
@@ -138,3 +140,5 @@ ActionResult SaveUI::timerCallback() {
 		return SlotBrowser::timerCallback();
 	}
 }
+
+} // namespace deluge::gui

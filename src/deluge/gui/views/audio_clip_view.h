@@ -24,6 +24,8 @@
 
 class AudioClip;
 
+namespace deluge::gui {
+
 class AudioClipView final : public ClipView, public ClipMinder {
 public:
 	AudioClipView() = default;
@@ -79,3 +81,8 @@ private:
 };
 
 extern AudioClipView audioClipView;
+
+} // namespace deluge::gui
+
+using deluge::gui::AudioClipView;
+using deluge::gui::audioClipView;

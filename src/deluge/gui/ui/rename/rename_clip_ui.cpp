@@ -25,7 +25,9 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
-PLACE_SDRAM_BSS RenameClipUI renameClipUI{"Clip Name"};
+namespace deluge::gui {
+
+RenameClipUI renameClipUI{"Clip Name"};
 
 std::string_view RenameClipUI::getCurrentName() const {
 	return clip->name.get();
@@ -41,3 +43,5 @@ bool RenameClipUI::trySetName(std::string_view name) {
 	clip->name.set(name);
 	return true;
 }
+
+} // namespace deluge::gui

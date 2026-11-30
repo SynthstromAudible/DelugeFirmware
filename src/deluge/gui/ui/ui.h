@@ -24,6 +24,8 @@
 
 class ClipMinder;
 class MIDICable;
+namespace deluge::gui {
+
 class RootUI;
 class TimelineView;
 
@@ -219,3 +221,38 @@ bool isUIModeWithinRange(const uint32_t* modes);
 bool isNoUIModeActive();
 void exitUIMode(uint32_t uiMode);
 void enterUIMode(uint32_t uiMode);
+
+} // namespace deluge::gui
+
+using deluge::gui::changeRootUI;
+using deluge::gui::changeUIAtLevel;
+using deluge::gui::changeUISideways;
+using deluge::gui::clearPendingUIRendering;
+using deluge::gui::closeUI;
+using deluge::gui::currentUIIsClipMinderScreen;
+using deluge::gui::currentUIMode;
+using deluge::gui::doAnyPendingUIRendering;
+using deluge::gui::enterUIMode;
+using deluge::gui::exitUIMode;
+using deluge::gui::getCurrentUI;
+using deluge::gui::getRootUI;
+using deluge::gui::getUIGreyoutColsAndRows;
+using deluge::gui::getUIUpOneLevel;
+using deluge::gui::isNoUIModeActive;
+using deluge::gui::isUIModeActive;
+using deluge::gui::isUIModeActiveExclusively;
+using deluge::gui::isUIModeWithinRange;
+using deluge::gui::isUIOpen;
+using deluge::gui::nullifyUIs;
+using deluge::gui::openUI;
+using deluge::gui::pendingUIRenderingLock;
+using deluge::gui::renderingNeededRegardlessOfUI;
+using deluge::gui::renderUIsForOled;
+using deluge::gui::retryMainPadRendering;
+using deluge::gui::RootUI;
+using deluge::gui::rootUIIsClipMinderScreen;
+using deluge::gui::setRootUILowLevel;
+using deluge::gui::swapOutRootUILowLevel;
+using deluge::gui::TimelineView;
+using deluge::gui::UI;
+using deluge::gui::uiNeedsRendering;

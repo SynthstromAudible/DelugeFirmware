@@ -33,6 +33,8 @@
 #include <etl/vector.h>
 #include <memory>
 
+namespace deluge::gui {
+
 static bool openFile(std::string_view path, DX7Cartridge* data) {
 	using namespace deluge;
 	using enum deluge::l10n::String;
@@ -80,6 +82,9 @@ static bool openFile(std::string_view path, DX7Cartridge* data) {
 
 	return true;
 }
+
+} // namespace deluge::gui
+
 namespace deluge::gui::menu_item {
 
 DxCartridge dxCartridge{l10n::String::STRING_FOR_DX_CARTRIDGE};

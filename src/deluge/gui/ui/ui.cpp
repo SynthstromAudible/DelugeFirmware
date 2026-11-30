@@ -26,6 +26,8 @@
 
 using deluge::hid::display::OLED;
 
+namespace deluge::gui {
+
 UI::UI() {
 	oledShowsUIUnderneath = false;
 }
@@ -506,3 +508,5 @@ const char* UI::getUIName() {
 	return uiTypeMap(getUIType());
 }
 #endif
+
+} // namespace deluge::gui

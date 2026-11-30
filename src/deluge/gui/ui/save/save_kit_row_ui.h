@@ -21,6 +21,8 @@
 class Song;
 class Instrument;
 
+namespace deluge::gui {
+
 class SaveKitRowUI final : public SaveUI {
 public:
 	SaveKitRowUI();
@@ -50,3 +52,8 @@ protected:
 };
 
 extern SaveKitRowUI saveKitRowUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveKitRowUI;
+using deluge::gui::saveKitRowUI;

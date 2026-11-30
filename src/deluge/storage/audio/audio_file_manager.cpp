@@ -89,7 +89,7 @@ void AudioFileManager::firstCardRead() {
 	}
 }
 
-void AudioFileManager::init() {
+PLACE_SDRAM_TEXT void AudioFileManager::init() {
 
 	clusterBeingLoaded = nullptr;
 	sd_async_init(SD_PORT, sdAsyncNextRead, sdAsyncReadDone);

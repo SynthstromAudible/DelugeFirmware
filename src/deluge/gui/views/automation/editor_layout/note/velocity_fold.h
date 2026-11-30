@@ -19,6 +19,8 @@
 
 #include "gui/views/automation/editor_layout/note/velocity_edit.h"
 
+namespace deluge::gui {
+
 /// Folded velocity editor, toggled with affect entire in the velocity editor. Every note row in the clip is shown in
 /// one velocity lane, so a pad press edits all notes that start on a step regardless of which row they are in.
 /// A kit's fold state is its affect entire state, so the gold knobs edit the whole kit while folded. Other clips'
@@ -55,3 +57,7 @@ private:
 	int32_t numPadPresses{0};
 	velocity_edit::Ramp ramp;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::VelocityFold;

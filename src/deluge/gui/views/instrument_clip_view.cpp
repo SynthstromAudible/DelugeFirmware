@@ -104,7 +104,9 @@ extern "C" {}
 
 using namespace deluge::gui;
 
-PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
+namespace deluge::gui {
+
+InstrumentClipView instrumentClipView{};
 
 InstrumentClipView::InstrumentClipView() : numEditPadPresses(0) {
 
@@ -8327,7 +8329,11 @@ displayMessage:
 	}
 }
 
+} // namespace deluge::gui
+
 extern bool shouldResumePlaybackOnNoteRowLengthSet;
+
+namespace deluge::gui {
 
 // Check UI mode is appropriate before calling this.
 // Can handle being given a NULL NoteRow, in which case it'll do nothing.
@@ -8727,3 +8733,5 @@ void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
 	uiNeedsRendering(getRootUI(), whichMainRows, 0xFFFFFFFF);
 	uiTimerManager.setTimer(TimerName::NOTE_ROW_BLINK, 180);
 }
+
+} // namespace deluge::gui

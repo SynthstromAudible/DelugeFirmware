@@ -21,6 +21,8 @@
 
 // namespace deluge::gui::views::automation::editor_layout {
 
+namespace deluge::gui {
+
 class AutomationEditorLayoutNote : public AutomationEditorLayout {
 public:
 	AutomationEditorLayoutNote() = default;
@@ -53,3 +55,8 @@ private:
 // extern deluge::gui::views::automation::editor_layout::AutomationEditorLayoutNote automationEditorLayoutNote;
 
 extern AutomationEditorLayoutNote automationEditorLayoutNote;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayoutNote;
+using deluge::gui::automationEditorLayoutNote;
