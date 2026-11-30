@@ -79,6 +79,10 @@ public:
 	void prepare(ReverbModel model);
 	/// @brief Inside the owner's AudioExcludedSection: the render renders the prepared model from its next block.
 	void commit();
+	/// @brief Render: empties the model's memory and resets it, its knobs kept, so a tail left in it when the engine
+	/// stopped running the reverb cannot play when it starts again (main #5385). Nothing while a model change is under
+	/// way, whose prepare zeroes the memory itself.
+	void clear();
 	/// @brief Inside the owner's AudioExcludedSection: @p settings, which the render configures from at its next block.
 	/// @param settings The knobs.
 	void publish(const Settings& settings);

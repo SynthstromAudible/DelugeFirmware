@@ -32,6 +32,7 @@
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
+#include "dsp/fixed/mix/mix_in_peak.h"
 #include "dsp/fixed/mix/output_fold.h"
 #include "dsp/fixed/sample_read/stage.h"
 #include "effects/reverb.h"
@@ -490,6 +491,8 @@ bool isSampleBeingRecorded(Sample const* sample) {
 int32_t cpuDireness = 0;
 uint32_t timeDirenessChanged;
 uint32_t timeThereWasLastSomeReverb = 0x8FFFFFFF;
+uint32_t timeReverbLastAudible = 0x8FFFFFFF; ///< When the reverb's own output was last above kReverbAudibleLevel.
+bool reverbRunning = false;                  ///< Whether renderReverb ran the reverb last block.
 int32_t numSamplesLastTime = 0;
 uint32_t nextVoiceState = 1;
 bool renderInStereo = true;
@@ -554,6 +557,8 @@ double lastRoutineTime;
 
 alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> renderingMemory;
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reverbMemory;
+// The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
+alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
 StereoSample* renderingBufferOutputPos = renderingMemory.begin();
 StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
@@ -1384,6 +1389,14 @@ startAgain:
 	}
 }
 
+namespace {
+/// About where the whole mix's level used to keep the reverb running (approxRMSLevel above 9, a mean of e^9), so a tail
+/// on its own rings at least as long as it did; held 0.5 s past the last block above it, so a quiet moment in the tail
+/// cannot cut it (main #5385).
+constexpr deluge::dsp::Q<31> kReverbAudibleLevel = deluge::dsp::q<31>(0x1p-18); // 8192 as a Q31 word
+constexpr uint32_t kReverbAudibleHoldSamples = kSampleRate / 2;
+} // namespace
+
 void renderReverb(size_t numSamples) {
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
@@ -1399,28 +1412,45 @@ void renderReverb(size_t numSamples) {
 	const deluge::dsp::Q<31> reverbOutputVolume =
 	    reverb.return_level(numSamples, sideChainHitPending, reverbSidechainSettings, tickInverse);
 
-	// Stop reverb after 12 seconds of inactivity
+	// Run the reverb for 12 seconds after anything was last sent to it, and after that for as long as its own output
+	// is still audible. Not the whole mix's level, which includes the dry sound, and so kept a reverb nothing sends to
+	// running whenever anything played (main #5385).
 	bool reverbOn = ((uint32_t)(audioSampleTimer - timeThereWasLastSomeReverb) < kSampleRate * 12);
-	// around the mutable noise floor, ~70dB from peak
-	reverbOn |= (std::max(approxRMSLevel.l, approxRMSLevel.r) > 9);
+	reverbOn |= reverbRunning && ((uint32_t)(audioSampleTimer - timeReverbLastAudible) < kReverbAudibleHoldSamples);
 
-	if (reverbOn) {
-		deluge::dsp::Q<31> reverbAmplitudeL = reverbOutputVolume;
-		deluge::dsp::Q<31> reverbAmplitudeR = reverbOutputVolume;
-		if (renderInStereo && reverbPan != 0) {
-			// The song's reverb pan setting is a Q31 word. The Q30 pan amplitudes times the output volume, Q29, moved
-			// to Q31
-			using deluge::dsp::Q;
-			const deluge::dsp::fixed::PanAmplitudes amplitudes =
-			    deluge::dsp::fixed::pan_amplitudes(Q<31>::from_raw(reverbPan));
-			reverbAmplitudeL = mul_as_wrap<Q<31>>(amplitudes.left, reverbOutputVolume);
-			reverbAmplitudeR = mul_as_wrap<Q<31>>(amplitudes.right, reverbOutputVolume);
+	if (!reverbOn) {
+		if (reverbRunning) {
+			reverb.clear(); // otherwise the tail left in its memory plays when it next starts
+			reverbRunning = false;
 		}
-
-		// Mix reverb into main render
-		reverb.render(renderingBuffer, reverbBuffer, reverbAmplitudeL, reverbAmplitudeR);
-		logAction("Reverb complete");
+		return;
 	}
+	if (!reverbRunning) {
+		reverbRunning = true;
+		timeReverbLastAudible = audioSampleTimer;
+	}
+
+	deluge::dsp::Q<31> reverbAmplitudeL = reverbOutputVolume;
+	deluge::dsp::Q<31> reverbAmplitudeR = reverbOutputVolume;
+	if (renderInStereo && reverbPan != 0) {
+		// The song's reverb pan setting is a Q31 word. The Q30 pan amplitudes times the output volume, Q29, moved to
+		// Q31
+		using deluge::dsp::Q;
+		const deluge::dsp::fixed::PanAmplitudes amplitudes =
+		    deluge::dsp::fixed::pan_amplitudes(Q<31>::from_raw(reverbPan));
+		reverbAmplitudeL = mul_as_wrap<Q<31>>(amplitudes.left, reverbOutputVolume);
+		reverbAmplitudeR = mul_as_wrap<Q<31>>(amplitudes.right, reverbOutputVolume);
+	}
+
+	// Render the reverb on its own, then mix it into the main render. The models add their output with wrapping adds,
+	// so this gives exactly what rendering it straight into the main buffer did.
+	std::span reverbOutput{reverbOutputMemory.data(), numSamples};
+	std::ranges::fill(reverbOutput, deluge::dsp::StereoSample{});
+	reverb.render(reverbOutput, reverbBuffer, reverbAmplitudeL, reverbAmplitudeR);
+	if (deluge::dsp::fixed::mix_in_peak(reverbOutput, renderingBuffer) > kReverbAudibleLevel) {
+		timeReverbLastAudible = audioSampleTimer;
+	}
+	logAction("Reverb complete");
 }
 void renderSamplePreview(size_t numSamples) { // Previewing sample
 	std::span renderingBuffer{renderingMemory.data(), numSamples};

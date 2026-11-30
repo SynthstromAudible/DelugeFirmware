@@ -65,6 +65,15 @@ void Reverb::zero_plate() {
 	}
 }
 
+void Reverb::clear() {
+	if (rebuilding_) {
+		return;
+	}
+	// No change is under way, and none starts while the render runs (begin_change is inside an excluded section), so
+	// prepared_ is model_ and the changing tier touches neither: the render may prepare the model again itself.
+	prepare(model_);
+}
+
 void Reverb::commit() {
 	model_ = prepared_;
 	rebuilding_ = false;

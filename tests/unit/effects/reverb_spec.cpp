@@ -158,6 +158,37 @@ describe reverb("the reverb component", ${
 		}
 	});
 
+	it("clears its tail on the render tier, renders on as a fresh model does after, and keeps its knobs (main #5385)", _ {
+		for (const rw::Model m : kModels) {
+			ComponentRunner runner;
+			runner.set_model(m);
+			runner.set_knobs(rw::kTurned);
+			for (std::size_t b = 0; b < 100; ++b) {
+				std::ignore = render_block(runner, b);
+			}
+			runner.reverb->clear();
+
+			ReferenceRunner fresh;
+			fresh.set_model(m);
+			fresh.set_knobs(rw::kTurned);
+			expect(same(render_block(runner, 0), render_block(fresh, 0))).to_be_true();
+			expect(runner.reverb->model()).to_equal(static_cast<ReverbModel>(m));
+		}
+	});
+
+	it("leaves a model change to its own zeroing: a clear while one is under way does nothing", _ {
+		ComponentRunner runner;
+		runner.set_model(rw::Model::FREEVERB);
+		runner.set_knobs(rw::kTurned);
+		std::ignore = render_block(runner, 0);
+		runner.reverb->begin_change();
+		runner.reverb->clear();
+		expect(runner.reverb->changing()).to_be_true();
+		runner.reverb->prepare(ReverbModel::MUTABLE);
+		runner.reverb->commit();
+		expect(runner.reverb->model()).to_equal(ReverbModel::MUTABLE);
+	});
+
 	it("applies published settings from the next block", _ {
 		// Past the lines' first wrap (the shortest is Freeverb's 1,116-frame comb), so the knobs reach the output.
 		constexpr std::size_t kWarm = 40;
