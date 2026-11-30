@@ -744,12 +744,18 @@ struct FakeLister final : Lister {
 	bool waiting{false};                ///< a request is out
 	int polls_before_landing{0};        ///< polls that answer Waiting before a set landing is answered
 	int dropped{0};                     ///< how many times `drop` found a request out
+	/// Folders answered as soon as they are asked for, as a listing before boot lands on its first poll: a request
+	/// whose path is here lands these entries without a `land`.
+	std::map<std::string, std::vector<FakeEntry>> answers;
 
 	void request(const ListingSpec& spec) override {
 		requested.push_back(spec);
 		waiting = true;
 		ready.reset();
 		result = {};
+		if (const auto answer = answers.find(spec.path); answer != answers.end()) {
+			land_entries(answer->first, answer->second);
+		}
 	}
 	[[nodiscard]] ListerPoll poll() override;
 	[[nodiscard]] FolderListing take() override;

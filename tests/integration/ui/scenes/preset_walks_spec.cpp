@@ -5,6 +5,8 @@
 #include "support/song_fixture.h"
 
 #include "gui/ui/browser/default_name.h"
+#include "gui/ui/shell_host/walks/confirm_preset.h"
+#include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "gui/ui/shell_host/walks/walk_listing.h"
 #include "model/clip/instrument_clip.h"
@@ -41,6 +43,38 @@ int spec_order(const char* a, const char* b, bool /*note_names*/) {
 /// @return @p instrument as a listing names it.
 uint64_t id_of(Instrument* instrument) {
 	return reinterpret_cast<uintptr_t>(instrument);
+}
+
+/// A song instrument live in the song, as a listing names one. Never dereferenced under INSTRUMENT_UNUSED or ANY.
+constexpr uint64_t kLive = 1;
+
+/// @return The error @p r ended with, as an int, or -1 when it landed.
+template <typename R>
+int error_of(const R& r) {
+	return r.has_value() ? -1 : static_cast<int>(r.error());
+}
+
+/// @return The folder @p r landed in, or "" when it did not land.
+template <typename R>
+std::string dir_of(const R& r) {
+	return r.has_value() ? r->dir : std::string{};
+}
+
+/// @return The file @p r landed on, or "" when it did not land.
+template <typename R>
+std::string file_of(const R& r) {
+	return r.has_value() ? r->fileName : std::string{};
+}
+
+/// @return A change-type to @p name in SYNTHS, under @p availability, armed on @p lister.
+deluge::gui::ConfirmPreset confirm_on(FakeLister& lister, std::string name, Availability availability) {
+	deluge::gui::ConfirmPreset c;
+	c.arm(lister, {.walk = deluge::storage::AcquireWalk::Confirm,
+	               .outputType = OutputType::SYNTH,
+	               .availability = availability,
+	               .dirPath = "SYNTHS",
+	               .name = std::move(name)});
+	return c;
 }
 
 /// @brief A synth song whose synth has an active session clip; current for the example.
@@ -109,6 +143,211 @@ describe preset_walks("the preset walks", $ {
 			const WalkHit file = hit_of(l, l.search("FILE.XML").index);
 			expect(file.instrument).to_be_null();
 			expect(file.inSong).to_be_false();
+		});
+	});
+
+	context("PresetWalk", _ {
+		it("lists the start folder with its folders and the song's synths, and lands on its first usable file", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
+			expect(walk.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
+			expect(lister.requested.back().allow_folders).to_be_true();
+			expect(static_cast<int>(lister.requested.back().song_instruments))
+			    .to_equal(static_cast<int>(SongInstruments::SYNTH));
+			lister.land_entries("SYNTHS", {{"A.XML", false, true, kLive}, {"B.XML"}, {"SUB", true}});
+			expect(walk.tick()).to_be_false();
+			expect(file_of(walk.result())).to_equal(std::string{"B.XML"});
+			expect(dir_of(walk.result())).to_equal(std::string{"SYNTHS"});
+			expect(walk.maxDepthReached()).to_equal(1);
+		});
+
+		it("lists the card alone when the song's instruments are not wanted", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", false, OutputType::SYNTH, Availability::ANY);
+			expect(static_cast<int>(lister.requested.back().song_instruments))
+			    .to_equal(static_cast<int>(SongInstruments::NONE));
+		});
+
+		it("goes into the first subfolder when the folder has no usable file, and lists the parent again on return", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
+			(void)walk.tick();
+			lister.land_entries("SYNTHS", {{"EMPTY", true}, {"FULL", true}});
+			expect(walk.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS/EMPTY"});
+			lister.land_entries("SYNTHS/EMPTY", {});
+			expect(walk.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
+			lister.land_entries("SYNTHS", {{"EMPTY", true}, {"FULL", true}, {"STRAY.XML"}});
+			expect(walk.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS/FULL"}); // after EMPTY, files not offered
+			lister.land_entries("SYNTHS/FULL", {{"P.XML"}});
+			expect(walk.tick()).to_be_false();
+			expect(dir_of(walk.result())).to_equal(std::string{"SYNTHS/FULL"});
+			expect(file_of(walk.result())).to_equal(std::string{"P.XML"});
+			expect(walk.maxDepthReached()).to_equal(2);
+			expect(walk.reReads()).to_equal(1);
+		});
+
+		it("leaves a level with no subfolder after the one it left without listing it again", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
+			(void)walk.tick();
+			lister.land_entries("SYNTHS", {{"ONLY", true}});
+			(void)walk.tick();
+			lister.land_entries("SYNTHS/ONLY", {});
+			expect(walk.tick()).to_be_false();
+			expect(lister.requested.size()).to_equal(std::size_t{2});
+			expect(error_of(walk.result())).to_equal(static_cast<int>(Error::NO_FURTHER_FILES_THIS_DIRECTION));
+			expect(walk.reReads()).to_equal(0);
+		});
+
+		it("fails NO_FURTHER_FILES_THIS_DIRECTION when nothing anywhere is usable", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
+			(void)walk.tick();
+			lister.land_entries("SYNTHS", {{"A.XML", false, true, kLive}});
+			expect(walk.tick()).to_be_false();
+			expect(error_of(walk.result())).to_equal(static_cast<int>(Error::NO_FURTHER_FILES_THIS_DIRECTION));
+		});
+
+		it("runs on through every listing that lands at once, in one tick", _ {
+			FakeLister lister;
+			lister.answers = {{"SYNTHS", {{"EMPTY", true}, {"FULL", true}}},
+			                  {"SYNTHS/EMPTY", {}},
+			                  {"SYNTHS/FULL", {{"P.XML"}}}};
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
+			expect(walk.tick()).to_be_false();
+			expect(dir_of(walk.result())).to_equal(std::string{"SYNTHS/FULL"});
+			expect(lister.requested.size()).to_equal(std::size_t{4});
+		});
+
+		it("waits while the lister waits, and fails with the lister's error", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
+			expect(walk.tick()).to_be_true();
+			expect(walk.running()).to_be_true();
+			lister.fail(static_cast<int16_t>(Error::SD_CARD));
+			expect(walk.tick()).to_be_false();
+			expect(error_of(walk.result())).to_equal(static_cast<int>(Error::SD_CARD));
+		});
+
+		it("counts a subfolder past kMaxDepth as a give-up and carries on past it", _ {
+			FakeLister lister;
+			deluge::gui::PresetWalk walk;
+			walk.arm(lister, "S", true, OutputType::SYNTH, Availability::ANY);
+			std::string dir = "S";
+			for (int level = 1; level < deluge::gui::PresetWalk::kMaxDepth; ++level) {
+				(void)walk.tick();
+				lister.land_entries(dir, {{"D", true}});
+				dir += "/D";
+			}
+			(void)walk.tick();
+			lister.land_entries(dir, {{"D", true}}); // the deepest level: its subfolder is not entered
+			expect(walk.tick()).to_be_false();
+			expect(walk.depthGiveUps()).to_equal(1);
+			expect(walk.maxDepthReached()).to_equal(deluge::gui::PresetWalk::kMaxDepth);
+			expect(error_of(walk.result())).to_equal(static_cast<int>(Error::NO_FURTHER_FILES_THIS_DIRECTION));
+		});
+	});
+
+	context("ConfirmPreset", _ {
+		it("lists the named preset's folder with the song's synths, no folders, and lands on it when usable", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "B", Availability::INSTRUMENT_UNUSED);
+			expect(c.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
+			expect(lister.requested.back().allow_folders).to_be_false();
+			expect(static_cast<int>(lister.requested.back().song_instruments))
+			    .to_equal(static_cast<int>(SongInstruments::SYNTH));
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML"}, {"C.XML"}});
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"B.XML"});
+			expect(dir_of(c.result())).to_equal(std::string{"SYNTHS"});
+		});
+
+		it("lands on the next usable one after it", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "B", Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML", false, true, kLive}, {"C.XML"}});
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"C.XML"});
+		});
+
+		it("lands on the next one after where a missing name sorts", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "BB", Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML"}, {"C.XML"}});
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"C.XML"});
+		});
+
+		it("wraps to the folder's first usable one when none after it is", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "C", Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", {{"A.XML", false, true, kLive}, {"B.XML"}, {"C.XML", false, true, kLive}});
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"B.XML"});
+		});
+
+		it("walks the whole type when the folder holds nothing usable", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "B", Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", {{"B.XML", false, true, kLive}});
+			expect(c.tick()).to_be_true();
+			expect(lister.requested.size()).to_equal(std::size_t{2});
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
+			expect(lister.requested.back().allow_folders).to_be_true();
+			lister.land_entries("SYNTHS", {{"B.XML", false, true, kLive}, {"SUB", true}});
+			expect(c.tick()).to_be_true();
+			lister.land_entries("SYNTHS/SUB", {{"DEEP.XML"}});
+			expect(c.tick()).to_be_false();
+			expect(dir_of(c.result())).to_equal(std::string{"SYNTHS/SUB"});
+			expect(file_of(c.result())).to_equal(std::string{"DEEP.XML"});
+		});
+
+		it("walks the whole type from its root when the folder does not exist", _ {
+			FakeLister lister;
+			deluge::gui::ConfirmPreset c;
+			c.arm(lister, {.walk = deluge::storage::AcquireWalk::Confirm,
+			               .outputType = OutputType::KIT,
+			               .availability = Availability::ANY,
+			               .dirPath = "KITS/GONE",
+			               .name = "X"});
+			(void)c.tick();
+			lister.fail(static_cast<int16_t>(Error::FOLDER_DOESNT_EXIST));
+			expect(c.tick()).to_be_true();
+			expect(lister.requested.back().path).to_equal(std::string{"KITS"});
+			expect(lister.requested.back().allow_folders).to_be_true();
+			lister.land_entries("KITS", {{"K.XML"}});
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"K.XML"});
+		});
+
+		it("runs on into the whole-type walk in the same tick when its listings land at once", _ {
+			FakeLister lister;
+			lister.answers = {{"SYNTHS", {{"B.XML", false, true, kLive}}}};
+			auto c = confirm_on(lister, "B", Availability::INSTRUMENT_UNUSED);
+			lister.answers["SYNTHS"] = {{"B.XML", false, true, kLive}, {"SUB", true}};
+			lister.answers["SYNTHS/SUB"] = {{"DEEP.XML"}};
+			expect(c.tick()).to_be_false();
+			expect(file_of(c.result())).to_equal(std::string{"DEEP.XML"});
+		});
+
+		it("fails with any other lister error", _ {
+			FakeLister lister;
+			auto c = confirm_on(lister, "B", Availability::ANY);
+			lister.fail(static_cast<int16_t>(Error::SD_CARD));
+			expect(c.tick()).to_be_false();
+			expect(error_of(c.result())).to_equal(static_cast<int>(Error::SD_CARD));
 		});
 	});
 

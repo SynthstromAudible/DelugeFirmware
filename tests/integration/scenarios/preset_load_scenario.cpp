@@ -39,10 +39,11 @@
 #include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/load/preset_navigation.h"
-#include "gui/ui/load/preset_walk.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -228,8 +229,7 @@ constexpr const char* kNestedPresetDir = "SYNTHS/WALK/ZNEST";
 constexpr const char* kNestedSample = "SAMPLES/PL/PLNEST.WAV";
 /// What the walk must find: only a descent can produce it.
 constexpr const char* kNestedFilename = "PLNEST.XML";
-/// Subfolders the walk's start folder holds: 24 empty fillers plus ZNEST. Must stay above
-/// FILE_ITEMS_MAX_NUM_ELEMENTS or the cull never happens and paging goes untested.
+/// Subfolders the walk's start folder holds: 24 empty fillers plus ZNEST, which sorts last.
 constexpr int32_t kWalkFolderCount = 25;
 constexpr const char* kRaceSample = "SAMPLES/PL/PLRACE.WAV";
 constexpr const char* kRaceName = "PLRACE";
@@ -2557,10 +2557,9 @@ void checkAcquireAct() {
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
 		const bool idle = !deluge::gui::presetAcquirer.inFlight();
-		const int32_t giveUps = deluge::gui::instrumentLoad.confirmGiveUps();
-		printf("AQ-CHANGE-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
-		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
-		if (error != Error::SD_CARD || !kept || !idle || giveUps != 0) {
+		printf("AQ-CHANGE-STALL error=%d kept=%d idle=%d before=%s name=%s\n", static_cast<int>(error), kept ? 1 : 0,
+		       idle ? 1 : 0, g_aqNameBefore.c_str(), name.c_str());
+		if (error != Error::SD_CARD || !kept || !idle) {
 			g_report.fail("AQ-CHANGE-STALL a change-type whose folder open never answered must give up with the card "
 			              "error, leave the clip on the synth it had, and leave nothing in flight");
 		}
@@ -2745,11 +2744,13 @@ bool isBlankLeg(Leg leg) {
 
 /// @name The preset search, run through PresetWalk
 ///
-/// PresetWalk over the nested walk fixture: it descends from a start folder with no presets of its own, pages past the
-/// cull cap, reports exhaustion for a folder with nothing usable, and does all of it on the INTERACTION tier, deferring
-/// instead of blocking. This is the only coverage of the search.
+/// PresetWalk over the nested walk fixture, through the directory channel: it descends from a start folder with no
+/// presets of its own, lists each parent again on the way back up, reports exhaustion for a folder with nothing usable,
+/// and does all of it on the interaction tier, waiting instead of blocking.
 /// @{
 deluge::gui::PresetWalk g_presetWalk;
+/// The search's own lister, as `InstrumentLoad` has one for its walks.
+deluge::gui::shell_host::HostLister g_presetWalkLister;
 
 enum class WalkMachineStep : uint8_t { ArmFound, RunFound, ArmExhaust, RunExhaust, Report };
 WalkMachineStep g_walkStep = WalkMachineStep::ArmFound;
@@ -2764,7 +2765,7 @@ int32_t g_walkTierBefore = 0;
 /// vacuous -- a walk that finishes inside one tick has not shown it can be interrupted.
 int32_t g_walkTicks = 0;
 int32_t g_walkMaxDepth = 0;
-int32_t g_walkPagedReads = 0;
+int32_t g_walkReReads = 0;
 int32_t g_walkGiveUps = 0;
 
 /// A machine that never finished is a failure, not a hang. The recursive walk over this fixture
@@ -2776,7 +2777,7 @@ void runWalkMachineTick() {
 	case WalkMachineStep::ArmFound:
 		g_walkSavedDir = Browser::currentDir;
 		g_walkTierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
-		g_presetWalk.arm(deluge::gui::presetFolderReader, kWalkStartDir, currentSong, OutputType::SYNTH,
+		g_presetWalk.arm(g_presetWalkLister, kWalkStartDir, currentSong != nullptr, OutputType::SYNTH,
 		                 Availability::ANY);
 		startWait("the preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunFound;
@@ -2794,22 +2795,16 @@ void runWalkMachineTick() {
 			return;
 		}
 		{
-			// Copied out NOW: the FileItem* points into Browser::fileItems, which emptyFileItems()
-			// is about to drop.
 			const auto found = g_presetWalk.result();
-			g_walkFound = found.has_value() && *found != nullptr;
-			g_walkFoundName = g_walkFound ? (*found)->filename : "";
-			// Where the search ENDED. InstrumentLoad reads Browser::currentDir straight after the
-			// machine stops, to say which folder the preset lives in, so the machine owes it the
-			// FOUND folder rather than the one it started at. Nothing else pins that: every
-			// acquisition fixture keeps its presets at the top level, so a search that wrongly
-			// reported its start folder would look right in every gate. That gap is real and stays
-			// open for InstrumentLoad; this at least holds the machine to its half.
-			g_walkFoundDir = g_presetWalk.foundDir();
+			g_walkFound = found.has_value();
+			g_walkFoundName = g_walkFound ? found->fileName : "";
+			// Where the search ENDED: the folder the found preset lives in, not the one it started at. Every
+			// acquisition fixture keeps its presets at the top level, so this leg is what holds the hit to it.
+			g_walkFoundDir = g_walkFound ? found->dir : "";
 		}
 		g_walkTicks = g_wait.ticks();
 		g_walkMaxDepth = g_presetWalk.maxDepthReached();
-		g_walkPagedReads = g_presetWalk.pagedReads();
+		g_walkReReads = g_presetWalk.reReads();
 		g_walkGiveUps = g_presetWalk.depthGiveUps();
 		g_walkStep = WalkMachineStep::ArmExhaust;
 		break;
@@ -2819,7 +2814,7 @@ void runWalkMachineTick() {
 		// A real, empty filler folder -- NOT a missing one. The PL sibling's first draft searched a
 		// folder that never existed and passed on FOLDER_DOESNT_EXIST (10), which tests a missing
 		// folder rather than an exhausted search.
-		g_presetWalk.arm(deluge::gui::presetFolderReader, "SYNTHS/WALK/W01", currentSong, OutputType::SYNTH,
+		g_presetWalk.arm(g_presetWalkLister, "SYNTHS/WALK/W01", currentSong != nullptr, OutputType::SYNTH,
 		                 Availability::ANY);
 		startWait("the exhausting preset search machine finishing", kMaxWalkMachineTicks);
 		g_walkStep = WalkMachineStep::RunExhaust;
@@ -2856,14 +2851,11 @@ void runWalkMachineTick() {
 		// got, so "it descended" is a fact rather than an inference from which preset came back.
 		printf("PW-WALK-DEPTH ok=%d descended=%d depth=%d\n", (int)(descended && g_walkMaxDepth >= 2), (int)descended,
 		       (int)g_walkMaxDepth);
-		// Not `> 0`: that is too weak. Making a failed descent give up instead of resuming the parent
-		// collapses this from 26 reads to 2 and would leave the leg green while its PL sibling goes
-		// red. Reaching ZNEST means climbing back out of every one of the
-		// 25 filler folders, and each pop-back re-reads the parent from a search name, so the count
-		// cannot be below the fixture's folder count. That ties the leg to the mechanism rather than
-		// to a measured magic number.
-		printf("PW-WALK-PAGED ok=%d reads=%d folders=%d giveUps=%d\n", (int)(g_walkPagedReads >= kWalkFolderCount),
-		       (int)g_walkPagedReads, (int)kWalkFolderCount, (int)g_walkGiveUps);
+		// Exactly one per filler: reaching ZNEST means climbing back out of each of the 24 empty fillers, each with a
+		// folder after it, and each climb lists the parent again. A walk that gave up on a failed descent, or listed
+		// a parent it had no reason to, lands off that count.
+		printf("PW-WALK-REREAD ok=%d reads=%d folders=%d giveUps=%d\n", (int)(g_walkReReads == kWalkFolderCount - 1),
+		       (int)g_walkReReads, (int)kWalkFolderCount, (int)g_walkGiveUps);
 		printf("PW-WALK-EXHAUST ok=%d error=%d\n", (int)g_walkExhausted, (int)g_walkExhaustError);
 
 		const int32_t tierIo =
@@ -2878,12 +2870,12 @@ void runWalkMachineTick() {
 			setupFailed(legName(g_leg), "the preset search machine did not reach the nested preset");
 		}
 		if (!endedInNested) {
-			setupFailed(legName(g_leg), "the preset search machine did not leave currentDir at the folder it found");
+			setupFailed(legName(g_leg), "the preset search machine did not name the folder it found the preset in");
 		}
 		if (g_walkMaxDepth < 2) {
 			setupFailed(legName(g_leg), "the preset search machine never pushed a frame");
 		}
-		if (g_walkPagedReads < kWalkFolderCount) {
+		if (g_walkReReads != kWalkFolderCount - 1) {
 			setupFailed(legName(g_leg), "the preset search machine did not re-read a parent for every folder it left");
 		}
 		if (g_walkGiveUps != 0) {

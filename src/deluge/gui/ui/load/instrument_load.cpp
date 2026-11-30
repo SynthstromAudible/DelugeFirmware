@@ -469,14 +469,33 @@ void InstrumentLoad::beginWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {
 		// Counted for the preset-load gate (AQ-CHANGE-TIER): a walk begun.
 		confirmsRun_++;
-		confirm_.arm(presetFolderReader, walkOut_);
+		confirm_.arm(walkLister_, walkOut_);
 		return;
 	}
-	// The search's folder goes straight to the walk, never through Browser::currentDir: reading it back through
-	// the browser's directory would move whichever browser is open underneath the walk.
-	walk_machine_.arm(presetFolderReader, walkOut_.dirPath, walkOut_.includeSong ? currentSong : nullptr,
+	walk_machine_.arm(walkLister_, walkOut_.dirPath, walkOut_.includeSong && currentSong != nullptr,
 	                  walkOut_.outputType, walkOut_.availability);
 }
+
+namespace {
+
+/// @return What @p result says the walk found, or the error it ended with.
+AcquireSnapshot snapshotOf(const std::expected<deluge::gui::shell_host::WalkHit, Error>& result) {
+	AcquireSnapshot found{};
+	if (!result.has_value()) {
+		found.error = result.error();
+		return found;
+	}
+	const deluge::gui::shell_host::WalkHit& hit = *result;
+	found.existing = hit.instrument;
+	found.alreadyInSong = hit.inSong;
+	found.name =
+	    hit.instrument != nullptr ? std::string{hit.instrument->name} : hit.fileName.substr(0, hit.fileName.rfind('.'));
+	found.dirPath = hit.dir;
+	found.path = hit.dir + "/" + hit.fileName;
+	return found;
+}
+
+} // namespace
 
 void InstrumentLoad::finishWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::UnusedSlot) {
@@ -511,44 +530,10 @@ void InstrumentLoad::finishWalkHere() {
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {
-		AcquireSnapshot found{};
-		const auto result = confirm_.result();
-		if (result.has_value()) {
-			FileItem* item = *result;
-			found.existing = item->instrument;
-			found.alreadyInSong = item->instrumentAlreadyInSong;
-			found.name = (item->instrument != nullptr) ? item->instrument->name : item->getFilenameWithoutExtension();
-			found.dirPath = confirm_.dir();
-			found.path = confirm_.dir() + "/" + item->getFilenameWithExtension();
-		}
-		else {
-			found.error = result.error();
-		}
-		walked_ = std::move(found);
+		walked_ = snapshotOf(confirm_.result());
 		return;
 	}
-	// The Unlaunched search.
-	AcquireSnapshot found{};
-	FileItem* item = nullptr;
-	const auto result = walk_machine_.result();
-	if (result.has_value()) {
-		item = *result;
-	}
-	else {
-		found.error = result.error();
-	}
-	if (item != nullptr) {
-		found.existing = item->instrument;
-		found.alreadyInSong = item->instrumentAlreadyInSong;
-		found.name = (item->instrument != nullptr) ? item->instrument->name : item->getFilenameWithoutExtension();
-		// The folder the SEARCH ended in, read off the walk's own listing, not Browser::currentDir: the walk
-		// doesn't move the browser, so the browser's directory isn't an answer to where this preset lives.
-		found.dirPath = walk_machine_.foundDir();
-		found.path = walk_machine_.foundDir() + "/" + item->getFilenameWithExtension();
-	}
-	// No emptyFileItems() here: the items are in the WALK's listing, not the browser's, and clearing the
-	// browser's would blank a list this search never touched.
-	walked_ = std::move(found);
+	walked_ = snapshotOf(walk_machine_.result());
 }
 
 void InstrumentLoad::echoNavigation() const {

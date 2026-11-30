@@ -2090,7 +2090,7 @@ bool buildPresetFixture(const char* dir, const char* namePrefix, int32_t count) 
 // state after it -- reading in the SAME tick as the gesture would see the state before it, not a race
 // so much as a guarantee that the walk has not run yet.
 //
-// The recursive descent (`PresetWalk::stepScanFiles`, then `PresetWalk::stepDescend` in `gui/ui/load/preset_walk.cpp`;
+// The recursive descent (`PresetWalk::scan` in `gui/ui/shell_host/walks/preset_walk.cpp`;
 // main's `LoadInstrumentPresetUI::findAnUnlaunchedPresetIncludingWithinSubfolders` in
 // `origin/main:src/deluge/gui/ui/load/load_instrument_preset_ui.cpp`) is only reached once the TOP LEVEL is exhausted
 // -- a preset sitting at the top level is always returned first, however many subfolders sit alongside it. So the

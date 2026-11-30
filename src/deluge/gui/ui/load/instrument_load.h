@@ -19,10 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/confirm_preset.h"
 #include "gui/ui/load/preset_navigation.h"
-#include "gui/ui/load/preset_walk.h"
 #include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/walks/confirm_preset.h"
+#include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "playback/render_requests.h"
 #include "runtime/app_loop.h"
@@ -245,8 +245,6 @@ public:
 	[[nodiscard]] int32_t navigationGiveUps() const { return navigation_.giveUps(); }
 	/// @brief Confirm walks begun -- the SYNTH/KIT change-type.
 	[[nodiscard]] int32_t confirmsRun() const { return confirmsRun_; }
-	/// @brief Confirms that hit the machine's read backstop; required 0.
-	[[nodiscard]] int32_t confirmGiveUps() const { return confirm_.giveUps(); }
 	/// @}
 
 private:
@@ -343,8 +341,7 @@ private:
 	/// The walk out has been armed and not yet ticked: routine() ticks it at its start, so the next run must come at
 	/// once.
 	bool walkUnticked_{false};
-	/// The Unlaunched search, a folder at a time. Holds its OWN listing, so it reads folders without
-	/// touching what the browser is showing.
+	/// The Unlaunched search, a folder at a time.
 	PresetWalk walk_machine_{};
 	/// The walks' lister. A walk runs only from a view, when no browser is up, so it never lists while the browsers'
 	/// lister does; `HostLister` refuses a walk's request made while it does, and counts it.
