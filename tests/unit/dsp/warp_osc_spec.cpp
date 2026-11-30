@@ -21,6 +21,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -329,6 +330,53 @@ describe warp_osc_spec_body("warped oscillator", ${
 			              512, sig);
 		};
 		expect(fm(0.f, signal) == fm(1.f, none)).to_equal(true);
+	});
+	it("gives SUPER's copies Szabo's increments and gains, normalised to one copy's power", _ {
+		const warp::OscModes modes{.slot = {warp::Mode::SUPER, warp::Mode::OFF}};
+		const warp::OscBlockT<f32> b = warp::osc_block(modes, {.frequency = 0.01f}, {{{.depth = 0.5f}, {}}});
+		expect(b.super_inc[0]).to_equal(b.inc);
+		const double detune = 0.3 * 0.3; // spread 0.6 · 0.5, squared
+		double power = 0.0;
+		for (std::size_t k = 0; k < warp::kSuperCopies; ++k) {
+			const double ratio = static_cast<double>(b.super_inc[k]) / static_cast<double>(b.inc);
+			expect(ratio).to_be_within(1e-6).of(1.0 + (static_cast<double>(supersaw::kDetuneOffsets[k]) * detune));
+			power += static_cast<double>(b.super_gain[k]) * static_cast<double>(b.super_gain[k]);
+		}
+		expect(power).to_be_within(1e-5).of(1.0);
+		expect(b.super_gain[1]).to_be_greater_than(0.f);
+	});
+	it("reads SUPER's copies from the band of the widest copy", _ {
+		const f32 spread = supersaw::kMaxSpread * 1.f;
+		const f32 rate = 1.f + (0.11002313f * (spread * spread));
+		// A pitch just below a band boundary, so the widest copy's band is not the centre's.
+		f32 f = 0.01f;
+		while (saw_band_for(f) == saw_band_for(f * rate)) { f = f * 1.01f; }
+		const warp::OscModes modes{.slot = {warp::Mode::SUPER, warp::Mode::OFF}};
+		const warp::OscBlockT<f32> b = warp::osc_block(modes, {.frequency = f}, {{{.depth = 1.f}, {}}});
+		expect(b.band).to_equal(static_cast<uint32_t>(band_offset(saw_band_for(f * rate))));
+		const warp::OscBlockT<f32> p = warp::osc_block(warp::OscModes{}, {.frequency = f}, {});
+		expect(b.band).not_().to_equal(p.band);
+	});
+	it("gives SUPER at wet 0 or one copy the plain oscillator's block values", _ {
+		const warp::OscBlockT<f32> p = warp::osc_block(warp::OscModes{}, {.frequency = 0.02f}, {});
+		const warp::OscModes modes{.slot = {warp::Mode::SUPER, warp::Mode::OFF}};
+		const warp::OscBlockT<f32> dry =
+		    warp::osc_block(modes, {.frequency = 0.02f}, {{{.depth = 1.f, .wet = 0.f}, {}}});
+		expect(dry.band).to_equal(p.band);
+		expect(dry.super_gain[0]).to_equal(1.f);
+		for (std::size_t k = 1; k < warp::kSuperCopies; ++k) { expect(dry.super_gain[k]).to_equal(0.f); }
+		warp::OscModes one = modes;
+		one.super_count = 1;
+		const warp::OscBlockT<f32> single = warp::osc_block(one, {.frequency = 0.02f}, {{{.depth = 1.f}, {}}});
+		expect(single.band).to_equal(p.band);
+		expect(single.super_gain[0]).to_equal(1.f);
+	});
+	it("starts SUPER's side phasors a golden ratio of a cycle apart", _ {
+		const warp::OscStateT<f32> st{};
+		for (std::size_t i = 0; i + 1 < warp::kSuperCopies; ++i) {
+			expect(st.super_phase[i]).to_equal(supersaw::side_phase(0, i));
+			expect(st.super_dry_phase[i]).to_equal(supersaw::side_phase(0, i));
+		}
 	});
 });
 // clang-format on
