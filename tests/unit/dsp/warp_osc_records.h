@@ -49,12 +49,12 @@ inline constexpr std::array kOscDigests{
     Record{"fold_then_drive", 0x66a3e6a4U}, Record{"feedback", 0x98153c5bU},
     Record{"shape0", 0x0763a64fU},          Record{"shape1", 0xf608caa9U},
     Record{"shape2", 0xad7b72b4U},          Record{"shape3", 0x780a97beU},
-    Record{"decimated", 0x3316e49cU},       Record{"super_shape0", 0x94a4c480U},
-    Record{"super_shape1", 0x37dd3fa2U},    Record{"super_shape2", 0x84bce91eU},
-    Record{"super_shape3", 0x73d4f177U},    Record{"super_count3", 0x9816fe71U},
-    Record{"super_mode1", 0x92e5ae44U},     Record{"super_mode3", 0x92b0165cU},
-    Record{"super_mode2", 0xe99584a9U},     Record{"super_mode10", 0xe42467c5U},
-    Record{"super_feedback", 0xf9cd37caU},
+    Record{"decimated", 0x3316e49cU},       Record{"super_shape0", 0x681e8ec5U},
+    Record{"super_shape1", 0xabe1504dU},    Record{"super_shape2", 0xb7e593adU},
+    Record{"super_shape3", 0x0efd5660U},    Record{"super_count3", 0x30952dd7U},
+    Record{"super_mode1", 0x8521f9ffU},     Record{"super_mode3", 0xa1f9a066U},
+    Record{"super_mode2", 0x75b4400bU},     Record{"super_mode10", 0x058b58c5U},
+    Record{"super_feedback", 0x3624c034U},
 };
 
 } // namespace warp_records

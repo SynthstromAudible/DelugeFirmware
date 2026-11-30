@@ -139,43 +139,38 @@ inline constexpr f32 kSyncRatioMax = 16.f;     ///< SYNC_RATIO's largest ratio.
 inline constexpr f32 kMaxIncrement = 0.49f;    ///< A ratio phasor's increment stays below half a cycle.
 inline constexpr std::size_t kSuperCopies = 7; ///< SUPER's most copies: the centre and three pairs.
 
-/// @brief SUPER's per-copy values for one lane, before they go into their lanes.
+/// @brief SUPER's values for one lane, before they go into their lanes.
 struct SuperValues {
-	std::array<uint32_t, kSuperCopies> inc{}; ///< Each copy's increment; the centre's is the oscillator's exactly.
-	std::array<f32, kSuperCopies> gain{};     ///< Each copy's gain; copies past the count are 0.
-	f32 rate_factor = 1.f;                    ///< The widest heard copy's increment over the centre's.
+	f32 detune = 0.f;      ///< Each side copy's increment is `inc · (1 + offset · detune)`.
+	f32 centre = 1.f;      ///< The centre copy's gain.
+	f32 side = 0.f;        ///< Each side copy's gain.
+	f32 rate_factor = 1.f; ///< The widest heard copy's increment over the centre's.
 };
 
-/// @brief SUPER's copies for @p count copies at @p settings (depth: spread; wet: toward the centre alone), the
-/// oscillator's increment @p inc.
-/// @details As the fixed Supersaw: detune is the spread squared, each side copy at `inc · (1 + offset · detune)`, the
-/// gains Szabo's centre and side mix normalised to one copy's power. Wet then moves the gains from the centre alone
-/// at 1 (wet 0) to that mix (wet 1). One copy, or wet 0, is the plain oscillator: gain 1, rate factor 1.
-[[nodiscard]] inline SuperValues super_values(std::size_t count, const SlotSettings& settings, uint32_t inc) {
+/// @brief SUPER's values for @p count copies at @p settings (depth: spread; wet: toward the centre alone).
+/// @details As the fixed Supersaw: detune is the spread squared, the gains Szabo's centre and side mix normalised to
+/// one copy's power. Wet then moves the gains from the centre alone at 1 (wet 0) to that mix (wet 1). One copy, or
+/// wet 0, is the plain oscillator: gain 1, rate factor 1.
+[[nodiscard]] inline SuperValues super_values(std::size_t count, const SlotSettings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const std::size_t n = std::clamp<std::size_t>(count, 1, kSuperCopies);
 	const f32 spread = supersaw::kMaxSpread * std::clamp(settings.depth, 0.f, 1.f);
-	const f32 detune = spread * spread;
 	const f32 wet = std::clamp(settings.wet, 0.f, 1.f);
 	SuperValues v;
-	v.inc[0] = inc;
-	for (std::size_t k = 1; k < kSuperCopies; ++k) {
-		v.inc[k] = static_cast<uint32_t>((1.f + (supersaw::kDetuneOffsets[k] * detune)) * static_cast<f32>(inc));
-	}
-	v.gain[0] = 1.f;
+	v.detune = spread * spread;
 	if (n == 1) {
 		return v;
 	}
 	const f32 centre = supersaw::centre_mix(spread);
 	const f32 side = supersaw::side_mix(spread);
 	const f32 norm = 1.f / std::sqrt((centre * centre) + (static_cast<f32>(n - 1) * (side * side)));
-	v.gain[0] = 1.f + (((centre * norm) - 1.f) * wet);
+	v.centre = 1.f + (((centre * norm) - 1.f) * wet);
+	v.side = (side * norm) * wet;
 	f32 widest = 0.f;
 	for (std::size_t k = 1; k < n; ++k) {
-		v.gain[k] = (side * norm) * wet;
 		widest = std::max(widest, std::abs(supersaw::kDetuneOffsets[k]));
 	}
-	v.rate_factor = wet > 0.f ? 1.f + (widest * detune) : 1.f;
+	v.rate_factor = wet > 0.f ? 1.f + (widest * v.detune) : 1.f;
 	return v;
 }
 
@@ -278,16 +273,6 @@ struct OscModes {
 	return -1;
 }
 
-namespace detail {
-/// @p value in every element.
-template <class T, std::size_t N>
-[[nodiscard]] constexpr std::array<T, N> filled(T value) {
-	std::array<T, N> a{};
-	a.fill(value);
-	return a;
-}
-} // namespace detail
-
 /// @brief SUPER's side phasors at rest: golden-ratio steps from a centre at 0, in every lane.
 template <class V>
 [[nodiscard]] std::array<U32Of<V>, kSuperCopies - 1> side_phases() {
@@ -322,14 +307,13 @@ struct OscBlockT {
 	U32Of<V> band{uint32_t{0}};          ///< The table band's offset.
 	U32Of<V> band_bits{uint32_t{11}};    ///< log2 of the band's size.
 	std::array<SlotBlockT<V>, 2> slot{}; ///< Each slot's values.
-	/// SUPER: each copy's increment.
-	std::array<U32Of<V>, kSuperCopies> super_inc = detail::filled<U32Of<V>, kSuperCopies>(U32Of<V>{uint32_t{0}});
-	/// SUPER: each copy's gain.
-	std::array<V, kSuperCopies> super_gain = detail::filled<V, kSuperCopies>(V{0.f});
+	V super_detune{0.f};                 ///< SUPER: as SuperValues::detune.
+	V super_centre{1.f};                 ///< SUPER: the centre copy's gain.
+	V super_side{0.f};                   ///< SUPER: each side copy's gain.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields =
-	    std::tuple{&OscBlockT::inc,  &OscBlockT::pulse_width, &OscBlockT::band,      &OscBlockT::band_bits,
-	               &OscBlockT::slot, &OscBlockT::super_inc,   &OscBlockT::super_gain};
+	    std::tuple{&OscBlockT::inc,  &OscBlockT::pulse_width,  &OscBlockT::band,         &OscBlockT::band_bits,
+	               &OscBlockT::slot, &OscBlockT::super_detune, &OscBlockT::super_centre, &OscBlockT::super_side};
 };
 
 /// @brief An oscillator's carried state over V. OscStateT{} is at rest.
@@ -350,6 +334,19 @@ struct OscStateT {
 	               &OscStateT::signal_previous, &OscStateT::feedback1,   &OscStateT::feedback2,
 	               &OscStateT::dry_phase,       &OscStateT::super_phase, &OscStateT::super_dry_phase};
 };
+
+/// @brief SUPER copy @p k's increment under @p c: the centre's exactly; each side copy's `inc · (1 + offset · detune)`,
+/// worked out as linear FM works out its increment, so every lane takes the scalar's arithmetic.
+template <class V>
+[[nodiscard]] U32Of<V> super_increment(const OscBlockT<V>& c, std::size_t k) {
+	return k == 0 ? c.inc : fm_linear(c.inc, V{supersaw::kDetuneOffsets[k]}, c.super_detune);
+}
+
+/// @brief SUPER copy @p k's gain under @p c.
+template <class V>
+[[nodiscard]] V super_gain(const OscBlockT<V>& c, std::size_t k) {
+	return k == 0 ? c.super_centre : c.super_side;
+}
 
 /// @brief One lane's block values for @p osc and @p slots under @p modes, as scalars.
 [[nodiscard]] inline OscBlockT<f32> osc_block(const OscModes& modes, const OscSettings& osc,
@@ -373,11 +370,10 @@ struct OscStateT {
 		effective = effective * v.rate_factor;
 	}
 	if (const int s = super_slot(modes); s >= 0) {
-		const SuperValues v = super_values(modes.super_count, slots[static_cast<std::size_t>(s)], b.inc);
-		for (std::size_t k = 0; k < kSuperCopies; ++k) {
-			b.super_inc[k] = v.inc[k];
-			b.super_gain[k] = v.gain[k];
-		}
+		const SuperValues v = super_values(modes.super_count, slots[static_cast<std::size_t>(s)]);
+		b.super_detune = v.detune;
+		b.super_centre = v.centre;
+		b.super_side = v.side;
 		effective = effective * v.rate_factor;
 	}
 	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
@@ -537,11 +533,11 @@ struct OscRender {
 		}
 	}
 
-	/// SUPER: copy @p k's phasor @p ph one sample on, sample @p i: its increment (FM linear scales it), the step, and a
-	/// hard sync's reset, which every copy takes at once.
+	/// SUPER: a copy's phasor @p ph one sample on at its increment @p copy_inc, sample @p i: FM linear scales the
+	/// increment, then the step, then a hard sync's reset, which every copy takes at once.
 	/// @return The phase the copy reads at.
-	static P super_step(const M& m, const C& c, const S& st, P& ph, std::size_t k, const Inputs<V>& in, std::size_t i) {
-		P inc = c.super_inc[k];
+	static P super_step(const M& m, const C& c, const S& st, P& ph, P copy_inc, const Inputs<V>& in, std::size_t i) {
+		P inc = copy_inc;
 		for (std::size_t s = 0; s < kSlots; ++s) {
 			if (m.slot[s] == Mode::FM_LINEAR) {
 				inc = fm_linear(inc, signal_at(in, s, i), c.slot[s].depth);
@@ -621,14 +617,15 @@ struct OscRender {
 	                          bool other_phasor, const Inputs<V>& in) {
 		P& ph = k == 0 ? st.phase : st.super_phase[k - 1];
 		P& dry = k == 0 ? st.dry_phase : st.super_dry_phase[k - 1];
+		const P inc = super_increment(c, k);
 		for (std::size_t i = 0; i < phase.size(); ++i) {
 			if (other_phasor) {
-				dry = dry + c.super_inc[k];
+				dry = dry + inc;
 				if (!dry_phase.empty()) {
 					dry_phase[i] = dry;
 				}
 			}
-			phase[i] = super_step(m, c, st, ph, k, in, i);
+			phase[i] = super_step(m, c, st, ph, inc, in, i);
 		}
 	}
 
@@ -671,7 +668,7 @@ struct OscRender {
 		for (std::size_t k = 0; k < count; ++k) {
 			super_advance(m, c, st, k, phase, dry, other_phasor, in);
 			read_warps(m, c, phase, in);
-			super_add(m, c, out, phase, dry, phasor_wet, c.super_gain[k], k == 0);
+			super_add(m, c, out, phase, dry, phasor_wet, super_gain(c, k), k == 0);
 		}
 		super_carry_sync(m, st, in, out.size());
 	}
@@ -699,12 +696,16 @@ struct OscRender {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		const std::size_t count = std::clamp<std::size_t>(m.super_count, 1, kSuperCopies);
+		std::array<P, kSuperCopies> inc{};
+		for (std::size_t k = 0; k < count; ++k) {
+			inc[k] = super_increment(c, k);
+		}
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			V y{0.f};
 			for (std::size_t k = 0; k < count; ++k) {
 				P& ph = k == 0 ? st.phase : st.super_phase[k - 1];
-				const V r = read(m, c, warp_fused(m, c, st, super_step(m, c, st, ph, k, in, i), in, i, partial));
-				y = k == 0 ? c.super_gain[k] * r : y + (c.super_gain[k] * r);
+				const V r = read(m, c, warp_fused(m, c, st, super_step(m, c, st, ph, inc[k], in, i), in, i, partial));
+				y = k == 0 ? super_gain(c, k) * r : y + (super_gain(c, k) * r);
 			}
 			st.feedback2 = st.feedback1;
 			st.feedback1 = y;

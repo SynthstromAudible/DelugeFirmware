@@ -147,7 +147,7 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	std::vector<uint32_t> dry(n);
 	for (std::size_t k = 0; k < s.super_count; ++k) {
 		warp::OscBlockT<f32> b = block;
-		b.inc = block.super_inc[k];
+		b.inc = warp::super_increment(block, k);
 		warp::OscStateT<f32> st{};
 		if (k > 0) {
 			st.phase = supersaw::side_phase(0, k - 1);
@@ -155,7 +155,8 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 		}
 		warp::render_osc(plain, b, st, std::span<f32>{y}, std::span<uint32_t>{phase}, in, std::span<uint32_t>{dry});
 		for (std::size_t i = 0; i < n; ++i) {
-			sum[i] = k == 0 ? block.super_gain[k] * y[i] : sum[i] + (block.super_gain[k] * y[i]);
+			const f32 g = warp::super_gain(block, k);
+			sum[i] = k == 0 ? g * y[i] : sum[i] + (g * y[i]);
 		}
 	}
 	return sum;
@@ -429,16 +430,18 @@ describe warp_osc_spec_body("warped oscillator", ${
 	it("gives SUPER's copies Szabo's increments and gains, normalised to one copy's power", _ {
 		const warp::OscModes modes{.slot = {warp::Mode::SUPER, warp::Mode::OFF}};
 		const warp::OscBlockT<f32> b = warp::osc_block(modes, {.frequency = 0.01f}, {{{.depth = 0.5f}, {}}});
-		expect(b.super_inc[0]).to_equal(b.inc);
+		expect(warp::super_increment(b, 0)).to_equal(b.inc);
 		const double detune = 0.3 * 0.3; // spread 0.6 · 0.5, squared
 		double power = 0.0;
 		for (std::size_t k = 0; k < warp::kSuperCopies; ++k) {
-			const double ratio = static_cast<double>(b.super_inc[k]) / static_cast<double>(b.inc);
-			expect(ratio).to_be_within(1e-6).of(1.0 + (static_cast<double>(supersaw::kDetuneOffsets[k]) * detune));
-			power += static_cast<double>(b.super_gain[k]) * static_cast<double>(b.super_gain[k]);
+			const double ratio = static_cast<double>(warp::super_increment(b, k)) / static_cast<double>(b.inc);
+			// The offset is worked out to 2^-24 of a cycle, as linear FM's is.
+			expect(ratio).to_be_within(1e-5).of(1.0 + (static_cast<double>(supersaw::kDetuneOffsets[k]) * detune));
+			const auto g = static_cast<double>(warp::super_gain(b, k));
+			power += g * g;
 		}
 		expect(power).to_be_within(1e-5).of(1.0);
-		expect(b.super_gain[1]).to_be_greater_than(0.f);
+		expect(warp::super_gain(b, 1)).to_be_greater_than(0.f);
 	});
 	it("reads SUPER's copies from the band of the widest copy", _ {
 		const f32 spread = supersaw::kMaxSpread * 1.f;
@@ -458,13 +461,13 @@ describe warp_osc_spec_body("warped oscillator", ${
 		const warp::OscBlockT<f32> dry =
 		    warp::osc_block(modes, {.frequency = 0.02f}, {{{.depth = 1.f, .wet = 0.f}, {}}});
 		expect(dry.band).to_equal(p.band);
-		expect(dry.super_gain[0]).to_equal(1.f);
-		for (std::size_t k = 1; k < warp::kSuperCopies; ++k) { expect(dry.super_gain[k]).to_equal(0.f); }
+		expect(warp::super_gain(dry, 0)).to_equal(1.f);
+		for (std::size_t k = 1; k < warp::kSuperCopies; ++k) { expect(warp::super_gain(dry, k)).to_equal(0.f); }
 		warp::OscModes one = modes;
 		one.super_count = 1;
 		const warp::OscBlockT<f32> single = warp::osc_block(one, {.frequency = 0.02f}, {{{.depth = 1.f}, {}}});
 		expect(single.band).to_equal(p.band);
-		expect(single.super_gain[0]).to_equal(1.f);
+		expect(warp::super_gain(single, 0)).to_equal(1.f);
 	});
 	it("starts SUPER's side phasors a golden ratio of a cycle apart", _ {
 		const warp::OscStateT<f32> st{};
