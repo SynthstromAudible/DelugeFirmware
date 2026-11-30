@@ -29,6 +29,11 @@ describe anchor_marker("the accidental anchor marker", ${
 		expect(m.semitones_to_anchor()).to_equal(1);
 	});
 
+	it("is derived for a letter outside 0..6", _ {
+		expect(AnchorMarker::tagged(7, 0).is_derived()).to_equal(true);
+		expect(AnchorMarker::tagged(-1, 0).is_derived()).to_equal(true);
+	});
+
 	it("is derived when a tagged distance does not fit, or an offset is 0", _ {
 		expect(AnchorMarker::tagged(0, 5).is_derived()).to_equal(true);
 		expect(AnchorMarker::tagged(0, -5).is_derived()).to_equal(true);

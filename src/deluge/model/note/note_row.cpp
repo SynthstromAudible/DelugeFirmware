@@ -64,6 +64,7 @@
 #include "util/notify.h"
 #include "util/structural_edit_probe.h"
 #include <algorithm>
+#include <atomic>
 #include <new>
 #include <string.h>
 #include <utility>
@@ -71,8 +72,9 @@
 using deluge::project::Iterance;
 
 uint32_t NoteRow::nextSerial() {
-	static uint32_t next = 0;
-	return ++next;
+	// Rows are made on the interaction tier and by loads on the storage tasks
+	static std::atomic<uint32_t> next{0};
+	return next.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
 NoteRow::NoteRow(int16_t newY) {

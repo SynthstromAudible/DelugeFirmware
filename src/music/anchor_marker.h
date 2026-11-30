@@ -36,9 +36,9 @@ public:
 	}
 	/// @param letter    The anchor's degree letter, 0..6.
 	/// @param semitones From the note to its anchor.
-	/// @return A tagged marker; derived() when |@p semitones| > kMaxTaggedOffset.
+	/// @return A tagged marker; derived() when @p letter is not 0..6 or |@p semitones| > kMaxTaggedOffset.
 	[[nodiscard]] static constexpr AnchorMarker tagged(int32_t letter, int32_t semitones) {
-		if (semitones < -kMaxTaggedOffset || semitones > kMaxTaggedOffset) {
+		if (letter < 0 || letter > 6 || semitones < -kMaxTaggedOffset || semitones > kMaxTaggedOffset) {
 			return derived();
 		}
 		return AnchorMarker{static_cast<int8_t>(kTagBase + letter * kTagSpan + semitones + kMaxTaggedOffset)};

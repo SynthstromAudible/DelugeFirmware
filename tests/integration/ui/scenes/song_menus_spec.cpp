@@ -15,7 +15,9 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
 #include "hid/button.h"
+#include "model/action/action_logger.h"
 #include "model/song/song.h"
+#include "music/preset_scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -143,6 +145,24 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		expect(outside).to_be_false();
 		deluge::gui::ui::copyOledPage(src, dest, kW, kH, std::nullopt);
 		expect(dest == src).to_equal(true);
+	});
+
+	it("changes the scale from the SCALE list as one undo step, which undoes", _ {
+		Over over;
+		actionLogger.deleteAllLogs();
+		const deluge::music::NoteSet before = currentSong->project.scale.key.modeNotes;
+		expect(openSongMenu(SongMenu::SelectScale)).to_be_true();
+		expect(showing(cm::DescriptorId::SelectScale)).to_be_true();
+		// The list's accept, with the menu still up over the view
+		deluge::gui::shell_host::song_actions().select_scale(deluge::music::BLUES_SCALE);
+		expect(currentSong->project.scale.key.modeNotes == deluge::music::presetScaleNotes[deluge::music::BLUES_SCALE])
+		    .to_equal(true);
+		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true);
+		nullifyUIs();
+		setRootUILowLevel(&sessionView);
+		actionLogger.revert(BEFORE, false, false);
+		expect(currentSong->project.scale.key.modeNotes == before).to_equal(true);
+		actionLogger.deleteAllLogs();
 	});
 
 	it("opens a song menu in a new guest over the view", _ {

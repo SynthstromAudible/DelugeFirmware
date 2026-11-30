@@ -6381,9 +6381,6 @@ void InstrumentClipView::nudgeHeldNotesBySemitone(int32_t offset) {
 }
 
 ActionResult InstrumentClipView::commandTransposeKey(int32_t offset) {
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	const bool byOctave = !Buttons::isShiftButtonPressed();
 	if (deluge::edits::change_scale(*currentSong, deluge::edits::scale::NudgeRows{.clip = {.clip_id = clip->id()},
@@ -6393,7 +6390,6 @@ ActionResult InstrumentClipView::commandTransposeKey(int32_t offset) {
 		// Out of range, so nothing changed and no undo step was made
 		return ActionResult::DEALT_WITH;
 	}
-	(void)modelStack;
 
 	recalculateColours();
 	uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);

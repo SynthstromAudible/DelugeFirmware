@@ -37,7 +37,14 @@ std::expected<Inverse, Error> ChangeScale::apply(Context& ctx) {
 	if (!replaced) {
 		return Inverse{}; // done, with no undo
 	}
-	return make_inverse<ChangeScale>(std::move(*replaced));
+	return make_inverse<ChangeScale>(std::move(*replaced), joins_run_);
+}
+
+bool ChangeScale::absorb(ReversibleEdit& newer) {
+	// Only a ChangeScale shares its merge key; there is no RTTI to ask
+	auto* later = std::get_if<ScaleSnapshot>(&static_cast<ChangeScale&>(newer).what_);
+	auto* mine = std::get_if<ScaleSnapshot>(&what_);
+	return later != nullptr && mine != nullptr && mine->absorb(std::move(*later));
 }
 
 std::size_t ChangeScale::memory_bytes() const noexcept {
@@ -51,6 +58,7 @@ Error change_scale(::Song& song, ScaleChangeRequest request) {
 }
 
 Error change_scale(::Song& song, ScaleChangeRequest request, StepOpening opening) {
+	opening.break_history_without_step = true;
 	Context ctx{song, song.project};
 	ChangeScale edit{std::move(request)};
 	return apply(ctx, edit, opening);

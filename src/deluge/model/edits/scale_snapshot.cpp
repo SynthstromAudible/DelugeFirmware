@@ -116,6 +116,17 @@ RowState* row_state(ClipState& state, uint32_t serial) {
 	return found != state.rows.end() ? &*found : nullptr;
 }
 
+/// @return The clip @p request names (entering scale mode, or nudged), which may not be in scale mode yet.
+std::optional<uint32_t> named_clip(const ScaleChangeRequest& request) {
+	if (const auto* enter = std::get_if<scale::EnterScaleMode>(&request)) {
+		return enter->clip.clip_id;
+	}
+	if (const auto* nudge = std::get_if<scale::NudgeRows>(&request)) {
+		return nudge->clip.clip_id;
+	}
+	return std::nullopt;
+}
+
 /// Applies @p request. @return Error::NONE, or the error with nothing changed.
 Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRowsSink* sink) {
 	return std::visit(Overloaded{
@@ -184,18 +195,24 @@ struct ScaleSnapshot::Held {
 	music::NoteSet user_scale;
 	std::vector<ClipState> clips;
 
-	/// The key and the given clips of @p song (all melodic clips when @p only is null). Throws deluge::exception when
+	/// The key and the clips a scale change can touch: the given ones when @p only is set, else every melodic clip in
+	/// scale mode and the one @p also names (a clip entering scale mode, or one nudged). Throws deluge::exception when
 	/// there is no room.
-	static std::unique_ptr<Held> capture(::Song& song, const std::vector<ClipState>* only) {
+	static std::unique_ptr<Held> capture(::Song& song, const std::vector<ClipState>* only,
+	                                     std::optional<uint32_t> also = std::nullopt) {
 		auto held = std::make_unique<Held>();
 		held->key = song.project.scale.key;
 		held->user_scale = song.project.scale.user_scale_notes;
 		for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
-			if (!is_melodic(*clip)
-			    || (only != nullptr && std::ranges::find(*only, clip->id(), &ClipState::clip_id) == only->end())) {
+			if (!is_melodic(*clip)) {
 				continue;
 			}
-			held->clips.push_back(capture_clip(*clip));
+			const bool wanted = only != nullptr
+			                        ? std::ranges::find(*only, clip->id(), &ClipState::clip_id) != only->end()
+			                        : clip->isScaleModeClip() || also == clip->id();
+			if (wanted) {
+				held->clips.push_back(capture_clip(*clip));
+			}
 		}
 		return held;
 	}
@@ -240,7 +257,7 @@ std::expected<std::optional<ScaleSnapshot>, Error> ScaleSnapshot::record(Context
                                                                          const ScaleChangeRequest& request) {
 	std::unique_ptr<Held> held;
 	try {
-		held = Held::capture(ctx.song, nullptr);
+		held = Held::capture(ctx.song, nullptr, named_clip(request));
 	} catch (deluge::exception&) {
 		held.reset(); // the change is still made, with no undo
 	}
@@ -334,6 +351,39 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 	}
 	inverse->prune(song);
 	return ScaleSnapshot{std::move(inverse)};
+}
+
+bool ScaleSnapshot::absorb(ScaleSnapshot&& later) {
+	if (!held_ || !later.held_) {
+		return false;
+	}
+	try {
+		for (ClipState& theirs : later.held_->clips) {
+			const auto mine = std::ranges::find(held_->clips, theirs.clip_id, &ClipState::clip_id);
+			if (mine == held_->clips.end()) {
+				// Unchanged since this snapshot was taken, or it would be here: as it was then
+				held_->clips.push_back(std::move(theirs));
+				continue;
+			}
+			for (RowState& row : theirs.rows) {
+				RowState* kept = row_state(*mine, row.serial);
+				// A row made since this snapshot is removed by restoring it; one whose notes this one did not need
+				// still had them as they were then
+				if (kept != nullptr && !kept->notes && row.notes) {
+					kept->notes = std::move(row.notes);
+				}
+			}
+			for (NoteRow& gone : theirs.detached) {
+				// A row there when this snapshot was taken comes back; one made since goes with `later`
+				if (row_state(*mine, gone.serial()) != nullptr) {
+					mine->detached.push_back(std::move(gone));
+				}
+			}
+		}
+	} catch (deluge::exception&) {
+		return false;
+	}
+	return true;
 }
 
 std::size_t ScaleSnapshot::memory_bytes() const noexcept {

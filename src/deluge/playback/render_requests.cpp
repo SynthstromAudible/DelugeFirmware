@@ -52,7 +52,7 @@ struct RenderRequest {
 	/// SONG_SWAPPED_OUT made on the interaction tier: the outgoing song. Posted, the request is only a marker of where
 	/// the swap falls among the others; the outgoing song travels in g_pendingSwap.
 	Song* song = nullptr;
-	/// MIDI_TRANSPOSE: whether it was a note-on, and the note.
+	/// MIDI_TRANSPOSE: whether it was a note-on, and the note (`song` is the song it was received for).
 	bool on = false;
 	int32_t note = 0;
 };
@@ -163,7 +163,10 @@ void applyRequest(RenderRequest const& request) {
 		session.showLaunchRepeatsRemaining();
 		break;
 	case RenderRequest::Kind::MIDI_TRANSPOSE:
-		MIDITranspose::doTranspose(request.on, request.note);
+		// Posted for the song then current: a swap since makes it someone else's to transpose
+		if (request.song == currentSong) {
+			MIDITranspose::doTranspose(request.on, request.note);
+		}
 		break;
 	case RenderRequest::Kind::NOTHING:
 		break;
@@ -222,7 +225,7 @@ void launchRepeatCounted() {
 }
 
 void postMidiTranspose(bool on, int32_t note) {
-	postRequest({.kind = RenderRequest::Kind::MIDI_TRANSPOSE, .on = on, .note = note});
+	postRequest({.kind = RenderRequest::Kind::MIDI_TRANSPOSE, .song = currentSong, .on = on, .note = note});
 }
 
 void applyRenderRequests() {

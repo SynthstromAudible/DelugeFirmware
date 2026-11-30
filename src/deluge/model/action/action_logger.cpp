@@ -57,6 +57,7 @@
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
+#include "util/scale_list_open.h"
 #include <iterator>
 #include <new>
 #include <string.h>
@@ -108,9 +109,10 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for sound editor note editor UI which can edit notes on the grid
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for the pattern load browser, which pastes into the clip's note rows
+	// Exception for the scale list, whose change of scale moves the clips' notes
 	if ((getCurrentUI() != getRootUI())
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen()) {
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
 		return nullptr;
 	}
 

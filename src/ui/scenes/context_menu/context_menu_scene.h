@@ -255,9 +255,9 @@ const Descriptor& descriptor(DescriptorId id);
 
 /// @brief The most options one descriptor may carry.
 ///
-/// Nine, which is `AudioInputSelector`'s option count -- the widest legacy context menu there is
-/// -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates, so the
-/// ceiling has to be a number.
+/// Seventeen, the scale list's option count (the sixteen preset scales and the user scale) -- the widest context menu
+/// there is -- so `present_window`'s word storage (`WindowText`) never truncates a descriptor. Nothing here allocates,
+/// so the ceiling has to be a number.
 inline constexpr size_t kMaxOptions = 17;
 
 /// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.

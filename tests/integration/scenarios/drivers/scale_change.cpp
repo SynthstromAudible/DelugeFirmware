@@ -18,6 +18,11 @@
 // scale_change — scale changes on a loaded song's scale-mode clip: the scale changes only when the user changes it,
 // notes move by degree with accidentals following their anchor, and every change is one exact undo step.
 //
+// Gate app-asan-scale-change:
+//     the scale-change gate's checks, on a host app built with AddressSanitizer and UBSan and the allocator's heap
+//     poisoning: rows a merge takes out live in the undo, and a restore puts them back, so a row freed under either
+//     would read freed memory
+//
 // Gate scale-change:
 //     scale changes on a scale-mode clip keep the scale, move notes by their anchors and undo exactly: notes outside
 //     the scale never change it, and notes move as main #5345 moves them
@@ -36,10 +41,13 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "music/musical_key.h"
 #include "music/note_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_changes.h"
+#include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 
 #include "scenarios/drivers/driver.h"
@@ -567,6 +575,155 @@ void a_user_edit_breaks_a_run_of_transposes() {
 	check(undo_steps() == 3, "transpose, edit, transpose are three undo steps");
 }
 
+void with_no_step_to_record_into_the_change_breaks_the_history() {
+	Song* song = clip_with({60, 61, 64});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
+	const RecordingMode was = playbackHandler.recording;
+	playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while recording to the arrangement
+	check(change(song, scale::SetScale{kMajor}) == Error::NONE, "a change with no step to record into applies");
+	playbackHandler.recording = was;
+	check(actionLogger.history_broken(), "and breaks the history, so no older step replays onto moved rows");
+	actionLogger.settle();
+	check(undo_steps() == 0, "which the next safe point drops");
+}
+
+void a_long_run_of_transposes_keeps_the_edits_before_it() {
+	Song* song = clip_with({60, 61, 62, 64, 65, 67, 69, 70, 71});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a user's scale change applies");
+	constexpr int32_t kNotes[] = {62, 59, 64, 57, 65, 60, 67, 55, 69, 60};
+	for (int32_t i = 0; i < 2; i++) {
+		MIDITranspose::doTranspose(true, kNotes[i]);
+	}
+	const size_t early = actionLogger.undo_memory_bytes();
+	for (int32_t i = 2; i < 400; i++) {
+		MIDITranspose::doTranspose(true, kNotes[i % 10]);
+	}
+	check(undo_steps() == 2, "four hundred transposes are one step after the user's change, which is still there");
+	check(actionLogger.undo_memory_bytes() <= early * 2, "and the run's step does not grow with its length");
+	undo();
+	undo();
+	check(song->project.scale.key.modeNotes == kMajor, "undoing both returns to the scale before the user's change");
+}
+
+void an_undo_whose_redo_cannot_be_recorded_still_undoes() {
+	Song* song = clip_with({61, 64}); // and below, a row of 37 notes on C
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	constexpr int32_t kNotes = 37;
+	{
+		ClipStack at{song};
+		for (int32_t n = 0; n < kNotes; n++) {
+			add_note(at, 60, n * 48);
+		}
+	}
+	ClipStack at{song};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change applies");
+	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note)); // the redo's copy of the long row
+	undo();
+	check_shape(start, at.clip, "an undo with no room for its redo still puts everything back");
+	check(actionLogger.history_broken(), "and breaks the history instead of stopping half way");
+	actionLogger.settle();
+}
+
+void a_clip_out_of_scale_mode_is_not_copied() {
+	Song* song = clip_with({});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	constexpr int32_t kNotes = 37;
+	{
+		ClipStack at{song};
+		for (int32_t n = 0; n < kNotes; n++) {
+			add_note(at, 60, n * 48);
+		}
+		at.clip->inScaleMode = false;
+	}
+	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note)); // what copying that clip's row would take
+	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "a scale change applies");
+	check(!actionLogger.history_broken(), "and records its step: a clip out of scale mode is not copied");
+	(void)deluge::memory::injectedAllocationFailure(kNotes * sizeof(Note)); // consume it if unused
+}
+
+void a_transpose_posted_before_a_song_change_is_dropped() {
+	Song* first = clip_with({60, 64});
+	if (first == nullptr) {
+		return;
+	}
+	MIDITranspose::controlMethod = MIDITransposeControlMethod::INKEY;
+	{
+		deluge::memory::RenderBlock block;
+		MIDITranspose::doTranspose(true, 62);
+	}
+	Song* second = clip_with({60, 64}); // now current
+	if (second == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{second};
+	const std::vector<RowShape> start = shape_of(at.clip);
+	deluge::playback::applyRenderRequests();
+	check_shape(start, at.clip,
+	            "a transpose the render posted for a song no longer current is not applied to the new one");
+}
+
+void an_octave_nudge_undoes_the_empty_rows_it_drops() {
+	Song* song = clip_with({60});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	(void)at.clip->getOrCreateNoteRowForYNote(122, at.stack); // an empty row an octave up carries off the top
+	const std::vector<RowShape> start = shape_of(at.clip);
+	check(change(song, scale::NudgeRows{.clip = {.clip_id = at.clip->id()}, .direction = 1, .by_octave = true})
+	          == Error::NONE,
+	      "an octave nudge applies");
+	check(!has_row(at.clip, 122), "and drops the empty row it carries off the top");
+	undo();
+	check_shape(start, at.clip, "undo brings it back");
+}
+
+void a_merged_rows_expression_params_come_back() {
+	Song* song = clip_with({65, 66});
+	if (song == nullptr) {
+		return;
+	}
+	actionLogger.deleteAllLogs();
+	ClipStack at{song};
+	at.clip->noteRows[1].notes[0].pos = 48;
+	ExpressionParamSet* expression = at.clip->noteRows[1].paramManager.getOrCreateExpressionParamSet();
+	check(expression != nullptr, "the F# row has expression params");
+	if (expression == nullptr) {
+		return;
+	}
+	expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = 7;
+	check(change(song, scale::ChangeDegree{.y_visual_within_octave = 3, .by = 1}) == Error::NONE,
+	      "sharpening F applies");
+	undo();
+	bool back = false;
+	for (int32_t r = 0; r < std::ssize(at.clip->noteRows); r++) {
+		NoteRow& row = at.clip->noteRows[r];
+		if (row.y() == 66) {
+			ExpressionParamSet* restored = row.paramManager.getExpressionParamSet();
+			back = restored != nullptr && restored->bendRanges[BEND_RANGE_FINGER_LEVEL] == 7;
+		}
+	}
+	check(back, "undo brings back the merged-away row's expression params");
+}
+
 int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
 	out_of_scale_notes_leave_the_scale();
@@ -586,6 +743,13 @@ int scale_change_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	a_transpose_from_the_render_lands_off_it();
 	a_run_of_transposes_is_one_undo_step();
 	a_user_edit_breaks_a_run_of_transposes();
+	with_no_step_to_record_into_the_change_breaks_the_history();
+	a_long_run_of_transposes_keeps_the_edits_before_it();
+	an_undo_whose_redo_cannot_be_recorded_still_undoes();
+	a_clip_out_of_scale_mode_is_not_copied();
+	a_transpose_posted_before_a_song_change_is_dropped();
+	an_octave_nudge_undoes_the_empty_rows_it_drops();
+	a_merged_rows_expression_params_come_back();
 	actionLogger.deleteAllLogs();
 	if (failures == 0) {
 		std::fprintf(io.out, "scale_change: OK\n");

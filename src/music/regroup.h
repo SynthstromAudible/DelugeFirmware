@@ -34,7 +34,7 @@ concept RowSource = requires(const R& rows, std::size_t row, std::size_t note) {
 class RegroupPlanner {
 public:
 	/// @param old_key           The key before the change.
-	/// @param change            The change; its target is the scale after it.
+	/// @param change            The change, copied; its target is the scale after it.
 	/// @param handling          What it does with accidentals.
 	/// @param pending_transpose A uniform shift in semitones the caller applies to every row and to the key's root
 	///                          after the change (an in-key transpose does): markers are chosen for the key as it will
@@ -99,7 +99,7 @@ private:
 
 	SpelledKey old_key_;
 	SpelledKey final_key_;
-	const ScaleChange& change_;
+	ScaleChange change_;
 	AccidentalHandling handling_;
 	int32_t pending_transpose_;
 };

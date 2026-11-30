@@ -1601,6 +1601,14 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	// A scale clip nudged by scale degrees moves its notes one at a time, so the nudge stays reversible. Otherwise
 	// every row moves by the fixed amount.
 	const bool perNote = isScaleModeClip() && std::abs(change) != numModeNotes;
+	if (detached != nullptr) {
+		// Room for every row this may take out, before anything moves
+		try {
+			detached->reserve(detached->size() + noteRows.size());
+		} catch (deluge::exception&) {
+			return false;
+		}
+	}
 
 	for (int32_t i = 0; i < std::ssize(noteRows);) {
 		NoteRow* thisNoteRow = &noteRows[i];
@@ -1610,8 +1618,10 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		// again, whatever the output type, so drop it rather than let it drift further
 		// out. That's what drains the stale rows described above.
 		if (thisNoteRow->hasNoNotes() && (newYNote < 0 || newYNote > kMaxMIDIValue)) {
-			unbindNoteRowStructure(noteRows[i]);
-			noteRows.deleteNoteRowAtIndex(i);
+			NoteRow taken = detachNoteRowAtIndex(i);
+			if (detached != nullptr) {
+				detached->push_back(std::move(taken)); // undo brings it back
+			}
 			continue;
 		}
 

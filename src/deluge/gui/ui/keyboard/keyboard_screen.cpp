@@ -392,8 +392,6 @@ ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on) {
 			return ActionResult::DEALT_WITH;
 		}
 
-		actionLogger.deleteAllLogs(); // Can't undo past this!
-
 		bool inScaleMode = getCurrentInstrumentClip()->inScaleMode;
 
 		if (on) {

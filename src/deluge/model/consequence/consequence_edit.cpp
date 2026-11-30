@@ -1,5 +1,7 @@
 #include "model/consequence/consequence_edit.h"
 
+#include "model/action/action_logger.h"
+
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include <utility>
@@ -18,7 +20,12 @@ Error ConsequenceEdit::revert(TimeType /*time*/, ModelStack* model_stack) {
 		return next.error();
 	}
 	inverse_ = std::move(*next);
-	return inverse_ ? Error::NONE : Error::INSUFFICIENT_RAM;
+	if (!inverse_) {
+		// Undone (or redone), with no room to record the way back: the rest of the step still reverts, and the history
+		// it can no longer walk is dropped at the next safe point
+		actionLogger.note_record_failed();
+	}
+	return Error::NONE;
 }
 
 std::optional<deluge::edits::MergeKey> ConsequenceEdit::merge_key() const noexcept {

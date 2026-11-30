@@ -804,6 +804,9 @@ Error Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITransp
 	}
 
 	project.scale.key.modeNotes = changes.target;
+	if (error != Error::NONE) {
+		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
+	}
 	return error;
 }
 

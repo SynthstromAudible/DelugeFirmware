@@ -53,6 +53,13 @@ public:
 	///         is restored, with no way back).
 	[[nodiscard]] std::optional<ScaleSnapshot> restore(Context& ctx) &&;
 
+	/// @brief Takes in @p later, the snapshot of a change made after this one's, so that restoring this one alone
+	/// undoes
+	///        both: what @p later recorded of rows and clips this one had left alone is added, and the rows @p later's
+	///        change took out are kept if they were there when this one was taken.
+	/// @return False when there was no room.
+	[[nodiscard]] bool absorb(ScaleSnapshot&& later);
+
 	/// @return The bytes it holds, itself included, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;
 
