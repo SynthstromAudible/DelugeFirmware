@@ -6,6 +6,9 @@
 /// The instance here is the spec's own, over `AudioClipScene`, beside the firmware's `audioClipView`
 /// (`gui/views/audio_clip_root.h`).
 
+// Before the audio clip rig, which brings in cppspec and its `context` macro.
+#include "support/keyboard_rig.h"
+
 #include "support/audio_clip_rig.h"
 
 #include "gui/ui/menu_view_of.h"
@@ -16,6 +19,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "host/chains/params.h"
@@ -452,6 +456,101 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		expect(performance_scene().state().press[0].latched).to_be_true();
 	});
 });
+/// @brief A synth clip current and the keyboard scene's root view open on it as legacy's root.
+bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
+	r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
+	deluge::gui::ui::wireShellGuestServices();
+	deluge::ui::scenes::keyboard::keyboard_scene().reset();
+	setRootUILowLevel(&keyboardSceneView);
+	const bool opened = keyboardSceneView.opened();
+	(void)keyboardSceneView.timerCallback(); // the first frame, as the firmware's timer draws it
+	return opened;
+}
+
+/// @brief The song's menu over the keyboard's root view, as legacy's `openUI` opens it.
+bool open_menu_over_keyboard(deluge::ui::test::keyboard::Rig& r) {
+	static const menu::Node* const roots[] = {&menu::nodes::root_song};
+	(void)menu::assign_node_ids(roots);
+	deluge::ui::scenes::menu_scene().open(
+	    menu::nodes::root_song,
+	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
+	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
+	return openUI(&shellHostUI);
+}
+
+describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scene", $ {
+	using deluge::ui::scenes::keyboard::keyboard_scene;
+	using deluge::ui::scenes::keyboard::kKeyboardSceneKind;
+
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kKeyboardSceneKind);
+		expect(shellRuntime().rootHost() == &keyboardSceneView).to_equal(true);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kKeyboardSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(getCurrentUI() == &keyboardSceneView).to_equal(true);
+	});
+
+	it("plays a pad at once, and plays a pad the menu over it hands on with the menu staying on top", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardSceneView.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		(void)keyboardSceneView.padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		// A pad the menu hands on (`SoundEditor::padAction`'s keyboard arm): the root scene plays it under the menu.
+		(void)keyboardSceneView.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		(void)keyboardSceneView.padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		shellHostUI.closeNow();
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
+	});
+
+	it("answers the keyboard view's own traits: a clip screen with the clip's knobs, an instrument clip's context", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(keyboardSceneView.getUIModControllableContext() == UIModControllableContext::CLIP).to_equal(true);
+		expect(keyboardSceneView.toClipMinder() != nullptr).to_equal(true);
+		expect(keyboardSceneView.getUIType() == UIType::KEYBOARD_SCREEN).to_equal(true);
+		expect(keyboardSceneView.getUIContextType() == UIType::INSTRUMENT_CLIP).to_equal(true);
+		expect(r.f.clip->onKeyboardScreen).to_be_true();
+	});
+
+	it("ends a held note when the code outside asks, and does nothing while another view is the root", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardSceneView.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		setRootUILowLevel(&keyboardScreen);
+		keyboardExitAuditionMode();
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		setRootUILowLevel(&keyboardSceneView);
+		keyboardExitAuditionMode();
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance)
+DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard)

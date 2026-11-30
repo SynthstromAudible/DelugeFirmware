@@ -26,7 +26,10 @@
 #include "gui/ui/keyboard/keyboard_state_bridge.h"
 #include "gui/ui/keyboard/layout.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -44,9 +47,9 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
-#include "util/sound_menu_open.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -272,6 +275,9 @@ struct Rig {
 	}
 };
 
+/// @brief A frame's OLED while a UI is open over the view.
+inline constexpr const char* kUiOverView = "(a UI over the view)";
+
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
@@ -356,6 +362,11 @@ public:
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
+		}
+		if (getCurrentUI() != getRootUI()) {
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
+			// specs', not this comparison's.
+			out.oled = kUiOverView;
 		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
@@ -483,6 +494,11 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
+		if (getCurrentUI() != getRootUI()) {
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
+			// specs', not this comparison's.
+			out.oled = kUiOverView;
+		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
@@ -524,6 +540,139 @@ private:
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
 	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;
+	uint32_t base_samples_ = 0;
+};
+
+/// @brief `keyboardSceneView`, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
+class ShimSide final : public diff::Side {
+public:
+	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
+	ShimSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups),
+	      idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as on legacy's side.
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	}
+	~ShimSide() override {
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		// The scene as the firmware leaves it, and the sample clock where the side found it.
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::keyboard::keyboard_scene().reset();
+		AudioEngine::audioSampleTimer = saved_samples_;
+	}
+	ShimSide(const ShimSide&) = delete;
+	ShimSide& operator=(const ShimSide&) = delete;
+
+	void enter() override {
+		display->cancelPopup();
+		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
+		currentUIMode = UI_MODE_NONE;
+		nullifyUIs();
+		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a
+		// release the lowering never saw.
+		deluge::ui::shell::InputLowering& lowering = deluge::gui::ui::shellRuntime().shell().lowering();
+		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
+		lowering.clear_shift_sticky();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		enter_view_();
+		deluge::gui::ui::wireShellGuestServices();
+		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
+		scene.reset();
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		setRootUILowLevel(&keyboardSceneView);
+		(void)keyboardSceneView.opened();
+		(void)keyboardSceneView.timerCallback();
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			(void)keyboardSceneView.buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)keyboardSceneView.padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				keyboardSceneView.selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)keyboardSceneView.horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)keyboardSceneView.verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		// The guest's timer: the shell draws and sends its frame.
+		(void)keyboardSceneView.timerCallback();
+		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
+		// read: legacy's side draws none.
+		bool took = false;
+		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
+			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
+			stack.pop(deluge::ui::shell::SceneKind::Popup);
+			took = true;
+		}
+		if (took) {
+			(void)keyboardSceneView.timerCallback();
+		}
+		diff::Frame out;
+		deluge::hid::display::OLED::clearMainImage();
+		deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main); // the shell's frame
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)keyboardSceneView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)keyboardSceneView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const RGB c =
+				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		if (getCurrentUI() != getRootUI()) {
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
+			// specs', not this comparison's.
+			out.oled = kUiOverView;
+		}
+		out.model = model_digest();
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture& popups_;
+	uint32_t idle_ms_;
+	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
 };
 

@@ -10,6 +10,8 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -276,6 +278,25 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 			}
 			g_song = lc.song;
 			expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
+		}
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy on every ported case through the root view on the firmware's shell", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		kb::LegacySide legacy{enter_legacy_view, rig.popups};
+		kb::ShimSide shim{enter_scene_view, rig.popups};
+		// The host names the keyboard by identity (`getRootUI() == &keyboardScreen`, the menu's `root_is_keyboard`
+		// among them), which this instance is not until the flip makes it the keyboard: a menu over it draws its own
+		// pads until then.
+		constexpr std::array kAfterFlip{std::string_view{"shift_pad"}};
+		for (const LedgerCase& lc : cases()) {
+			if (!lc.ported || std::ranges::find(kAfterFlip, lc.c.name) != kAfterFlip.end()) {
+				continue;
+			}
+			g_song = lc.song;
+			expect(diff::report(lc.c, diff::run(lc.c, legacy, shim))).to_equal(std::string{});
 		}
 		g_rig = nullptr;
 	});

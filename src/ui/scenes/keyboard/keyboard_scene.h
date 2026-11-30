@@ -48,6 +48,10 @@ public:
 		controls_.set_ports(ports);
 	}
 	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
+	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes.
+	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
+	/// @brief Nothing: the view has no timeline scroll or zoom to restore (the root host's contract).
+	void navigation_restored() {}
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
 	void instrument_changed(bool synth, bool dx);
 
@@ -82,6 +86,9 @@ public:
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
+	/// @brief Every frame while the recording tick square shows: it may move on any frame, as legacy's
+	///        `graphicsRoutine` hands it over every frame.
+	[[nodiscard]] bool frame_driven() const override;
 
 	/// @brief The pads as drawn now (a spec reads it).
 	[[nodiscard]] views::grid::NoteKeyboardPads present_pads();
@@ -126,6 +133,7 @@ private:
 	const bind::Ports* ports_ = nullptr;
 	services::GlobalControls* global_controls_ = nullptr;
 	const project::Song* model_ = nullptr;
+	std::optional<project::ClipAddress> clip_;
 	Sidebar sidebar_;
 	bool shift_ = false;
 	bool affect_entire_ = false;

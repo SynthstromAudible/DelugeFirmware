@@ -29,7 +29,8 @@ Result handled() {
 
 Result repainted() {
 	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::Repaint, .surface = shell::SurfaceRole::Main});
+	// The pads, the sidebar and the screen: a gesture can change any of them.
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
 
@@ -165,7 +166,7 @@ Layout& KeyboardScene::layout() {
 }
 
 void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
-	(void)clip;
+	clip_ = clip;
 	model_ = model;
 	if (!refresh(nullptr)) {
 		return;
@@ -608,6 +609,15 @@ views::grid::NoteKeyboardPads KeyboardScene::present_pads() {
 		}
 	}
 	return out;
+}
+
+bool KeyboardScene::frame_driven() const {
+	if (ports_ == nullptr || ports_->keyboard == nullptr) {
+		return false;
+	}
+	const auto cursor = bind::read_device<project::FlashCursor>(ports_->device, project::device_path::kPlayCursor);
+	return cursor != project::FlashCursor::OFF
+	       && ports_->keyboard->recording_tick_square().x != widgets::grid::kNoTickSquare;
 }
 
 views::grid::Playhead KeyboardScene::present_playhead() const {
