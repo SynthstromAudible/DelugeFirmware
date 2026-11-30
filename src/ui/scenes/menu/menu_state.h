@@ -25,8 +25,9 @@ namespace deluge::ui::scenes::menu {
 /// @brief How deep a menu path may go, and how many `ListState`s the scene therefore keeps.
 ///
 /// Unrelated to `ui::shell::kStackDepth`, which counts *scenes*: the whole
-/// menu is one scene however deep the user walks into it. Eight is legacy's own
-/// `menuItemNavigationRecord` depth (`origin/main:src/deluge/gui/ui/sound_editor.h`).
+/// menu is one scene however deep the user walks into it. `main`'s `menuItemNavigationRecord` holds 16
+/// (`origin/main:src/deluge/gui/ui/sound_editor.h`), and since #5377 drops its oldest level when full, where a full
+/// path here ignores SELECT (DIFFERENCES D244).
 inline constexpr uint8_t kMenuDepth = 8;
 
 /// @brief The most children one menu level materialises in a frame.
