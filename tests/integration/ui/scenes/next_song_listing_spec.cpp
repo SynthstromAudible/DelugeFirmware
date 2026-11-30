@@ -78,7 +78,8 @@ describe next_song_listing("the MIDI next-song command's pick", $ {
 	});
 
 	context("NextSongListing", _ {
-		it("asks for the song's folder: XML and JSON files, no folders, no song instruments, no default folder", _ {
+		it("asks for the song's folder: its song files (FileKinds::XML), no folders, no song instruments, no default folder",
+		   _ {
 			FakeLister lister;
 			NextSongListing next;
 			next.arm(lister, "SONGS/LIVE", "A.XML", 1);

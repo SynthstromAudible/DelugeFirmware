@@ -20,7 +20,9 @@ What the checks cover (tests/integration/scenarios/song_load_channel_scenario.cp
     SL-NEXT-*    the MIDI next song (likewise): it lists the song's folder through the channel, its load waiting for
                  the listing and starting on the song after the current one (LIST); a cancel, the browser's Select or
                  Clear Song drops the listing; a listing that lands on a stopped clock or under a stem export starts
-                 nothing; a song never saved is refused; a song browser listing at the same moment lands unharmed,
+                 nothing, as does one that lands over another song or gives up on a stalled card, leaving another
+                 feature's animation up; a second NEXT_SONG during the listing is ignored; a song never saved is
+                 refused; a song browser listing at the same moment lands unharmed,
                  NEXT_SONG's listing yielding to it and landing after (SL-NEXT-YIELD-BROWSER, SL-NEXT-YIELD).
 
 The registry entry requires each marker and the result line; this module adds the channel's two counts.

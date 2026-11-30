@@ -44,6 +44,7 @@
 #include "hid/display/display.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -104,26 +105,32 @@ using deluge::scenarios::WaitState;
 /// The legs, in the order they run. Each starts its take from the recorder menu item, the user's gesture.
 enum class Stage : uint8_t {
 	Loading,
-	MidiOpen,       ///< midi_during_take: open the take and arm the DIN script.
-	MidiTake,       ///< ...MIDI must be handled while the take runs.
-	MidiEnding,     ///< ...BACK ends it; the sample is attached as before.
-	RefuseStart,    ///< refused_during_load: a new-synth acquisition is in flight; the recorder must refuse a take.
-	RefuseSettle,   ///< ...the acquisition finishes.
-	ClosedRun,      ///< closed_mid_take: the UI stack is replaced under a running take, as a cleared song does.
-	ClosedWait,     ///< ...the take is dropped: nothing attached, the recorder free.
-	SecondRun,      ///< ...a second take starts and runs.
-	SecondEnding,   ///< ...and attaches as usual.
-	NulledRun,      ///< nullified_mid_take: the UI stack is nullified under a running take, with nothing put back.
-	NulledWait,     ///< ...the take is dropped all the same.
-	ReplacedRun,    ///< output_replaced_mid_take: the clip's synth is replaced under a running take.
-	ReplacedEnding, ///< ...BACK ends the take, which must attach to nothing.
-	NextListing,    ///< next_song_mid_take: NEXT_SONG set up, the folder holding the song it moves on to.
-	NextRun,        ///< ...with the song playing, MIDI NEXT_SONG arrives while a take runs.
-	NextEnding,     ///< ...BACK ends the take, which must attach to its sound in the song it was recorded in.
-	NextLoad,       ///< ...then the next song loads.
+	MidiOpen,        ///< midi_during_take: open the take and arm the DIN script.
+	MidiTake,        ///< ...MIDI must be handled while the take runs.
+	MidiEnding,      ///< ...BACK ends it; the sample is attached as before.
+	RefuseStart,     ///< refused_during_load: a new-synth acquisition is in flight; the recorder must refuse a take.
+	RefuseSettle,    ///< ...the acquisition finishes.
+	ClosedRun,       ///< closed_mid_take: the UI stack is replaced under a running take, as a cleared song does.
+	ClosedWait,      ///< ...the take is dropped: nothing attached, the recorder free.
+	SecondRun,       ///< ...a second take starts and runs.
+	SecondEnding,    ///< ...and attaches as usual.
+	NulledRun,       ///< nullified_mid_take: the UI stack is nullified under a running take, with nothing put back.
+	NulledWait,      ///< ...the take is dropped all the same.
+	ReplacedRun,     ///< output_replaced_mid_take: the clip's synth is replaced under a running take.
+	ReplacedEnding,  ///< ...BACK ends the take, which must attach to nothing.
+	NextListing,     ///< next_song_mid_take: NEXT_SONG set up, the folder holding the song it moves on to.
+	NextLandingHold, ///< ...a NEXT_SONG whose listing lands while the take runs is held behind it.
+	NextRun,         ///< ...with the song playing, MIDI NEXT_SONG arrives while a take runs.
+	NextEnding,      ///< ...BACK ends the take, which must attach to its sound in the song it was recorded in.
+	NextLoad,        ///< ...then the next song loads.
 	Report,
 	Done,
 };
+
+/// How long the directory channel holds the NEXT_SONG listing in next_song_lands_mid_take, so it lands mid-take.
+constexpr uint32_t kListingHoldMs = 200;
+/// Whether that NEXT_SONG was listing when the take was already running.
+bool g_landingListed = false;
 
 /// Steps the blank song's preset load is given. A step is about two virtual milliseconds.
 constexpr int32_t kMaxLoadSteps = 20000;
@@ -652,6 +659,27 @@ void stepNextListing() {
 		return;
 	}
 	g_songBefore = currentSong;
+	// next_song_lands_mid_take: a NEXT_SONG asked straight of the song (no command-time hold) lists its folder while
+	// the take runs; when the listing lands, the take holds it back as the command would have.
+	deluge_file_directory_set_latency_ms(kListingHoldMs);
+	currentSong->loadNextSong();
+	g_landingListed = songLoader.listingNextSong();
+	startWait("NEXT the next song's listing landing under the take", kMaxTakeSteps);
+	g_stage = Stage::NextLandingHold;
+}
+
+/// The listing lands while the take runs: the next song is held, not loaded; then the DIN NEXT_SONG is armed.
+void stepNextLandingHold() {
+	if (!settled(!songLoader.listingNextSong())) {
+		return;
+	}
+	deluge_file_directory_set_latency_ms(0);
+	const bool held = playbackHandler.nextSongPending_;
+	const bool loading = songLoader.loadInFlight();
+	printf("RT-NEXT-LANDING listed=%d held=%d loading=%d\n", g_landingListed ? 1 : 0, held ? 1 : 0, loading ? 1 : 0);
+	if (!g_landingListed || !held || loading) {
+		g_report.fail("NEXT a NEXT_SONG whose listing landed during a take was not held behind it");
+	}
 	if (!g_scriptPath.empty()) {
 		std::remove(g_scriptPath.c_str());
 	}
@@ -830,6 +858,9 @@ void deluge_scenario_recorder_take_dispatch_step(void) {
 		break;
 	case Stage::NextListing:
 		stepNextListing();
+		break;
+	case Stage::NextLandingHold:
+		stepNextLandingHold();
 		break;
 	case Stage::NextRun:
 		stepNextRun();

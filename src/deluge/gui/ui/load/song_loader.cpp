@@ -143,7 +143,7 @@ void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 	}
 	const std::string& dir = currentSong->project.metadata.dir_path;
 	if (dir.empty()) {
-		return; // a song never saved has no folder to step through, as main refuses with no file selected
+		return; // a song never saved has no folder, so nothing to step through
 	}
 	const std::string current = currentSong->project.metadata.name + currentSong->project.metadata.file_extension;
 	nextSongDir_ = dir;
@@ -155,6 +155,7 @@ void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 	loadPhase_ = LoadPhase::LIST;
 	// Up from the command, as the load's start raises it: the listing is part of the wait.
 	display->displayLoadingAnimationText("Loading");
+	listAnimation_ = deluge::hid::display::OLED::workingAnimationRaises();
 	deluge::runtime::appLoop.request(jobId);
 }
 
@@ -195,7 +196,10 @@ void SongLoader::endListing() {
 	nextSongFromSong_ = nullptr;
 	loadPhase_ = LoadPhase::NONE;
 	performingLoad = false;
-	display->removeWorkingAnimation();
+	// The UI stays live through LIST: another feature may have raised the one animation since, and keeps it.
+	if (deluge::hid::display::OLED::workingAnimationRaises() == listAnimation_) {
+		display->removeWorkingAnimation();
+	}
 }
 
 void SongLoader::endLoad(SongLoadOutcome outcome) {
@@ -227,11 +231,10 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 }
 
 void SongLoader::beginLoad(std::string_view path, void (*onComplete)(SongLoadOutcome)) {
-	// The browser stays live and interactive for the whole of STAGE, which for a large song is many
-	// ticks. The browser's press calls straight in here, and only queueLoadNextSongIfAvailable() checks
-	// this flag on the way. A second press would re-enter, find stagingPath_ already pinned, and carry
-	// on staging the FIRST song while the user believes they chose the second -- with a channel
-	// request possibly already in flight against the old buffer.
+	// The browser stays live and interactive for the whole of LIST and STAGE, which for a large song is many
+	// ticks, and not every caller checks this flag on the way in. A second press would re-enter, find stagingPath_
+	// already pinned, and carry on staging the FIRST song while the user believes they chose the second -- with a
+	// channel request possibly already in flight against the old buffer.
 	//
 	// The window spans many ticks for a large song, so this guard is real, not decorative.
 	if (performingLoad) {
@@ -344,7 +347,8 @@ void SongLoader::armNextRun() {
 	case LoadPhase::NONE:
 		return;
 	case LoadPhase::LIST:
-		// The listing's answer wakes the job; the recheck covers one held behind another lister, which raises none.
+		// The listing's answer wakes the job. The recheck runs for the whole of LIST: a listing held behind another
+		// lister raises no wake, and the deadline needs a run to be seen.
 		next = std::min({nextSongLister_.waitDeadlineUs(), now + kRecheckUs, listDeadlineUs_});
 		break;
 	case LoadPhase::STAGE:

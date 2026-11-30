@@ -31,7 +31,6 @@
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/walks/next_song_listing.h"
 #include "hid/button.h"
-#include "io/stall_bound.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_load_context.h"
@@ -56,7 +55,8 @@ public:
 	/// @brief Where a load is, as a browser asks.
 	enum class State : uint8_t {
 		Idle,    ///< No load in flight.
-		Staging, ///< Reading the song into memory: nothing is torn down yet, and BACK can drop it.
+		Staging, ///< Listing the next song's folder or reading the song into memory: nothing is torn down yet, and BACK
+		         ///< can drop it.
 		Begun,   ///< Past BEGIN: the UIs are down and the load runs to its end.
 	};
 
@@ -80,7 +80,8 @@ public:
 	/// which endLoad() frees, or parks while the byte channel still writes into them. From BEGIN on the outgoing song
 	/// may already be deleted, so a cancel there could not put it back.
 	///
-	/// @return Cancelled when the load was dropped: the loading animation is taken down and the completion runs.
+	/// @return Cancelled when the load was dropped: the loading animation is taken down and, for a load staging, the
+	///         completion runs (a listing has none yet).
 	///         Refused from BEGIN on, and the load carries on. Stale when no load is in flight.
 	deluge::gui::CancelResult cancelLoad();
 
@@ -101,10 +102,11 @@ public:
 
 	/// @brief How soon a load waiting on something that raises no wake looks again, in µs.
 	///
-	/// Two waits have no wake of their own: the streaming loader's lowest-priority entries (SETTLE), which it wakes
-	/// the app for only once its whole queue drains -- playback streaming can keep that from happening, and a failed
-	/// read re-enqueued at the lowest priority stops the drain without a wake; and the arming (AWAIT_ARM), which the
-	/// load button, the arm itself and the swap the playback routine launches each change. 6 ms is short enough that
+	/// Three waits have no wake of their own: a next song's listing held behind another lister (LIST); the streaming
+	/// loader's lowest-priority entries (SETTLE), which it wakes the app for only once its whole queue drains --
+	/// playback streaming can keep that from happening, and a failed read re-enqueued at the lowest priority stops the
+	/// drain without a wake; and the arming (AWAIT_ARM), which the load button, the arm itself and the swap the
+	/// playback routine launches each change. 6 ms is short enough that
 	/// each is noticed within a couple of render blocks.
 	static constexpr uint64_t kRecheckUs = 6'000;
 
@@ -187,6 +189,7 @@ private:
 	std::string nextSongFrom_;  ///< the song it was asked over, "<folder>/<file>": another at landing drops the load
 	Song* nextSongFromSong_{};  ///< and that song itself
 	uint64_t listDeadlineUs_{}; ///< when LIST gives up, held behind other listers or not
+	uint32_t listAnimation_{};  ///< the working animation's raise count once LIST raised it
 	/// @brief Start the load of @p path: @ref beginLoad without its re-entry guard, for LIST's landing.
 	void startLoadOf(std::string_view path, void (*onComplete)(SongLoadOutcome));
 	/// @brief LIST ends with nothing loaded: no completion, nothing shown, the animation it raised taken down.

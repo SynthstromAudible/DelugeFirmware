@@ -61,6 +61,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
 #include "hid/button.h"
+#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -203,6 +204,12 @@ enum class Stage : uint8_t {
 	NextLandingWait,
 	NextStemExport,
 	NextStemExportWait,
+	NextOtherAnimation,
+	NextOtherAnimationWait,
+	NextRename,
+	NextRenameWait,
+	NextStall,
+	NextStallWait,
 	NextYield,
 	NextYieldBrowserWait,
 	NextYieldLoadWait,
@@ -262,6 +269,10 @@ std::string g_nextExpected;
 deluge::gui::shell_host::HostLister g_nextFixtureLister{deluge::gui::shell_host::HostLister::Role::Walk};
 deluge::gui::shell_host::NextSongListing g_nextFixtureListing;
 int32_t g_tierBefore = 0;
+/// How long the stall leg holds the listing's open: past the directory open's stall bound.
+constexpr uint32_t kNextStallHoldMs = 30000;
+/// NEXT-RENAME: the song's name before the leg renamed it.
+std::string g_nameBefore;
 /// Where the wait for a started load goes on to.
 Stage g_afterSelect = Stage::NextLanding;
 /// SL-NEXT-YIELD: the yields counted before it, and the error notices raised while it ran.
@@ -609,6 +620,12 @@ void runTick() {
 		g_tierBefore = deluge::storage::bytes::interactionTierIo(deluge::storage::bytes::IoTier::Browser);
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
+		// A second NEXT_SONG while the first lists is ignored, as during any load: the listing goes on unchanged.
+		currentSong->loadNextSong();
+		const bool stillListing = songLoader.listingNextSong();
+		if (!stillListing) {
+			g_report.fail("NEXT-LIST a second NEXT_SONG during the listing disturbed it");
+		}
 		const bool staging = songLoader.state() == SongLoader::State::Staging;
 		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
 		if (!listing || !staging || !animation) {
@@ -707,6 +724,9 @@ void runTick() {
 		}
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
+		if (!songLoader.listingNextSong()) {
+			g_report.fail("NEXT-LANDING NEXT_SONG did not start listing");
+		}
 		playbackHandler.endPlayback();
 		g_nextWait = Wait{g_report, "NEXT_SONG's listing landing on a stopped clock", kMaxLoadTicks};
 		g_stage = Stage::NextLandingWait;
@@ -731,6 +751,9 @@ void runTick() {
 		playbackHandler.setupPlaybackUsingInternalClock(0, false);
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
+		if (!songLoader.listingNextSong()) {
+			g_report.fail("NEXT-STEM NEXT_SONG did not start listing");
+		}
 		// A stem export begun while the listing is out: it holds what a swap would free.
 		stemExport.processStarted = true;
 		g_nextWait = Wait{g_report, "NEXT_SONG's listing landing under a stem export", kMaxLoadTicks};
@@ -749,7 +772,108 @@ void runTick() {
 			g_report.fail("NEXT-STEM a listing that landed under a stem export still started a load");
 		}
 		deluge_file_directory_set_latency_ms(0);
+		g_stage = Stage::NextOtherAnimation;
+		break;
+	}
+	case Stage::NextOtherAnimation: {
+		// Another feature raises the working animation while the listing is out; the listing then ends with nothing
+		// (the clock stops). The UI is live through LIST, so the animation is that feature's, and stays.
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		deluge_file_directory_set_latency_ms(kNextHoldMs);
+		currentSong->loadNextSong();
+		if (!songLoader.listingNextSong()) {
+			g_report.fail("NEXT-ANIMATION NEXT_SONG did not start listing");
+		}
+		display->displayLoadingAnimationText("Working");
+		playbackHandler.endPlayback();
+		g_nextWait = Wait{g_report, "NEXT_SONG's listing ending under another animation", kMaxLoadTicks};
+		g_stage = Stage::NextOtherAnimationWait;
+		break;
+	}
+	case Stage::NextOtherAnimationWait: {
+		const WaitState listed = g_nextWait.poll(!songLoader.listingNextSong());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		const bool kept = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		printf("SL-NEXT-ANIMATION kept=%d loading=%d\n", kept ? 1 : 0, songLoader.loadInFlight() ? 1 : 0);
+		if (!kept || songLoader.loadInFlight()) {
+			g_report.fail("NEXT-ANIMATION a listing that ended with nothing took down another feature's animation");
+		}
+		display->removeWorkingAnimation();
+		deluge_file_directory_set_latency_ms(0);
+		g_stage = Stage::NextRename;
+		break;
+	}
+	case Stage::NextRename: {
+		// The current song is no longer the one the listing was asked over when it lands: nothing loads.
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		deluge_file_directory_set_latency_ms(kNextHoldMs);
+		currentSong->loadNextSong();
+		if (!songLoader.listingNextSong()) {
+			g_report.fail("NEXT-RENAME NEXT_SONG did not start listing");
+		}
+		g_nameBefore = currentSong->project.metadata.name;
+		currentSong->project.metadata.name = "SLRENAMED";
+		g_nextWait = Wait{g_report, "NEXT_SONG's listing landing over another song", kMaxLoadTicks};
+		g_stage = Stage::NextRenameWait;
+		break;
+	}
+	case Stage::NextRenameWait: {
+		const WaitState listed = g_nextWait.poll(!songLoader.listingNextSong());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		const bool dropped = !songLoader.loadInFlight();
+		currentSong->project.metadata.name = g_nameBefore;
+		printf("SL-NEXT-RENAME dropped=%d\n", dropped ? 1 : 0);
+		if (!dropped) {
+			g_report.fail("NEXT-RENAME a listing that landed over another song still started a load");
+		}
+		deluge_file_directory_set_latency_ms(0);
 		g_stage = Stage::NextYield;
+		break;
+	}
+	case Stage::NextStall: {
+		// The card never answers the listing's open: it ends with the stall bound, silently, nothing loaded. Last of
+		// the legs that list: the channel holds this open for its whole hold.
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		deluge_file_directory_set_latency_ms(kNextStallHoldMs);
+		g_errorNotices = 0;
+		deluge::base::notify::set_notice_observer(
+		    [](const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
+			    if (turn == deluge::base::notify::NoticeTurn::Pushed
+			        && n.kind == deluge::base::notify::Notice::Kind::Error) {
+				    ++g_errorNotices;
+			    }
+		    });
+		currentSong->loadNextSong();
+		if (!songLoader.listingNextSong()) {
+			g_report.fail("NEXT-STALL NEXT_SONG did not start listing");
+		}
+		g_nextStartUs = deluge::runtime::nowUs();
+		g_nextWait = Wait{g_report, "NEXT_SONG's listing giving up on a stalled card", kMaxLoadTicks};
+		g_stage = Stage::NextStallWait;
+		break;
+	}
+	case Stage::NextStallWait: {
+		const WaitState listed = g_nextWait.poll(!songLoader.listingNextSong());
+		if (listed == WaitState::Pending) {
+			break;
+		}
+		deluge::base::notify::set_notice_observer(nullptr);
+		const uint64_t tookUs = deluge::runtime::nowUs() - g_nextStartUs;
+		const bool dropped = !songLoader.loadInFlight();
+		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		printf("SL-NEXT-STALL tookUs=%llu dropped=%d animation=%d errors=%d\n", static_cast<unsigned long long>(tookUs),
+		       dropped ? 1 : 0, animation ? 1 : 0, g_errorNotices);
+		if (!dropped || animation || g_errorNotices != 0 || tookUs < deluge::storage::kDirectoryStallUs) {
+			g_report.fail("NEXT-STALL a listing on a stalled card did not end silently at the stall bound");
+		}
+		deluge_file_directory_set_latency_ms(0);
+		playbackHandler.endPlayback();
+		// After every leg whose listing must land: the channel still holds this open for the rest of its 30 s.
+		g_stage = Stage::NextUnsaved;
 		break;
 	}
 	case Stage::NextYield: {
@@ -813,7 +937,7 @@ void runTick() {
 		playbackHandler.endPlayback(); // swapped in as soon as it is read
 		g_nextWait = Wait{g_report, "NEXT_SONG's load after the browser", kMaxLoadTicks};
 		g_stage = Stage::NextSelectWait;
-		g_afterSelect = Stage::NextUnsaved;
+		g_afterSelect = Stage::NextStall;
 		break;
 	}
 	case Stage::NextUnsaved: {
@@ -897,6 +1021,7 @@ void deluge_scenario_song_load_channel_begin(void) {
 	g_nextSteps = 0;
 	g_nextExpected.clear();
 	g_tierBefore = 0;
+	g_nameBefore.clear();
 	g_yieldsBefore = 0;
 	g_errorNotices = 0;
 	g_afterSelect = Stage::NextLanding;
