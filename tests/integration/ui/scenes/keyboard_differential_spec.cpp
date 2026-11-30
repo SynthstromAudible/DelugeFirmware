@@ -6,12 +6,17 @@
 /// the task that ports the row runs it against the scene.
 
 #include "support/differential/differential.h"
+#include "support/differential/frozen.h"
 #include "support/keyboard_rig.h"
 
 #include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -243,6 +248,39 @@ std::vector<LedgerCase> cases() {
 	return out;
 }
 
+/// @brief Where legacy's frozen answers are: `$KEYBOARD_ORACLE_OUT` when it is set (the freezer writes there), the
+///        source tree's otherwise (`tests/golden/ui/keyboard_oracle/`).
+std::filesystem::path oracle_dir() {
+	if (const char* const out = std::getenv("KEYBOARD_ORACLE_OUT"); out != nullptr && *out != '\0') {
+		return std::filesystem::path{out};
+	}
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "keyboard_oracle";
+}
+
+/// @brief Whether this run freezes legacy (runs it, and writes what it answered) rather than reading the frozen files.
+bool freezing() {
+	const char* const out = std::getenv("KEYBOARD_ORACLE_OUT");
+	return out != nullptr && *out != '\0';
+}
+
+/// @brief Write @p frames to the oracle's file for @p name.
+void freeze(std::string_view name, const std::vector<diff::Frame>& frames) {
+	std::filesystem::create_directories(oracle_dir());
+	std::ofstream out{oracle_dir() / diff::frozen_file_name(name), std::ios::binary};
+	out << diff::frozen_encode(frames);
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief The cases the root view runs only after the flip: the host names the keyboard by identity
+///        (`getRootUI() == &keyboardScreen`, the menu's `root_is_keyboard` among them), which the pre-flip instance is
+///        not, so a menu over it draws its own pads until then.
+constexpr std::array kAfterFlip{std::string_view{"shift_pad"}};
+
 } // namespace
 
 // clang-format off
@@ -287,15 +325,62 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 		g_rig = &rig;
 		kb::LegacySide legacy{enter_legacy_view, rig.popups};
 		kb::ShimSide shim{enter_scene_view, rig.popups};
-		// The host names the keyboard by identity (`getRootUI() == &keyboardScreen`, the menu's `root_is_keyboard`
-		// among them), which this instance is not until the flip makes it the keyboard: a menu over it draws its own
-		// pads until then.
-		constexpr std::array kAfterFlip{std::string_view{"shift_pad"}};
 		for (const LedgerCase& lc : cases()) {
 			if (!lc.ported || std::ranges::find(kAfterFlip, lc.c.name) != kAfterFlip.end()) {
 				continue;
 			}
 			g_song = lc.song;
+			expect(diff::report(lc.c, diff::run(lc.c, legacy, shim))).to_equal(std::string{});
+		}
+		g_rig = nullptr;
+	});
+
+	it("holds legacy's frames frozen for every case, one frame before the steps and one after each", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		for (const LedgerCase& lc : cases()) {
+			g_song = lc.song;
+			if (freezing()) {
+				kb::LegacySide legacy{enter_legacy_view, rig.popups};
+				const std::vector<diff::Frame> frames = diff::record(lc.c, legacy);
+				freeze(lc.c.name, frames);
+			}
+			const std::optional<std::vector<diff::Frame>> read = frozen(lc.c.name);
+			expect(read.has_value()).to_be_true(lc.c.name + " is frozen");
+			if (read) {
+				expect(read->size()).to_equal(lc.c.steps.size() + 1);
+			}
+		}
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy's frozen frames on every ported case, on the scene's own shell", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		kb::SceneSide scene{enter_scene_view, rig.popups};
+		for (const LedgerCase& lc : cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			if (!lc.ported || !frames) {
+				continue;
+			}
+			g_song = lc.song;
+			diff::FrozenSide legacy{*frames};
+			expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
+		}
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy's frozen frames on every ported case through the root view", _ {
+		kb::Rig rig;
+		g_rig = &rig;
+		kb::ShimSide shim{enter_scene_view, rig.popups};
+		for (const LedgerCase& lc : cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			if (!lc.ported || !frames || std::ranges::find(kAfterFlip, lc.c.name) != kAfterFlip.end()) {
+				continue;
+			}
+			g_song = lc.song;
+			diff::FrozenSide legacy{*frames};
 			expect(diff::report(lc.c, diff::run(lc.c, legacy, shim))).to_equal(std::string{});
 		}
 		g_rig = nullptr;

@@ -364,9 +364,10 @@ public:
 			}
 		}
 		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
-			// specs', not this comparison's.
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
+			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
+			out.pads = {};
 		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
@@ -495,9 +496,10 @@ public:
 			}
 		}
 		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
-			// specs', not this comparison's.
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
+			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
+			out.pads = {};
 		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
@@ -657,9 +659,10 @@ public:
 			}
 		}
 		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen is the menu
-			// specs', not this comparison's.
+			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
+			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
+			out.pads = {};
 		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
