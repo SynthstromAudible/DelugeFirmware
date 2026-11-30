@@ -2,6 +2,7 @@
 # (plus base/panic.h and the plugin/types sync words); scripts/check_layers.py (its library in scripts/layers.toml)
 # enforces that.
 add_library(deluge_music STATIC
+    accidental_display.cpp
     accidentals.cpp
     degree_letters.cpp
     musical_key.cpp
