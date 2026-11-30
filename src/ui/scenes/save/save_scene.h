@@ -213,6 +213,8 @@ private:
 	[[nodiscard]] std::optional<bind::SaveOutcome> port_take_outcome();
 	void port_request_make_folder(std::string_view path);
 	[[nodiscard]] std::optional<std::expected<void, int16_t>> port_take_make_folder();
+	/// @return Whether the folder listed holds an entry named @p name, caselessly, as the card compares names.
+	[[nodiscard]] bool name_in_folder(std::string_view name);
 	/// @}
 
 	menu::MenuContext ctx_{};

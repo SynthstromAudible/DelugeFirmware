@@ -210,6 +210,17 @@ void SaveScene::port_request_make_folder(std::string_view path) {
 	}
 }
 
+bool SaveScene::name_in_folder(std::string_view name) {
+	const bind::FolderListing& listing = browse_.listing();
+	for (std::size_t i = 0; i < listing.size(); i++) {
+		if (const std::optional<bind::ListingEntry> entry = listing.at(i);
+		    entry.has_value() && browser::caseless_equal(entry->name, name)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 std::optional<std::expected<void, int16_t>> SaveScene::port_take_make_folder() {
 	return d().uses_preset_port ? ctx_.ports.preset_save->take_make_folder() : ctx_.ports.song_save->take_make_folder();
 }
@@ -410,7 +421,13 @@ bool SaveScene::option_chosen(SaveOption option) {
 		// The save's end closes the menu; a refused one closes it now (`ContextMenu::buttonAction`'s `getOut`).
 		return !start_save(/*may_overwrite=*/false, /*collect_media=*/true);
 	case SaveOption::CreateFolder: {
-		// `Browser::createFolder`: make the folder of the typed name, then go into it once the card has made it.
+		// `Browser::createFolder`: make the folder of the typed name, then go into it once the card has made it. A
+		// name the folder already holds is refused as `main`'s `f_mkdir` refuses it, with the card error and the
+		// browser left where it is.
+		if (name_in_folder(browse_.entered_text())) {
+			base::notify::notice_error_code(static_cast<int16_t>(Error::SD_CARD));
+			return true;
+		}
 		std::string path{browse_.current_dir()};
 		path.append("/").append(browse_.entered_text());
 		folder_being_made_ = std::string{browse_.entered_text()};

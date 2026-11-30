@@ -189,6 +189,31 @@ describe save_scene("the save browser", $ {
 		expect(lister.requested.back().path).to_equal(name);
 	});
 
+	it("refuses a name the folder already holds with the card error, making nothing", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
+		Opened o;
+		Opened::held_lister = nullptr;
+		// A folder named as the typed name, in another case: the card compares names caselessly.
+		lister.land("SONGS", {{"SONG001.XML", false}, {"song1", true}});
+		(void)sv::save_scene().after_render();
+		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG1"});
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		int16_t error = 0;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			if (n.kind == deluge::base::notify::Notice::Kind::Error) {
+				error = n.error_code;
+			}
+		}
+		expect(error).to_equal(static_cast<int16_t>(Error::SD_CARD));
+		expect(o.save.folders_made.empty()).to_be_true();
+		expect(sv::save_scene().defers_input()).to_be_false();
+		expect(std::string{sv::save_scene().current_dir()}).to_equal(std::string{"SONGS"});
+	});
+
 	it("shows the card's error and stays where it is when the folder cannot be made", _ {
 		Opened o;
 		o.save.folder_error = 9;
