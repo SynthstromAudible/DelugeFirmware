@@ -2,10 +2,9 @@
 
 /// @file
 /// @brief What a scene listing's kinds and song instruments mean on the card: the extensions each kind keeps and the
-///        output type each song-instrument row lists. Shared by the host's catalogue and its lister.
+///        output type each song-instrument row lists. Read by the host's lister.
 
 #include "definitions_cxx.hpp"
-#include "storage/file_catalogue.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include <array>
@@ -15,6 +14,7 @@ namespace deluge::gui::shell_host {
 
 /// @return The extensions a listing of @p kinds keeps, NULL-terminated, compared ignoring case.
 [[nodiscard]] inline char const** extensions_of(deluge::ui::scenes::bind::FileKinds kinds) {
+	static std::array<char const*, 3> xml{"XML", "json", nullptr};
 	static std::array<char const*, 4> audio{"WAV", "AIFF", "AIF", nullptr};
 	static std::array<char const*, 2> syx{"SYX", nullptr};
 	switch (kinds) {
@@ -25,7 +25,7 @@ namespace deluge::gui::shell_host {
 	case deluge::ui::scenes::bind::FileKinds::XML:
 		break;
 	}
-	return allowedFileExtensionsXML;
+	return xml.data();
 }
 
 /// @return The output type @p which lists, or none for `SongInstruments::NONE`.

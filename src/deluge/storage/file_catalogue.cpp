@@ -289,14 +289,6 @@ extensionNotSupported:
 	return error;
 }
 
-Error FileCatalogue::makeFolder(std::string_view path) {
-	auto made = deluge::io::mkdir(path);
-	if (!made.has_value()) {
-		return delugeStatusToError(deluge::io::to_deluge_status(made.error()));
-	}
-	return Error::NONE;
-}
-
 void FileCatalogue::deleteFolderAndDuplicateItems(Availability instrumentAvailabilityRequirement) {
 	int32_t writeI = 0;
 	FileItem* nextItem = fileItems.data();

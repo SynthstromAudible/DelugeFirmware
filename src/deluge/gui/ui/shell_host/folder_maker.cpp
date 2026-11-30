@@ -1,7 +1,7 @@
 #include "gui/ui/shell_host/card_answers.h"
 
 #include "storage/byte_channel.h"
-#include "storage/file_catalogue.h"
+#include "storage/make_folder.h"
 
 #include <cstdint>
 #include <string>
@@ -24,7 +24,7 @@ void FolderMaker::request(std::string_view path) {
 		return;
 	}
 	// Before boot: made here, where blocking is legal.
-	const Error error = deluge::storage::FileCatalogue::makeFolder(path);
+	const Error error = deluge::storage::makeFolders(path);
 	answer_ = error == Error::NONE ? std::expected<void, int16_t>{} : std::unexpected(code_of(error));
 }
 

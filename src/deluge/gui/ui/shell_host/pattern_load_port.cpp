@@ -6,10 +6,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/pattern_loader.h"
-#include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
+#include "storage/byte_channel.h"
+#include "storage/make_folder.h"
 
 #include <array>
 #include <optional>
@@ -52,9 +53,18 @@ public:
 	[[nodiscard]] PatternRow row() const override { return row_; }
 	[[nodiscard]] PasteMode mode() const override { return mode_; }
 	void begin() override {
-		// Fire-and-forget: a folder the card will not make shows as its listing's failure.
+		// Fire-and-forget: a folder the card will not make shows as its listing's failure. Before boot, where the
+		// byte channel takes nothing, the folders are made here.
 		for (const char* folder : kPatternFolders) {
-			(void)presetFolderReader.createFoldersRecursiveIfNotExists(folder);
+			if (deluge::storage::bytes::submitMkdirAll(folder)) {
+				continue;
+			}
+			(void)deluge::storage::bytes::runDuringBoot(
+			    [](void* path) {
+				    deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Browser);
+				    (void)deluge::storage::makeFolders(static_cast<const char*>(path));
+			    },
+			    const_cast<char*>(folder));
 		}
 		outcome_.reset();
 		patternLoader.onEnded = &HostPatternLoad::ended;

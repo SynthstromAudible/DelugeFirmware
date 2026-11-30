@@ -16,7 +16,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "storage/directory_open.h"
-#include "storage/file_catalogue.h"
+#include "storage/make_folder.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/name_compare.h"
 #include "util/string.h"
@@ -189,7 +189,7 @@ ListerPoll HostLister::poll() {
 		if (create && !storage::usingDirectoryChannel()) {
 			// Before boot the open is direct and makes nothing itself: the folder is made here, where blocking is
 			// legal.
-			(void)storage::FileCatalogue::makeFolder(job.dir);
+			(void)storage::makeFolders(job.dir);
 		}
 		auto opened = job.open.poll(job.dir.c_str(), create);
 		if (opened.has_value()) {

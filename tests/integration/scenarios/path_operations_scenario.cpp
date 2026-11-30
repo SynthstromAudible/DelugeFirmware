@@ -42,7 +42,6 @@
 #include "libdeluge/file_directory.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
@@ -566,10 +565,11 @@ void runTick() {
 	}
 
 	case Stage::Nested:
-		// Through the REAL entry point. Its three segments are all absent, so this exercises the walk.
-		// The delete stages' save browser is used only because the method needs a `Browser` instance -- the folder
-		// creation is the same code whichever browser calls it.
-		(void)deluge::gui::presetFolderReader.createFoldersRecursiveIfNotExists(kNestedPath);
+		// Through the byte channel, where every caller makes folders after boot. Its three segments are all absent,
+		// so this exercises the walk.
+		if (!deluge::storage::bytes::submitMkdirAll(kNestedPath)) {
+			g_report.fail("NESTED the byte channel refused the folders");
+		}
 		g_wait = Wait{g_report, "the nested folders created", kMaxNestedTicks};
 		g_stage = Stage::NestedCheck;
 		break;
@@ -586,7 +586,7 @@ void runTick() {
 		g_nestedCreated = directoryExists(kNestedPath) ? 1 : 0;
 		// Called a second time on a path that now exists: "make sure this is there" must be success,
 		// not EXISTS. Every caller of this relies on that, since the folders usually already exist.
-		(void)deluge::gui::presetFolderReader.createFoldersRecursiveIfNotExists(kNestedPath);
+		(void)deluge::storage::bytes::submitMkdirAll(kNestedPath);
 		g_nestedIdempotent = directoryExists(kNestedPath) ? 1 : 0;
 		g_stage = Stage::DeleteOpen;
 		break;

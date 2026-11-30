@@ -92,11 +92,6 @@ public:
 	                                    int32_t newMaxNumFileItems, int32_t newCatalogSearchDirection,
 	                                    bool interpretNoteNames, NameSink* names = nullptr);
 
-	/// @brief Create the folder at @p path on the card, with any folders above it that are missing.
-	/// @param path The folder, from the card's root.
-	/// @return `Error::NONE`, or the card's error.
-	static Error makeFolder(std::string_view path);
-
 	/// @brief Sort `fileItems` by `displayName()` per `strcmpspecial`, then trim as `main`'s `Browser::sortFileItems`
 	///        does. Pins `octaveStartsFromA` false, as legacy did.
 	///
