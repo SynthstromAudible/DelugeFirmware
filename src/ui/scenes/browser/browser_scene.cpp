@@ -828,6 +828,9 @@ Result BrowserScene::close() {
 // Rendering
 
 void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	(void)role;
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
@@ -867,6 +870,9 @@ void BrowserScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::Oled
 }
 
 void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	// Read off the pads whatever they show: the hold outlasts a waveform landing over the keys.

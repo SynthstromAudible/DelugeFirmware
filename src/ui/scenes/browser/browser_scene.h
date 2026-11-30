@@ -406,7 +406,9 @@ public:
 	///        it, so nothing of the UI underneath is meant to show. It is a full screen, not an
 	///        overlay -- unlike `RenameScene` and `ContextMenuScene`, neither of whose legacy
 	///        classes sets `oledShowsUIUnderneath`.
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// @brief Each legacy browser's own mask.
 	///
 	/// The sample browser greys the mute column only while its keyboard or a waveform shows, or over the keyboard
@@ -415,6 +417,9 @@ public:
 	/// column, keyboard included, as `LoadMidiDeviceDefinitionUI` does
 	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override {
+		if (!browse_.shown()) {
+			return {};
+		}
 		if (id_ == BrowserId::MidiDeviceDefinition) {
 			return deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFFu, 0};
 		}

@@ -463,6 +463,9 @@ std::optional<uint32_t> PatternLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 void PatternLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -496,6 +499,9 @@ deluge::ui::views::grid::KeyboardPads PatternLoadScene::present_keys() const {
 }
 
 void PatternLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);

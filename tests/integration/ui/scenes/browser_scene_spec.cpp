@@ -723,6 +723,26 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		expect(r.shell.lowering().input_locked()).to_be_false();
 	});
 
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open(context_of(f), BrowserId::Sample);
+		r.tick(0);
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(browser_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		r.land();
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+		// A later folder change keeps the folder it is in drawn until the next lands.
+		r.turn(1, r.clock + 5); // onto CLIPS, a folder
+		r.step();
+		r.enter();
+		r.step();
+		expect(browser_scene().listing_in_flight()).to_be_true();
+		expect(browser_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
 	it("defers input while its folder lists, and acts on a turn made meanwhile once the folder lands", _ {
 		CleanBrowser clean;
 		ScratchCard card;

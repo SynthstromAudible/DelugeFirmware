@@ -121,7 +121,9 @@ public:
 	bool occludes_grid() const override { return false; }
 	/// `SaveSongUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// No greyout of its own (`SaveUI` leaves `getGreyoutColsAndRows` to the UI beneath): over the sound menu the
 	/// menu's stands, over a view the view's.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {}; }

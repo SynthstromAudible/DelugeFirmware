@@ -145,8 +145,10 @@ public:
 	[[nodiscard]] bool waiting() const { return waiting_; }
 	/// @return Whether a listing has landed for `collect()` to apply.
 	[[nodiscard]] bool has_result() const { return landing_.has_value(); }
-	/// @return Whether a folder has landed this visit: until one has, the browser has nothing of its own to show.
-	[[nodiscard]] bool shown() const { return shown_; }
+	/// @return Whether a folder has landed this visit: until one has, the browser has nothing of its own to show. A
+	/// browser
+	///        with no lister lists nothing, and shows its empty list at once.
+	[[nodiscard]] bool shown() const { return shown_ || lister_ == nullptr; }
 	/// @return The folder held, which a scene may hand on to a port that reads the browser's list.
 	[[nodiscard]] bind::FolderListing& listing() { return listing_; }
 

@@ -79,9 +79,14 @@ public:
 	bool occludes_grid() const override { return false; }
 	/// `LoadPatternUI` is a plain `UI`: the playhead stops under the browser.
 	bool stops_root_animation() const override { return true; }
-	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
+	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
+	/// it did while main's listing blocked.
+	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }
 	/// `LoadPatternUI::getGreyoutColsAndRows` with the keys up: the sidebar alone.
-	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {.cols = 0b11, .rows = 0}; }
+	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override {
+		return browse_.shown() ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0b11, .rows = 0}
+		                       : deluge::ui::widgets::grid::GreyoutMask{};
+	}
 
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();

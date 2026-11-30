@@ -504,6 +504,9 @@ std::optional<uint32_t> SongLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 void SongLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -536,6 +539,9 @@ deluge::ui::views::grid::KeyboardPads SongLoadScene::present_keys() const {
 }
 
 void SongLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	if (std::exchange(vertical_due_, false)) {

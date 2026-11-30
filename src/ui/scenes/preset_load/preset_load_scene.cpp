@@ -612,6 +612,9 @@ std::optional<uint32_t> PresetLoadScene::next_timer() const {
 // --- drawing --------------------------------------------------------------------------------------
 
 deluge::ui::widgets::grid::GreyoutMask PresetLoadScene::greyout_mask() const {
+	if (!browse_.shown()) {
+		return {};
+	}
 	// The column bits count from the grid's right edge: bit 1 is the mute column.
 	if (is_open() && ctx_.ports.preset_load->root_shows_audition()) {
 		return {.cols = 0b10, .rows = 0};
@@ -620,6 +623,9 @@ deluge::ui::widgets::grid::GreyoutMask PresetLoadScene::greyout_mask() const {
 }
 
 void PresetLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled::OledFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	if (!cursor_blink_.armed()) {
@@ -653,6 +659,9 @@ deluge::ui::views::grid::KeyboardPads PresetLoadScene::present_keys() const {
 }
 
 void PresetLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (!browse_.shown()) {
+		return; // the screen beneath shows until the first folder lands
+	}
 	grid_pass_ = true;
 	last_render_ms_ = f.now_ms();
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);

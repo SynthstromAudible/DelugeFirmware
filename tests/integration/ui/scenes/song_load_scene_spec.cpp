@@ -114,6 +114,18 @@ int popup_of(const deluge::ui::shell::Result& r) {
 
 // clang-format off
 describe song_load_scene("the song browser", $ {
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(sl::song_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(sl::song_load_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		held.land("SONGS", {{"SONG000.XML", false}});
+		(void)sl::song_load_scene().after_render();
+		expect(sl::song_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
 	it("defers input while its folder lists, and takes it once the folder lands", _ {
 		deluge::ui::scenes::bind::test::FakeLister held;
 		Opened::held_lister = &held;

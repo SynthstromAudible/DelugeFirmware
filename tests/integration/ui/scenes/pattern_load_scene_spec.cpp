@@ -160,6 +160,18 @@ const std::string kPat000 = "preview(PATTERNS/MELODIC/PAT000.XML)";
 
 // clang-format off
 describe pattern_load_scene("the pattern load browser", $ {
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(pt::pattern_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(pt::pattern_load_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		held.land("PATTERNS/MELODIC", {{"PAT000.XML", false}});
+		(void)pt::pattern_load_scene().after_render();
+		expect(pt::pattern_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
 	it("defers input while its folder lists, and takes it once the folder lands", _ {
 		deluge::ui::scenes::bind::test::FakeLister held;
 		Opened::held_lister = &held;

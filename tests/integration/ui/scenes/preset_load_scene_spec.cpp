@@ -135,6 +135,18 @@ bool error_queued(Error error) {
 
 // clang-format off
 describe preset_load_scene("the preset load browser", $ {
+	it("shows the screen beneath until its folder lands, then appears whole", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(pl::preset_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_true();
+		expect(pl::preset_load_scene().greyout_mask().cols).to_equal(uint32_t{0});
+		held.land("SYNTHS", {{"SYNT000.XML", false}});
+		(void)pl::preset_load_scene().after_render();
+		expect(pl::preset_load_scene().oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
+	});
+
 	it("defers input while its folder lists, and takes it once the folder lands", _ {
 		deluge::ui::scenes::bind::test::FakeLister held;
 		Opened::held_lister = &held;
