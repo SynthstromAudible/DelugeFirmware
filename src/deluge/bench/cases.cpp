@@ -1078,7 +1078,7 @@ std::span<const Case> float_voice_list() {
 std::span<const Case> float_warp_list() {
 	static const auto float_warp = [] {
 		using Pack4 = dsp::Pack<dsp::f32, 4>;
-		CaseArray<25> list;
+		CaseArray<26> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
 		DELUGE_BENCH_CASE(list, fp_warp_dry_x1_poly4, FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1}});
@@ -1119,6 +1119,8 @@ std::span<const Case> float_warp_list() {
 		                                    .super_count = 3}});
 		DELUGE_BENCH_CASE(list, fp_warp_super_pm_poly4,
 		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::SUPER, dsp::fp::warp::Mode::FM_PHASE}}});
+		DELUGE_BENCH_CASE(list, fp_warp_super_pm_mono,
+		                  FloatWarpCase<1>{{.modes = {dsp::fp::warp::Mode::SUPER, dsp::fp::warp::Mode::FM_PHASE}}});
 		DELUGE_BENCH_CASE(list, fp_warp_super_fold_poly4,
 		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::SUPER, dsp::fp::warp::Mode::FOLD}}});
 		DELUGE_BENCH_CASE(list, fp_halfband_allpass_poly4, FloatHalfbandCase<Pack4, dsp::fp::warp::Decimator<Pack4>>{});

@@ -684,6 +684,7 @@ const std::vector<std::string_view> kFloatWarpCaseNames{
     "fp_warp_super_pulse_x1_poly4",
     "fp_warp_super_count3_x1_poly4",
     "fp_warp_super_pm_poly4",
+    "fp_warp_super_pm_mono",
     "fp_warp_super_fold_poly4",
     "fp_halfband_allpass_poly4",
     "fp_halfband_allpass_mono",
