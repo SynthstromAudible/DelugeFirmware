@@ -105,12 +105,12 @@ void frame_map(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::
 }
 
 void apply_frame_map(std::span<const f32> weights, uint32_t in_frames, uint32_t out_frames, std::span<const f32> in,
-                     std::span<f32> out, std::size_t stride, std::size_t count) {
+                     std::span<f32> out, std::size_t in_stride, std::size_t out_stride, std::size_t count) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using V = Argon<float>;
 	const std::size_t whole = count & ~std::size_t{3};
 	for (uint32_t r = 0; r < out_frames; ++r) {
-		f32* row = out.data() + (r * stride);
+		f32* row = out.data() + (r * out_stride);
 		for (std::size_t x = 0; x < count; ++x) {
 			row[x] = 0.f;
 		}
@@ -119,7 +119,7 @@ void apply_frame_map(std::span<const f32> weights, uint32_t in_frames, uint32_t 
 			if (w == 0.f) {
 				continue;
 			}
-			const f32* src = in.data() + (j * stride);
+			const f32* src = in.data() + (j * in_stride);
 			const V wv{w};
 			for (std::size_t x = 0; x < whole; x += 4) {
 				V::Load(row + x).Add(V::Load(src + x).Multiply(wv)).StoreTo(row + x);

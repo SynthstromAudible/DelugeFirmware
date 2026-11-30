@@ -122,7 +122,7 @@ describe float_wavetable_frame_map_spec_body("float wavetable frame map", ${
 			v = d(rng);
 		}
 		std::vector<f32> out(kOut * kStride, 0.f);
-		wavetable::apply_frame_map(w, kIn, kOut, in, out, kStride, kCount);
+		wavetable::apply_frame_map(w, kIn, kOut, in, out, kStride, kStride, kCount);
 		double worst = 0.0;
 		for (uint32_t r = 0; r < kOut; ++r) {
 			for (std::size_t x = 0; x < kCount; ++x) {

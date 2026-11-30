@@ -36,9 +36,11 @@ namespace deluge::dsp::fp::wavetable {
 /// `in_frames ≤ 256`.
 void frame_map(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> weights);
 
-/// @brief Applies @p weights to @p count floats per frame: `out[j′·stride + x] = Σ_j W[j′][j] · in[j·stride + x]`.
-/// @pre `in` holds in_frames frames and `out` out_frames, each @p stride floats apart; they do not overlap.
+/// @brief Applies @p weights to @p count floats per frame:
+/// `out[j′·out_stride + x] = Σ_j W[j′][j] · in[j·in_stride + x]`.
+/// @pre `in` holds in_frames frames @p in_stride floats apart and `out` out_frames @p out_stride apart; they do not
+/// overlap.
 void apply_frame_map(std::span<const f32> weights, uint32_t in_frames, uint32_t out_frames, std::span<const f32> in,
-                     std::span<f32> out, std::size_t stride, std::size_t count);
+                     std::span<f32> out, std::size_t in_stride, std::size_t out_stride, std::size_t count);
 
 } // namespace deluge::dsp::fp::wavetable

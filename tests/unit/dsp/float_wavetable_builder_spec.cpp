@@ -183,6 +183,64 @@ double worst_band_error(const Built& built, const std::vector<Series>& frames) {
 	return worst;
 }
 
+/// @p frames frames of one series scaled per frame by @p amplitude(j).
+template <class F>
+std::vector<Series> scaled(const Series& base, uint32_t frames, F amplitude) {
+	std::vector<Series> out(frames, base);
+	for (uint32_t j = 0; j < frames; ++j) {
+		for (double& a : out[j].amplitude) {
+			a *= amplitude(j);
+		}
+	}
+	return out;
+}
+
+/// The largest |s/32767 − x/peak| over band 0 of every frame, x each expected frame's series and peak band 0's.
+double worst_band0_shape_error(const Built& built, const std::vector<Series>& expected) {
+	double peak = 0.0;
+	for (const Series& s : expected) {
+		for (std::size_t n = 0; n < 2048; ++n) {
+			peak = std::max(peak, std::abs(s.at(n / 2048.0, 1023)));
+		}
+	}
+	double worst = 0.0;
+	for (uint32_t j = 0; j < expected.size(); ++j) {
+		for (std::size_t n = 0; n < 2048; ++n) {
+			const double want = expected[j].at(n / 2048.0, 1023) / peak;
+			worst = std::max(worst, std::abs((built.sample(0, j, n) / 32767.0) - want));
+		}
+	}
+	return worst;
+}
+
+/// Band @p band's sample @p n across a table's frames, as read.
+std::vector<double> column(const Built& built, std::size_t band, std::size_t n) {
+	std::vector<double> out(built.frames);
+	for (uint32_t j = 0; j < built.frames; ++j) {
+		out[j] = built.value(band, j, n);
+	}
+	return out;
+}
+
+/// The share of @p x's mirrored DCT-I energy above @p cycles cycles per unit frame range.
+double dct_share_above(const std::vector<double>& x, double cycles) {
+	const std::size_t n = x.size();
+	double total = 0.0;
+	double above = 0.0;
+	for (std::size_t k = 0; k < n; ++k) {
+		double a = 0.0;
+		for (std::size_t j = 0; j < n; ++j) {
+			const double w = (j == 0 || j == n - 1) ? 0.5 : 1.0;
+			a += w * x[j] * std::cos(std::numbers::pi * k * j / (n - 1.0));
+		}
+		total += a * a;
+		if (k / 2.0 > cycles) {
+			above += a * a;
+		}
+	}
+	return total > 0.0 ? above / total : 0.0;
+}
+
 } // namespace
 
 // clang-format off
@@ -274,6 +332,115 @@ describe float_wavetable_builder_spec_body("float wavetable builder", ${
 	it("reports a missing transform", _ {
 		const Built built = build({series(10, 14)}, 2048, Kind::PLAIN, no_transform);
 		expect(static_cast<int>(built.error)).to_equal(static_cast<int>(BuildError::NO_TRANSFORM));
+	});
+	context("frame maps", _ {
+		it("resamples more than 256 frames to 256", _ {
+			const Series base = series(8, 20);
+			const auto in = scaled(base, 300, [](uint32_t j) { return std::cos(std::numbers::pi * 3.0 * j / 299.0); });
+			const Built built = build(in, 2048, Kind::PLAIN);
+			expect(built.frames).to_equal(uint32_t{256});
+			const auto want = scaled(base, 256, [](uint32_t j) { return std::cos(std::numbers::pi * 3.0 * j / 255.0); });
+			expect(worst_band0_shape_error(built, want)).to_be_less_than(0x1p-12);
+		});
+		it("removes frame-axis content above 128 cycles when it resamples", _ {
+			const Series a = series(8, 21);
+			const Series b = series(8, 22);
+			std::vector<Series> in;
+			for (uint32_t j = 0; j < 300; ++j) {
+				in.push_back((j % 2 == 0) ? a : b);
+			}
+			const Built built = build(in, 2048, Kind::PLAIN);
+			const std::vector<double> x = column(built, 0, 0);
+			double alternation = 0.0;
+			for (std::size_t j = 1; j < x.size(); ++j) {
+				alternation += (x[j] - x[j - 1]) * (x[j] - x[j - 1]);
+			}
+			alternation = std::sqrt(alternation / (x.size() - 1));
+			const double input = std::abs(a.at(0.0, 1023) - b.at(0.0, 1023));
+			expect(alternation).to_be_less_than(0.01 * input);
+		});
+		it("upsamples a small rotating table through its frames", _ {
+			std::vector<Series> in;
+			for (uint32_t j = 0; j < 8; ++j) {
+				in.push_back(series(16, 30 + j));
+			}
+			const Built plain = build(in, 2048, Kind::PLAIN);
+			const Built rotating = build(in, 2048, Kind::ROTATING);
+			expect(rotating.frames).to_equal(uint32_t{64});
+			double worst = 0.0;
+			for (uint32_t j = 0; j < 8; ++j) {
+				int peak_p = 0;
+				int peak_r = 0;
+				for (std::size_t n = 0; n < 2048; ++n) {
+					peak_p = std::max(peak_p, std::abs(static_cast<int>(plain.sample(0, j, n))));
+					peak_r = std::max(peak_r, std::abs(static_cast<int>(rotating.sample(0, 9 * j, n))));
+				}
+				for (std::size_t n = 0; n < 2048; ++n) {
+					worst = std::max(worst, std::abs((static_cast<double>(rotating.sample(0, 9 * j, n)) / peak_r)
+					                                 - (static_cast<double>(plain.sample(0, j, n)) / peak_p)));
+				}
+			}
+			expect(worst).to_be_less_than(0x1p-13);
+		});
+		it("leaves a frame-smooth table nearly unchanged", _ {
+			Series sine;
+			sine.amplitude.assign(65, 0.0);
+			sine.phase.assign(65, 0.0);
+			sine.amplitude[1] = 1.0;
+			const Series saw = series(64, 40, true);
+			std::vector<Series> in;
+			for (uint32_t j = 0; j < 64; ++j) {
+				const double t = j / 63.0;
+				Series f = saw;
+				for (std::size_t h = 1; h <= 64; ++h) {
+					f.amplitude[h] = (t * 0.5 * saw.amplitude[h]) + ((h == 1) ? (1.0 - t) : 0.0);
+				}
+				in.push_back(f);
+			}
+			const Built plain = build(in, 2048, Kind::PLAIN);
+			const Built rotating = build(in, 2048, Kind::ROTATING);
+			// Shape, not level: the tables normalise to their own loudest band, so fit out one overall scale first.
+			double cross = 0.0;
+			double square = 0.0;
+			for (uint32_t j = 0; j < 64; ++j) {
+				for (std::size_t n = 0; n < 2048; ++n) {
+					cross += rotating.value(0, j, n) * plain.value(0, j, n);
+					square += plain.value(0, j, n) * plain.value(0, j, n);
+				}
+			}
+			const double scale = cross / square;
+			for (uint32_t j = 0; j < 64; ++j) {
+				double diff = 0.0;
+				double power = 0.0;
+				for (std::size_t n = 0; n < 2048; ++n) {
+					const double p = scale * plain.value(0, j, n);
+					diff += (rotating.value(0, j, n) - p) * (rotating.value(0, j, n) - p);
+					power += p * p;
+				}
+				// The mirrored morph has a kink at each end, whose cosine series falls as 1/k²: the cut leaves 1–2 % there.
+				const bool end = (j < 2 || j > 61);
+				expect(std::sqrt(diff / power)).to_be_less_than(end ? 0.02 : 0.01);
+			}
+		});
+		it("limits a sparse band's frame axis to its harmonics", _ {
+			std::vector<Series> in;
+			for (uint32_t j = 0; j < 64; ++j) {
+				in.push_back(series(16, 50 + (j / 8)));
+			}
+			const Built rotating = build(in, 2048, Kind::ROTATING);
+			expect(dct_share_above(column(rotating, 8, 0), 4.0)).to_be_less_than(1e-3);
+		});
+		it("builds a rotating single cycle as the plain one", _ {
+			const Built plain = build({series(100, 60)}, 2048, Kind::PLAIN);
+			const Built rotating = build({series(100, 60)}, 2048, Kind::ROTATING);
+			expect(rotating.table.size()).to_equal(plain.table.size());
+			for (std::size_t i = 0; i < plain.table.size(); ++i) {
+				expect(rotating.table[i]).to_equal(plain.table[i]);
+			}
+			for (std::size_t b = 0; b < kSawBands; ++b) {
+				expect(rotating.gain[b]).to_equal(plain.gain[b]);
+			}
+		});
 	});
 });
 // clang-format on

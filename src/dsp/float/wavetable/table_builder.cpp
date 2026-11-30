@@ -18,6 +18,7 @@
 #include "dsp/float/wavetable/table_builder.h"
 
 #include "dsp/float/fft/real_dft.h"
+#include "dsp/float/wavetable/frame_map.h"
 
 #include <algorithm>
 #include <bit>
@@ -112,7 +113,15 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 	const uint32_t frames = frames_for(kind_, source_.cycles);
 	assert(table.size() >= table_samples(frames));
 	std::fill(table.begin(), table.begin() + static_cast<std::ptrdiff_t>(table_samples(frames)), int16_t{0});
-	const std::span<f32> spectra = scratch_.spectra_in;
+	// The frame axis: resampled above kMaxFrames, upsampled and smoothed for a rotating table.
+	std::span<f32> spectra = scratch_.spectra_in;
+	const f32 cutoff = frame_cutoff(kind_, source_.cycles);
+	if (maps_frames(source_, kind_)) {
+		frame_map(source_.cycles, frames, cutoff, scratch_.weights);
+		apply_frame_map(scratch_.weights, source_.cycles, frames, scratch_.spectra_in, scratch_.spectra_out,
+		                kSpectrumFloats, kSpectrumFloats, kSpectrumFloats);
+		spectra = scratch_.spectra_out;
+	}
 
 	std::array<f32, kSawBands> peaks{};
 	for (std::size_t b = 0; b < kSawBands; ++b) {
@@ -123,8 +132,23 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 			return BuildError::NO_TRANSFORM;
 		}
 		const std::span<f32> samples = scratch_.cycle.first(size);
+		// A rotating band whose harmonics stop below the frame cutoff smooths its frame axis to them too, into a
+		// compact copy of its harmonics in spectra_in (free once the frames are mapped).
+		const f32* band_spectra = spectra.data();
+		std::size_t band_stride = kSpectrumFloats;
+		if (kind_ == Kind::ROTATING && frames > 1 && static_cast<f32>(top) < cutoff) {
+			band_stride = 2 * (top + 1);
+			assert(scratch_.spectra_in.size() >= frames * band_stride);
+			frame_map(frames, frames, static_cast<f32>(top), scratch_.weights);
+			const std::size_t in_stride = kSpectrumFloats; // the mapped spectra, read
+			const std::size_t out_stride = band_stride;    // the compact copy, written
+			const std::size_t count = band_stride;         // the band's harmonics 0…top, as floats
+			apply_frame_map(scratch_.weights, frames, frames, spectra, scratch_.spectra_in, in_stride, out_stride,
+			                count);
+			band_spectra = scratch_.spectra_in.data();
+		}
 		const auto synthesise = [&](uint32_t frame) {
-			const f32* in = spectrum(spectra, frame);
+			const f32* in = band_spectra + (static_cast<std::size_t>(frame) * band_stride);
 			std::span<fft::Complex> bins = scratch_.bins.first((size / 2) + 1);
 			std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
 			// The unscaled inverse makes x_n = Σ Re(2X_h e^(2πihn/N)): each amplitude halves into X_h.
