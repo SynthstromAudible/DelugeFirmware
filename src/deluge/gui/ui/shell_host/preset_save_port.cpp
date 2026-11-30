@@ -86,8 +86,9 @@ public:
 	[[nodiscard]] std::string_view target_name() const override { return name_; }
 	[[nodiscard]] std::string_view target_dir() const override { return dir_; }
 	[[nodiscard]] std::string_view extension() const override { return ".XML"; }
-	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
-		return shell_host::make_folder(path);
+	void request_make_folder(std::string_view path) override { shell_host::folder_maker().request(path); }
+	[[nodiscard]] std::optional<std::expected<void, int16_t>> take_make_folder() override {
+		return shell_host::folder_maker().take();
 	}
 
 private:

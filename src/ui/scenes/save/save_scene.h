@@ -112,8 +112,8 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
-	/// While its folder lists, input waits for it (`Scene::defers_input`).
-	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
+	/// While its folder lists, or a folder it asked for is being made, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting() || folder_being_made_.has_value(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	/// The sidebar too: `SaveUI::opened` clears it, and the browser leaves it dark.
@@ -208,7 +208,8 @@ private:
 	[[nodiscard]] std::string_view target_extension() const;
 	[[nodiscard]] std::expected<void, bind::SaveRefusal> port_save(const bind::SaveRequest& request);
 	[[nodiscard]] std::optional<bind::SaveOutcome> port_take_outcome();
-	[[nodiscard]] std::expected<void, int16_t> port_make_folder(std::string_view path);
+	void port_request_make_folder(std::string_view path);
+	[[nodiscard]] std::optional<std::expected<void, int16_t>> port_take_make_folder();
 	/// @}
 
 	menu::MenuContext ctx_{};
@@ -220,6 +221,8 @@ private:
 	bool opening_ = false;         ///< the opening listing has not landed yet
 	bool collect_media_ = false;   ///< the running save collects media: OVERWRITE's OK asks the same
 	bool delete_menu_due_ = false; ///< DELETE was chosen in the options: open its menu next tick
+	/// CREATE FOLDER's folder, asked of the card and not yet answered: it is gone into once it is made.
+	std::optional<std::string> folder_being_made_;
 	bool shift_ = false;
 
 	/// The press of Select or SAVE that a release enters, and when it becomes a long press.

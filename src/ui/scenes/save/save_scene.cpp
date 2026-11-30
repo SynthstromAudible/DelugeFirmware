@@ -201,8 +201,17 @@ std::optional<bind::SaveOutcome> SaveScene::port_take_outcome() {
 	return d().uses_preset_port ? ctx_.ports.preset_save->take_outcome() : ctx_.ports.song_save->take_outcome();
 }
 
-std::expected<void, int16_t> SaveScene::port_make_folder(std::string_view path) {
-	return d().uses_preset_port ? ctx_.ports.preset_save->make_folder(path) : ctx_.ports.song_save->make_folder(path);
+void SaveScene::port_request_make_folder(std::string_view path) {
+	if (d().uses_preset_port) {
+		ctx_.ports.preset_save->request_make_folder(path);
+	}
+	else {
+		ctx_.ports.song_save->request_make_folder(path);
+	}
+}
+
+std::optional<std::expected<void, int16_t>> SaveScene::port_take_make_folder() {
+	return d().uses_preset_port ? ctx_.ports.preset_save->take_make_folder() : ctx_.ports.song_save->take_make_folder();
 }
 
 // --- the name survey ------------------------------------------------------------------------------
@@ -307,6 +316,7 @@ bool SaveScene::on_enter(const SceneId& id) {
 
 void SaveScene::on_exit() {
 	browse_.end();
+	folder_being_made_.reset();
 	browse_.select_none(); // a closed browser has no selection
 	// A zeroed context marks the browser closed (`is_open`), and fails a re-entry that forgot its `open()`.
 	ctx_ = menu::MenuContext{};
@@ -397,14 +407,11 @@ bool SaveScene::option_chosen(SaveOption option) {
 		// The save's end closes the menu; a refused one closes it now (`ContextMenu::buttonAction`'s `getOut`).
 		return !start_save(/*may_overwrite=*/false, /*collect_media=*/true);
 	case SaveOption::CreateFolder: {
-		// `Browser::createFolder`: make the folder of the typed name, then go into it.
+		// `Browser::createFolder`: make the folder of the typed name, then go into it once the card has made it.
 		std::string path{browse_.current_dir()};
 		path.append("/").append(browse_.entered_text());
-		if (const auto made = port_make_folder(path); !made.has_value()) {
-			base::notify::notice_error_code(made.error());
-			return true;
-		}
-		browse_.into_folder(std::string{browse_.entered_text()});
+		folder_being_made_ = std::string{browse_.entered_text()};
+		port_request_make_folder(path);
 		return true;
 	}
 	case SaveOption::Delete:
@@ -566,6 +573,21 @@ Result SaveScene::handle(const UiEvent& event, const UiContext& ctx) {
 Result SaveScene::after_render() {
 	// The lister moves the listing on; a folder that landed is applied below.
 	browse_.advance();
+	// CREATE FOLDER's folder: gone into once made; its error shown, and the browser left where it is, if not.
+	if (folder_being_made_.has_value()) {
+		const std::optional<std::expected<void, int16_t>> made = port_take_make_folder();
+		if (!made.has_value()) {
+			return {};
+		}
+		const std::string name = std::move(*folder_being_made_);
+		folder_being_made_.reset();
+		if (!made->has_value()) {
+			base::notify::notice_error_code(made->error());
+			return repaint_all();
+		}
+		browse_.into_folder(name);
+		return repaint_all();
+	}
 	const deluge::ui::widgets::core::Response resp = resp_;
 	resp_ = {};
 	const bool grid_pass = std::exchange(grid_pass_, false);
@@ -644,7 +666,7 @@ Result SaveScene::after_render() {
 
 std::optional<uint32_t> SaveScene::next_timer() const {
 	// A save's end, and a delete menu due, are looked for on the very next tick: the save may end at any one.
-	if (state_ == State::Saving || delete_menu_due_) {
+	if (state_ == State::Saving || delete_menu_due_ || folder_being_made_.has_value()) {
 		return 0;
 	}
 	if (browse_.waiting()) {

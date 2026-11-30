@@ -82,10 +82,21 @@ struct FakeSongSave final : bind::SongSave {
 	[[nodiscard]] std::string_view song_name() const override { return name; }
 	[[nodiscard]] std::string_view song_extension() const override { return ".XML"; }
 	[[nodiscard]] std::string_view save_extension() const override { return ".json"; }
-	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
+	void request_make_folder(std::string_view path) override {
 		folders_made.emplace_back(path);
-		return {};
+		folder_answer = folder_error.has_value() ? std::expected<void, int16_t>{std::unexpected(*folder_error)}
+		                                         : std::expected<void, int16_t>{};
 	}
+	[[nodiscard]] std::optional<std::expected<void, int16_t>> take_make_folder() override {
+		if (folder_polls > 0) {
+			--folder_polls;
+			return std::nullopt;
+		}
+		return std::exchange(folder_answer, std::nullopt);
+	}
+	std::optional<int16_t> folder_error;                       ///< what the next folder made answers; none: made
+	int folder_polls = 0;                                      ///< polls that answer "still being made" first
+	std::optional<std::expected<void, int16_t>> folder_answer; ///< the answer `take_make_folder` hands over
 
 private:
 	std::optional<bind::SaveOutcome> landed_;
@@ -118,10 +129,21 @@ struct FakePresetSave final : bind::PresetSave {
 	[[nodiscard]] std::string_view target_name() const override { return name; }
 	[[nodiscard]] std::string_view target_dir() const override { return dir; }
 	[[nodiscard]] std::string_view extension() const override { return ".XML"; }
-	[[nodiscard]] std::expected<void, int16_t> make_folder(std::string_view path) override {
+	void request_make_folder(std::string_view path) override {
 		folders_made.emplace_back(path);
-		return {};
+		folder_answer = folder_error.has_value() ? std::expected<void, int16_t>{std::unexpected(*folder_error)}
+		                                         : std::expected<void, int16_t>{};
 	}
+	[[nodiscard]] std::optional<std::expected<void, int16_t>> take_make_folder() override {
+		if (folder_polls > 0) {
+			--folder_polls;
+			return std::nullopt;
+		}
+		return std::exchange(folder_answer, std::nullopt);
+	}
+	std::optional<int16_t> folder_error;                       ///< what the next folder made answers; none: made
+	int folder_polls = 0;                                      ///< polls that answer "still being made" first
+	std::optional<std::expected<void, int16_t>> folder_answer; ///< the answer `take_make_folder` hands over
 
 private:
 	std::optional<bind::SaveOutcome> landed_;

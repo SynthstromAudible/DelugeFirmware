@@ -769,7 +769,7 @@ kind = "property"
 gates = "real SysEx path requests get their replies, no browser folder creation or delete runs on the interaction tier, and browser deletes go through the byte channel"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "path_operations"
-markers = ["PO-SYSEX", "PO-MKDIRALL", "PO-DELETE", "PO-DELETE-ABSENT", "PO-DELETE-STALL", "PO-CHANNEL", "PO-TIER", "PO-ILLEGAL", "PO-QUEUE"]
+markers = ["PO-SYSEX", "PO-MKDIRALL", "PO-DELETE", "PO-DELETE-ABSENT", "PO-DELETE-STALL", "PO-MKFOLDER", "PO-CHANNEL", "PO-TIER", "PO-ILLEGAL", "PO-QUEUE"]
 result = "PO-RESULT failures=0"
 check = "tests/integration/checks/path_operations.py"
 tier = "nightly"

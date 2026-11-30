@@ -12,6 +12,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "base/notify/notice_queue.h"
 #include "cppspec.hpp"
 #include "fakes.h"
 
@@ -155,11 +156,46 @@ describe save_scene("the save browser", $ {
 		expect(sv::save_scene().file_index()).to_equal(-1);
 	});
 
-	it("makes a folder of the typed name and goes into it", _ {
+	it("asks the card for a folder of the typed name, waits for it, and goes into it once made", _ {
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		Opened::held_lister = &lister;
 		Opened o;
+		Opened::held_lister = nullptr;
+		lister.land("SONGS", {{"SONG001.XML", false}, {"SONG002.XML", false}});
+		(void)sv::save_scene().after_render();
+		o.save.folder_polls = 1;
+		const std::string name{sv::save_scene().entered_text()};
 		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
 		expect(o.save.folders_made.size()).to_equal(std::size_t{1});
-		expect(o.save.folders_made[0]).to_equal(std::string{"SONGS/SONG001A"});
+		expect(o.save.folders_made[0]).to_equal("SONGS/" + name);
+		// Still being made: input waits, and nothing is listed yet.
+		const std::size_t listed = lister.requested.size();
+		expect(sv::save_scene().defers_input()).to_be_true();
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_true();
+		expect(lister.requested.size()).to_equal(listed);
+		(void)sv::save_scene().after_render(); // made: into it
+		expect(lister.requested.size()).to_equal(listed + 1);
+		expect(static_cast<int>(lister.requested.back().step))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::bind::ListingStep::INTO_FOLDER));
+		expect(lister.requested.back().path).to_equal(name);
+	});
+
+	it("shows the card's error and stays where it is when the folder cannot be made", _ {
+		Opened o;
+		o.save.folder_error = 9;
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CreateFolder)).to_be_true();
+		deluge::base::notify::Notice stale;
+		while (deluge::base::notify::notices().pop(stale)) {}
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_false();
+		expect(std::string{sv::save_scene().current_dir()}).to_equal(std::string{"SONGS"});
+		bool shown = false;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			shown = shown || (n.kind == deluge::base::notify::Notice::Kind::Error && n.error_code == 9);
+		}
+		expect(shown).to_be_true();
 	});
 
 	it("asks the card to delete the selected file, and offers DELETE only on a file", _ {

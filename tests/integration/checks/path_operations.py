@@ -17,6 +17,8 @@ separate:
     PO-DELETE-STALL
                  that a delete the channel never answers ends as failed, with the file still listed and the menu
                  closed.
+    PO-MKFOLDER  that CREATE FOLDER from the save browser makes its folder through the byte channel, input held while
+                 it is made, and goes into it.
     PO-TIER      that no browser folder creation or delete ran on the interaction tier.
     PO-ILLEGAL   that no folder creation or delete was refused for want of a legal place to run.
     PO-CHANNEL   that the async arm was executed. Required non-zero: smsysex's tier count reads zero whichever arm

@@ -261,6 +261,12 @@ constexpr int32_t kMaxNestedTicks = 900;
 /// The delete stages: the folder they list and the file each deletes. `.XML` because the save browser lists nothing
 /// else.
 constexpr const char* kDeleteDir = "PO_TEST/DELETE";
+/// PO-MKFOLDER: the folder CREATE FOLDER asked for, whether the browser deferred input as it asked, and the channel's
+/// served count before it.
+std::string g_madeFolder;
+bool g_madeDeferred = false;
+bool g_madeDone = false;
+int32_t g_madeServedBefore = 0;
 constexpr const char* kDeleteA = "DELA.XML";
 constexpr const char* kDeleteB = "DELB.XML";
 constexpr const char* kDeleteC = "DELC.XML";
@@ -309,6 +315,9 @@ enum class Stage : uint8_t {
 	StallAccept,
 	StallWait,
 	StallCheck,
+	MakeFolder,
+	MakeFolderWait,
+	MakeFolderBack,
 	DeleteClose,
 	Report,
 	Summary,
@@ -736,6 +745,12 @@ void runTick() {
 	}
 
 	case Stage::StallAccept:
+		// PO-MKFOLDER first, while the channel is free: the stall leg leaves its worker asleep on the held removal.
+		if (!g_madeDone) {
+			g_madeDone = true;
+			g_stage = Stage::MakeFolder;
+			break;
+		}
 		// PO-DELETE-STALL. The channel sits on the removal far past its stall bound.
 		g_stage = startDelete("DELETE-STALL", kDeleteC, kStallHoldMs, "the stalled delete giving up", kMaxStallTicks)
 		              ? Stage::StallWait
@@ -768,6 +783,60 @@ void runTick() {
 			g_report.fail("DELETE-STALL the menu is still open after the delete gave up");
 		}
 		g_stage = Stage::DeleteClose;
+		break;
+	}
+
+	case Stage::MakeFolder: {
+		// PO-MKFOLDER. CREATE FOLDER from the save browser: the folder of the entered name is made through the byte
+		// channel while the browser waits with input held, and the browser goes into it once it is made.
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		g_madeFolder = std::string{browser.current_dir()} + "/" + std::string{browser.entered_text()};
+		g_madeServedBefore = deluge::storage::bytes::channelServedOps();
+		(void)browser.option_chosen(deluge::ui::scenes::save::SaveOption::CreateFolder);
+		g_madeDeferred = browser.defers_input();
+		g_wait = Wait{g_report, "the folder made and listed", kMaxDeleteTicks};
+		g_stage = Stage::MakeFolderWait;
+		break;
+	}
+
+	case Stage::MakeFolderWait: {
+		auto& browser = deluge::ui::scenes::save::save_scene();
+		deluge::harness::guestTick();
+		const WaitState done = g_wait.poll(!browser.defers_input() && !browser.listing_busy());
+		if (done == WaitState::Pending) {
+			break;
+		}
+		const bool made = directoryExists(g_madeFolder.c_str());
+		const bool into = PathOperationsBrowserProbe::currentDir() == g_madeFolder;
+		const int32_t served = deluge::storage::bytes::channelServedOps() - g_madeServedBefore;
+		printf("PO-MKFOLDER deferred=%d made=%d into=%d served=%d\n", g_madeDeferred ? 1 : 0, made ? 1 : 0,
+		       into ? 1 : 0, served);
+		if (!g_madeDeferred) {
+			g_report.fail("MKFOLDER the browser did not wait for the folder it asked for");
+		}
+		if (!made || !into) {
+			g_report.fail("MKFOLDER %s was not made and gone into (now in %s)", g_madeFolder.c_str(),
+			              PathOperationsBrowserProbe::currentDir().c_str());
+		}
+		if (served <= 0) {
+			g_report.fail("MKFOLDER the byte channel served nothing for the folder");
+		}
+		// Back up to the delete folder for the stall leg.
+		if (into) {
+			deluge::harness::guestBack();
+		}
+		g_wait = Wait{g_report, "the delete folder listed again", kMaxDeleteTicks};
+		g_stage = Stage::MakeFolderBack;
+		break;
+	}
+
+	case Stage::MakeFolderBack: {
+		const WaitState back = g_wait.poll(!PathOperationsBrowserProbe::listingInProgress()
+		                                   && PathOperationsBrowserProbe::currentDir() == kDeleteDir);
+		if (back == WaitState::Pending) {
+			break;
+		}
+		g_stage = back == WaitState::Met ? Stage::StallAccept : Stage::DeleteClose;
 		break;
 	}
 

@@ -31,9 +31,12 @@ public:
 	[[nodiscard]] virtual std::string_view target_dir() const = 0;
 	/// @return The extension a preset saves with, dot included.
 	[[nodiscard]] virtual std::string_view extension() const = 0;
-	/// @brief Make the folder @p path, and any above it that are missing.
-	/// @return Nothing on success; the card's error, as a notice error code, otherwise.
-	[[nodiscard]] virtual std::expected<void, int16_t> make_folder(std::string_view path) = 0;
+	/// @brief Ask for the folder @p path, and any above it that are missing, to be made. It is made on the card's
+	///        own tier; `take_make_folder` answers once it has been.
+	virtual void request_make_folder(std::string_view path) = 0;
+	/// @return The answer to the folder asked for, once: nothing on success, the card's error as a notice error code
+	///         otherwise; none while it is still being made, or with none asked for.
+	[[nodiscard]] virtual std::optional<std::expected<void, int16_t>> take_make_folder() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

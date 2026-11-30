@@ -139,9 +139,17 @@ describe preset_save_port("the host's preset saver", $ {
 		fx::make_current(saved);
 	});
 
-	it("makes a folder", _ {
+	it("makes a folder, answering once and then no more", _ {
 		Scope scope;
-		expect(deluge::gui::shell_host::preset_save().make_folder("SYNTHS/MADE").has_value()).to_be_true();
+		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
+		expect(port.take_make_folder().has_value()).to_be_false();
+		port.request_make_folder("SYNTHS/MADE");
+		const auto made = port.take_make_folder(); // before boot the folder is made as it is asked for
+		expect(made.has_value()).to_be_true();
+		if (made.has_value()) {
+			expect(made->has_value()).to_be_true();
+		}
+		expect(port.take_make_folder().has_value()).to_be_false();
 		expect(deluge::io::Directory::open("SYNTHS/MADE").has_value()).to_be_true();
 	});
 });
