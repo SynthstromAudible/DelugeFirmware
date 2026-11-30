@@ -699,6 +699,16 @@ public:
 	/// @see timer_repaints, for which surfaces (if any) that deadline arms.
 	virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
 
+	/// @brief Is this scene waiting on the card, so that input must wait too, as legacy's SD-routine gate made it?
+	///
+	/// While any stacked scene answers true the shell holds the SD-routine lock (`InputLowering::set_sd_busy`):
+	/// presses, pads and encoder turns are queued as they arrive and replayed in order, each at the clock it arrived
+	/// at, once no scene waits. The lock is taken at the end of the tick in which a scene starts waiting and released
+	/// at the start of the tick after it stops, before input is routed. A browser answers true while its folder
+	/// lists.
+	/// @return Whether input waits.
+	[[nodiscard]] virtual bool defers_input() const { return false; }
+
 	/// @brief Does this scene animate every frame, as legacy's `graphicsRoutine` does?
 	///
 	/// A frame-driven scene is woken, and its `timer_repaints()` surfaces repainted, once every

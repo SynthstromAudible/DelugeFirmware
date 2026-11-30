@@ -318,6 +318,30 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.queue_dropped()).to_equal(uint32_t(0));
 	});
 
+	it("holds encoder edges while sd_busy and hands them over on release, in arrival order with the board's", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(10);
+		in.set_sd_busy(true);
+		in.on_encoder_edges(2, 2, 10); // Tempo turn
+		in.on_board_event(pad_ev(1, 0, 64), 11);
+		in.on_encoder_edges(3, 2, 12); // Select turn
+		in.on_encoder_edges(3, 2, 13); // and another detent of it, folded into the one held
+		UiEvent e;
+		expect(in.next(e)).to_be_false();
+		expect(in.deferred_dropped()).to_equal(uint32_t(0));
+
+		in.set_sd_busy(false);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Encoder);
+		expect(e.encoder).to_equal(EncoderRole::Tempo);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Pad);
+		expect(in.next(e)).to_be_true();
+		expect(e.encoder).to_equal(EncoderRole::Select);
+		expect(static_cast<int>(e.delta)).to_equal(2);
+		expect(in.next(e)).to_be_false();
+	});
+
 	it("carries the host's shortcut reason on a pad press, never on its release, and through a deferral", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(1);

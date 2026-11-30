@@ -33,6 +33,9 @@ using deluge::ui::shell::UiEvent;
 
 /// @brief The song browser opened over fakes on a shell over the fake surfaces, past its opening slide.
 struct Opened {
+	/// A lister the next fixture binds in place of the host's, which lands at once: one that holds the opening listing
+	/// out. Reset by each fixture.
+	inline static deluge::ui::scenes::bind::Lister* held_lister = nullptr;
 	deluge::ui::scenes::spec::FakeSongLoad load;
 	deluge::ui::scenes::spec::FakeSongPreview preview;
 	deluge::ui::scenes::spec::FakeSongSave song;
@@ -44,7 +47,7 @@ struct Opened {
 	uint32_t now = 1000;
 	Opened() {
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.lister = &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
 		ctx.ports.song_save = &song;
@@ -111,6 +114,17 @@ int popup_of(const deluge::ui::shell::Result& r) {
 
 // clang-format off
 describe song_load_scene("the song browser", $ {
+	it("defers input while its folder lists, and takes it once the folder lands", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(sl::song_load_scene().defers_input()).to_be_true();
+		held.land("SONGS", {{"SONG000.XML", false}});
+		(void)sl::song_load_scene().after_render();
+		expect(sl::song_load_scene().defers_input()).to_be_false();
+	});
+
 	it("begins the load on Select's press, and takes nothing but BACK while the song stages", _ {
 		Opened o;
 		// The opening slide over: browsing.

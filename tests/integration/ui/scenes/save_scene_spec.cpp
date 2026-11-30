@@ -30,13 +30,16 @@ using deluge::ui::scenes::spec::FakeSongSave;
 
 /// @brief The save browser opened over fakes, as the host opens it.
 struct Opened {
+	/// A lister the next fixture binds in place of the host's, which lands at once: one that holds the opening listing
+	/// out. Reset by each fixture.
+	inline static deluge::ui::scenes::bind::Lister* held_lister = nullptr;
 	FakeSongSave save;
 	bind::test::RecordingCardActions cards;
 	/// @param name The song's name; empty for a song never saved.
 	explicit Opened(std::string name = "SONG001") {
 		save.name = std::move(name);
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.lister = &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
 		ctx.ports.song_save = &save;
 		ctx.ports.card_actions = &cards;
 		sv::save_scene().open(ctx);
@@ -106,6 +109,17 @@ int popup_of(const deluge::ui::shell::Result& r) {
 
 // clang-format off
 describe save_scene("the save browser", $ {
+	it("defers input while its folder lists, and takes it once the folder lands", _ {
+		deluge::ui::scenes::bind::test::FakeLister held;
+		Opened::held_lister = &held;
+		Opened o;
+		Opened::held_lister = nullptr;
+		expect(sv::save_scene().defers_input()).to_be_true();
+		held.land("SONGS", {{"SONG000.XML", false}});
+		(void)sv::save_scene().after_render();
+		expect(sv::save_scene().defers_input()).to_be_false();
+	});
+
 	it("offers the song's next free name, and saves it collecting media from the options", _ {
 		Opened o;
 		expect(std::string{sv::save_scene().entered_text()}).to_equal(std::string{"SONG001A"});

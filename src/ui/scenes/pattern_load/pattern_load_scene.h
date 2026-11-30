@@ -68,6 +68,8 @@ public:
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_exit() override;
 	std::optional<uint32_t> next_timer() const override;
+	/// While its folder lists, input waits for it (`Scene::defers_input`).
+	[[nodiscard]] bool defers_input() const override { return browse_.waiting(); }
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	bool is_grid_overlay() const override { return true; }
 	/// The main pads: the sidebar is the clip view's, drawn beneath under the greyout; its pads are this browser's to

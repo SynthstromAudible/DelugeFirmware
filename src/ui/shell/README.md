@@ -73,7 +73,7 @@ which closes the window and drops whatever is left, so nothing fed for them reac
 
 | gate | effect | for |
 |---|---|---|
-| `set_sd_busy` | **defers** board events and replays them on release; encoder edges are never deferred | legacy's `waitingForSDRoutineToEnd` |
+| `set_sd_busy`, `Scene::defers_input` | **defers** board events, host pads and encoder edges, and replays them in arrival order on release; held while the host holds it or any stacked scene defers input | legacy's `waitingForSDRoutineToEnd`; a browser waiting on its folder |
 | `set_input_lock`, `Action::LockInput` | **drops** every event but `NO_PRESSES`, encoder edges included | the song-load and stem-export bracket only |
 
 The input lock is one global bool with no owner. A scene removed by anything but its own `Result`

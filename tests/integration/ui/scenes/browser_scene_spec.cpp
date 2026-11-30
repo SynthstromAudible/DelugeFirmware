@@ -663,7 +663,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 });
 
 describe browser_in_flight("scenes::browser::BrowserScene while a listing is in flight", $ {
-	it("shows the Working scene, locks input, and refuses presses until the listing lands", _ {
+	it("shows the Working scene, and holds presses until the listing lands, then acts on them", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -671,26 +671,24 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		r.open(context_of(f), BrowserId::Sample);
 		r.tick(0);
 
-		// `Listing::request` raises `Notice::Kind::Working`, which `Notices` turns into a
-		// pushed `SceneKind::Working` (`Notices::drain`). Nothing in this scene draws a
-		// spinner; the busy indicator is the seam's.
+		// The request raises `Notice::Kind::Working`, which `Notices` turns into a pushed `SceneKind::Working`
+		// (`Notices::drain`). Nothing in this scene draws a spinner.
 		expect(browser_scene().listing_in_flight()).to_be_true();
 		expect(r.working_shown()).to_be_true();
 		expect(browser_scene().entry_count()).to_equal(0);
 
-		// Legacy's `if (listingInProgress_) return;` at the top of `padAction`/`backButtonAction`
-		// (`gui/ui/browser/browser.cpp`): the press reaches the scene and does nothing at all -- it
-		// does not close the browser and does not start a second listing.
+		// Legacy's SD-routine gate: a press while the folder lists waits for it. It does not close the browser yet,
+		// and does not start a second listing.
 		r.button(kBackX, kBackY, true, 10);
 		r.tick(10);
 		expect(r.browser_on_stack()).to_be_true();
 		expect(browser_scene().listing_in_flight()).to_be_true();
 
-		// And now it lands: the animation comes down and the entries are there.
+		// And now it lands: the animation comes down, and the held BACK, replayed after it, closes the browser at the
+		// top folder, as it would have once main's listing returned.
 		r.land();
-		expect(browser_scene().listing_in_flight()).to_be_false();
 		expect(r.working_shown()).to_be_false();
-		expect(browser_scene().entry_count()).to_equal(5);
+		expect(r.browser_on_stack()).to_be_false();
 	});
 
 	it("never takes the shell's input lock, and leaves it clear across a whole listing", _ {
@@ -723,6 +721,25 @@ describe browser_in_flight("scenes::browser::BrowserScene while a listing is in 
 		Deferred::run();
 		expect(Deferred::pending()).to_be_false();
 		expect(r.shell.lowering().input_locked()).to_be_false();
+	});
+
+	it("defers input while its folder lists, and acts on a turn made meanwhile once the folder lands", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Rig r;
+		r.open(context_of(f), BrowserId::Sample);
+		r.tick(0);
+		expect(browser_scene().defers_input()).to_be_true();
+		expect(r.shell.lowering().sd_busy()).to_be_true();
+		// A turn while the folder lists is held, not lost and not acted on over an empty list.
+		r.turn(1, r.clock + 5);
+		expect(browser_scene().file_index()).to_equal(-1);
+		r.land();
+		expect(browser_scene().defers_input()).to_be_false();
+		r.step();
+		r.step();
+		expect(browser_scene().file_index()).to_equal(1);
 	});
 
 	it("collects a listing that lands on a tick with NO input at all", _ {
