@@ -46,6 +46,14 @@ void songSwappedOut(Song* outgoing);
 ///        (Session::showLaunchRepeatsRemaining()) -- at once on the interaction tier, by request on the render.
 void launchRepeatCounted();
 
+/// @brief [render] A MIDI transpose arrived on the render: post it, to be applied (MIDITranspose::doTranspose) at the
+///        interaction tier's next request run. A transpose moves notes and records undo, which allocates, so it never
+///        runs on the render; its amount is worked out from the key when it is applied, after any transposes before it.
+///        A transpose posted before a song swap is dropped: it was the outgoing song's.
+/// @param on   A note-on (a note-off changes nothing today).
+/// @param note The note or CC value received.
+void postMidiTranspose(bool on, int32_t note);
+
 /// @brief [interaction] Do, in order, everything the render has asked for since the last call.
 ///
 /// Called before every app-loop job (deluge_app_service()), by AudioEngine::retire(Clip*) and retire(Song*) before

@@ -430,7 +430,6 @@ constexpr SettingNames kUnisonSpreadNames{
 constexpr std::array<String, 2> kPatchCablePolarityChoices{{STRING_FOR_POLARITY_UNIPOLAR, STRING_FOR_POLARITY_BIPOLAR}};
 constexpr SettingNames kPatchCablePolarityNames{
     STRING_FOR_DEFAULT_POLARITY, STRING_FOR_DEFAULT_POLARITY, kPatchCablePolarityChoices, {}};
-constexpr SettingNames kUseSharpsNames{STRING_FOR_DEFAULT_UI_SHARPS, STRING_FOR_DEFAULT_UI_SHARPS, {}, {}};
 /// The defaults page's rows. A default range's two ends are named as their one item is.
 constexpr SettingNames kDefaultTempoNames{STRING_FOR_DEFAULT_TEMPO, STRING_FOR_TEMPO, {}, {}};
 constexpr SettingNames kDefaultSwingNames{STRING_FOR_DEFAULT_SWING, STRING_FOR_SWING_AMOUNT, {}, {}};
@@ -773,7 +772,7 @@ constexpr auto key_of(uint8_t owner, std::string_view path) {
 }
 
 /// Every setting row a menu shows, sorted by owner and path.
-constexpr std::array<Entry, 243> kEntries{{
+constexpr std::array<Entry, 242> kEntries{{
     Entry{SettingGroupId::SONG, "reverb/compressor/attack", &kReverbCompressorAttackNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/release", &kReverbCompressorReleaseNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/shape", &kReverbCompressorShapeNames},
@@ -853,7 +852,6 @@ constexpr std::array<Entry, 243> kEntries{{
     Entry{SettingGroupId::DEVICE, project::stored_text<"defaults/thresholdRecording">,
           &kDefaultThresholdRecordingNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"defaults/useLastClipType">, &kDefaultUseLastClipTypeNames},
-    Entry{SettingGroupId::DEVICE, project::stored_text<"defaults/useSharps">, &kUseSharpsNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"defaults/velocity">, &kDefaultVelocityNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"features/altGoldenKnobDelayParams">,
           &kFeatureAltGoldenKnobDelayParamsNames},

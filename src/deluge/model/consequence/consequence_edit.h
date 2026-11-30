@@ -17,8 +17,9 @@ public:
 	///
 	/// The adapter between the legacy walk and an Edit: the only place a ReversibleEdit's context is read from a
 	/// ModelStack. @p time is unused, since the held inverse already points the right way.
-	/// @return The inverse's error, with the inverse kept; Error::INSUFFICIENT_RAM when no inverse is held or none
-	///         could be made for the next revert (the mutation is done, and this record is spent).
+	/// @return The inverse's error, with the inverse kept; Error::INSUFFICIENT_RAM when no inverse is held. When the
+	///         mutation is done but no inverse could be made for the next revert, Error::NONE with the history marked
+	///         broken (ActionLogger::note_record_failed), so the rest of the step still reverts.
 	Error revert(TimeType time, ModelStack* model_stack) override;
 
 	/// @return Its own bytes and the held inverse's.
@@ -28,6 +29,8 @@ public:
 
 	/// @return The held inverse's merge key, or nullopt.
 	[[nodiscard]] std::optional<deluge::edits::MergeKey> merge_key() const noexcept;
+	/// @return The held inverse, or null.
+	[[nodiscard]] deluge::edits::ReversibleEdit* inverse() noexcept { return inverse_.get(); }
 
 private:
 	deluge::edits::Inverse inverse_;

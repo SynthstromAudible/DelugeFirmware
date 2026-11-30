@@ -17351,16 +17351,6 @@
                 "name": "Clip Type",
                 "title": "Clip Type",
                 "type": "submenu"
-              },
-              {
-                "id": 454,
-                "name": "Use Sharps (#)",
-                "options": [
-                  "Disabled",
-                  "Enabled"
-                ],
-                "title": "Use Sharps (#)",
-                "type": "basic"
               }
             ],
             "id": 433,
@@ -17371,7 +17361,7 @@
           {
             "children": [
               {
-                "id": 456,
+                "id": 455,
                 "name": "Interpolation",
                 "options": [
                   "Disabled",
@@ -17381,7 +17371,7 @@
                 "type": "basic"
               },
               {
-                "id": 457,
+                "id": 456,
                 "name": "Clear",
                 "options": [
                   "Disabled",
@@ -17391,7 +17381,7 @@
                 "type": "basic"
               },
               {
-                "id": 458,
+                "id": 457,
                 "name": "Shift",
                 "options": [
                   "Disabled",
@@ -17401,7 +17391,7 @@
                 "type": "basic"
               },
               {
-                "id": 459,
+                "id": 458,
                 "name": "Nudge Note",
                 "options": [
                   "Disabled",
@@ -17411,7 +17401,7 @@
                 "type": "basic"
               },
               {
-                "id": 460,
+                "id": 459,
                 "name": "Disable Audition Pad Shortcuts",
                 "options": [
                   "Disabled",
@@ -17421,31 +17411,31 @@
                 "type": "basic"
               }
             ],
-            "id": 455,
+            "id": 454,
             "name": "Automation",
             "title": "Automation",
             "type": "submenu"
           },
           {
-            "id": 461,
+            "id": 460,
             "name": "Tempo",
             "title": "Default tempo",
             "type": "basic"
           },
           {
-            "id": 462,
+            "id": 461,
             "name": "Swing Amount",
             "title": "Default swing",
             "type": "basic"
           },
           {
-            "id": 463,
+            "id": 462,
             "name": "Swing Interval",
             "title": "Default swing",
             "type": "basic"
           },
           {
-            "id": 464,
+            "id": 463,
             "name": "Key",
             "title": "Default key",
             "type": "basic"
@@ -17453,7 +17443,7 @@
           {
             "children": [
               {
-                "id": 466,
+                "id": 465,
                 "name": "Init Scale",
                 "options": [
                   "MAJOR",
@@ -17479,7 +17469,7 @@
                 "type": "basic"
               },
               {
-                "id": 467,
+                "id": 466,
                 "name": "Active Scales",
                 "options": [
                   "MAJOR",
@@ -17503,37 +17493,37 @@
                 "type": "basic"
               }
             ],
-            "id": 465,
+            "id": 464,
             "name": "Scale",
             "title": "Scale",
             "type": "submenu"
           },
           {
-            "id": 468,
+            "id": 467,
             "name": "Velocity",
             "title": "Default veloc",
             "type": "basic"
           },
           {
-            "id": 469,
+            "id": 468,
             "name": "Resolution",
             "title": "Default resol",
             "type": "basic"
           },
           {
-            "id": 470,
+            "id": 469,
             "name": "Bend range",
             "title": "Default bend r",
             "type": "basic"
           },
           {
-            "id": 471,
+            "id": 470,
             "name": "Metronome",
             "title": "Default metro",
             "type": "basic"
           },
           {
-            "id": 472,
+            "id": 471,
             "name": "Patch cable polarity",
             "options": [
               "unipolar",
@@ -17543,7 +17533,7 @@
             "type": "basic"
           },
           {
-            "id": 473,
+            "id": 472,
             "name": "Startup Song",
             "options": [
               "New song",
@@ -17555,13 +17545,13 @@
             "type": "basic"
           },
           {
-            "id": 474,
+            "id": 473,
             "name": "Pad Brightness",
             "title": "Pad brightness",
             "type": "basic"
           },
           {
-            "id": 475,
+            "id": 474,
             "name": "Sample Slice Mode",
             "options": [
               "Cut",
@@ -17573,7 +17563,7 @@
             "type": "basic"
           },
           {
-            "id": 476,
+            "id": 475,
             "name": "High CPU Indicator",
             "options": [
               "Disabled",
@@ -17583,7 +17573,7 @@
             "type": "basic"
           },
           {
-            "id": 477,
+            "id": 476,
             "name": "Hold Press Time",
             "title": "Hold Press Time",
             "type": "basic"
@@ -17591,7 +17581,7 @@
           {
             "children": [
               {
-                "id": 479,
+                "id": 478,
                 "name": "Mode",
                 "options": [
                   "Off",
@@ -17603,13 +17593,13 @@
                 "type": "basic"
               },
               {
-                "id": 480,
+                "id": 479,
                 "name": "Timeout",
                 "title": "Timeout",
                 "type": "basic"
               }
             ],
-            "id": 478,
+            "id": 477,
             "name": "Screensaver",
             "title": "Screensaver",
             "type": "submenu"
@@ -17623,7 +17613,7 @@
       {
         "children": [
           {
-            "id": 482,
+            "id": 481,
             "name": "Shortcut Version",
             "options": [
               "1.0",
@@ -17633,7 +17623,7 @@
             "type": "basic"
           },
           {
-            "id": 483,
+            "id": 482,
             "name": "Keyboard for Text",
             "options": [
               "QWERTY",
@@ -17646,7 +17636,7 @@
           {
             "children": [
               {
-                "id": 485,
+                "id": 484,
                 "name": "Active",
                 "options": [
                   "Red",
@@ -17663,7 +17653,7 @@
                 "type": "basic"
               },
               {
-                "id": 486,
+                "id": 485,
                 "name": "Stopped",
                 "options": [
                   "Red",
@@ -17680,7 +17670,7 @@
                 "type": "basic"
               },
               {
-                "id": 487,
+                "id": 486,
                 "name": "Muted",
                 "options": [
                   "Red",
@@ -17697,7 +17687,7 @@
                 "type": "basic"
               },
               {
-                "id": 488,
+                "id": 487,
                 "name": "Soloed",
                 "options": [
                   "Red",
@@ -17714,7 +17704,7 @@
                 "type": "basic"
               },
               {
-                "id": 489,
+                "id": 488,
                 "name": "Fill",
                 "options": [
                   "Red",
@@ -17731,7 +17721,7 @@
                 "type": "basic"
               },
               {
-                "id": 490,
+                "id": 489,
                 "name": "Once",
                 "options": [
                   "Red",
@@ -17748,19 +17738,19 @@
                 "type": "basic"
               }
             ],
-            "id": 484,
+            "id": 483,
             "name": "Colours",
             "title": "Colours",
             "type": "submenu"
           }
         ],
-        "id": 481,
+        "id": 480,
         "name": "Pads",
         "title": "Pads",
         "type": "submenu"
       },
       {
-        "id": 491,
+        "id": 490,
         "name": "Sample Preview",
         "options": [
           "Disabled",
@@ -17771,7 +17761,7 @@
         "type": "basic"
       },
       {
-        "id": 492,
+        "id": 491,
         "name": "Play-Cursor",
         "options": [
           "Fast",
@@ -17784,19 +17774,19 @@
       {
         "children": [
           {
-            "id": 494,
+            "id": 493,
             "name": "Count-in bars",
             "title": "Rec count-in bars",
             "type": "basic"
           },
           {
-            "id": 495,
+            "id": 494,
             "name": "Quantization",
             "title": "Quantization",
             "type": "basic"
           },
           {
-            "id": 496,
+            "id": 495,
             "name": "Loop margins",
             "options": [
               "Disabled",
@@ -17806,7 +17796,7 @@
             "type": "basic"
           },
           {
-            "id": 497,
+            "id": 496,
             "name": "Sampling monitoring",
             "options": [
               "Conditional",
@@ -17819,7 +17809,7 @@
           {
             "children": [
               {
-                "id": 499,
+                "id": 498,
                 "name": "Mode",
                 "options": [
                   "Disabled",
@@ -17831,13 +17821,13 @@
                 "type": "basic"
               }
             ],
-            "id": 498,
+            "id": 497,
             "name": "Threshold Recording",
             "title": "Threshold Recording",
             "type": "submenu"
           }
         ],
-        "id": 493,
+        "id": 492,
         "name": "Recording",
         "title": "Recording",
         "type": "submenu"
@@ -17845,7 +17835,7 @@
       {
         "children": [
           {
-            "id": 501,
+            "id": 500,
             "name": "Drum Randomizer",
             "options": [
               "Disabled",
@@ -17855,7 +17845,7 @@
             "type": "basic"
           },
           {
-            "id": 502,
+            "id": 501,
             "name": "Fine Tempo Knob",
             "options": [
               "Disabled",
@@ -17865,7 +17855,7 @@
             "type": "basic"
           },
           {
-            "id": 503,
+            "id": 502,
             "name": "Quantize",
             "options": [
               "Disabled",
@@ -17875,7 +17865,7 @@
             "type": "basic"
           },
           {
-            "id": 504,
+            "id": 503,
             "name": "Catch Notes",
             "options": [
               "Disabled",
@@ -17885,7 +17875,7 @@
             "type": "basic"
           },
           {
-            "id": 505,
+            "id": 504,
             "name": "Delete Unused Kit Rows",
             "options": [
               "Disabled",
@@ -17895,7 +17885,7 @@
             "type": "basic"
           },
           {
-            "id": 506,
+            "id": 505,
             "name": "Alternative Golden Knob Delay Params",
             "options": [
               "Disabled",
@@ -17905,7 +17895,7 @@
             "type": "basic"
           },
           {
-            "id": 507,
+            "id": 506,
             "name": "Sync Scaling Action",
             "options": [
               "Sync Scaling",
@@ -17915,7 +17905,7 @@
             "type": "basic"
           },
           {
-            "id": 508,
+            "id": 507,
             "name": "Highlight Incoming Notes",
             "options": [
               "Disabled",
@@ -17925,7 +17915,7 @@
             "type": "basic"
           },
           {
-            "id": 509,
+            "id": 508,
             "name": "Display Norns Layout",
             "options": [
               "Disabled",
@@ -17935,7 +17925,7 @@
             "type": "basic"
           },
           {
-            "id": 510,
+            "id": 509,
             "name": "Sticky Shift",
             "options": [
               "Disabled",
@@ -17945,7 +17935,7 @@
             "type": "basic"
           },
           {
-            "id": 511,
+            "id": 510,
             "name": "Light Shift",
             "options": [
               "Disabled",
@@ -17955,7 +17945,7 @@
             "type": "basic"
           },
           {
-            "id": 512,
+            "id": 511,
             "name": "KB View Sidebar Menu Exit",
             "options": [
               "Disabled",
@@ -17965,7 +17955,7 @@
             "type": "basic"
           },
           {
-            "id": 513,
+            "id": 512,
             "name": "Launch Event Playhead",
             "options": [
               "Disabled",
@@ -17975,7 +17965,7 @@
             "type": "basic"
           },
           {
-            "id": 514,
+            "id": 513,
             "name": "Chord Keyboards",
             "options": [
               "Disabled",
@@ -17985,7 +17975,7 @@
             "type": "basic"
           },
           {
-            "id": 515,
+            "id": 514,
             "name": "Alternative Playback Start Behaviour",
             "options": [
               "Disabled",
@@ -17995,7 +17985,7 @@
             "type": "basic"
           },
           {
-            "id": 516,
+            "id": 515,
             "name": "Grid View Loop Layer Pads",
             "options": [
               "Disabled",
@@ -18005,7 +17995,7 @@
             "type": "basic"
           },
           {
-            "id": 517,
+            "id": 516,
             "name": "Alternative Tap Tempo Behaviour",
             "options": [
               "Disabled",
@@ -18015,7 +18005,7 @@
             "type": "basic"
           },
           {
-            "id": 518,
+            "id": 517,
             "name": "Horizontal Menus",
             "options": [
               "Disabled",
@@ -18025,7 +18015,7 @@
             "type": "basic"
           },
           {
-            "id": 519,
+            "id": 518,
             "name": "Rounded Corners",
             "options": [
               "Disabled",
@@ -18035,7 +18025,7 @@
             "type": "basic"
           },
           {
-            "id": 520,
+            "id": 519,
             "name": "Trim From Start Of Audio Clips",
             "options": [
               "Disabled",
@@ -18045,7 +18035,7 @@
             "type": "basic"
           },
           {
-            "id": 521,
+            "id": 520,
             "name": "Show Battery Level",
             "options": [
               "Disabled",
@@ -18055,7 +18045,7 @@
             "type": "basic"
           },
           {
-            "id": 522,
+            "id": 521,
             "name": "Shortcut Overlay",
             "options": [
               "Off",
@@ -18066,14 +18056,14 @@
             "type": "basic"
           }
         ],
-        "id": 500,
+        "id": 499,
         "name": "Community Features",
         "title": "Community feat",
         "type": "submenu"
       },
       {
         "available_when": "battery_shown",
-        "id": 523,
+        "id": 522,
         "name": "Battery level",
         "title": "Battery level",
         "type": "basic"
@@ -18081,31 +18071,31 @@
       {
         "children": [
           {
-            "id": 525,
+            "id": 524,
             "name": "Live Voice Count",
             "title": "Live Voice Count",
             "type": "basic"
           },
           {
-            "id": 526,
+            "id": 525,
             "name": "Avg Voice Count",
             "title": "Avg Voice Count",
             "type": "basic"
           },
           {
-            "id": 527,
+            "id": 526,
             "name": "Max Voice Count",
             "title": "Max Voice Count",
             "type": "basic"
           }
         ],
-        "id": 524,
+        "id": 523,
         "name": "Voice usage",
         "title": "Voice usage",
         "type": "submenu"
       },
       {
-        "id": 528,
+        "id": 527,
         "name": "Firmware Version",
         "title": "Firmware vers",
         "type": "basic"
@@ -18722,13 +18712,13 @@
         "type": "basic"
       }
     ],
-    "id": 529,
+    "id": 528,
     "name": "CV instrument",
     "title": "CV instrument",
     "type": "submenu"
   },
   {
-    "id": 530,
+    "id": 529,
     "name": "Note range",
     "select_chain": [
       {
@@ -18890,32 +18880,32 @@
   {
     "children": [
       {
-        "id": 532,
+        "id": 531,
         "name": "Velocity",
         "title": "Velocity",
         "type": "basic"
       },
       {
-        "id": 533,
+        "id": 532,
         "name": "Probability",
         "title": "Probability",
         "type": "basic"
       },
       {
-        "id": 534,
+        "id": 533,
         "name": "Iterance",
         "select_chain": [
           {
             "children": [
               {
-                "id": 536,
+                "id": 535,
                 "name": "Divisor",
                 "title": "Divisor",
                 "type": "basic"
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_1",
-                "id": 537,
+                "id": 536,
                 "name": "Iteration 1",
                 "options": [
                   "Disabled",
@@ -18926,7 +18916,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_2",
-                "id": 538,
+                "id": 537,
                 "name": "Iteration 2",
                 "options": [
                   "Disabled",
@@ -18937,7 +18927,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_3",
-                "id": 539,
+                "id": 538,
                 "name": "Iteration 3",
                 "options": [
                   "Disabled",
@@ -18948,7 +18938,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_4",
-                "id": 540,
+                "id": 539,
                 "name": "Iteration 4",
                 "options": [
                   "Disabled",
@@ -18959,7 +18949,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_5",
-                "id": 541,
+                "id": 540,
                 "name": "Iteration 5",
                 "options": [
                   "Disabled",
@@ -18970,7 +18960,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_6",
-                "id": 542,
+                "id": 541,
                 "name": "Iteration 6",
                 "options": [
                   "Disabled",
@@ -18981,7 +18971,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_7",
-                "id": 543,
+                "id": 542,
                 "name": "Iteration 7",
                 "options": [
                   "Disabled",
@@ -18992,7 +18982,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_8",
-                "id": 544,
+                "id": 543,
                 "name": "Iteration 8",
                 "options": [
                   "Disabled",
@@ -19002,7 +18992,7 @@
                 "type": "basic"
               }
             ],
-            "id": 535,
+            "id": 534,
             "name": "Custom",
             "title": "Custom",
             "type": "submenu"
@@ -19012,7 +19002,7 @@
         "type": "basic"
       },
       {
-        "id": 545,
+        "id": 544,
         "name": "Fill",
         "options": [
           "OFF",
@@ -19023,7 +19013,7 @@
         "type": "basic"
       }
     ],
-    "id": 531,
+    "id": 530,
     "name": "Note Editor",
     "title": "Note Editor",
     "type": "submenu"
@@ -19043,26 +19033,26 @@
         "type": "basic"
       },
       {
-        "id": 547,
+        "id": 546,
         "name": "Probability",
         "title": "Probability",
         "type": "basic"
       },
       {
-        "id": 548,
+        "id": 547,
         "name": "Iterance",
         "select_chain": [
           {
             "children": [
               {
-                "id": 550,
+                "id": 549,
                 "name": "Divisor",
                 "title": "Divisor",
                 "type": "basic"
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_1",
-                "id": 551,
+                "id": 550,
                 "name": "Iteration 1",
                 "options": [
                   "Disabled",
@@ -19073,7 +19063,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_2",
-                "id": 552,
+                "id": 551,
                 "name": "Iteration 2",
                 "options": [
                   "Disabled",
@@ -19084,7 +19074,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_3",
-                "id": 553,
+                "id": 552,
                 "name": "Iteration 3",
                 "options": [
                   "Disabled",
@@ -19095,7 +19085,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_4",
-                "id": 554,
+                "id": 553,
                 "name": "Iteration 4",
                 "options": [
                   "Disabled",
@@ -19106,7 +19096,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_5",
-                "id": 555,
+                "id": 554,
                 "name": "Iteration 5",
                 "options": [
                   "Disabled",
@@ -19117,7 +19107,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_6",
-                "id": 556,
+                "id": 555,
                 "name": "Iteration 6",
                 "options": [
                   "Disabled",
@@ -19128,7 +19118,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_7",
-                "id": 557,
+                "id": 556,
                 "name": "Iteration 7",
                 "options": [
                   "Disabled",
@@ -19139,7 +19129,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_8",
-                "id": 558,
+                "id": 557,
                 "name": "Iteration 8",
                 "options": [
                   "Disabled",
@@ -19149,7 +19139,7 @@
                 "type": "basic"
               }
             ],
-            "id": 549,
+            "id": 548,
             "name": "Custom",
             "title": "Custom",
             "type": "submenu"
@@ -19159,7 +19149,7 @@
         "type": "basic"
       },
       {
-        "id": 559,
+        "id": 558,
         "name": "Fill",
         "options": [
           "OFF",
@@ -19170,13 +19160,13 @@
         "type": "basic"
       }
     ],
-    "id": 546,
+    "id": 545,
     "name": "Row Editor",
     "title": "Row Editor",
     "type": "submenu"
   },
   {
-    "id": 575,
+    "id": 574,
     "name": "DX7 presets",
     "title": "DX7 presets",
     "type": "basic"
@@ -19198,14 +19188,14 @@
         "type": "basic"
       }
     ],
-    "id": 576,
+    "id": 575,
     "name": "Sample recorder",
     "title": "Sample recorder",
     "type": "submenu"
   },
   {
     "available_when": "audio_clip_has_sample",
-    "id": 577,
+    "id": 576,
     "name": "",
     "title": "",
     "type": "basic"

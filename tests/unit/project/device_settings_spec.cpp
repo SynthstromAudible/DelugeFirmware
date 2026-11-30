@@ -77,7 +77,6 @@ describe device_settings("the DEVICE setting group", ${
 			int32_t default_value;
 		};
 		const Named named[] = {
-		    {device_path::kUseSharps, SettingKind::BOOL, 1},
 		    {device_path::kPatchCablePolarity, SettingKind::CHOICE, 1},
 		    {device_path::kShortcutsVersion, SettingKind::CHOICE, static_cast<int32_t>(ShortcutsVersion::V3)},
 		    {device_path::kPlayCursor, SettingKind::CHOICE, static_cast<int32_t>(FlashCursor::SLOW)},
@@ -90,6 +89,10 @@ describe device_settings("the DEVICE setting group", ${
 				expect(row->default_value).to_equal(want.default_value);
 			}
 		}
+	});
+
+	it("has no defaults/useSharps row: note names follow the song's key", _ {
+		expect(deluge::plugin::find_setting(device_table(), "defaults/useSharps")).to_be_null();
 	});
 
 	it("offers the screensaver's modes in ScreensaverMode's order, and defaults to the Deluge's", _ {
@@ -128,9 +131,9 @@ describe device_settings("the DEVICE setting group", ${
 				expect(std::vector{transpose->min, transpose->max, transpose->default_value})
 				    .to_equal(std::vector{-9600, 9600, 0});
 			}
-			expect(std::string{device_path::cv_volts_per_octave(output).value_or(device_path::kUseSharps).text()})
+			expect(std::string{device_path::cv_volts_per_octave(output).value_or(device_path::kPatchCablePolarity).text()})
 			    .to_equal("cv/" + n + "/voltsPerOctave");
-			expect(std::string{device_path::cv_transpose(output).value_or(device_path::kUseSharps).text()})
+			expect(std::string{device_path::cv_transpose(output).value_or(device_path::kPatchCablePolarity).text()})
 			    .to_equal("cv/" + n + "/transpose");
 		}
 		expect(device_path::cv_transpose(kCvOutputCount).has_value()).to_be_false();
@@ -154,7 +157,7 @@ describe device_settings("the DEVICE setting group", ${
 			}
 			expect(words).to_equal(want, path);
 			expect(mode->default_value).to_equal(0);
-			expect(std::string{device_path::gate_mode(output).value_or(device_path::kUseSharps).text()}).to_equal(path);
+			expect(std::string{device_path::gate_mode(output).value_or(device_path::kPatchCablePolarity).text()}).to_equal(path);
 		}
 		expect(device_path::gate_mode(kGateOutputCount).has_value()).to_be_false();
 		const SettingInfo* off = deluge::plugin::find_setting(device_table(), device_path::kGateMinOffTime);
@@ -204,10 +207,10 @@ describe device_settings("the DEVICE setting group", ${
 	it("is held by no song: a read finds no owner and a write is refused", _ {
 		Song song;
 		const SettingAddress device{SettingGroupId::DEVICE, DeviceAddress{}};
-		expect(read_setting(song, device, device_path::kUseSharps).has_value()).to_be_false();
-		expect(write_setting(song, device, device_path::kUseSharps, deluge::serialization::Value::makeNumber(0)))
+		expect(read_setting(song, device, device_path::kCpuIndicator).has_value()).to_be_false();
+		expect(write_setting(song, device, device_path::kCpuIndicator, deluge::serialization::Value::makeNumber(0)))
 		    .to_be_false();
-		expect(holds_setting(song, device, device_path::kUseSharps)).to_be_false();
+		expect(holds_setting(song, device, device_path::kCpuIndicator)).to_be_false();
 	});
 });
 // clang-format on

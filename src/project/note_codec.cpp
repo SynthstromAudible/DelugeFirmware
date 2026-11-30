@@ -88,6 +88,20 @@ void read_hex(const std::string& text, std::size_t width, std::vector<DocNote>& 
 	}
 }
 
+/// The markers of a row's `noteAnchors`, `0x` then two hex digits per note, onto @p notes in order. Unless it holds one
+/// per note, every note keeps the derived marker: a list that does not match the notes cannot say which is whose.
+void read_anchors(const Value& row_element, std::vector<DocNote>& notes) {
+	const std::string* text = serialization::text_of(row_element.find("noteAnchors"));
+	if (text == nullptr || !text->starts_with("0x") || text->size() != 2 + 2 * notes.size()) {
+		return;
+	}
+	for (std::size_t n = 0; n < notes.size(); n++) {
+		const auto stored =
+		    static_cast<uint8_t>(serialization::hex_value(std::string_view{*text}.substr(2 + 2 * n, 2)));
+		notes[n].anchor = music::AnchorMarker::from_byte(static_cast<int8_t>(stored));
+	}
+}
+
 /// The notes of the oldest form, a list of `<note velocity pos length>`: each takes the defaults it lacks, its velocity
 /// clamped to 1..127, and plays always, with no iterance or fill. Its pos rises to the end of the note before (the
 /// last of @p notes, whichever form held it).
@@ -135,6 +149,8 @@ std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersio
 	if (const std::string* text = serialization::text_of(hex)) {
 		read_hex(*text, lift_form != nullptr ? kLiftWidth : kSplitProbabilityWidth, notes);
 	}
+	// Before normalising, which may drop a note: its marker goes with it.
+	read_anchors(row_element, notes);
 	normalise_notes(notes);
 	if (const Value* list = row_element.find("notes")) {
 		read_list(*list, notes);

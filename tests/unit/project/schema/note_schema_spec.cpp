@@ -69,7 +69,7 @@ describe note_schema("a note row's notes in the clean format", ${
 		const Value written = sch::encode(kRowSchema, row_with_notes());
 		const Value& follows = written.find("notes")->items()[1];
 		expect(keys(follows)).to_equal(std::vector<std::string>{"pos", "length", "velocity", "lift", "probability",
-		    "followsPrevious", "iteranceDivisor", "iteranceSteps", "fill"});
+		    "followsPrevious", "iteranceDivisor", "iteranceSteps", "fill", "anchor"});
 		expect(follows.find("probability")->str()).to_equal(std::string{"10"});
 		expect(follows.find("followsPrevious")->str()).to_equal(std::string{"true"});
 		expect(follows.find("fill")->str()).to_equal(std::string{"notFill"});
@@ -87,6 +87,16 @@ describe note_schema("a note row's notes in the clean format", ${
 		expect(int{back->value.notes[0].lift}).to_equal(int{kDefaultLift});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::CLAMPED, "notes/0/probability"}, {sch::LoadNote::Kind::UNKNOWN_WORD, "notes/0/fill"}});
+	});
+
+	it("write a note's anchor as its byte when it is marked, as null when not, and read it back", _ {
+		DocNoteRow row = row_with_notes();
+		row.notes[1].anchor = deluge::music::AnchorMarker::offset(-1);
+		const Value written = sch::encode(kRowSchema, row);
+		expect(written.find("notes")->items()[0].find("anchor")->str()).to_equal(std::string{"null"}); // derived: absent, as null
+		expect(written.find("notes")->items()[1].find("anchor")->str()).to_equal(std::string{"-1"});
+		const auto back = sch::decode(kRowSchema, *parseJson(write_json(written)));
+		expect(back->value.notes).to_equal(row.notes);
 	});
 
 	it("round-trip generated rows", _ {

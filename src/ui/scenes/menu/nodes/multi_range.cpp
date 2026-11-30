@@ -22,6 +22,7 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "music/note_names.h"
+#include "music/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/menu/context.h"
@@ -63,17 +64,16 @@ void append(char* out, size_t& len, size_t cap, std::string_view s) {
 	}
 }
 
-/// @brief Whether a note's name takes a sharp rather than a flat: the device's `defaults/useSharps` row, read where
-///        the name is drawn so a change on the Defaults page shows at once. Sharps, the row's default, where the
-///        context binds no device port.
+/// @brief Whether a note's name takes a sharp rather than a flat: as the song's key is spelled (main #5345), read where
+///        the name is drawn so a key change shows at once. Sharps where the context holds no song.
 bool sharps_preferred(const MenuContext& ctx) {
-	return bind::read_device_flag(ctx.ports.device, project::device_path::kUseSharps);
+	return ctx.model == nullptr || deluge::music::spelling_of(ctx.model->scale.key) == deluge::music::Spelling::Sharps;
 }
 
 /// @brief A note's name with its octave, as `noteCodeToString(noteCode, buffer, nullptr, true)` spells it
 ///        (`origin/main:src/deluge/util/functions.cpp`), appended into a caller-owned buffer.
 ///
-/// @p sharps is the device's preference (`sharps_preferred`), not menu state.
+/// @p sharps is the song key's spelling (`sharps_preferred`), not menu state.
 void append_note_name(char* out, size_t& len, size_t cap, int32_t note_code, bool sharps) {
 	const deluge::music::NoteName name = deluge::music::note_name(note_code, sharps);
 	append(out, len, cap, std::string_view{&name.letter, 1});

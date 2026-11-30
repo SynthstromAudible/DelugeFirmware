@@ -124,12 +124,11 @@ struct FlagHome {
 };
 /// Every such row: the flash settings', the clocks', USB audio's and MIDI's, and the stem export's options, which the
 /// export keeps and nothing saves.
-constexpr std::array<FlagHome, 28> kFlagHomes{{
+constexpr std::array<FlagHome, 27> kFlagHomes{{
     {.path = device_path::kAccessibilityShortcuts, .value = &FlashStorage::accessibilityShortcuts},
     {.path = device_path::kGridAllowGreenSelection, .value = &FlashStorage::gridAllowGreenSelection},
     {.path = device_path::kGridEmptyPadsUnarm, .value = &FlashStorage::gridEmptyPadsUnarm},
     {.path = device_path::kGridEmptyPadsCreateRec, .value = &FlashStorage::gridEmptyPadsCreateRec},
-    {.path = device_path::kUseSharps, .value = &FlashStorage::defaultUseSharps},
     {.path = device_path::kCpuIndicator, .value = &FlashStorage::highCPUUsageIndicator},
     {.path = device_path::kRecordMargins, .value = &FlashStorage::audioClipRecordMargins},
     {.path = device_path::kUseLastClipType, .value = &FlashStorage::defaultUseLastClipType},

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "model/positionable.h"
+#include "music/anchor_marker.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include <cstdint>
@@ -60,7 +61,15 @@ public:
 	uint8_t fill{};
 	/// Lift is noteOff velocity.
 	uint8_t lift{};
+	/// What the note remembers of the in-key note it hangs off in a scale-mode clip, when the key cannot derive it
+	/// (music/accidentals.h). Written by scale changes; a note moved by hand starts derived again. Copied wherever a
+	/// note's fields are copied one by one, and saved as the row's `noteAnchors`. Sits in what was trailing padding.
+	deluge::music::AnchorMarker anchor{};
 
 	// Understanding the probability field: the first bit says whether it's based on a previous one.
 	// So take the rightmost 7 bits. If that's greater than deluge::project::kProbabilityValueCount (20),
 };
+
+#if defined(__arm__)
+static_assert(sizeof(Note) == 24, "Note grew: the anchor marker must fit its trailing padding");
+#endif

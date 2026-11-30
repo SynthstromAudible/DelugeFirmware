@@ -21,6 +21,8 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "gui/ui/menu_view_of.h"
+#include "music/note_set.h"
+#include "project/song.h"
 #include "support/fake_ports.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -610,22 +612,20 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 		expect(label_of(f.ctx, 1)).to_equal(std::string("B-4    - B-3"));
 	});
 
-	it("names a black-key top note with the flat glyph when the device spells with flats", _ {
-		// With the device spelling in flats, a black key's name is the next letter up and the font's flat glyph; the
-		// spelling is a process-wide setting, so the guard puts it back however the example ends.
-		struct SharpsGuard {
-			bool saved = FlashStorage::defaultUseSharps;
-			~SharpsGuard() { FlashStorage::defaultUseSharps = saved; }
-		} guard;
+	it("names a black-key top note with the flat glyph in a flat key", _ {
+		// In a key spelled with flats, a black key's name is the next letter up and the font's flat glyph.
 		RangeFixture f{3};
 		const int16_t tops[] = {46, 70, 32767}; // A#1/Bb1, A#3/Bb3, the top
 		f.set_tops(tops);
+		deluge::project::Song model;
+		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		f.ctx.model = &model;
 
 		const std::string flat_b3 = std::string{"B"} + deluge::ui::gfx::oled::kFlatGlyph + "3";
-		FlashStorage::defaultUseSharps = false;
+		model.scale.key.rootNote = 5; // F major
 		const std::string flats = label_of(f.ctx, 1);
 		expect(flats.substr(flats.size() - flat_b3.size())).to_equal(flat_b3);
-		FlashStorage::defaultUseSharps = true;
+		model.scale.key.rootNote = 0; // C major
 		const std::string sharps = label_of(f.ctx, 1);
 		expect(sharps.substr(sharps.size() - 3)).to_equal(std::string{"A#3"});
 		expect(flats.size()).to_equal(sharps.size());

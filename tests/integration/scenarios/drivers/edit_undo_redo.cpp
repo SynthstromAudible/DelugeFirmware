@@ -27,6 +27,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/add_kit_row.h"
 #include "model/edits/add_note.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
@@ -644,6 +645,45 @@ void noteTarget(Song* song) {
 		}
 	}
 	std::fprintf(io.out, "# no-addressable-melodic-notes\n");
+}
+
+/// Every melodic clip's rows as compared across a scale change: scale mode, scroll, and each row's pitch and notes.
+std::vector<int32_t> melodicShape(Song* song) {
+	std::vector<int32_t> shape{song->project.scale.key.rootNote, song->project.scale.key.modeNotes.toBits()};
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(cl);
+		shape.push_back(ic->inScaleMode ? 1 : 0);
+		shape.push_back(ic->yScroll);
+		for (const NoteRow& row : ic->noteRows) {
+			shape.push_back(row.y());
+			for (const Note& note : row.notes) {
+				shape.insert(shape.end(), {note.pos, note.length, note.velocity, note.anchor.byte()});
+			}
+		}
+	}
+	return shape;
+}
+
+// A scale change on the whole song (pentatonic minor: by letter, merging rows of any seven-note scale) undoes and
+// redoes exactly through the real undo.
+void scaleChangeTarget(Song* song) {
+	const std::vector<int32_t> before = melodicShape(song);
+	if (deluge::edits::change_scale(*song, deluge::edits::scale::SetScale{deluge::music::NoteSet{0, 3, 5, 7, 10}})
+	    != Error::NONE) {
+		std::fprintf(io.out, "# scale-change refused\n");
+		return;
+	}
+	const std::vector<int32_t> after = melodicShape(song);
+	revert_checked(BEFORE, false, false);
+	check(melodicShape(song) == before, "scale change: undo restores every melodic row, note and marker, and the key");
+	revert_checked(AFTER, false, false);
+	check(melodicShape(song) == after, "scale change: redo re-applies it");
+	revert_checked(BEFORE, false, false);
+	check(melodicShape(song) == before, "scale change: a second undo is exact");
+	std::fprintf(io.out, "# target scale-change\n");
 }
 
 // First KIT InstrumentClip SOUND-drum note-row with a note (row keyed by drum id).
@@ -3131,6 +3171,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 
 	noteTarget(song);
 	kitNoteTarget(song);
+	scaleChangeTarget(song);
 	lengthTarget(song);
 	shiftTarget(song);
 	euclideanTarget(song);

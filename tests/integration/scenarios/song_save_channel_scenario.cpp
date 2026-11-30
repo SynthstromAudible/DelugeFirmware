@@ -292,7 +292,7 @@ void inflateSong() {
 	const int32_t step = clipLength / kNotesPerRow > 0 ? clipLength / kNotesPerRow : 1;
 
 	for (int32_t y = 0; y < kNoteRows; y++) {
-		ModelStackWithNoteRow* rowStack = clip->getOrCreateNoteRowForYNote(60 + y, modelStack, nullptr);
+		ModelStackWithNoteRow* rowStack = clip->getOrCreateNoteRowForYNote(60 + y, modelStack);
 		if (rowStack == nullptr) {
 			continue;
 		}

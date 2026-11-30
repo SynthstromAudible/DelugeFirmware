@@ -4,17 +4,33 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_view.h"
 #include "hid/display/display.h"
+#include "memory/heaps.h"
 #include "midi_device.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/change_scale.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
+#include "playback/render_requests.h"
 #include "util/notify.h"
 
 namespace MIDITranspose {
 
+namespace {
+/// A run of MIDI transposes joins one undo step, so a transpose clip playing for minutes is one UNDO and cannot push
+/// the user's edits out of the history; anything else the user does starts a new step.
+constexpr deluge::edits::StepOpening kTransposeStep{.type = ActionType::MIDI_TRANSPOSE,
+                                                    .addition = ActionAddition::ALLOWED};
+} // namespace
+
 MIDITransposeControlMethod controlMethod;
 
 void doTranspose(bool on, int32_t newNoteOrCC) {
+	if (deluge::memory::onRenderTier()) {
+		// A sequenced transpose clip plays on the render, which must not allocate: the interaction tier applies it
+		deluge::playback::postMidiTranspose(on, newNoteOrCC);
+		return;
+	}
 	bool doRender = false;
 
 	if (on) {
@@ -46,13 +62,15 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 				}
 				int32_t steps = octaves * currentSong->project.scale.key.modeNotes.count() + degree;
 
-				currentSong->transposeAllScaleModeClips(steps, false);
+				(void)deluge::edits::change_scale(
+				    *currentSong, deluge::edits::scale::Transpose{.amount = steps, .chromatic = false}, kTransposeStep);
 
 				doRender = true;
 			}
 		}
 		else {
-			currentSong->transposeAllScaleModeClips(semitones, true);
+			(void)deluge::edits::change_scale(
+			    *currentSong, deluge::edits::scale::Transpose{.amount = semitones, .chromatic = true}, kTransposeStep);
 
 			doRender = true;
 		}

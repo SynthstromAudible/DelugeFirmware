@@ -36,6 +36,7 @@
 #include "model/note/note_row.h"
 #include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample_recorder.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -1271,7 +1272,7 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	// get song root note
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural);
+	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural, true, songSpelling());
 
 	// get song scale
 	const char* scaleName = getScaleName(currentSong->project.scale.key.getCurrentScale());

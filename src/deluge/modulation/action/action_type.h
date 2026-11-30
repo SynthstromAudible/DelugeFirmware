@@ -50,4 +50,6 @@ enum class ActionType {
 	NOTEROW_ROTATE,
 	NOTEROW_LENGTH_EDIT,
 	NOTEROW_HORIZONTAL_SHIFT,
+	SCALE_CHANGE,   ///< A change of the song's key or scale (ChangeScale).
+	MIDI_TRANSPOSE, ///< A MIDI transpose: a run of them joins one step.
 };

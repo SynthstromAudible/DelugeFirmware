@@ -30,4 +30,6 @@ public:
 	Note* notes;
 	CopiedNoteRow* next;
 	int16_t yNote{};
+	/// Semitones from the in-scale row this was displayed on: an accidental is pasted beside its row.
+	int8_t accidentalOffset{};
 };

@@ -1,0 +1,86 @@
+#include "music/musical_key.h"
+#include "music/preset_scales.h"
+#include "music/spelling.h"
+
+#include <cppspec.hpp>
+
+#include <cstdint>
+
+using namespace deluge::music;
+
+namespace {
+
+MusicalKey key_of(int16_t root, NoteSet notes) {
+	MusicalKey key;
+	key.rootNote = root;
+	key.modeNotes = notes;
+	return key;
+}
+
+bool flats(int16_t root, NoteSet notes) {
+	return prefers_flats(key_of(root, notes));
+}
+
+} // namespace
+
+// Ported from main fdfa07dde's tests/unit/scale_tests.cpp (MusicalKeyTest.prefersFlats, .accidentalAnchor).
+// clang-format off
+describe spelling("key-based spelling", ${
+	it("spells keys whose relative major is F, Bb, Eb, Ab or Db with flats, and every other key with sharps", _ {
+		expect(flats(0, presetScaleNotes[MAJOR_SCALE])).to_equal(false);      // C major
+		expect(flats(5, presetScaleNotes[MAJOR_SCALE])).to_equal(true);       // F major
+		expect(flats(10, presetScaleNotes[MAJOR_SCALE])).to_equal(true);      // Bb major
+		expect(flats(7, presetScaleNotes[MAJOR_SCALE])).to_equal(false);      // G major
+		expect(flats(2, presetScaleNotes[MINOR_SCALE])).to_equal(true);       // D minor
+		expect(flats(9, presetScaleNotes[MINOR_SCALE])).to_equal(false);      // A minor
+		expect(flats(4, presetScaleNotes[MINOR_SCALE])).to_equal(false);      // E minor
+		expect(flats(0, presetScaleNotes[MINOR_SCALE])).to_equal(true);       // C minor
+		expect(flats(2, presetScaleNotes[DORIAN_SCALE])).to_equal(false);     // D dorian (parent C)
+		expect(flats(7, presetScaleNotes[MIXOLYDIAN_SCALE])).to_equal(false); // G mixolydian (parent C)
+		expect(flats(6, presetScaleNotes[MAJOR_SCALE])).to_equal(false);      // F# major
+		expect(flats(1, presetScaleNotes[MAJOR_SCALE])).to_equal(true);       // Db major
+		expect(flats(10, NoteSet({0, 3, 5, 7, 10}))).to_equal(true);          // Bb pentatonic minor (parent Db)
+		expect(flats(0, NoteSet({0, 2, 3, 5, 7, 8, 11}))).to_equal(true);     // C harmonic minor
+	});
+
+	it("reads a root outside 0..11 by its pitch class", _ {
+		expect(flats(-7, presetScaleNotes[MAJOR_SCALE])).to_equal(true);
+		expect(flats(65, presetScaleNotes[MAJOR_SCALE])).to_equal(true);
+	});
+
+	it("tells whether a note of any octave is in the key", _ {
+		const MusicalKey c_major = key_of(0, presetScaleNotes[MAJOR_SCALE]);
+		expect(is_in_key(c_major, 64)).to_equal(true);
+		expect(is_in_key(c_major, 64 - 36)).to_equal(true);
+		expect(is_in_key(c_major, 61)).to_equal(false);
+		expect(is_in_key(c_major, -1)).to_equal(true); // B
+	});
+
+	it("anchors an out-of-key note on the in-key note below it with sharps, above it with flats", _ {
+		MusicalKey key = key_of(0, presetScaleNotes[MAJOR_SCALE]);
+		expect(accidental_anchor(key, 61, Spelling::Sharps)).to_equal(60);
+		expect(accidental_anchor(key, 61, Spelling::Flats)).to_equal(62);
+		expect(accidental_anchor(key, 70, Spelling::Flats)).to_equal(71);
+		expect(accidental_anchor(key, 71, Spelling::Flats)).to_equal(71);
+		expect(accidental_anchor(key, 71, Spelling::Sharps)).to_equal(71);
+
+		key.modeNotes = NoteSet({0, 3, 5, 7, 10}); // C pentatonic minor
+		expect(accidental_anchor(key, 61, Spelling::Sharps)).to_equal(60);
+		expect(accidental_anchor(key, 62, Spelling::Sharps)).to_equal(60);
+		expect(accidental_anchor(key, 61, Spelling::Flats)).to_equal(63);
+		expect(accidental_anchor(key, 71, Spelling::Flats)).to_equal(72);
+	});
+
+	it("spells a SpelledKey once and anchors through it", _ {
+		const SpelledKey f_major{key_of(5, presetScaleNotes[MAJOR_SCALE])};
+		expect(f_major.spelling == Spelling::Flats).to_equal(true);
+		expect(f_major.display_anchor(61)).to_equal(62); // Db on the D row
+		expect(f_major.display_anchor(62)).to_equal(62);
+		const SpelledKey g_major{key_of(7, presetScaleNotes[MAJOR_SCALE])};
+		expect(g_major.spelling == Spelling::Sharps).to_equal(true);
+		expect(g_major.display_anchor(61)).to_equal(60); // C# on the C row
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(spelling)

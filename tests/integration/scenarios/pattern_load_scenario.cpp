@@ -150,7 +150,7 @@ bool addFixtureNotes() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* ms = currentSong->setupModelStackWithCurrentClip(memory);
 		const int32_t yNote = g_clip->getYNoteFromYDisplay(yDisplay, currentSong);
-		ModelStackWithNoteRow* rowStack = g_clip->getOrCreateNoteRowForYNote(yNote, ms, nullptr);
+		ModelStackWithNoteRow* rowStack = g_clip->getOrCreateNoteRowForYNote(yNote, ms);
 		NoteRow* row = (rowStack != nullptr) ? rowStack->getNoteRowAllowNull() : nullptr;
 		if (row == nullptr) {
 			g_report.fail("no note row for a fixture note");

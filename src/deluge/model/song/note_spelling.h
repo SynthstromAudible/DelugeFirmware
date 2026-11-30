@@ -1,5 +1,5 @@
 /*
- * Copyright © 2017-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -17,15 +17,8 @@
 
 #pragma once
 
-#include "model/consequence/consequence.h"
-#include <cstdint>
+#include "music/spelling.h"
 
-class ConsequenceScaleAddNote final : public Consequence {
-public:
-	ConsequenceScaleAddNote(int32_t newNoteWithinOctave);
-	Error revert(TimeType time, ModelStack* modelStack) override;
-	/// @return Its own bytes: it holds nothing else.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-
-	uint8_t noteWithinOctave;
-};
+/// @return How note names are spelled: as the current song's key is (music::spelling_of), sharps when there is no song.
+///         The one place engine code asks.
+[[nodiscard]] deluge::music::Spelling songSpelling();

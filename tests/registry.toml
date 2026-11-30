@@ -1740,6 +1740,18 @@ job = "model"
 runtime_s = 2
 
 [[harness]]
+name = "scale-change"
+template = "scenario-driver"
+kind = "unit"
+gates = "scale changes on a scale-mode clip keep the scale, move notes by their anchors and undo exactly"
+areas = ["platform", "host-app", "storage", "model", "synth", "effects"]
+scenario = "scale_change"
+tier = "pr"
+job = "model"
+runtime_s = 2
+variants = ["asan"]
+
+[[harness]]
 name = "document-version"
 template = "scenario-driver"
 kind = "unit"

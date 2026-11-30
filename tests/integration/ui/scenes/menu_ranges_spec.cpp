@@ -9,6 +9,8 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "music/note_set.h"
+#include "project/song.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -90,11 +92,9 @@ MenuContext host_context() {
 
 /// @brief Saves and restores every `FlashStorage::defaultRanges` slot, plus the global the comparisons steer.
 ///
-/// `defaultUseSharps` decides which note table `format_range_key` reads. An example that moved either and did not put
-/// it back would steer the next one.
+/// An example that moved one and did not put it back would steer the next one.
 struct RangeStorageGuard {
 	std::array<FlashStorage::DefaultRange, FlashStorage::NUM_DEFAULT_RANGE_SLOTS> saved{};
-	bool saved_sharps = FlashStorage::defaultUseSharps;
 
 	RangeStorageGuard() {
 		for (size_t i = 0; i < saved.size(); i++) {
@@ -107,9 +107,15 @@ struct RangeStorageGuard {
 		for (size_t i = 0; i < saved.size(); i++) {
 			FlashStorage::defaultRanges[i] = saved[i];
 		}
-		FlashStorage::defaultUseSharps = saved_sharps;
 	}
 };
+
+/// C major: a key spelled with sharps.
+deluge::music::MusicalKey c_major_key() {
+	deluge::music::MusicalKey key;
+	key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+	return key;
+}
 
 struct Rig {
 	spec::SongFixture song = spec::make_synth_song();
@@ -387,12 +393,15 @@ describe menu_range_text("scenes::menu Kind::Range -- the spellings", $ {
 		}
 	});
 
-	it("spells a note end as main does, in both sharps and flats", _ {
+	it("spells a note end as main does, with sharps in a sharp key and flats in a flat one", _ {
 		RangeStorageGuard guard;
 		char scratch[deluge::ui::widgets::oled::kRangeTextMax];
-		const MenuContext ctx = host_context();
+		MenuContext ctx = host_context();
+		deluge::project::Song model;
+		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		ctx.model = &model;
 		for (const bool sharps : {true, false}) {
-			FlashStorage::defaultUseSharps = sharps;
+			model.scale.key.rootNote = sharps ? 0 : 5; // C major, F major
 			for (int32_t v = 0; v <= 11; v++) {
 				const std::string path = std::string{"key/"} + (sharps ? "sharps/" : "flats/") + std::to_string(v);
 				expect(path + " " + std::string(nodes::format_range_key(v, &ctx, std::span{scratch})))
@@ -559,8 +568,9 @@ describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
 		{
 			RangeStorageGuard guard;
 			FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_KEY] = {.lower = 1, .upper = 4};
-			FlashStorage::defaultUseSharps = true;
 			Rig k;
+			// The key's ends are spelled as the song's key is (main #5345): C major, so with sharps
+			k.song.song->project.scale.key = c_major_key();
 			(void)k.open(nodes::default_key);
 			k.shell.tick(5);
 			k.shell.tick(15);
@@ -568,6 +578,7 @@ describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
 
 			Rig k64{board_64(), profile_64()};
 			FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_KEY] = {.lower = 1, .upper = 4};
+			k64.song.song->project.scale.key = c_major_key();
 			(void)k64.open(nodes::default_key);
 			k64.shell.tick(5);
 			k64.shell.tick(15);
