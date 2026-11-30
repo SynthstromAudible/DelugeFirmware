@@ -1183,31 +1183,60 @@ sizes" below) and the 2× path decimated through the 4-coefficient allpass half-
 
 Two SUPER sounds through the same pool (`WarpPoolSound`), osc 2 a triangle in each, the same controls (SUPER at
 spread 0.36, seven copies): SUPER alone (1×: it is the only slot), and SUPER beside FM phase from osc 2 (2×). Cycles
-per voice-sample, mean ± sd over three runs, 2026-11-30:
+per voice-sample, mean ± sd over three runs, 2026-11-30, with the copy step inline and one voice's copies in lanes
+beside a read warp ("SUPER on one voice" below); the first build's figures in brackets.
 
 | case | n = 32 | n = 64 | n = 128 |
 |---|---|---|---|
-| fp_pool_warp_super_1 | 654.75 ± 0.46 | 598.99 ± 0.71 | 569.44 ± 2.31 |
-| fp_pool_warp_super_2 | 591.90 ± 23.46 | 554.59 ± 0.60 | 527.32 ± 0.71 |
-| fp_pool_warp_super_4 | 407.79 ± 0.12 | 354.30 ± 0.32 | 330.98 ± 5.92 |
-| fp_pool_warp_super_pm_1 | 2,193.04 ± 2.03 | 1,956.74 ± 1.61 | 1,928.74 ± 2.10 |
-| fp_pool_warp_super_pm_2 | 1,469.38 ± 0.76 | 1,415.23 ± 0.47 | 1,353.29 ± 47.19 |
-| fp_pool_warp_super_pm_4 | 892.51 ± 12.12 | 838.91 ± 11.79 | 814.90 ± 11.97 |
+| fp_pool_warp_super_1 | 614.25 ± 0.60 (654.75) | 556.13 ± 0.12 (598.99) | 526.42 ± 0.38 (569.44) |
+| fp_pool_warp_super_2 | 543.41 ± 0.53 (591.90) | 488.08 ± 0.27 (554.59) | 460.41 ± 0.05 (527.32) |
+| fp_pool_warp_super_4 | 397.90 ± 0.27 (407.79) | 343.81 ± 0.03 (354.30) | 316.17 ± 0.10 (330.98) |
+| fp_pool_warp_super_pm_1 | 1,550.08 ± 0.24 (2,193.04) | 1,492.52 ± 0.22 (1,956.74) | 1,463.03 ± 0.10 (1,928.74) |
+| fp_pool_warp_super_pm_2 | 1,330.63 ± 0.14 (1,469.38) | 1,274.92 ± 0.11 (1,415.23) | 1,247.02 ± 0.11 (1,353.29) |
+| fp_pool_warp_super_pm_4 | 862.56 ± 0.18 (892.51) | 808.62 ± 0.28 (838.91) | 784.64 ± 0.27 (814.90) |
 
 - **The bank tables** (`synth::fp::kWarpSuperVoiceCosts` and `kWarpSuperWarpedVoiceCosts`, n = 128):
-  - SUPER alone: Mono 569.44, Poly2 1,054.64, Poly4 1,323.92;
-  - beside a warp: Mono 1,928.74, Poly2 2,706.58, Poly4 3,259.60.
+  - SUPER alone: Mono 526.42, Poly2 920.82, Poly4 1,264.68;
+  - beside a warp: Mono 1,463.03, Poly2 2,494.04, Poly4 3,138.56.
 
   `warp_costs_for(sound)` books a SUPER sound at seven copies whatever its count.
-- **The 1× rule pays:** SUPER alone at 1× costs 330.98 per voice-sample on Poly4, about the plain voice's 261.53 at
-  2×. Beside FM phase at 2× the same sound is 814.90, 3.1× the plain voice.
-- **The Mono bank is the dear one.** One SUPER voice beside a warp in a Mono bank costs 1,929 cycles per sample,
-  about a fifth of the A9's 9,070 per sample at 44.1 kHz. A Poly4 bank of four costs 3,260, 1.7× the one voice. A
-  two-part SUPER sound gains little from Poly2 at 1× (527 against 569 per voice).
-- **Spread:** a few cases ran one round 1 to 5 % apart from the other two (super_2 at n = 32, super_pm_2 at n = 128,
-  super_4 and super_pm_4 at n = 128); the instruction counts do not explain it, so it is timing.
-- **The plain voice held** (S1 against now, n = 128): Poly4 259.95 → 261.53, Poly2 410.57 → 410.95, Mono 669.51 →
-  667.60, dire 151.15 → 152.10, each within 1 %.
+- **The 1× rule pays:** SUPER alone at 1× costs 316.17 per voice-sample on Poly4, near the plain voice's 264.74 at
+  2×. Beside FM phase at 2× the same sound is 784.64, 3.0× the plain voice.
+- **One voice beside a warp is still the dear case:** 1,463 cycles per sample in a Mono bank, about a sixth of the
+  A9's 9,070 per sample at 44.1 kHz (1,929 before the copies went into lanes).
+- **The plain voice** (the same runs, n = 128): Mono 669.40, Poly2 417.16, Poly4 264.74, dire 154.26, within 0.3 % to
+  1.5 % of before, with the same instructions per sample: the code layout drift every image shows (below).
+
+### SUPER on one voice: copies in lanes, and a mispredicted step
+
+Three changes to the one-voice SUPER path, each measured against the copy-major build it replaced (interleaved rounds,
+n = 128, cycles per sample):
+
+| case | copy-major | copies in lanes, per sample | lanes beside a read warp only | and the copy step inline |
+|---|---|---|---|---|
+| fp_warp_super_x1_mono | 385.2 (474 in some runs) | 487.0 | 474.3 | 342.0 |
+| fp_warp_super_pm_mono | 1,688.6 | 1,237.5 | 1,233.6 | 1,233.5 |
+| fp_pool_warp_super_1 | 570.3 | 661.0 | 626.6 | 526.4 |
+| fp_pool_warp_super_pm_1 | 1,928.7 | 1,457.6 | 1,474.8 | 1,463.0 |
+
+- **Copies in lanes win only beside a read warp.** A voice's seven copies in two `Pack<f32, 4>` lanes, sample by
+  sample, save the copies' arithmetic (instructions 1,650 → 896 per sample beside PM), but each sample's table indices
+  must leave the vector pipeline for the gathers, and the next sample's phases wait on it: SUPER alone, with little
+  arithmetic to hide that behind, idled 226 cycles per sample against 80. Summing the lanes a run at a time instead
+  changed nothing (508 against 487). So one voice takes the lanes beside a read warp (FM phase, feedback, PW) and the
+  copy-major passes otherwise; both sum in copy order, so the output is the same bit for bit.
+- **The copy-major path's slow mode was one mispredicted branch per copy per sample.** SUPER alone on one voice
+  measured 385 or 474 on byte-identical code, between images and between runs of one image, and so did every SUPER
+  case (Poly4 included: hence their ± 6 to ± 15 spread). Its extra "instructions" were wrong-path ones: the bench's
+  instruction event, 0x68, counts at renaming, so it includes what a mispredict flushes. Counting event 0x10 in its
+  place showed 7.0 to 7.4 mispredicts per sample in every slow run (14 at 2×, 3 for three copies: one per copy per
+  render sample), and 0.1 to 0.9 in the fast ones. The copy step (`super_step`) was a call per copy per sample, its slot
+  tests and conditional return inside; inlined, six rounds showed no slow mode in any SUPER case, the spread fell
+  below ± 0.1, and every SUPER case ran 4 % to 27 % under its old fast figure.
+- **Layout drift:** across these images the plain cases moved by up to ± 3 % with unchanged instruction counts
+  (the plain Mono pool voice 667 to 699; the plain Poly4 oscillators up 1 % to 4 % at the last step, PM on one voice
+  17 % down), so a change of a few percent in a case whose code did not change is layout, not the change. A
+  deterministic layout for the bench (aligned hot functions and loops) would tell them apart (TODO.md).
 
 ### Band table sizes
 

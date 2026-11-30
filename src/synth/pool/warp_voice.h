@@ -384,11 +384,12 @@ using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 inline constexpr CostTable kWarpVoiceCosts{.mono = 686.13f, .poly2 = 820.30f, .poly4 = 1048.52f};
 
 /// @brief One bank of a SUPER sound alone (osc 1 a saw with seven copies, osc 2 a triangle, at 1×), cycles per sample
-/// on the A9 at n = 128: `fp_pool_warp_super_{1,2,4}` in the `float_pool_warp` bench list, measured 2026-11-30.
-inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 569.44f, .poly2 = 1054.64f, .poly4 = 1323.92f};
+/// on the A9 at n = 128: `fp_pool_warp_super_{1,2,4}` in the `float_pool_warp` bench list, measured 2026-11-30 with the
+/// copy step inline and one voice's copies in lanes beside a read warp.
+inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 526.42f, .poly2 = 920.82f, .poly4 = 1264.68f};
 /// @brief One bank of a SUPER sound beside a warp (as kWarpSuperVoiceCosts, osc 1 with FM phase from osc 2 too, at
-/// 2×): `fp_pool_warp_super_pm_{1,2,4}`, measured 2026-11-30.
-inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1928.74f, .poly2 = 2706.58f, .poly4 = 3259.60f};
+/// 2×): `fp_pool_warp_super_pm_{1,2,4}`, measured 2026-11-30 as kWarpSuperVoiceCosts.
+inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1463.03f, .poly2 = 2494.04f, .poly4 = 3138.56f};
 
 /// @brief The bank costs a pool for @p sound is built with: SUPER's tables when an oscillator has a SUPER slot (beside
 /// a warp when the sound renders at 2×, alone at 1×), else the plain voice's.
