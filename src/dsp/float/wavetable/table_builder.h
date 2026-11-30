@@ -38,7 +38,7 @@ using TransformFor = const fft::RealFft* (*)(int32_t magnitude);
 /// @brief A source: its cycle length and number of cycles.
 struct Source {
 	int32_t cycle_size; ///< Samples per cycle, 8…65536.
-	uint32_t cycles;    ///< Cycles: one or more; more than one only for a power-of-two cycle.
+	uint32_t cycles;    ///< Cycles: 1…kMaxSourceCycles; more than one only for a power-of-two cycle.
 };
 
 /// @brief Why a build did not happen.
@@ -48,8 +48,11 @@ enum class BuildError : uint8_t {
 	NO_TRANSFORM, ///< A transform the build needs is missing.
 };
 
-/// @brief Whether @p source can be built: a cycle of 8…65536 samples, at least one cycle, and a cycle that is not a
-/// power of two only as the source's one cycle.
+/// @brief The most cycles a source may have: 1024 (8 MiB of source spectra; the build resamples them to 256 frames).
+inline constexpr uint32_t kMaxSourceCycles = 1024;
+
+/// @brief Whether @p source can be built: a cycle of 8…65536 samples, 1…kMaxSourceCycles cycles, and a cycle that is
+/// not a power of two only as the source's one cycle.
 [[nodiscard]] BuildError check(Source source);
 
 /// @brief Floats in one frame's spectrum: 1024 complex bins (bin 0, DC, unused; 1…1023 the harmonics).

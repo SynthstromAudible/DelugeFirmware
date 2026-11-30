@@ -32,6 +32,10 @@ namespace {
 constexpr int32_t kMinCycle = 8;
 constexpr int32_t kMaxCycle = 65536;
 
+/// @brief A band whose peak is at or below this is silent: −120 dB against the ±1 input, above any transform's
+/// rounding residue (a constant's non-power-of-two DFT leaves ~1e-13 in every bin).
+constexpr f32 kSilentPeak = 1e-6f;
+
 /// @brief Whether a build of @p source as @p kind maps its frames.
 [[nodiscard]] bool maps_frames(Source source, Kind kind) {
 	return source.cycles > 1
@@ -41,7 +45,8 @@ constexpr int32_t kMaxCycle = 65536;
 } // namespace
 
 BuildError check(Source source) {
-	if (source.cycle_size < kMinCycle || source.cycle_size > kMaxCycle || source.cycles == 0) {
+	if (source.cycle_size < kMinCycle || source.cycle_size > kMaxCycle || source.cycles == 0
+	    || source.cycles > kMaxSourceCycles) {
 		return BuildError::NOT_LOADABLE;
 	}
 	if (!std::has_single_bit(static_cast<uint32_t>(source.cycle_size)) && source.cycles > 1) {
@@ -64,6 +69,10 @@ ScratchSizes scratch_sizes(Source source, Kind kind) {
 TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformFor transforms)
     : source_{source}, kind_{kind}, scratch_{scratch}, transforms_{transforms} {
 	assert(check(source) == BuildError::NONE);
+	[[maybe_unused]] const ScratchSizes sizes = scratch_sizes(source, kind);
+	assert(scratch.spectra_in.size() >= sizes.spectra_in && scratch.spectra_out.size() >= sizes.spectra_out
+	       && scratch.weights.size() >= sizes.weights && scratch.cycle.size() >= sizes.cycle
+	       && scratch.bins.size() >= sizes.bins);
 }
 
 std::span<f32> TableBuilder::cycle_input() const {
@@ -164,10 +173,10 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 				peak = std::max(peak, std::fabs(x));
 			}
 		}
-		peaks[b] = peak;
-		if (peak == 0.f) {
-			continue;
+		if (peak <= kSilentPeak) {
+			continue; // silent: zero samples, gain 0
 		}
+		peaks[b] = peak;
 		const f32 to_q15 = 32767.f / peak;
 		const std::size_t row = row_samples(b);
 		int16_t* band = table.data() + band_offset(frames, b);

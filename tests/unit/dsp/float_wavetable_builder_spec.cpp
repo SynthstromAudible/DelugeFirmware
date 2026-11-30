@@ -253,6 +253,9 @@ describe float_wavetable_builder_spec_body("float wavetable builder", ${
 		expect(static_cast<int>(wavetable::check({.cycle_size = 600, .cycles = 1}))).to_equal(static_cast<int>(BuildError::NONE));
 		expect(static_cast<int>(wavetable::check({.cycle_size = 8, .cycles = 4}))).to_equal(static_cast<int>(BuildError::NONE));
 		expect(static_cast<int>(wavetable::check({.cycle_size = 65536, .cycles = 1}))).to_equal(static_cast<int>(BuildError::NONE));
+		expect(static_cast<int>(wavetable::check({.cycle_size = 2048, .cycles = 1024}))).to_equal(static_cast<int>(BuildError::NONE));
+		expect(static_cast<int>(wavetable::check({.cycle_size = 2048, .cycles = 1025}))).to_equal(static_cast<int>(BuildError::NOT_LOADABLE));
+		expect(static_cast<int>(wavetable::check({.cycle_size = 8, .cycles = 2097152}))).to_equal(static_cast<int>(BuildError::NOT_LOADABLE));
 	});
 	it("synthesises each band from its harmonics, scaled by its gain", _ {
 		const std::vector<Series> frames{series(1023, 1), series(1023, 2), series(1023, 3), series(1023, 4)};
@@ -314,6 +317,20 @@ describe float_wavetable_builder_spec_body("float wavetable builder", ${
 		for (double offset : {0.0, 0.7}) {
 			dc.offset = offset;
 			const Built built = build({dc, dc}, 2048, Kind::PLAIN);
+			expect(static_cast<int>(built.error)).to_equal(static_cast<int>(BuildError::NONE));
+			for (f32 g : built.gain) {
+				expect(g).to_equal(0.f);
+			}
+			expect(std::all_of(built.table.begin(), built.table.end(), [](int16_t s) { return s == 0; })).to_be_true();
+		}
+	});
+	it("stays silent on a DC-only cycle that is not a power of two", _ {
+		Series dc;
+		dc.amplitude.assign(2, 0.0);
+		dc.phase.assign(2, 0.0);
+		dc.offset = 0.7;
+		for (int32_t size : {600, 601}) {
+			const Built built = build({dc}, size, Kind::PLAIN);
 			expect(static_cast<int>(built.error)).to_equal(static_cast<int>(BuildError::NONE));
 			for (f32 g : built.gain) {
 				expect(g).to_equal(0.f);
