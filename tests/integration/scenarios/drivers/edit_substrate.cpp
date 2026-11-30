@@ -1401,7 +1401,8 @@ void testTwoOutputsOneIdInFile() {
 	{
 		// Room for an instance is storage, not an instance
 		const uint32_t before = deluge::model::topology_generation();
-		(void)deluge::edits::writes::reserve(*synths[0], 1);
+		deluge::edits::Context reserve_ctx{*song, song->project};
+		(void)deluge::edits::writes::reserve(reserve_ctx, *synths[0], 1);
 		check(deluge::model::topology_generation() == before,
 		      "topology: reserving room for an output's instances does not mark the topology");
 	}

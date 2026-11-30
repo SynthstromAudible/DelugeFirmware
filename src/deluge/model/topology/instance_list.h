@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "model/clip/clip_instance_vector.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -34,14 +33,6 @@ class Clip;
 class Song;
 
 namespace deluge::model {
-
-/// @return The view of @p instance the render reads.
-[[nodiscard]] inline InstanceView view_of(const ClipInstance& instance) noexcept {
-	return {.id = instance.id.value_or(project::InstanceId{}),
-	        .clip = instance.clip,
-	        .pos = instance.pos,
-	        .length = instance.length};
-}
 
 /// @brief Finds the clip a record names: how InstanceList resolves a record's ClipId when it reads the records.
 using ClipResolver = Clip* (*)(const ::Song& song, project::ClipId clip);

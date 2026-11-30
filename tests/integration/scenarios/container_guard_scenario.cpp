@@ -54,11 +54,11 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/remove_kit_row.h"
 #include "model/edits/set_param_value.h"
@@ -76,6 +76,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
 #include "model/topology/instance_table.h"
+#include "model/topology/render_instances.h"
 #include "model/voice/voice_part.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
@@ -979,15 +980,12 @@ void editLeg() {
 		break;
 	}
 	case Leg::Arrange: {
-		g_step = "clipInstances";
+		g_step = "instance";
 		Output* output = g_clip->output;
-		// Raw, as the guard sees any edit of the vector; the operation republishes the instance table after it
-		deluge::model::InstanceOperation operation{currentSong};
-		const int32_t i = output->clipInstances.insertSorted(0).value_or(-1);
-		if (i >= 0) {
-			output->clipInstances[i].length = g_clip->loopLength();
-			output->clipInstances[i].clip = g_clip;
-			output->clipInstances.erase(output->clipInstances.begin() + i);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		if (const std::optional<deluge::project::InstanceId> id =
+		        deluge::edits::writes::insert(ctx, *output, g_clip, 0, g_clip->loopLength())) {
+			deluge::edits::writes::erase(ctx, *output, *id);
 		}
 		break;
 	}

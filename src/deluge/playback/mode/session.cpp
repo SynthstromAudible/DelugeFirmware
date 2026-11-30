@@ -24,7 +24,6 @@
 #include "io/debug/log.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"

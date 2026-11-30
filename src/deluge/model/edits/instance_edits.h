@@ -10,7 +10,7 @@
 #include <utility>
 
 class Clip;
-class ClipInstance;
+class Song;
 class Output;
 
 namespace deluge::project {
@@ -21,8 +21,8 @@ class Topology;
 /// inverse, made from the data it replaced, so undo and redo restore an instance under the id it had.
 namespace deluge::edits {
 
-/// @return The index of the instance with @p id in @p output's arrangement, or nullopt.
-[[nodiscard]] std::optional<int32_t> instance_index(const Output& output, project::InstanceId id);
+/// @return The index of the instance with @p id in @p output's arrangement in @p song, or nullopt.
+[[nodiscard]] std::optional<int32_t> instance_index(const ::Song& song, const Output& output, project::InstanceId id);
 
 /// @brief [interaction] Removes the instance @p id from @p output's arrangement, then its clip if that is an
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
@@ -62,7 +62,7 @@ void swap(Context& ctx, Output& a, Output& b);
 
 /// @brief Makes room for @p count more instances in @p output's arrangement.
 /// @return Whether there is room.
-[[nodiscard]] bool reserve(Output& output, std::size_t count);
+[[nodiscard]] bool reserve(Context& ctx, Output& output, std::size_t count);
 
 } // namespace writes
 

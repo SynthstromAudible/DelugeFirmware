@@ -27,7 +27,6 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/project_bridge/lane_target.h"

@@ -1,14 +1,12 @@
-"""Every reader of the arrangement's instances reads the published instance table or the records, never an
-output's instance list.
+"""The arrangement's instances live only in the model's records: no file under src/ names an output's instance list.
 
-Fails if a file under src/ names `clipInstances`, but for the list's own member and type and the instance store's
-mirror in model/edits/instance_edits.cpp (all of which go when the lists do). Readers read
-`deluge::model::instances_of` (model/topology/render_instances.h): the published instance table, or the records for a
-song with no table.
+Fails if a file under src/ names `clipInstances` outside a string (the song file's attribute keeps that name). Every
+reader reads `deluge::model::instances_of` (model/topology/render_instances.h): the published instance table, or the
+records for a song with no table; every write is an instance Edit or a model write in model/edits/instance_edits.cpp.
 
 Gate render-instance-reads:
-    no file under src/ but the list's own definitions and the instance store reads an output's instance list:
-    every reader reads the published instance table or the records
+    no file under src/ names an output's instance list: the instances are the records', read through the published
+    instance table or the records themselves
 """
 
 import re
@@ -16,13 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED = {
-    "src/deluge/model/edits/instance_edits.cpp",
-    "src/deluge/model/output.h",
-    "src/deluge/model/clip/clip_instance.h",
-    "src/deluge/model/clip/clip_instance.cpp",
-    "src/deluge/model/clip/clip_instance_vector.h",
-}
+ALLOWED: set[str] = set()
 
 
 def _strip_comments(text: str) -> str:

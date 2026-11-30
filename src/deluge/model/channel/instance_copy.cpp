@@ -23,7 +23,6 @@
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/output.h"

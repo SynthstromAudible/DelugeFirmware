@@ -36,7 +36,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
-#include "model/clip/clip_instance.h"
 #include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/model_stack.h"

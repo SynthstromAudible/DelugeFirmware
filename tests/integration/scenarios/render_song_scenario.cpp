@@ -117,7 +117,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_effect.h"
@@ -1013,12 +1012,12 @@ void dumpTakeInstances(const char* tag = "RS-TAKE-INSTANCE") {
 	const auto& arranged = currentSong->live.clips.arrangement_only_clips;
 	int32_t total = 0;
 	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
-		total += static_cast<int32_t>(std::ssize(output->clipInstances));
+		total += deluge::model::instances_of(*currentSong, *output).size();
 	}
 	printf("%s n=%d\n", tag, static_cast<int>(total));
 	int32_t o = 0;
 	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next, o++) {
-		for (const ClipInstance& instance : output->clipInstances) {
+		for (const deluge::model::InstanceView instance : deluge::model::instances_of(*currentSong, *output)) {
 			std::string clip = "-";
 			if (instance.clip != nullptr) {
 				const auto s = std::ranges::find(session_clips, instance.clip);

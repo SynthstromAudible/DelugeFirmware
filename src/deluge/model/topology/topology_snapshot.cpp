@@ -19,7 +19,6 @@
 
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"

@@ -38,7 +38,6 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/midi_drum.h"

@@ -19,7 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
-#include "model/clip/clip_instance_vector.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
 #include "modulation/params/param.h"
@@ -105,7 +104,6 @@ public:
 	virtual bool matchesPreset(OutputType otherType, int32_t channel, int32_t channelSuffix, char const* otherName,
 	                           char const* dirPath) = 0;
 
-	ClipInstanceVector clipInstances{};
 	/// [load] The instances read from the file, by position, until Song::readFromFile resolves their clips and puts
 	/// them in the arrangement.
 	deluge::OrderedPosVector<LoadedInstance> loaded_instances;

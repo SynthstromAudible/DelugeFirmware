@@ -27,7 +27,6 @@
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/state_access.h"
 #include "model/channel/instance_copy.h"
-#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
@@ -387,23 +386,27 @@ std::string clip_list_incoherence(const ClipArray& clips, std::span<const deluge
 	return {};
 }
 
-std::string instance_incoherence(Output& output, const deluge::project::Track& track) {
-	if (output.clipInstances.size() != track.instances.size()) {
+/// @return Why the published instance table's track for @p output is not @p track's instances, or empty.
+std::string instance_incoherence(const Output& output, const deluge::project::Track& track) {
+	const deluge::model::InstanceTable* table = deluge::model::instances_table_of(*currentSong);
+	const deluge::model::TrackInstances* published = table != nullptr ? table->find(output) : nullptr;
+	if (published == nullptr) {
+		return {}; // no table yet, or an output it does not hold yet: the render reads its records
+	}
+	if (published->views.size() != track.instances.size()) {
 		return "track " + std::to_string(std::to_underlying(track.id)) + ": instance count differs";
 	}
-	size_t i = 0;
-	for (const ClipInstance& instance : output.clipInstances) {
+	for (size_t i = 0; i < track.instances.size(); i++) {
+		const deluge::model::InstanceView& view = published->views[i];
 		const deluge::project::Instance& recorded = track.instances[i];
-		const uint32_t clip = instance.clip != nullptr ? instance.clip->id() : 0;
-		if (!instance.id || *instance.id != recorded.id || instance.pos != recorded.pos
-		    || instance.length != recorded.length || deluge::project::ClipId{clip} != recorded.clip) {
-			return "track " + std::to_string(std::to_underlying(track.id)) + ": " + mismatch("instances", i)
-			       + (instance.id ? "" : " (no id)") + " pos " + std::to_string(instance.pos) + "/"
-			       + std::to_string(recorded.pos) + " length " + std::to_string(instance.length) + "/"
-			       + std::to_string(recorded.length) + " clip " + std::to_string(clip) + "/"
-			       + std::to_string(std::to_underlying(recorded.clip));
+		const uint32_t clip = view.clip != nullptr ? view.clip->id() : 0;
+		if (view.id != recorded.id || view.pos != recorded.pos || view.length != recorded.length
+		    || deluge::project::ClipId{clip} != recorded.clip) {
+			return "track " + std::to_string(std::to_underlying(track.id)) + ": " + mismatch("instances", i) + " pos "
+			       + std::to_string(view.pos) + "/" + std::to_string(recorded.pos) + " length "
+			       + std::to_string(view.length) + "/" + std::to_string(recorded.length) + " clip "
+			       + std::to_string(clip) + "/" + std::to_string(std::to_underlying(recorded.clip));
 		}
-		++i;
 	}
 	return {};
 }
