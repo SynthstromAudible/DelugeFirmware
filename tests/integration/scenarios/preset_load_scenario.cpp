@@ -38,11 +38,11 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/load/preset_load_session.h"
-#include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/walks/preset_navigation.h"
 #include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -293,25 +293,26 @@ constexpr const char* kNavBehindOther = "NAV06";
 /// first preset.
 constexpr const char* kNavPileFrom = "NAV22";
 constexpr const char* kNavPileWrapped = "NAV00";
-/// From kNavPileWrapped, on and then seventy more at once: past the landing window's trimmed edge main reads again from
-/// the landed NAV01 and takes the first preset past it, whatever is left of the pile.
-constexpr const char* kNavPileReadAgain = "NAV02";
+/// From kNavPileWrapped, on and then seventy more at once: the pile moves from the landed NAV01 by all seventy, past
+/// the folder's end to its start, which is NAV01, the clip's NAV00 left out as it plays in the session. `main` reads
+/// again at its 20-entry window's edge and takes the preset past NAV01, NAV02, dropping the rest of the pile (D241).
+constexpr const char* kNavPileReadAgain = "NAV01";
 constexpr int32_t kNavLongPile = 70;
 /// From kNavPileBackFrom, back and then three more back at once: the first lands on NAV09, the last entry of the window
 /// read leftwards from NAV10, and the pile moves from there.
 constexpr const char* kNavPileBackFrom = "NAV10";
 constexpr const char* kNavPileBack = "NAV06";
-/// A pile landing on an Instrument in memory keeps main's oldNameString, the file landed on before it. The clip's kit,
+/// A pile whose landing is an Instrument in memory moves from that Instrument, found by it. The clip's kit,
 /// renamed kNavHibernateName and edited, hibernates when a turn back replaces it with kNavHibernateTurn. Then from
 /// kNavInstrumentFrom, on lands on NAV03; two more, made behind it, land on the hibernating kit; thirty
-/// more, made behind that, run past the window's trimmed edge, which reads again from NAV03 and takes the
-/// first preset past it.
+/// more, made behind that, move from it by all thirty, past the folder's end to its start, NAV00. `main` reads
+/// again at its 20-entry window's edge from NAV03 and takes the first preset past it, NAV04 (D241).
 constexpr const char* kNavHibernateName = "NAV05";
 constexpr const char* kNavHibernateTurn = "NAV04";
 constexpr const char* kNavInstrumentFrom = "NAV02";
 constexpr int32_t kNavInstrumentPile = 2;
 constexpr int32_t kNavPastWindowPile = 30;
-constexpr const char* kNavFromInstrument = "NAV04";
+constexpr const char* kNavFromInstrument = "NAV00";
 /// A pile behind a turn whose load fails: main's `doPresetNavigation` returns the error, and the detents that piled up
 /// arrive as a turn of their own, which moves one preset from the clip's own kit. kNavFailDir holds FAIL0..FAIL4, of
 /// which kNavFailBroken is no preset at all: from kNavFailFrom, a turn on, and two more made while its load reads the
@@ -1471,6 +1472,7 @@ bool g_navThirdBehindWalk = false;
 /// landed on and the wraps it carried, and the other kit made kNavWrapInSong for it with what it was called, where,
 /// and the clips of it the act stopped, all put back afterwards.
 deluge::gui::PresetNavigation g_navWrapWalk;
+deluge::gui::shell_host::HostLister g_navWrapLister;
 int32_t g_navWrapMove = 0;
 Wait g_navWrapWait{g_report, "the navigate walk finishing", kMaxLegTicks};
 std::array<std::string, 3> g_navWrapLanded{};
@@ -1753,7 +1755,7 @@ void armNavWrapMove() {
 	if (g_navWrapMove > 0) {
 		spec.pile = g_navWrapWalk.landing();
 	}
-	g_navWrapWalk.arm(deluge::gui::presetFolderReader, spec);
+	g_navWrapWalk.arm(g_navWrapLister, spec);
 }
 
 /// Set pile-wrapped-twice up and start its first move. @return False when the song has no second kit to use.
@@ -1785,13 +1787,13 @@ bool runNavWrapMachine() {
 		return false;
 	}
 	const auto landed = g_navWrapWalk.result();
-	if (!landed.has_value() || *landed == nullptr) {
+	if (!landed.has_value() || !g_navWrapWalk.landing().has_value()) {
 		g_navWrapMove = static_cast<int32_t>(kNavWrapMoves.size());
 		return false;
 	}
-	g_navWrapLanded[g_navWrapMove] = g_navWrapWalk.landing().landed;
-	g_navWrapWraps[g_navWrapMove] = g_navWrapWalk.landing().wraps;
-	g_navWrapLandedInstrument = (*landed)->instrument;
+	g_navWrapLanded[g_navWrapMove] = g_navWrapWalk.landing()->landed;
+	g_navWrapWraps[g_navWrapMove] = g_navWrapWalk.landing()->wraps;
+	g_navWrapLandedInstrument = landed->instrument;
 	if (++g_navWrapMove < static_cast<int32_t>(kNavWrapMoves.size())) {
 		armNavWrapMove();
 		return true;
@@ -2573,10 +2575,9 @@ void checkAcquireAct() {
 		const Error error = deluge::gui::instrumentLoad.lastError();
 		const bool kept = output == g_slotStallOutputBefore && name == g_aqNameBefore;
 		const bool idle = !deluge::gui::presetAcquirer.inFlight();
-		const int32_t giveUps = deluge::gui::instrumentLoad.navigationGiveUps();
-		printf("AQ-NAV-STALL error=%d kept=%d idle=%d giveUps=%d before=%s name=%s\n", static_cast<int>(error),
-		       kept ? 1 : 0, idle ? 1 : 0, giveUps, g_aqNameBefore.c_str(), name.c_str());
-		if (error != Error::SD_CARD || !kept || !idle || giveUps != 0) {
+		printf("AQ-NAV-STALL error=%d kept=%d idle=%d before=%s name=%s\n", static_cast<int>(error), kept ? 1 : 0,
+		       idle ? 1 : 0, g_aqNameBefore.c_str(), name.c_str());
+		if (error != Error::SD_CARD || !kept || !idle) {
 			g_report.fail("AQ-NAV-STALL a navigate whose folder open never answered must give up with the card error, "
 			              "leave the clip on the instrument it had, and leave nothing in flight");
 		}

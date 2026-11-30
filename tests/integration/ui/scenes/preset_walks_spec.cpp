@@ -6,6 +6,7 @@
 
 #include "gui/ui/browser/default_name.h"
 #include "gui/ui/shell_host/walks/confirm_preset.h"
+#include "gui/ui/shell_host/walks/preset_navigation.h"
 #include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "gui/ui/shell_host/walks/walk_listing.h"
@@ -19,6 +20,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <strings.h>
 
@@ -75,6 +77,22 @@ deluge::gui::ConfirmPreset confirm_on(FakeLister& lister, std::string name, Avai
 	               .dirPath = "SYNTHS",
 	               .name = std::move(name)});
 	return c;
+}
+
+/// @return A turn from @p name in SYNTHS by @p offset, armed on @p lister; @p old is the instrument turned from.
+deluge::gui::PresetNavigation turn_on(FakeLister& lister, std::string name, int32_t offset, Instrument* old,
+                                      Availability availability = Availability::ANY,
+                                      std::optional<deluge::storage::NavigationPile> pile = std::nullopt) {
+	deluge::gui::PresetNavigation n;
+	n.arm(lister, {.walk = deluge::storage::AcquireWalk::Navigate,
+	               .outputType = OutputType::SYNTH,
+	               .availability = availability,
+	               .dirPath = "SYNTHS",
+	               .name = std::move(name),
+	               .offset = offset,
+	               .pile = std::move(pile),
+	               .oldInstrument = old});
+	return n;
 }
 
 /// @brief A synth song whose synth has an active session clip; current for the example.
@@ -348,6 +366,126 @@ describe preset_walks("the preset walks", $ {
 			lister.fail(static_cast<int16_t>(Error::SD_CARD));
 			expect(c.tick()).to_be_false();
 			expect(error_of(c.result())).to_equal(static_cast<int>(Error::SD_CARD));
+		});
+	});
+
+	context("PresetNavigation", _ {
+		it("lists the old preset's folder with the song's synths, no folders, and steps one on either way", _ {
+			Scope scope;
+			scope.song.clip->activeIfNoSolo = false; // the old synth stays listed
+			const uint64_t old = id_of(scope.song.instrument);
+			const std::vector<FakeEntry> folder{{"A.XML"}, {"B.XML", false, true, old}, {"C.XML"}};
+			FakeLister lister;
+			auto forward = turn_on(lister, "B", 1, scope.song.instrument);
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
+			expect(lister.requested.back().allow_folders).to_be_false();
+			expect(static_cast<int>(lister.requested.back().song_instruments))
+			    .to_equal(static_cast<int>(SongInstruments::SYNTH));
+			expect(forward.tick()).to_be_true();
+			lister.land_entries("SYNTHS", folder);
+			expect(forward.tick()).to_be_false();
+			expect(file_of(forward.result())).to_equal(std::string{"C.XML"});
+			auto back = turn_on(lister, "B", -1, scope.song.instrument);
+			lister.land_entries("SYNTHS", folder);
+			expect(back.tick()).to_be_false();
+			expect(file_of(back.result())).to_equal(std::string{"A.XML"});
+		});
+
+		it("steps from where the old name sorts when its instrument, playing in the session, is left out", _ {
+			Scope scope;
+			const uint64_t old = id_of(scope.song.instrument);
+			const std::vector<FakeEntry> folder{{"A.XML"}, {"B.XML", false, true, old}, {"C.XML"}};
+			FakeLister lister;
+			auto forward = turn_on(lister, "B", 1, scope.song.instrument);
+			lister.land_entries("SYNTHS", folder);
+			expect(forward.tick()).to_be_false();
+			expect(file_of(forward.result())).to_equal(std::string{"C.XML"});
+			auto back = turn_on(lister, "B", -1, scope.song.instrument);
+			lister.land_entries("SYNTHS", folder);
+			expect(back.tick()).to_be_false();
+			expect(file_of(back.result())).to_equal(std::string{"A.XML"});
+		});
+
+		it("skips presets in the song under INSTRUMENT_UNUSED, and lands on them otherwise", _ {
+			Scope scope;
+			const std::vector<FakeEntry> folder{{"A.XML"}, {"B.XML", false, true, kLive}, {"C.XML"}};
+			FakeLister lister;
+			auto skipping = turn_on(lister, "A", 1, nullptr, Availability::INSTRUMENT_UNUSED);
+			lister.land_entries("SYNTHS", folder);
+			expect(skipping.tick()).to_be_false();
+			expect(file_of(skipping.result())).to_equal(std::string{"C.XML"});
+			auto landing = turn_on(lister, "A", 1, nullptr);
+			lister.land_entries("SYNTHS", folder);
+			expect(landing.tick()).to_be_false();
+			expect(file_of(landing.result())).to_equal(std::string{"B.XML"});
+			expect(landing.result()->inSong).to_be_true();
+		});
+
+		it("wraps past the folder's end to its start, a wrap main makes by reading again, which a pile does not carry", _ {
+			Scope scope;
+			FakeLister lister;
+			auto n = turn_on(lister, "C", 1, nullptr);
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML"}, {"C.XML"}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"A.XML"});
+			expect(n.landing().has_value()).to_be_true();
+			expect(n.landing()->landed).to_equal(std::string{"A.XML"});
+			expect(n.landing()->dirPath).to_equal(std::string{"SYNTHS"});
+			expect(n.landing()->wraps).to_equal(0);
+		});
+
+		it("moves a pile by all its detents from a landing found by name", _ {
+			Scope scope;
+			FakeLister lister;
+			auto n = turn_on(lister, "A", 2, nullptr, Availability::ANY,
+			                 deluge::storage::NavigationPile{.dirPath = "SYNTHS/PILE", .landed = "B.XML"});
+			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS/PILE"});
+			lister.land_entries("SYNTHS/PILE", {{"A.XML"}, {"B.XML"}, {"C.XML"}, {"D.XML"}, {"E.XML"}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"D.XML"});
+		});
+
+		it("moves a pile from a landing found by its instrument", _ {
+			Scope scope;
+			auto* const landed = reinterpret_cast<Instrument*>(static_cast<uintptr_t>(kLive));
+			FakeLister lister;
+			auto n = turn_on(lister, "A", -1, nullptr, Availability::ANY,
+			                 deluge::storage::NavigationPile{.dirPath = "SYNTHS", .landed = "C.XML",
+			                                                 .landedInstrument = landed});
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML", false, false, kLive}, {"C.XML"}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"A.XML"});
+		});
+
+		it("steps one on from where a gone landing's name sorts", _ {
+			Scope scope;
+			FakeLister lister;
+			auto n = turn_on(lister, "A", 3, nullptr, Availability::ANY,
+			                 deluge::storage::NavigationPile{.dirPath = "SYNTHS", .landed = "BB.XML"});
+			lister.land_entries("SYNTHS", {{"A.XML"}, {"B.XML"}, {"C.XML"}, {"D.XML"}});
+			expect(n.tick()).to_be_false();
+			expect(file_of(n.result())).to_equal(std::string{"C.XML"});
+		});
+
+		it("gets out of a folder holding only the old preset", _ {
+			Scope scope;
+			scope.song.clip->activeIfNoSolo = false;
+			FakeLister lister;
+			auto n = turn_on(lister, "B", 1, scope.song.instrument);
+			lister.land_entries("SYNTHS", {{"B.XML", false, true, id_of(scope.song.instrument)}});
+			expect(n.tick()).to_be_false();
+			expect(error_of(n.result())).to_equal(static_cast<int>(Error::NO_ERROR_BUT_GET_OUT));
+			expect(n.landing().has_value()).to_be_false();
+		});
+
+		it("waits while the lister waits, and fails with the lister's error", _ {
+			Scope scope;
+			FakeLister lister;
+			auto n = turn_on(lister, "A", 1, nullptr);
+			expect(n.tick()).to_be_true();
+			lister.fail(static_cast<int16_t>(Error::SD_CARD));
+			expect(n.tick()).to_be_false();
+			expect(error_of(n.result())).to_equal(static_cast<int>(Error::SD_CARD));
 		});
 	});
 

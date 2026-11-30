@@ -1,0 +1,117 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "gui/ui/shell_host/walks/preset_navigation.h"
+
+#include "gui/ui/load/navigation_step.h"
+#include "gui/ui/shell_host/shell_host.h"
+
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace deluge::gui {
+
+using deluge::gui::shell_host::drop_unavailable;
+using deluge::gui::shell_host::hit_of;
+using deluge::gui::shell_host::instrument_of;
+using deluge::gui::shell_host::walk_spec;
+using deluge::gui::shell_host::WalkHit;
+using deluge::ui::scenes::bind::FolderListing;
+using deluge::ui::scenes::bind::ListerPoll;
+
+void PresetNavigation::arm(deluge::ui::scenes::bind::Lister& lister, const deluge::storage::AcquireWalkSpec& spec) {
+	lister_ = &lister;
+	oldName_ = spec.name + ".XML";
+	oldInstrument_ = spec.oldInstrument;
+	offset_ = spec.offset;
+	skipInSong_ = spec.availability == Availability::INSTRUMENT_UNUSED;
+	pile_ = spec.pile;
+	landing_.reset();
+	result_ = std::unexpected{Error::UNSPECIFIED};
+	lister_->request(walk_spec(pile_.has_value() ? pile_->dirPath : spec.dirPath, spec.outputType,
+	                           /*folders=*/false, /*songInstruments=*/true));
+	phase_ = Phase::Read;
+}
+
+void PresetNavigation::finish(std::expected<WalkHit, Error> result) {
+	result_ = std::move(result);
+	phase_ = Phase::Done;
+}
+
+bool PresetNavigation::tick() {
+	if (phase_ != Phase::Read) {
+		return false;
+	}
+	switch (lister_->poll()) {
+	case ListerPoll::Idle:
+	case ListerPoll::Waiting:
+		return true;
+	case ListerPoll::Failed:
+		finish(std::unexpected{
+		    static_cast<Error>(lister_->outcome().error.value_or(static_cast<int16_t>(Error::UNSPECIFIED)))});
+		return false;
+	case ListerPoll::Landed:
+		break;
+	}
+	decide(lister_->take());
+	return false;
+}
+
+void PresetNavigation::decide(FolderListing listing) {
+	drop_unavailable(listing, Availability::INSTRUMENT_AVAILABLE_IN_SESSION);
+	std::vector<NavigationItem> items;
+	items.reserve(listing.size());
+	std::optional<int32_t> landed;
+	for (std::size_t i = 0; i < listing.size(); ++i) {
+		const auto entry = *listing.at(i);
+		Instrument* const instrument = instrument_of(entry.instrument);
+		items.push_back({.isOld = instrument != nullptr && instrument == oldInstrument_,
+		                 .inSong = instrument != nullptr && entry.in_song});
+		if (pile_.has_value() && !landed.has_value()) {
+			const bool isLanding = pile_->landedInstrument != nullptr
+			                           ? instrument == pile_->landedInstrument
+			                           : instrument == nullptr && entry.name == pile_->landed;
+			if (isLanding) {
+				landed = static_cast<int32_t>(i);
+			}
+		}
+	}
+	NavigationDecision decision = GetOut{};
+	if (landed.has_value()) {
+		decision = movePile(items, *landed, offset_, skipInSong_, pile_->wraps);
+	}
+	else {
+		// One preset on from the name moved on from; for a pile whose landing has gone (a file removed meanwhile, or
+		// a preset it loaded now an instrument with a clip), from that landing's name. The name is passed over when
+		// listed, as the read from it never offered it.
+		const std::string& from = pile_.has_value() ? pile_->landed : oldName_;
+		const auto at = listing.search(from);
+		decision = decideNavigation(items, static_cast<int32_t>(at.index), at.exact, offset_, skipInSong_);
+	}
+	const Land* land = std::get_if<Land>(&decision);
+	if (land == nullptr) {
+		finish(std::unexpected{Error::NO_ERROR_BUT_GET_OUT});
+		return;
+	}
+	WalkHit hit = hit_of(listing, static_cast<std::size_t>(land->index));
+	landing_ = deluge::storage::NavigationPile{
+	    .dirPath = hit.dir, .landed = hit.fileName, .landedInstrument = hit.instrument, .wraps = land->windowWraps};
+	finish(std::move(hit));
+}
+
+} // namespace deluge::gui

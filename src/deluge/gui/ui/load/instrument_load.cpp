@@ -463,7 +463,7 @@ void InstrumentLoad::beginWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Navigate) {
 		// Counted for the preset-load gate (AQ-NAV-TIER): a walk begun.
 		navigationsRun_++;
-		navigation_.arm(presetFolderReader, walkOut_);
+		navigation_.arm(walkLister_, walkOut_);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {
@@ -512,21 +512,7 @@ void InstrumentLoad::finishWalkHere() {
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Navigate) {
-		// The folder read off the walk, never Browser::currentDir.
-		AcquireSnapshot found{};
-		const auto result = navigation_.result();
-		if (result.has_value()) {
-			FileItem* item = *result;
-			found.existing = item->instrument;
-			found.alreadyInSong = item->instrumentAlreadyInSong;
-			found.name = (item->instrument != nullptr) ? item->instrument->name : item->getFilenameWithoutExtension();
-			found.dirPath = navigation_.dir();
-			found.path = navigation_.dir() + "/" + item->getFilenameWithExtension();
-		}
-		else {
-			found.error = result.error();
-		}
-		walked_ = std::move(found);
+		walked_ = snapshotOf(navigation_.result());
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {

@@ -19,9 +19,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/preset_navigation.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/walks/confirm_preset.h"
+#include "gui/ui/shell_host/walks/preset_navigation.h"
 #include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host/walks/slot_name_scan.h"
 #include "playback/render_requests.h"
@@ -241,8 +241,6 @@ public:
 	[[nodiscard]] Error lastError() const { return lastError_; }
 	/// @brief Navigate walks begun -- the preset scroll.
 	[[nodiscard]] int32_t navigationsRun() const { return navigationsRun_; }
-	/// @brief Navigates that hit the machine's read backstop: only a pile that keeps reading one window does.
-	[[nodiscard]] int32_t navigationGiveUps() const { return navigation_.giveUps(); }
 	/// @brief Confirm walks begun -- the SYNTH/KIT change-type.
 	[[nodiscard]] int32_t confirmsRun() const { return confirmsRun_; }
 	/// @}
@@ -348,7 +346,7 @@ private:
 	deluge::gui::shell_host::HostLister walkLister_{};
 	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
 	SlotNameScan slot_scan_{};
-	/// The Navigate walk: the preset scroll, a window at a time, into its own listing.
+	/// The Navigate walk: the preset turn.
 	PresetNavigation navigation_{};
 	/// The Confirm walk: the SYNTH/KIT change-type.
 	ConfirmPreset confirm_{};
