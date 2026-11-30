@@ -120,6 +120,17 @@ void HIDSysex::sendOLEDDataDelta(MIDICable& cable, bool force) {
 
 	uint8_t* current = deluge::hid::display::OLED::oledCurrentImage[0];
 
+	// The copy of what was last sent, allocated when the mirror was asked for; if that allocation failed, try again,
+	// and send nothing while there is none (main #5385)
+	if (oledDeltaImage == nullptr) {
+		oledDeltaImage =
+		    (uint8_t*)deluge::memory::alloc_fast(sizeof(uint8_t[OLED_MAIN_HEIGHT_PIXELS >> 3][OLED_MAIN_WIDTH_PIXELS]));
+		if (oledDeltaImage == nullptr) {
+			return;
+		}
+		oledDeltaForce = true; // nothing has been sent from this copy yet
+	}
+
 	int32_t first_change = 9000;
 	int32_t last_change = 0;
 	int32_t* blkdata_new = (int32_t*)current;
