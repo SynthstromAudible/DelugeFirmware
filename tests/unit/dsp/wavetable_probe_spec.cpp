@@ -17,9 +17,13 @@
 
 // The wavetable probe (spec 2026-11-30 §2.3, T0): every layout stores the same samples, and reads them the same.
 
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
 #include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/osc/wavetable_probe.h"
 
+#include <algorithm>
 #include <array>
 #include <cppspec.hpp>
 #include <cstddef>
@@ -115,6 +119,93 @@ bool stores_band(Layout layout, uint32_t frames, std::size_t band) {
 	return true;
 }
 
+/// The reference bilinear read: frame-major source samples, the probe's index rule, in the probe's operation order.
+f32 reference_read(uint32_t frames, std::size_t band, uint32_t x, f32 y) {
+	const uint32_t bits = band_bits(band);
+	const std::size_t n = x >> (32 - bits);
+	const f32 tx = to_unit(x << bits);
+	const uint32_t stored = stored_frames(frames);
+	const f32 fy = y * static_cast<f32>(stored - 1);
+	const f32 jf = std::min(trunc_nonnegative(fy), static_cast<f32>(stored - 2));
+	const auto j = static_cast<uint32_t>(jf);
+	const f32 ty = fy - jf;
+	const auto q = [](int16_t v) { return static_cast<f32>(v) * 0x1p-15f; };
+	const f32 s00 = q(source(frames, j, band, n));
+	const f32 s01 = q(source(frames, j, band, n + 1));
+	const f32 s10 = q(source(frames, j + 1, band, n));
+	const f32 s11 = q(source(frames, j + 1, band, n + 1));
+	const f32 a = mul_add(s00, tx, s01 - s00);
+	const f32 b = mul_add(s10, tx, s11 - s10);
+	return mul_add(a, ty, b - a);
+}
+
+/// The phases the reads are checked at: the cycle's ends and middle, then a fixed pseudo-random walk.
+std::vector<uint32_t> test_phases() {
+	std::vector<uint32_t> out{0U, 0xFFFFFFFFU, 0x80000000U};
+	uint32_t r = 12345U;
+	while (out.size() < 257) {
+		r = r * 1664525U + 1013904223U;
+		out.push_back(r);
+	}
+	return out;
+}
+
+constexpr std::array<f32, 4> kYs{0.f, 0.37f, 0.5f, 1.f};
+
+/// Every scalar read of @p layout in gather form @p G matches the reference.
+template <Layout L, Gather G>
+bool scalar_reads_match(uint32_t frames) {
+	const std::vector<std::byte> t = written(L, frames);
+	const View view{t.data(), L, frames};
+	for (std::size_t band : {std::size_t{0}, std::size_t{4}, std::size_t{10}}) {
+		const BandT<f32> b = band_of(view, band);
+		for (uint32_t x : test_phases()) {
+			for (f32 y : kYs) {
+				if (read_bilinear<L, G, f32>(view, b, x, y) != reference_read(frames, band, x, y)) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+/// Each lane of a Pack<f32, 4> read of @p layout, four bands, phases and positions at once, matches the reference.
+template <Layout L, Gather G>
+bool pack_reads_match(uint32_t frames) {
+	using P4 = Pack<f32, 4>;
+	const std::vector<std::byte> t = written(L, frames);
+	const View view{t.data(), L, frames};
+	constexpr std::array<std::size_t, 4> kBands{0, 4, 10, 2};
+	BandT<P4> bands{};
+	for (std::size_t i = 0; i < 4; ++i) {
+		set_lane(bands, i, band_of(view, kBands[i]));
+	}
+	const std::vector<uint32_t> phases = test_phases();
+	for (std::size_t k = 0; k + 4 <= phases.size(); ++k) {
+		U32Pack<4> x;
+		P4 y;
+		for (std::size_t i = 0; i < 4; ++i) {
+			x.set(i, phases[k + i]);
+			y.set(i, kYs[(k + i) % 4]);
+		}
+		const P4 got = read_bilinear<L, G, P4>(view, bands, x, y);
+		for (std::size_t i = 0; i < 4; ++i) {
+			if (got.get(i) != reference_read(frames, kBands[i], phases[k + i], kYs[(k + i) % 4])) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+template <Layout L>
+bool every_form_matches() {
+	return scalar_reads_match<L, Gather::STAGED>(6) && scalar_reads_match<L, Gather::LANES>(64)
+	       && pack_reads_match<L, Gather::STAGED>(6) && pack_reads_match<L, Gather::LANES>(6)
+	       && pack_reads_match<L, Gather::STAGED>(64) && pack_reads_match<L, Gather::LANES>(64);
+}
+
 } // namespace
 
 // clang-format off
@@ -154,6 +245,58 @@ describe wavetable_probe_spec_body("wavetable probe", ${
 			}
 			expect(low).to_be_true();
 			expect(high).to_be_true();
+		});
+	});
+	context("reads", _ {
+		it("reads frame-major the same as the reference, in both gather forms", _ {
+			expect(every_form_matches<Layout::FRAME_MAJOR>()).to_be_true();
+		});
+		it("reads phase pairs the same as the reference", _ {
+			expect(every_form_matches<Layout::PHASE_PAIRS>()).to_be_true();
+		});
+		it("reads frame pairs the same as the reference", _ {
+			expect(every_form_matches<Layout::FRAME_PAIRS>()).to_be_true();
+		});
+		it("reads quads the same as the reference", _ {
+			expect(every_form_matches<Layout::QUADS>()).to_be_true();
+		});
+		it("reads tiles the same as the reference", _ {
+			expect(every_form_matches<Layout::TILES>()).to_be_true();
+		});
+		it("converts Q15 extremes exactly", _ {
+			std::vector<std::byte> t(layout_bytes(Layout::FRAME_MAJOR, 2));
+			const std::size_t size = band_size(0);
+			for (std::size_t j = 0; j < 2; ++j) {
+				for (std::size_t n = 0; n <= size; ++n) {
+					const int16_t v = (n % 2 == 0) ? int16_t{-32768} : int16_t{32767};
+					std::memcpy(t.data() + (j * (size + 1) + n) * 2, &v, sizeof v);
+				}
+			}
+			const View view{t.data(), Layout::FRAME_MAJOR, 2};
+			const BandT<f32> b = band_of(view, 0);
+			const uint32_t at0 = 0U;
+			const uint32_t at1 = uint32_t{1} << (32 - band_bits(0));
+			expect(read_bilinear<Layout::FRAME_MAJOR, Gather::STAGED, f32>(view, b, at0, 0.f)).to_equal(-1.f);
+			expect(read_bilinear<Layout::FRAME_MAJOR, Gather::STAGED, f32>(view, b, at1, 0.f)).to_equal(32767.f * 0x1p-15f);
+			BandT<Pack<f32, 4>> bands{};
+			for (std::size_t i = 0; i < 4; ++i) {
+				set_lane(bands, i, b);
+			}
+			const Pack<f32, 4> got =
+			    read_bilinear<Layout::FRAME_MAJOR, Gather::LANES, Pack<f32, 4>>(view, bands, U32Pack<4>{at1}, Pack<f32, 4>{0.f});
+			for (std::size_t i = 0; i < 4; ++i) {
+				expect(got.get(i)).to_equal(32767.f * 0x1p-15f);
+			}
+		});
+		it("mirrors into the unit interval", _ {
+			expect(mirror_unit(-0.5f)).to_equal(0.5f);
+			expect(mirror_unit(1.5f)).to_equal(0.5f);
+			expect(mirror_unit(-1.f)).to_equal(1.f);
+			expect(mirror_unit(2.f)).to_equal(0.f);
+			expect(mirror_unit(0.25f)).to_equal(0.25f);
+			expect(mirror_unit(1.f)).to_equal(1.f);
+			const Pack<f32, 4> m = mirror_unit(Pack<f32, 4>{-0.5f});
+			expect(m.get(3)).to_equal(0.5f);
 		});
 	});
 });
