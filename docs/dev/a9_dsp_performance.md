@@ -1179,6 +1179,36 @@ sizes" below) and the 2× path decimated through the 4-coefficient allpass half-
   47-tap FIR, 2^-17.1 through the allpass half-band, whose output puts a different sample under the envelope's worst
   step).
 
+### SUPER through the pool
+
+Two SUPER sounds through the same pool (`WarpPoolSound`), osc 2 a triangle in each, the same controls (SUPER at
+spread 0.36, seven copies): SUPER alone (1×: it is the only slot), and SUPER beside FM phase from osc 2 (2×). Cycles
+per voice-sample, mean ± sd over three runs, 2026-11-30:
+
+| case | n = 32 | n = 64 | n = 128 |
+|---|---|---|---|
+| fp_pool_warp_super_1 | 654.75 ± 0.46 | 598.99 ± 0.71 | 569.44 ± 2.31 |
+| fp_pool_warp_super_2 | 591.90 ± 23.46 | 554.59 ± 0.60 | 527.32 ± 0.71 |
+| fp_pool_warp_super_4 | 407.79 ± 0.12 | 354.30 ± 0.32 | 330.98 ± 5.92 |
+| fp_pool_warp_super_pm_1 | 2,193.04 ± 2.03 | 1,956.74 ± 1.61 | 1,928.74 ± 2.10 |
+| fp_pool_warp_super_pm_2 | 1,469.38 ± 0.76 | 1,415.23 ± 0.47 | 1,353.29 ± 47.19 |
+| fp_pool_warp_super_pm_4 | 892.51 ± 12.12 | 838.91 ± 11.79 | 814.90 ± 11.97 |
+
+- **The bank tables** (`synth::fp::kWarpSuperVoiceCosts` and `kWarpSuperWarpedVoiceCosts`, n = 128):
+  - SUPER alone: Mono 569.44, Poly2 1,054.64, Poly4 1,323.92;
+  - beside a warp: Mono 1,928.74, Poly2 2,706.58, Poly4 3,259.60.
+
+  `warp_costs_for(sound)` books a SUPER sound at seven copies whatever its count.
+- **The 1× rule pays:** SUPER alone at 1× costs 330.98 per voice-sample on Poly4, about the plain voice's 261.53 at
+  2×. Beside FM phase at 2× the same sound is 814.90, 3.1× the plain voice.
+- **The Mono bank is the dear one.** One SUPER voice beside a warp in a Mono bank costs 1,929 cycles per sample,
+  about a fifth of the A9's 9,070 per sample at 44.1 kHz. A Poly4 bank of four costs 3,260, 1.7× the one voice. A
+  two-part SUPER sound gains little from Poly2 at 1× (527 against 569 per voice).
+- **Spread:** a few cases ran one round 1 to 5 % apart from the other two (super_2 at n = 32, super_pm_2 at n = 128,
+  super_4 and super_pm_4 at n = 128); the instruction counts do not explain it, so it is timing.
+- **The plain voice held** (S1 against now, n = 128): Poly4 259.95 → 261.53, Poly2 410.57 → 410.95, Mono 669.51 →
+  667.60, dire 151.15 → 152.10, each within 1 %.
+
 ### Band table sizes
 
 Band b of the saw and triangle sets holds 2^(10 − b) harmonics in `2048 >> ⌊b/2⌋` samples, at least 512

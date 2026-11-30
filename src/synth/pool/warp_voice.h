@@ -383,4 +383,30 @@ using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 /// 4 × `fp_pool_warp_4`), measured 2026-11-29 with the mipmapped band tables; docs/dev/a9_dsp_performance.md.
 inline constexpr CostTable kWarpVoiceCosts{.mono = 686.13f, .poly2 = 820.30f, .poly4 = 1048.52f};
 
+/// @brief One bank of a SUPER sound alone (osc 1 a saw with seven copies, osc 2 a triangle, at 1×), cycles per sample
+/// on the A9 at n = 128: `fp_pool_warp_super_{1,2,4}` in the `float_pool_warp` bench list, measured 2026-11-30.
+inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 569.44f, .poly2 = 1054.64f, .poly4 = 1323.92f};
+/// @brief One bank of a SUPER sound beside a warp (as kWarpSuperVoiceCosts, osc 1 with FM phase from osc 2 too, at
+/// 2×): `fp_pool_warp_super_pm_{1,2,4}`, measured 2026-11-30.
+inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1928.74f, .poly2 = 2706.58f, .poly4 = 3259.60f};
+
+/// @brief The bank costs a pool for @p sound is built with: SUPER's tables when an oscillator has a SUPER slot (beside
+/// a warp when the sound renders at 2×, alone at 1×), else the plain voice's.
+/// @details A SUPER sound is booked at seven copies whatever its count: fewer copies cost less, so the pool culls a
+/// little early, never late.
+[[nodiscard]] constexpr CostTable warp_costs_for(const WarpSound& sound) {
+	bool super = false;
+	bool other = false;
+	for (const WarpOscSound& osc : sound.osc) {
+		for (const WarpSlotSound& slot : osc.slots) {
+			super = super || slot.mode == warp::Mode::SUPER;
+			other = other || (slot.mode != warp::Mode::OFF && slot.mode != warp::Mode::SUPER);
+		}
+	}
+	if (!super) {
+		return kWarpVoiceCosts;
+	}
+	return other ? kWarpSuperWarpedVoiceCosts : kWarpSuperVoiceCosts;
+}
+
 } // namespace deluge::synth::fp

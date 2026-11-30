@@ -168,6 +168,27 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
 	});
+	it("orders the SUPER bank costs as lanes should, above the plain voice's", _ {
+		for (const CostTable& t : {kWarpSuperVoiceCosts, kWarpSuperWarpedVoiceCosts}) {
+			expect(t.mono).to_be_less_than(t.poly2);
+			expect(t.poly2).to_be_less_than(t.poly4);
+			expect(t.poly4).to_be_less_than(4.f * t.mono);
+		}
+		expect(kWarpSuperWarpedVoiceCosts.poly4).to_be_greater_than(kWarpVoiceCosts.poly4);
+		expect(kWarpSuperWarpedVoiceCosts.poly4).to_be_greater_than(kWarpSuperVoiceCosts.poly4);
+	});
+	it("books a sound at its table: plain, SUPER alone, or SUPER beside a warp", _ {
+		const auto same = [](const CostTable& a, const CostTable& b) {
+			return a.mono == b.mono && a.poly2 == b.poly2 && a.poly4 == b.poly4;
+		};
+		expect(same(warp_costs_for(sound()), kWarpVoiceCosts)).to_equal(true);
+		WarpSound alone = super_sound();
+		alone.osc[0].slots[1] = {};
+		expect(same(warp_costs_for(alone), kWarpSuperVoiceCosts)).to_equal(true);
+		expect(same(warp_costs_for(super_sound()), kWarpSuperWarpedVoiceCosts)).to_equal(true);
+		const WarpSound none{};
+		expect(same(warp_costs_for(none), kWarpVoiceCosts)).to_equal(true);
+	});
 });
 // clang-format on
 DELUGE_SPEC(warp_pool_spec, warp_pool_spec_body)

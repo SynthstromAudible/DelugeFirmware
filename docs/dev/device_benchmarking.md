@@ -201,10 +201,11 @@ edges), against the slice's held voice in Mono and Poly4. The pool writes every 
 region. Steady cases are per voice-sample, the churn case per pool-sample.
 
 The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
-and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure); per
-voice-sample. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
-`BENCH-INFO` lines first, as `float_warp` does. The figures, and the voice's cost table
-`synth::fp::kBlepVoiceCosts`, are in `docs/dev/a9_dsp_performance.md`.
+and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two SUPER sounds
+(seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
+`BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
+(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`), are in
+`docs/dev/a9_dsp_performance.md`.
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
