@@ -63,6 +63,18 @@ constexpr f32 kRelativeBound = 0x1p-16f;
 }
 const WarpStage::Shared kWarpShared = warp_shared_for(sound());
 
+/// Osc 1 a saw with SUPER (five copies, so two hold their phase) and FM phase from osc 2, osc 2 a triangle: at 2×.
+[[nodiscard]] WarpSound super_sound() {
+	WarpSound s;
+	s.osc[0] = {.shape = warp::Shape::SAW,
+	            .slots = {WarpSlotSound{.mode = warp::Mode::SUPER},
+	                      WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC}},
+	            .super_count = 5};
+	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
+	return s;
+}
+const WarpStage::Shared kSuperShared = warp_shared_for(super_sound());
+
 [[nodiscard]] WarpPartControls part_controls(const NoteOn& on) {
 	const f32 above = on.note - 30.f;
 	WarpPartControls c;
@@ -73,28 +85,32 @@ const WarpStage::Shared kWarpShared = warp_shared_for(sound());
 	c.level2 = 0.4f;
 	return c;
 }
+template <const WarpStage::Shared& kShared>
 void dry_controls(const DryPool::Part& part, DryPool::Blocks& blocks) {
-	std::get<0>(blocks) = WarpStage::block(kWarpShared, part_controls(part.on));
+	std::get<0>(blocks) = WarpStage::block(kShared, part_controls(part.on));
 	std::get<1>(blocks) = SvfStage::block({.cutoff = 0.05f + ((part.on.note - 40.f) * 0.002f), .q = 1.2f});
 }
+template <const WarpStage::Shared& kShared>
 void voice_controls(const Pool::Part& part, Pool::Blocks& blocks) {
-	std::get<0>(blocks) = WarpStage::block(kWarpShared, part_controls(part.on));
+	std::get<0>(blocks) = WarpStage::block(kShared, part_controls(part.on));
 	std::get<1>(blocks) = SvfStage::block({.cutoff = 0.05f + ((part.on.note - 40.f) * 0.002f), .q = 1.2f});
 	std::get<2>(blocks).gain = part.on.velocity * 0.8f;
 }
 
+template <const WarpStage::Shared& kShared>
 struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness()
-	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kWarpShared, SvfStage::Shared{}}, dry_controls} {}
+	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kShared, SvfStage::Shared{}}, dry_controls<kShared>} {}
 };
+template <const WarpStage::Shared& kShared>
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
 	VoiceHarness()
 	    : pool_harness::Harness<Pool, kBlock>{
-	          Pool::Shared{kWarpShared, SvfStage::Shared{},
+	          Pool::Shared{kShared, SvfStage::Shared{},
 	                       AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(
 	                                            {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}),
 	                                        .fade_samples = static_cast<f32>(kBlock)}},
-	          voice_controls} {}
+	          voice_controls<kShared>} {}
 };
 
 /// Grows to five parts one every other block, then a two-part unison voice, then fills to eight and steals.
@@ -124,13 +140,13 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
 	it("without the envelope, is every part's solo bit for bit in every packing", _ {
-		DryHarness h;
+		DryHarness<kWarpShared> h;
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.mismatches).to_equal(std::size_t{0});
 	});
 	it("with the envelope, keeps every part within 2^-16 of its peak", _ {
-		VoiceHarness h;
+		VoiceHarness<kWarpShared> h;
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
@@ -139,6 +155,18 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);
 		expect(kWarpVoiceCosts.poly2).to_be_less_than(kWarpVoiceCosts.poly4);
 		expect(kWarpVoiceCosts.poly4).to_be_less_than(4.f * kWarpVoiceCosts.mono);
+	});
+	it("plays a SUPER sound as every part's solo bit for bit in every packing, without the envelope", _ {
+		DryHarness<kSuperShared> h;
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{0});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("plays a SUPER sound within 2^-16 of each part's peak, with the envelope", _ {
+		VoiceHarness<kSuperShared> h;
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{0});
+		expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
 	});
 });
 // clang-format on
