@@ -2932,11 +2932,7 @@ mod tests {
     fn test_manager() -> (*mut DelugeResource, std::vec::Vec<u128>) {
         let words = (256 * 1024usize).div_ceil(16);
         let mut buf = std::vec![0u128; words];
-        // SAFETY: `buf` is a live, 16-aligned, `words * 16`-byte arena for as long as
-        // the returned tuple (and thus `buf`) is alive.
-        let h = unsafe {
-            deluge_base_alloc::deluge_heap_create(buf.as_mut_ptr() as *mut u8, words * 16)
-        };
+        let h = crate::sync::stubs::test_heap(&mut buf);
         // SAFETY: `h` is the live heap handle just created above.
         let handle = unsafe { resource_create(h, 4, 1) }; // 1 chunk slot
         assert!(!handle.is_null());
@@ -3096,10 +3092,7 @@ mod tests {
             // A small arena, so allocations run the reclaim hook as well as the table filling.
             let words = (128 * 1024usize).div_ceil(16);
             let mut buf = std::vec![0u128; words];
-            // SAFETY: `buf` is a live, 16-aligned arena for the whole sequence.
-            let h = unsafe {
-                deluge_base_alloc::deluge_heap_create(buf.as_mut_ptr() as *mut u8, words * 16)
-            };
+            let h = crate::sync::stubs::test_heap(&mut buf);
             // SAFETY: `h` is the live heap just created.
             let handle = unsafe { resource_create(h, 8, 64) };
             assert!(!handle.is_null());
@@ -3254,10 +3247,7 @@ mod tests {
         const SLOTS: usize = 7490;
         let words = (4 * 1024 * 1024usize).div_ceil(16);
         let mut buf = std::vec![0u128; words];
-        // SAFETY: `buf` is a live, 16-aligned arena for the whole test.
-        let h = unsafe {
-            deluge_base_alloc::deluge_heap_create(buf.as_mut_ptr() as *mut u8, words * 16)
-        };
+        let h = crate::sync::stubs::test_heap(&mut buf);
         // SAFETY: `h` is the live heap just created.
         let handle = unsafe { resource_create(h, 4, SLOTS) };
         assert!(!handle.is_null());
