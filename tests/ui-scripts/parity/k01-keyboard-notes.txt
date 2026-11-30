@@ -1,0 +1,54 @@
+# Notes on the keyboard view: one pad pressed and released, three held together and released in the middle, ten held
+# (the eleventh refused), a held pad with a vertical scroll, and SHIFT + a pad.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  pad 2 3 down
+2500  snapshot one_held
+3500  pad 2 3 up
+4200  snapshot one_released
+5200  pad 1 2 down
+5450  pad 3 2 down
+5700  pad 5 2 down
+6400  snapshot three_held
+7400  pad 3 2 up
+8100  snapshot middle_released
+9100  pad 1 2 up
+9350  pad 5 2 up
+10050 snapshot three_released
+11050 pad 0 1 down
+11300 pad 2 1 down
+11550 pad 4 1 down
+11800 pad 6 1 down
+12050 pad 8 1 down
+12300 pad 0 4 down
+12550 pad 2 4 down
+12800 pad 4 4 down
+13050 pad 6 4 down
+13300 pad 8 4 down
+13550 pad 15 7 down
+14250 snapshot ten_held
+15250 pad 15 7 up
+15500 pad 0 1 up
+15750 pad 2 1 up
+16000 pad 4 1 up
+16250 pad 6 1 up
+16500 pad 8 1 up
+16750 pad 0 4 up
+17000 pad 2 4 up
+17250 pad 4 4 up
+17500 pad 6 4 up
+17750 pad 8 4 up
+18450 snapshot ten_released
+19450 pad 4 4 down
+19700 encoder Vertical +1
+20400 snapshot held_scrolled
+21400 pad 4 4 up
+22100 snapshot held_scrolled_released
+23100 button Shift down
+23350 pad 6 3 down
+23470 pad 6 3 up
+23600 button Shift up
+24300 snapshot shift_pad
+25300 quit

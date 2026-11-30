@@ -1,0 +1,48 @@
+# Recording from the keyboard view: RECORD armed and PLAY, three notes played on a synth clip, PLAY to stop and the clip
+# view to see them; the same on a kit clip's velocity drums. The count-in is covered by the driver and the live-note
+# scenario, its setting being a menu walk.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  button Record down
+1920  button Record up
+2050  button Play down
+2170  button Play up
+2750  snapshot recording
+3750  pad 0 3 down
+3870  pad 0 3 up
+4000  pad 2 3 down
+4120  pad 2 3 up
+4250  pad 4 3 down
+4370  pad 4 3 up
+4950  snapshot recorded
+5950  button Play down
+6070  button Play up
+6650  snapshot stopped
+7650  button Keyboard down
+7770  button Keyboard up
+8350  snapshot synth_notes
+9350  button Kit down
+9470  button Kit up
+10050 snapshot kit_clip
+11050 button Keyboard down
+11170 button Keyboard up
+11750 snapshot kit_keyboard
+12750 button Record down
+12870 button Record up
+13000 button Play down
+13120 button Play up
+13250 pad 0 0 down
+13370 pad 0 0 up
+13500 pad 1 0 down
+13620 pad 1 0 up
+13750 pad 2 0 down
+13870 pad 2 0 up
+14450 snapshot kit_recorded
+15450 button Play down
+15570 button Play up
+15700 button Keyboard down
+15820 button Keyboard up
+16400 snapshot kit_notes
+17400 quit
