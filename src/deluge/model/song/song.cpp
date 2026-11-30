@@ -72,6 +72,7 @@
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/note_spelling.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
@@ -6037,7 +6038,7 @@ doHibernatingInstruments:
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural);
+	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural, true, songSpelling());
 
 	buffer.append(noteName);
 	buffer.append(" ");

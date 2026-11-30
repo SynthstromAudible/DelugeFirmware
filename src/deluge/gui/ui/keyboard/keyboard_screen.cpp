@@ -34,6 +34,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -688,11 +689,12 @@ void KeyboardScreen::selectEncoderAction(int8_t offset) {
 	else if (getCurrentOutputType() != OutputType::KIT && currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED
 	         && getCurrentInstrumentClip()->inScaleMode) {
 
-		bool useSharps = FlashStorage::defaultUseSharps;
 		toggleScaleModeOnButtonRelease = false;
 		// offset can be more than an octave down (a fast turn), so wrap into 0..11 with mod(), not %
 		int32_t newRootNote = mod(currentSong->project.scale.key.rootNote + offset, kOctaveSize);
 		instrumentClipView.setupChangingOfRootNote(newRootNote);
+		// Spelled as the new key is
+		const bool useSharps = songSpelling() == deluge::music::Spelling::Sharps;
 
 		char noteName[3] = {0};
 		noteName[0] = useSharps ? noteCodeToNoteLetter[newRootNote] : noteCodeToNoteLetterFlats[newRootNote];

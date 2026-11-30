@@ -778,8 +778,8 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		expect(host.device.stores.front().first).to_equal(std::string{device_path::kPlayCursor});
 		expect(host.device.stores.front().second.str()).to_equal(std::string{"fast"});
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(0);
-		host.device.accept_restart.insert(std::string{device_path::kUseSharps});
-		expect(static_cast<int>(p.device->write(device_path::kUseSharps, 0)))
+		host.device.accept_restart.insert(std::string{device_path::kCpuIndicator});
+		expect(static_cast<int>(p.device->write(device_path::kCpuIndicator, 0)))
 			.to_equal(static_cast<int>(DeviceWrite::STORED_FOR_RESTART));
 
 		// A value the row cannot name reads as the row's default, and is still a value the port holds.

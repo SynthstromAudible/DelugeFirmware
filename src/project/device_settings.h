@@ -206,8 +206,6 @@ private:
 /// @brief The paths of the DEVICE rows the scenes name in code. `device_settings.cpp` checks, when the image is
 ///        built, that the table holds a row at each.
 struct device_path {
-	/// Whether a note's name uses a sharp or a flat: BOOL, 1 for sharps.
-	static constexpr DevicePath kUseSharps{stored_text<"defaults/useSharps">};
 	/// The polarity a new patch cable takes: CHOICE over the patch cable's two polarities, unipolar then bipolar.
 	static constexpr DevicePath kPatchCablePolarity{stored_text<"defaults/patchCablePolarity">};
 	/// The least tempo a new song draws its tempo from: INTEGER, beats a minute.

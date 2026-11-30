@@ -835,7 +835,6 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		// factory-resetting the wrong thing on the device.
 		expect(main_after.midi_thru).to_be_false();
 		expect(static_cast<int>(main_after.analog_in_ppqn)).to_equal(24);
-		expect(main_after.use_sharps).to_be_true();
 		expect(static_cast<int>(main_after.follow_root_note)).to_equal(static_cast<int>(kPerturbed.follow_root_note));
 		expect(main_after.follow_display_param).to_equal(kPerturbed.follow_display_param);
 		expect(static_cast<int>(main_after.drum_randomizer)).to_equal(static_cast<int>(kPerturbed.drum_randomizer));
@@ -1092,7 +1091,7 @@ describe cm_reference_rows("scenes::context_menu: the reference rows", $ {
 	it("parses context_menu_scene.tsv clean and asks every row of it", _ {
 		spec::OracleTable& t = table();
 		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{23});
+		expect(t.size()).to_be_greater_than(size_t{19});
 		expect(t.unasked()).to_equal(std::string{});
 	});
 });

@@ -25,6 +25,8 @@
 /// exactly why the settings root's `MenuContext` has a null `params` and a null `sound`.
 
 #include "ui/scenes/menu/nodes/settings.h"
+#include "music/spelling.h"
+#include "project/song.h"
 
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -356,11 +358,11 @@ std::string_view format_range_integer(int32_t value, const void* /*hook_ctx*/, s
 
 std::string_view format_range_key(int32_t value, const void* hook_ctx, std::span<char> scratch) {
 	// `KeyRange::getText` (`origin/main:src/deluge/gui/menu_item/key_range.cpp`), one end at a time: the note
-	// letter, then an accidental on a black key. The device's `defaults/useSharps` row picks both the letter and the
-	// sign.
+	// letter, then an accidental on a black key. The song's key picks both the letter and the sign (main #5345):
+	// sharps where the context holds no song.
 	const auto* ctx = static_cast<const MenuContext*>(hook_ctx);
-	const bool sharps =
-	    bind::read_device_flag(ctx != nullptr ? ctx->ports.device : nullptr, project::device_path::kUseSharps);
+	const bool sharps = ctx == nullptr || ctx->model == nullptr
+	                    || deluge::music::spelling_of(ctx->model->scale.key) == deluge::music::Spelling::Sharps;
 	const deluge::music::NoteName name = deluge::music::note_name(std::clamp<int32_t>(value, 0, 11), sharps);
 	size_t len = 0;
 	if (len < scratch.size()) {

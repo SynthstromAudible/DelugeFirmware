@@ -5979,7 +5979,7 @@ settings/6	title	Defaults
 settings/6	kids	18
 settings/6/0	name	UI
 settings/6/0	title	UI
-settings/6/0	kids	5
+settings/6/0	kids	4
 settings/6/0/0	name	Accessibility
 settings/6/0/0	title	Accessibility
 settings/6/0/0	kids	2
@@ -6079,12 +6079,6 @@ settings/6/0/3/1	ae	0
 settings/6/0/3/1	edits	1
 settings/6/0/3/1	slots	1
 settings/6/0/3/1	range_dep	0
-settings/6/0/4	name	Use Sharps (#)
-settings/6/0/4	title	Use Sharps (#)
-settings/6/0/4	ae	0
-settings/6/0/4	edits	1
-settings/6/0/4	slots	1
-settings/6/0/4	range_dep	0
 settings/6/1	name	Automation
 settings/6/1	title	Automation
 settings/6/1	kids	5
@@ -8628,8 +8622,6 @@ settings/6/0/3/0	read	0
 settings/6/0/3/0	options	SYNTH	KIT	MIDI	CV	AUDIO
 settings/6/0/3/1	rel	1
 settings/6/0/3/1	read	1
-settings/6/0/4	rel	1
-settings/6/0/4	read	1
 settings/6/1	rel	1
 settings/6/1/0	rel	1
 settings/6/1/0	read	1
@@ -9016,8 +9008,6 @@ settings/6/0/3/0	write/2	2	2
 settings/6/0/3/0	write/4	4	4
 settings/6/0/3/1	write/0	0	0
 settings/6/0/3/1	write/1	1	1
-settings/6/0/4	write/0	0	0
-settings/6/0/4	write/1	1	1
 settings/6/1/0	write/0	0	0
 settings/6/1/0	write/1	1	1
 settings/6/1/1	write/0	0	0

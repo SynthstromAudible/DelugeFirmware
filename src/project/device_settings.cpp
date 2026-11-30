@@ -338,7 +338,7 @@ constexpr std::array kCvAndGateRows = [] {
 }();
 
 /// The rows before the preset scales'.
-constexpr size_t kLeadingRows = 2 + kDefaultsRows.size();
+constexpr size_t kLeadingRows = 1 + kDefaultsRows.size();
 /// The rows after them, before the community features'.
 constexpr size_t kTrailingRows =
     kPadsAndScreenRows.size() + kAudioAndClockRows.size() + kMidiRows.size() + kCvAndGateRows.size();
@@ -355,7 +355,6 @@ constexpr SettingInfo feature_row(const FeatureInfo& info) {
 constexpr std::array<SettingInfo, kRowCount> kDeviceTable = [] {
 	std::array<SettingInfo, kRowCount> rows{};
 	size_t at = 0;
-	rows[at++] = boolean(device_path::kUseSharps, 1);
 	rows[at++] = choice(device_path::kPatchCablePolarity, kPolarityWords, 1);
 	for (const SettingInfo& row : kDefaultsRows) {
 		rows[at++] = row;
@@ -384,7 +383,6 @@ static_assert(plugin::conditions_are_valid(kDeviceTable));
 // Every path the scenes name is a row of the table; a feature's and a scale's rows are made from the same lists.
 static_assert([] {
 	for (const DevicePath path : {
-	         device_path::kUseSharps,
 	         device_path::kPatchCablePolarity,
 	         device_path::kTempoLower,
 	         device_path::kTempoUpper,
