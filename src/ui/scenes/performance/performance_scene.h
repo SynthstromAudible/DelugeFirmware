@@ -18,8 +18,8 @@
 ///        its column's param to its row's value while held or latched, and the editing modes (SHIFT + KEYBOARD) edit
 ///        the rows' values and the columns' params, saved to the card's layout file.
 ///
-/// Its columns' lit rows follow the song: after any model change (an undo, a redo, an outside write) a column lights
-/// the row whose value its param holds, else none, so no undo record carries the scene's own state.
+/// After an undo or a redo its pressed columns follow the song: each lights the row whose value its param holds, else
+/// none, so no undo record carries the scene's own state.
 
 namespace deluge::project {
 struct Song;
@@ -86,8 +86,8 @@ public:
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
-	/// @brief Re-derive the pressed columns' rows from the song: a column whose recorded value the song no longer holds
-	///        (an undo, a redo, an outside write) lights the row whose value the param now has, else none.
+	/// @brief After an undo or a redo, re-derive the pressed columns' rows from the song: a column whose recorded value
+	///        the song no longer holds lights the row whose value the param now has, else none.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();

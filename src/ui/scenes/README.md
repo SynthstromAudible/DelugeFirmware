@@ -351,7 +351,8 @@ opened the scene, and `MenuScene::reroot_to_scene_opener_page()` lands the user 
 ### The action seam (`menu/action.h`)
 
 `pending_scene` works because every scene a menu opens lives in `src/ui/scenes`. Five items run a legacy root UI's
-behaviour instead: entering the performance view (`openUI(&performanceView)`), the stem export,
+behaviour instead: the performance view's editing mode (the menu closes and the root view takes the mode), the
+stem export,
 the audio clip view's clip length to the sample's, and the song MIDI-learn and macros context menus. Those name the
 action for the host, as `MenuAction::OpenPerformanceView`, `StartStemExport`, `SetClipLengthToSampleLength`,
 `OpenSongMidiLearn` and `OpenSongMacros`:
@@ -404,9 +405,9 @@ ahead of the shell from the same file, as are the sound editor's KEYBOARD, SESSI
 (`forwardMenuViewButton`); `MenuScene::route_horizontal_turn` says where a horizontal turn goes.
 
 `nodes::PerformEditorItem` shows the performance view's editing mode, which it reads as
-`UiFacts::performance_editing_mode()`; the host answers it from `performanceView`'s two bools
-(`gui/ui/shell_host/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher writes
-them.
+`UiFacts::performance_editing_mode()`; the host answers it from the performance scene's mode
+(`gui/ui/shell_host/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher closes
+the menu and sets the mode on the scene (`PerformanceScene::set_editing_mode`; D230).
 
 ### The note-range picker (`menu/nodes/multi_range.h`)
 
@@ -738,6 +739,33 @@ proves nothing. `expect_pads_match` takes a `PadExpectation` with no default (`w
 `waveform_with_cursor(n)`, `waveform_without_cursor(n)`, `.and_column(x, colour)`) and asserts its
 non-black floor before comparing; fold that assertion into any new comparison rather than asking
 callers to precede it.
+
+### The performance view (`performance/`)
+
+`PerformanceScene` is the performance view: `performanceView` is a `gui::ui::ShellRootView` over it
+(`gui/views/performance_root.h`), answering the session or the arranger as its context, as legacy's did.
+
+* **A press is a param write and nothing else.** Pressing a column's row writes its value through
+  `PerformanceParams::set_knob_pos` (`SetParamValue`, `Write::USER`), which is the step undo takes; the scene keeps no
+  undo record of its own. After an undo or a redo (`PerformanceParams::undo_generation`) the pressed columns follow the
+  song: each lights the row whose value the param now has, else none (D227). Any other write to a column's param
+  leaves its press.
+* **The columns outlive a visit.** `open` sets them up once a boot; the card's layout file is read once
+  (`PerformanceLayouts`, the host's `SETTINGS/PerformanceView.XML` codec), and until it arrives the columns are the
+  default layout's.
+* **The FX display lasts until legacy would have drawn the whole screen.** A press, an outside write to the held
+  column's param (`showing_param`, which the gold knobs, MIDI follow and learned knobs ask through
+  `performanceViewShowsParam`) and a knob turn that moves the held param draw it; a menu over the view closing
+  (`on_resume`) and any whole-screen render (`whole_screen_rendered`) take it down, as `PerformanceView::renderOLED`
+  drew the view's own display.
+* **What the view leaves to the session or arranger** (the sidebar and its pads, the select and vertical turns, SESSION's
+  arrangement recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host
+  applies a transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
+  view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
+* **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it (D231).
+* **Legacy's side is frozen** (`tests/golden/ui/performance_oracle/`): the frames of every differential case, the layout
+  files legacy wrote, and its answers to outside writes and exits; `performance_differential_spec.cpp` compares the
+  scene with them on its own shell and through the root view.
 
 ### The waveform views
 
