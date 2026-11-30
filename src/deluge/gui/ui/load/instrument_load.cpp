@@ -17,11 +17,9 @@
 
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_acquirer.h"
-#include "gui/ui/load/preset_folder_reader.h"
 #include "gui/ui/load/preset_load_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/browser.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -34,7 +32,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/file_item.h"
+#include "storage/directory_open.h"
 #include "util/functions.h"
 
 #include <algorithm>
@@ -241,10 +239,11 @@ void InstrumentLoad::armNextRun() {
 	}
 	uint64_t next = deluge::runtime::kNever;
 	if (walkRunning_) {
-		// Every walk waits only on a directory open, whose answer raises WAKE_STORAGE and wakes the job. This deadline,
-		// read from the browser's shared directory bound, is a watchdog only: the run that finds the open's bound over.
-		const uint64_t deadline = Browser::directoryWaitDeadlineUs();
-		next = (deadline != deluge::runtime::kNever) ? deadline : deluge::runtime::nowUs() + Browser::kDirectoryStallUs;
+		// Every walk waits only on its lister's directory open, whose answer raises WAKE_STORAGE and wakes the job.
+		// This deadline is a watchdog only: the run that finds the open's stall bound over.
+		const uint64_t deadline = walkLister_.waitDeadlineUs();
+		next = (deadline != deluge::runtime::kNever) ? deadline
+		                                             : deluge::runtime::nowUs() + deluge::storage::kDirectoryStallUs;
 	}
 	if ((phase_ == Phase::Stage || phase_ == Phase::MidiDef) && stagingOpen_) {
 		next = std::min(next, StorageManager::stagingNextRunUs(staging_));
