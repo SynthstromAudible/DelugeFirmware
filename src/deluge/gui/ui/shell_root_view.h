@@ -189,7 +189,16 @@ public:
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
-		runtime_().feedPad(static_cast<uint8_t>(x), static_cast<uint8_t>(y), velocity, false);
+		// A pad the scene plays a note on reaches it now, as legacy's `padAction` sounded it (`Shell::live_pad_open`).
+		const auto px = static_cast<uint8_t>(x);
+		const auto py = static_cast<uint8_t>(y);
+		if (runtime_().shell().live_pad_open(px, py, velocity != 0)) {
+			(void)runtime_().shell().route_live_pad(px, py, static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                                        runtime_().nowMs());
+			ShellRuntime::armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
+		runtime_().feedPad(px, py, velocity, false);
 		ShellRuntime::armTickSoon();
 		return ActionResult::DEALT_WITH;
 	}

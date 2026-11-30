@@ -461,6 +461,14 @@ public:
 	/// @return False by default.
 	virtual bool passes_pads_beneath() const { return false; }
 
+	/// @brief Does this root scene take the pad at (@p x, @p y) at the press, outside the tick?
+	///
+	/// A pad that plays a note must sound when it is pressed, as legacy's `padAction` sounded it, not at the next tick
+	/// a busy render may hold back. A root scene answers true for those pads, and the host hands their presses to it
+	/// through `Shell::route_live_pad` while nothing waits ahead of them (`Shell::live_pad_open`).
+	/// @return False by default.
+	virtual bool claims_live_pad(uint8_t x, uint8_t y) const { return false; }
+
 	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
 	///
 	/// A cover that answers true leaves the scrolling to the view the whole stack is over, whatever else is stacked
