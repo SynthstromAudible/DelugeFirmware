@@ -34,6 +34,8 @@ using namespace deluge;
 
 #define MIDI_DEVICES_DEFINITION_DEFAULT_FOLDER "MIDI_DEVICES/DEFINITION"
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS SaveMidiDeviceDefinitionUI saveMidiDeviceDefinitionUI{};
 
 SaveMidiDeviceDefinitionUI::SaveMidiDeviceDefinitionUI() {
@@ -207,3 +209,5 @@ ActionResult SaveMidiDeviceDefinitionUI::buttonAction(deluge::hid::Button b, boo
 		return SaveUI::buttonAction(b, on, inCardRoutine);
 	}
 }
+
+} // namespace deluge::gui

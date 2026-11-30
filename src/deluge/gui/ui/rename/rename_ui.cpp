@@ -20,6 +20,8 @@
 #include "gui/ui/qwerty_ui.h"
 #include "hid/display/oled.h"
 
+namespace deluge::gui {
+
 RenameUI::RenameUI(const char* title_) : QwertyUI() {
 	title = title_;
 	scrollPosHorizontal = 0;
@@ -147,3 +149,5 @@ ActionResult RenameUI::padAction(int32_t x, int32_t y, int32_t on) {
 ActionResult RenameUI::verticalEncoderAction(int32_t offset, bool inCardRoutine) {
 	return ActionResult::DEALT_WITH;
 }
+
+} // namespace deluge::gui

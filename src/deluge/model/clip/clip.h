@@ -37,7 +37,10 @@ class Output;
 class AudioClip;
 class InstrumentClip;
 class Action;
+namespace deluge::gui {
 class TimelineView;
+} // namespace deluge::gui
+using deluge::gui::TimelineView;
 class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;
 class Serializer;

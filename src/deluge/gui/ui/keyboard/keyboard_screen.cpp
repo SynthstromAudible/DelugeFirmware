@@ -56,7 +56,11 @@
 #include "model/song/note_spelling.h"
 #include "util/functions.h"
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS deluge::gui::ui::keyboard::KeyboardScreen keyboardScreen{};
+
+} // namespace deluge::gui
 
 namespace deluge::gui::ui::keyboard {
 

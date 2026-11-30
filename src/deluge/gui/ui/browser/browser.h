@@ -39,6 +39,8 @@ class FileItem;
 class NumericLayerScrollingText;
 class Song;
 
+namespace deluge::gui {
+
 // FIXME: std::expected<std::pair<bool, FileItem*>, Error>
 struct PresetNavigationResult {
 	FileItem* fileItem;
@@ -190,6 +192,13 @@ protected:
 	char const* filePrefix;
 	bool shouldInterpretNoteNamesForThisBrowser;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::allowedFileExtensionsXML;
+using deluge::gui::Browser;
+using deluge::gui::PresetNavigationResult;
+using deluge::gui::Slot;
 
 inline void printInstrumentFileList(const char* where) {
 	D_PRINT("\n");

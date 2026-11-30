@@ -29,6 +29,8 @@ using namespace deluge;
 using namespace deluge::dsp::mic_velocity;
 namespace colours = deluge::gui::colours;
 
+namespace deluge::gui {
+
 MicVelocityCalibration micVelocityCalibration{};
 
 bool MicVelocityCalibration::opened() {
@@ -223,3 +225,5 @@ void MicVelocityCalibration::renderOLED(deluge::hid::display::oled_canvas::Canva
 	         static_cast<int>(tap_ % kTapsPerStrength + 1), static_cast<int>(kTapsPerStrength));
 	line(text);
 }
+
+} // namespace deluge::gui

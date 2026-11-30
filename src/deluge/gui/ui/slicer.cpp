@@ -50,9 +50,15 @@
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS Slicer slicer{};
 
+} // namespace deluge::gui
+
 namespace params = deluge::modulation::params;
+
+namespace deluge::gui {
 
 void Slicer::focusRegained() {
 
@@ -732,3 +738,5 @@ ramError2:
 	sampleBrowser.exitAndNeverDeleteDrum();
 	uiNeedsRendering(&instrumentClipView);
 }
+
+} // namespace deluge::gui

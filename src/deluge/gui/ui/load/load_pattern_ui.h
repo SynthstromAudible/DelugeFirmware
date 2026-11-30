@@ -21,6 +21,8 @@
 #include "gui/ui/load/load_ui.h"
 #include "hid/button.h"
 
+namespace deluge::gui {
+
 class LoadPatternUI final : public LoadUI {
 public:
 	LoadPatternUI() = default;
@@ -66,3 +68,8 @@ private:
 };
 
 extern LoadPatternUI loadPatternUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::LoadPatternUI;
+using deluge::gui::loadPatternUI;

@@ -29,7 +29,11 @@
 #include <etl/vector.h>
 #include <string_view>
 
+namespace deluge::gui {
+
 extern deluge::gui::menu_item::midi::Device midiDeviceMenu;
+
+} // namespace deluge::gui
 
 namespace deluge::gui::menu_item::midi {
 

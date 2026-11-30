@@ -39,6 +39,8 @@
 namespace params = deluge::modulation::params;
 namespace note_locks = deluge::note_locks;
 
+namespace deluge::gui {
+
 static_assert(note_locks::LiveEdits::kNumSlots == kEditPadPressBufferSize, "one live-edit slot per edit pad press");
 
 namespace {
@@ -406,3 +408,5 @@ bool NoteLockEditor::removeMenuLock(int32_t param) {
 bool NoteLockEditor::clearMenuLocks() {
 	return changeMenuLocks([](note_locks::LockSet& locks) { locks.clear(); });
 }
+
+} // namespace deluge::gui

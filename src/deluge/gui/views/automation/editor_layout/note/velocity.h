@@ -22,6 +22,8 @@
 
 // namespace deluge::gui::views::automation::editor_layout::note {
 
+namespace deluge::gui {
+
 class AutomationEditorLayoutNoteVelocity : public AutomationEditorLayoutNote {
 public:
 	AutomationEditorLayoutNoteVelocity() = default;
@@ -66,3 +68,8 @@ public:
 // automationEditorLayoutNoteVelocity;
 
 extern AutomationEditorLayoutNoteVelocity automationEditorLayoutNoteVelocity;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayoutNoteVelocity;
+using deluge::gui::automationEditorLayoutNoteVelocity;

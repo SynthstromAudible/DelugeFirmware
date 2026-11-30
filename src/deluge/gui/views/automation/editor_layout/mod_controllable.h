@@ -21,6 +21,8 @@
 
 // namespace deluge::gui::views::automation::editor_layout {
 
+namespace deluge::gui {
+
 class AutomationEditorLayoutModControllable : public AutomationEditorLayout {
 public:
 	AutomationEditorLayoutModControllable() = default;
@@ -124,3 +126,8 @@ private:
 //     automationEditorLayoutModControllable;
 
 extern AutomationEditorLayoutModControllable automationEditorLayoutModControllable;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayoutModControllable;
+using deluge::gui::automationEditorLayoutModControllable;

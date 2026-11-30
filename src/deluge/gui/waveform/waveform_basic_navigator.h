@@ -22,8 +22,10 @@
 #include <cstdint>
 
 class Sample;
-struct MarkerColumn;
 class SampleHolder;
+namespace deluge::gui {
+
+struct MarkerColumn;
 
 // This class supports basic navigation for samples not tied to a timeline - i.e. not AudioClips. Navigation is done and
 // thought about at the individual-sample level. This is used (but not inherited) by SampleMarkerEditor and
@@ -50,3 +52,9 @@ public:
 };
 
 extern WaveformBasicNavigator waveformBasicNavigator;
+
+} // namespace deluge::gui
+
+using deluge::gui::MarkerColumn;
+using deluge::gui::WaveformBasicNavigator;
+using deluge::gui::waveformBasicNavigator;

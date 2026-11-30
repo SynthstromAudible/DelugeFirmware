@@ -61,6 +61,8 @@ using namespace deluge::gui::menu_item;
 
 #define comingSoonMenu (MenuItem*)0xFFFFFFFF
 
+namespace deluge::gui {
+
 // 255 means none. 254 means soon
 PatchSource modSourceShortcuts[2][8] = {
     {
@@ -1783,7 +1785,11 @@ void SoundEditor::enterOrUpdateSoundEditor(bool on) {
 	}
 }
 
+} // namespace deluge::gui
+
 extern uint16_t batteryMV;
+
+namespace deluge::gui {
 
 ActionResult SoundEditor::padAction(int32_t x, int32_t y, int32_t on) {
 	if (sdRoutineLock) {
@@ -2487,6 +2493,8 @@ void SoundEditor::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) 
 		currentMenuItem->renderOLED();
 	}
 }
+
+} // namespace deluge::gui
 
 /*
 char modelStackMemory[MODEL_STACK_MAX_SIZE];

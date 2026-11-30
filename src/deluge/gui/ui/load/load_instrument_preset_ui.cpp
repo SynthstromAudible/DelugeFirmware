@@ -48,6 +48,8 @@
 using namespace deluge;
 namespace encoders = deluge::hid::encoders;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS LoadInstrumentPresetUI loadInstrumentPresetUI{};
 
 bool LoadInstrumentPresetUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
@@ -1681,3 +1683,5 @@ doPendingPresetNavigation:
 
 	return toReturn;
 }
+
+} // namespace deluge::gui

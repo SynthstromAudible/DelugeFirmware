@@ -22,6 +22,8 @@
 
 class Output;
 
+namespace deluge::gui {
+
 class RenameOutputUI final : public RenameUI {
 public:
 	using RenameUI::RenameUI;
@@ -34,3 +36,8 @@ protected:
 };
 
 extern RenameOutputUI renameOutputUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::RenameOutputUI;
+using deluge::gui::renameOutputUI;

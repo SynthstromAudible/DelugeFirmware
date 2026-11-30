@@ -7,6 +7,8 @@
 #include <model/clip/audio_clip.h>
 #include <model/song/song.h>
 
+namespace deluge::gui {
+
 bool isSampleModeSample(ModControllableAudio* modControllable, int32_t whichThing) {
 	const auto sound = static_cast<Sound*>(modControllable);
 	Source& source = sound->sources[whichThing];
@@ -23,3 +25,5 @@ SampleControls& getCurrentSampleControls(int32_t whichThing) {
 	Source& source = soundEditor.currentSound->sources[whichThing];
 	return source.sampleControls;
 }
+
+} // namespace deluge::gui

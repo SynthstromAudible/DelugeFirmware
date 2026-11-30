@@ -36,7 +36,10 @@ class Sound;
 class Note;
 class Action;
 class ParamManagerForTimeline;
+namespace deluge::gui {
 class TimelineView;
+} // namespace deluge::gui
+using deluge::gui::TimelineView;
 class ModelStackWithTimelineCounter;
 class ModelStackWithModControllable;
 class ModelStackWithNoteRow;

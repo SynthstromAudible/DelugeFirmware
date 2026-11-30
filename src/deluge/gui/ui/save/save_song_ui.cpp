@@ -43,6 +43,8 @@ using namespace gui;
 
 extern uint8_t currentlyAccessingCard;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS SaveSongUI saveSongUI{};
 
 SaveSongUI::SaveSongUI() {
@@ -527,3 +529,5 @@ cardError:
 	close();
 	return true;
 }
+
+} // namespace deluge::gui

@@ -32,6 +32,8 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 static constexpr const char* PATTERN_RHYTHMIC_KIT_DEFAULT_FOLDER = "PATTERNS/RHYTHMIC/KIT";
 static constexpr const char* PATTERN_RHYTHMIC_DRUM_DEFAULT_FOLDER = "PATTERNS/RHYTHMIC/DRUM";
 static constexpr const char* PATTERN_MELODIC_DEFAULT_FOLDER = "PATTERNS/MELODIC";
@@ -311,3 +313,5 @@ Error LoadPatternUI::performLoad() {
 
 	return Error::NONE;
 }
+
+} // namespace deluge::gui

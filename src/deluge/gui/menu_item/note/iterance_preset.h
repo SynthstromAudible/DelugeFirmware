@@ -23,7 +23,13 @@
 #include "hid/display/oled.h"
 #include "model/note/note.h"
 
+namespace deluge::gui {
+
 extern gui::menu_item::Submenu noteCustomIteranceRootMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::noteCustomIteranceRootMenu;
 
 namespace deluge::gui::menu_item::note {
 

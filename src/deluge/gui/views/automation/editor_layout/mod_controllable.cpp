@@ -34,6 +34,8 @@ namespace params = deluge::modulation::params;
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 constexpr int32_t kParamNodeWidth = 3;
 
 // VU meter style colours for the automation editor
@@ -1378,5 +1380,7 @@ int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForModE
 
 	return newKnobPos;
 }
+
+} // namespace deluge::gui
 
 //}; // namespace deluge::gui::views::automation::editor_layout

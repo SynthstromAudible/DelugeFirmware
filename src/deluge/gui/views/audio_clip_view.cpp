@@ -56,6 +56,8 @@ extern uint8_t currentlyAccessingCard;
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS AudioClipView audioClipView{};
 
 inline Sample* getSample() {
@@ -878,3 +880,5 @@ uint32_t AudioClipView::getMaxZoom() {
 	}
 	return maxZoom;
 }
+
+} // namespace deluge::gui

@@ -36,7 +36,9 @@ PlaybackHandler::PlaybackHandler() = default;
 View::View() = default;
 ActionLogger actionLogger;
 PlaybackHandler playbackHandler;
+namespace deluge::gui {
 View view;
+} // namespace deluge::gui
 Song* currentSong = nullptr;
 // NOLINTEND(cppcoreguidelines-pro-type-member-init,bugprone-throwing-static-initialization)
 namespace AudioEngine {
@@ -58,9 +60,11 @@ int32_t rangeFinalValues[kMaxNumPatchCables]{};
 void copyModelStack(void* /*unused*/, void const* /*unused*/, int32_t /*unused*/) {
 	unexpectedService();
 }
+namespace deluge::gui {
 bool isUIModeActive(uint32_t /*unused*/) {
 	unexpectedService();
 }
+} // namespace deluge::gui
 Action* ActionLogger::getNewAction(ActionType /*unused*/, ActionAddition /*unused*/) {
 	unexpectedService();
 }

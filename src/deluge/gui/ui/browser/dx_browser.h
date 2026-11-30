@@ -21,6 +21,8 @@
 #include "gui/ui/browser/browser.h"
 #include "hid/button.h"
 
+namespace deluge::gui {
+
 class DxSyxBrowser final : public Browser {
 public:
 	DxSyxBrowser();
@@ -32,3 +34,8 @@ public:
 };
 
 extern DxSyxBrowser dxBrowser;
+
+} // namespace deluge::gui
+
+using deluge::gui::dxBrowser;
+using deluge::gui::DxSyxBrowser;

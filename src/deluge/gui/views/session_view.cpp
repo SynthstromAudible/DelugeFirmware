@@ -95,6 +95,8 @@ extern "C" {
 using namespace deluge;
 using namespace gui;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS SessionView sessionView{};
 
 namespace {
@@ -5246,3 +5248,5 @@ void SessionView::gridPulseSelectedClip() {
 	// action the colour change / render the pulse on the grid
 	PadLEDs::sendOutMainPadColours();
 }
+
+} // namespace deluge::gui

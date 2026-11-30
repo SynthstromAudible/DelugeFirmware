@@ -29,7 +29,13 @@
 #include "processing/sound/synth_mode_traits.h"
 #include <hid/display/oled.h>
 
+namespace deluge::gui {
+
 extern gui::menu_item::Submenu dxMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::dxMenu;
 
 namespace deluge::gui::menu_item::osc {
 class Type final : public Selection, public FormattedTitle {

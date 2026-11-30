@@ -53,7 +53,10 @@ class Action;
 class NoteRow;
 class CopiedNoteRow;
 class Sound;
+namespace deluge::gui {
 class TimelineView;
+} // namespace deluge::gui
+using deluge::gui::TimelineView;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 class ParamManagerForTimeline;

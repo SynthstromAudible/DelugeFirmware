@@ -22,6 +22,8 @@
 #include "util/d_string.h"
 #include <cstdint>
 
+namespace deluge::gui {
+
 class QwertyUI : public UI {
 public:
 	QwertyUI() = default;
@@ -68,3 +70,7 @@ private:
 	static std::optional<uint8_t> currentFavourite;
 	static FavouritesDefaultLayout favouritesLayoutSelected;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::QwertyUI;

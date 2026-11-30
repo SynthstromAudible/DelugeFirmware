@@ -25,6 +25,8 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS RenameOutputUI renameOutputUI{"Track name"};
 
 std::string_view RenameOutputUI::getCurrentName() const {
@@ -41,3 +43,5 @@ bool RenameOutputUI::trySetName(std::string_view name) {
 	output->name.set(name);
 	return true;
 }
+
+} // namespace deluge::gui

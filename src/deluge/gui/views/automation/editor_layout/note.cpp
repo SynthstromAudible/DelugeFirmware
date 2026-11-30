@@ -28,6 +28,8 @@
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS AutomationEditorLayoutNote automationEditorLayoutNote{};
 
 // gets the length of the note row, renders the pads corresponding to current note parameter values set up to the
@@ -162,5 +164,7 @@ void AutomationEditorLayoutNote::recordNoteEditPadAction(int32_t x, int32_t velo
 	instrumentClipView.editPadAction(velocity, instrumentClipView.lastAuditionedYDisplay, x,
 	                                 currentSong->xZoom[NAVIGATION_CLIP]);
 }
+
+} // namespace deluge::gui
 
 // }; // namespace deluge::gui::views::automation::editor_layout

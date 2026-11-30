@@ -23,6 +23,8 @@
 class Output;
 class Clip;
 
+namespace deluge::gui {
+
 class RenameMidiCCUI final : public RenameUI {
 public:
 	RenameMidiCCUI(const char* title_) : RenameUI(title_) {}
@@ -34,3 +36,8 @@ protected:
 };
 
 extern RenameMidiCCUI renameMidiCCUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::RenameMidiCCUI;
+using deluge::gui::renameMidiCCUI;

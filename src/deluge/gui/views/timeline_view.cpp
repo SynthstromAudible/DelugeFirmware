@@ -32,6 +32,8 @@
 #include <algorithm>
 #include <string.h>
 
+namespace deluge::gui {
+
 void TimelineView::scrollFinished() {
 	exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 	// Needed because sometimes we initiate a scroll before reverting an Action, so we need to
@@ -554,3 +556,5 @@ bool TimelineView::inTripletsView() const {
 void TimelineView::midiLearnFlash() {
 	uiNeedsRendering(this, 0, 0xFFFFFFFF);
 }
+
+} // namespace deluge::gui

@@ -24,6 +24,8 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 MenuPermission MenuItem::checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
                                                        MultiRange** currentRange) {
 	bool toReturn = isRelevant(modControllable, whichThing);
@@ -91,3 +93,5 @@ bool isItemRelevant(MenuItem* item) {
 	}
 	return item->isRelevant(soundEditor.currentModControllable, soundEditor.currentSourceIndex);
 }
+
+} // namespace deluge::gui

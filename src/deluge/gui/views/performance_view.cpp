@@ -70,6 +70,8 @@ using namespace gui;
 
 using namespace deluge::modulation::params;
 
+namespace deluge::gui {
+
 // Performance View constants
 constexpr int32_t kNumParamsForPerformance = 20;
 
@@ -2093,3 +2095,5 @@ void PerformanceView::initializeHeldFX(int32_t xDisplay) {
 		initFXPress(backupXMLDefaultFXPress[xDisplay]);
 	}
 }
+
+} // namespace deluge::gui

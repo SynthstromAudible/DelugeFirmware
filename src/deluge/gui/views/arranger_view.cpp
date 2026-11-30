@@ -89,6 +89,8 @@ extern uint8_t currentlyAccessingCard;
 using namespace deluge;
 using namespace gui;
 
+namespace deluge::gui {
+
 PLACE_SDRAM_BSS ArrangerView arrangerView{};
 
 ArrangerView::ArrangerView() {
@@ -3455,3 +3457,5 @@ void ArrangerView::requestRendering(UI* ui, uint32_t whichMainRows, uint32_t whi
 		uiNeedsRendering(ui, whichMainRows, whichSideRows);
 	}
 }
+
+} // namespace deluge::gui

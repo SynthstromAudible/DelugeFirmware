@@ -28,6 +28,8 @@ extern "C" {
 
 class SampleRecorder;
 
+namespace deluge::gui {
+
 class AudioRecorder final : public UI {
 public:
 	AudioRecorder();
@@ -78,3 +80,8 @@ private:
 };
 
 extern AudioRecorder audioRecorder;
+
+} // namespace deluge::gui
+
+using deluge::gui::AudioRecorder;
+using deluge::gui::audioRecorder;

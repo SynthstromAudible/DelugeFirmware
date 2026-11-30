@@ -30,7 +30,13 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_template.h"
 
-extern deluge::gui::menu_item::Submenu dxMenu;
+namespace deluge::gui {
+
+extern gui::menu_item::Submenu dxMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::dxMenu;
 
 namespace deluge::gui::menu_item {
 

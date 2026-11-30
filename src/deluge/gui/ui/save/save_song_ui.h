@@ -21,6 +21,8 @@
 
 class ContextMenu;
 
+namespace deluge::gui {
+
 class SaveSongUI final : public SaveUI {
 public:
 	SaveSongUI();
@@ -37,3 +39,8 @@ protected:
 };
 
 extern SaveSongUI saveSongUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveSongUI;
+using deluge::gui::saveSongUI;
