@@ -3,6 +3,7 @@
 #include "cppspec.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
@@ -31,8 +32,10 @@ struct Scenario {
 	bool shared_target = false;    ///< Warper 2 on oscillator 1 in some blocks (fusion off then)
 	bool warper_feedback = false;  ///< Warper 1 fed back in some blocks (fusion off then)
 	bool sync = false;             ///< Warper 1 syncs oscillator 1 (band limited), its pitch swept
+	bool ring = false;             ///< Warper 1 ring modulates oscillator 1
 	bool band_limited = false;     ///< Both oscillators band limited
 	bool light = false;            ///< Shallow FM: a tight bound, so band limiting fused jumps far between crossings
+	bool shaped = false;           ///< The oscillators' timbre, colour and shape up (not their plain cores)
 };
 
 /// 400 blocks of random lengths, the output of every one, with fusion on or off
@@ -55,7 +58,6 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 		OscillatorSetup setup1{
 		    .model = scenario.model,
 		    .increment = 0x01000000u + (static_cast<uint32_t>(b) * 1000u),
-		    .base_increment = 0x01000000u,
 		    .params = flat,
 		    .feedback = ramp(0, 0),
 		    .gain = ramp((0.3f + 0.1f * t) * 0x1p30f, (0.3f + 0.1f * (t + 0.0025f)) * 0x1p30f),
@@ -72,12 +74,12 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 		WarperSetup warper1{
 		    .type = WarpType::FM,
 		    .target = Target::OSC1,
-		    .params = {.timbre = ramp(0.1f, 0.1f), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
+		    .params = {.timbre = ramp(1.32f, 1.32f), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
 		    .feedback_path = FeedbackPath::EXACT,
 		    .state = &warp1};
 		WarperSetup warper2{.type = WarpType::FM,
 		                    .target = Target::OSC2,
-		                    .params = {.timbre = ramp(-0.05f, -0.05f), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
+		                    .params = {.timbre = ramp(0.87f, 0.87f), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
 		                    .feedback_path = FeedbackPath::EXACT,
 		                    .state = &warp2};
 		if (scenario.shared_target && (b / 23) % 2 != 0) {
@@ -88,9 +90,16 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 		}
 		if (scenario.sync) {
 			warper1.type = WarpType::SYNC;
-			warper1.params.timbre = ramp(-0.2f, -0.2f);                            // the master below the note
-			setup1.increment = 0x02000000u + (static_cast<uint32_t>(b) * 300000u); // the slave swept up
+			// The master at the note, the slave swept up from twice it (the ratio)
+			warper1.params.timbre = ramp(2.f + (3.f * t), 2.f + (3.f * (t + 0.0025f)));
 			setup1.band_limit = true;
+		}
+		if (scenario.shaped) {
+			setup1.params = {.timbre = ramp(0.3f, 0.3f), .colour = ramp(-0.4f, -0.4f), .shape = ramp(0.5f, 0.5f)};
+			setup2.params = {.timbre = ramp(-0.6f, -0.6f), .colour = ramp(0.2f, 0.2f), .shape = ramp(0.25f, 0.25f)};
+		}
+		if (scenario.ring) {
+			warper1.type = WarpType::RING;
 		}
 		if (scenario.light) {
 			warper1.params.colour = ramp(0.002f, 0.0021f);
@@ -118,10 +127,106 @@ int64_t worst_difference(const Scenario& scenario) {
 	return worst;
 }
 
+/// The RMS of a sine carrier ring modulated by warper 1 at @p depth (its colour), over its RMS unmodulated
+double ring_level(float depth) {
+	static analog::Scratch scratch;
+	auto rms = [&](WarpType type) {
+		UnitState osc = UnitState::starting_at(0);
+		UnitState warp = UnitState::starting_at(0x40000000);
+		UnitState unused = UnitState::starting_at(0);
+		auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
+		const OscillatorSetup setup{
+		    .model = Model::SINE,
+		    .increment = 0x01000000u,
+		    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
+		    .feedback = ramp(0),
+		    .gain = ramp(0x1p30f),
+		    .band_limit = false,
+		    .state = &osc,
+		};
+		// An irrational ratio, so the two don't lock and the level is the long-run one
+		const std::array<WarperSetup, 2> warpers{
+		    WarperSetup{.type = type,
+		                .target = Target::OSC1,
+		                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
+		                .feedback_path = FeedbackPath::EXACT,
+		                .state = &warp},
+		    WarperSetup{.type = WarpType::OFF,
+		                .target = Target::OSC2,
+		                .params = {.timbre = ramp(1), .colour = ramp(0), .shape = ramp(0)},
+		                .feedback_path = FeedbackPath::EXACT,
+		                .state = &unused}};
+		std::vector<int32_t> block(64);
+		double sum = 0;
+		for (int b = 0; b < 2000; b++) {
+			analog::render_part(
+			    {&setup, nullptr}, warpers, true,
+			    {reinterpret_cast<deluge::dsp::fixed::Buffer::element_type*>(block.data()), block.size()},
+			    analog::Output::REPLACE, scratch);
+			for (const int32_t sample : block) {
+				sum += static_cast<double>(sample) * static_cast<double>(sample);
+			}
+		}
+		return std::sqrt(sum);
+	};
+	return rms(WarpType::RING) / rms(WarpType::OFF);
+}
+
+/// A saw synced by warper 1 at @p ratio, its oscillator at a period of 64 samples: the most any sample differs from the
+/// one a period later, over its largest value (0 if it repeats at the oscillator's pitch)
+double synced_period_error(float ratio) {
+	static analog::Scratch scratch;
+	UnitState osc = UnitState::starting_at(0);
+	UnitState warp = UnitState::starting_at(0);
+	UnitState unused = UnitState::starting_at(0);
+	auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
+	const OscillatorSetup setup{
+	    .model = Model::SAW,
+	    .increment = 1u << 26, // 64 samples a cycle
+	    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
+	    .feedback = ramp(0),
+	    .gain = ramp(0x1p30f),
+	    .band_limit = false,
+	    .state = &osc,
+	};
+	const std::array<WarperSetup, 2> warpers{
+	    WarperSetup{.type = WarpType::SYNC,
+	                .target = Target::OSC1,
+	                .params = {.timbre = ramp(ratio), .colour = ramp(0), .shape = ramp(0)},
+	                .feedback_path = FeedbackPath::EXACT,
+	                .state = &warp},
+	    WarperSetup{.type = WarpType::OFF,
+	                .target = Target::OSC2,
+	                .params = {.timbre = ramp(1), .colour = ramp(0), .shape = ramp(0)},
+	                .feedback_path = FeedbackPath::EXACT,
+	                .state = &unused}};
+	std::vector<int32_t> out;
+	std::vector<int32_t> block(32);
+	for (int b = 0; b < 40; b++) {
+		analog::render_part({&setup, nullptr}, warpers, true,
+		                    {reinterpret_cast<deluge::dsp::fixed::Buffer::element_type*>(block.data()), block.size()},
+		                    analog::Output::REPLACE, scratch);
+		out.insert(out.end(), block.begin(), block.end());
+	}
+	int64_t worst = 0;
+	int64_t largest = 1;
+	for (size_t i = 128; i + 64 < out.size(); i++) {
+		worst = std::max(worst, std::abs(static_cast<int64_t>(out[i + 64]) - static_cast<int64_t>(out[i])));
+		largest = std::max(largest, std::abs(static_cast<int64_t>(out[i])));
+	}
+	return static_cast<double>(worst) / static_cast<double>(largest);
+}
+
 /// Band limiting fused puts each correction straight into the Q31 output, where unfused they're summed in float first,
 /// and works out each crossing's fraction by division where the stored path uses a refined reciprocal estimate: they
 /// round differently, more so on a host that fuses multiply-adds (the A9 doesn't). 2^12 steps is −114 dB of full scale
 constexpr int64_t kRounding = 1 << 12;
+
+/// Synced, a pulse narrower or wider than a square comes out up to 2^12 steps apart (about 3000 at timbre 0.3, against
+/// 150 at 0): fused, its edges between restarts are band limited on the ramp, each crossing's fraction from the
+/// increment's reciprocal; unfused, from each step's refined reciprocal estimate, which is good to about 1e−5. On a
+/// full scale jump that's a few thousand steps. Twice kRounding, −108 dB
+constexpr int64_t kSyncRounding = 1 << 13;
 
 } // namespace
 
@@ -162,7 +267,30 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		});
 	});
 
+	context("shaped cores", _ {
+		it("render FM'd as unfused, within rounding", _ {
+			for (const Model model : {Model::SINE, Model::SAW, Model::SQUARE}) {
+				expect(worst_difference({.model = model, .band_limited = true, .shaped = true}))
+				    .to_be_less_than(kRounding);
+				expect(worst_difference({.model = model, .band_limited = true, .light = true, .shaped = true}))
+				    .to_be_less_than(kRounding);
+			}
+		});
+		it("render synced and ring modulated as unfused, within rounding", _ {
+			for (const Model model : {Model::SINE, Model::SAW, Model::SQUARE}) {
+				expect(worst_difference({.model = model, .sync = true, .shaped = true})).to_be_less_than(kSyncRounding);
+				expect(worst_difference({.model = model, .ring = true, .band_limited = true, .shaped = true}))
+				    .to_be_less_than(kRounding);
+			}
+		});
+	});
+
 	context("sync", _ {
+		it("sounds at the oscillator's pitch, whatever the ratio", _ {
+			for (const float ratio : {1.5f, 2.37f, 3.f}) {
+				expect(synced_period_error(ratio)).to_be_less_than(1e-3);
+			}
+		});
 		it("restarts a sine slave as unfused, within rounding", _ {
 			expect(worst_difference({.sync = true})).to_be_less_than(kRounding);
 		});
@@ -174,6 +302,25 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		});
 		it("moves on and off as a second warper shares the slave, within rounding", _ {
 			expect(worst_difference({.model = Model::SAW, .shared_target = true, .sync = true}))
+			    .to_be_less_than(kRounding);
+		});
+	});
+
+	context("ring", _ {
+		it("multiplies by the warper's sine at full depth, and by 1 at none", _ {
+			// A sine times an unrelated sine has half the power: √½ the level. At none, the carrier as it was
+			expect(ring_level(1.f)).to_be_between(0.69, 0.725);
+			expect(ring_level(0.f)).to_be_between(0.9999, 1.0001);
+			// Halfway, the multiplier ½ + ½ sine: power ½ · (¼ + ⅛) against ½
+			expect(ring_level(0.5f)).to_be_between(0.60, 0.625);
+		});
+		it("multiplies a carrier as unfused, with the other warper fused, within rounding", _ {
+			expect(worst_difference({.ring = true})).to_be_less_than(kRounding);
+			expect(worst_difference({.model = Model::SAW, .ring = true, .band_limited = true}))
+			    .to_be_less_than(kRounding);
+		});
+		it("multiplies a carrier that a second warper FMs, within rounding", _ {
+			expect(worst_difference({.model = Model::SQUARE, .shared_target = true, .ring = true, .band_limited = true}))
 			    .to_be_less_than(kRounding);
 		});
 	});

@@ -20,6 +20,7 @@
 #include "dsp/fixed/osc/analog/cores/sine.h"
 #include "dsp/fixed/osc/analog/cores/square.h"
 #include "dsp/fixed/osc/analog/warps/fm.h"
+#include "dsp/fixed/osc/analog/warps/ring.h"
 #include "dsp/fixed/osc/analog/warps/sync.h"
 #include <cstddef>
 #include <cstdint>
@@ -43,8 +44,9 @@ enum class WarpType : uint8_t {
 	OFF,
 	FM,
 	SYNC,
+	RING,
 };
-inline constexpr size_t kNumWarpTypes = 3; // OFF has no row
+inline constexpr size_t kNumWarpTypes = 4; // OFF has no row
 
 /// A row: the enum value a pad sets, and the type it stands for
 template <auto kKey, class T>
@@ -54,7 +56,7 @@ struct Row {
 };
 
 using CoreRows = std::tuple<Row<Model::SAW, SawCore>, Row<Model::SINE, SineCore>, Row<Model::SQUARE, SquareCore>>;
-using WarpRows = std::tuple<Row<WarpType::FM, FmWarp>, Row<WarpType::SYNC, SyncWarp>>;
+using WarpRows = std::tuple<Row<WarpType::FM, FmWarp>, Row<WarpType::SYNC, SyncWarp>, Row<WarpType::RING, RingWarp>>;
 
 namespace rows_internal {
 

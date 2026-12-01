@@ -59,8 +59,9 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
-		static_assert(kNumAnalogWarpTypes == 3, "an option per AnalogWarpType, in its order");
-		return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_FM), l10n::getView(STRING_FOR_SYNC)};
+		static_assert(kNumAnalogWarpTypes == 4, "an option per AnalogWarpType, in its order");
+		return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_FM), l10n::getView(STRING_FOR_SYNC),
+		        l10n::getView(STRING_FOR_RINGMOD)};
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {

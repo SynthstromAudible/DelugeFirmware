@@ -792,6 +792,14 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 	}
 	state.phase = next_phase;
 	state.held = samples[n - 1];
+	// The output effects, after the band limiting (and after the history and the held sample, which are the core's
+	// own: the held one gets the next block's multiplier, as it goes out then)
+	if (!effects.output_multiply.empty()) {
+		const float* multipliers = effects.output_multiply.data();
+		for (int32_t i = 0; i < n; i += 4) {
+			(Argon<float>::Load(work.data() + i) * Argon<float>::Load(multipliers + i)).StoreTo(work.data() + i);
+		}
+	}
 	return work.first(static_cast<size_t>(n));
 }
 

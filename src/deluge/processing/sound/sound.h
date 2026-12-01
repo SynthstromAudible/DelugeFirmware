@@ -168,6 +168,9 @@ public:
 	bool modulator1ToModulator0 = false;
 	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
 	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
+	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
+	/// until it's set (older saves): then it's the modulator's transpose as a ratio
+	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
 	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
 	VirtualAnalogBlock analogBlock{};
 

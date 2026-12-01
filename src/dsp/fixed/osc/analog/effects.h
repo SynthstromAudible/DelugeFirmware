@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/fast_exp2.h"
 #include "dsp/fixed/osc/analog/core.h"
 #include "dsp/fixed/osc/analog/state.h"
 #include <algorithm>
@@ -49,6 +48,9 @@ struct Effects {
 	std::span<const uint32_t> phase_offset;
 	/// Sync: where its phase restarts, in time order. Every warp's merged
 	std::span<const Reset> resets;
+	/// Ring / AM: each sample of the unit's output multiplied by these, after its band limiting. Every warp's
+	/// multiplied together
+	std::span<const float> output_multiply;
 };
 
 /// Collects what the warpers leave for one target over a block, into storage the caller owns
@@ -56,9 +58,11 @@ class EffectsBuilder {
 public:
 	/// @param phase_offset_storage Room for the block's phase offsets, its size rounded up to 4
 	/// @param reset_storage Room for kMaxResets resets
+	/// @param multiply_storage Room for the block's output multipliers, its size rounded up to 4
 	/// @param n The block's length
-	EffectsBuilder(std::span<uint32_t> phase_offset_storage, std::span<Reset> reset_storage, size_t n)
-	    : phase_offset_{phase_offset_storage}, resets_{reset_storage}, n_{n} {}
+	EffectsBuilder(std::span<uint32_t> phase_offset_storage, std::span<Reset> reset_storage,
+	               std::span<float> multiply_storage, size_t n)
+	    : phase_offset_{phase_offset_storage}, resets_{reset_storage}, multiply_{multiply_storage}, n_{n} {}
 
 	/// The target's phase offsets, for a warp to add into. All zero the first time a warp asks for them in a block, so
 	/// the first warp to give a target FM starts them and any other adds on top
@@ -92,11 +96,21 @@ public:
 		resets_[at] = reset;
 	}
 
+	/// The target's output multipliers, for a warp that writes all of them (n rounded up to 4) in one go: @p multiply
+	/// says whether to multiply what's there (another warp got there first) or store (it's the first)
+	[[nodiscard]] std::span<float> output_multiply_to_write(bool& multiply) {
+		multiply = has_multiply_;
+		has_multiply_ = true;
+		return multiply_.first(padded());
+	}
+
 	/// The effects the warps gave the target
 	[[nodiscard]] Effects effects() const {
 		return {.phase_offset = has_phase_offset_ ? std::span<const uint32_t>{phase_offset_.first(n_)}
 		                                          : std::span<const uint32_t>{},
-		        .resets = std::span<const Reset>{resets_.first(num_resets_)}};
+		        .resets = std::span<const Reset>{resets_.first(num_resets_)},
+		        .output_multiply =
+		            has_multiply_ ? std::span<const float>{multiply_.first(n_)} : std::span<const float>{}};
 	}
 
 	[[nodiscard]] size_t size() const { return n_; }
@@ -106,15 +120,16 @@ private:
 
 	std::span<uint32_t> phase_offset_;
 	std::span<Reset> resets_;
+	std::span<float> multiply_;
 	size_t n_;
 	size_t num_resets_ = 0;
 	bool has_phase_offset_ = false;
+	bool has_multiply_ = false;
 };
 
 /// The pitch a warper's is worked out from: its target's
 struct TargetPitch {
-	uint32_t increment;      ///< The target's phase increment, UQ32
-	uint32_t base_increment; ///< The same, before the target's own transpose: the note's pitch (sync follows this)
+	uint32_t increment; ///< The target's phase increment, UQ32
 };
 
 /// What a warp gets to render inside its target's own pass rather than ahead of it (part.cpp's fused warpers): its
@@ -132,13 +147,10 @@ struct Fusing {
 	uint32_t* record;
 };
 
-/// A warper's increment as a ratio of @p increment: 2^(timbre · @p octaves), timbre clamped to ±1. Kept below Nyquist
-/// an octave at a time, so it stays in tune with what it follows
-[[gnu::always_inline]] inline uint32_t ratio_increment(uint32_t increment, float timbre, float octaves) {
-	float ratioed = static_cast<float>(increment);
-	if (timbre != 0.f) {
-		ratioed *= fast_exp2(std::clamp(timbre, -1.f, 1.f) * octaves);
-	}
+/// @p increment times @p ratio (a warper's timbre: its pitch as a ratio of its target's). Kept below Nyquist an octave
+/// at a time, so it stays in tune with what it follows
+[[gnu::always_inline]] inline uint32_t ratio_increment(uint32_t increment, float ratio) {
+	float ratioed = static_cast<float>(increment) * std::max(ratio, 0.f);
 	while (ratioed >= 0x1p31f) {
 		ratioed *= 0.5f;
 	}
@@ -159,13 +171,15 @@ struct UnitOutput {
 	UnitTrack track;
 };
 
-/// A warp type (FM, sync, and later sub, ...):
+/// A warp type (FM, sync, ring, and later sub, ...):
 ///  - `Core`: its base shape, an OscillatorCore, rendered by the driver like any oscillator so that a warp can itself
 ///    be warped (warper 2 on warper 1)
 ///  - `increment(target, params)`: its pitch, from its target's (TargetPitch)
 ///  - `feedback(params)`: how much its base shape's output feeds back into its own phase (cycles per unit of output,
 ///    ramped across the block), 0 for none
 ///  - `publish(rendered, params, target)`: turns its rendered block (UnitOutput) into effects for its target
+///  - optionally `target_increment(target, params)`: the pitch its target plays at, for a warp that sets it (sync: the
+///    warper takes its target's pitch, and its target plays at a ratio of that)
 template <class W>
 concept Warp =
     requires(TargetPitch pitch, const BlockParams& params, const UnitOutput& rendered, EffectsBuilder& target) {

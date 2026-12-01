@@ -169,22 +169,23 @@ private:
 
 /// Hard sync: every time the warper's phase wraps, its target's phase restarts from 0.
 ///
-/// The warper is the master and its target the slave, so the warper sets the pitch you hear, and the target's own
-/// pitch above it sets the timbre: sweep the target's pitch (its transpose, or a cable to its pitch) for the classic
-/// sync sweep.
-/// - The warper's pitch follows the target's base pitch, the note before the target's own transpose (TargetPitch), so
-///   transposing or sweeping the target moves the timbre and not the pitch.
-/// - Timbre is the ratio to that, continuously: 2^(timbre · kRatioOctaves), so 0 is the note itself.
+/// The warper is the master and its target the slave, so the master's pitch is the one you hear and the slave's,
+/// above it, sets the timbre. The two swap their pitches round from FM's: the master takes the pitch its target
+/// would have played at (so the oscillator's own transpose still sets the pitch heard), and the target plays at the
+/// warper's ratio of that (target_increment()): sweep the ratio (the modulator's pitch, or a cable to it) for the
+/// classic sync sweep.
+/// - Timbre is that ratio, the slave's pitch over the master's: above 1 for the usual sync sound.
 /// - Colour and shape aren't used yet.
 /// - A warped warper (warper 2 on warper 1) syncs on its own warped phase, wrapping where that wraps.
 struct SyncWarp {
 	using Core = SilentCore;
 
-	/// How many octaves full-scale timbre moves the ratio, each way
-	static constexpr float kRatioOctaves = 8.f;
+	/// The master plays at its target's pitch
+	static uint32_t increment(TargetPitch target, const BlockParams& /*params*/) { return target.increment; }
 
-	static uint32_t increment(TargetPitch target, const BlockParams& params) {
-		return ratio_increment(target.base_increment, params.timbre.start, kRatioOctaves);
+	/// And its target, the slave, at the ratio of that
+	static uint32_t target_increment(TargetPitch target, const BlockParams& params) {
+		return ratio_increment(target.increment, params.timbre.start);
 	}
 
 	static BlockParams::Ramp feedback(const BlockParams& /*params*/) { return {.start = 0.f, .end = 0.f}; }
