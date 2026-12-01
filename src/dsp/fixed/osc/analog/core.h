@@ -338,6 +338,8 @@ struct EdgeList {
 ///    It reads only the coeffs and the phase, so the wave (and its edges' sizes) are the same all block but for the
 ///    phase: the driver measures an edge once a block
 ///  - `edges(coeffs)`: where in a cycle the wave jumps or bends, at the block's params
+///  - optionally `edge_size(coeffs, edge)`: one of those edges' size (EdgeSize), worked out from the coeffs, for the
+///    driver to use rather than evaluating the core either side of it. Asked only for an edge a block crosses
 template <class C>
 concept OscillatorCore = requires(const typename C::Coeffs& coeffs, const Lanes<>& lanes, const BlockParams& params) {
 	typename C::Coeffs;

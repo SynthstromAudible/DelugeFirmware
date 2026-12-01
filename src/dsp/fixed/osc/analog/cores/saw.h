@@ -127,6 +127,16 @@ struct SawCore {
 		return edges;
 	}
 
+	/// An edge's size (edges()): a ramp drops from s = 1 to −1, so its bent value from b + c to −(b + c), scaled; the
+	/// copy's at its level, at 0 with the main one's if it's not shifted. No change of slope: the bend's slope,
+	/// b + 3c s², is the same at ±1
+	static EdgeSize edge_size(const Coeffs& coeffs, const Edge& edge) {
+		const float drop = -2.f * coeffs.scale * (coeffs.linear + coeffs.cubic);
+		const bool second = coeffs.copied && coeffs.shift != 0;
+		const float share = edge.phase != 0 ? coeffs.copy : (second ? 1.f : 1.f + coeffs.copy);
+		return {.jump = drop * share, .slope_change = 0.f};
+	}
+
 private:
 	/// The block's timbre and shape (at its middle), as coeffs() takes them
 	static float timbre_of(const BlockParams& params) {
