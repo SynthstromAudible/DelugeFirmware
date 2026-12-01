@@ -145,15 +145,18 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 
 /// SUPER's reference for @p s (SUPER in slot 0; slot 1 off, a phasor warp or a read warp, no feedback): each copy
 /// rendered alone by the plain oscillator, at its increment, SUPER's band and its starting phases, then scaled by its
-/// gain and summed in copy order, as SUPER sums.
+/// gain and summed in copy order, as SUPER sums. With @p then, the second half of the samples renders under its slot
+/// settings (its modes must be @p s's).
 [[nodiscard]] std::vector<f32> super_reference(const Setup& s, std::size_t n, std::span<const f32> signal,
-                                               std::span<const uint32_t> master) {
+                                               std::span<const uint32_t> master, const Setup* then = nullptr) {
 	const warp::OscModes modes{.shape = s.shape,
 	                           .rate = s.rate,
 	                           .slot = s.modes,
 	                           .super_count = static_cast<uint8_t>(s.super_count),
 	                           .table = s.table};
 	const warp::OscBlockT<f32> block = warp::osc_block(modes, s.osc, s.slots);
+	const warp::OscBlockT<f32> block_then = warp::osc_block(modes, s.osc, then != nullptr ? then->slots : s.slots);
+	const std::size_t split = then != nullptr ? n / 2 : n;
 	warp::OscModes plain = modes;
 	plain.slot[0] = warp::Mode::OFF;
 	warp::Inputs<f32> in;
@@ -166,12 +169,26 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	for (std::size_t k = 0; k < s.super_count; ++k) {
 		warp::OscBlockT<f32> b = block;
 		b.inc = warp::super_increment(block, k);
+		warp::OscBlockT<f32> b_then = block_then;
+		b_then.inc = warp::super_increment(block_then, k);
 		warp::OscStateT<f32> st{};
 		if (k > 0) {
 			st.phase = supersaw::side_phase(0, k - 1);
 			st.dry_phase = st.phase;
+			st.rot_prev = st.phase; // a copy at rest at its side phase has not wrapped
+			st.rot_prev_dry = st.phase;
 		}
-		warp::render_osc(plain, b, st, std::span<f32>{y}, std::span<uint32_t>{phase}, in, std::span<uint32_t>{dry});
+		for (const auto& [at, len, bk] :
+		     {std::tuple{std::size_t{0}, split, &b}, std::tuple{split, n - split, &b_then}}) {
+			if (len == 0) {
+				continue;
+			}
+			warp::Inputs<f32> part;
+			part.signal = {signal.subspan(at, len), signal.subspan(at, len)};
+			part.master = {master.subspan(at, len), master.subspan(at, len)};
+			warp::render_osc(plain, *bk, st, std::span<f32>{y}.subspan(at, len), std::span<uint32_t>{phase}.first(len),
+			                 part, std::span<uint32_t>{dry}.first(len));
+		}
 		for (std::size_t i = 0; i < n; ++i) {
 			const f32 g = warp::super_gain(block, k);
 			sum[i] = k == 0 ? g * y[i] : sum[i] + (g * y[i]);
@@ -1522,8 +1539,39 @@ describe warp_osc_spec_body("warped oscillator", ${
 				}
 				for (std::size_t i = 0; i < 512; ++i) { ref[i] += g * saw[i]; }
 			}
-			for (std::size_t q = 2; q < y.size(); ++q) {
+			expect(y[0]).to_equal(0.f); // the delay's first sample
+			for (std::size_t q = 1; q < y.size(); ++q) {
 				expect(static_cast<double>(y[q])).to_be_within(1e-4).of(ref[q - 1]);
+			}
+		});
+		it("keeps each copy's unheard dry wraps current, so a blend that begins takes no stale step", _ {
+			const Setup full = sup(warp::Mode::FM_LINEAR, 1.f);
+			const Setup half = sup(warp::Mode::FM_LINEAR, 0.5f);
+			const std::vector<f32> ref = super_reference(full, 256, signal, master, &half);
+			warp::Osc<f32> osc;
+			osc.set_shape(full.shape);
+			osc.set_slot(0, full.modes[0]);
+			osc.set_slot(1, full.modes[1]);
+			osc.set_table(full.table);
+			osc.reset();
+			std::vector<f32> y(256);
+			std::vector<uint32_t> phase(128);
+			std::vector<uint32_t> dry(128);
+			for (std::size_t at = 0; at < 256; at += 128) {
+				osc.configure(0, full.osc, at == 0 ? full.slots : half.slots);
+				warp::Inputs<f32> in;
+				in.signal = {std::span<const f32>{signal}.subspan(at, 128), std::span<const f32>{signal}.subspan(at, 128)};
+				in.master = {std::span<const uint32_t>{master}.subspan(at, 128),
+				             std::span<const uint32_t>{master}.subspan(at, 128)};
+				osc.render(std::span{y}.subspan(at, 128), std::span{phase}, in, std::span{dry});
+			}
+			for (std::size_t k = 0; k < 256; ++k) {
+				expect(static_cast<double>(y[k])).to_be_within(1e-6).of(static_cast<double>(ref[k]));
+			}
+		});
+		it("starts a SUPER note on a 2D wavetable silent, no copy's rest taken for a wrap", _ {
+			for (const std::size_t count : {std::size_t{3}, warp::kSuperCopies}) {
+				expect(render(sup(warp::Mode::OFF, 1.f, count), 4, signal, master)[0]).to_equal(0.f);
 			}
 		});
 	});

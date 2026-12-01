@@ -379,8 +379,10 @@ struct OscStateT {
 	std::array<U32Of<V>, kSuperCopies - 1> super_dry_phase = side_phases<V>(); ///< SUPER: their dry phasors.
 	V position{-1.f};     ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
 	V position_step{0.f}; ///< WAVETABLE: the block's per-sample step, for a call inside the block (RampWindow).
-	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev{};     ///< WAVETABLE_2D + SUPER: each side copy's last read.
-	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev_dry{}; ///< WAVETABLE_2D + SUPER: each side copy's last dry.
+	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev =
+	    side_phases<V>(); ///< WAVETABLE_2D + SUPER: each side copy's last read.
+	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev_dry =
+	    side_phases<V>();               ///< WAVETABLE_2D + SUPER: each side copy's last dry.
 	U32Of<V> rot_prev{uint32_t{0}};     ///< WAVETABLE_2D: the last read phase, for a wrap on a call's first sample.
 	U32Of<V> rot_prev_dry{uint32_t{0}}; ///< WAVETABLE_2D: the last dry read phase.
 	V rot_held{0.f};                    ///< WAVETABLE_2D: the last sample, emitted at the start of the next call.
@@ -853,6 +855,9 @@ struct OscRender {
 			}
 			fix_up(wet_events, r, c, out, st.rot_held);
 			fix_up(dry_events, r, c, out, st.rot_held);
+		}
+		if (!dry) {
+			prev_dry = k == 0 ? st.dry_phase : st.super_dry_phase[k - 1]; // unheard, but current
 		}
 	}
 
