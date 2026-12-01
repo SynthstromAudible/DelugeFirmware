@@ -562,20 +562,9 @@ static_assert(plugin::mappings_are_valid(kLaneTable));
 /// The note row @p address names in @p song (a Song or a const Song), or nullptr.
 template <class SongT>
 auto* resolve_note_row(SongT& song, const NoteRowAddress& address) {
-	auto* clip = song.clip_structure.find(address.clip_id);
+	auto* clip = song.clip_structure.find(std::to_underlying(address.clip));
 	using Row = std::remove_reference_t<decltype(clip->note_rows.front())>;
-	if (clip == nullptr) {
-		return static_cast<Row*>(nullptr);
-	}
-	for (Row& row : clip->note_rows) {
-		const bool matches =
-		    address.is_kit ? (row.kit_row && std::to_underlying(*row.kit_row) == static_cast<uint32_t>(address.row_key))
-		                   : row.y == address.row_key;
-		if (matches) {
-			return &row;
-		}
-	}
-	return static_cast<Row*>(nullptr);
+	return clip != nullptr ? clip->find_row(address.row) : static_cast<Row*>(nullptr);
 }
 
 // ---------------------------------------------------------------------------------------------

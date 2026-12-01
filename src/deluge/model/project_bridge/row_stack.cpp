@@ -1,0 +1,73 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/project_bridge/row_stack.h"
+
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/clip_iterators.h"
+#include "model/song/song.h"
+
+#include <utility>
+
+namespace deluge::bridge {
+
+::InstrumentClip* instrument_clip_at(::Song& song, project::ClipId id) {
+	for (::Clip* clip : AllClips::everywhere(&song)) {
+		if (clip->id() == std::to_underlying(id) && clip->type == ClipType::INSTRUMENT) {
+			return static_cast<::InstrumentClip*>(clip);
+		}
+	}
+	return nullptr;
+}
+
+std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, const ::NoteRow& row) {
+	const std::optional<project::NoteRowId> id = row.row_id();
+	if (!id) {
+		return std::nullopt;
+	}
+	return project::NoteRowAddress{.clip = project::ClipId{clip.id()}, .row = *id};
+}
+
+::NoteRow* row_at(::Song& song, project::NoteRowAddress address, int32_t* index) {
+	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	for (int32_t i = 0; ::NoteRow* row = clip->noteRows.tryGet(i); i++) {
+		if (row->row_id() == address.row) {
+			if (index != nullptr) {
+				*index = i;
+			}
+			return row;
+		}
+	}
+	return nullptr;
+}
+
+::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address) {
+	int32_t index = 0;
+	::NoteRow* row = row_at(song, address, &index);
+	if (row == nullptr) {
+		return nullptr;
+	}
+	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
+	return setupModelStackWithTimelineCounter(memory, &song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
+}
+
+} // namespace deluge::bridge

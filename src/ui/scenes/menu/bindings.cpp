@@ -595,10 +595,8 @@ deluge::ui::scenes::bind::Target direction_target(const MenuContext& ctx) {
 ///        drum it plays.
 deluge::ui::scenes::bind::Addresses direction_where(const MenuContext& ctx) {
 	deluge::ui::scenes::bind::Addresses where = addresses_of(ctx);
-	if (ctx.addresses.lane && ctx.addresses.clip) {
-		where.note_row = deluge::project::NoteRowAddress{.clip_id = ctx.addresses.clip->clip_id,
-		                                                 .is_kit = true,
-		                                                 .row_key = static_cast<int32_t>(ctx.addresses.lane->drum_id)};
+	if (ctx.addresses.lane) {
+		where.note_row = ctx.lane_row;
 	}
 	return where;
 }

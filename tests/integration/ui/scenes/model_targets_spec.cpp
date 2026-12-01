@@ -17,6 +17,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/setting.h"
@@ -107,11 +108,8 @@ describe model_targets("a model target's write reaches the record its menu names
 			expect(ctx.addresses.lane->drum_id).to_equal(*drum->id());
 			expect(ctx.addresses.lane->kit_id).to_equal(*f.instrument->id());
 		}
-		expect(ctx.addresses.note_row.has_value()).to_be_true();
-		if (ctx.addresses.note_row.has_value()) {
-			expect(ctx.addresses.note_row->is_kit).to_be_true();
-			expect(ctx.addresses.note_row->row_key).to_equal(static_cast<int32_t>(*drum->id()));
-		}
+		expect(ctx.addresses.note_row)
+		    .to_equal(deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::KIT);
 	});
 

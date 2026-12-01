@@ -1,5 +1,6 @@
 #include "ui/scenes/bind/setting_context.h"
 
+#include <utility>
 #include <variant>
 
 namespace deluge::ui::scenes::bind {
@@ -60,8 +61,12 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 		}
 		break;
 	case SettingGroupId::NOTE_ROW:
-		if (const auto* row = std::get_if<project::NoteRowAddress>(&address.owner); row != nullptr && row->is_kit) {
-			context = lane_of(static_cast<uint32_t>(row->row_key));
+		if (const auto* row = std::get_if<project::NoteRowAddress>(&address.owner)) {
+			const project::DocClip* clip = model.clip_structure.find(std::to_underlying(row->clip));
+			const project::DocNoteRow* doc_row = clip != nullptr ? clip->find_row(row->row) : nullptr;
+			if (doc_row != nullptr && doc_row->kit_row) {
+				context = lane_of(std::to_underlying(*doc_row->kit_row));
+			}
 		}
 		break;
 	case SettingGroupId::AUDIO_CLIP:

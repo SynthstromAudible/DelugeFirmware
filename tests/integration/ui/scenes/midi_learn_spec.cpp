@@ -103,6 +103,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/patch_cable_words.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
@@ -1778,7 +1779,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(recorded_velocity_cable(*fixture.song, deluge::project::OwnerId::drum(*drum->id()), fixture.clip->id()))
 		    .to_equal(std::optional<int32_t>{0x10000000});
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW,
-		                    deluge::project::NoteRowAddress{fixture.clip->id(), true, static_cast<int32_t>(*drum->id())},
+		                    *deluge::bridge::address_of(*fixture.clip, *fixture.clip->getNoteRowForDrum(drum)),
 		                    "bendRange"))
 		    .to_equal(std::string{"5"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
@@ -1825,7 +1826,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		currentSong = fixture.song;
 		fixture.song->setCurrentClip(fixture.clip);
 		const CableDefaults defaults{cables().b, 3, 0, 9};
-		const deluge::project::NoteRowAddress row{fixture.clip->id(), true, static_cast<int32_t>(*drum->id())};
+		const deluge::project::NoteRowAddress row = *deluge::bridge::address_of(*fixture.clip, *fixture.clip->getNoteRowForDrum(drum));
 		const std::string before = recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW, row, "bendRange");
 
 		expect(reset_legacy_learn()).to_be_true();

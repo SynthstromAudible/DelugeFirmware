@@ -16,6 +16,7 @@
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/sample.h"
 #include "model/song/clip_iterators.h"
@@ -83,19 +84,6 @@ using serialization::Value;
 ::Clip* findAnyClip(::Song& song, uint32_t id) {
 	::Clip* clip = findClip(song, id, ClipType::INSTRUMENT);
 	return clip != nullptr ? clip : findClip(song, id, ClipType::AUDIO);
-}
-
-/// @brief @p clip's row @p address names: a melodic row by its y, a kit row by its sound drum's id.
-::NoteRow* findNoteRow(::InstrumentClip& clip, const project::NoteRowAddress& address) {
-	for (int32_t i = 0; ::NoteRow* row = clip.noteRows.tryGet(i); i++) {
-		const bool matches = address.is_kit
-		                         ? (row->drum != nullptr && row->drum->id() == static_cast<uint32_t>(address.row_key))
-		                         : row->y() == address.row_key;
-		if (matches) {
-			return row;
-		}
-	}
-	return nullptr;
 }
 
 std::optional<int32_t> integer_of(const Value& value) {
@@ -550,9 +538,7 @@ const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::Setting
 		return clip != nullptr ? clip->paramManager.getExpressionParamSet() : nullptr;
 	}
 	if (address.group == SettingGroupId::NOTE_ROW) {
-		const auto& row_address = std::get<project::NoteRowAddress>(address.owner);
-		auto* clip = static_cast<::InstrumentClip*>(findClip(song, row_address.clip_id, ClipType::INSTRUMENT));
-		::NoteRow* row = clip != nullptr ? findNoteRow(*clip, row_address) : nullptr;
+		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		return row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
 	}
 	return nullptr;
@@ -762,8 +748,8 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 	}
 	case SettingGroupId::NOTE_ROW: {
 		const auto& row_address = std::get<project::NoteRowAddress>(address.owner);
-		auto* clip = static_cast<::InstrumentClip*>(findClip(song, row_address.clip_id, ClipType::INSTRUMENT));
-		::NoteRow* row = clip != nullptr ? findNoteRow(*clip, row_address) : nullptr;
+		::InstrumentClip* clip = instrument_clip_at(song, row_address.clip);
+		::NoteRow* row = row_at(song, row_address);
 		return row != nullptr ? applyNoteRowSetting(*row, *clip, song, path, *value, previous) : Error::UNSPECIFIED;
 	}
 	case SettingGroupId::AUDIO_CLIP: {
@@ -1009,9 +995,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		return drum != nullptr && path == "name" ? std::optional<Value>{Value::makeScalar(drum->name())} : std::nullopt;
 	}
 	if (address.group == SettingGroupId::NOTE_ROW) {
-		const auto& row_address = std::get<project::NoteRowAddress>(address.owner);
-		auto* clip = static_cast<::InstrumentClip*>(findClip(song, row_address.clip_id, ClipType::INSTRUMENT));
-		::NoteRow* row = clip != nullptr ? findNoteRow(*clip, row_address) : nullptr;
+		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		if (row != nullptr && path == "bendRange") {
 			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
 			return Value::makeNumber(expression != nullptr ? expression->bendRanges[BEND_RANGE_FINGER_LEVEL] : 48);
@@ -1074,21 +1058,7 @@ std::optional<project::NoteRowAddress> noteRowAddressOf(::NoteRow& row, ::Instru
 	if (findClip(song, clip.id(), ClipType::INSTRUMENT) != &clip || clip.output == nullptr) {
 		return std::nullopt;
 	}
-	project::NoteRowAddress address{.clip_id = clip.id()};
-	if (clip.output->type == OutputType::KIT) {
-		if (row.drum == nullptr || row.drum->type != DrumType::SOUND || !row.drum->id()) {
-			return std::nullopt;
-		}
-		address.is_kit = true;
-		address.row_key = static_cast<int32_t>(*row.drum->id());
-	}
-	else {
-		address.row_key = row.y();
-	}
-	if (findNoteRow(clip, address) != &row) {
-		return std::nullopt;
-	}
-	return address;
+	return address_of(clip, row);
 }
 
 std::optional<project::ClipAddress> clipAddressOf(::Clip& clip, ::Song& song) {

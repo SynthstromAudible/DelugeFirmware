@@ -22,6 +22,7 @@
 #include "project/launch_style.h"
 #include "project/sequence_direction.h"
 #include "serialization/schema/extras.h"
+#include <algorithm>
 #include <cstdint>
 #include <list>
 #include <string>
@@ -48,6 +49,14 @@ struct DocClip {
 	/// engine NoteRow holds a raw pointer into this pool). Order within the list is irrelevant -- note-row order is
 	/// a function of `y`, reproduced at save from the engine's y-ordered noteRows.
 	std::list<DocNoteRow> note_rows;
+
+	/// @brief The row whose id is @p id, or nullptr.
+	[[nodiscard]] DocNoteRow* find_row(NoteRowId id) {
+		const auto found = std::ranges::find(note_rows, std::optional{id}, &DocNoteRow::row_id);
+		return found != note_rows.end() ? &*found : nullptr;
+	}
+	/// @copydoc find_row
+	[[nodiscard]] const DocNoteRow* find_row(NoteRowId id) const { return const_cast<DocClip*>(this)->find_row(id); }
 
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;

@@ -9,6 +9,7 @@
 #include "project/drum_type.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 
@@ -29,7 +30,10 @@ struct MenuView {
 	bool audio_clip{false};               ///< the clip is an audio clip
 	std::optional<uint32_t> selected_row; ///< a kit's selected row, by its drum id
 	project::DrumType selected_row_type{project::DrumType::SOUND};
-	bool row_in_clip{false};   ///< the selected row has its note row in the clip
+	bool row_in_clip{false}; ///< the selected row has its note row in the clip
+	/// the selected row's note row in the clip, by its id; none without one, or for a row not yet given its id (a row
+	/// the drum creator has just made)
+	std::optional<project::NoteRowId> selected_note_row;
 	bool affect_entire{false}; ///< the kit clip's affect-entire
 	bool operator==(const MenuView&) const = default;
 };

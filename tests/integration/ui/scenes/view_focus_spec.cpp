@@ -41,6 +41,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/reverb_presets.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -198,7 +199,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		const ui::controls::KnobFocus row{.owner = ui::controls::SoundFocus{
 		    .slot = {project::SlotAddress::Kind::DRUM, *drum->id()},
 		    .clip = project::ClipAddress{f.clip->id()},
-		    .row = project::NoteRowAddress{f.clip->id(), true, static_cast<int32_t>(*drum->id())},
+		    .row = *deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)),
 		    .kit = *kit->id()}};
 		expect(focus().owner).to_equal(row.owner);
 

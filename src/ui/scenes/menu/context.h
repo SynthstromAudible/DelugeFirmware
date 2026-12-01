@@ -115,6 +115,9 @@ struct MenuContext {
 	///        not the clip. Latched by `MenuScene` when the item is entered or its column focused; cleared by a
 	///        re-root.
 	bool selected_note_row = false;
+	/// @brief The kit's selected row's note row in the clip, whatever drum it plays; none when the clip has no row for
+	///        it. The sound drum's is also `addresses.note_row`.
+	std::optional<project::NoteRowAddress> lane_row;
 	bool is_drum = false;
 	/// @brief `SoundEditor::editingNonAudioDrumRow` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the kit's
 	///        selected drum is a MIDI or gate drum, whatever the menu edits -- set on the kit's own effects too, where
