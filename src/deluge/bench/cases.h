@@ -2599,14 +2599,15 @@ using FloatWarpPool = synth::fp::VoicePool<synth::fp::WarpVoiceChain, 4, kMaxBlo
 
 /// @brief The sound a float_pool_warp case plays.
 enum class WarpPoolSound : uint8_t {
-	PLAIN,       ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
-	SUPER,       ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
-	SUPER_PM,    ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
-	WT,          ///< PLAIN with osc 1 the WAVETABLE shape (64 frames), position 0.5: 2×.
-	WT2D,        ///< PLAIN with osc 1 the WAVETABLE_2D shape (256 frames) at 45°, position 0.5: 2×.
-	WT_SCAN,     ///< WT2D with SCAN from osc 2 in place of the fold (SCAN beside a phase warp, the costliest SCAN): 2×.
-	WT_SUPER,    ///< Osc 1 WAVETABLE_2D (256 frames, 45°) with SUPER (seven copies) alone: 1×.
-	WT_SUPER_PM, ///< WT_SUPER with FM phase from osc 2 too: 2×.
+	PLAIN,    ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
+	SUPER,    ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
+	SUPER_PM, ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
+	/// Osc 1 the WAVETABLE shape (64 frames, position 0.5) with FM linear from osc 2 at wet 0.5 and SCAN from osc 2
+	/// (a dry read beside a moving position, the shape's costliest), osc 2 a triangle: 2×.
+	WT,
+	WT2D,            ///< WT with osc 1 the WAVETABLE_2D shape (256 frames) at 45°: 2×.
+	WT_SUPER,        ///< Osc 1 WAVETABLE_2D (256 frames, 45°) with SUPER (seven copies) alone: 1×.
+	WT_SUPER_WARPED, ///< WT_SUPER with FM linear from osc 2 at wet 0.5 too (each copy's dry read): 2×.
 };
 
 /// @brief The warp voice through fp::VoicePool with kParts parts held.

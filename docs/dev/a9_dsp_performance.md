@@ -1486,30 +1486,32 @@ and at 2x it runs twice per output sample. In this build the slotless 2D cases m
 
 ### The pool's wavetable voices (T5)
 
-The warp voice through the pool with osc 1 on a wavetable shape, osc 2 the triangle, `float_pool_warp` list
-(`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt`: the whole list no longer fits one image), three rounds, 2026-12-01, within
-0.25 % (captures `.superpowers/estate/bench/wavetable-t5/`); per voice-sample at the output rate, n = 128 (medians):
+The warp voice through the pool with osc 1 on a wavetable shape, osc 2 the triangle, each class at its costliest
+recipe; `float_pool_warp` list (`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt`: the whole list no longer fits one image),
+three rounds, 2026-12-01, within 0.25 % (captures `.superpowers/estate/bench/wavetable-t5/`); per voice-sample at the
+output rate, n = 128 (medians):
 
 | case | 1 part | 2 parts | 4 parts |
 |---|---:|---:|---:|
-| `fp_pool_warp_wt_*`: WAVETABLE (64 frames), FM phase + fold, 2x | 708.65 | 463.24 | 287.77 |
-| `fp_pool_warp_wt2d_*`: WAVETABLE_2D (45°, 256 frames), FM phase + fold, 2x | 899.11 | 626.87 | 497.93 |
-| `fp_pool_warp_wt_scan_*`: as wt2d, SCAN in place of the fold, 2x | 872.20 | 689.06 | 654.59 |
-| `fp_pool_warp_wt_super_*`: WAVETABLE_2D with SUPER (seven copies) alone, 1x | 1,630.50 | 1,181.67 | 900.60 |
-| `fp_pool_warp_wt_super_pm_*`: as wt_super with FM phase from osc 2, 2x | 3,981.66 | 2,621.17 | 1,650.87 |
+| `fp_pool_warp_wt_*`: WAVETABLE (64 frames), FM linear at wet 0.5 + SCAN, 2x | 1,013.36 | 690.30 | 480.74 |
+| `fp_pool_warp_wt2d_*`: WAVETABLE_2D (45°, 256 frames), as wt, 2x | 1,203.08 | 998.12 | 928.64 |
+| `fp_pool_warp_wt_super_*`: WAVETABLE_2D with SUPER (seven copies) alone, 1x | 1,629.83 | 1,180.81 | 895.97 |
+| `fp_pool_warp_wt_super_warped_*`: as wt_super with FM linear at wet 0.5, 2x | 6,264.12 | 4,225.79 | 3,055.19 |
 
-The bank tables (`synth::fp::kWarpWavetableVoiceCosts`, `kWarpWavetable2dVoiceCosts`, `kWarpWavetableScanVoiceCosts`,
-`kWarpSuperWavetableVoiceCosts`, `kWarpSuperWarpedWavetableVoiceCosts`) are these as 1 × , 2 × and 4 × the voice-sample
-figure. `warp_costs_for` books a sound's VA class as before, then each wavetable oscillator's shape table, with SCAN's
-and SUPER's (at the sound's rate) where it has them, each lane count's costliest.
+The bank tables (`synth::fp::kWarpWavetableVoiceCosts`, `kWarpWavetable2dVoiceCosts`, `kWarpSuperWavetableVoiceCosts`,
+`kWarpSuperWarpedWavetableVoiceCosts`) are these as 1 ×, 2 × and 4 × the voice-sample figure. `warp_costs_for` books
+each class a sound holds (SUPER on a VA shape; each oscillator on a wavetable shape, SUPER's table by the sound's
+rate, else its shape's) and sums them: two oscillators each of a class cost about both.
 
+- Each recipe is its class's costliest: a phasor warp below full wet adds a second (dry) read each sample, and SCAN
+  moves the position every sample, so neither the flat read's frame-once path nor T3b's held 2D path runs. A first
+  measurement on cheaper recipes (FM phase + fold, position held) gave the 2D voice 497.93 at 4 parts against 928.64
+  here: booking from it would cull late. SUPER's reads take no held path, so SUPER alone is its recipe as it stands.
 - The cases read a table in the built layout whose samples are a hash, not a built table: the read's work and memory
   traffic depend on the layout, and linking the table builder beside the pool overflows the image's on-chip SRAM.
-- The 2D case holds its position (T3b's held path); SCAN moves it every sample, so SCAN's case, beside a phase warp, is
-  the 2D shape's costliest non-SUPER figure at 2 and 4 parts.
-- SUPER on 2D runs one rotated read per copy per sample: seven copies at 1x cost 1.8 × the 2D voice at 2x, and beside a
-  warp at 2x one voice is 3,982 cycles a sample, about 44 % of the A9 at 44.1 kHz. A grouped wrap test per copy (T3b's)
-  is the first lever if this needs to come down.
+- SUPER on 2D runs a rotated read per copy per sample, and with a dry blend two: seven copies beside a blended warp at
+  2x is 6,264 cycles a sample for one voice, about 69 % of the A9 at 44.1 kHz. A grouped wrap test per copy (T3b's)
+  and a shared frame resolve across copies are the levers if this must come down.
 
 ### The table build
 

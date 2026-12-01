@@ -243,39 +243,46 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		const WarpSound none{};
 		expect(same(warp_costs_for(none), kWarpVoiceCosts)).to_equal(true);
 	});
-	it("books each wavetable class at its measured table, each lane count's costliest class", _ {
+	it("books each wavetable oscillator at its class's costliest recipe", _ {
 		const auto same = [](const CostTable& a, const CostTable& b) {
 			return a.mono == b.mono && a.poly2 == b.poly2 && a.poly4 == b.poly4;
 		};
-		for (const CostTable* t : {&kWarpWavetableVoiceCosts, &kWarpWavetable2dVoiceCosts, &kWarpWavetableScanVoiceCosts,
-		                           &kWarpSuperWavetableVoiceCosts, &kWarpSuperWarpedWavetableVoiceCosts}) {
-			expect(t->mono).to_be_greater_than(0.f);
+		for (const CostTable* t : {&kWarpWavetableVoiceCosts, &kWarpWavetable2dVoiceCosts, &kWarpSuperWavetableVoiceCosts,
+		                           &kWarpSuperWarpedWavetableVoiceCosts}) {
+			expect(t->mono).to_be_greater_than(kWarpVoiceCosts.mono);
 			expect(t->mono).to_be_less_than(t->poly4);
 		}
 		WarpSound flat = sound();
 		flat.osc[0].shape = warp::Shape::WAVETABLE;
 		expect(same(warp_costs_for(flat), kWarpWavetableVoiceCosts)).to_equal(true);
+		expect(same(warp_costs_for(scan_sound()), kWarpWavetableVoiceCosts)).to_equal(true); // SCAN is in the recipe
 		expect(same(warp_costs_for(wavetable2d_sound()), kWarpWavetable2dVoiceCosts)).to_equal(true);
-		expect(same(warp_costs_for(scan_sound()), kWarpWavetableScanVoiceCosts)).to_equal(true);
 		expect(same(warp_costs_for(super_wavetable_sound()), kWarpSuperWavetableVoiceCosts)).to_equal(true);
-		// A sound of several classes books each lane count's costliest of them, so the pool never culls late.
-		const auto worst = [](const CostTable& a, const CostTable& b) {
-			return CostTable{.mono = std::max(a.mono, b.mono), .poly2 = std::max(a.poly2, b.poly2),
-			                 .poly4 = std::max(a.poly4, b.poly4)};
-		};
+		WarpSound flat_super = super_wavetable_sound();
+		flat_super.osc[0].shape = warp::Shape::WAVETABLE;
+		expect(same(warp_costs_for(flat_super), kWarpSuperWavetableVoiceCosts)).to_equal(true); // 2D's: the dearer
 		WarpSound super_scan = super_wavetable_sound();
 		super_scan.osc[0].slots[1] = WarpSlotSound{.mode = warp::Mode::SCAN, .modulator = Modulator::OTHER_OSC};
-		// SUPER beside SCAN is a 2x sound: SUPER books its warped table, which holds SCAN's.
-		expect(same(warp_costs_for(super_scan), worst(kWarpSuperWarpedWavetableVoiceCosts, kWarpWavetableScanVoiceCosts)))
-		    .to_equal(true);
-		expect(same(warp_costs_for(super_scan), kWarpSuperWarpedWavetableVoiceCosts)).to_equal(true);
+		expect(same(warp_costs_for(super_scan), kWarpSuperWarpedWavetableVoiceCosts)).to_equal(true); // a 2x sound
+	});
+	it("books a sound of several classes as their sum, never as its dearest alone", _ {
+		const auto same = [](const CostTable& a, const CostTable& b) {
+			return a.mono == b.mono && a.poly2 == b.poly2 && a.poly4 == b.poly4;
+		};
+		const auto sum = [](const CostTable& a, const CostTable& b) {
+			return CostTable{.mono = a.mono + b.mono, .poly2 = a.poly2 + b.poly2, .poly4 = a.poly4 + b.poly4};
+		};
+		WarpSound two_2d = wavetable2d_sound();
+		two_2d.osc[1].shape = warp::Shape::WAVETABLE_2D;
+		two_2d.osc[1].table = table64();
+		expect(same(warp_costs_for(two_2d), sum(kWarpWavetable2dVoiceCosts, kWarpWavetable2dVoiceCosts))).to_equal(true);
 		WarpSound flat_and_2d = wavetable2d_sound();
 		flat_and_2d.osc[1].shape = warp::Shape::WAVETABLE;
-		expect(same(warp_costs_for(flat_and_2d), worst(kWarpWavetable2dVoiceCosts, kWarpWavetableVoiceCosts)))
+		expect(same(warp_costs_for(flat_and_2d), sum(kWarpWavetable2dVoiceCosts, kWarpWavetableVoiceCosts)))
 		    .to_equal(true);
 		WarpSound va_super_and_flat = super_sound();
 		va_super_and_flat.osc[1].shape = warp::Shape::WAVETABLE;
-		expect(same(warp_costs_for(va_super_and_flat), worst(kWarpSuperWarpedVoiceCosts, kWarpWavetableVoiceCosts)))
+		expect(same(warp_costs_for(va_super_and_flat), sum(kWarpSuperWarpedVoiceCosts, kWarpWavetableVoiceCosts)))
 		    .to_equal(true);
 	});
 });

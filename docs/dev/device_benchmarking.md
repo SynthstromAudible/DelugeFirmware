@@ -211,11 +211,11 @@ region. Steady cases are per voice-sample, the churn case per pool-sample.
 The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
 and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two SUPER sounds
 (seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its `fp_pool_warp_wt*`
-cases put osc 1 on a wavetable shape (the flat shape, the 2D shape, the 2D shape with SCAN, with SUPER alone and
-with SUPER beside FM phase), each at 1, 2 and 4 parts; the list no longer fits one image whole, and runs as
+cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with a dry blend
+and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the list no longer fits one image whole, and runs as
 `DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and `DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
 `BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
-(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the five wavetable tables), are in
+(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
 `docs/dev/a9_dsp_performance.md`.
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an

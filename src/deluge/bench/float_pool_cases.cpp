@@ -174,17 +174,12 @@ alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(256)> pool_tab
 		break;
 	case WarpPoolSound::WT:
 		s.osc[0] = {.shape = Shape::WAVETABLE,
-		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::FOLD}},
+		            .slots = {WarpSlotSound{.mode = Mode::FM_LINEAR}, WarpSlotSound{.mode = Mode::SCAN}},
 		            .table = pool_table(64)};
 		break;
 	case WarpPoolSound::WT2D:
 		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
-		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::FOLD}},
-		            .table = pool_table(256)};
-		break;
-	case WarpPoolSound::WT_SCAN:
-		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
-		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::SCAN}},
+		            .slots = {WarpSlotSound{.mode = Mode::FM_LINEAR}, WarpSlotSound{.mode = Mode::SCAN}},
 		            .table = pool_table(256)};
 		break;
 	case WarpPoolSound::WT_SUPER:
@@ -192,9 +187,9 @@ alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(256)> pool_tab
 		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{}},
 		            .table = pool_table(256)};
 		break;
-	case WarpPoolSound::WT_SUPER_PM:
+	case WarpPoolSound::WT_SUPER_WARPED:
 		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
-		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{.mode = Mode::FM_PHASE}},
+		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{.mode = Mode::FM_LINEAR}},
 		            .table = pool_table(256)};
 		break;
 	}
@@ -205,6 +200,8 @@ alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(256)> pool_tab
 
 /// @brief The warp source's Shared for the case being set up, which the controls read.
 synth::fp::WarpStage::Shared warp_shared{};
+/// @brief The case's slot wets: FM linear's dry blend at 0.5 in the wavetable cases (SUPER's slot kept at 1), else 1.
+std::array<dsp::f32, 2> warp_wets{1.f, 1.f};
 
 void warp_pool_controls(const FloatWarpPool::Part& part, FloatWarpPool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -214,7 +211,8 @@ void warp_pool_controls(const FloatWarpPool::Part& part, FloatWarpPool::Blocks& 
 	// Position and angle read only on a wavetable shape (the WT cases' 0.5 and 45°).
 	c.osc = {dsp::fp::warp::OscSettings{.frequency = f, .position = 0.5f, .angle = 45.f},
 	         dsp::fp::warp::OscSettings{.frequency = f * 0.5f}};
-	c.slots[0] = {dsp::fp::warp::SlotSettings{.depth = 0.6f}, dsp::fp::warp::SlotSettings{.depth = 0.3f}};
+	c.slots[0] = {dsp::fp::warp::SlotSettings{.depth = 0.6f, .wet = warp_wets[0]},
+	              dsp::fp::warp::SlotSettings{.depth = 0.3f, .wet = warp_wets[1]}};
 	c.level1 = 0.6f;
 	c.level2 = 0.4f;
 	std::get<0>(blocks) = synth::fp::WarpStage::block(warp_shared, c);
@@ -230,6 +228,8 @@ void FloatWarpPoolCase<kParts, kDire, kSound>::setup(std::size_t n) {
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
 	warp_shared = synth::fp::warp_shared_for(warp_sound(kSound, kDire));
+	const bool blend = kSound == WarpPoolSound::WT || kSound == WarpPoolSound::WT2D;
+	warp_wets = {blend ? 0.5f : 1.f, blend || kSound == WarpPoolSound::WT_SUPER_WARPED ? 0.5f : 1.f};
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
 	pool.set_shared(
 	    {warp_shared, synth::fp::SvfStage::Shared{},
@@ -266,14 +266,11 @@ template class FloatWarpPoolCase<4, false, WarpPoolSound::WT>;
 template class FloatWarpPoolCase<1, false, WarpPoolSound::WT2D>;
 template class FloatWarpPoolCase<2, false, WarpPoolSound::WT2D>;
 template class FloatWarpPoolCase<4, false, WarpPoolSound::WT2D>;
-template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SCAN>;
-template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SCAN>;
-template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SCAN>;
 template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER>;
 template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER>;
 template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER>;
-template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER_PM>;
-template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER_PM>;
-template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER_PM>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER_WARPED>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER_WARPED>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER_WARPED>;
 
 } // namespace deluge::bench
