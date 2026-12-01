@@ -741,27 +741,12 @@ bool AudioFileManager::resolveAlternateLoadDirStatus(deluge::storage::AudioLoadC
 	return false; // unreachable -- silences -Wreturn-type on the (exhaustive) enum switch above
 }
 
-AudioFile* AudioFileManager::matchingResidentAudioFile(int32_t audioFileI, const std::string& filePath,
+AudioFile* AudioFileManager::matchingResidentAudioFile([[maybe_unused]] int32_t audioFileI, const std::string& filePath,
                                                        AudioFileType type) const {
-	// Correct type at the found index...
-	AudioFile* foundAudioFile = audioFiles[audioFileI];
-	if (foundAudioFile->type == type) {
-		return foundAudioFile;
-	}
-
-	// ...or at an immediate same-path neighbour (the vector is sorted by path, so a Sample and a WaveTable of
-	// the same file sit adjacent). Try the one before, then the one after.
-	for (const int32_t neighbourI : {audioFileI - 1, audioFileI + 1}) {
-		if (neighbourI < 0 || neighbourI >= static_cast<int32_t>(audioFiles.size())) {
-			continue;
-		}
-		AudioFile* neighbour = audioFiles[neighbourI];
-		if (neighbour->type == type && strcasecmp(filePath.c_str(), neighbour->filePath.c_str()) == 0) {
-			return neighbour;
-		}
-	}
-
-	return nullptr;
+	// The vector is sorted by path, so every file of this path (one per type: a Sample, a WaveTable, each float
+	// kind) sits in one run: AudioFileVector::searchForType looks through all of it.
+	const int32_t found = audioFiles.searchForType(filePath.c_str(), type);
+	return found >= 0 ? audioFiles[found] : nullptr;
 }
 
 std::optional<AudioFile*> AudioFileManager::tryConvertResidentSample(Sample& sample, bool makeWaveTableWorkAtAllCosts,
@@ -937,9 +922,11 @@ AudioFile* AudioFileManager::getAudioFileFromFilenameUntraced(deluge::storage::A
 		// We found the path but not the wanted type. A WaveTable wanted over a resident Sample is converted from
 		// memory when every cluster of it is cached; otherwise it is built from the card, as when no Sample is
 		// resident.
-		if (type == AudioFileType::WAVETABLE && audioFiles[audioFileI]->type == AudioFileType::SAMPLE) {
+		const int32_t residentSampleI =
+		    type == AudioFileType::WAVETABLE ? audioFiles.searchForType(filePath.c_str(), AudioFileType::SAMPLE) : -1;
+		if (residentSampleI >= 0) {
 			if (std::optional<AudioFile*> converted = tryConvertResidentSample(
-			        static_cast<Sample&>(*audioFiles[audioFileI]), makeWaveTableWorkAtAllCosts, error)) {
+			        static_cast<Sample&>(*audioFiles[residentSampleI]), makeWaveTableWorkAtAllCosts, error)) {
 				return *converted;
 			}
 		}

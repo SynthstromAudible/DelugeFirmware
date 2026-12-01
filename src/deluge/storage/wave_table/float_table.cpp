@@ -22,6 +22,8 @@
 #include "dsp/float/wavetable/build_transforms.h"
 
 #include <algorithm>
+#include <bit>
+#include <climits>
 #include <cstring>
 
 namespace deluge::storage {
@@ -74,6 +76,20 @@ private:
 
 } // namespace
 
+std::expected<wt::Source, Error> wavetable_source(int32_t cycle_size, uint32_t length_samples) {
+	cycle_size = std::min(cycle_size, static_cast<int32_t>(std::min<uint32_t>(length_samples, INT32_MAX)));
+	if (cycle_size <= 0) {
+		return std::unexpected(Error::FILE_NOT_LOADABLE_AS_WAVETABLE);
+	}
+	const auto cycle = static_cast<uint32_t>(cycle_size);
+	const uint32_t cycles = std::has_single_bit(cycle) || length_samples >= 2 * cycle ? length_samples / cycle : 1;
+	const wt::Source source{.cycle_size = cycle_size, .cycles = cycles};
+	if (wt::check(source) != wt::BuildError::NONE) {
+		return std::unexpected(Error::FILE_NOT_LOADABLE_AS_WAVETABLE);
+	}
+	return source;
+}
+
 FloatTable::FloatTable(wt::Kind kind, TableMemory memory) : kind_{kind}, memory_{memory} {
 }
 
@@ -102,7 +118,7 @@ Error FloatTable::build(CycleSource& cycles, wt::Source source) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	release_table();
 	if (wt::check(source) != wt::BuildError::NONE) {
-		return Error::FILE_UNSUPPORTED;
+		return Error::FILE_NOT_LOADABLE_AS_WAVETABLE;
 	}
 	const uint32_t frames = wt::frames_for(kind_, source.cycles);
 	const std::size_t count = wt::table_samples(frames);

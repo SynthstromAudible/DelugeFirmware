@@ -120,9 +120,25 @@ describe float_table("float table", $ {
 	it("refuses a source the builder refuses, keeping no table", _ {
 		FloatTable t{wt::Kind::PLAIN, kMemory};
 		FakeCycles cycles{4};
-		expect(t.build(cycles, {.cycle_size = 4, .cycles = 1})).to_equal(Error::FILE_UNSUPPORTED);
+		expect(t.build(cycles, {.cycle_size = 4, .cycles = 1})).to_equal(Error::FILE_NOT_LOADABLE_AS_WAVETABLE);
 		expect(t.view().samples).to_equal(static_cast<const int16_t*>(nullptr));
 		expect(Counting::live).to_equal(std::size_t{0});
+	});
+	it("counts a source's cycles as the q31 wavetable does, refusing what the builder refuses", _ {
+		using deluge::storage::wavetable_source;
+		const auto source = [](int32_t cycle, uint32_t length) {
+			const auto s = wavetable_source(cycle, length);
+			return s ? std::pair{s->cycle_size, s->cycles} : std::pair{-1, 0U};
+		};
+		expect(source(2048, 2048 * 256)).to_equal(std::pair{2048, 256U});
+		expect(source(2048, (2048 * 3) + 100)).to_equal(std::pair{2048, 3U}); // whole cycles of a power of two
+		expect(source(600, 600)).to_equal(std::pair{600, 1U});
+		expect(source(600, 1000)).to_equal(std::pair{600, 1U});               // one cycle of another size
+		expect(source(4096, 2048)).to_equal(std::pair{2048, 1U});             // the cycle clamped to the file
+		for (const auto& [cycle, length] : {std::pair{600, 1200U}, std::pair{4, 4U}, std::pair{2048, 2048U * 2000U},
+		                                    std::pair{2048, 0U}}) {
+			expect(wavetable_source(cycle, length).error()).to_equal(Error::FILE_NOT_LOADABLE_AS_WAVETABLE);
+		}
 	});
 	it("refuses when the table cannot be allocated, keeping no table and leaking nothing", _ {
 		const wt::Source source{.cycle_size = 2048, .cycles = 8};

@@ -20,8 +20,9 @@
 #include "memory/heaps.h"
 #include "runtime/app_loop.h" // runtime::nowUs
 #include "storage/audio/file_byte_source.h"
-#include "storage/storage_manager.h" // smDeserializer
+#include "storage/cluster/cluster.h"
 #include "storage/wave_table/float_table_cache_io.h"
+#include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
 
 #include <algorithm>
@@ -81,18 +82,13 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
                                     uint32_t audioDataLengthBytes, int32_t byteDepth, RawDataFormat rawDataFormat) {
 	times_ = {};
 	const uint32_t frame_bytes = static_cast<uint32_t>(byteDepth) * numChannels;
-	const uint32_t length_samples = frame_bytes != 0 ? audioDataLengthBytes / frame_bytes : 0;
-	cycleSize = std::min(cycleSize, static_cast<int32_t>(length_samples));
-	if (cycleSize <= 0) {
-		return Error::FILE_UNSUPPORTED;
+	const std::expected<wt::Source, Error> built_from =
+	    wavetable_source(cycleSize, frame_bytes != 0 ? audioDataLengthBytes / frame_bytes : 0);
+	if (!built_from) {
+		return built_from.error(); // before the hash: the browser falls back to a sample at once
 	}
-	// As the q31 wavetable counts them: whole cycles of a power-of-two cycle, else the file's one cycle (more is
-	// refused by the builder's check).
-	const auto cycle = static_cast<uint32_t>(cycleSize);
-	const uint32_t cycles = std::has_single_bit(cycle)   ? length_samples / cycle
-	                        : length_samples < 2 * cycle ? 1
-	                                                     : length_samples / cycle;
-	const wt::Source built_from{.cycle_size = cycleSize, .cycles = cycles};
+	cycleSize = built_from->cycle_size;
+	const uint32_t cycles = built_from->cycles;
 
 	runtime::Micros t = runtime::nowUs();
 	const std::expected<uint64_t, Error> hash = hash_audio_data(source, audioDataStartPosBytes, audioDataLengthBytes);
@@ -115,11 +111,25 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 		return Error::NONE;
 	}
 
-	// The source again, from its start: the byte source reads only forward.
-	if (!smDeserializer.file || !smDeserializer.file->seek(0)) {
-		return Error::SD_CARD;
+	// The source again, through a file of its own and a reader that reads the cluster each index names: the header
+	// parse's byte source reads only forward, and its deserializer reader reads blocks in sequence, so a source whose
+	// audio starts a cluster or more in would be skipped to the wrong bytes.
+	const std::string& path = loadedFromAlternatePath.empty() ? filePath : loadedFromAlternatePath;
+	auto file = io::File::open(path, DELUGE_FILE_READ);
+	if (!file) {
+		return Error::FILE_UNREADABLE;
 	}
-	FileByteSource again{std::make_unique<DeserializerBlockReader>(), source.size()};
+	void* block = memory::alloc_external(Cluster::size, 16);
+	if (block == nullptr) {
+		return Error::INSUFFICIENT_RAM;
+	}
+	struct Free {
+		void* p;
+		~Free() { memory::dealloc(p); }
+	} const free_block{block};
+	FileByteSource again{
+	    std::make_unique<IndexedBlockReader>(*file, std::span{static_cast<std::byte*>(block), Cluster::size}),
+	    source.size()};
 	WaveTableCycleReader reader{again,
 	                            {.cycle_size = cycleSize,
 	                             .byte_depth = byteDepth,
@@ -129,7 +139,7 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 	                             .audio_data_length_bytes = audioDataLengthBytes}};
 	ReaderCycles cycle_source{reader};
 	t = runtime::nowUs();
-	const Error built = table_.build(cycle_source, built_from);
+	const Error built = table_.build(cycle_source, *built_from);
 	times_.build_us = runtime::nowUs() - t;
 	if (built != Error::NONE) {
 		return built;

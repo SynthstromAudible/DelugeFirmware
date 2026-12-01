@@ -7,6 +7,9 @@ deluge_specs_driver(float_wave_table_specs TREES host
     ${_app}/storage/wave_table/float_table_cache.cpp
     ${_app}/storage/wave_table/float_table.cpp
     ${_app}/storage/wave_table/float_table_cache_io.cpp
+    ${_app}/storage/audio/audio_file_vector.cpp
+    ${_app}/storage/wave_table/indexed_block_reader.cpp
+    host_memory.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_file_io.cpp
     ${_app}/io/file.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/storage_channel_mocks.cpp
@@ -18,4 +21,5 @@ deluge_specs_driver(float_wave_table_specs TREES host
     ${_app}
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/tests/support/mocks
+    ${DELUGE_REPO_ROOT}/src/storage/stream/include # deluge_storage_stream.h (file_byte_source.h, header only)
 )

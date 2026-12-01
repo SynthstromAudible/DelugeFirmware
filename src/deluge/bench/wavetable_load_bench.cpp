@@ -72,11 +72,12 @@ void put(std::byte*& at, T value) {
 	constexpr std::string_view kClm = "<!>2048 10000000 wavetable (bench)";
 	constexpr uint32_t kClmBytes = (kClm.size() + 1) & ~1U;
 	constexpr uint32_t kDataBytes = kCycles * kCycle * 2;
+	constexpr uint32_t kJunkBytes = 40000; // puts the audio past the first cluster, at any cluster size
 	std::array<std::byte, 128> header{};
 	std::byte* at = header.data();
 	std::memcpy(at, "RIFF", 4);
 	at += 4;
-	put<uint32_t>(at, 4 + (8 + 16) + (8 + kClmBytes) + (8 + kDataBytes));
+	put<uint32_t>(at, 4 + (8 + 16) + (8 + kClmBytes) + (8 + kJunkBytes) + (8 + kDataBytes));
 	std::memcpy(at, "WAVEfmt ", 8);
 	at += 8;
 	put<uint32_t>(at, 16);
@@ -91,11 +92,23 @@ void put(std::byte*& at, T value) {
 	put<uint32_t>(at, kClm.size());
 	std::memcpy(at, kClm.data(), kClm.size());
 	at += kClmBytes;
+	std::memcpy(at, "JUNK", 4);
+	at += 4;
+	put<uint32_t>(at, kJunkBytes);
+	if (!file->write(std::span{header}.first(static_cast<std::size_t>(at - header.data())))) {
+		return false;
+	}
+	const std::array<std::byte, 1000> junk{};
+	for (uint32_t done = 0; done < kJunkBytes; done += junk.size()) {
+		if (!file->write(junk)) {
+			return false;
+		}
+	}
+	at = header.data();
 	std::memcpy(at, "data", 4);
 	at += 4;
 	put<uint32_t>(at, kDataBytes);
-	const auto header_bytes = static_cast<std::size_t>(at - header.data());
-	if (!file->write(std::span{header}.first(header_bytes))) {
+	if (!file->write(std::span{header}.first(8))) {
 		return false;
 	}
 	std::array<int16_t, kCycle> cycle{};
@@ -127,6 +140,12 @@ void put(std::byte*& at, T value) {
 		D_PRINTLN("WT-LOAD kind=%s pass=%s ok=0 error=%d total_us=%u", kind_name, pass, static_cast<int>(error),
 		          static_cast<unsigned>(total));
 		return nullptr;
+	}
+	// Frame 0 of band 0 is the source's first cycle, a sine: positive a quarter in, negative three quarters in (a
+	// build from the wrong bytes, the JUNK chunk's zeros, is silent).
+	const int16_t* row = table->view().samples;
+	if (!(row[kCycle / 4] > 16000 && row[3 * kCycle / 4] < -16000)) {
+		fail("frame-0-not-the-source");
 	}
 	const storage::FloatWaveTable::LoadTimes& times = table->load_times();
 	D_PRINTLN(

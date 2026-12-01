@@ -48,6 +48,14 @@ public:
 	[[nodiscard]] virtual Error read_cycle(std::span<int32_t> cycle) = 0;
 };
 
+/// @brief The source a file of @p length_samples samples (one channel's) with cycles of @p cycle_size makes, counted
+/// as the q31 wavetable counts it: the cycle clamped to the file; whole cycles of a power-of-two cycle, else the
+/// file's one cycle.
+/// @return The source, or FILE_NOT_LOADABLE_AS_WAVETABLE when the builder refuses it (check()): the browser's cue to
+/// load the file as a sample instead.
+[[nodiscard]] std::expected<dsp::fp::wavetable::Source, Error> wavetable_source(int32_t cycle_size,
+                                                                                uint32_t length_samples);
+
 /// @brief Where a table's blocks come from: alloc_external and dealloc in the firmware, a counting fake in specs.
 struct TableMemory {
 	void* (*alloc)(std::size_t bytes, std::size_t align); ///< A block, or null.
@@ -75,7 +83,8 @@ public:
 
 	/// @brief Builds the table from @p cycles, @p source's cycles in order. The scratch and transforms are allocated
 	/// for the build and freed before it returns.
-	/// @return NONE; FILE_UNSUPPORTED when check(@p source) refuses; INSUFFICIENT_RAM when a block cannot be had; or
+	/// @return NONE; FILE_NOT_LOADABLE_AS_WAVETABLE when check(@p source) refuses; INSUFFICIENT_RAM when a block cannot
+	/// be had; or
 	/// @p cycles' own error.
 	[[nodiscard]] Error build(CycleSource& cycles, dsp::fp::wavetable::Source source);
 

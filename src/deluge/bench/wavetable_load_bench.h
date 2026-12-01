@@ -19,15 +19,15 @@
 
 /// @file
 /// @brief The float wavetable load check: a device image built with DELUGE_WAVETABLE_LOAD_BENCH writes a 256-cycle,
-/// 2048-sample, 16-bit wavetable WAV (a sine morphing to a naive saw, with a Serum `clm ` chunk) to
-/// DELUGE/WTCACHE/BENCH.WAV once the card is ready, then for each float kind deletes its cache record and loads the
-/// file through the audio file manager twice: the first load builds and stores the record, the second (after the
-/// first is evicted) adopts it. Each load prints, over RTT:
+/// 2048-sample, 16-bit wavetable WAV (a sine morphing to a naive saw, with a Serum `clm ` chunk and a 40000-byte JUNK
+/// chunk that puts the audio past the first cluster) to DELUGE/WTCACHE/BENCH.WAV once the card is ready, then for each
+/// float kind deletes its cache record and loads the file through the audio file manager twice: the first load builds
+/// and stores the record, the second (after the first is evicted) adopts it. Each load prints, over RTT:
 ///   `WT-LOAD kind=<plain|rotating> pass=<miss|hit> ok=<0|1> note=<n> frames=<n> total_us=<n> hash_us=<n> read_us=<n>
 ///   build_us=<n> store_us=<n>`
 /// (note: 1 from the cache, 2 built, 3 built with the record not written). Then `WT-LOAD-BOTH distinct=<0|1>` (both
 /// kinds resident at once as two objects), and `WT-LOAD-DONE failures=<n>` after the files are deleted; a check that
-/// fails prints `WT-LOAD-FAIL <what>` first.
+/// fails prints `WT-LOAD-FAIL <what>` first, including a table whose first frame is not the source's sine.
 
 namespace deluge::bench {
 

@@ -30,39 +30,32 @@ int32_t AudioFileVector::search(char const* searchString, bool* foundExact) cons
 	return static_cast<int32_t>(it - begin());
 }
 
+int32_t AudioFileVector::searchForType(char const* filePath, AudioFileType type) const {
+	for (auto i = static_cast<std::size_t>(search(filePath)); i < size(); ++i) {
+		AudioFile* file = (*this)[i];
+		if (strcasecmp(file->filePath.c_str(), filePath) != 0) {
+			break;
+		}
+		if (file->type == type) {
+			return static_cast<int32_t>(i);
+		}
+	}
+	return -1;
+}
+
 int32_t AudioFileVector::searchForExactObject(AudioFile* audioFile) const {
-	bool foundExactName;
-	int32_t i = search(audioFile->filePath.c_str(), &foundExactName);
-	if (!foundExactName) {
-		return -1;
-	}
-
-	AudioFile* foundAudioFile = (*this)[i];
-
-	// If object doesn't match, then we were looking for a Sample and got a Wavetable, or vice versa. So check
-	// neighbours.
-	if (foundAudioFile != audioFile) {
-		if (i > 0) {
-			i--;
-			foundAudioFile = (*this)[i];
-			if (foundAudioFile == audioFile) {
-				goto gotIt;
-			}
-			i++; // Put it back.
+	// Every file of one path (one per type) sits in one run from search()'s index: look through all of it.
+	const char* path = audioFile->filePath.c_str();
+	for (auto i = static_cast<std::size_t>(search(path)); i < size(); ++i) {
+		AudioFile* file = (*this)[i];
+		if (file == audioFile) {
+			return static_cast<int32_t>(i);
 		}
-		i++; // Increment it (again). It's gotta be there... Except, some bugs?
-
-		if (i >= static_cast<int32_t>(size())) {
-			return -1;
-		}
-		foundAudioFile = (*this)[i];
-		if (foundAudioFile != audioFile) {
-			return -1;
+		if (strcasecmp(file->filePath.c_str(), path) != 0) {
+			break;
 		}
 	}
-
-gotIt:
-	return i;
+	return -1;
 }
 
 std::expected<void, Error> AudioFileVector::insertElement(AudioFile* audioFile) {
