@@ -23,11 +23,12 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 
-ConsequenceNoteRowHorizontalShift::ConsequenceNoteRowHorizontalShift(int32_t newNoteRowId, int32_t newAmount,
-                                                                     bool newShiftAutomation,
+ConsequenceNoteRowHorizontalShift::ConsequenceNoteRowHorizontalShift(InstrumentClip& clip, int32_t newNoteRowId,
+                                                                     int32_t newAmount, bool newShiftAutomation,
                                                                      bool newShiftSequenceAndMPE) {
 	amount = newAmount;
 	noteRowId = newNoteRowId;
+	rowId = clip.row_id_at(noteRowId);
 	shiftAutomation = newShiftAutomation;
 	shiftSequenceAndMPE = newShiftSequenceAndMPE;
 }
@@ -40,6 +41,9 @@ Error ConsequenceNoteRowHorizontalShift::revert(TimeType time, ModelStack* model
 		amountNow = -amountNow;
 	}
 
+	if (!static_cast<InstrumentClip*>(modelStack->song->getCurrentClip())->follow_row_id(noteRowId, rowId)) {
+		return Error::BUG;
+	}
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addTimelineCounter(modelStack->song->getCurrentClip())
 	                                                   ->addNoteRowId(noteRowId)
 	                                                   ->automaticallyAddNoteRowFromId();

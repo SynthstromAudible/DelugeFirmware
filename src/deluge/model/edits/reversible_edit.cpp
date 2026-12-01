@@ -68,17 +68,20 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 	return apply_and_record(ctx, edit, step);
 }
 
-Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening) {
+Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
 	const Action* const newest = actionLogger.firstAction[BEFORE];
-	Action* const step = actionLogger.getNewAction(opening.type, opening.addition);
-	const Error error = apply_and_record(ctx, edit, step);
-	if (error != Error::NONE && step != nullptr && step != newest) {
+	Action* const opened = actionLogger.getNewAction(opening.type, opening.addition);
+	const Error error = apply_and_record(ctx, edit, opened);
+	if (error != Error::NONE && opened != nullptr && opened != newest) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
 	}
-	if (error == Error::NONE && step == nullptr && opening.break_history_without_step) {
+	if (error == Error::NONE && opened == nullptr && opening.break_history_without_step) {
 		actionLogger.note_record_failed(); // done with no undo: older steps must not replay onto it
+	}
+	if (step != nullptr) {
+		*step = error == Error::NONE ? opened : nullptr;
 	}
 	return error;
 }

@@ -133,6 +133,9 @@ public:
 
 	// Order for the pattern note mode
 	std::array<int8_t, PATTERN_MAX_BUFFER_SIZE> notePattern{};
+	/// Whether a read found what the arp generated (a locked value or the note pattern), which its record then holds;
+	/// otherwise the arp made its own, and its record holds none.
+	bool generated_read{false};
 
 	// Temporary flags
 	bool flagForceArpRestart{false};

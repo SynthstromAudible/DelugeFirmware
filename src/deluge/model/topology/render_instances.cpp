@@ -45,7 +45,7 @@ InstanceList records_of(const ::Song& song, const Output& output) {
 
 InstanceList instances_of(const ::Song& song, const Output& output) {
 	std::size_t cursor = 0;
-	return instances_in(song, instances_table_of(song), output, cursor);
+	return instances_in(song, tracks_table_of(song), output, cursor);
 }
 
 std::optional<InstanceView> instance_view(const ::Song& song, const Output& output, project::InstanceId id) {
@@ -63,7 +63,7 @@ std::atomic<uint32_t> g_mismatches{0};
 } // namespace
 
 void note_instance_read(const Output& output, const InstanceList& list) noexcept {
-	const ::Song* song = list.from_snapshot() ? published_instances()->song : nullptr;
+	const ::Song* song = list.from_snapshot() ? published_tracks()->song : nullptr;
 	if (!list.from_snapshot()) {
 		g_list_reads.fetch_add(1, std::memory_order_relaxed);
 		return;

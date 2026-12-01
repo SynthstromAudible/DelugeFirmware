@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <span>
+
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "model/fx/track_channel.h"
@@ -34,6 +36,10 @@ class GateDrum;
 class ModelStack;
 class ModelStackWithNoteRow;
 enum class MIDIMatchType;
+namespace deluge::model {
+void reconcile_kit(::Song& song, ::Kit& kit);
+}
+
 class Kit final : public Instrument {
 public:
 	Kit();
@@ -140,7 +146,16 @@ public:
 	char const* getXMLTag() override { return "kit"; }
 
 	Drum* firstDrum;
-	Drum* selectedDrum;
+
+	/// @brief The selected row's drum, or nullptr.
+	[[nodiscard]] Drum* selected_drum() const { return selected_drum_; }
+	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
+	/// @param drum The drum, one of this kit's, or nullptr.
+	void select_drum(Drum* drum);
+	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
+	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
+	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
+	void resolve_selected_drum();
 
 	RenderingDrums renderingDrums; ///< the drums rendering now: the render walks them every block
 
@@ -189,6 +204,15 @@ private:
 	                     int32_t* selectedDrumIndex, int32_t* drumIndex, Song* song);
 	void removeDrumFromLinkedList(Drum* drum);
 	void drumRemoved(Drum* drum);
+	/// @brief Make the kit's list exactly @p drums, in that order (the kit-row reconciler's alone: the records say
+	///        what the list holds).
+	/// @param drums The drums, each with `kit` this kit.
+	/// @param song  The song the kit is part of.
+	void relink_drums(std::span<Drum* const> drums, const Song& song);
+	/// @brief Destroy @p drum, pruned by a save from a kit no song's records hold: its backups and stores go, a sound
+	///        through the retire list.
+	void discard_pruned_drum(Song& song, Drum* drum);
+	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp
@@ -196,4 +220,7 @@ private:
 	                                ParamManager* paramManager, std::span<StereoSample> output);
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = nullptr);
 	void renderNonAudioArpPostOutput(std::span<StereoSample> output);
+
+	/// The selected row's drum, as the kit's record names it (`DocOutput::selected_drum`).
+	Drum* selected_drum_{nullptr};
 };

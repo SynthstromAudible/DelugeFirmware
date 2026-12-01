@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "model/consequence/consequence.h"
 #include "model/note/note_vector.h"
 #include <cstdint>
@@ -35,6 +39,8 @@ public:
 
 	InstrumentClip* clip;
 	int32_t noteRowId;
+	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	std::optional<deluge::project::NoteRowId> rowId;
 
 	NoteVector backedUpNoteVector{};
 };

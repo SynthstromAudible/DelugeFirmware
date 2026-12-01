@@ -827,7 +827,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			const std::vector<int32_t> before = param_snapshot(row->paramManager);
 			f.clip->affectEntire = false;
 
-			kit->selectedDrum = drum;
+			kit->select_drum(drum);
 			KnobRig rig;
 			rig.set_song(f.song);
 			rig.set_target_with_timeline(f.clip, false);
@@ -2537,7 +2537,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			spec::SongFixture kit = spec::make_kit_song();
 			currentSong = kit.song;
 			SoundDrum* drum = spec::add_drum<SoundDrum>(kit);
-			static_cast<Kit*>(kit.instrument)->selectedDrum = drum;
+			static_cast<Kit*>(kit.instrument)->select_drum(drum);
 			kit.clip->affectEntire = false;
 			KnobRig rig;
 			expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();

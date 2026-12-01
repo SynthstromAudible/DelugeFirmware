@@ -317,8 +317,9 @@ describe setting_groups_owners("the owner setting groups", $ {
 	});
 
 	it("keeps an arp record small, its host values packed beside a mask of those it holds", _ {
-		// Every drum and instrument clip carries one, in the model's fast heap.
-		to_be_at_most(expect(sizeof(ArpRecord)), size_t{84});
+		// Every drum and instrument clip carries one, in the model's fast heap: what the arp generated (about 220 bytes)
+		// is boxed, so it costs a pointer.
+		to_be_at_most(expect(sizeof(ArpRecord)), size_t{88});
 		ArpRecord record;
 		set_host_value(record, "arpeggiator/gate", 0);
 		expect(host_value(record, "arpeggiator/gate")).to_equal(std::optional<int32_t>{0});

@@ -21,6 +21,17 @@ namespace deluge::project {
 /// @return The settings' attributes.
 [[nodiscard]] serialization::Value encode_settings(const ArpRecord& record, std::optional<int32_t> tick_magnitude);
 
+/// @brief What an arp generated as an arp element's attributes, in the order the firmware writes them.
+/// @param generated The arp's generated values.
+/// @return The attributes.
+[[nodiscard]] serialization::Value encode_generated(const ArpGenerated& generated);
+
+/// @brief Read what an arp generated from its element into @p generated, made when the element holds any of it;
+///        values the element lacks keep theirs.
+/// @param arpElement The arp element.
+/// @param generated  The record's generated values.
+void decode_generated(const serialization::Value& arpElement, Boxed<ArpGenerated>& generated);
+
 /// @brief The host values @p record holds as an arp element's attributes, in the order the firmware writes them.
 /// @param record The arp's record.
 /// @return The attributes; none where the record holds no host value.

@@ -974,6 +974,13 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_KIT_FX" }
 
 [[harness]]
+name = "render-kit-fx-rebuilt"
+template = "render-song"
+gates = "a kit renders as recorded with every drum rebuilt from its record (model::build_drum)"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_FX", RENDER_REBUILD_DRUMS = "1" }
+
+[[harness]]
 name = "render-kit-filters"
 template = "render-song"
 gates = "a kit's filter chain renders as recorded"
@@ -1461,6 +1468,17 @@ tier = "nightly"
 runtime_s = 30
 
 [[harness]]
+name = "render-song-corpus-rebuilt"
+template = "render-song"
+override = ["tier", "runtime_s"]
+gates = "Cordae, its 19 sampled drums rebuilt from their records (model::build_drum), renders as recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "render-data"]
+env = { RENDER_SONG = "SONGS/Cordae.json", GOLDEN_FIXTURE = "cordae", RENDER_REBUILD_DRUMS = "1" }
+requires = ["song-corpus"]
+tier = "nightly"
+runtime_s = 30
+
+[[harness]]
 name = "golden-synth"
 template = "render-preset"
 kind = "differential"
@@ -1884,6 +1902,17 @@ baseline = ["tests/golden/songs/fixtures.json"]
 runtime_s = 10
 
 [[harness]]
+name = "drum-rebuild"
+template = "corpus"
+kind = "property"
+gates = "a song saves the same with every drum rebuilt from its record (model::build_drum) as loaded"
+areas = ["platform", "host-app", "storage", "model", "synth", "corpus-driver"]
+corpus_runner = "songs"
+env = { DRUM_REBUILD = "1" }
+baseline = ["tests/golden/songs/fixtures.json"]
+runtime_s = 10
+
+[[harness]]
 name = "model-equality-corpus"
 path = "."
 level = "unit"
@@ -2213,6 +2242,20 @@ status = "gate"
 gates = "raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink"
 areas = ["all"]
 run = ["python3", "scripts/check_fixed_point_raw.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 2
+
+[[harness]]
+name = "kit-row-writes"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "only the kit-row reconciler splices a kit's drum list"
+areas = ["model", "render-data"]
+run = ["python3", "scripts/check_kit_row_writes.py"]
 tier = "pr"
 job = "tooling"
 runtime_s = 2
@@ -2580,6 +2623,7 @@ paths = ["tests/harness/*.*", "tests/harness/golden_vt_render/**", "tests/harnes
          "tests/integration/scenarios/*.h", "tests/integration/scenarios/scenario_table.*",
          "tests/integration/scenarios/support/**", "tests/integration/scenarios/preset_fixture_loader.cpp",
          "tests/integration/scenarios/recorder_readback_probe.cpp", "tests/integration/scenarios/slot_coherence.cpp",
+         "tests/integration/scenarios/drum_rebuild.cpp",
          "tests/integration/scenarios/song_settings_coherence.cpp", "tests/integration/scenarios/streaming_scenario.cpp",
          "tests/integration/scenarios/drivers/*.h", "tests/integration/scenarios/drivers/driver.cpp",
          "tests/fixtures/card/**"]

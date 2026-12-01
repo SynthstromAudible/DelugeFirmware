@@ -29,6 +29,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "instruments/classic/deluge_synth.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
@@ -315,6 +316,7 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
+	live.drum_hibernation.let_go_all(*this); // nothing can re-add their rows now
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -349,8 +351,8 @@ Song::~Song() {
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/instance_list.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
+#include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
 #include "util/structural_edit_probe.h"
 
@@ -1319,6 +1321,9 @@ void Song::assignMissingIds() {
 				// minting again.
 				adoptDrum(d);
 			}
+			// Its selection reaches its record once every drum has its id
+			auto* kit = static_cast<Kit*>(o);
+			kit->select_drum(kit->selected_drum());
 		}
 	}
 }
@@ -1327,7 +1332,7 @@ void Song::assignMissingIds() {
 // assignMissingIds does via generateNewDrumId), seed the record from the engine drum, and point docDrum_ at it.
 // Idempotent: a drum already bound returns immediately, so the assignMissingIds and Kit::addDrum call sites compose
 // without double-binding or double-minting.
-void Song::adoptDrum(Drum* drum) {
+void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (drum->docDrum_ != nullptr) {
 		return;
 	}
@@ -1353,6 +1358,9 @@ void Song::adoptDrum(Drum* drum) {
 		d.channel = 2;
 	}
 	drum->bindDocDrum(&d);
+	if (drum->type == DrumType::SOUND) {
+		static_cast<SoundDrum*>(drum)->take_unbound_path(); // a preset read before the song held it
+	}
 	if (!d.arp) {
 		d.arp = deluge::bridge::arpRecordOf(drum->arpSettings, drum->type != DrumType::SOUND);
 	}
@@ -1363,18 +1371,42 @@ void Song::adoptDrum(Drum* drum) {
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
 		deluge::bridge::adoptSoundState(*sound, d.instrument, *this);
 		d.controls = deluge::bridge::controlsOf(*sound); // its knobs are its record's from now on
-		if (!readingFromFile_) {
-			// A row added to a running song (a kit row's preset) brings the files it loaded: what loading made of them
-			// reaches its record, as a song's load records its rows
-			deluge::bridge::recordLoadedSound(*sound, *this);
-		}
 	}
-	// A row added to a running song brings the bindings its preset read. A song's own read leaves them to the sweep
-	// once every id is final.
-	if (!readingFromFile_) {
-		deluge::bridge::recordArrivingDrum(*drum, *this);
+	if (arrive) {
+		drum_arrived(*drum);
 	}
 	live.param_backup.adopt(*drum); // its backups, made before it had its id here, go under its id now
+}
+
+bool Song::bind_drum_record(Drum& drum) {
+	deluge::project::DocDrum* record = drum.id() ? project.drum_structure.find(*drum.id()) : nullptr;
+	if (record == nullptr) {
+		return false;
+	}
+	drum.bindDocDrum(record);
+	if (!record->arp) {
+		record->arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
+	}
+	if (drum.type == DrumType::SOUND && record->instrument) {
+		auto* state = record->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
+		if (state != nullptr) {
+			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, record->instrument->routing);
+		}
+	}
+	live.param_backup.adopt(drum);
+	return true;
+}
+
+void Song::drum_arrived(Drum& drum) {
+	if (readingFromFile_) {
+		return; // a song's own read records its rows, and its bindings wait for the sweep once every id is final
+	}
+	// A row added to a running song (a kit row's preset) brings the files it loaded: what loading made of them reaches
+	// its record, as a song's load records its rows; and the bindings its preset read
+	if (drum.type == DrumType::SOUND) {
+		deluge::bridge::recordLoadedSound(*static_cast<Sound*>(static_cast<SoundDrum*>(&drum)), *this);
+	}
+	deluge::bridge::recordArrivingDrum(drum, *this);
 }
 
 // Drop a drum's structural record on genuine destruction. Callers guard on currentSong && drum->docDrum_
@@ -1435,6 +1467,10 @@ void Song::adoptOutput(Output* output) {
 		if (sound->arpRead()) {
 			d.arp = deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
 		}
+	}
+	if (output->type == OutputType::KIT) {
+		auto* kit = static_cast<Kit*>(output);
+		kit->select_drum(kit->selected_drum()); // its selection is its record's
 	}
 	// A preset's samples load before it is added, and a kit's drums were bound while it was read: the record and the
 	// slot take what the runtime holds.
@@ -2562,7 +2598,7 @@ void Song::deleteSoundsWhichWontSound() {
 
 	{
 		deluge::edits::Context ctx{*this, project};
-		deluge::model::InstanceOperation operation{this}; // one table for every output's
+		deluge::model::RecordOperation operation{this}; // one table for every output's
 		for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 			deluge::edits::writes::clear(ctx, *thisOutput);
 		}
@@ -3616,6 +3652,14 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		newOutput->setId(generateNewOutputId());
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
+	// The kit replaced takes its hibernated drums with it: nothing can re-add its rows
+	if (oldOutput->type == OutputType::KIT) {
+		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(oldOutput));
+	}
+	// A kit put on a track (its id one another kit held) brings its own rows: the records take them from it
+	if (newOutput->type == OutputType::KIT && newOutput->id()) {
+		deluge::model::forget_kit_rows(*this, deluge::project::TrackId{*newOutput->id()});
+	}
 
 	// Migrate input MIDI channel / device. Putting this up here before any calls to changeInstrument() is good,
 	// because then if a default velocity is set, for the MIDIDevice, that gets grabbed by the Clip's ParamManager
@@ -3823,6 +3867,9 @@ void Song::retargetRecordingFromReferences(Output* oldOutput, Output* newOutput)
 
 void Song::deleteOutput(Output* output) {
 	clearRecordingFromReferencesTo(output);
+	if (output->type == OutputType::KIT) {
+		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
+	}
 	for (int y = 0; y < 8; y++) {
 		auto& m = project.arrangement.session_macros[y];
 		if (m.kind == SessionMacroKind::OUTPUT_CYCLE && m.output_id.has_value() && m.output_id == output->id()) {

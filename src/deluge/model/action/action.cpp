@@ -57,7 +57,7 @@ Action::Action(ActionType newActionType) {
 	offset = 0;
 }
 
-EnumStringMap<ActionType, 30> actionTypeMap{
+EnumStringMap<ActionType, 31> actionTypeMap{
     {{{ActionType::MISC, "misc"},
       {ActionType::NOTE_EDIT, "note_edit"},
       {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
@@ -87,7 +87,8 @@ EnumStringMap<ActionType, 30> actionTypeMap{
       {ActionType::NOTEROW_LENGTH_EDIT, "noterow_length_edit"},
       {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"},
       {ActionType::SCALE_CHANGE, "scale_change"},
-      {ActionType::MIDI_TRANSPOSE, "midi_transpose"}}}};
+      {ActionType::MIDI_TRANSPOSE, "midi_transpose"},
+      {ActionType::KIT_ROW_EDIT, "kit_row_edit"}}}};
 
 // Call this before the destructor!
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {
@@ -210,7 +211,10 @@ bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t no
 		Consequence* thisCons = *prevPointer;
 		if (thisCons->type == Consequence::NOTE_ARRAY_CHANGE) {
 			ConsequenceNoteArrayChange* thisNoteArrayChange = (ConsequenceNoteArrayChange*)thisCons;
-			if (thisNoteArrayChange->clip == clip && thisNoteArrayChange->noteRowId == noteRowId) {
+			// The same row: by its id where the record holds one, which stays true after the rows move
+			const bool sameRow = thisNoteArrayChange->rowId ? thisNoteArrayChange->rowId == clip->row_id_at(noteRowId)
+			                                                : thisNoteArrayChange->noteRowId == noteRowId;
+			if (thisNoteArrayChange->clip == clip && sameRow) {
 				if (moveToFrontIfFound) {
 					*prevPointer = thisCons->next;
 

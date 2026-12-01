@@ -25,6 +25,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
+#include "project/arp_record.h"
 #include "storage/flash_storage.h"
 #include "synth/matrix/param_format.h"
 #include "util/exceptions.h"
@@ -1725,6 +1726,13 @@ void ArpeggiatorSettings::cloneFrom(ArpeggiatorSettings const* other) {
 
 bool ArpeggiatorSettings::readCommonTagsFromFile(Deserializer& reader, char const* tagName,
                                                  Song* songToConvertSyncLevel) {
+	const std::string_view tag{tagName};
+	if (tag == "notePattern"
+	    || std::ranges::any_of(deluge::project::kArpLockedKeys, [&](const deluge::project::ArpLockedKeys& keys) {
+		       return tag == keys.last || tag == keys.values;
+	       })) {
+		generated_read = true;
+	}
 	if (!strcmp(tagName, "numOctaves")) {
 		numOctaves = reader.readTagOrAttributeValueInt();
 	}

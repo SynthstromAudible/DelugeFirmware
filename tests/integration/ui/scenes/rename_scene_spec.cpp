@@ -265,7 +265,7 @@ bool has_action(const Result& r, ShellAction::Kind k) {
 	return find_action(r, k) != nullptr;
 }
 
-/// @brief A kit song with one drum, already `kit->selectedDrum`.
+/// @brief A kit song with one drum, already `kit->selected_drum()`.
 spec::SongFixture kit_fixture() {
 	spec::SongFixture f = spec::make_kit_song();
 	(void)spec::add_drum<SoundDrum>(f);
@@ -416,7 +416,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("seeds the editor with the target's current name, cursor at the start", _ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 
@@ -432,7 +432,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 		(void)device.write(deluge::project::device_path::kTextKeyboardLayout, 1); // AZERTY
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("");
+		kit_of(f)->selected_drum()->setName("");
 		MenuContext ctx = context_of(f);
 		ctx.ports.device = &device;
 		Rig r;
@@ -451,7 +451,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 		// Opened straight over a view that declares no BACK blink (the clip view's rename shortcut).
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		constexpr uint8_t kBackLed = 16;
@@ -473,7 +473,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 		// beneath already blinks BACK. BACK is board LED 16 on the Deluge profile.
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		constexpr uint8_t kBackLed = 16;
 		const auto back_lit = [&r] {
@@ -506,7 +506,7 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	it("forgets its context on exit, so a re-entry without open() refuses", _ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
@@ -566,17 +566,17 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
 		const std::string long_name(200, 'a');
-		kit_of(f)->selectedDrum->setName(long_name.c_str());
+		kit_of(f)->selected_drum()->setName(long_name.c_str());
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
 		r.clock = 10;
 		expect(std::string{rename_scene().entered_text()}).to_equal(long_name);
 		(void)commit(rename_scene());
-		expect(std::string{kit_of(f)->selectedDrum->name()}).to_equal(long_name);
+		expect(std::string{kit_of(f)->selected_drum()->name()}).to_equal(long_name);
 
 		// And a typed name runs past 64 characters too.
-		kit_of(f)->selectedDrum->setName("");
+		kit_of(f)->selected_drum()->setName("");
 		Rig typed;
 		typed.open_rename(context_of(f), TargetId::Drum);
 		typed.tick(0);
@@ -602,7 +602,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"Kick"});
 
 		const Result done = commit(rename_scene());
-		expect(std::string{kit_of(f)->selectedDrum->name()}).to_equal(std::string{"Kick"});
+		expect(std::string{kit_of(f)->selected_drum()->name()}).to_equal(std::string{"Kick"});
 		// `RenameUI::exitUI` -> `close()`: the editor leaves, and it names itself rather than
 		// blindly popping whatever is on top.
 		const ShellAction* removal = find_action(done, ShellAction::Kind::Remove);
@@ -672,7 +672,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	it("steps over a character that already matches the one under the cursor", _ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
@@ -932,7 +932,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	it("blinks the end-of-string cursor and asks to be woken for it", _ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
@@ -959,7 +959,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 	it("walks the cursor with the horizontal encoder and stops at both ends", _ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
@@ -990,7 +990,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		Drum* other = spec::add_drum<SoundDrum>(f);
 		Drum* being_renamed = spec::add_drum<SoundDrum>(f);
 		other->setName("Snare");
-		expect(kit_of(f)->selectedDrum).to_equal(being_renamed);
+		expect(kit_of(f)->selected_drum()).to_equal(being_renamed);
 
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
@@ -1053,15 +1053,15 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		select_language();
 		spec::SongFixture f = kit_fixture();
 		Kit* kit = kit_of(f);
-		kit->selectedDrum->setName("Snare");
+		kit->selected_drum()->setName("Snare");
 		Rig r;
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
 
-		// `other != kit->selectedDrum` is the whole guard: re-committing a drum's own name is fine.
+		// `other != kit->selected_drum()` is the whole guard: re-committing a drum's own name is fine.
 		const Result done = commit(rename_scene());
 		expect(has_action(done, ShellAction::Kind::Remove)).to_be_true();
-		expect(std::string{kit->selectedDrum->name()}).to_equal(std::string{"Snare"});
+		expect(std::string{kit->selected_drum()->name()}).to_equal(std::string{"Snare"});
 	});
 
 	it("refuses an empty drum name silently, and accepts an empty clip name", _ {
@@ -1070,7 +1070,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 			// `RenameUI::enterKeyPress`: "if (enteredText.empty() && !allowEmpty()) return;" --
 			// no popup, no close, nothing written.
 			spec::SongFixture f = kit_fixture();
-			kit_of(f)->selectedDrum->setName("Snare");
+			kit_of(f)->selected_drum()->setName("Snare");
 			Rig r;
 			r.open_rename(context_of(f), TargetId::Drum);
 			r.tick(0);
@@ -1084,7 +1084,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 
 			const Result refused = commit(rename_scene());
 			expect(refused.actions.empty()).to_be_true();
-			expect(std::string{kit_of(f)->selectedDrum->name()}).to_equal(std::string{"Snare"});
+			expect(std::string{kit_of(f)->selected_drum()->name()}).to_equal(std::string{"Snare"});
 		}
 		{
 			// Every other target takes the base `allowEmpty() == true`.
@@ -1109,7 +1109,7 @@ describe rename_exits("scenes::rename::RenameScene exits", $ {
 		select_language();
 		{
 			spec::SongFixture f = kit_fixture();
-			kit_of(f)->selectedDrum->setName("Snare");
+			kit_of(f)->selected_drum()->setName("Snare");
 			Rig r;
 			r.open_rename(context_of(f), TargetId::Drum);
 			r.tick(0);
@@ -1120,19 +1120,19 @@ describe rename_exits("scenes::rename::RenameScene exits", $ {
 			// `RenameUI::buttonAction`'s BACK arm -> `exitUI()`; the typed text is discarded.
 			r.button(kBackX, kBackY, true, 100);
 			r.tick(100);
-			expect(std::string{kit_of(f)->selectedDrum->name()}).to_equal(std::string{"Snare"});
+			expect(std::string{kit_of(f)->selected_drum()->name()}).to_equal(std::string{"Snare"});
 			expect(r.shell.stack().depth()).to_equal(size_t(0));
 		}
 		{
 			spec::SongFixture f = kit_fixture();
-			kit_of(f)->selectedDrum->setName("Snare");
+			kit_of(f)->selected_drum()->setName("Snare");
 			Rig r;
 			r.open_rename(context_of(f), TargetId::Drum);
 			r.tick(0);
 			// `RenameUI::padAction`: a pad outside the keyboard's columns exits.
 			r.pad(deluge::ui::widgets::grid::kTextKeyboardCols, 0, 64, 100);
 			r.tick(100);
-			expect(std::string{kit_of(f)->selectedDrum->name()}).to_equal(std::string{"Snare"});
+			expect(std::string{kit_of(f)->selected_drum()->name()}).to_equal(std::string{"Snare"});
 			expect(r.shell.stack().depth()).to_equal(size_t(0));
 		}
 	});
@@ -1143,7 +1143,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		select_language();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		const MenuContext ctx = context_of(f);
 		expect(static_cast<int>(ctx.root)).to_equal(static_cast<int>(MenuContext::Root::Drum));
 
@@ -1186,7 +1186,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		select_language();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 		const MenuContext ctx = context_of(f);
 		const menu::Node* node = menu::shortcut_node(MenuContext::Root::Drum, deluge::project::ShortcutsVersion::V3, false, 11, 5);
 		expect(node).to_equal(&nodes::drum_name_edit);
@@ -1212,7 +1212,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		select_language();
 		deluge::base::notify::dirty().drain();
 		spec::SongFixture f = kit_fixture();
-		kit_of(f)->selectedDrum->setName("Snare");
+		kit_of(f)->selected_drum()->setName("Snare");
 
 		Rig r;
 		r.open_menu(nodes::drum_actions, nodes::drum_actions, context_of(f));

@@ -1170,8 +1170,8 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForSelectedDrum(ModelStackWithT
 	NoteRow* noteRow = nullptr;
 	if (output->type == OutputType::KIT) {
 		Kit* kit = (Kit*)output;
-		if (kit->selectedDrum) {
-			noteRow = getNoteRowForDrum(kit->selectedDrum, &noteRowId);
+		if (kit->selected_drum()) {
+			noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowId);
 		}
 	}
 	return modelStack->addNoteRow(noteRowId, noteRow);
@@ -1349,6 +1349,13 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	}
 	nr.bindDocNoteRow(&d);
 	nr.sync_kit_row();
+}
+
+void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record) {
+	if (docClip_ == nullptr) {
+		return;
+	}
+	nr.bindDocNoteRow(&docClip_->note_rows.emplace_back(record));
 }
 
 // On note-row delete, erase its DocNoteRow from the pool and unbind, keeping the pool size ==
@@ -3666,6 +3673,31 @@ int32_t InstrumentClip::getDistanceToNextNote(Note* givenNote, ModelStackWithNot
 }
 
 // Make sure noteRow not NULL before you call!
+std::optional<deluge::project::NoteRowId> InstrumentClip::row_id_at(int32_t stack_id) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return stack_id >= 0 && stack_id < std::ssize(noteRows) ? noteRows[stack_id].row_id() : std::nullopt;
+	}
+	for (const NoteRow& row : noteRows) {
+		if (row.y() == stack_id) {
+			return row.row_id();
+		}
+	}
+	return std::nullopt;
+}
+
+bool InstrumentClip::follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id) {
+	if (!row_id) {
+		return true;
+	}
+	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+		if (noteRows[i].row_id() == row_id) {
+			stack_id = getNoteRowId(&noteRows[i], i);
+			return true;
+		}
+	}
+	return false;
+}
+
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 	if (!noteRow) {
 		FREEZE_WITH_ERROR("E380");
@@ -4076,7 +4108,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 		int32_t maxScroll = (int32_t)getNumNoteRows() - kDisplayHeight;
 		maxScroll = std::max(0_i32, maxScroll);
 		yScroll = std::min(yScroll, maxScroll);
-		((Kit*)newInstrument)->selectedDrum = nullptr;
+		((Kit*)newInstrument)->select_drum(nullptr);
 	}
 
 	outputChanged(modelStack, newInstrument);
@@ -4110,7 +4142,7 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 	ParamManagerForTimeline* currentParamManager = nullptr;
 
 	if (output->type == OutputType::KIT && !affectEntire) {
-		Drum* selectedDrum = ((Kit*)output)->selectedDrum;
+		Drum* selectedDrum = ((Kit*)output)->selected_drum();
 
 		// If a SoundDrum is selected...
 		if (selectedDrum) {
@@ -4573,14 +4605,14 @@ void InstrumentClip::getActiveModControllable(ModelStackWithTimelineCounter* mod
 	    && getRootUI() != &arrangerView) {
 		Kit* kit = (Kit*)output;
 
-		if (!kit->selectedDrum || kit->selectedDrum->type != DrumType::SOUND) {
+		if (!kit->selected_drum() || kit->selected_drum()->type != DrumType::SOUND) {
 returnNull:
 			modelStack->setTimelineCounter(nullptr);
 			modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
 		}
 		else {
 			int32_t noteRowIndex;
-			NoteRow* noteRow = getNoteRowForDrum(kit->selectedDrum, &noteRowIndex);
+			NoteRow* noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowIndex);
 
 			// Ensure that the selected drum in fact has a NoteRow in this Clip. It may have been deleted.
 			if (!noteRow) {
@@ -4588,7 +4620,7 @@ returnNull:
 			}
 
 			modelStack->addNoteRow(noteRowIndex, noteRow)
-			    ->addOtherTwoThings((SoundDrum*)kit->selectedDrum, &noteRow->paramManager);
+			    ->addOtherTwoThings((SoundDrum*)kit->selected_drum(), &noteRow->paramManager);
 		}
 	}
 

@@ -103,7 +103,8 @@ struct StepOpening {
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.
 /// @param opening The step to open, or join (no step opens outside a root view: the edit is then not undoable).
+/// @param step    Set to the step the edit recorded into (null when none opened), for a gesture's later edits.
 /// @return The edit's error, with nothing changed; or Error::NONE.
-[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening);
+[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step = nullptr);
 
 } // namespace deluge::edits

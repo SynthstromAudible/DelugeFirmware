@@ -49,7 +49,7 @@ struct KitMenu {
 
 	KitMenu(const KitMenu&) = delete;
 	KitMenu& operator=(const KitMenu&) = delete;
-	KitMenu() { static_cast<Kit*>(song.instrument)->selectedDrum = a; }
+	KitMenu() { static_cast<Kit*>(song.instrument)->select_drum(a); }
 	~KitMenu() {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);

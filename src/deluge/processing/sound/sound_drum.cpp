@@ -33,9 +33,26 @@
 #include "util/misc.h"
 #include <new>
 
+const std::string& SoundDrum::path() const {
+	return docDrum_ != nullptr ? docDrum_->path : unbound_path_;
+}
+
+void SoundDrum::set_path(std::string path) {
+	(docDrum_ != nullptr ? docDrum_->path : unbound_path_) = std::move(path);
+}
+
+void SoundDrum::take_unbound_path() {
+	if (docDrum_ != nullptr && docDrum_->path.empty() && !unbound_path_.empty()) {
+		docDrum_->path = std::move(unbound_path_);
+	}
+	unbound_path_.clear();
+}
+
 bool SoundDrum::readTagFromFile(Deserializer& reader, char const* tagName) {
 	if (!strcmp(tagName, "path")) {
-		reader.readTagOrAttributeValueString(path);
+		std::string read;
+		reader.readTagOrAttributeValueString(read);
+		set_path(std::move(read));
 		reader.exitTag("path");
 	}
 	else if (readDrumTagFromFile(reader, tagName)) {
@@ -134,7 +151,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	writeDrumTagsToFile(writer, savingSong);
 
 	Sound::writeToFile(writer, savingSong, paramManager, song, &arpSettings,
-	                   docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, path.c_str());
+	                   docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, path().c_str());
 
 	if (savingSong) {
 		Drum::writeMIDICommandsToFile(writer, song);

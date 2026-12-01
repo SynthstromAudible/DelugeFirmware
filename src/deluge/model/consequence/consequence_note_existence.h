@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "project/iterance.h"
@@ -33,6 +37,8 @@ public:
 
 	InstrumentClip* clip;
 	int32_t noteRowId;
+	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	std::optional<deluge::project::NoteRowId> rowId;
 	int32_t pos;
 	int32_t length;
 	int8_t velocity;

@@ -2571,6 +2571,20 @@ void Sound::recordHeldDx7Patch() {
 	}
 }
 
+Error Sound::play_record(const deluge::instruments::classic::SoundState& state,
+                         const deluge::project::SoundRouting& routing) {
+	if (Error error = applyState(state); error != Error::NONE) {
+		return error;
+	}
+	*routing_ = routing;
+	applyRouting();
+	// The sound plays the record's state but for a mod FX type the runtime could not allocate, as a load does
+	deluge::instruments::classic::SoundState played = state;
+	deluge::instruments::classic::sound_effects(played).mod_fx.type = effects().mod_fx.type;
+	adoptState(std::move(played));
+	return Error::NONE;
+}
+
 void Sound::adoptState(deluge::instruments::classic::SoundState loaded) {
 	// A sound bound into a slot plays the slot's record; any other plays its own state
 	*state_ = std::move(loaded);

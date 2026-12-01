@@ -28,6 +28,13 @@ reduction, EQ, mod FX, delay, compressor, reverb send, pan, volume) beside RS_ST
 record in tests/golden/render/songs.json; its dry twin with those settings at their defaults must render
 differently (RS-FX), so the settings reach the render
 
+## render-kit-fx-rebuilt
+
+a kit renders as recorded with every drum rebuilt from its record: render-kit-fx's song, its drums replaced once it has
+loaded (RENDER_REBUILD_DRUMS=1: harness::rebuild_every_drum, each drum built by model::build_drum from its record, its
+params found under its id) and compared with the same record. A drum built from its record is how the kit-row
+reconciler makes drums, so a state the record lacks shows here as a changed render.
+
 ## render-kit-filters
 
 a kit's filter chain renders as recorded: a generated song (tests/golden/render/songs/make_render_song.py --song
@@ -643,3 +650,8 @@ the render-song checks, on a real song from the maintainer's card backup (Cordae
 the arranger). The committed render-song song is two synths; this is the one that exercises kits, the arrangement and a
 real song's sample set, and it is what the streaming-margin work is measured against. It runs nightly, so a change that
 moves its render is seen beside the render-song re-records; it needs the backup.
+
+## render-song-corpus-rebuilt
+
+Cordae, its 19 sampled drums rebuilt from their records (RENDER_REBUILD_DRUMS=1, as render-kit-fx-rebuilt), compared
+with render-song-corpus's record: the sample-backed proof that a drum built from its record plays as the loaded one.

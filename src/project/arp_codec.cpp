@@ -1,5 +1,7 @@
 #include "project/arp_codec.h"
 
+#include "project/hex_bytes.h"
+
 #include "plugin/types/sync.h"
 #include "serialization/tree.h"
 
@@ -57,9 +59,24 @@ std::optional<uint8_t> word_index(const Value& element, std::string_view attribu
 
 Value encode(const ArpRecord& record, std::optional<int32_t> tick_magnitude) {
 	Value map = encode_settings(record, tick_magnitude);
+	if (record.generated) {
+		for (const auto& [name, value] : encode_generated(*record.generated).entries()) {
+			map.set(name, value);
+		}
+	}
 	for (const auto& [name, value] : encode_host(record).entries()) {
 		map.set(name, value);
 	}
+	return map;
+}
+
+Value encode_generated(const ArpGenerated& generated) {
+	Value map = Value::makeMap();
+	for (std::size_t set = 0; set < kArpLockedSetCount; ++set) {
+		map.set(std::string(kArpLockedKeys[set].last), Value::makeNumber(generated.last_locked[set]));
+		map.set(std::string(kArpLockedKeys[set].values), Value::makeScalar(hex_of(generated.locked[set])));
+	}
+	map.set("notePattern", Value::makeScalar(hex_of(generated.note_pattern)));
 	return map;
 }
 
@@ -146,6 +163,30 @@ void decode(const Value& arpElement, ArpRecord& record, std::optional<int32_t> t
 		if (const auto v = integer(attribute)) {
 			set_host_value(record, path_of(attribute), static_cast<int32_t>(*v));
 		}
+	}
+	decode_generated(arpElement, record.generated);
+}
+
+void decode_generated(const Value& arpElement, Boxed<ArpGenerated>& generated) {
+	const auto held = [&](std::string_view key) { return arpElement.find(key) != nullptr; };
+	bool any = held("notePattern");
+	for (const ArpLockedKeys& keys : kArpLockedKeys) {
+		any = any || held(keys.last) || held(keys.values);
+	}
+	if (!any) {
+		return;
+	}
+	ArpGenerated& into = generated.emplace();
+	for (std::size_t set = 0; set < kArpLockedSetCount; ++set) {
+		if (const auto v = serialization::int_of(arpElement.find(kArpLockedKeys[set].last))) {
+			into.last_locked[set] = static_cast<uint32_t>(*v);
+		}
+		if (const std::string* text = serialization::text_of(arpElement.find(kArpLockedKeys[set].values))) {
+			(void)read_hex(*text, into.locked[set]);
+		}
+	}
+	if (const std::string* text = serialization::text_of(arpElement.find("notePattern"))) {
+		(void)read_hex(*text, into.note_pattern);
 	}
 }
 

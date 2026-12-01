@@ -116,9 +116,9 @@
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
 #include "instruments/classic/state_access.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "processing/engines/render_domain.h"
 
 namespace params = deluge::modulation::params;
@@ -1026,7 +1026,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// The published topology snapshot, held to the lists this block walks
 	if (currentSong != nullptr) {
 		deluge::model::check_topology_shadow(*currentSong);
-		deluge::model::check_instance_shadow(*currentSong);
+		deluge::model::check_track_shadow(*currentSong);
 	}
 #endif
 
@@ -2316,17 +2316,16 @@ deluge::util::SnapshotDomain& renderDomain() {
 /// The published topology snapshot may name what is being retired: it is withdrawn first, so it is retired no later
 /// than the object, and the next publish point publishes one without it.
 namespace {
-void withdraw_topology_naming(const void* object, bool instances_may_name = true) {
+void withdraw_topology_naming(const void* object, bool republish = true) {
 	deluge::model::clear_published_topology();
-	// The instance table is never stale: rebuilt now, from lists that no longer hold what is going (a drum it cannot
-	// name)
+	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
-		if (instances_may_name) {
-			deluge::model::publish_instances(*currentSong);
+		if (republish) {
+			deluge::model::publish_tracks(*currentSong);
 		}
 	}
 	else {
-		deluge::model::clear_published_instances();
+		deluge::model::clear_published_tracks();
 	}
 #ifdef DELUGE_HOST
 	deluge::model::check_retired_unnamed(object);
@@ -2337,7 +2336,8 @@ void withdraw_topology_naming(const void* object, bool instances_may_name = true
 void retire(SoundDrum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
-	withdraw_topology_naming(drum, false);
+	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
+	withdraw_topology_naming(drum, deluge::model::published_tracks_name(drum));
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
 		auto* d = static_cast<SoundDrum*>(p);
 		checkLetGoBeforeDestroy(nullptr, d);

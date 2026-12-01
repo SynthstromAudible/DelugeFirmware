@@ -204,6 +204,11 @@ std::string what_differs(const deluge::project::DocOutput& e, const deluge::proj
 	num("audio_mode", e.audio_mode, d.audio_mode);
 	num("recording_from", e.recording_from_output_id ? long(*e.recording_from_output_id) : -1,
 	    d.recording_from_output_id ? long(*d.recording_from_output_id) : -1);
+	num("selected_drum", e.selected_drum ? long(*e.selected_drum) : -1, d.selected_drum ? long(*d.selected_drum) : -1);
+	if (!(e.arp == d.arp)) {
+		out += std::string(" arp (engine ") + (e.arp ? (e.arp->generated ? "generated" : "settings") : "none")
+		       + ", decoded " + (d.arp ? (d.arp->generated ? "generated" : "settings") : "none") + ")";
+	}
 	if (!(e.controls == d.controls)) {
 		out += " controls (engine " + std::to_string(e.controls.size()) + ", decoded "
 		       + std::to_string(d.controls.size()) + ")";
@@ -486,9 +491,16 @@ int compare_synth_arps(const char* when, const deluge::project::Song& project, c
 			continue;
 		}
 		const deluge::project::DocOutput* record = project.output_structure.find(id);
-		if (record == nullptr || !record->arp || !(*record->arp == *output.arp)) {
-			std::fprintf(io.err, "FAIL %s: output %u's arpeggiator is not the file's\n", when,
-			             static_cast<unsigned>(id));
+		// A file that held nothing the arp generated gets the arp's own on its first save, as it always did
+		std::optional<deluge::project::ArpRecord> held =
+		    record != nullptr ? record->arp : std::optional<deluge::project::ArpRecord>{};
+		if (held && !output.arp->generated) {
+			held->generated.reset();
+		}
+		if (!held || !(*held == *output.arp)) {
+			const bool engineGenerated = held && held->generated;
+			std::fprintf(io.err, "FAIL %s: output %u's arpeggiator is not the file's (generated: engine %d, file %d)\n",
+			             when, static_cast<unsigned>(id), engineGenerated ? 1 : 0, output.arp->generated ? 1 : 0);
 			return 4;
 		}
 	}

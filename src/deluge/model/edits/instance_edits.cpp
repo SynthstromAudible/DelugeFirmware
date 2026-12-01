@@ -5,7 +5,7 @@
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
+#include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -133,7 +133,7 @@ Error remove_instance_and_its_clip(Context& ctx, Output& output, project::Instan
 namespace writes {
 
 std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* clip, int32_t pos, int32_t length) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	project::Track* record = record_of(ctx, output);
 	if (record == nullptr) {
 		return std::nullopt;
@@ -144,7 +144,7 @@ std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* cl
 }
 
 void erase(Context& ctx, Output& output, project::InstanceId id) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_erase(*record, *at);
@@ -152,7 +152,7 @@ void erase(Context& ctx, Output& output, project::InstanceId id) {
 }
 
 void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_set(*record, *at, std::nullopt, length, clip);
@@ -160,7 +160,7 @@ void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, s
 }
 
 void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	project::Track* record = record_of(ctx, output);
 	if (record == nullptr) {
 		return;
@@ -177,7 +177,7 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 }
 
 void clear(Context& ctx, Output& output) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	if (project::Track* record = record_of(ctx, output)) {
 		AudioExcludedSection section;
 		record->instances.clear();
@@ -185,7 +185,7 @@ void clear(Context& ctx, Output& output) {
 }
 
 void swap(Context& ctx, Output& a, Output& b) {
-	model::InstanceOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song};
 	a.loaded_instances.swap(b.loaded_instances); // a swap during a load: the instances the file held move too
 	(void)record_of(ctx, a);                     // both made first: making one may move the other
 	(void)record_of(ctx, b);
@@ -201,7 +201,7 @@ void swap(Context& ctx, Output& a, Output& b) {
 } // namespace writes
 
 std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	const std::optional<Clip*> clip = clip_of(ctx, fields_.clip);
 	project::Track* record = output != nullptr ? record_of(ctx, *output) : nullptr;
@@ -217,7 +217,7 @@ std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	project::Track* record = output != nullptr ? record_of(ctx, *output) : nullptr;
 	const std::optional<int32_t> index = record != nullptr ? index_in(*record, id_) : std::nullopt;
@@ -232,7 +232,7 @@ std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* from = output_of(ctx, from_);
 	Output* to = output_of(ctx, to_);
 	// Both records made first: making one may move the other
@@ -260,7 +260,7 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	project::Track* record = output != nullptr ? record_of(ctx, *output) : nullptr;
 	const std::optional<int32_t> index = record != nullptr ? index_in(*record, id_) : std::nullopt;
@@ -273,7 +273,7 @@ std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	project::Track* record = output != nullptr ? record_of(ctx, *output) : nullptr;
 	const std::optional<int32_t> index = record != nullptr ? index_in(*record, id_) : std::nullopt;
@@ -288,7 +288,7 @@ std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
-	model::InstanceOperation operation{ctx.song}; // the table republished before the render resumes
+	model::RecordOperation operation{ctx.song}; // the table republished before the render resumes
 	Output* output = output_of(ctx, track_);
 	project::Track* record = output != nullptr ? record_of(ctx, *output) : nullptr;
 	if (record == nullptr) {

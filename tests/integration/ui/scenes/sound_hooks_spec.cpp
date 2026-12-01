@@ -103,7 +103,7 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		(void)spec::add_drum<MIDIDrum>(f);
 		give_sample_range(*sampled);
 		deluge::edits::settingFor(*synth, "osc1/type", Value::makeScalar("saw"));
-		static_cast<Kit*>(f.instrument)->selectedDrum = sampled;
+		static_cast<Kit*>(f.instrument)->select_drum(sampled);
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		ctx.affect_entire_held = true;
 		menu::bindings::write(nodes::source0_transpose, ctx, 300);
@@ -228,7 +228,7 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		give_sample_range(*sampled);
 		give_sample_range(*synth);
 		deluge::edits::settingFor(*synth, "osc1/type", Value::makeScalar("saw"));
-		static_cast<Kit*>(f.instrument)->selectedDrum = sampled;
+		static_cast<Kit*>(f.instrument)->select_drum(sampled);
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		ctx.affect_entire_held = true;
 		ctx.addresses.affect_entire = menu::bindings::writes_whole_kit(ctx); // as the menu scene keeps it
@@ -257,7 +257,7 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		give_sample_range(*sampled);
 		give_sample_range(*synth);
 		deluge::edits::settingFor(*synth, "osc1/type", Value::makeScalar("saw"));
-		static_cast<Kit*>(f.instrument)->selectedDrum = sampled;
+		static_cast<Kit*>(f.instrument)->select_drum(sampled);
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		ctx.affect_entire_held = true;
 		ctx.addresses.affect_entire = menu::bindings::writes_whole_kit(ctx); // as the menu scene keeps it

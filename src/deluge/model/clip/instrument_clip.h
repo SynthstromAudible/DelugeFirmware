@@ -63,6 +63,11 @@ struct PendingNoteOn;
 
 enum class VerticalNudgeType { ROW, OCTAVE };
 
+namespace deluge::edits {
+class AddNoteRow;
+class RemoveNoteRow;
+} // namespace deluge::edits
+
 class InstrumentClip final : public Clip {
 public:
 	InstrumentClip(Song& song, bool initViewFromSong = true, uint32_t loadedId = 0);
@@ -125,6 +130,14 @@ public:
 	void setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne);
 	void restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack);
 	int32_t getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex);
+	/// @brief The id of the row the ModelStack names by @p stack_id (a kit's row index, a synth's y), for a record that
+	///        must find its row again after the rows move.
+	/// @return The row's id; none when no row is named or it has none.
+	[[nodiscard]] std::optional<deluge::project::NoteRowId> row_id_at(int32_t stack_id);
+	/// @brief Bring @p stack_id up to date with the row @p row_id names: its index or y now. A record without a row id
+	///        (a row made before ids, which never moves) keeps @p stack_id.
+	/// @return False when the row is gone.
+	[[nodiscard]] bool follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id);
 	NoteRow* getNoteRowFromId(int32_t id);
 	/// Return true if successfully shifted. Instrument clips always succeed
 	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
@@ -354,7 +367,12 @@ private:
 	///
 	/// No-op if the clip isn't DOM-bound. Called at every note-row create/clone/load site.
 	/// @param nr The engine note row to bind.
+	// The row Edits add and remove a clip's rows with their records, as its own create and delete do
+	friend class deluge::edits::AddNoteRow;
+	friend class deluge::edits::RemoveNoteRow;
 	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
+	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
 	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.
 	/// @param nr The engine note row being removed.
 	void unbindNoteRowStructure(NoteRow& nr);

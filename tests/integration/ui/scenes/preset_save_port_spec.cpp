@@ -127,7 +127,7 @@ describe preset_save_port("the host's preset saver", $ {
 		fx::make_current(kit.song);
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
 		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(std::string{"KICK"}));
-		drum->path = "SYNTHS/DRUMS";
+		drum->set_path("SYNTHS/DRUMS");
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
 		deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::KitRow,
 		                                           .output_type = OutputType::SYNTH,

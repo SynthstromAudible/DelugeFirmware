@@ -38,7 +38,7 @@ public:
 			return;
 		case deluge::gui::save::DocumentKind::KitRow:
 			name_ = job.drum != nullptr ? std::string{job.drum->name()} : std::string{};
-			dir_ = job.drum != nullptr ? job.drum->path : std::string{};
+			dir_ = job.drum != nullptr ? job.drum->path() : std::string{};
 			return;
 		case deluge::gui::save::DocumentKind::Pattern:
 			// A pattern has no name of its own: the browser offers the folder's next free slot.

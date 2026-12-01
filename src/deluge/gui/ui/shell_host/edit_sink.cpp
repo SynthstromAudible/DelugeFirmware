@@ -109,7 +109,7 @@ bool has_sound_drum(const Kit& kit) {
 ///        `origin/main:src/deluge/gui/menu_item/sample/repeat.h`'s sendNoteOffForKitArpeggiator does.
 /// @param kit The kit, or null for none.
 void kit_arp_note_off(Kit* kit) {
-	if (kit == nullptr || kit->selectedDrum == nullptr) {
+	if (kit == nullptr || kit->selected_drum() == nullptr) {
 		return;
 	}
 	// The clip the kit plays, else the one the menu was opened over, as legacy's current clip.
@@ -121,14 +121,14 @@ void kit_arp_note_off(Kit* kit) {
 		return;
 	}
 	int32_t note_row_index = 0;
-	NoteRow* note_row = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(kit->selectedDrum, &note_row_index);
+	NoteRow* note_row = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(kit->selected_drum(), &note_row_index);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	auto* stack = reinterpret_cast<ModelStack*>(memory);
-	const deluge::model::LaneOwner mod = deluge::model::owner_of(*kit->selectedDrum);
+	const deluge::model::LaneOwner mod = deluge::model::owner_of(*kit->selected_drum());
 	ParamManager* params = note_row != nullptr ? &note_row->paramManager : nullptr;
 	kit->noteOffPreKitArp(
 	    stack->addTimelineCounter(clip)->addNoteRow(note_row_index, note_row)->addOtherTwoThings(mod, params),
-	    kit->selectedDrum);
+	    kit->selected_drum());
 }
 
 /// @brief Whether another of @p owner's siblings already has @p name: another clip of the clip's track, another audio

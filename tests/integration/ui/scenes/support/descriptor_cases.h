@@ -136,7 +136,7 @@ inline KitLane& kit_lane() {
 		KitLane r;
 		r.song = spec::make_kit_song();
 		r.drum = spec::add_drum<SoundDrum>(r.song);
-		static_cast<Kit*>(r.song.instrument)->selectedDrum = r.drum;
+		static_cast<Kit*>(r.song.instrument)->select_drum(r.drum);
 		currentSong = r.song.song; // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);

@@ -1,5 +1,5 @@
 {
- "revision": 3,
+ "revision": 4,
  "records": [
   {
    "name": "transport",
@@ -312,6 +312,148 @@
    ]
   },
   {
+   "name": "arpGenerated",
+   "open": false,
+   "fields": [
+    {
+     "key": "lastLockedNoteProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedNoteProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedBassProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedBassProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedSwapProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedSwapProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedGlideProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedGlideProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedReverseProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedReverseProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedChordProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedChordProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedRatchetProb",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedRatchetProbArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedVelocitySpread",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedVelocitySpreadArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedGateSpread",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedGateSpreadArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "lastLockedOctaveSpread",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "lockedOctaveSpreadArray",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    },
+    {
+     "key": "notePattern",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 16
+    }
+   ]
+  },
+  {
    "name": "arp",
    "open": true,
    "fields": [
@@ -569,6 +711,14 @@
       "min": -2147483648,
       "max": 2147483647
      }
+    },
+    {
+     "key": "generated",
+     "kind": "optional",
+     "value": {
+      "kind": "record",
+      "record": "arpGenerated"
+     }
     }
    ]
   },
@@ -717,6 +867,11 @@
     },
     {
      "key": "name",
+     "kind": "scalar",
+     "form": "text"
+    },
+    {
+     "key": "folder",
      "kind": "scalar",
      "form": "text"
     },
@@ -913,6 +1068,16 @@
         "record": "gateDrum"
        }
       ]
+     }
+    },
+    {
+     "key": "selectedDrum",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 4294967295
      }
     }
    ]

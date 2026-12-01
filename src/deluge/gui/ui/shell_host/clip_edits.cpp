@@ -92,12 +92,12 @@ public:
 			return false;
 		}
 		auto* kit = static_cast<Kit*>(ic->output);
-		if (kit->selectedDrum == nullptr) {
+		if (kit->selected_drum() == nullptr) {
 			return false;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, ic);
-		instrumentClipView.enterDrumCreator(ic->getNoteRowForDrum(stack, kit->selectedDrum), false);
+		instrumentClipView.enterDrumCreator(ic->getNoteRowForDrum(stack, kit->selected_drum()), false);
 		return true;
 	}
 

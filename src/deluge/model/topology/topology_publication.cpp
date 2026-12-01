@@ -18,10 +18,10 @@
 #include "model/topology/topology_publication.h"
 
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
+#include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 
 #include <atomic>
@@ -114,22 +114,7 @@ std::atomic<uint32_t> longest_stale_run{0};
 }
 
 [[nodiscard]] bool track_agrees(const Output& output, const TrackView& view) {
-	if (&output != view.runtime) {
-		return false;
-	}
-	size_t row = 0;
-	if (output.type == OutputType::KIT) {
-		for (const Drum* drum = static_cast<const ::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
-			if (!drum->id()) {
-				continue;
-			}
-			if (row >= view.rows.size() || view.rows[row] != drum) {
-				return false;
-			}
-			++row;
-		}
-	}
-	return row == view.rows.size();
+	return &output == view.runtime;
 }
 
 [[nodiscard]] bool snapshot_agrees(const ::Song& song, const TopologySnapshot& snapshot) {
@@ -184,7 +169,7 @@ std::atomic<uint32_t> retired_while_named{0};
 [[nodiscard]] bool names(const TopologySnapshot& snapshot, const void* object) {
 	const auto is = [object](const void* pointer) { return pointer == object; };
 	for (const TrackView& track : snapshot.tracks) {
-		if (is(track.runtime) || std::ranges::any_of(track.rows, is)) {
+		if (is(track.runtime)) {
 			return true;
 		}
 	}
@@ -193,15 +178,16 @@ std::atomic<uint32_t> retired_while_named{0};
 } // namespace
 
 namespace {
-/// Whether the published instance table names @p object.
+/// Whether the published track table names @p object.
 [[nodiscard]] bool instances_name(const void* object) {
-	const InstanceTable* table = published_instances();
+	const TrackTable* table = published_tracks();
 	if (table == nullptr) {
 		return false;
 	}
-	return std::ranges::any_of(table->tracks, [&](const TrackInstances& track) {
+	return std::ranges::any_of(table->tracks, [&](const TrackEntry& track) {
 		return track.runtime == object
-		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
+		       || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; })
+		       || std::ranges::contains(track.rows, object);
 	});
 }
 } // namespace

@@ -18,9 +18,9 @@
 
 #include "model/output.h"
 #include "model/topology/instance_list.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 
 #include <concepts>
 #include <cstdint>
@@ -32,7 +32,7 @@ namespace deluge::model {
 #ifdef DELUGE_HOST
 /// How the instance reads went.
 struct InstanceReadCounts {
-	uint32_t snapshot;        ///< Reads that took the published instance table.
+	uint32_t snapshot;        ///< Reads that took the published track table.
 	uint32_t render_snapshot; ///< Of those, the ones the render tier made.
 	uint32_t lists;           ///< Reads that took an output's list (no table is the song's).
 	uint32_t mismatches;      ///< Table reads whose instances were not the output's list's.
@@ -62,9 +62,9 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 /// @param output The output whose instances to read.
 /// @param cursor Where the table's search starts (instances_in's walk keeps it across the outputs).
 /// @return The list.
-[[nodiscard]] inline InstanceList instances_in(const ::Song& song, const InstanceTable* table, const Output& output,
+[[nodiscard]] inline InstanceList instances_in(const ::Song& song, const TrackTable* table, const Output& output,
                                                std::size_t& cursor) {
-	const TrackInstances* track = table != nullptr ? table->find(output, cursor) : nullptr;
+	const TrackEntry* track = table != nullptr ? table->find(output, cursor) : nullptr;
 	const InstanceList list =
 	    track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}} : records_of(song, output);
 #ifdef DELUGE_HOST
@@ -73,7 +73,7 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 	return list;
 }
 
-/// @brief [audio] [interaction] @p output's instances: the published instance table's, which every instance write
+/// @brief [audio] [interaction] @p output's instances: the published track table's, which every instance write
 ///        republishes before the render resumes, else (no table is the song's) its records.
 /// @param song   The song @p output is in.
 /// @param output The output whose instances to read.
@@ -95,7 +95,7 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 template <class Visit>
 requires std::invocable<Visit&, Output&, InstanceList>
 void for_each_track(const ::Song& song, Visit&& visit) {
-	const InstanceTable* table = instances_table_of(song);
+	const TrackTable* table = tracks_table_of(song);
 	std::size_t cursor = 0;
 	if (const TopologySnapshot* snapshot = render_topology(song)) {
 #ifdef DELUGE_HOST

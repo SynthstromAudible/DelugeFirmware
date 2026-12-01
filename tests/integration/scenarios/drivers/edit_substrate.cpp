@@ -85,6 +85,7 @@
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
+#include "model/topology/track_table.h"
 #include "processing/audio_output.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
@@ -1714,7 +1715,8 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: the republished snapshot is walked");
 
-	// A drum with no id has no record, so the snapshot leaves it out: the lists hold more, and they are walked
+	// A kit's drums are the track table's rows, which hold only drums the records name: a reader of a kit holding more
+	// (a drum with no id has no record) reads its list
 	ParamManagerForTimeline kit_params;
 	Instrument* kit_output = StorageManager::createNewInstrument(OutputType::KIT, &kit_params);
 	ctx.song.addOutput(kit_output);
@@ -1729,10 +1731,13 @@ void test_render_topology(deluge::edits::Context& ctx) {
 		deluge::bridge::mark_topology_dirty();
 	}
 	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) == nullptr, "render topology: a snapshot missing a drum is not walked");
+	std::vector<Drum*> scratch;
+	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
+	      "kit rows: a drum the table does not hold is read from the kit's list");
 	drum.setId(0x7e570001);
 	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) != nullptr, "render topology: once the drum has an id, it is whole again");
+	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
+	      "kit rows: a drum the records do not name is read from the kit's list");
 	{
 		AudioExcludedSection section;
 		kit.firstDrum = drum.next;

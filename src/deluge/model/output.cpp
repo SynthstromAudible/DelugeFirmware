@@ -32,8 +32,8 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/track_table.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters

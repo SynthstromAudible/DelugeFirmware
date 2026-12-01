@@ -27,12 +27,25 @@ class Serializer;
 
 namespace deluge::bridge {
 
-/// @brief @p settings as an arp record.
+/// @brief @p settings as an arp record. What the arp generated is the record's only where a read found it
+///        (ArpeggiatorSettings::generated_read): an arp that made its own holds none in its record.
 /// @param settings   The engine's arp.
 /// @param hostValues Whether its host values are settings (a MIDI or CV clip's arp, a MIDI or gate kit row's); where
 ///                   they are params the record leaves them absent.
 /// @return The record.
 [[nodiscard]] project::ArpRecord arpRecordOf(const ArpeggiatorSettings& settings, bool hostValues);
+
+/// @brief What @p settings' arp generated as it played: its randomizer's locked values and its note pattern.
+/// @param settings The engine's arp.
+/// @return The generated values.
+[[nodiscard]] project::ArpGenerated generatedOf(const ArpeggiatorSettings& settings);
+
+/// @brief Make @p settings play @p record: its settings, where they are settings its host values, and what it
+///        generated where the record holds that (the inverse of arpRecordOf).
+/// @param settings   The engine's arp.
+/// @param record     The record.
+/// @param hostValues Whether the host values are settings (see arpRecordOf).
+void applyArpRecord(ArpeggiatorSettings& settings, const project::ArpRecord& record, bool hostValues);
 
 /// @brief Make @p record hold @p settings where it holds nothing yet, and, where the host values are settings, each
 ///        host value it lacks: an Edit then changes one setting of the arp that plays, not of a default record.

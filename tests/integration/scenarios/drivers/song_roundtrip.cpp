@@ -14,11 +14,17 @@
 // is cleared before save, because writeToFile serialises UI state.
 
 #include "memory/general_memory_allocator.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/fx/chain_params.h"
+#include "model/instrument/kit.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "scenarios/drum_rebuild.h"
+#include "scenarios/slot_coherence.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
@@ -27,11 +33,45 @@
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
 using deluge::scenarios::driver::Io;
+
+/// Why a kit of @p song is not as a save leaves it, or empty.
+std::string kit_after_save_incoherence(Song& song) {
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT) {
+			continue;
+		}
+		auto& kit = *static_cast<Kit*>(output);
+		if (kit.getActiveClip() != nullptr) {
+			for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+				if (song.findNoteRowForDrum(&kit, drum) == nullptr) {
+					return "kit " + kit.name + " keeps a drum no row plays";
+				}
+			}
+		}
+		if (Clip* first = song.getClipWithOutput(&kit, false, nullptr)) {
+			const Drum* listed = kit.firstDrum;
+			std::vector<const Drum*> seen;
+			for (const NoteRow& row : static_cast<InstrumentClip*>(first)->noteRows) {
+				if (row.drum == nullptr || std::ranges::contains(seen, row.drum)) {
+					continue;
+				}
+				seen.push_back(row.drum);
+				if (listed != row.drum) {
+					return "kit " + kit.name + "'s drums are not in its first clip's rows' order";
+				}
+				listed = listed->next;
+			}
+		}
+	}
+	return deluge::harness::topology_incoherence(song);
+}
 
 // load(xml) -> save into `out`. Returns serialized length, or -1 on load error
 // (code in *loadErr). `xml` must be writable (the reader null-terminates tokens
@@ -73,13 +113,33 @@ long load_then_save(char* xml, size_t xmlLen, deluge::storage::DocumentFormat fo
 		return -2;
 	}
 
+	// DRUM_REBUILD=1: every drum is replaced by one built from its record before the save (drum-rebuild), which must
+	// then save what the loaded drums did
+	if (const char* rebuild = std::getenv("DRUM_REBUILD"); rebuild != nullptr && std::strcmp(rebuild, "1") == 0) {
+		const deluge::harness::DrumRebuildCounts counts = deluge::harness::rebuild_every_drum(*song);
+		std::fprintf(stderr, "DRUM-REBUILD rebuilt=%d failed=%d\n", static_cast<int>(counts.rebuilt),
+		             static_cast<int>(counts.failed));
+		if (counts.failed != 0) {
+			*loadErr = Error::BUG;
+			return -2;
+		}
+	}
+
 	// Clear the transient view selection before saving: writeToFile() otherwise serializes
 	// "selected"/"beingEdited" for the current clip and consults the root UI.
 	// That is view state, not project data — dropping it yields a view-independent canonical
 	// form that still round-trips to a fixed point.
 	song->setCurrentClip(nullptr);
 
-	return deluge::scenarios::driver::saveSongCapture(*song, out, outCap);
+	const long saved = deluge::scenarios::driver::saveSongCapture(*song, out, outCap);
+	// A save leaves each kit's list in the order it wrote (its first clip's rows first), without a drum no row plays,
+	// and its records saying the same
+	if (const std::string why = kit_after_save_incoherence(*song); !why.empty()) {
+		std::fprintf(stderr, "KIT-AFTER-SAVE FAIL: %s\n", why.c_str());
+		*loadErr = Error::BUG;
+		return -2;
+	}
+	return saved;
 }
 
 int song_roundtrip_main(int argc, char** argv, Io io) {
@@ -128,10 +188,7 @@ int song_roundtrip_main(int argc, char** argv, Io io) {
 
 	bool settled = (n1 == n2) && (std::memcmp(gen1, gen2, n1) == 0);
 	std::fprintf(io.err, "in=%ld gen1=%ld gen2=%ld %s\n", fileLen, n1, n2, settled ? "SETTLED" : "MISMATCH");
-	if (!settled) {
-		return 3;
-	}
-
+	// gen1 is written whether or not it settled, so a mismatch can be looked at; the exit code is the verdict
 	if (outPath) {
 		FILE* of = std::fopen(outPath, "wb");
 		if (!of || std::fwrite(gen1, 1, n1, of) != (size_t)n1) {
@@ -140,7 +197,7 @@ int song_roundtrip_main(int argc, char** argv, Io io) {
 		}
 		std::fclose(of);
 	}
-	return 0;
+	return settled ? 0 : 3;
 }
 
 } // namespace

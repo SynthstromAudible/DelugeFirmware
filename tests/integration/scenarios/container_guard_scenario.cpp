@@ -59,8 +59,8 @@
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/param_address_for.h"
-#include "model/edits/remove_kit_row.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_inputs.h"
@@ -75,8 +75,8 @@
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/track_table.h"
 #include "model/voice/voice_part.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
@@ -1196,14 +1196,19 @@ void editLeg() {
 		break;
 	}
 	case Leg::DrumDel: {
-		// The kit row deleted through its Edit while the kit plays: the drum's automation stores leave the song's
-		// backed params.
+		// The kit row deleted through its Edits while the kit plays (its row first plays no drum, then the kit row
+		// goes, with no undo, which lets go of its drum): the drum's automation stores leave the song's backed params.
 		g_step = "removeKitRow";
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::drum(g_drum->id().value_or(0));
-		ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::RemoveKitRow remove{std::nullopt, g_drum, ms};
-		deluge::edits::apply(ctx, remove);
+		if (g_row != nullptr && g_row->row_id()) {
+			deluge::edits::SetNoteRowKitRow relink{deluge::project::ClipId{g_clip->id()}, *g_row->row_id(),
+			                                       std::nullopt};
+			(void)deluge::edits::apply(ctx, relink, nullptr);
+		}
+		deluge::edits::RemoveKitRow remove{deluge::project::TrackId{g_kit->id().value_or(0)},
+		                                   deluge::project::KitRowId{g_drum->id().value_or(0)}};
+		(void)deluge::edits::apply(ctx, remove, nullptr);
 		g_drum = nullptr;
 		g_row = nullptr;
 		printf("CG-DRUMDEL stores=%d\n", backedStoresOf(owner));

@@ -110,6 +110,7 @@ inline constexpr std::array kDrumArpField{
     sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return view.drum->arp; }>("arp", kArp),
 };
 inline constexpr std::array kSoundDrumOwnFields{
+    drum_scalar<[](auto& view) -> auto& { return view.drum->path; }>("folder"),
     sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return view.drum->instrument; }>("instrument",
                                                                                                          kSlot),
     sch::list_with("controls", sch::kProjectedAccess<ConstDrumView, DrumView, kDrumControls>,
@@ -242,6 +243,7 @@ inline constexpr std::array kSoundOwnFields{
 };
 inline constexpr std::array kKitOwnFields{
     sch::list_with("drums", sch::kSelf, kDrumListOps, kDrum, "id"),
+    output_optional<[](auto& view) -> auto& { return view.output->selected_drum; }>("selectedDrum", kOutputId),
 };
 inline constexpr std::array kAudioTrackOwnFields{
     output_scalar<[](auto& view) -> auto& { return view.output->audio_mode; }>("audioMode",

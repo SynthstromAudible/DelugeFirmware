@@ -1,0 +1,277 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/instrument/kit_reconciler.h"
+
+#include "io/debug/log.h"
+#include "memory/general_memory_allocator.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/drum/gate_drum.h"
+#include "model/drum/midi_drum.h"
+#include "model/instrument/drum_build.h"
+#include "model/instrument/kit.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_drum.h"
+#include "project/param_address.h"
+#include "project/song.h"
+#include "project/topology/topology.h"
+
+#include <algorithm>
+#include <ranges>
+
+namespace deluge::model {
+
+namespace {
+
+/// Destroys a drum no list, render or record holds any more: a sound through the retire list (a render block may
+/// still be past it), any other at once.
+void destroy_drum(Drum* drum) {
+	drum->kit = nullptr;
+	if (drum->type == DrumType::SOUND) {
+		AudioEngine::retire(static_cast<SoundDrum*>(drum));
+		return;
+	}
+	void* memory = dynamic_cast<void*>(drum);
+	drum->~Drum();
+	delugeDealloc(memory);
+}
+
+/// Silences @p drum and takes it off @p kit's render list, as a row's removal does before it lets the drum go.
+void stop_drum(::Kit& kit, Drum* drum) {
+	drum->drumWontBeRenderedForAWhile();
+	if (drum->type == DrumType::SOUND) {
+		kit.renderingDrums.remove(static_cast<SoundDrum*>(drum));
+	}
+}
+
+/// Gives each row of @p kit's clips the drum its link names where it plays another: a drum of @p drums, or none for a
+/// row whose link was cleared or that plays a drum not in @p drums (a row playing a listed drum with no id holds no
+/// link, and keeps it).
+void relink_rows(::Song& song, ::Kit& kit, std::span<Drum* const> drums) {
+	const auto drum_for = [&](project::KitRowId id) -> Drum* {
+		const auto at =
+		    std::ranges::find_if(drums, [&](const Drum* d) { return d->id() && project::KitRowId{*d->id()} == id; });
+		return at != drums.end() ? *at : nullptr;
+	};
+	for (ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (int32_t c = 0; c < std::ssize(*clips); c++) {
+			Clip* clip = (*clips)[c];
+			if (clip->output != &kit || clip->type != ClipType::INSTRUMENT) {
+				continue;
+			}
+			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+			for (int32_t i = 0; i < std::ssize(instrument_clip->noteRows); i++) {
+				NoteRow& row = instrument_clip->noteRows[i];
+				const std::optional<project::KitRowId> link = row.doc_kit_row();
+				Drum* target = link ? drum_for(*link) : nullptr;
+				const bool cleared = !link && row.drum != nullptr && row.drum->id().has_value();
+				// A row still playing a drum the list no longer holds (its kit row gone) plays none
+				const bool gone = row.drum != nullptr && !std::ranges::contains(drums, row.drum);
+				if ((target == nullptr && !cleared && !gone) || row.drum == target) {
+					continue;
+				}
+				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+				ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, clip);
+				row.setDrum(target, &kit, stack->addNoteRow(i, &row));
+			}
+		}
+	}
+}
+
+} // namespace
+
+void DrumHibernation::keep(project::KitRowId id, Drum* drum) {
+	drums_.emplace_back(id, drum);
+}
+
+Drum* DrumHibernation::take(project::KitRowId id) {
+	const auto at = std::ranges::find(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
+	if (at == drums_.end()) {
+		return nullptr;
+	}
+	Drum* drum = at->second;
+	drums_.erase(at);
+	return drum;
+}
+
+bool DrumHibernation::holds(project::KitRowId id) const {
+	return std::ranges::contains(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
+}
+
+void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
+	Drum* drum = take(id);
+	if (drum == nullptr) {
+		return;
+	}
+	song.live.param_backup.deleteFor(drum);
+	song.project.backed_params.removeOwner(project::OwnerId::drum(std::to_underlying(id)));
+	if (drum->docDrum_ != nullptr) {
+		song.removeDocDrum(drum);
+		drum->docDrum_ = nullptr;
+	}
+	destroy_drum(drum);
+}
+
+void DrumHibernation::let_go_kit(::Song& song, const ::Kit& kit) {
+	std::vector<project::KitRowId> ids;
+	for (const auto& [id, drum] : drums_) {
+		if (drum->kit == &kit) {
+			ids.push_back(id);
+		}
+	}
+	for (const project::KitRowId id : ids) {
+		let_go(song, id);
+	}
+}
+
+void DrumHibernation::let_go_all(::Song& song) {
+	while (!drums_.empty()) {
+		let_go(song, drums_.back().first);
+	}
+}
+
+std::size_t DrumHibernation::memory_bytes(project::KitRowId id) const noexcept {
+	const auto at = std::ranges::find(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
+	if (at == drums_.end()) {
+		return 0;
+	}
+	switch (at->second->type) {
+	case DrumType::SOUND:
+		return sizeof(SoundDrum);
+	case DrumType::MIDI:
+		return sizeof(MIDIDrum);
+	case DrumType::GATE:
+		return sizeof(GateDrum);
+	}
+	return 0;
+}
+
+project::Kit* kit_record(::Song& song, const ::Kit& kit) {
+	const std::optional<uint32_t> id = kit.id();
+	if (!id) {
+		return nullptr;
+	}
+	// Only a kit of the song: the records hold no track for an output another song, or no song yet, holds
+	bool in_song = false;
+	for (const Output* output = song.live.media.first_output; output != nullptr && !in_song; output = output->next) {
+		in_song = output == &kit;
+	}
+	if (!in_song) {
+		return nullptr;
+	}
+	project::Topology& topology = song.project.topology;
+	auto at = std::ranges::find(topology.tracks, project::TrackId{*id}, &project::Track::id);
+	if (at == topology.tracks.end()) {
+		at = topology.tracks.insert(
+		    topology.tracks.end(),
+		    project::Track{.id = project::TrackId{*id}, .device = project::Device{.kind = project::DeviceKind::KIT}});
+	}
+	if (!at->device.kit) {
+		// The first time the records see the kit, its rows are its list's
+		project::Kit& rows = at->device.kit.emplace();
+		for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+			if (const std::optional<uint32_t> drum_id = drum->id()) {
+				rows.rows.push_back(project::KitRow{.id = project::KitRowId{*drum_id}});
+			}
+		}
+	}
+	return &*at->device.kit;
+}
+
+void forget_kit_rows(::Song& song, project::TrackId track) {
+	project::Topology& topology = song.project.topology;
+	const auto at = std::ranges::find(topology.tracks, track, &project::Track::id);
+	if (at != topology.tracks.end()) {
+		at->device.kit.reset();
+	}
+}
+
+void reconcile_kit(::Song& song, ::Kit& kit) {
+	const project::Kit* record = kit_record(song, kit);
+	if (record == nullptr) {
+		return;
+	}
+	std::vector<Drum*> listed;
+	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		listed.push_back(drum);
+	}
+	// Detach first: a drum whose row is gone hibernates before any drum is built
+	for (Drum*& drum : listed) {
+		if (drum == nullptr || !drum->id()
+		    || std::ranges::contains(record->rows, project::KitRowId{*drum->id()}, &project::KitRow::id)) {
+			continue;
+		}
+		stop_drum(kit, drum);
+		song.live.drum_hibernation.keep(project::KitRowId{*drum->id()}, drum);
+		drum = nullptr;
+	}
+	std::vector<Drum*> next;
+	next.reserve(record->rows.size() + listed.size());
+	bool built_any = false;
+	for (const project::KitRow& row : record->rows) {
+		const auto in_list = std::ranges::find_if(
+		    listed, [&](const Drum* d) { return d != nullptr && d->id() && project::KitRowId{*d->id()} == row.id; });
+		Drum* drum = nullptr;
+		if (in_list != listed.end()) {
+			drum = *in_list;
+			*in_list = nullptr;
+		}
+		else if (Drum* kept = song.live.drum_hibernation.take(row.id); kept != nullptr) {
+			drum = kept;
+		}
+		else if (const std::expected<Drum*, Error> built = build_drum(song, kit, row.id); built) {
+			drum = *built;
+			built_any = true;
+		}
+		else {
+			// The row plays no drum; the next record write tries again
+			D_PRINTLN("reconcile_kit: no drum for kit row %u (error %d)", std::to_underlying(row.id),
+			          static_cast<int>(built.error()));
+		}
+		if (drum != nullptr) {
+			drum->kit = &kit;
+			next.push_back(drum);
+		}
+	}
+	// The records hold no row for a drum with no id: it stays in the list, after the rowed drums
+	for (Drum* drum : listed) {
+		if (drum != nullptr) {
+			next.push_back(drum);
+		}
+	}
+	kit.relink_drums(next, song);
+	relink_rows(song, kit, next);
+	// A drum built while the song plays loads its samples now; a load's drums load with the song's
+	if (built_any && &song == currentSong) {
+		kit.loadAllAudioFiles(true);
+	}
+	kit.resolve_selected_drum();
+}
+
+void reconcile_kit_rows(::Song& song) {
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::KIT) {
+			reconcile_kit(song, static_cast<::Kit&>(*output));
+		}
+	}
+}
+
+} // namespace deluge::model

@@ -71,8 +71,8 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -763,9 +763,9 @@ ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStac
 		InstrumentClip* instrumentClip = (InstrumentClip*)kit->getActiveClip();
 		modelStackWithNoteRow = instrumentClip->getNoteRowForDrumName(modelStackWithTimelineCounter, "SNAR");
 		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (kit->selectedDrum) {
+			if (kit->selected_drum()) {
 				modelStackWithNoteRow =
-				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selectedDrum);
+				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selected_drum());
 			}
 			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 				modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, &instrumentClip->noteRows[0]);
@@ -782,7 +782,7 @@ ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStac
 Drum* ArrangerView::getDrumForAudition(Kit* kit) {
 	Drum* drum = kit->getDrumFromName("SNAR");
 	if (!drum) {
-		drum = kit->selectedDrum;
+		drum = kit->selected_drum();
 		if (!drum) {
 			drum = kit->firstDrum;
 		}

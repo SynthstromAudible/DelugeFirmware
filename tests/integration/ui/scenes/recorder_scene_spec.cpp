@@ -682,7 +682,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		KitRig k;
 		SoundDrum* other = spec::add_drum<SoundDrum>(k.song);
 		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::makeScalar("REC1"));
-		static_cast<Kit*>(k.song.instrument)->selectedDrum = k.drum; // the recorder opens on the first row
+		static_cast<Kit*>(k.song.instrument)->select_drum(k.drum); // the recorder opens on the first row
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);

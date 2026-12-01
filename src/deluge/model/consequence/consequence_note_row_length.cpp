@@ -17,16 +17,21 @@
 
 #include "model/consequence/consequence_note_row_length.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 
-ConsequenceNoteRowLength::ConsequenceNoteRowLength(int32_t newNoteRowId, int32_t newLength) {
+ConsequenceNoteRowLength::ConsequenceNoteRowLength(InstrumentClip& clip, int32_t newNoteRowId, int32_t newLength) {
 	noteRowId = newNoteRowId;
+	rowId = clip.row_id_at(noteRowId);
 	backedUpLength = newLength;
 }
 
 Error ConsequenceNoteRowLength::revert(TimeType time, ModelStack* modelStack) {
+	if (!static_cast<InstrumentClip*>(modelStack->song->getCurrentClip())->follow_row_id(noteRowId, rowId)) {
+		return Error::BUG;
+	}
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addTimelineCounter(modelStack->song->getCurrentClip())
 	                                                   ->addNoteRowId(noteRowId)
 	                                                   ->automaticallyAddNoteRowFromId();

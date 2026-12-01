@@ -18,6 +18,7 @@
 #include "model/action/action_clip_state.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 
 ActionClipState::ActionClipState() {
@@ -36,18 +37,15 @@ void ActionClipState::grabFromClip(Clip* thisClip) {
 		wrapEditing = instrumentClip->wrapEditing;
 		wrapEditLevel = instrumentClip->wrapEditLevel;
 
-		if (thisClip->output->type != OutputType::KIT) {
-			selectedDrumIndex = -1;
-		}
-		else {
+		selected_drum.reset();
+		if (thisClip->output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)thisClip->output;
-			if (!kit->selectedDrum) {
-				selectedDrumIndex = -1;
-			}
-			else {
-				selectedDrumIndex = kit->getDrumIndex(kit->selectedDrum);
-				if (selectedDrumIndex == -1) {
-					kit->selectedDrum = nullptr;
+			if (kit->selected_drum() != nullptr) {
+				if (kit->getDrumIndex(kit->selected_drum()) == -1) {
+					kit->select_drum(nullptr); // a selection the kit does not hold
+				}
+				else {
+					selected_drum = kit->selected_drum()->id();
 				}
 			}
 		}

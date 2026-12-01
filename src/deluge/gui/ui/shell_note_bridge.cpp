@@ -261,7 +261,7 @@ void adjust_row_fill(int32_t offset) {
 ///          * Its `else if` test, `clip->output->type != OutputType::KIT`, IS transcribed below --
 ///            without it a kit clip would fall into this arm and read/create whatever DRUM's row
 ///            happens to be displayed at `lastAuditionedYDisplay`, which is not what legacy's kit
-///            arm (keyed on `kit->selectedDrum`) or its final fallback (`return modelStack->addNoteRow(0, nullptr)`)
+///            arm (keyed on `kit->selected_drum()`) or its final fallback (`return modelStack->addNoteRow(0, nullptr)`)
 ///            do. Both of those are `bindings.h`'s `read_sequence_direction`/`write_sequence_direction`'s concern, not
 ///            this bridge's -- a kit clip here answers "no row".
 ///          * The outer gate of main's `Direction::getIndividualNoteRow`, `soundEditor.selectedNoteRow`, is NOT

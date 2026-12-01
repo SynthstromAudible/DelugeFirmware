@@ -129,7 +129,7 @@ deluge::ui::controls::KnobFocus knobFocusOfClip(::Clip& clip) {
 	}
 	// Without affect-entire a kit's knobs are its selected sound row's, which the clip has a note row for.
 	auto& kit = static_cast<::Kit&>(*clip.output);
-	::Drum* selected = kit.selectedDrum;
+	::Drum* selected = kit.selected_drum();
 	if (selected == nullptr || selected->type != DrumType::SOUND
 	    || static_cast<::InstrumentClip&>(clip).getNoteRowForDrum(selected) == nullptr) {
 		return {};

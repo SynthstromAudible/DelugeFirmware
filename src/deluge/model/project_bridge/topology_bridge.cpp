@@ -23,8 +23,8 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "model/topology/instance_table.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "project/topology/topology.h"
 
 #include <optional>
@@ -106,9 +106,13 @@ Topology read_topology(::Song& song, Topology& ids) {
 			continue;
 		}
 		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
-		// The instances are the records' own: every write changes them there, so the track keeps what it held
+		// The instances are the records' own: every write changes them there, so the track keeps what it held; so are a
+		// kit's rows, once the records have seen the kit
 		if (const Track* held = ids.track(TrackId{*id})) {
 			track.instances = held->instances;
+			if (held->device.kit && track.device.kit) {
+				track.device.kit = held->device.kit;
+			}
 		}
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
@@ -135,10 +139,10 @@ void refresh_topology_if_dirty(::Song& song) {
 		refreshed_generation = generation;
 		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
 		// refresh minted
-		model::publish_instances(song);
+		model::publish_tracks(song);
 	}
-	else if (model::instances_table_of(song) == nullptr) {
-		model::publish_instances(song); // a song with no table yet (a load, a new song)
+	else if (model::tracks_table_of(song) == nullptr) {
+		model::publish_tracks(song); // a song with no table yet (a load, a new song)
 	}
 	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
 		if (!model::publish_topology(song, *refreshed_generation)) {

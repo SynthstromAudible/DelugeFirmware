@@ -56,7 +56,7 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 /// @brief A kit clip about to save or load a pattern of its selected drum, with none selected: legacy's popup.
 bool no_drum_for_pattern() {
 	if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
-	    && (getCurrentKit() == nullptr || getCurrentKit()->selectedDrum == nullptr)) {
+	    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NODRUM));
 		return true;
 	}

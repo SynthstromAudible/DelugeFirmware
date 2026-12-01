@@ -333,6 +333,13 @@ public:
 	/// @param state The settings to apply.
 	/// @return INSUFFICIENT_RAM if a key-split range cannot be had.
 	Error applyState(const deluge::instruments::classic::SoundState& state);
+	/// @brief Play a record's state and routing, as a load plays what it decoded: the runtime set from @p state, then
+	/// @p state and @p routing adopted as the sound's own (bindState then hands them to the record unchanged).
+	/// @param state   The record's state.
+	/// @param routing The record's routing.
+	/// @return INSUFFICIENT_RAM if a key-split range cannot be had.
+	Error play_record(const deluge::instruments::classic::SoundState& state,
+	                  const deluge::project::SoundRouting& routing);
 
 	/// @brief The sound's settings as its voices play them, derived from state_ at bind, on a read and after
 	/// edits; the render reads it. Always present, so the render never needs a fallback.

@@ -3,11 +3,13 @@
 /// @file
 /// @brief The record of one arpeggiator's settings: a clip's (in its value layer) or a kit row's (on its lane).
 ///
-/// It holds what a menu sets. What the arp generates while it plays (the randomizer's locked values, the note pattern)
-/// is the engine's, saved beside these fields. The host values are held only where they are settings (a MIDI or CV
-/// clip, a MIDI or gate kit row); on a sound they are params, and the record leaves them absent.
+/// It holds what a menu sets, and what the arp generated (the randomizer's locked values, the note pattern) as a load
+/// found it or as it was last taken from the arp, which goes on generating as it plays. The host values are held only
+/// where they are settings (a MIDI or CV clip, a MIDI or gate kit row); on a sound they are params, and the record
+/// leaves them absent.
 
 #include "plugin/types/arp.h"
+#include "project/boxed.h"
 #include "serialization/schema/extras.h"
 
 #include <array>
@@ -17,6 +19,43 @@
 #include <string_view>
 
 namespace deluge::project {
+
+/// The values an arp's randomizer locks per set (the engine's RANDOMIZER_LOCK_MAX_SAVED_VALUES).
+inline constexpr std::size_t kArpLockedValueCount = 16;
+/// The randomizer sets an arp locks, in the order its file holds them: note, bass, swap, glide, reverse, chord,
+/// ratchet, velocity spread, gate spread, octave spread.
+inline constexpr std::size_t kArpLockedSetCount = 10;
+/// The steps of an arp's note pattern (the engine's PATTERN_MAX_BUFFER_SIZE).
+inline constexpr std::size_t kArpNotePatternLength = 16;
+
+/// @brief The keys of one randomizer set's generated values: the param value they were locked at, and the values.
+struct ArpLockedKeys {
+	std::string_view last;
+	std::string_view values;
+};
+/// The randomizer sets' keys, in the order the firmware writes them (kArpLockedSetCount of them).
+inline constexpr std::array<ArpLockedKeys, kArpLockedSetCount> kArpLockedKeys{{
+    {"lastLockedNoteProb", "lockedNoteProbArray"},
+    {"lastLockedBassProb", "lockedBassProbArray"},
+    {"lastLockedSwapProb", "lockedSwapProbArray"},
+    {"lastLockedGlideProb", "lockedGlideProbArray"},
+    {"lastLockedReverseProb", "lockedReverseProbArray"},
+    {"lastLockedChordProb", "lockedChordProbArray"},
+    {"lastLockedRatchetProb", "lockedRatchetProbArray"},
+    {"lastLockedVelocitySpread", "lockedVelocitySpreadArray"},
+    {"lastLockedGateSpread", "lockedGateSpreadArray"},
+    {"lastLockedOctaveSpread", "lockedOctaveSpreadArray"},
+}};
+
+/// @brief What an arp generated as it played, as its file holds it: each randomizer set's locked values with the
+///        param value they were locked at, and the note pattern.
+struct ArpGenerated {
+	std::array<uint32_t, kArpLockedSetCount> last_locked{};                            ///< `lastLocked…`
+	std::array<std::array<int8_t, kArpLockedValueCount>, kArpLockedSetCount> locked{}; ///< `locked…Array`
+	std::array<int8_t, kArpNotePatternLength> note_pattern{};                          ///< `notePattern`
+
+	bool operator==(const ArpGenerated&) const = default;
+};
 
 /// @brief One arp's settings, each as its engine value.
 struct ArpRecord {
@@ -42,6 +81,10 @@ struct ArpRecord {
 	uint16_t host_held{0};                                          ///< bit i: the record holds host value i
 	std::array<int32_t, plugin::kArpHostRows.size()> host_values{}; ///< 0 where not held
 	/// @}
+
+	/// What the arp generated, as a load found it or as it was last taken from the arp that plays (the arp goes on
+	/// generating as it plays); none where a file held none.
+	Boxed<ArpGenerated> generated;
 
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;

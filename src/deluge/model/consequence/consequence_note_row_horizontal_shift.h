@@ -17,18 +17,25 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
+
+#include <optional>
+
 #include "model/consequence/consequence.h"
 #include <cstdint>
 
+class InstrumentClip;
 class ConsequenceNoteRowHorizontalShift final : public Consequence {
 public:
-	ConsequenceNoteRowHorizontalShift(int32_t newNoteRowId, int32_t newAmount, bool newShiftAutomation,
-	                                  bool newShiftSequenceAndMPE);
+	ConsequenceNoteRowHorizontalShift(InstrumentClip& clip, int32_t newNoteRowId, int32_t newAmount,
+	                                  bool newShiftAutomation, bool newShiftSequenceAndMPE);
 	Error revert(TimeType time, ModelStack* modelStack) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 	int32_t noteRowId;
+	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	std::optional<deluge::project::NoteRowId> rowId;
 	int32_t amount;
 	bool shiftAutomation;
 	bool shiftSequenceAndMPE;

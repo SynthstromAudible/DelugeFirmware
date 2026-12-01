@@ -52,4 +52,5 @@ enum class ActionType {
 	NOTEROW_HORIZONTAL_SHIFT,
 	SCALE_CHANGE,   ///< A change of the song's key or scale (ChangeScale).
 	MIDI_TRANSPOSE, ///< A MIDI transpose: a run of them joins one step.
+	KIT_ROW_EDIT,   ///< A kit-row gesture: rows of a kit or its clip added, removed, moved or relinked.
 };

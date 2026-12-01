@@ -502,6 +502,9 @@ std::string_view drum_element(DrumType type) {
 Value encode_identity(const DocDrum& drum) {
 	auto map = Value::makeMap();
 	map.set("name", text(drum.name));
+	if (drum.drum_type == DrumType::SOUND && !drum.path.empty()) {
+		map.set("path", text(drum.path));
+	}
 	if (drum.drum_type != DrumType::SOUND) {
 		map.set("channel", Value::makeNumber(drum.channel));
 	}
@@ -520,6 +523,11 @@ std::expected<void, LoadError> decode_identity(const Value& drumElement, std::st
 	                                           : DrumType::SOUND;
 	if (const std::string* name = text_of(drumElement.find("name"))) {
 		drum.name = *name;
+	}
+	if (drum.drum_type == DrumType::SOUND) {
+		if (const std::string* path = text_of(drumElement.find("path"))) {
+			drum.path = *path;
+		}
 	}
 	if (drum.drum_type != DrumType::SOUND) {
 		if (auto v = int_of(drumElement.find("channel"))) {

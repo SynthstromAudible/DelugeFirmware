@@ -234,7 +234,7 @@ inline SoundInstrument* add_session_synth(SongFixture& f, std::string_view name)
 /// @brief Give a kit fixture one drum with a note row, and select it -- the model half of
 ///        `InstrumentClipView::createDrumForAuditionedNoteRow` (`instrument_clip_view.cpp`).
 ///
-/// `T` is `SoundDrum`, `MIDIDrum` or `GateDrum`. Returns the drum, already `kit->selectedDrum`.
+/// `T` is `SoundDrum`, `MIDIDrum` or `GateDrum`. Returns the drum, already `kit->selected_drum()`.
 template <typename T>
 inline T* add_drum(SongFixture& f) {
 	auto* kit = static_cast<Kit*>(f.instrument);
@@ -260,7 +260,7 @@ inline T* add_drum(SongFixture& f) {
 	ModelStackWithNoteRow* row_stack = stack->addNoteRow(row_index, row);
 	row->setDrum(drum, kit, row_stack);
 
-	kit->selectedDrum = drum;
+	kit->select_drum(drum);
 	return drum;
 }
 

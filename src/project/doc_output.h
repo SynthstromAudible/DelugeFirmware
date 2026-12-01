@@ -87,6 +87,8 @@ struct DocOutput {
 	std::optional<FxChain> effects;
 	/// A synth track's own arp, which a new clip on it starts from; absent unless its element held one.
 	std::optional<ArpRecord> arp;
+	/// A kit's selected row, by its drum's id; none when no row is selected.
+	std::optional<uint32_t> selected_drum;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
@@ -104,7 +106,8 @@ struct DocOutput {
 		       && mod_knob_ccs == other.mod_knob_ccs && input_channel == other.input_channel
 		       && audio_mode == other.audio_mode && recording_from_output_id == other.recording_from_output_id
 		       && output_mpe_y == other.output_mpe_y && cv2_source == other.cv2_source && instrument == other.instrument
-		       && controls == other.controls && effects == other.effects && arp == other.arp && extras == other.extras;
+		       && controls == other.controls && effects == other.effects && arp == other.arp
+		       && selected_drum == other.selected_drum && extras == other.extras;
 	}
 };
 

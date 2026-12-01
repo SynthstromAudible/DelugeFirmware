@@ -294,7 +294,19 @@ public:
 	/// points docDrum_ at it. Called per drum from assignMissingIds (load) and Kit::addDrum (runtime).
 	///
 	/// @param drum The drum to bind.
-	void adoptDrum(Drum* drum);
+	/// @param arrive Whether a drum added to a running song brings what its load made now (its files, its bindings);
+	///               false when it is not yet in its kit's list, to be followed by drum_arrived once it is.
+	void adoptDrum(Drum* drum, bool arrive = true);
+	/// @brief What a drum added to a running song brings, once it is in its kit's list: what loading made of its files
+	///        reaches its record, and the bindings its preset read the song's table (as adoptDrum does when it
+	///        arrives).
+	void drum_arrived(Drum& drum);
+	/// @brief Bind @p drum to the record its id names, which already holds its state: nothing is minted or seeded from
+	/// the drum, a sound's state is handed to the record unchanged (the sound plays it already, Sound::play_record),
+	/// and its parked params are found under its id.
+	/// @param drum The drum, with the id of a record in project.drum_structure.
+	/// @return False when no record holds the id.
+	bool bind_drum_record(Drum& drum);
 	/// @brief Whether this song's own file is being read: its bindings go into its table once every id is final.
 	[[nodiscard]] bool isReadingFromFile() const { return readingFromFile_; }
 	/// @brief Drop a drum's structural record when the drum is genuinely destroyed, so the store doesn't accumulate
