@@ -67,12 +67,6 @@ inline constexpr uint32_t kSlopeSpan = 1u << 24;
 /// A slope measured over kSlopeSpan, per cycle
 inline constexpr float kPerCycle = 4294967296.f / static_cast<float>(kSlopeSpan);
 
-/// An edge's size at one sample's params, read forwards: the value's jump, and the slope's change per cycle
-struct EdgeSize {
-	float jump;
-	float slope_change;
-};
-
 /// The size of the edge at @p phase, from evaluating the core around it
 template <OscillatorCore C>
 [[gnu::always_inline]] inline EdgeSize edge_size(const typename C::Coeffs& coeffs, const Lanes<>& at_params,
@@ -88,22 +82,18 @@ template <OscillatorCore C>
 	return {.jump = after - before, .slope_change = ((right - after) - (before - left)) * kPerCycle};
 }
 
-/// An edge's size across a block: measured at the block's first and last params, and ramped between them. Params only
-/// ever ramp linearly across a block, so this is close, and it costs two evaluations a block instead of one or two
-/// every sample
+/// An edge's size across a block, measured by evaluating the core around it, once: a core reads only its Coeffs, the
+/// block's params taken once, so the size is the same all block. (Kept as a start and a per-sample change, which is 0,
+/// for a core that one day ramps an edge within a block)
 struct BlockEdgeSize {
 	EdgeSize start;
 	EdgeSize per_sample; ///< The change from one sample to the next
 
 	template <OscillatorCore C>
-	static BlockEdgeSize measure(const typename C::Coeffs& coeffs, const ParamRamps& params, int32_t n,
-	                             uint32_t phase) {
-		const EdgeSize first = edge_size<C>(coeffs, params.lanes_at(Argon<uint32_t>{0u}, -1), phase);
-		const EdgeSize last = edge_size<C>(coeffs, params.lanes_at(Argon<uint32_t>{0u}, n - 1), phase);
-		const float per_n = params.per_n();
-		return {.start = first,
-		        .per_sample = {.jump = (last.jump - first.jump) * per_n,
-		                       .slope_change = (last.slope_change - first.slope_change) * per_n}};
+	static BlockEdgeSize measure(const typename C::Coeffs& coeffs, const ParamRamps& params, int32_t /*n*/,
+	                             const Edge& edge) {
+		return {.start = edge_size<C>(coeffs, params.lanes_at(Argon<uint32_t>{0u}, -1), edge.phase),
+		        .per_sample = {.jump = 0.f, .slope_change = 0.f}};
 	}
 
 	/// At sample @p k
@@ -247,7 +237,7 @@ void band_limit_ramp_to(Sink&& add, int32_t n, uint32_t previous, uint32_t phase
 		bool sized = false;
 		auto size_at = [&](int32_t k) {
 			if (!sized) {
-				size = BlockEdgeSize::measure<C>(coeffs, params, n, edge.phase);
+				size = BlockEdgeSize::measure<C>(coeffs, params, n, edge);
 				sized = true;
 			}
 			return size.at(k);
@@ -494,7 +484,7 @@ void render_with_feedback(FeedbackPath path, float* out, uint32_t* phases, int32
 /// corrects it), else 0
 template <OscillatorCore C, Edge::Kind kKind>
 void band_limit_stored_edge(float* out, const uint32_t* phases, int32_t n, uint32_t previous,
-                            const typename C::Coeffs& coeffs, const ParamRamps& params, uint32_t edge,
+                            const typename C::Coeffs& coeffs, const ParamRamps& params, const Edge& edge,
                             const uint32_t* skips = nullptr) {
 	const BlockEdgeSize block = BlockEdgeSize::measure<C>(coeffs, params, n, edge);
 	// The size in every lane, ramped: the jump for a JUMP, the slope's change per cycle for a CORNER
@@ -503,7 +493,7 @@ void band_limit_stored_edge(float* out, const uint32_t* phases, int32_t n, uint3
 	Argon<float> size = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
 	const Argon<float> size_step{per_sample * 4.f};
 
-	const Argon<uint32_t> at_edge{edge};
+	const Argon<uint32_t> at_edge{edge.phase};
 	const Argon<float> zero{0.f};
 	Argon<uint32_t> last{previous};
 
@@ -578,7 +568,7 @@ template <OscillatorCore C, class Sink>
 		return;
 	}
 	if (!sized) {
-		size = BlockEdgeSize::measure<C>(coeffs, ramps, n, edge.phase);
+		size = BlockEdgeSize::measure<C>(coeffs, ramps, n, edge);
 		sized = true;
 	}
 	const uint32_t past = is_forward ? now - edge.phase : edge.phase - now;
@@ -769,11 +759,11 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 				for (const Edge& edge : C::edges(coeffs)) {
 					if (edge.kind == Edge::Kind::JUMP) {
 						band_limit_stored_edge<C, Edge::Kind::JUMP>(samples, phases, n, state.read_phase, coeffs, ramps,
-						                                            edge.phase, skip);
+						                                            edge, skip);
 					}
 					else {
 						band_limit_stored_edge<C, Edge::Kind::CORNER>(samples, phases, n, state.read_phase, coeffs,
-						                                              ramps, edge.phase, skip);
+						                                              ramps, edge, skip);
 					}
 				}
 			}
