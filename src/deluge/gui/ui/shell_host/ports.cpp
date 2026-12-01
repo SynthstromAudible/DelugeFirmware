@@ -60,6 +60,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .keyboard_columns = &gui::shell_host::keyboard_columns(),
 	    .session = &gui::shell_host::session_facts(),
 	    .launch = &gui::shell_host::launch_actions(),
+	    .session_edits = &gui::shell_host::session_edits(),
 	};
 	return ports;
 }

@@ -1,0 +1,81 @@
+#pragma once
+
+/// @file
+/// @brief The session's edits of the song: a clip made, cloned, removed or turned into an audio clip, a pending
+///        overdub, a held clip placed into the arrangement, and a clip's colour. Every clip is named by its model
+///        address; a refusal names what legacy's popup said (the host shows that popup, as legacy did).
+
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief Why an edit did nothing.
+enum class EditRefusal : uint8_t {
+	Pending,                ///< a preset is being acquired: the clip comes when it lands
+	FinalClip,              ///< the song's last real session clip may not go
+	SyncScalingClip,        ///< the clip the tempo scales to may not go
+	RecordingInProgress,    ///< a linearly recording clip may not be cloned
+	CantCloneRecording,     ///< (grid) a recording clip may not be copied
+	TargetFull,             ///< (grid) the target pad already holds a clip
+	CantConvertType,        ///< an audio clip may not become an instrument clip, nor the reverse
+	InstrumentHasClips,     ///< a track with other clips or arrangement instances may not become audio
+	NotEmpty,               ///< only an empty clip may change to or from a kit, or become audio
+	RecordingToArrangement, ///< the song records to the arrangement
+	BreachesMaxLength,      ///< the arrangement instance would run past the arrangement's end
+	OverdubWhileSoloing,    ///< no overdub while clips solo
+	NothingThere,           ///< no clip, or nothing to do
+	InsufficientRam,
+};
+
+/// @brief Where a new or cloned clip goes: a row of the rows layout (the session index it takes), or a track and
+///        section of the grid.
+struct ClipPlace {
+	std::optional<int32_t> row;    ///< the rows layout's session index
+	std::optional<uint32_t> track; ///< the grid's track, by output id; none for a new track
+	uint8_t section = 0;           ///< the grid's section
+	bool operator==(const ClipPlace&) const = default;
+};
+
+/// @brief Where a held clip's arrangement instance went, for the arranger to take the hold over.
+struct ArrangementPlacement {
+	uint32_t output_id = 0;
+	uint32_t instance_id = 0;
+	int32_t pos = 0;        ///< the instance's start
+	int32_t length = 0;     ///< the clip's loop length
+	int32_t later_by = 0;   ///< how far after the pressed position it landed
+	int32_t row_scroll = 0; ///< the arrangement's y scroll that puts the output under the pressed row
+	bool operator==(const ArrangementPlacement&) const = default;
+};
+
+/// @brief The session's edits. The app runs them on the song; a spec records them.
+class SessionEdits {
+public:
+	virtual ~SessionEdits() = default;
+	/// @brief A new clip of @p kind at @p place, on a new track. A synth or kit acquires its preset first and answers
+	///        `Pending`; its completion makes the clip.
+	virtual std::expected<project::ClipAddress, EditRefusal> create_clip(project::TrackKind kind, ClipPlace place) = 0;
+	/// @brief A copy of @p from at @p place: the rows layout's next section, or the grid's pad.
+	virtual std::expected<project::ClipAddress, EditRefusal> clone_clip(project::ClipAddress from, ClipPlace place) = 0;
+	/// @brief A new empty clip on track @p output_id in @p section (the grid's empty pad on an existing track).
+	virtual std::expected<project::ClipAddress, EditRefusal> create_clip_in_track(uint32_t output_id,
+	                                                                              uint8_t section) = 0;
+	virtual std::expected<void, EditRefusal> remove_clip(project::ClipAddress clip) = 0;
+	/// @brief An empty instrument clip, alone on its track, replaced by an audio clip.
+	virtual std::expected<project::ClipAddress, EditRefusal> convert_to_audio(project::ClipAddress clip) = 0;
+	/// @brief A pending overdub below @p above (session index @p row), recording from the clip's next loop.
+	virtual std::expected<project::ClipAddress, EditRefusal> pending_overdub(project::ClipAddress above, int32_t row,
+	                                                                         bool continuous_layering) = 0;
+	/// @brief @p clip's instance placed into the arrangement at the arranger's column @p pressed_x, after any
+	///        instance already there, with the arranger's scroll putting the output on @p pressed_y.
+	virtual std::expected<ArrangementPlacement, EditRefusal>
+	insert_into_arrangement(project::ClipAddress clip, int32_t pressed_x, int32_t pressed_y) = 0;
+	/// @brief @p clip's colour moved @p offset steps.
+	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
+};
+
+} // namespace deluge::ui::scenes::bind

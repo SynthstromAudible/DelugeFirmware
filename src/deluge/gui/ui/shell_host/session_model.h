@@ -1,0 +1,64 @@
+#pragma once
+
+/// @file
+/// @brief The session's model edits as the host runs them, by the model's own objects: the bodies the session view's
+///        create, clone, remove, convert, overdub and arrangement-insert gestures run, and the preset acquisitions'
+///        completions. The `SessionEdits` port runs them by address; legacy's session view calls them directly.
+///
+/// Each keeps the popup or error display legacy's gesture showed when it refuses, so a refusal shows the same
+/// whichever side asked.
+
+#include "definitions_cxx.hpp"
+#include "ui/scenes/bind/ports/session_edits.h"
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+
+class AudioClip;
+class Clip;
+class InstrumentClip;
+class Output;
+
+namespace deluge::storage {
+struct AcquireResult;
+}
+
+namespace deluge::gui::session_model {
+
+using ::deluge::ui::scenes::bind::ArrangementPlacement;
+using ::deluge::ui::scenes::bind::EditRefusal;
+
+/// @brief A new instrument clip of @p type on a new track: placed at session index @p index in the rows layout (the
+///        index clamped into the session), or left unplaced (none) for the grid to place. A synth or kit takes the
+///        preset @p acquired holds.
+[[nodiscard]] std::expected<Clip*, EditRefusal> create_instrument_clip(OutputType type, std::optional<int32_t> index,
+                                                                       const storage::AcquireResult* acquired);
+/// @brief A new audio clip on a new audio track, placed or left unplaced as `create_instrument_clip`'s.
+[[nodiscard]] std::expected<Clip*, EditRefusal> create_audio_clip(std::optional<int32_t> index);
+/// @brief A copy of @p source at session index @p index, in the section after its own; @p above when the copy goes
+///        above the source (the rows scroll follows it).
+[[nodiscard]] std::expected<Clip*, EditRefusal> clone_rows(Clip& source, int32_t index, bool above);
+[[nodiscard]] std::expected<void, EditRefusal> remove_clip(Clip& clip);
+[[nodiscard]] std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip);
+/// @brief A pending overdub below @p source, at session index @p index.
+[[nodiscard]] std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, OverDubType nature);
+[[nodiscard]] std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
+                                                                                       int32_t pressed_y);
+void shift_clip_colour(Clip& clip, int8_t offset);
+
+/// @name The grid layout's clip creation.
+/// @{
+/// @brief A copy of @p source into @p target_output (null: a new track) in @p section, renamed after it.
+[[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* target_output, Clip* source,
+                                                                 const storage::AcquireResult* acquired);
+/// @brief A new empty clip on @p target_output in @p section, a copy of the track's first clip emptied.
+[[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Output& target_output);
+/// @brief @p clip (new, unplaced) placed in @p section, moved to @p target_output or a new track when it came from
+///        @p source.
+[[nodiscard]] std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t section, Output* target_output,
+                                                                    Clip* source,
+                                                                    const storage::AcquireResult* acquired);
+/// @}
+
+} // namespace deluge::gui::session_model

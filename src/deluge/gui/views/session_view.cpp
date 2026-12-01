@@ -28,6 +28,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -297,71 +298,24 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 					return ActionResult::DEALT_WITH;
 				}
 
-				actionLogger.deleteAllLogs();
-
 				Clip* clip = getClipOnScreen(selectedClipYDisplay);
-				Output* output = clip->output;
-				int32_t instrumentIndex = currentSong->getOutputIndex(output);
-				currentSong->persistentView.arrangementYScroll = instrumentIndex - selectedClipPressYDisplay;
-
-				int32_t posPressed = arrangerView.getPosFromSquare(selectedClipPressXDisplay);
-				int32_t proposedStartPos = posPressed;
-
-				const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
-				int32_t i = instances.first_at_or_after(proposedStartPos) - 1;
-				std::optional<deluge::model::InstanceView> otherInstance =
-				    i >= 0 && i < instances.size() ? std::optional{instances[i]} : std::nullopt;
-				if (otherInstance) {
-					if (otherInstance->pos + otherInstance->length > proposedStartPos) {
-moveAfterClipInstance:
-						proposedStartPos = ((otherInstance->pos + otherInstance->length - 1)
-						                        / currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT]
-						                    + 1)
-						                   * currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-					}
-				}
-
-				// Look at the next instance
-				i++;
-				otherInstance = i >= 0 && i < instances.size() ? std::optional{instances[i]} : std::nullopt;
-				if (otherInstance) {
-					if (otherInstance->pos < proposedStartPos + clip->loopLength()) {
-						goto moveAfterClipInstance;
-					}
-				}
-
-				// Make sure it won't be extending beyond numerical limit
-				if (proposedStartPos > kMaxSequenceLength - clip->loopLength()) {
-					display->displayPopup(
-					    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH));
-					return ActionResult::DEALT_WITH;
-				}
-
-				// If we're here, we're ok! The instance goes in whole, the table republished before the render resumes
-				deluge::edits::Context ctx{*currentSong, currentSong->project};
-				const std::optional<deluge::project::InstanceId> placed =
-				    deluge::edits::writes::insert(ctx, *output, clip, proposedStartPos, clip->loopLength());
+				const auto placed = deluge::gui::session_model::insert_into_arrangement(
+				    *clip, selectedClipPressXDisplay, selectedClipPressYDisplay);
 				if (!placed) {
-					display->displayError(Error::INSUFFICIENT_RAM);
 					return ActionResult::DEALT_WITH;
 				}
-				const std::optional<deluge::model::InstanceView> newInstance =
-				    deluge::model::instance_view(*currentSong, *output, *placed);
-				arrangement.rowEdited(output, proposedStartPos, proposedStartPos + clip->loopLength(), nullptr,
-				                      newInstance ? &*newInstance : nullptr);
-
-				int32_t howMuchLater = proposedStartPos - posPressed;
+				Output* output = clip->output;
 
 				arrangerView.xPressed = selectedClipPressXDisplay;
 				arrangerView.yPressedEffective = selectedClipPressYDisplay;
 				arrangerView.yPressedActual = selectedClipPressYDisplay;
 				arrangerView.actionOnDepress = false;
-				arrangerView.desiredLength = clip->loopLength();
-				arrangerView.originallyPressedClipActualLength = clip->loopLength();
-				arrangerView.press_instance(*clip->output, *placed);
+				arrangerView.desiredLength = placed->length;
+				arrangerView.originallyPressedClipActualLength = placed->length;
+				arrangerView.press_instance(*output, static_cast<deluge::project::InstanceId>(placed->instance_id));
 				arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
-				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + howMuchLater;
-				arrangerView.pressedClipInstanceOutput = clip->output;
+				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + placed->later_by;
+				arrangerView.pressedClipInstanceOutput = output;
 				arrangerView.pressedClipInstanceIsInValidPosition = true;
 
 				currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW;
@@ -766,54 +720,16 @@ holdingRecord:
 							return ActionResult::DEALT_WITH;
 						}
 
-						// If already has a pending overdub, get out
-						if (currentSong->getPendingOverdubWithOutput(sourceClip->output)) {
-							return ActionResult::DEALT_WITH;
-						}
-
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-							display->displayPopup(
-							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-							return ActionResult::DEALT_WITH;
-						}
-
-						int32_t clipIndex = yDisplay + currentSong->persistentView.songViewYScroll + 1;
-
-						// If source clip currently recording, arm it to stop (but not if tempoless recording)
-						if (playbackHandler.isEitherClockActive() && sourceClip->getCurrentlyRecordingLinearly()
-						    && sourceClip->armState == ArmState::OFF) {
-							session.toggleClipStatus(sourceClip, &clipIndex, false, kInternalButtonPressLatency);
-						}
-
-						OverDubType newOverdubNature =
+						const int32_t clipIndex = yDisplay + currentSong->persistentView.songViewYScroll + 1;
+						const OverDubType newOverdubNature =
 						    (xDisplay < kDisplayWidth) ? OverDubType::Normal : OverDubType::ContinuousLayering;
-						Clip* overdub =
-						    currentSong->createPendingNextOverdubBelowClip(sourceClip, clipIndex, newOverdubNature);
-						if (overdub) {
-
-							session.scheduleOverdubToStartRecording(overdub, sourceClip);
-
-							if (playbackHandler.recording == RecordingMode::OFF) {
-								playbackHandler.recording = RecordingMode::NORMAL;
-								playbackHandler.setLedStates();
-							}
-
-							// Since that was all effective, let's exit out of UI_MODE_VIEWING_RECORD_ARMING too
-							if (currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
-								uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-								currentUIMode = UI_MODE_NONE;
-								PadLEDs::reassessGreyout(false);
-								requestRendering(this, 0, 0xFFFFFFFF);
-							}
-
-							// If we were doing a tempoless record, now's the time to stop that and restart playback
-							if (!playbackHandler.isEitherClockActive()) {
-								playbackHandler.finishTempolessRecording(true, kInternalButtonPressLatency, false);
-							}
-						}
-						else if (currentSong->anyClipsSoloing) {
-							display->displayPopup(deluge::l10n::get(
-							    deluge::l10n::String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING));
+						// Since that was all effective, the arming view ends too
+						if (deluge::gui::session_model::pending_overdub(*sourceClip, clipIndex, newOverdubNature)
+						    && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
+							uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+							currentUIMode = UI_MODE_NONE;
+							PadLEDs::reassessGreyout(false);
+							requestRendering(this, 0, 0xFFFFFFFF);
 						}
 					}
 				}
@@ -1382,9 +1298,7 @@ ActionResult SessionView::verticalEncoderAction(int32_t offset) {
 			if (!clip)
 				return ActionResult::NOT_DEALT_WITH;
 
-			deluge::edits::Context colourCtx{*currentSong, currentSong->project};
-			deluge::edits::SetClipColour colourEdit{*deluge::edits::clipAddressFor(*clip), offset};
-			deluge::edits::apply(colourCtx, colourEdit);
+			deluge::gui::session_model::shift_clip_colour(*clip, static_cast<int8_t>(offset));
 
 			requestRendering(this, 1 << selectedClipYDisplay, 0);
 
@@ -1522,57 +1436,6 @@ void SessionView::drawSectionSquare(uint8_t yDisplay, RGB thisImage[]) {
 
 // @p acquired is what InstrumentLoad acquired for this gesture, or what a scenario's own fixture loader did: this
 // reads no card of its own.
-Error setPresetOrNextUnlaunchedOne(InstrumentClip* clip, OutputType outputType, bool* instrumentAlreadyInSong,
-                                   bool copyDrumsFromClip, const deluge::storage::AcquireResult& acquired) {
-	if (acquired.error != Error::NONE) {
-		return acquired.error;
-	}
-	Instrument* newInstrument = acquired.instrument;
-	const bool isHibernating = acquired.wasHibernating;
-	*instrumentAlreadyInSong = acquired.alreadyInSong;
-	if (isHibernating) {
-		currentSong->removeInstrumentFromHibernationList(newInstrument);
-	}
-
-	if (copyDrumsFromClip) {
-		Error error = clip->setAudioInstrument(newInstrument, currentSong, true, nullptr); // Does a setupPatching()
-		if (error != Error::NONE) {
-			// setAudioInstrument failed (most likely INSUFFICIENT_RAM while loading the kit's samples). Release the
-			// Instrument we just brought in so it doesn't leak - delete it, or return it to the hibernation list if
-			// it's been edited. One that was already an active Output in the song is left untouched, and a preset
-			// InstrumentLoad parsed is released by its delivery.
-			if (!*instrumentAlreadyInSong && !acquired.loadedFromFile) {
-				currentSong->deleteOrAddToHibernationListOutput(newInstrument);
-			}
-			return error;
-		}
-
-		if (outputType == OutputType::KIT) {
-
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack =
-			    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(clip);
-
-			clip->setupAsNewKitClipIfNecessary(modelStack);
-		}
-	}
-	else {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(clip);
-		Error error = clip->changeInstrument(modelStack, newInstrument, nullptr, InstrumentRemoval::NONE);
-		if (error != Error::NONE) {
-			display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
-		}
-
-		if (newInstrument->type == OutputType::KIT) {
-			clip->yScroll = 0;
-		}
-	}
-
-	return Error::NONE;
-}
-
 constexpr float colourStep = 22.5882352941;
 static float lastColour = 192 - colourStep + 1;
 
@@ -1602,38 +1465,9 @@ Clip* SessionView::createNewClip(OutputType outputType, int32_t yDisplay,
 }
 
 Clip* SessionView::createNewAudioClip(int32_t yDisplay) {
-	actionLogger.deleteAllLogs();
-
-	// Allocate memory for audio clip
-	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
-	if (clipMemory == nullptr) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	// Create the audio clip and ParamManager
-	AudioClip* newClip = new (clipMemory) AudioClip(*currentSong);
-
-	// suss output
-	if (!createNewTrackForAudioClip(newClip)) {
-		newClip->~AudioClip();
-		delugeDealloc(clipMemory);
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	// Give the new clip its stuff
-	setupNewClip(newClip);
-
-	// Insert and Resync New Clip
-	if (!insertAndResyncNewClip(newClip, yDisplay)) {
-		newClip->~AudioClip();
-		delugeDealloc(clipMemory);
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	return newClip;
+	const auto made =
+	    deluge::gui::session_model::create_audio_clip(yDisplay + currentSong->persistentView.songViewYScroll);
+	return made ? *made : nullptr;
 }
 
 void SessionView::beginHoldingClipPress(Clip* clip, int32_t xDisplay, int32_t yDisplay) {
@@ -1716,107 +1550,20 @@ void SessionView::completeNewTrack(OutputType type, int32_t xDisplay, int32_t yD
 
 Clip* SessionView::createNewInstrumentClip(OutputType outputType, int32_t yDisplay,
                                            const deluge::storage::AcquireResult* acquired) {
-	actionLogger.deleteAllLogs();
-
-	// Allocate memory for instrument clip
-	void* clipMemory = deluge::memory::alloc_fast(sizeof(InstrumentClip));
-	if (clipMemory == nullptr) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	// create the instrument clip and param manager
-	InstrumentClip* newClip = new (clipMemory) InstrumentClip(*currentSong);
-
-	// suss output
-	if (!createNewTrackForInstrumentClip(outputType, newClip, true, acquired)) {
-		newClip->~InstrumentClip();
-		delugeDealloc(clipMemory);
-		return nullptr;
-	}
-
-	// Give the new clip its stuff
-	setupNewClip(newClip);
-
-	// Insert and Resync New Clip
-	if (!insertAndResyncNewClip(newClip, yDisplay)) {
-		newClip->~InstrumentClip();
-		delugeDealloc(clipMemory);
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	return newClip;
-}
-
-bool SessionView::insertAndResyncNewClip(Clip* newClip, int32_t yDisplay) {
-	// insert clip at index
-	int32_t index = yDisplay + currentSong->persistentView.songViewYScroll;
-	if (std::ssize(currentSong->live.clips.session_clips) == 0) {
-		// Shouldn't happen (removeClip keeps one), but there's no neighbouring Clip to take a section from
-		index = 0;
-		newClip->setSection(0);
-	}
-	else if (index <= 0) {
-		index = 0;
-		newClip->setSection(currentSong->live.clips.session_clips[0]->section());
-		currentSong->persistentView.songViewYScroll++;
-	}
-	else if (index >= std::ssize(currentSong->live.clips.session_clips)) {
-		index = std::ssize(currentSong->live.clips.session_clips);
-		newClip->setSection(
-		    currentSong->live.clips.session_clips[std::ssize(currentSong->live.clips.session_clips) - 1]->section());
-	}
-	if (!currentSong->live.clips.session_clips.insertClipAt(newClip, index)) {
-		return false;
-	}
-
-	// resync new clip play pos
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(newClip);
-
-	resyncNewClip(newClip, modelStackWithTimelineCounter);
-
-	return true;
-}
-
-void SessionView::resyncNewClip(Clip* newClip, ModelStackWithTimelineCounter* modelStackWithTimelineCounter) {
-	// Figure out the play pos for the new Clip if we're currently playing
-	if (session.hasPlaybackActive() && playbackHandler.isEitherClockActive() && currentSong->isClipActive(newClip)) {
-		session.reSyncClip(modelStackWithTimelineCounter, true);
-	}
+	const auto made = deluge::gui::session_model::create_instrument_clip(
+	    outputType, yDisplay + currentSong->persistentView.songViewYScroll, acquired);
+	return made ? *made : nullptr;
 }
 
 void SessionView::replaceInstrumentClipWithAudioClip(Clip* clip) {
 	if (!clip || clip->type != ClipType::INSTRUMENT) {
 		return;
 	}
-
-	// don't convert a track to audio if it has clip instances in arranger or more than one clip in session view
-	if (clip->output->clipHasInstance(*currentSong, clip)
-	    || currentSong->getClipWithOutput(clip->output, false, clip)) {
-		display->displayPopup(deluge::l10n::get(
-		    deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
+	const auto made = deluge::gui::session_model::convert_to_audio(*clip);
+	if (!made) {
 		return;
 	}
-
-	// don't allow clip type change if clip is not empty
-	InstrumentClip* instrumentClip = (InstrumentClip*)clip;
-	if (!instrumentClip->isEmpty()) {
-		return;
-	}
-
-	int32_t clipIndex = currentSong->live.clips.session_clips.getIndexForClip(clip);
-	Clip* newClip = currentSong->replaceInstrumentClipWithAudioClip(clip, clipIndex);
-
-	if (!newClip) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return;
-	}
-
-	currentSong->persistentView
-	    .arrangementYScroll--; // Is our best bet to avoid the scroll appearing to change visually
+	Clip* newClip = *made;
 
 	view.setActiveModControllableTimelineCounter(newClip);
 	view.displayOutputName(newClip->output, true, newClip);
@@ -1826,49 +1573,9 @@ void SessionView::replaceInstrumentClipWithAudioClip(Clip* clip) {
 }
 
 void SessionView::removeClip(Clip* clip) {
-	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager(
-	    "E373", "H373"); // Trying to narrow down H067 that Leo got, below.
-
-	if (!clip) {
-		return;
+	if (clip != nullptr && deluge::gui::session_model::remove_clip(*clip)) {
+		redrawClipsOnScreen();
 	}
-
-	int32_t clipIndex = currentSong->live.clips.session_clips.getIndexForClip(clip);
-
-	// If last session Clip left, just don't allow. Easiest. Pending overdubs don't count towards what's left: they're
-	// deleted when playback stops, which would leave the song with no session Clips at all.
-	bool anotherRealClipRemains = false;
-	for (Clip* other : currentSong->live.clips.session_clips) {
-		if (other != clip && !other->isPendingOverdub) {
-			anotherRealClipRemains = true;
-			break;
-		}
-	}
-	if (std::ssize(currentSong->live.clips.session_clips) == 1
-	    || (!clip->isPendingOverdub && !anotherRealClipRemains)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
-		return;
-	}
-
-	// If this Clip is the inputTickScaleClip
-	if (clip == currentSong->getSyncScalingClip()) {
-		// Don't let the user do it
-		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
-		return;
-	}
-
-	clip->stopAllNotesPlaying(currentSong); // Stops any MIDI-controlled auditioning / stuck notes
-
-	midiFollow.removeClip(clip);
-	currentSong->removeSessionClip(clip, clipIndex);
-
-	if (playbackHandler.isEitherClockActive() && currentPlaybackMode == &session) {
-		session.launchSchedulingMightNeedCancelling();
-	}
-
-	redrawClipsOnScreen();
-
-	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E067", "H067"); // Leo got a H067!!!!
 }
 
 Clip* SessionView::getClipOnScreen(int32_t yDisplay) {
@@ -2053,53 +1760,10 @@ void SessionView::cloneClip(uint8_t yDisplayFrom, uint8_t yDisplayTo) {
 	if (!clipToClone) {
 		return;
 	}
-
-	// Just don't allow cloning of Clips which are linearly recording
-	if (clipToClone->getCurrentlyRecordingLinearly()) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_IN_PROGRESS));
-		return;
+	if (deluge::gui::session_model::clone_rows(*clipToClone, yDisplayTo + currentSong->persistentView.songViewYScroll,
+	                                           yDisplayTo < yDisplayFrom)) {
+		redrawClipsOnScreen();
 	}
-
-	bool enoughSpace = currentSong->live.clips.session_clips.reserveExtra(1).has_value();
-	if (!enoughSpace) {
-ramError:
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return;
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(clipToClone);
-
-	Error error = clipToClone->clone(modelStack);
-	if (error != Error::NONE) {
-		goto ramError;
-	}
-
-	Clip* newClip = (Clip*)modelStack->getTimelineCounter();
-
-	newClip->setSection((uint8_t)(newClip->section() + 1) % kMaxNumSections);
-	copyClipName(clipToClone, newClip, clipToClone->output);
-
-	int32_t newIndex = yDisplayTo + currentSong->persistentView.songViewYScroll;
-
-	if (yDisplayTo < yDisplayFrom) {
-		currentSong->persistentView.songViewYScroll++;
-		newIndex++;
-	}
-
-	if (newIndex < 0) {
-		newIndex = 0;
-	}
-	else if (newIndex > std::ssize(currentSong->live.clips.session_clips)) {
-		newIndex = std::ssize(currentSong->live.clips.session_clips);
-	}
-
-	(void)currentSong->live.clips.session_clips.insertClipAt(
-	    newClip,
-	    newIndex); // Can't fail - we ensured enough space in advance
-
-	redrawClipsOnScreen();
 }
 
 void SessionView::graphicsRoutine() {
@@ -3418,381 +3082,41 @@ RGB SessionView::gridRenderClipColor(Clip* clip, int32_t x, int32_t y, bool rend
 	return resultColour;
 }
 
-Clip* SessionView::gridCloneClip(Clip* sourceClip) {
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(sourceClip);
-
-	Error error = sourceClip->clone(modelStack, false);
-	if (error != Error::NONE) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	return (Clip*)modelStack->getTimelineCounter();
-}
-
-Clip* SessionView::gridCreateClipInTrack(Output* targetOutput) {
-	Clip* sourceClip = nullptr;
-	for (int32_t idxClip = 0; idxClip < std::ssize(currentSong->live.clips.session_clips); ++idxClip) {
-		Clip* clip = currentSong->live.clips.session_clips[idxClip];
-		if (clip->output == targetOutput) {
-			sourceClip = clip;
-			break;
-		}
-	}
-
-	if (sourceClip == nullptr && targetOutput->getActiveClip() != nullptr) {
-		sourceClip = targetOutput->getActiveClip();
-	}
-
-	if (sourceClip == nullptr) {
-		return nullptr;
-	}
-
-	// New method is cloning full clip and emptying it
-	Clip* newClip = gridCloneClip(sourceClip);
-	if (newClip == nullptr) {
-		return nullptr; // Out of memory: gridCloneClip() has shown the error, and gridPlaceNewClip() takes the null
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, newClip);
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_CLEAR);
-	// clear everything
-	bool clearAutomation = true;
-	bool clearSequenceAndMPE = true;
-	newClip->clear(action, modelStack, clearAutomation, clearSequenceAndMPE);
-	actionLogger.deleteAllLogs();
-
-	// For safety we set it up exactly as we want it
-	setupNewClip(newClip);
-
-	return newClip;
-}
-
-bool SessionView::createNewTrackForAudioClip(AudioClip* newClip) {
-	// Suss output
-	AudioOutput* newOutput = currentSong->createNewAudioOutput();
-	if (!newOutput) {
-		return false;
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
-
-	return true;
-}
-
-bool SessionView::createNewTrackForInstrumentClip(OutputType type, InstrumentClip* clip, bool copyDrumsFromClip,
-                                                  const deluge::storage::AcquireResult* acquired) {
-	bool instrumentAlreadyInSong = false;
-	if (type == OutputType::SYNTH || type == OutputType::KIT) {
-		if (acquired == nullptr) {
-			// A Synth or Kit track is made from a preset something else acquired: InstrumentLoad for a gesture, the
-			// fixture loader for a scenario. Nothing walks the card from here.
-			return false;
-		}
-		Error error = setPresetOrNextUnlaunchedOne(clip, type, &instrumentAlreadyInSong, copyDrumsFromClip, *acquired);
-		if (error != Error::NONE || instrumentAlreadyInSong) {
-			if (error != Error::NONE) {
-				display->displayError(error);
-			}
-			return false;
-		}
-	}
-	else if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		clip->output = currentSong->getNonAudioInstrumentToSwitchTo(type, Availability::INSTRUMENT_UNUSED, 0, -1,
-		                                                            &instrumentAlreadyInSong);
-		deluge::bridge::mark_topology_dirty();
-		if (clip->output == nullptr) {
-			return false;
-		}
-
-		auto error = clip->setNonAudioInstrument((Instrument*)(clip->output), currentSong);
-		if (error != Error::NONE) {
-			display->displayError(error);
-			return false;
-		}
-	}
-	else {
-		return false;
-	}
-
-	if (!instrumentAlreadyInSong) {
-		currentSong->addOutput(clip->output);
-	}
-
-	if (!clip->output->getActiveClip()) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
-
-		clip->output->setActiveClip(modelStackWithTimelineCounter);
-	}
-
-	return true;
-}
-
 AudioClip* SessionView::gridCreateAudioClipWithNewTrack() {
-	// Allocate new clip
-	void* memory = deluge::memory::alloc_fast(sizeof(AudioClip));
-	if (!memory) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	AudioClip* newClip = new (memory) AudioClip(*currentSong);
-	if (!createNewTrackForAudioClip(newClip)) {
-		newClip->~AudioClip();
-		delugeDealloc(memory);
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	// For safety we set it up exactly as we want it
-	setupNewClip(newClip);
-
-	return newClip;
+	const auto made = deluge::gui::session_model::create_audio_clip(std::nullopt);
+	return made ? static_cast<AudioClip*>(*made) : nullptr;
 }
 
 InstrumentClip* SessionView::gridCreateInstrumentClipWithNewTrack(OutputType type,
                                                                   const deluge::storage::AcquireResult* acquired) {
-	// Allocate new clip
-	void* memory = deluge::memory::alloc_fast(sizeof(InstrumentClip));
-	if (!memory) {
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	InstrumentClip* newClip = new (memory) InstrumentClip(*currentSong);
-	if (!createNewTrackForInstrumentClip(type, newClip, true, acquired)) {
-		newClip->~InstrumentClip();
-		delugeDealloc(memory);
-		return nullptr;
-	}
-
-	// For safety we set it up exactly as we want it
-	setupNewClip(newClip);
-
-	return newClip;
+	const auto made = deluge::gui::session_model::create_instrument_clip(type, std::nullopt, acquired);
+	return made ? static_cast<InstrumentClip*>(*made) : nullptr;
 }
 
 // For safety we set it up the new clip exactly as we want it
-void SessionView::setupNewClip(Clip* newClip) {
-	newClip->setColourOffset(random(72));
-	newClip->soloingInSessionMode = false;
-	newClip->wasActiveBefore = false;
-	newClip->isPendingOverdub = false;
-	newClip->isUnfinishedAutoOverdub = false;
-	newClip->armState = ArmState::OFF;
-
-	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
-		newClip->setLoopLength(currentSong->getBarLength());
-		newClip->activeIfNoSolo = false;
-	}
-	else {
-		uint32_t currentDisplayLength = currentSong->persistentView.xZoom[NAVIGATION_CLIP] * kDisplayWidth;
-		uint32_t oneBar = currentSong->getBarLength();
-
-		// Default Clip length. Default to current zoom, minimum 1 bar
-		int32_t newClipLength = std::max(currentDisplayLength, oneBar);
-
-		newClip->setLoopLength(newClipLength);
-
-		if (playbackHandler.playbackState
-		    && (currentPlaybackMode == &arrangement || !playbackHandler.isEitherClockActive())) {
-			newClip->activeIfNoSolo = false;
-		}
-	}
-
-	if (newClip->type == ClipType::AUDIO) {
-		if (currentSong->defaultAudioClipOverdubOutputCloning == -1) {
-			currentSong->defaultAudioClipOverdubOutputCloning = 1;
-			// For each Clip in session
-			for (int32_t c = 0; c < std::ssize(currentSong->live.clips.session_clips); c++) {
-				Clip* clip = currentSong->live.clips.session_clips[c];
-
-				if (clip->type == ClipType::AUDIO && clip->armedForRecording) {
-					currentSong->defaultAudioClipOverdubOutputCloning = ((AudioClip*)clip)->overdubsShouldCloneOutput;
-					break;
-				}
-			}
-		}
-		deluge::edits::audioClipSettingFor(
-		    *static_cast<AudioClip*>(newClip), "overdubsShouldCloneAudioTrack",
-		    deluge::serialization::Value::makeNumber(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));
-	}
-}
-
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstack-usage="
-void SessionView::copyClipName(Clip* source, Clip* target, Output* targetOutput) {
-	if (source->name.empty()) {
-		return;
-	}
-	// Start from the original clip name. We have max 12 sections, so being able to append
-	// a two digit number is enough.
-	std::string newName;
-	newName.append(source->name.c_str());
-	// If the name already exists on the target output, we'll append a number. We start from 2,
-	// because "BRIDGE" & "BRIDGE2" make more sense than "BRIDGE" & "BRIDGE1".
-	int32_t counter = 2;
-	// If the original ends in a number, grab it instead.
-	int32_t sourceEnd = newName.size();
-	int32_t end = sourceEnd;
-	while (end > 0 && isdigit(newName.data()[end - 1])) {
-		end--;
-	}
-	if (end < sourceEnd) {
-		counter = atoi(newName.data() + end);
-	}
-	// Keep trying until we have a name that's unique on the output.
-	std::string newNameString;
-	newNameString = newName.data();
-	while (targetOutput->getClipFromName(newNameString.c_str()) != nullptr) {
-		newName.resize(end);
-		newName += deluge::string::fromInt(counter++);
-		newNameString = newName.data();
-	}
-	deluge::edits::clipSettingFor(*target, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{newName.data()}));
-}
 #pragma GCC diagnostic pop
 
 Clip* SessionView::gridCreateClip(uint32_t targetSection, Output* targetOutput, Clip* sourceClip,
                                   const deluge::storage::AcquireResult* acquired) {
-	actionLogger.deleteAllLogs();
-
-	Clip* newClip = nullptr;
-
-	// From source
-	if (sourceClip != nullptr) {
-		// Can't convert between audio and non audio tracks
-		if (targetOutput) {
-			bool sourceIsAudio = (sourceClip->output->type == OutputType::AUDIO);
-			bool targetIsAudio = (targetOutput->type == OutputType::AUDIO);
-			if (sourceIsAudio != targetIsAudio) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_CONVERT_TYPE));
-				return nullptr;
-			}
-		}
-
-		// First we make an identical copy
-		newClip = gridCloneClip(sourceClip);
-		if (newClip == nullptr) {
-			return nullptr;
-		}
-		// ...with a derived name
-		copyClipName(sourceClip, newClip, targetOutput);
-	}
-
-	// Create new clip in existing track
-	else if (targetOutput != nullptr) {
-		newClip = gridCreateClipInTrack(targetOutput);
-	}
-
-	// Create new clip in new track -- not reachable here. That path has to wait for the user to pick a
-	// clip type, which is a later tick, so it is split across beginGridNewTrackClip() and
-	// finishGridNewTrackClip() instead. Callers go to the former; this function only ever completes the
-	// paths that can finish synchronously.
-	else {
+	const auto made = deluge::gui::session_model::grid_create_clip(targetSection, targetOutput, sourceClip, acquired);
+	if (!made) {
 		return nullptr;
 	}
-
-	return gridPlaceNewClip(newClip, targetSection, targetOutput, sourceClip, acquired);
+	gridSelectClipForPulsing(**made);
+	return *made;
 }
 
 Clip* SessionView::gridPlaceNewClip(Clip* newClip, uint32_t targetSection, Output* targetOutput, Clip* sourceClip,
                                     const deluge::storage::AcquireResult* acquired) {
-	if (newClip == nullptr) {
+	const auto made =
+	    deluge::gui::session_model::grid_place_new_clip(newClip, targetSection, targetOutput, sourceClip, acquired);
+	if (!made) {
 		return nullptr;
 	}
-
-	// Set new clip section and add it to the list
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(newClip);
-
-	newClip->setSection(targetSection);
-	if (newClip->type == ClipType::INSTRUMENT) {
-		((InstrumentClip*)newClip)->onKeyboardScreen = false;
-	}
-
-	if (!currentSong->live.clips.session_clips.insertClipAt(newClip, 0)) {
-		newClip->~Clip();
-		delugeDealloc(newClip);
-		display->displayError(Error::INSUFFICIENT_RAM);
-		return nullptr;
-	}
-
-	// If we copied from source and the clip should go in another track we need to move it after putting it in the
-	// session Remember this assumes a non Audio clip
-	if (sourceClip != nullptr) {
-		if (sourceClip->type == ClipType::INSTRUMENT) {
-			InstrumentClip* newInstrumentClip = (InstrumentClip*)newClip;
-			// Create a new track for the clip
-			if (targetOutput == nullptr) {
-				if (!createNewTrackForInstrumentClip(sourceClip->output->type, newInstrumentClip, false, acquired)) {
-					currentSong->live.clips.session_clips.erase(currentSong->live.clips.session_clips.begin() + 0);
-					newClip->~Clip();
-					delugeDealloc(newClip);
-					return nullptr;
-				}
-
-				targetOutput = newInstrumentClip->output;
-			}
-
-			// Different instrument, switch the cloned clip to it
-			else if (targetOutput != sourceClip->output) {
-				Error error = newInstrumentClip->changeInstrument(modelStack, (Instrument*)targetOutput, nullptr,
-				                                                  InstrumentRemoval::NONE);
-				if (error != Error::NONE) {
-					display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
-				}
-
-				if (targetOutput->type == OutputType::KIT) {
-					newInstrumentClip->yScroll = 0;
-				}
-			}
-		}
-
-		else if (sourceClip->type == ClipType::AUDIO) {
-			AudioClip* newAudioClip = (AudioClip*)newClip;
-
-			if (targetOutput == nullptr) {
-				AudioOutput* newOutput = currentSong->createNewAudioOutput();
-				if (!newOutput) {
-					display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
-				}
-				else {
-					targetOutput = newOutput;
-				}
-			}
-
-			if (targetOutput && targetOutput != sourceClip->output && targetOutput->type == OutputType::AUDIO) {
-				((AudioOutput*)targetOutput)->cloneFrom((AudioOutput*)(sourceClip->output));
-				deluge::bridge::cloneOutputMappings(*sourceClip->output, *targetOutput,
-				                                    *currentSong); // the learned knobs it cloned
-				newAudioClip->setOutput(modelStack, targetOutput);
-			}
-		}
-	}
-
-	// Figure out the play pos for the new Clip if we're currently playing
-	resyncNewClip(newClip, modelStack);
-
-	// Set to active for new tracks
-	if (targetOutput == nullptr && !newClip->output->getActiveClip()) {
-		newClip->output->setActiveClip(modelStack);
-	}
-	// set it active in the song
-	gridSelectClipForPulsing(*newClip);
-	currentSong->setCurrentClip(newClip);
-	return newClip;
+	gridSelectClipForPulsing(**made);
+	return *made;
 }
 
 void SessionView::gridClonePad(uint32_t sourceX, uint32_t sourceY, uint32_t targetX, uint32_t targetY) {
