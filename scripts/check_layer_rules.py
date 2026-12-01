@@ -455,6 +455,24 @@ RULES = [
         "2026-11-25-modelstack-stage1-design.md",
     ),
     (
+        # A clip's row is named by its address (project::NoteRowAddress) and a kit lane by its KitRowId; the row bridge
+        # (model/project_bridge/row_stack) alone turns one into a note-row stack. These calls build one from a place in
+        # the clip or a pointer in hand. Counted per file: the count may only fall, and reaches zero as the engine's
+        # own row methods stop taking stacks (P5-3 note editing and clip launch, P5-4 lane timing).
+        "note-row-stacks",
+        (
+            "src/deluge/**",
+            "src/deluge/model/project_bridge/row_stack.*",
+            "src/deluge/model/model_stack.*",
+        ),
+        "symbol",
+        (
+            r"\b(?:addNoteRow|addNoteRowId|addNoteRowAndExtraStuff|setupModelStackWith\w*IncludingNoteRow"
+            r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum)\s*\("
+        ),
+        "2026-12-01-p5-2d-kit-row-stacks-design.md",
+    ),
+    (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.
         "no-param-kind-outside-runtime",
