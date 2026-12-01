@@ -4,6 +4,9 @@ add_library(deluge_ui_views_grid STATIC
   audio_clip.cpp
   blink.cpp
   clip_sidebar.cpp
+  session_grid.cpp
+  session_rows.cpp
+  track_sidebar.cpp
   favourites.cpp
   keyboard.cpp
   note_keyboard.cpp
