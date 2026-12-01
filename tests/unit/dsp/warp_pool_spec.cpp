@@ -33,6 +33,8 @@
 #include <tuple>
 #include <vector>
 
+#include "float_wavetable_tables.h"
+
 #include "support/spec_main.h"
 
 using namespace deluge::synth::fp;
@@ -74,6 +76,38 @@ const WarpStage::Shared kWarpShared = warp_shared_for(sound());
 	return s;
 }
 const WarpStage::Shared kSuperShared = warp_shared_for(super_sound());
+
+/// The specs' wavetable (synthetic), written once.
+[[nodiscard]] const dsp::fp::wavetable::View* table64() {
+	static const wavetable_tables::Table t = wavetable_tables::synthetic(64, 41U);
+	return &t.view;
+}
+/// sound() with osc 1 the 2D shape on table64 (FM phase from osc 2, a fold).
+[[nodiscard]] WarpSound wavetable2d_sound() {
+	WarpSound s = sound();
+	s.osc[0].shape = warp::Shape::WAVETABLE_2D;
+	s.osc[0].table = table64();
+	return s;
+}
+/// Osc 1 the 2D shape on table64 with SUPER (five copies), osc 2 a triangle: at 1x.
+[[nodiscard]] WarpSound super_wavetable_sound() {
+	WarpSound s = super_sound();
+	s.osc[0].shape = warp::Shape::WAVETABLE_2D;
+	s.osc[0].table = table64();
+	s.osc[0].slots[1] = WarpSlotSound{};
+	return s;
+}
+/// Osc 1 the flat shape on table64 with SCAN from osc 2 and a fold: at 2x.
+[[nodiscard]] WarpSound scan_sound() {
+	WarpSound s = sound();
+	s.osc[0].shape = warp::Shape::WAVETABLE;
+	s.osc[0].table = table64();
+	s.osc[0].slots[0].mode = warp::Mode::SCAN;
+	return s;
+}
+const WarpStage::Shared kWavetable2dShared = warp_shared_for(wavetable2d_sound());
+const WarpStage::Shared kSuperWavetableShared = warp_shared_for(super_wavetable_sound());
+const WarpStage::Shared kScanShared = warp_shared_for(scan_sound());
 
 [[nodiscard]] WarpPartControls part_controls(const NoteOn& on) {
 	const f32 above = on.note - 30.f;
@@ -150,6 +184,26 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{0});
 		expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
+	});
+	it("plays wavetable sounds as every part's solo bit for bit in every packing, without the envelope", _ {
+		{
+			DryHarness<kWavetable2dShared> h;
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		}
+		{
+			DryHarness<kSuperWavetableShared> h;
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		}
+		{
+			DryHarness<kScanShared> h;
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		}
 	});
 	it("orders its measured bank costs as lanes should", _ {
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);

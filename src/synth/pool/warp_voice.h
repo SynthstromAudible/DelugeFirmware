@@ -22,6 +22,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
@@ -62,6 +63,8 @@ struct WarpOscSound {
 	warp::Shape shape = warp::Shape::SAW;     ///< Its wave.
 	std::array<WarpSlotSound, 2> slots{};     ///< Its two slots, in order.
 	uint8_t super_count = warp::kSuperCopies; ///< SUPER's copies, 1 to warp::kSuperCopies.
+	/// WAVETABLE(_2D): the table it reads (shared by every part; it must outlive the sound's use); none is silence.
+	const dsp::fp::wavetable::View* table = nullptr;
 };
 /// @brief The warp voice source's sound-level choices.
 struct WarpSound {
@@ -86,6 +89,15 @@ namespace detail {
 [[nodiscard]] constexpr bool reads_signal(warp::Mode mode) {
 	return mode == warp::Mode::FM_LINEAR || mode == warp::Mode::FM_PHASE || mode == warp::Mode::SYNC_HARD
 	       || mode == warp::Mode::RING || mode == warp::Mode::AM || mode == warp::Mode::SCAN;
+}
+/// @p slot's mode as @p osc renders it: SCAN off a wavetable shape, or from SELF (no signal), does nothing, so it is
+/// off, and costs neither the 2× rate nor a dry render.
+[[nodiscard]] constexpr warp::Mode resolved_mode(const WarpOscSound& osc, const WarpSlotSound& slot) {
+	const bool table_shape = osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D;
+	if (slot.mode == warp::Mode::SCAN && (!table_shape || slot.modulator == Modulator::SELF)) {
+		return warp::Mode::OFF;
+	}
+	return slot.mode;
 }
 /// @p modes with every slot off.
 [[nodiscard]] constexpr warp::OscModes without_slots(warp::OscModes modes) {
@@ -342,7 +354,8 @@ private:
 	bool needs_2x = false;
 	for (const WarpOscSound& osc : sound.osc) {
 		for (const WarpSlotSound& slot : osc.slots) {
-			needs_2x = needs_2x || (slot.mode != warp::Mode::OFF && slot.mode != warp::Mode::SUPER);
+			const warp::Mode mode = detail::resolved_mode(osc, slot);
+			needs_2x = needs_2x || (mode != warp::Mode::OFF && mode != warp::Mode::SUPER);
 		}
 	}
 	shared.rate = needs_2x && !sound.dire ? warp::Rate::X2 : warp::Rate::X1;
@@ -354,18 +367,20 @@ private:
 		modes.shape = sound.osc[k].shape;
 		modes.rate = shared.rate;
 		modes.super_count = sound.osc[k].super_count;
+		modes.table = sound.osc[k].table;
 		for (std::size_t s = 0; s < 2; ++s) {
 			const WarpSlotSound& slot = sound.osc[k].slots[s];
-			modes.slot[s] = slot.mode;
+			const warp::Mode mode = detail::resolved_mode(sound.osc[k], slot);
+			modes.slot[s] = mode;
 			shared.modulator[k][s] = slot.modulator;
-			has_slots[k] = has_slots[k] || slot.mode != warp::Mode::OFF;
-			if (slot.modulator == Modulator::SELF && slot.mode == warp::Mode::FM_PHASE) {
+			has_slots[k] = has_slots[k] || mode != warp::Mode::OFF;
+			if (slot.modulator == Modulator::SELF && mode == warp::Mode::FM_PHASE) {
 				modes.feedback_slot = static_cast<int8_t>(s);
 			}
-			if (slot.modulator == Modulator::OTHER_OSC && detail::reads_signal(slot.mode)) {
+			if (slot.modulator == Modulator::OTHER_OSC && detail::reads_signal(mode)) {
 				read_by_other[1 - k] = true;
 			}
-			if (slot.modulator == Modulator::NOISE && detail::reads_signal(slot.mode)) {
+			if (slot.modulator == Modulator::NOISE && detail::reads_signal(mode)) {
 				shared.noise = true;
 			}
 		}

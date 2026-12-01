@@ -35,6 +35,8 @@
 #include <span>
 #include <vector>
 
+#include "float_wavetable_tables.h"
+
 #include "support/spec_main.h"
 
 using namespace deluge::synth::fp;
@@ -126,6 +128,56 @@ constexpr std::size_t kBlock = 128;
 	s.osc[0].super_count = static_cast<uint8_t>(super_count);
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
 	return s;
+}
+
+/// The specs' wavetable, written once (synthetic: the same bytes under every float flag).
+[[nodiscard]] const dsp::fp::wavetable::View& table64() {
+	static const wavetable_tables::Table t = wavetable_tables::synthetic(64, 41U);
+	return t.view;
+}
+
+/// Osc 1 of @p shape on table64 with @p modes from osc 2's dry render, osc 2 a triangle with no slots.
+[[nodiscard]] WarpSound wavetable_sound(warp::Shape shape, std::array<warp::Mode, 2> modes,
+                                        Modulator modulator = Modulator::OTHER_OSC) {
+	WarpSound s = sound_with(modes, modulator);
+	s.osc[0].shape = shape;
+	s.osc[0].table = &table64();
+	return s;
+}
+
+/// The engine reference for osc 1 (@p shape on table64, @p modes reading osc 2's dry render) beside osc 2 (a
+/// triangle) at @p rate, mixed and, at 2x, decimated, chunk by chunk as the stage renders, over @p blocks blocks.
+[[nodiscard]] std::vector<f32> wavetable_reference(const WarpPartControls& c, warp::Shape shape,
+                                                   std::array<warp::Mode, 2> modes, warp::Rate rate,
+                                                   std::size_t blocks) {
+	auto o1 = w0_osc(c, 0, shape, rate, modes);
+	o1.set_table(&table64());
+	o1.configure(0, c.osc[0], c.slots[0]);
+	auto o2 = w0_osc(c, 1, warp::Shape::TRIANGLE, rate, {warp::Mode::OFF, warp::Mode::OFF});
+	dsp::fp::warp::Decimator<f32> d;
+	const std::size_t factor = std::to_underlying(rate);
+	std::vector<f32> out(blocks * kBlock);
+	constexpr std::size_t kChunk = WarpStage::kChunk;
+	const std::size_t m = kChunk * factor;
+	std::vector<f32> y1(m), y2(m), mix(m);
+	std::vector<uint32_t> p1(m), p2(m), dry(m);
+	for (std::size_t at = 0; at < out.size(); at += kChunk) {
+		o2.render(y2, p2, {});
+		warp::Inputs<f32> in;
+		in.signal = {std::span<const f32>{y2}, std::span<const f32>{y2}};
+		in.master = {std::span<const uint32_t>{p2}, std::span<const uint32_t>{p2}};
+		o1.render(y1, p1, in, dry);
+		for (std::size_t i = 0; i < m; ++i) {
+			mix[i] = (y1[i] * c.level1) + (y2[i] * c.level2);
+		}
+		if (rate == warp::Rate::X2) {
+			d.decimate(mix, std::span<f32>{out}.subspan(at, kChunk));
+		}
+		else {
+			std::copy_n(mix.begin(), kChunk, out.begin() + static_cast<std::ptrdiff_t>(at));
+		}
+	}
+	return out;
 }
 
 } // namespace
@@ -290,6 +342,64 @@ describe warp_voice_spec_body("warp stage", ${
 		const WarpPartControls c = controls();
 		const WarpSound s = sound_with({warp::Mode::SUPER, warp::Mode::FM_PHASE});
 		expect(stage(s, c, 4, 128) == stage(s, c, 16, 32)).to_equal(true);
+	});
+	context("wavetables", _ {
+		WarpPartControls c = controls();
+		c.osc[0].position = 0.35f;
+		c.osc[0].angle = 45.f;
+		it("renders a wavetable oscillator as the engine does", _ {
+			const std::vector<f32> got = stage(wavetable_sound(warp::Shape::WAVETABLE_2D, {warp::Mode::FM_PHASE, warp::Mode::OFF}), c, 2);
+			const std::vector<f32> want = wavetable_reference(c, warp::Shape::WAVETABLE_2D, {warp::Mode::FM_PHASE, warp::Mode::OFF}, warp::Rate::X2, 2);
+			for (std::size_t i = 0; i < got.size(); ++i) { expect(got[i]).to_equal(want[i]); }
+		});
+		it("routes another oscillator into a wavetable's SCAN", _ {
+			const std::vector<f32> got = stage(wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::SCAN, warp::Mode::OFF}), c, 2);
+			const std::vector<f32> want = wavetable_reference(c, warp::Shape::WAVETABLE, {warp::Mode::SCAN, warp::Mode::OFF}, warp::Rate::X2, 2);
+			for (std::size_t i = 0; i < got.size(); ++i) { expect(got[i]).to_equal(want[i]); }
+		});
+		it("renders silence for an oscillator without its table, beside a working one", _ {
+			WarpSound missing = wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::OFF, warp::Mode::OFF});
+			missing.osc[0].table = nullptr;
+			WarpPartControls quiet = c;
+			quiet.level1 = 0.f;
+			const std::vector<f32> got = stage(missing, c, 2);
+			const std::vector<f32> want = stage(sound_with({warp::Mode::OFF, warp::Mode::OFF}), quiet, 2);
+			for (std::size_t i = 0; i < got.size(); ++i) { expect(got[i]).to_equal(want[i]); }
+		});
+		it("ignores SCAN on a VA shape, and SCAN from SELF", _ {
+			const WarpSound va_scan = sound_with({warp::Mode::SCAN, warp::Mode::OFF});
+			WarpSound self_scan = wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::SCAN, warp::Mode::OFF}, Modulator::SELF);
+			expect(static_cast<int>(warp_shared_for(va_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
+			expect(static_cast<int>(warp_shared_for(self_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
+			expect(warp_shared_for(va_scan).own_is_dry[1]).to_be_false();
+			const std::vector<f32> a = stage(va_scan, c, 2);
+			const std::vector<f32> b = stage(sound_with({warp::Mode::OFF, warp::Mode::OFF}), c, 2);
+			for (std::size_t i = 0; i < a.size(); ++i) { expect(a[i]).to_equal(b[i]); }
+			const std::vector<f32> x = stage(self_scan, c, 2);
+			const std::vector<f32> y = stage(wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::OFF, warp::Mode::OFF}), c, 2);
+			for (std::size_t i = 0; i < x.size(); ++i) { expect(x[i]).to_equal(y[i]); }
+		});
+		it("ramps a wavetable's position over the block, not its first chunk", _ {
+			// A slotless WAVETABLE at 1x, osc 2 silent: block 1 at 0.2, block 2 at 0.7; equal to the engine rendered whole.
+			const WarpSound s = wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::OFF, warp::Mode::OFF});
+			const WarpStage::Shared shared = warp_shared_for(s);
+			WarpPartControls ca = c;
+			ca.level2 = 0.f;
+			WarpStage::StateT<f32> state = WarpStage::start(shared, NoteOn{});
+			std::vector<f32> got(2 * kBlock);
+			auto o1 = w0_osc(ca, 0, warp::Shape::WAVETABLE, warp::Rate::X1, {warp::Mode::OFF, warp::Mode::OFF});
+			o1.set_table(&table64());
+			std::vector<f32> want(2 * kBlock);
+			std::vector<uint32_t> phase(kBlock);
+			for (std::size_t b = 0; b < 2; ++b) {
+				ca.osc[0].position = b == 0 ? 0.2f : 0.7f;
+				const WarpStage::BlockT<f32> block = WarpStage::block(shared, ca);
+				WarpStage::render_block(shared, NoCoefficients<f32>{}, block, state, std::span<f32>{got}.subspan(b * kBlock, kBlock));
+				o1.configure(0, ca.osc[0], ca.slots[0]);
+				o1.render(std::span<f32>{want}.subspan(b * kBlock, kBlock), phase, {});
+			}
+			for (std::size_t i = 0; i < got.size(); ++i) { expect(got[i]).to_equal(want[i] * ca.level1); }
+		});
 	});
 });
 // clang-format on
