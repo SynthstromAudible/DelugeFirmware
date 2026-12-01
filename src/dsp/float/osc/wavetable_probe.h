@@ -22,6 +22,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/wavetable/read.h"
+#include "dsp/float/wavetable/rotate.h"
 
 #include <algorithm>
 #include <array>
@@ -131,14 +132,7 @@ struct BandT {
 	        .row_bytes = static_cast<f32>(row_bytes(band))};
 }
 
-/// @brief @p y reflected into [0, 1], for y in [−1, 2]: min(|y|, 2 − |y|). Exact everywhere (2 − |y| by Sterbenz on
-/// [1, 2]), so y in [0, 1] comes back bit for bit and a rotated read at θ = 0 is the flat read.
-template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline V mirror_unit(V y) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const V a = abs(y);
-	return wavetable::detail::lower(a, V{2.f} - a);
-}
+using wavetable::mirror_unit;
 
 /// @brief The bilinear read of @p t at phase @p x and frame position @p y in [0, 1].
 /// @details The sample index is x's top `bits` bits and its fraction the rest, as read_band; the frame is
