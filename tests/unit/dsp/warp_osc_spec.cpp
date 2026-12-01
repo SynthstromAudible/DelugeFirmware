@@ -1228,6 +1228,28 @@ describe warp_osc_spec_body("warped oscillator", ${
 				expect(y[k]).to_equal(want);
 			}
 		});
+		it("keeps a 2D scan inside the table past the mirror's reach", _ {
+			// Two SCAN slots at depth 1 under a constant +1 (an offset of 1, past the single slot's ½): the shifted
+			// position is held to [−½, 1.5] before the rotation, so the mirror's input stays in [−1, 2] and the read in
+			// the table. Away from the wraps each sample equals that reference.
+			const std::vector<f32> one(256, 1.f);
+			Setup s = with_scan(warp::Shape::WAVETABLE_2D, 1.f, 1.f, 1.f, 90.f);
+			s.modes = {warp::Mode::SCAN, warp::Mode::SCAN};
+			s.slots = {warp::SlotSettings{.depth = 1.f}, warp::SlotSettings{.depth = 1.f}};
+			const warp::OscBlockT<f32> b = block_of(s);
+			const std::vector<f32> y = render(s, 256, one);
+			for (std::size_t k = 1; k < y.size(); ++k) {
+				if (near_wrap(b.inc, k)) { continue; }
+				const uint32_t p = static_cast<uint32_t>(k) * b.inc;
+				const f32 shifted = std::clamp(1.f + ((1.f * 0.5f) + (1.f * 0.5f)), -0.5f, 1.5f);
+				const f32 want = wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+				                                           wavetable::stored_frames(t.frames),
+				                                           wavetable::rotated_x<f32>(p, b.rot_cos_minus_1),
+				                                           wavetable::rotated_y<f32>(p, shifted, b.rot_sin))
+				                 * b.wt_gain;
+				expect(y[k]).to_equal(want);
+			}
+		});
 		it("reads the flat scan at θ = 0, one sample late, beside each slot kind", _ {
 			struct Beside {
 				warp::Mode mode;

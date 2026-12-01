@@ -256,14 +256,14 @@ struct SlotValues {
 		v.depth = d;
 		v.rate_factor = 1.f + v.depth; // a heuristic, as FM phase's: the alias gate checks it
 		break;
-	// One case a mode, each with its own break: a new mode's case can then never adopt its neighbours' (label stacking
-	// is grouping, which -Wimplicit-fallthrough cannot see).
+	// No stacked labels: each mode that shares a body says so with [[fallthrough]], so a case inserted among them shows
+	// what it captures (stacked labels are grouping, which -Wimplicit-fallthrough cannot see).
 	case Mode::OFF:
-		break;
+		[[fallthrough]];
 	case Mode::SYNC_HARD:
-		break;
+		[[fallthrough]];
 	case Mode::RING:
-		break;
+		[[fallthrough]];
 	case Mode::SUPER: // its values are super_values'
 		break;
 	}
@@ -608,6 +608,18 @@ struct OscRender {
 		}
 	}
 
+	/// The 2D read's frame position under SCAN, held to [−½, 1.5]: with |u · sin θ| ≤ ½ the mirror's input then stays
+	/// in [−1, 2], where it reflects into the table, whatever the offset (two SCAN slots, or a signal past ±1, exceed
+	/// the one slot's ½). The identity for every position a single slot under a unit signal reaches.
+	[[nodiscard]] [[gnu::always_inline]] static V scan_bound(V y) {
+		if constexpr (std::same_as<V, f32>) {
+			return std::clamp(y, -0.5f, 1.5f);
+		}
+		else {
+			return min(max(y, V{-0.5f}), V{1.5f});
+		}
+	}
+
 	/// The wavetable read at phase @p p and frame position @p y.
 	[[nodiscard]] [[gnu::always_inline]] static V read_wavetable(const M& m, const C& c, P p, V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -801,9 +813,8 @@ struct OscRender {
 			super_add_each<Shape::PULSE>(c, out, phase, dry_phase, phasor_wet, gain, first);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
-			assert(false);
-			break;
-		case Shape::WAVETABLE_2D: // refused beside SUPER (modes_allowed)
+			[[fallthrough]];
+		case Shape::WAVETABLE_2D:
 			assert(false);
 			break;
 		}
@@ -1017,7 +1028,7 @@ struct OscRender {
 		PositionRamp<V> local = ramp;
 		P prev = st.rot_prev;
 		for (std::size_t i = s0; i < s1; ++i) {
-			const V position = ramp_next(local.value, local.step) + scan_offset(m, c, in, i);
+			const V position = scan_bound(ramp_next(local.value, local.step) + scan_offset(m, c, in, i));
 			const P p = warp_fused(m, c, st, phase[i], in, i, partial);
 			if (wavetable::any_wrap<V>(prev, p)) [[unlikely]] {
 				record_wraps(events, prev, p, i, position, weight);
@@ -1058,7 +1069,7 @@ struct OscRender {
 		for (std::size_t i = g; i < ge; ++i) {
 			V position = kHeld ? held : ramp_next(ramp.value, ramp.step);
 			if (scan) {
-				position = position + scan_offset(m, c, in, i);
+				position = scan_bound(position + scan_offset(m, c, in, i));
 			}
 			const P p = span_phase<kInline>(phase, i, phasor, inc);
 			phasor = p;
@@ -1096,8 +1107,8 @@ struct OscRender {
 			for (std::size_t i = g; i < ge; ++i) {
 				V position = kHeld ? held : ramp_next(local.value, local.step);
 				if constexpr (!kHeld && !kInline) {
-					position =
-					    position + scan_offset(m, c, in, i); // 0 without a SCAN slot (held or slotless otherwise)
+					position = scan_bound(
+					    position + scan_offset(m, c, in, i)); // 0 without a SCAN slot (bound: the identity then)
 				}
 				const P p = span_phase<kInline>(phase, i, phasor, inc);
 				if constexpr (kInline) {
@@ -1128,7 +1139,7 @@ struct OscRender {
 	                             std::size_t s1) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		for (std::size_t i = s0; i < s1; ++i) {
-			const V position = ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i);
+			const V position = scan_bound(ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i));
 			const P p = dry_phase[i];
 			if (wavetable::any_wrap<V>(st.rot_prev_dry, p)) [[unlikely]] {
 				record_wraps(events, st.rot_prev_dry, p, i, position, weight);
@@ -1285,9 +1296,8 @@ struct SuperLanes {
 			render_shape<Shape::PULSE>(m, c4, st, p, u, out, in);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
-			assert(false);
-			break;
-		case Shape::WAVETABLE_2D: // refused beside SUPER (modes_allowed)
+			[[fallthrough]];
+		case Shape::WAVETABLE_2D:
 			assert(false);
 			break;
 		}
