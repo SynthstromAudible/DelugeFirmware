@@ -1382,10 +1382,12 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 NoteRow* Kit::getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index) {
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
 	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+	// The stack's row, when it is the clip's row for the drum: its place in the clip's rows, whatever id the stack
+	// carries
 	if (noteRow != nullptr && noteRow->drum == drum && modelStack->getTimelineCounterAllowNull() == clip) {
-		const int32_t noteRowId = modelStack->noteRowId;
-		if (noteRowId >= 0 && noteRowId < std::ssize(clip->noteRows) && &clip->noteRows[noteRowId] == noteRow) {
-			*index = noteRowId;
+		const std::ptrdiff_t at = noteRow - clip->noteRows.data();
+		if (at >= 0 && at < std::ssize(clip->noteRows)) {
+			*index = static_cast<int32_t>(at);
 			return noteRow;
 		}
 	}

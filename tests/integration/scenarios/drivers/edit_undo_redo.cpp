@@ -2379,6 +2379,44 @@ void kitRowsHomeTarget(Song* song) {
 	check_topology("kit-rows-home");
 }
 
+/// A drum's row is the one whose link names it, before the reconciler has moved the rows' cached drums to follow:
+/// inside one write, the first row's link is cleared and the second's names the first's drum; the second is then the
+/// drum's row.
+void kitRowByLinkTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (Clip* cl : song->live.clips.session_clips) {
+		auto* ic = static_cast<InstrumentClip*>(cl);
+		if (cl->type == ClipType::INSTRUMENT && cl->output != nullptr && cl->output->type == OutputType::KIT
+		    && std::ssize(ic->noteRows) >= 2 && ic->noteRows[0].drum != nullptr && ic->noteRows[0].drum->id()
+		    && ic->noteRows[0].row_id() && ic->noteRows[1].row_id()) {
+			clip = ic;
+			break;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-kit-clip-for-row-by-link\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-row-by-link\n");
+	actionLogger.deleteAllLogs();
+	deluge::edits::Context ctx{*song, song->project};
+	Drum* drum = clip->noteRows[0].drum;
+	const deluge::project::NoteRowId first = *clip->noteRows[0].row_id();
+	const deluge::project::NoteRowId second = *clip->noteRows[1].row_id();
+	const std::optional<deluge::project::KitRowId> secondsLink = clip->noteRows[1].doc_kit_row();
+	{
+		deluge::model::RecordOperation operation{song};
+		(void)deluge::edits::writes::set_note_row_kit_row(ctx, *clip, first, std::nullopt);
+		(void)deluge::edits::writes::set_note_row_kit_row(ctx, *clip, second, deluge::project::KitRowId{*drum->id()});
+		check(clip->noteRows[0].drum == drum, "row-by-link: the cache still names the old row");
+		check(clip->getNoteRowForDrum(drum) == &clip->noteRows[1], "row-by-link: the drum's row is its link's");
+		(void)deluge::edits::writes::set_note_row_kit_row(ctx, *clip, second, secondsLink);
+		(void)deluge::edits::writes::set_note_row_kit_row(ctx, *clip, first, deluge::project::KitRowId{*drum->id()});
+	}
+	check(clip->noteRows[0].drum == drum, "row-by-link: the links put back");
+	check_topology("row-by-link");
+}
+
 /// The kit-row Edits, each applied, undone and redone by id, the topology checked after each: a gate kit row added (the
 /// same drum back on redo), a clip row added on it, its link cleared, moved to the front, removed; a row with notes
 /// removed (its notes and drum back on undo); the kit row removed (its drum hibernates; the same drum back on undo; let
@@ -3521,6 +3559,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	pasteTarget(song);
 	kitRowsHomeTarget(song);
 	kitRowEditsTarget(song);
+	kitRowByLinkTarget(song);
 	kitRowGesturesTarget(song);
 	kitRowWritesTarget(song);
 	kitNoteAcrossMoveTarget(song);

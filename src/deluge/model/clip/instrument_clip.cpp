@@ -26,6 +26,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
@@ -1185,6 +1186,21 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineC
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
 	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
+
+	// The interaction tier reads the model: the row whose link names the drum. The render reads its own view, the rows'
+	// cached drums below (one word each, which the track table's shadow holds to the links), since a link is written
+	// with the render running. A clip with no records links none of its rows: the cache finds those.
+	if (drum != nullptr && drum->id() && !deluge::memory::onRenderTier()) {
+		const deluge::project::KitRowId row_id{*drum->id()};
+		for (int32_t i = 0; i < numRows; i++) {
+			if (noteRows[i].doc_kit_row() == row_id) {
+				if (getIndex) {
+					*getIndex = i;
+				}
+				return &noteRows[i];
+			}
+		}
+	}
 
 	// A SoundDrum has at most one row in a clip, so if the row where it was last found still has it, it is the one: a
 	// kit looks up every sounding drum's row on every render (main #5385). Not for other drums: a song from before V2.0
