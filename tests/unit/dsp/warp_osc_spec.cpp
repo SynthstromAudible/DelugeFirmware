@@ -1341,6 +1341,55 @@ describe warp_osc_spec_body("warped oscillator", ${
 			}
 		});
 	});
+	context("ramp window", _ {
+		const wavetable::View& t = table64();
+		/// One render of @p n render-rate samples, whole or in calls of @p chunk with the ramp window, from 0.2 to 0.7.
+		const auto run = [&]<class V>(warp::Shape shape, warp::Rate rate, std::size_t chunk, std::size_t n) {
+			const warp::OscModes m{.shape = shape, .rate = rate, .table = &t};
+			warp::OscStateT<V> st{};
+			std::vector<V> y(2 * n);
+			std::vector<U32Of<V>> phase(n);
+			const auto block = [&](f32 position) {
+				warp::OscBlockT<V> b{};
+				const warp::OscBlockT<f32> one =
+				    warp::osc_block(m, {.frequency = 0.013f, .position = position, .angle = 45.f}, {});
+				if constexpr (std::same_as<V, f32>) { b = one; }
+				else { for (std::size_t l = 0; l < 4; ++l) { deluge::dsp::set_lane(b, l, one); } }
+				return b;
+			};
+			const warp::OscBlockT<V> first = block(0.2f);
+			const warp::OscBlockT<V> second = block(0.7f);
+			warp::render_osc(m, first, st, std::span<V>{y}.first(n), std::span<U32Of<V>>{phase}, {});
+			for (std::size_t at = 0; at < n; at += chunk) {
+				const std::size_t len = std::min(chunk, n - at);
+				warp::render_osc(m, second, st, std::span<V>{y}.subspan(n + at, len),
+				                 std::span<U32Of<V>>{phase}.first(len), {}, {},
+				                 warp::RampWindow{.offset = at, .length = n});
+			}
+			return std::pair{y, st.position};
+		};
+		it("ramps the position across a block rendered in pieces as across one call", _ {
+			{
+				const auto [whole, pw] = run.template operator()<f32>(warp::Shape::WAVETABLE, warp::Rate::X1, 128, 128);
+				const auto [parts, pp] = run.template operator()<f32>(warp::Shape::WAVETABLE, warp::Rate::X1, 32, 128);
+				for (std::size_t k = 0; k < whole.size(); ++k) { expect(parts[k]).to_equal(whole[k]); }
+				expect(pp).to_equal(0.7f);
+			}
+			{
+				const auto [whole, pw] = run.template operator()<Pack<f32, 4>>(warp::Shape::WAVETABLE, warp::Rate::X1, 128, 128);
+				const auto [parts, pp] = run.template operator()<Pack<f32, 4>>(warp::Shape::WAVETABLE, warp::Rate::X1, 32, 128);
+				for (std::size_t k = 0; k < whole.size(); ++k) {
+					for (std::size_t l = 0; l < 4; ++l) { expect(parts[k].get(l)).to_equal(whole[k].get(l)); }
+				}
+			}
+			{
+				const auto [whole, pw] = run.template operator()<f32>(warp::Shape::WAVETABLE_2D, warp::Rate::X2, 256, 256);
+				const auto [parts, pp] = run.template operator()<f32>(warp::Shape::WAVETABLE_2D, warp::Rate::X2, 64, 256);
+				for (std::size_t k = 0; k < whole.size(); ++k) { expect(parts[k]).to_equal(whole[k]); }
+				expect(pp).to_equal(0.7f);
+			}
+		});
+	});
 });
 // clang-format on
 DELUGE_SPEC(warp_osc_spec, warp_osc_spec_body)

@@ -181,8 +181,11 @@ struct WarpStage {
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& /*coefficients*/, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
+		const std::size_t rate = std::to_underlying(shared.rate);
 		for (std::size_t at = 0; at < io.size(); at += kChunk) {
-			render_chunk(shared, block, state, io.subspan(at, std::min(kChunk, io.size() - at)));
+			// The block's frame position ramps over the block, not each chunk (render-rate samples).
+			const warp::RampWindow window{.offset = at * rate, .length = io.size() * rate};
+			render_chunk(shared, block, state, io.subspan(at, std::min(kChunk, io.size() - at)), window);
 		}
 	}
 
@@ -230,18 +233,18 @@ private:
 	/// render that already was.
 	template <class V>
 	static std::array<bool, 2> render_dry(const Shared& shared, const BlockT<V>& block, StateT<V>& state, Scratch<V>& s,
-	                                      std::size_t m) {
+	                                      std::size_t m, warp::RampWindow window) {
 		using P = dsp::fp::U32Of<V>;
 		std::array<bool, 2> rendered{};
 		for (std::size_t k = 0; k < 2; ++k) {
 			if (shared.own_is_dry[k]) {
 				warp::render_osc(shared.osc[k], block.osc[k], state.osc[k], std::span<V>{s.dry[k]}.first(m),
-				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{});
+				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{}, {}, window);
 				rendered[k] = true;
 			}
 			else if (shared.dry_render[k]) {
 				warp::render_osc(shared.dry[k], block.dry[k], state.dry[k], std::span<V>{s.dry[k]}.first(m),
-				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{});
+				                 std::span<P>{s.dry_phase[k]}.first(m), warp::Inputs<V>{}, {}, window);
 			}
 		}
 		return rendered;
@@ -304,11 +307,12 @@ private:
 
 	/// One chunk: the steps of the file's description, then the decimator at 2×.
 	template <class V>
-	static void render_chunk(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> out) {
+	static void render_chunk(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> out,
+	                         warp::RampWindow window) {
 		using P = dsp::fp::U32Of<V>;
 		Scratch<V>& s = scratch<V>();
 		const std::size_t m = out.size() * std::to_underlying(shared.rate);
-		const std::array<bool, 2> rendered = render_dry(shared, block, state, s, m);
+		const std::array<bool, 2> rendered = render_dry(shared, block, state, s, m, window);
 		if (shared.noise) {
 			render_noise(state, s, m);
 		}
@@ -316,7 +320,7 @@ private:
 			if (!rendered[k]) {
 				warp::render_osc(shared.osc[k], block.osc[k], state.osc[k], std::span<V>{s.own[k]}.first(m),
 				                 std::span<P>{s.phase}.first(m), inputs_for(k, shared, block, state, s, m),
-				                 std::span<P>{s.plain}.first(m));
+				                 std::span<P>{s.plain}.first(m), window);
 			}
 		}
 		mix(shared, block, s, m);

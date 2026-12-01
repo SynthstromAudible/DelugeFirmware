@@ -375,16 +375,17 @@ struct OscStateT {
 	U32Of<V> dry_phase{uint32_t{0}};                  ///< The plain phasor, for a phasor warp's dry/wet.
 	std::array<U32Of<V>, kSuperCopies - 1> super_phase = side_phases<V>();     ///< SUPER: the side copies' phasors.
 	std::array<U32Of<V>, kSuperCopies - 1> super_dry_phase = side_phases<V>(); ///< SUPER: their dry phasors.
-	V position{-1.f}; ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
+	V position{-1.f};     ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
+	V position_step{0.f}; ///< WAVETABLE: the block's per-sample step, for a call inside the block (RampWindow).
 	U32Of<V> rot_prev{uint32_t{0}};     ///< WAVETABLE_2D: the last read phase, for a wrap on a call's first sample.
 	U32Of<V> rot_prev_dry{uint32_t{0}}; ///< WAVETABLE_2D: the last dry read phase.
 	V rot_held{0.f};                    ///< WAVETABLE_2D: the last sample, emitted at the start of the next call.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::tuple{
-	    &OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous, &OscStateT::signal_previous,
-	    &OscStateT::feedback1,       &OscStateT::feedback2,   &OscStateT::dry_phase,       &OscStateT::super_phase,
-	    &OscStateT::super_dry_phase, &OscStateT::position,    &OscStateT::rot_prev,        &OscStateT::rot_prev_dry,
-	    &OscStateT::rot_held};
+	    &OscStateT::phase,           &OscStateT::ratio_phase,  &OscStateT::master_previous, &OscStateT::signal_previous,
+	    &OscStateT::feedback1,       &OscStateT::feedback2,    &OscStateT::dry_phase,       &OscStateT::super_phase,
+	    &OscStateT::super_dry_phase, &OscStateT::position,     &OscStateT::rot_prev,        &OscStateT::rot_prev_dry,
+	    &OscStateT::rot_held,        &OscStateT::position_step};
 };
 
 /// @brief SUPER copy @p k's increment under @p c: the centre's exactly; each side copy's `inc · (1 + offset · detune)`,
@@ -461,6 +462,13 @@ template <class V>
 	}
 	return b;
 }
+
+/// @brief Where a call sits in the block its block values are for, in render-rate samples: a pool renders a block in
+/// chunks, and the frame position ramps over the block, not over each chunk. A length of 0 makes the call the block.
+struct RampWindow {
+	std::size_t offset = 0; ///< The call's first sample within the block.
+	std::size_t length = 0; ///< The block's length; 0 is the call's.
+};
 
 /// @brief WAVETABLE's frame position over a block: the first sample's value, then its per-sample step (param_ramp.h).
 template <class V>
@@ -1406,7 +1414,8 @@ struct SuperLanes {
 /// needs none).
 template <class V>
 void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& state, std::span<V> out,
-                std::span<U32Of<V>> phase, const Inputs<V>& in, std::span<U32Of<V>> dry_phase = {}) {
+                std::span<U32Of<V>> phase, const Inputs<V>& in, std::span<U32Of<V>> dry_phase = {},
+                RampWindow window = {}) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using R = detail::OscRender<V>;
 	using P = U32Of<V>;
@@ -1425,10 +1434,27 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 	}
 	PositionRamp<V> ramp{};
 	if (table) {
-		// A resting position (negative) starts at its target, so a note does not sweep in from frame 0.
-		ramp.value = select(state.position < V{0.f}, block.position, state.position);
-		ramp.step = ramp_step(block.position, ramp.value, ramp_inverse(out.size()));
-		state.position = block.position;
+		const std::size_t length = window.length == 0 ? out.size() : window.length;
+		if (window.offset == 0) {
+			// A resting position (negative) starts at its target, so a note does not sweep in from frame 0.
+			ramp.value = select(state.position < V{0.f}, block.position, state.position);
+			ramp.step = ramp_step(block.position, ramp.value, ramp_inverse(length));
+			state.position_step = ramp.step;
+		}
+		else {
+			ramp.value = state.position; // a later call in the block continues its ramp
+			ramp.step = state.position_step;
+		}
+		if (window.offset + out.size() >= length) {
+			state.position = block.position; // the block's end: its target exactly
+		}
+		else {
+			V value = ramp.value; // where this call leaves the ramp, as ramp_next steps it
+			for (std::size_t i = 0; i < out.size(); ++i) {
+				value = value + ramp.step;
+			}
+			state.position = value;
+		}
 	}
 	if (super_slot(modes) >= 0) {
 		R::render_super(modes, block, state, out, phase, in, dry_phase);
