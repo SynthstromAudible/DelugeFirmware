@@ -1400,37 +1400,44 @@ controls unchanged.
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its
 cases: `BENCH-INFO` lines, PMU cycles, caches as the previous build left them, the transforms built first. The source
-is 2048-sample cycles of a sine morphing to a naive saw, generated as each cycle is added (standing in for the file's
-read). T1 is the first build (996b8514e); T1b factors the frame map, blocks it, holds each band's frames in f32 and
-quantises with NEON. Three rounds each, 2026-11-30, within 0.1 % of each other:
+is 2048-sample cycles of a sine morphing to a naive saw; since T1c it is mixed from two precomputed cycles, so the
+figures are the build from samples in memory (a file's read is the loader's). T1 is the first build (996b8514e); T1b
+factors the frame map and blocks it; T1c synthesises each band twice in L1 instead of through an SDRAM band buffer.
+Three rounds each, 2026-11-30/12-01, within 0.1 % of each other:
 
-| build or part | T1 cycles | T1 at 400 MHz | T1b cycles | T1b at 400 MHz |
+| build or part | T1 | T1b | T1c | T1c at 400 MHz |
 |---|---:|---:|---:|---:|
-| plain, 256 frames | 479,600,000 | 1.20 s | 389,950,000 | 0.975 s |
-| rotating, 256 frames | 3,557,300,000 | 8.89 s | 603,200,000 | 1.51 s |
-| rotating, 8 frames (upsampled to 64) | 117,700,000 | 0.29 s | 85,000,000 | 0.21 s |
-| plain, 300 frames (resampled to 256) | — | — | 1,230,600,000 | 3.08 s |
-| frame map 256 → 256 (factors and application) | 2,832,444,612 | 7.08 s | 199,790,000 | 0.50 s |
-| 256 forward transforms, 2048 points | 24,256,606 | 0.061 s | 24,250,000 | 0.061 s |
-| 256 inverse transforms, 2048 points | 23,650,093 | 0.059 s | 23,660,000 | 0.059 s |
+| plain, 256 frames | 479.6 M | 390.0 M | 352.3 M | 0.881 s |
+| rotating, 256 frames | 3,557.3 M | 603.2 M | 565.3 M | 1.413 s |
+| rotating, 8 frames (upsampled to 64) | 117.7 M | 85.0 M | 88.3 M | 0.221 s |
+| plain, 300 frames (resampled to 256) | — | 1,230.6 M | 1,185.1 M | 2.963 s |
+| frame map 256 → 256 | 2,832.4 M | 199.8 M | 199.8 M | 0.500 s |
+| 256 forward transforms, 2048 points | 24.3 M | 24.3 M | 24.3 M | 0.061 s |
+| 256 inverse transforms, 2048 points | 23.7 M | 23.7 M | 23.7 M | 0.059 s |
+
+T1b and T1c's source differ: T1b's figures include about 55 M of per-sample `sine_unit` source generation that T1c's
+do not.
 
 - **The FFT is not the cost.** A 2048-point float transform (the Ne10-derived port) takes about 93,000 cycles, 45 per
   sample, either way.
-- **The frame map was, through its layout.** T1 applied the dense 256 × 256 weights row by row, streaming all 256
-  input spectra (2 MB, SDRAM) for each output frame: 134 M multiply-adds at about 21 cycles each. The map's DCT-I keeps
-  only `rank` indices (64 at a 256-frame rotating table's cutoff of 32 cycles), so T1b applies it as two thin factors
-  (67 M multiply-adds), one 16-float column block at a time. Blocking alone did not help: a block's source columns
-  sit 2048 floats (8 KiB) apart, a power-of-two stride that maps every frame to the same L1 sets, so each load still
-  went to SDRAM (still 21 cycles a multiply-add, 1.42 G cycles). Copying each block's columns into a contiguous panel
-  first brought it to 3 cycles a multiply-add. A 32-float block (eight accumulators) was slower (218.8 M).
-- **The synthesis is now the cost.** Plain 256 frames is 390 M cycles: 24 M of forward transforms and, at 45 cycles a
-  sample, about 112 M of inverse transforms (11 bands, 9,728 samples a frame). The rest, about 250 M, is not yet
-  attributed: the per-frame bin setup, the band scratch's and table's SDRAM traffic, and the source generation are
-  the candidates. Holding the band in f32 (one inverse pass, not two) and the NEON quantise took 90 M off.
-- **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 1.51 s, 1.5× over. The
-  frame-axis work is now 213 M of it; the plain synthesis's unattributed 250 M is what to profile (PTM trace) next.
-- **Long sources:** 300 frames resample through rank-256 factors (291 M multiply-adds) in 3.08 s. A source of up to
-  1024 cycles (the build's cap) scales with its cycle count.
+- **The frame map, through its layout.** T1 applied the dense 256 × 256 weights row by row, streaming all 256 input
+  spectra (2 MB, SDRAM) for each output frame: 134 M multiply-adds at about 21 cycles each. The map's DCT-I keeps only
+  `rank` indices (64 at a 256-frame rotating table's cutoff of 32 cycles), so T1b applies it as two thin factors (67 M
+  multiply-adds), one 16-float column block at a time. Blocking alone did not help: a block's source columns sit 2048
+  floats (8 KiB) apart, a power-of-two stride that maps every frame to the same L1 sets (1.42 G cycles). Copying each
+  block's columns into a contiguous panel first brought it to 3 cycles a multiply-add (200 M: 77 M instructions, 67 M
+  D-cache stall, 127 M issue-empty). Tried and dropped: a 32-float block (218.8 M); multiplying by lane, four weights a
+  load (246 M — LLVM expands the A9's `vmla` into `vmul` + `vadd`, so the lane form only reorders the loop); the two
+  stages run apart so each factor stays in L2 alone (195.6 M, 2 %, not worth a 2 MiB scratch).
+- **The synthesis.** T1b held each band's frames in a 2 MiB f32 buffer to save the second inverse pass; the profile
+  (temporary split lines, `.superpowers/estate/bench/wavetable-t1b-profile/`) showed reading it back to quantise cost
+  140 M, 116 M of it D-cache stall, more than the pass it saved. T1c synthesises twice into one L1 frame (peak, then
+  quantise) and zeroes the bins once per band.
+- **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 1.41 s. The design now
+  caches built tables on the card, so the build is a once-per-file cost (§3.4).
+- **Long sources:** 300 frames resample through rank-256 factors (291 M multiply-adds) in 2.96 s. Larger sources are
+  unmeasured; the panel outgrows L1 above about 280 frames, so up to the 1024-cycle cap the cost grows faster than
+  the cycle count.
 
 ## Per-block divides
 

@@ -2538,8 +2538,8 @@ struct FloatWavetableSettings {
 [[nodiscard]] std::span<std::byte> float_wavetable_table();
 /// @brief f0/fs of lane @p lane at 44.1 kHz: 110 Hz · 1.5^lane, as the warp cases' lanes play.
 [[nodiscard]] dsp::f32 float_wavetable_lane_frequency(std::size_t lane);
-/// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch and builds
-/// their tables: call once before timing build_float_wavetable().
+/// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch, builds
+/// their tables and the source's two cycles: call once before timing build_float_wavetable().
 void prepare_float_wavetable_build();
 /// @brief Builds a table of @p kind from @p frames synthetic 2048-sample cycles (a sine morphing to a naive saw, by the
 /// polynomial sine, generated as each cycle is added) into the list's table, with the scratch in SDRAM.
