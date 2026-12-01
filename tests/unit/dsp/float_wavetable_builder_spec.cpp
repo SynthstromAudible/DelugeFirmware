@@ -21,6 +21,7 @@
 #include "dsp/float/fft/real_fft.h"
 #include "dsp/float/fft/twiddles.h"
 #include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/wavetable/build_transforms.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
@@ -244,6 +245,45 @@ double dct_share_above(const std::vector<double>& x, double cycles) {
 		}
 	}
 	return total > 0.0 ? above / total : 0.0;
+}
+
+/// The table of @p source (seeded cycles) and @p kind, built through @p transforms; empty when the build fails.
+std::vector<int16_t> build_through(wavetable::Source source, Kind kind, wavetable::TransformFor transforms) {
+	const wavetable::ScratchSizes sizes = wavetable::scratch_sizes(source, kind);
+	std::vector<f32> spectra_in(sizes.spectra_in);
+	std::vector<f32> spectra_out(sizes.spectra_out);
+	std::vector<f32> weights(sizes.weights);
+	std::vector<f32> block(sizes.block);
+	std::vector<f32> cycle(sizes.cycle);
+	std::vector<ff::Complex> bins(sizes.bins);
+	wavetable::TableBuilder builder{source,
+	                                kind,
+	                                {.spectra_in = spectra_in,
+	                                 .spectra_out = spectra_out,
+	                                 .weights = weights,
+	                                 .block = block,
+	                                 .cycle = cycle,
+	                                 .bins = bins},
+	                                transforms};
+	for (uint32_t j = 0; j < source.cycles; ++j) {
+		const std::span<f32> in = builder.cycle_input();
+		for (std::size_t n = 0; n < in.size(); ++n) {
+			uint32_t h = (j * 0x85EBCA77U) ^ (static_cast<uint32_t>(n) * 0xC2B2AE3DU);
+			h ^= h >> 16;
+			h *= 0x85EBCA6BU;
+			h ^= h >> 13;
+			in[n] = static_cast<f32>(static_cast<int32_t>(h >> 8) - (1 << 23)) * 0x1p-24f;
+		}
+		if (builder.add_cycle() != BuildError::NONE) {
+			return {};
+		}
+	}
+	std::vector<int16_t> table(wavetable::table_samples(wavetable::frames_for(kind, source.cycles)));
+	std::array<f32, kSawBands> gains{};
+	if (builder.finish(table, gains) != BuildError::NONE) {
+		return {};
+	}
+	return table;
 }
 
 } // namespace
@@ -471,6 +511,34 @@ describe float_wavetable_builder_spec_body("float wavetable builder", ${
 			for (std::size_t b = 0; b < kSawBands; ++b) {
 				expect(rotating.gain[b]).to_equal(plain.gain[b]);
 			}
+		});
+	});
+	context("build transforms", _ {
+		it("serves every transform a build asks for, within its stated storage", _ {
+			const std::array<wavetable::Source, 5> sources{wavetable::Source{.cycle_size = 8, .cycles = 1},
+			                                               wavetable::Source{.cycle_size = 600, .cycles = 1},
+			                                               wavetable::Source{.cycle_size = 2048, .cycles = 4},
+			                                               wavetable::Source{.cycle_size = 65536, .cycles = 1},
+			                                               wavetable::Source{.cycle_size = 64, .cycles = 300}};
+			for (const wavetable::Source& source : sources) {
+				for (const Kind kind : {Kind::PLAIN, Kind::ROTATING}) {
+					std::vector<std::byte> storage(wavetable::BuildTransforms::storage_bytes(source, kind));
+					wavetable::BuildTransforms arena{storage};
+					const wavetable::BuildTransforms::Scope scope{arena};
+					const std::vector<int16_t> got = build_through(source, kind, scope.function());
+					const std::vector<int16_t> want = build_through(source, kind, transform_for);
+					expect(got.size()).to_be_greater_than(std::size_t{0});
+					expect(got).to_equal(want);
+				}
+			}
+		});
+		it("lays out a magnitude once", _ {
+			std::vector<std::byte> storage(
+			    wavetable::BuildTransforms::storage_bytes({.cycle_size = 2048, .cycles = 1}, Kind::PLAIN));
+			wavetable::BuildTransforms arena{storage};
+			const ff::RealFft* first = arena.get(11);
+			expect(first).not_().to_equal(static_cast<const ff::RealFft*>(nullptr));
+			expect(arena.get(11)).to_equal(first);
 		});
 	});
 });
