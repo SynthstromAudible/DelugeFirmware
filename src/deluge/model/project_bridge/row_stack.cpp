@@ -63,6 +63,15 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	return nullptr;
 }
 
+::ModelStackWithNoteRow* row_stack_of(void* memory, ::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
+	const std::ptrdiff_t place = &row - clip.noteRows.data();
+	if (place < 0 || place >= std::ssize(clip.noteRows)) {
+		return nullptr;
+	}
+	return setupModelStackWithTimelineCounter(memory, &song, &clip)
+	    ->addNoteRow(clip.getNoteRowId(&row, static_cast<int32_t>(place)), &row);
+}
+
 ::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address) {
 	int32_t index = 0;
 	::NoteRow* row = row_at(song, address, &index);

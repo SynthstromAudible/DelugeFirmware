@@ -48,6 +48,10 @@ namespace deluge::bridge {
 /// @brief The row @p address names, and its place in its clip now; nullptr when the song holds no such clip or row.
 [[nodiscard]] ::NoteRow* row_at(::Song& song, project::NoteRowAddress address, int32_t* index = nullptr);
 
+/// @brief The note-row stack for @p row, a row of @p clip in hand (one the clip may not yet have given an id), built in
+///        @p memory; nullptr when @p clip does not hold @p row.
+[[nodiscard]] ::ModelStackWithNoteRow* row_stack_of(void* memory, ::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
+
 /// @brief The note-row stack for the row @p address names, built in @p memory (`MODEL_STACK_MAX_SIZE` bytes);
 ///        nullptr when the song holds no such clip or row.
 [[nodiscard]] ::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address);

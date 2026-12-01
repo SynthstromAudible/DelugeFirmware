@@ -15,6 +15,7 @@
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
@@ -33,19 +34,16 @@ void PresetLoadSession::bindInstrument(OutputType type, Instrument* instrument, 
 	clip_ = clip;
 	loadingSynthToKitRow_ = false;
 	soundDrumToReplace_ = nullptr;
-	noteRowIndex_ = 255; // no note row
-	noteRow_ = nullptr;
+	row_.reset();
 }
 
-void PresetLoadSession::bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row,
-                                          int32_t rowIndex) {
+void PresetLoadSession::bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row) {
 	outputType_ = OutputType::SYNTH;
 	instrumentToReplace_ = kit;
 	clip_ = clip;
 	loadingSynthToKitRow_ = true;
 	soundDrumToReplace_ = drum;
-	noteRowIndex_ = rowIndex;
-	noteRow_ = row;
+	row_ = deluge::bridge::address_of(*clip, row);
 }
 
 void PresetLoadSession::begin() {
@@ -430,7 +428,11 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	// Steal the param manager that loading backed up, so its emptied backup entry leaves the song. Take it out of
 	// the backups first: setDrum() backs up the old param manager, which can move the backups around.
 	ParamManagerForTimeline paramManager;
-	if (currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* modelStackWithNoteRow =
+	    row_ ? deluge::bridge::row_stack_at(modelStackMemory, *currentSong, *row_) : nullptr;
+	if (modelStackWithNoteRow == nullptr
+	    || currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {
 		// The old drum stays where it was; the new one never reached the kit.
 		currentSong->live.param_backup.deleteFor(newDrum);
 		AudioEngine::retire(newDrum);
@@ -443,13 +445,10 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	deluge::edits::laneSettingFor(*newDrum, "name",
 	                              deluge::serialization::Value::makeScalar(std::string{request.target.name}));
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip_);
-	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex_, noteRow_);
-	noteRow_->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+	NoteRow* const noteRow = modelStackWithNoteRow->getNoteRow();
+	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 	// The old param manager is backed up, so it goes with the old drum below rather than leaking.
-	noteRow_->setDrum(newDrum, kitToLoadFor, modelStackWithNoteRow, clip_, &paramManager, true);
+	noteRow->setDrum(newDrum, kitToLoadFor, modelStackWithNoteRow, clip_, &paramManager, true);
 
 	// Every clip of the kit shares the drum: each row on the old one moves to the new one (cloning its param manager
 	// from the row above), or it would point at the old drum once that is retired.
@@ -465,8 +464,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 				}
 				alignas(ModelStackWithAutoParam) char otherModelStackMemory[MODEL_STACK_MAX_SIZE];
 				ModelStackWithNoteRow* otherModelStackWithNoteRow =
-				    setupModelStackWithTimelineCounter(otherModelStackMemory, currentSong, clip)
-				        ->addNoteRow(clip->getNoteRowId(thisNoteRow, i), thisNoteRow);
+				    deluge::bridge::row_stack_of(otherModelStackMemory, *currentSong, *clip, *thisNoteRow);
 				thisNoteRow->stopCurrentlyPlayingNote(otherModelStackWithNoteRow);
 				thisNoteRow->setDrum(newDrum, kitToLoadFor, otherModelStackWithNoteRow, clip_, nullptr, true);
 			}

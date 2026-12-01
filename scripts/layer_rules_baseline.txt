@@ -5,13 +5,11 @@ src/deluge/gui/l10n/param_names.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/l10n/param_names.h	no-param-kind-outside-runtime	5
 src/deluge/gui/ui/browser/folder_import.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/browser/sample_preview.cpp	no-param-kind-outside-runtime	5
-src/deluge/gui/ui/load/preset_load_session.cpp	note-row-stacks	2
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/learn_sink.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_note_bridge.cpp	note-row-stacks	1
 src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	8
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
-src/deluge/gui/ui/sound_target.cpp	note-row-stacks	1
 src/deluge/gui/views/automation/editor_layout.h	no-param-kind-outside-runtime	1
 src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp	no-param-kind-outside-runtime	23
 src/deluge/gui/views/automation/editor_layout/mod_controllable.h	no-param-kind-outside-runtime	5
@@ -40,13 +38,11 @@ src/deluge/model/consequence/consequence_note_row_length.cpp	note-row-stacks	1
 src/deluge/model/consequence/consequence_note_row_mute.cpp	note-row-stacks	1
 src/deluge/model/drum/midi_drum.cpp	model-calls-ui	1
 src/deluge/model/drum/non_audio_drum.cpp	model-calls-ui	1
-src/deluge/model/edits/kit_row_edits.cpp	note-row-stacks	2
 src/deluge/model/edits/set_param_value.cpp	model-calls-ui	1
 src/deluge/model/favourite/favourite_manager.cpp	model-calls-display	1
 src/deluge/model/favourite/favourite_manager.cpp	model-calls-ui	2
 src/deluge/model/instrument/kit.cpp	model-calls-ui	2
 src/deluge/model/instrument/kit.cpp	note-row-stacks	11
-src/deluge/model/instrument/kit_reconciler.cpp	note-row-stacks	1
 src/deluge/model/instrument/live_note.cpp	note-row-stacks	2
 src/deluge/model/instrument/melodic_instrument.cpp	model-calls-ui	2
 src/deluge/model/instrument/melodic_instrument.cpp	note-row-stacks	2

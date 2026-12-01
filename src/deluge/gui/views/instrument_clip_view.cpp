@@ -1094,8 +1094,7 @@ ramError:
 			drum = nullptr;
 		}
 
-		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow,
-		                                                noteRowIndex);
+		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow);
 	}
 
 	else {

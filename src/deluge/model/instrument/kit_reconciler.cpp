@@ -30,6 +30,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -91,8 +92,8 @@ void relink_rows(::Song& song, ::Kit& kit, std::span<Drum* const> drums) {
 					continue;
 				}
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, clip);
-				row.setDrum(target, &kit, stack->addNoteRow(i, &row));
+				row.setDrum(target, &kit,
+				            bridge::row_stack_of(memory, song, static_cast<::InstrumentClip&>(*clip), row));
 			}
 		}
 	}

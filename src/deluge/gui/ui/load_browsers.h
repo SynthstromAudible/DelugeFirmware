@@ -19,10 +19,10 @@ namespace deluge::gui::ui {
 /// @return Whether it is open.
 bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentClip* clip);
 
-/// @brief Open the load browser for a synth into the kit row @p row (index @p rowIndex) of @p kit, played by @p clip;
-///        @p drum is the row's sound, or null for a row without one.
+/// @brief Open the load browser for a synth into the kit row @p row of @p kit, played by @p clip; @p drum is the row's
+///        sound, or null for a row without one.
 /// @return Whether it is open.
-bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex);
+bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, const NoteRow& row);
 
 /// @brief How the pattern load browser pastes, as the clip view's LOAD + X picks it with CROSS SCREEN or SCALE held.
 enum class PatternPaste : uint8_t { Plain, NoOverwrite, NoScaling };

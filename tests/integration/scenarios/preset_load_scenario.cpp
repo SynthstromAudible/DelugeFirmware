@@ -821,9 +821,8 @@ bool openLeg() {
 	g_tierMark = markTier();
 	g_listingTier.open();
 	const bool opened =
-	    (g_leg == Leg::Row
-	         ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row, rowIndex)
-	         : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
+	    (g_leg == Leg::Row ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row)
+	                       : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
 	    && presetBrowser().is_open();
 	printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0, presetBrowserOnTop() ? 1 : 0,
 	       g_outputsBefore);

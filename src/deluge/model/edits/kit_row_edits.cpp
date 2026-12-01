@@ -25,6 +25,7 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/arp_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/param_set.h"
@@ -283,8 +284,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	// Its drum, whose params the song's backup holds for this clip (or a new set)
 	Drum* drum = kit_row_ ? kit.drumWithId(std::to_underlying(*kit_row_)) : nullptr;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	row->setDrum(drum, &kit, stack->addNoteRow(clip->getNoteRowId(row, at), row));
+	row->setDrum(drum, &kit, bridge::row_stack_of(memory, ctx.song, *clip, *row));
 	if (colour_offset_) {
 		clip->setColourOffset(*colour_offset_);
 	}
@@ -310,8 +310,7 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 
 	model::RecordOperation operation{ctx.song};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	ModelStackWithNoteRow* row_stack = stack->addNoteRow(clip->getNoteRowId(&row, *index), &row);
+	ModelStackWithNoteRow* row_stack = bridge::row_stack_at(memory, ctx.song, {.clip = clip_, .row = id_});
 	row.stopCurrentlyPlayingNote(row_stack);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
