@@ -60,7 +60,6 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
-#include "model/edits/kit_row_address_for.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
