@@ -591,6 +591,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				analogWarpTypes[0] = stringToWarpType(reader.readTagOrAttributeValue());
 				reader.exitTag("warp");
 			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[0] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
@@ -622,6 +626,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			else if (!strcmp(tagName, "warp")) {
 				analogWarpTypes[1] = stringToWarpType(reader.readTagOrAttributeValue());
 				reader.exitTag("warp");
+			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[1] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
 			}
 			else if (!strcmp(tagName, "toModulator1")) {
 				modulator1ToModulator0 = reader.readTagOrAttributeValueInt();
@@ -4583,6 +4591,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
 		if (synth_mode::usesAnalogOscillators(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
 		}
 		writer.closeTag();
 
@@ -4593,6 +4603,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
 		if (synth_mode::usesAnalogOscillators(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
 		}
 		writer.closeTag();
 	}

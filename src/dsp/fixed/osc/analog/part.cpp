@@ -137,7 +137,7 @@ constexpr Effects kNoEffects{};
 /// Whether @p setup, given what the warpers left it, can go straight into the output (render_unit_into): no feedback
 /// and no sync, and if it's FM'd, either nothing to band limit or no need to
 [[gnu::always_inline]] inline bool plain(const OscillatorSetup& setup, const Effects& own) {
-	return setup.feedback.is_zero() && own.resets.empty()
+	return setup.feedback.is_zero() && own.resets.empty() && own.output_multiply.empty()
 	       && (own.phase_offset.empty() || !setup.band_limit || smooth(setup.model));
 }
 
@@ -195,15 +195,44 @@ struct Warped {
 warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, const std::array<WarperSetup, 2>& warpers) {
 	auto oscillator_pitch = [&](Target target) {
 		const OscillatorSetup* setup = oscillators[target == Target::OSC2 ? 1 : 0];
-		return setup != nullptr ? TargetPitch{setup->increment, setup->base_increment} : TargetPitch{0u, 0u};
+		return TargetPitch{setup != nullptr ? setup->increment : 0u};
 	};
 	const WarperSetup& warper1 = warpers[0];
 	const WarperSetup& warper2 = warpers[1];
 	const uint32_t warper1_increment = warper_increment(warper1, oscillator_pitch(warper1.target));
-	const uint32_t warper2_increment =
-	    warper_increment(warper2, warper2.target == Target::WARP1 ? TargetPitch{warper1_increment, warper1_increment}
-	                                                              : oscillator_pitch(warper2.target));
+	const uint32_t warper2_increment = warper_increment(
+	    warper2, warper2.target == Target::WARP1 ? TargetPitch{warper1_increment} : oscillator_pitch(warper2.target));
 	return {warper1_increment, warper2_increment};
+}
+
+/// A warp that sets its target's pitch (sync: target_increment()) retunes it, once the warpers' own pitches are worked
+/// out from the targets' as they were. An oscillator's retuned into a copy in @p retuned, @p tuned pointed at it (the
+/// rest still at @p oscillators'); warper 1, by warper 2, in @p increments
+[[gnu::always_inline]] inline void retune(const std::array<const OscillatorSetup*, 2>& oscillators,
+                                          const std::array<WarperSetup, 2>& warpers,
+                                          std::array<uint32_t, 2>& increments, std::array<OscillatorSetup, 2>& retuned,
+                                          std::array<const OscillatorSetup*, 2>& tuned) {
+	for (const size_t w : {size_t{1}, size_t{0}}) {
+		const WarperSetup& setup = warpers[w];
+		if (!active(w, warpers)) {
+			continue;
+		}
+		with_row<WarpRows>(setup.type, [&]<class W>() {
+			if constexpr (requires(TargetPitch target) { W::target_increment(target, setup.params); }) {
+				if (setup.target == Target::WARP1) {
+					increments[0] = W::target_increment(TargetPitch{increments[0]}, setup.params);
+					return;
+				}
+				const size_t o = setup.target == Target::OSC2 ? 1 : 0;
+				if (oscillators[o] == nullptr) {
+					return;
+				}
+				retuned[o] = *oscillators[o];
+				retuned[o].increment = W::target_increment(TargetPitch{oscillators[o]->increment}, setup.params);
+				tuned[o] = &retuned[o];
+			}
+		});
+	}
 }
 
 /// The warpers that render ahead of the oscillators (all but the fused() ones), rendered: what they leave each
@@ -214,9 +243,9 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
                                                         float per_n, Scratch& scratch) {
 	// What the warpers leave for each target, by Target
 	std::array<EffectsBuilder, 3> effects{
-	    EffectsBuilder{scratch.offsets[0], scratch.resets[0], n},
-	    EffectsBuilder{scratch.offsets[1], scratch.resets[1], n},
-	    EffectsBuilder{scratch.offsets[2], scratch.resets[2], n},
+	    EffectsBuilder{scratch.offsets[0], scratch.resets[0], scratch.multipliers[0], n},
+	    EffectsBuilder{scratch.offsets[1], scratch.resets[1], scratch.multipliers[1], n},
+	    EffectsBuilder{scratch.offsets[2], scratch.resets[2], scratch.multipliers[2], n},
 	};
 
 	// Render a warper's base shape (warped by what's been left for it) and hand its effect to its target
@@ -371,11 +400,14 @@ template <OscillatorCore C, bool kAdd>
 [[gnu::noinline]] void render_part_warped(const std::array<const OscillatorSetup*, 2>& oscillators,
                                           const std::array<WarperSetup, 2>& warpers, bool band_limit, Buffer out,
                                           Output output, float per_n, Scratch& scratch) {
-	const std::array<uint32_t, 2> increments = warper_increments(oscillators, warpers);
-	const std::array<bool, 2> sounds = sounding(oscillators);
+	std::array<uint32_t, 2> increments = warper_increments(oscillators, warpers);
+	std::array<OscillatorSetup, 2> retuned; // (only those retuned are filled in)
+	std::array<const OscillatorSetup*, 2> tuned = oscillators;
+	retune(oscillators, warpers, increments, retuned, tuned);
+	const std::array<bool, 2> sounds = sounding(tuned);
 	const bool fuse = testing::fuse_warpers;
-	const std::array<bool, 2> is_fused{fuse && fused(0, oscillators, sounds, warpers, increments),
-	                                   fuse && fused(1, oscillators, sounds, warpers, increments)};
+	const std::array<bool, 2> is_fused{fuse && fused(0, tuned, sounds, warpers, increments),
+	                                   fuse && fused(1, tuned, sounds, warpers, increments)};
 	Warped warped{
 	    .own = {kNoEffects, kNoEffects},
 	    .fused = {nullptr, nullptr},
@@ -391,7 +423,7 @@ template <OscillatorCore C, bool kAdd>
 			warped.fused_increment[o] = increments[w];
 		}
 	}
-	render_oscillators(oscillators, sounds, &warped, out, output, per_n, scratch);
+	render_oscillators(tuned, sounds, &warped, out, output, per_n, scratch);
 }
 
 } // namespace part_internal

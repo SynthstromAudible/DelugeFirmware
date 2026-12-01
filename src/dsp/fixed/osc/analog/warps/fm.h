@@ -29,7 +29,8 @@ namespace deluge::dsp::fixed::analog {
 
 /// FM: a sine at a ratio of its target's pitch, phase modulating its target.
 ///
-/// - Timbre is the ratio, continuously: 2^(timbre · kRatioOctaves), so 0 is 1:1 and each 1/kRatioOctaves an octave.
+/// - Timbre is the ratio itself (1 is the target's pitch, 2 an octave up, 1.5 a fifth...): the modulator's ratio
+///   setting times its pitch adjust (voice_virtual_analog.cpp).
 /// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale (and on
 ///   past it, to kMaxCycles, as the FM mode's levels go).
 /// - Shape is the sine's own feedback, ramped: |shape| · kMaxFeedback cycles of its phase per unit of its output.
@@ -43,12 +44,9 @@ struct FmWarp {
 	/// The feedback at full shape, in cycles per unit of output
 	static constexpr float kMaxFeedback = 0.25f;
 
-	/// How many octaves full-scale timbre moves the ratio, each way
-	static constexpr float kRatioOctaves = 8.f;
-
 	/// A ratio of the target's own pitch, so the ratio holds whatever the target's transpose
 	static uint32_t increment(TargetPitch target, const BlockParams& params) {
-		return ratio_increment(target.increment, params.timbre.start, kRatioOctaves);
+		return ratio_increment(target.increment, params.timbre.start);
 	}
 
 	static BlockParams::Ramp feedback(const BlockParams& params) {
