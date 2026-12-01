@@ -16,7 +16,8 @@
  */
 #pragma once
 
-// Built float wavetables for specs: T1's TableBuilder over seeded series, with the transforms it needs, cached.
+// Built float wavetables for specs: T1's TableBuilder over seeded series, with the transforms it needs, cached. Its
+// arithmetic rounds as written in every build (the unsafe-math twins include it too), so a table is the same table.
 
 #include "dsp/float/fft/real_fft.h"
 #include "dsp/float/fft/twiddles.h"
@@ -73,20 +74,22 @@ struct Table {
 /// Cycle @p j of @p frames, sample @p n of 2048: harmonics 1…@p top at 1/h, each frame's phases seeded from @p seed.
 using Source = double (*)(uint32_t j, uint32_t frames, std::size_t n, uint32_t seed, std::size_t top);
 
-/// The default source: per frame, harmonics 1…top at 1/h with seeded phases.
-inline double seeded_series(uint32_t j, uint32_t /*frames*/, std::size_t n, uint32_t seed, std::size_t top) {
-	std::mt19937 rng{seed + (j * 7919U)};
-	std::uniform_real_distribution<double> d{0.0, 2.0 * std::numbers::pi};
-	double v = 0.0;
-	for (std::size_t h = 1; h <= top; ++h) {
-		v += std::sin((2.0 * std::numbers::pi * static_cast<double>(h * n) / 2048.0) + d(rng)) / static_cast<double>(h);
-	}
-	return v * 0.4;
+/// The default source: per frame, seeded noise from an integer hash (exact in every build's float flags, so a table is
+/// the same bytes under the unsafe-math twins), band-limited by the build. @p top is unused.
+inline double seeded_series(uint32_t j, uint32_t /*frames*/, std::size_t n, uint32_t seed, std::size_t /*top*/) {
+	uint32_t h = (seed * 0x9E3779B1U) ^ (j * 0x85EBCA77U) ^ (static_cast<uint32_t>(n) * 0xC2B2AE3DU);
+	h ^= h >> 16;
+	h *= 0x85EBCA6BU;
+	h ^= h >> 13;
+	h *= 0xC2B2AE35U;
+	h ^= h >> 16;
+	return static_cast<double>(static_cast<int32_t>(h >> 8) - (1 << 23)) * 0x1p-24; // [−0.5, 0.5)
 }
 
 /// A @p kind table of @p frames 2048-sample cycles from @p source.
 inline Table build(uint32_t frames, uint32_t seed, wt::Kind kind = wt::Kind::PLAIN, std::size_t top = 32,
                    Source source = seeded_series) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const wt::Source s{.cycle_size = 2048, .cycles = frames};
 	const wt::ScratchSizes sizes = wt::scratch_sizes(s, kind);
 	std::vector<f32> spectra_in(sizes.spectra_in);
@@ -117,6 +120,34 @@ inline Table build(uint32_t frames, uint32_t seed, wt::Kind kind = wt::Kind::PLA
 	std::ignore = builder.finish(t.samples, t.view.gain);
 	t.view.samples = t.samples.data();
 	t.view.frames = built;
+	return t;
+}
+
+/// A table of @p frames written directly in the built layout: every band's every frame (a single cycle twice) seeded
+/// int16 from an integer hash, its guard sample 0 again, and band b's gain 2^−(b mod 3). No build runs, so the bytes
+/// are the same under every float flag (the unsafe-math twins rebuild the builder with the device's): for specs that
+/// pin what the oscillator does with a table, not what the builder makes.
+inline Table synthetic(uint32_t frames, uint32_t seed) {
+	Table t;
+	t.samples.assign(wt::table_samples(frames), 0);
+	for (std::size_t b = 0; b < deluge::dsp::fp::kSawBands; ++b) {
+		int16_t* band = t.samples.data() + wt::band_offset(frames, b);
+		for (uint32_t j = 0; j < wt::stored_frames(frames); ++j) {
+			int16_t* row = band + (j * wt::row_samples(b));
+			for (std::size_t n = 0; n < deluge::dsp::fp::band_size(b); ++n) {
+				uint32_t h = (seed * 0x9E3779B1U) ^ ((frames == 1 ? 0 : j) * 0x85EBCA77U)
+				             ^ (static_cast<uint32_t>(b) * 0x27D4EB2FU) ^ (static_cast<uint32_t>(n) * 0xC2B2AE3DU);
+				h ^= h >> 16;
+				h *= 0x85EBCA6BU;
+				h ^= h >> 13;
+				row[n] = static_cast<int16_t>(h >> 16);
+			}
+			row[deluge::dsp::fp::band_size(b)] = row[0];
+		}
+		t.view.gain[b] = static_cast<f32>(1.0 / static_cast<double>(1U << (b % 3)));
+	}
+	t.view.samples = t.samples.data();
+	t.view.frames = frames;
 	return t;
 }
 

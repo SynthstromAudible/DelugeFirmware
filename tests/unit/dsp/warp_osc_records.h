@@ -21,8 +21,8 @@
 // >> floor(b/2), at least 512); "decimated" re-recorded 2026-11-29 for warp::Decimator, the 4-coefficient allpass
 // half-band that replaced the 47-tap FIR. The super_ entries, recorded 2026-11-30, pin SUPER: each shape, three
 // copies, beside FM linear, hard sync, FM phase and fold, and beside feedback. The wavetable_ entries, recorded
-// 2026-12-01, pin Shape::WAVETABLE at 2x on the spec's seeded 64-frame table at position 0.35: alone, beside FM phase
-// and beside hard sync. A change here is a change in what the oscillator renders.
+// 2026-12-01, pin Shape::WAVETABLE at 2x on the spec's synthetic 64-frame table (seed 41) at position 0.35: alone,
+// beside FM phase and beside hard sync. A change here is a change in what the oscillator renders.
 
 #include <array>
 #include <cstdint>
@@ -55,8 +55,8 @@ inline constexpr std::array kOscDigests{
     Record{"super_shape3", 0x0efd5660U},    Record{"super_count3", 0x30952dd7U},
     Record{"super_mode1", 0x8521f9ffU},     Record{"super_mode3", 0xa1f9a066U},
     Record{"super_mode2", 0x75b4400bU},     Record{"super_mode10", 0x058b58c5U},
-    Record{"super_feedback", 0x3624c034U},  Record{"wavetable_x2", 0x6cd721b0U},
-    Record{"wavetable_pm", 0x3066e4afU},    Record{"wavetable_sync", 0x4949f6a4U},
+    Record{"super_feedback", 0x3624c034U},  Record{"wavetable_x2", 0x693ba4afU},
+    Record{"wavetable_pm", 0x7e08fc3dU},    Record{"wavetable_sync", 0x20f13786U},
 };
 
 } // namespace warp_records

@@ -108,9 +108,9 @@ constexpr std::array kAllModes{warp::Mode::FM_LINEAR,  warp::Mode::FM_PHASE, war
                                warp::Mode::PW_SQUEEZE, warp::Mode::PW_ASYM,  warp::Mode::PW_HARMONIC,
                                warp::Mode::FOLD,       warp::Mode::DRIVE};
 
-/// The specs' 64-frame wavetable, built once.
+/// The specs' 64-frame wavetable, written once (synthetic: the same bytes under every float flag).
 [[nodiscard]] const wavetable::View& table64() {
-	static const wavetable_tables::Table t = wavetable_tables::build(64, 41U);
+	static const wavetable_tables::Table t = wavetable_tables::synthetic(64, 41U);
 	return t.view;
 }
 
