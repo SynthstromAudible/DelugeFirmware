@@ -1,0 +1,372 @@
+#include "ui/scenes/session/session_scene.h"
+
+#include "project/track_kind.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/views/grid/session_rows.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/led_frame.h"
+
+#include <algorithm>
+#include <format>
+#include <string>
+
+namespace deluge::ui::scenes::session {
+
+namespace {
+
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+
+[[nodiscard]] Result handled() {
+	Result r;
+	r.handled = true;
+	return r;
+}
+
+[[nodiscard]] Result repaint() {
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+[[nodiscard]] std::optional<project::TrackKind> type_button_kind(ButtonId b) {
+	switch (b) {
+	case ButtonId::Synth:
+		return project::TrackKind::SYNTH;
+	case ButtonId::Kit:
+		return project::TrackKind::KIT;
+	case ButtonId::Midi:
+		return project::TrackKind::MIDI_OUT;
+	case ButtonId::Cv:
+		return project::TrackKind::CV;
+	default:
+		return std::nullopt;
+	}
+}
+
+} // namespace
+
+void SessionScene::open(const project::Song* model) {
+	model_ = model;
+}
+
+void SessionScene::reset() {
+	launch_.release_all();
+	held_.reset();
+	x_enc_held_ = false;
+	record_held_ = false;
+}
+
+bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
+	reset();
+	name_scroll_ = {};
+	info_scroll_ = {};
+	return true;
+}
+
+std::optional<bind::SessionClipFact> SessionScene::clip_on_row(uint8_t y) const {
+	const bind::SessionFacts* f = facts();
+	if (f == nullptr) {
+		return std::nullopt;
+	}
+	const auto clips = f->clips();
+	const int32_t index = y + f->rows_scroll();
+	if (index < 0 || index >= std::ssize(clips)) {
+		return std::nullopt;
+	}
+	return clips[index];
+}
+
+services::ClipLaunch::Around SessionScene::around() const {
+	return services::ClipLaunch::Around{.clip_held = held_.has_value()};
+}
+
+void SessionScene::end_held_clip() {
+	held_.reset();
+}
+
+Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
+	now_ms_ = ctx.now_ms;
+	switch (event.kind) {
+	case UiEvent::Kind::Pad:
+		return pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton:
+		return button(event, ctx);
+	case UiEvent::Kind::Encoder:
+		return turn(event, ctx);
+	default:
+		return Result::unhandled();
+	}
+}
+
+Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	if (x < kMainColumns) {
+		return main_pad(x, y, on, ctx);
+	}
+	const bind::SessionFacts* f = facts();
+	bind::LaunchActions* launch = ports_ != nullptr ? ports_->launch : nullptr;
+	if (f == nullptr || launch == nullptr) {
+		return handled();
+	}
+	// While the arrangement plays, a sidebar press with nothing held hands playback to the session.
+	if (f->arrangement_playing()) {
+		if (on && !held_ && !launch_.held_section() && !launch_.status_held()) {
+			launch->switch_to_session();
+		}
+		return repaint();
+	}
+	const std::optional<bind::SessionClipFact> clip = clip_on_row(y);
+	// A pending overdub's sidebar pad, pressed with nothing held, removes it.
+	if (clip && clip->pending_overdub) {
+		if (on && !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view()
+		    && edits() != nullptr) {
+			(void)edits()->remove_clip(clip->clip);
+		}
+		return repaint();
+	}
+	if (x == kStatusColumn) {
+		if (clip) {
+			(void)launch_.status_pad(clip->clip, on, ctx, around());
+			if (on && held_) {
+				held_->release_acts = false;
+			}
+		}
+		return repaint();
+	}
+	// The section column. RECORD held (and nothing else, or the arming view up) makes a pending overdub that layers.
+	if (on && ctx.held.has(ButtonId::Record) && !held_ && !launch_.held_section() && !launch_.status_held()) {
+		if (const std::optional<bind::SessionClipFact> above = clip_on_row(static_cast<uint8_t>(y + 1));
+		    above && edits() != nullptr && f->session_playing()) {
+			if (edits()->pending_overdub(above->clip, y + f->rows_scroll() + 1, true)) {
+				launch_.end_arming_view();
+			}
+		}
+		return repaint();
+	}
+	if (clip) {
+		(void)launch_.section_pad(clip->section, clip->clip, on, ctx, around());
+		if (on && held_) {
+			held_->release_acts = false;
+		}
+	}
+	return repaint();
+}
+
+Result SessionScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	bind::SessionEdits* const e = edits();
+	const bind::SessionFacts* const f = facts();
+	if (e == nullptr || f == nullptr) {
+		return handled();
+	}
+	const std::optional<bind::SessionClipFact> clip = clip_on_row(y);
+	if (on) {
+		const bool idle = !held_ && !launch_.held_section() && !launch_.status_held();
+		// RECORD held, or the arming view up: a pending overdub below the clip above.
+		if ((idle && ctx.held.has(ButtonId::Record)) || launch_.arming_view()) {
+			if (const std::optional<bind::SessionClipFact> above = clip_on_row(static_cast<uint8_t>(y + 1));
+			    above && f->session_playing()) {
+				if (e->pending_overdub(above->clip, y + f->rows_scroll() + 1, false)) {
+					launch_.end_arming_view();
+				}
+			}
+			return repaint();
+		}
+		if (idle) {
+			if (clip) {
+				if (clip->pending_overdub) {
+					(void)e->remove_clip(clip->clip);
+					return repaint();
+				}
+				held_ = HeldClip{.clip = clip->clip, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift};
+				return repaint();
+			}
+			// An empty row: a new clip of the kind the settings choose.
+			const project::TrackKind kind = f->new_clip_kind(last_created_);
+			if (const auto made = e->create_clip(kind, bind::ClipPlace{.row = y + f->rows_scroll()}); made) {
+				last_created_ = kind;
+				held_ = HeldClip{.clip = *made, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift};
+			}
+			return repaint();
+		}
+		// A clip held and another row pressed: the clip cloned there.
+		if (held_ && held_->y != y && held_->release_acts) {
+			(void)e->clone_clip(held_->clip, bind::ClipPlace{.row = y + f->rows_scroll()});
+			end_held_clip();
+		}
+		return repaint();
+	}
+	if (held_ && x == held_->x && y == held_->y) {
+		end_held_clip();
+		return repaint();
+	}
+	return handled();
+}
+
+Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
+	const ButtonId b = event.button;
+	const bool on = event.on;
+	switch (b) {
+	case ButtonId::XEnc:
+		x_enc_held_ = on;
+		return Result::unhandled();
+	case ButtonId::Record:
+		record_held_ = on;
+		if (launch_.record_button(on, ctx)) {
+			return repaint();
+		}
+		return Result::unhandled();
+	case ButtonId::SelectEnc:
+		if (on && !ctx.shift) {
+			return select_press(ctx);
+		}
+		return on ? Result::unhandled() : handled();
+	case ButtonId::Save:
+		if (on && held_ && edits() != nullptr) {
+			const project::ClipAddress clip = held_->clip;
+			end_held_clip();
+			(void)edits()->remove_clip(clip);
+			return repaint();
+		}
+		return Result::unhandled();
+	default:
+		break;
+	}
+	if (const std::optional<project::TrackKind> kind = type_button_kind(b); kind && held_) {
+		if (on && !ctx.shift) {
+			held_->release_acts = false;
+			tracks_.type_button(held_->clip, *kind, ctx.held.has(ButtonId::Load));
+		}
+		return repaint();
+	}
+	return Result::unhandled();
+}
+
+Result SessionScene::select_press(const UiContext& /*ctx*/) {
+	if (launch_.select_press()) {
+		return repaint();
+	}
+	if (launch_.status_held()) {
+		if (const std::optional<project::ClipAddress> clip = launch_.held_status_clip(); clip && ports_ != nullptr) {
+			menu::MenuContext ctx{};
+			ctx.ports = *ports_;
+			ctx.model = model_;
+			ctx.addresses.clip = *clip;
+			context_menu::context_menu_scene().open(ctx);
+			Result r = handled();
+			(void)r.actions.push_back(
+			    shell::Action{.kind = shell::Action::Kind::Push,
+			                  .id = shell::SceneId{context_menu::kContextMenuSceneKind,
+			                                       static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
+			return r;
+		}
+		return handled();
+	}
+	if (held_ && edits() != nullptr) {
+		held_->release_acts = false;
+		(void)edits()->convert_to_audio(held_->clip);
+		return repaint();
+	}
+	// Nothing held: a queued launch is cancelled; with none, the song menu is the menu's own (unhandled here).
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->launch_countdown() && ports_->launch != nullptr) {
+		ports_->launch->cancel_arming();
+		return repaint();
+	}
+	return Result::unhandled();
+}
+
+Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
+	const int8_t offset = static_cast<int8_t>(event.delta);
+	switch (event.encoder) {
+	case widgets::core::EncoderRole::Select:
+		if (launch_.select_turn(offset)) {
+			return repaint();
+		}
+		if (held_) {
+			held_->release_acts = false;
+			(void)tracks_.select_turn(held_->clip, offset);
+			return repaint();
+		}
+		if (ports_ != nullptr && ports_->launch != nullptr) {
+			ports_->launch->next_section_command(offset);
+		}
+		return repaint();
+	case widgets::core::EncoderRole::Vertical: {
+		bind::SessionEdits* const e = edits();
+		const bind::SessionFacts* const f = facts();
+		if (e == nullptr || f == nullptr || launch_.held_section() || launch_.status_held()) {
+			return handled();
+		}
+		if (held_ && (ctx.shift || held_->with_shift)) {
+			e->shift_clip_colour(held_->clip, offset);
+			return repaint();
+		}
+		const int32_t scroll = f->rows_scroll();
+		const int32_t count = static_cast<int32_t>(f->clips().size());
+		const int32_t direction = offset > 0 ? 1 : -1;
+		if ((direction == 1 && scroll >= count - 1) || (direction == -1 && scroll <= 1 - kRows)) {
+			return handled();
+		}
+		if (held_) {
+			// The held clip is dragged along with the scroll, staying under the finger.
+			held_->release_acts = false;
+			if (!e->move_clip(held_->clip, static_cast<int8_t>(direction))) {
+				return handled();
+			}
+		}
+		e->set_rows_scroll(scroll + direction);
+		return repaint();
+	}
+	default:
+		return Result::unhandled();
+	}
+}
+
+std::optional<uint32_t> SessionScene::next_timer() const {
+	const std::optional<uint32_t> due = launch_.next_due_ms();
+	if (!due) {
+		return std::nullopt;
+	}
+	const int32_t in = static_cast<int32_t>(*due - now_ms_);
+	return static_cast<uint32_t>(std::max(in, 0));
+}
+
+void SessionScene::tick(uint32_t dt_ms) {
+	now_ms_ += dt_ms;
+	(void)launch_.tick(now_ms_, record_held_);
+}
+
+void SessionScene::leds(widgets::core::LedFrame& frame) {
+	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Session),
+	                widgets::core::LedState{widgets::core::LedState::Kind::On, 0, 0});
+}
+
+widgets::grid::GreyoutMask SessionScene::greyout_mask() const {
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return {};
+	}
+	if (launch_.arming_view()) {
+		widgets::grid::GreyoutMask mask{.cols = 0xFFFFFFFDu, .rows = 0};
+		for (uint8_t y = 0; y < kRows; ++y) {
+			if (const std::optional<bind::SessionClipFact> clip = clip_on_row(y); clip && !clip->armed_for_recording) {
+				mask.rows |= 1u << y;
+			}
+		}
+		return mask;
+	}
+	if (f->arrangement_playing()) {
+		return {.cols = 0b11u, .rows = 0};
+	}
+	return {};
+}
+
+SessionScene& session_scene() {
+	static SessionScene scene;
+	return scene;
+}
+
+} // namespace deluge::ui::scenes::session

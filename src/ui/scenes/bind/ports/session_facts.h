@@ -37,6 +37,9 @@ struct SessionClipFact {
 	bool has_mute_command = false;    ///< a MIDI command is learned to its launch
 	bool input_learned = false;       ///< its instrument's MIDI input is learned
 	int16_t output_hue = 0;           ///< the track's hue, 0 while none is set
+	std::string track_name;           ///< the track's name (a preset's, or empty)
+	std::string clip_name;            ///< the clip's own name, empty for none
+	int32_t channel = 0;              ///< a MIDI or CV track's channel
 	bool operator==(const SessionClipFact&) const = default;
 };
 
@@ -55,6 +58,7 @@ struct SessionScreen {
 	std::string root_and_scale;          ///< the song's root note and scale name
 	bool resampling_at_loop_end = false; ///< arrangement playback stops its output recording at the loop's end
 	bool stem_export = false;            ///< a stem export is running (its own screen shows)
+	int32_t repeats_til_launch = 1;      ///< the session\'s repeats before a queued launch
 	bool operator==(const SessionScreen&) const = default;
 };
 
@@ -86,8 +90,18 @@ public:
 	[[nodiscard]] virtual std::optional<int32_t> launch_countdown() const = 0;
 	/// @brief Whether the arrangement, not the session, is playing.
 	[[nodiscard]] virtual bool arrangement_playing() const = 0;
+	/// @brief Whether the session is playing (a pending overdub is made only then).
+	[[nodiscard]] virtual bool session_playing() const = 0;
 	/// @brief Whether any clip solos.
 	[[nodiscard]] virtual bool any_soloing() const = 0;
+	/// @brief The rows layout's scroll: the session index of the clip on the bottom row (negative while the first clip
+	///        sits higher up).
+	[[nodiscard]] virtual int32_t rows_scroll() const = 0;
+	/// @brief The kind a new clip on an empty row takes: the last kind made (@p last) when the setting says so, the
+	///        default new clip kind otherwise, a synth for an audio or CV default.
+	[[nodiscard]] virtual project::TrackKind new_clip_kind(std::optional<project::TrackKind> last) const = 0;
+	/// @brief Whether the arm flash, which the transport runs while clips are armed, is in its dark phase.
+	[[nodiscard]] virtual bool arm_flash_on() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -46,6 +46,8 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 [[nodiscard]] std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
                                                                                        int32_t pressed_y);
 void shift_clip_colour(Clip& clip, int8_t offset);
+/// @brief @p clip swapped with its neighbour one place along the session (@p direction +1 or -1); false at either end.
+[[nodiscard]] bool move_clip(Clip& clip, int8_t direction);
 
 /// @name The grid layout's clip creation.
 /// @{

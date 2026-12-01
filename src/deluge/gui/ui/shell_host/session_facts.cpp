@@ -6,9 +6,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/session_view.h"
+#include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -17,6 +19,7 @@
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/mapping_table.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 
 #include <etl/string.h>
@@ -75,6 +78,11 @@ SessionClipFact fact_of(::Clip& clip) {
 	    .has_mute_command = clip.muteMIDICommand.containsSomething(),
 	    .input_learned = learnable && static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
 	    .output_hue = clip.output->colour,
+	    .track_name = clip.output->name,
+	    .clip_name = clip.name,
+	    .channel = learnable && clip.output->type != OutputType::SYNTH && clip.output->type != OutputType::KIT
+	                   ? static_cast<NonAudioInstrument*>(clip.output)->getChannel()
+	                   : 0,
 	};
 }
 
@@ -172,6 +180,7 @@ public:
 		out.root_and_scale = root_and_scale.c_str();
 		out.resampling_at_loop_end = arrangement_playing() && playbackHandler.stopOutputRecordingAtLoopEnd;
 		out.stem_export = stemExport.processStarted;
+		out.repeats_til_launch = session.numRepeatsTilLaunch;
 		return out;
 	}
 
@@ -187,8 +196,32 @@ public:
 		return playbackHandler.playbackState != 0 && currentPlaybackMode == &arrangement;
 	}
 
+	[[nodiscard]] bool session_playing() const override {
+		return playbackHandler.playbackState != 0 && currentPlaybackMode == &session;
+	}
+
 	[[nodiscard]] bool any_soloing() const override {
 		return currentSong != nullptr && currentSong->getAnyClipsSoloing();
+	}
+
+	[[nodiscard]] int32_t rows_scroll() const override {
+		return currentSong != nullptr ? currentSong->persistentView.songViewYScroll : 0;
+	}
+
+	[[nodiscard]] bool arm_flash_on() const override { return view.clipArmFlashOn; }
+
+	[[nodiscard]] project::TrackKind new_clip_kind(std::optional<project::TrackKind> last) const override {
+		project::TrackKind kind = kind_of(FlashStorage::defaultNewClipType);
+		if (FlashStorage::defaultUseLastClipType && last) {
+			kind = *last;
+		}
+		// Neither a CV nor an audio clip first: an audio clip cannot become another type, and a third CV clip
+		// blocks every other.
+		if (FlashStorage::defaultNewClipType == OutputType::NONE || kind == project::TrackKind::CV
+		    || kind == project::TrackKind::AUDIO) {
+			kind = project::TrackKind::SYNTH;
+		}
+		return kind;
 	}
 };
 

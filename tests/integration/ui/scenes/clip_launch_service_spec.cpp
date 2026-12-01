@@ -17,6 +17,7 @@
 #include "support/spec_main.h"
 
 using deluge::project::ClipAddress;
+using deluge::project::TrackKind;
 using deluge::ui::scenes::services::ClipLaunch;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::ButtonSet;
@@ -65,7 +66,11 @@ struct OneSection final : bind::SessionFacts {
 	[[nodiscard]] bind::SessionScreen screen() const override { return {}; }
 	[[nodiscard]] std::optional<int32_t> launch_countdown() const override { return {}; }
 	[[nodiscard]] bool arrangement_playing() const override { return false; }
+	[[nodiscard]] bool session_playing() const override { return false; }
 	[[nodiscard]] bool any_soloing() const override { return false; }
+	[[nodiscard]] int32_t rows_scroll() const override { return 0; }
+	[[nodiscard]] bool arm_flash_on() const override { return false; }
+	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
 
 struct Rig {
@@ -115,11 +120,11 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 		Rig r;
 		r.held.set(ButtonId::Record, true);
 		(void)r.service.record_button(true, r.at(1000));
-		expect(r.service.tick(1499, r.at(1499))).to_equal(false);
-		expect(r.service.tick(1500, r.at(1500))).to_equal(true);
+		expect(r.service.tick(1499, r.held.has(ButtonId::Record))).to_equal(false);
+		expect(r.service.tick(1500, r.held.has(ButtonId::Record))).to_equal(true);
 		expect(r.service.arming_view()).to_equal(true);
 		expect(r.service.arming_blink_on()).to_equal(false);
-		(void)r.service.tick(1560, r.at(1560));
+		(void)r.service.tick(1560, r.held.has(ButtonId::Record));
 		expect(r.service.arming_blink_on()).to_equal(true);
 		r.tap_status(6, 1600);
 		r.held.set(ButtonId::Record, false);
@@ -140,8 +145,8 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 	it("edits a section held 300 ms: SELECT turns its repeats from what the section holds, a press makes it infinite, the release arms nothing", _ {
 		Rig r;
 		(void)r.service.section_pad(2, ClipAddress{1}, true, r.at(1000), {});
-		expect(r.service.tick(1299, r.at(1299))).to_equal(false);
-		expect(r.service.tick(1300, r.at(1300))).to_equal(true);
+		expect(r.service.tick(1299, r.held.has(ButtonId::Record))).to_equal(false);
+		expect(r.service.tick(1300, r.held.has(ButtonId::Record))).to_equal(true);
 		expect(r.service.held_section().value_or(ClipLaunch::HeldSection{}).editing_repeats).to_equal(true);
 		expect(r.service.select_turn(1)).to_equal(true);
 		expect(r.service.select_press()).to_equal(true);
@@ -153,7 +158,7 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 	it("ends every hold on release_all", _ {
 		Rig r;
 		(void)r.service.section_pad(2, ClipAddress{1}, true, r.at(1000), {});
-		(void)r.service.tick(1300, r.at(1300));
+		(void)r.service.tick(1300, r.held.has(ButtonId::Record));
 		r.held.set(ButtonId::Record, true);
 		(void)r.service.record_button(true, r.at(1400));
 		r.service.release_all();

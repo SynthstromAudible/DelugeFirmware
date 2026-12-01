@@ -39,6 +39,7 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include <array>
@@ -105,6 +106,8 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(performance::kPerformanceSceneKind)] = &performance::performance_scene();
 		// `FirstApp + 15`: the keyboard view, a root scene.
 		table[static_cast<size_t>(keyboard::kKeyboardSceneKind)] = &keyboard::keyboard_scene();
+		// `FirstApp + 16`: the session view, a root scene.
+		table[static_cast<size_t>(session::kSessionSceneKind)] = &session::session_scene();
 		// `SceneKind::Screensaver` -- one of the SHELL's own kinds, not `FirstApp + N`, because
 		// `shell::Screensaver` pushes it by name (`Screensaver::tick`). The shell overwrites
 		// the `Popup`/`Console`/`Working`/`Loading`/`Notification` slots with its own instances but deliberately

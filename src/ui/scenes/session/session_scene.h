@@ -1,0 +1,120 @@
+#pragma once
+
+/// @file
+/// @brief The session view as a root scene: the song's clips in the rows layout (one clip a row, its status and
+///        section pads beside it) or the grid layout (a track a column, a section a row), launched, held, made,
+///        cloned and removed from the pads.
+///
+/// The model is read through `bind::SessionFacts` and changed through `bind::SessionEdits`, `bind::LaunchActions`
+/// (through `services::ClipLaunch`, which keeps the status and section pads' holds) and `bind::TrackEdits` (through
+/// `services::TrackOps`). The status and section pads take the same-moment path (`claims_live_pad`): a launch is
+/// timed at the press, as legacy's `padAction` times it.
+
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/track_ops.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/session_rows.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace deluge::project {
+struct Song;
+}
+
+namespace deluge::ui::scenes::session {
+
+inline constexpr shell::SceneKind kSessionSceneKind =
+    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 16);
+
+/// @brief The main pads' width and the grid's height.
+inline constexpr uint8_t kMainColumns = 16;
+inline constexpr uint8_t kRows = 8;
+/// @brief The status and section columns of the rows layout.
+inline constexpr uint8_t kStatusColumn = 16;
+inline constexpr uint8_t kSectionColumn = 17;
+/// @brief Legacy's short press: a held clip let go sooner enters it.
+inline constexpr uint32_t kShortPressMs = 500;
+
+/// @brief A clip's main pad held in the rows layout (legacy's `UI_MODE_CLIP_PRESSED_IN_SONG_VIEW`).
+struct HeldClip {
+	project::ClipAddress clip;
+	uint8_t x = 0;            ///< where the finger is
+	uint8_t y = 0;            ///< the clip's row
+	uint32_t since_ms = 0;    ///< when the press began
+	bool with_shift = false;  ///< SHIFT was held at the press: the vertical turn moves the clip's colour
+	bool release_acts = true; ///< the release may still enter the clip (legacy's `performActionOnPadRelease`)
+};
+
+class SessionScene final : public shell::Scene {
+public:
+	void open(const project::Song* model);
+	void set_ports(const bind::Ports* ports) {
+		ports_ = ports;
+		launch_.set_ports(ports);
+		tracks_.set_ports(ports);
+	}
+	/// @brief Every hold ends: no clip, status or section pad held, no arming view.
+	void reset();
+
+	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
+	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
+	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
+		(void)y;
+		return x == kStatusColumn || x == kSectionColumn;
+	}
+	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	void render_grid(widgets::grid::GridFrame& frame) override;
+	void leds(widgets::core::LedFrame& frame) override;
+	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
+	bool on_enter(const shell::SceneId& id) override;
+	[[nodiscard]] bool occludes_grid() const override { return true; }
+	/// @brief Legacy's `getGreyoutColsAndRows`: in the record-arming view every column but the status column, over
+	///        the rows whose clip is not record-armed; while the arrangement plays, the sidebar.
+	[[nodiscard]] widgets::grid::GreyoutMask greyout_mask() const override;
+	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	void tick(uint32_t dt_ms) override;
+
+	[[nodiscard]] const std::optional<HeldClip>& held_clip() const { return held_; }
+	/// @brief The rows layout as the present step draws it.
+	[[nodiscard]] views::grid::SessionRows present_rows() const;
+	/// @brief Main's screen as the present step draws it.
+	[[nodiscard]] views::oled::SessionMain present_oled() const;
+
+private:
+	shell::Result pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result main_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result select_press(const shell::UiContext& ctx);
+	/// @brief The clip on row @p y, by the rows scroll; none past the session's ends.
+	[[nodiscard]] std::optional<bind::SessionClipFact> clip_on_row(uint8_t y) const;
+	[[nodiscard]] services::ClipLaunch::Around around() const;
+	void end_held_clip();
+	[[nodiscard]] bind::SessionEdits* edits() const { return ports_ != nullptr ? ports_->session_edits : nullptr; }
+	[[nodiscard]] const bind::SessionFacts* facts() const { return ports_ != nullptr ? ports_->session : nullptr; }
+
+	const bind::Ports* ports_ = nullptr;
+	const project::Song* model_ = nullptr;
+	services::ClipLaunch launch_;
+	services::TrackOps tracks_;
+	std::optional<HeldClip> held_;
+	std::optional<project::TrackKind> last_created_; ///< the kind of the last clip an empty row made
+	bool x_enc_held_ = false;
+	bool record_held_ = false;
+	uint32_t now_ms_ = 0;
+	widgets::core::ScrollText name_scroll_{};
+	widgets::core::ScrollText info_scroll_{};
+};
+
+SessionScene& session_scene();
+
+} // namespace deluge::ui::scenes::session

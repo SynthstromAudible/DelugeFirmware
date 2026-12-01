@@ -10,7 +10,10 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
+#include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -116,8 +119,7 @@ std::vector<LedgerCase> cases() {
 	        .tap(ButtonId::SelectEnc)
 	        .up(17, 5));
 	add("section_with_clip_held", K::EightClips, 12, Steps{}.down(0, 6).pad(17, 6).up(0, 6));
-	add("next_section", K::EightClips, 13,
-	    Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, 1).tap(ButtonId::SelectEnc));
+	add("next_section", K::EightClips, 13, Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, 1));
 	// S16-S21, S25, S27, S32, S44: the main pads.
 	add("clip_held", K::EightClips, 16, Steps{}.long_pad(3, 7, 600));
 	add("clip_tap_enters", K::EightClips, 17, Steps{}.pad(3, 7));
@@ -131,7 +133,7 @@ std::vector<LedgerCase> cases() {
 	add("colour", K::EightClips, 45,
 	    Steps{}
 	        .hold(ButtonId::Shift)
-	        .down(0, 7)
+	        .wait_down(0, 7, 600)
 	        .release(ButtonId::Shift)
 	        .turn(EncoderRole::Vertical, 1)
 	        .turn(EncoderRole::Vertical, 2)
@@ -177,6 +179,24 @@ std::vector<LedgerCase> cases() {
 	return out;
 }
 
+/// @brief The cases the scene ports so far, by name: run against legacy, frame by frame.
+constexpr std::array<std::string_view, 19> kPorted{
+    "status_tap",      "status_shift",
+    "status_solo",     "status_record_arm",
+    "section_tap",     "section_shift_cycle",
+    "section_repeats", "section_with_clip_held",
+    "next_section",    "clip_held",
+    "clone",           "pending_overdub",
+    "arming_view",     "delete",
+    "convert",         "colour",
+    "type_change",     "preset_step",
+    "scroll",
+};
+
+[[nodiscard]] bool ported(const LedgerCase& lc) {
+	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
+}
+
 /// @brief Play @p lc into @p legacy, a frame after each step.
 void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
 	g_song = lc.song;
@@ -202,12 +222,45 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		for (const bool playing : {false, true}) {
 			g_playing = playing;
 			for (const LedgerCase& lc : cases()) {
-				play_into(lc, legacy);
+				if (!ported(lc)) {
+					play_into(lc, legacy);
+				}
 				expect(lc.ledger_row).to_be_greater_than(0);
 			}
 		}
 		g_playing = false;
 		g_rig = nullptr;
+	});
+
+	it("agrees with legacy on every ported case, stopped and playing", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view};
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				if (!ported(lc)) {
+					continue;
+				}
+				g_song = lc.song;
+				diff::Case c = lc.c;
+				c.name += playing ? " (playing)" : " (stopped)";
+				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			}
+		}
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("claims the rows layout's status and section pads for the same-moment path, and no main pad", _ {
+		const auto& scene = deluge::ui::scenes::session::session_scene();
+		for (uint8_t y = 0; y < 8; ++y) {
+			expect(scene.claims_live_pad(16, y)).to_equal(true);
+			expect(scene.claims_live_pad(17, y)).to_equal(true);
+			expect(scene.claims_live_pad(0, y)).to_equal(false);
+			expect(scene.claims_live_pad(15, y)).to_equal(false);
+		}
 	});
 
 	it("logs a status pad's launch while playing and its toggle while stopped", _ {

@@ -111,10 +111,11 @@ Rect popup_rect_for(OledFrame& f, Size content, PopupStyle style) {
 	const Rect p = panel_of(f);
 
 	if (style == PopupStyle::Permanent) {
-		// Matches legacy's drawPermanentPopupLookingText: mirrored, not centred-and-sized.
+		// Matches legacy's drawPermanentPopupLookingText: mirrored, not centred-and-sized, its inclusive far corner at
+		// `panel - min - 1` (main #4585's bounds).
 		const int32_t min_x = (p.w - content.w - core::kPopupMargin) >> 1;
 		const int32_t min_y = (p.h - content.h - core::kPopupMargin) >> 1;
-		return Rect{p.x + min_x, p.y + min_y, p.w - min_x * 2, p.h - min_y * 2};
+		return Rect{p.x + min_x, p.y + min_y, p.w - min_x * 2 - 1, p.h - min_y * 2 - 1};
 	}
 
 	// Matches legacy's setupPopup. The height clamp is legacy's own; the width has none.

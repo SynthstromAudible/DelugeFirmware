@@ -123,6 +123,9 @@ add_library(deluge_ui_scenes STATIC
     services/clip_controls.cpp
     services/clip_launch.cpp
     services/track_ops.cpp
+    # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
+    session/session_scene.cpp
+    session/present.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp
     keyboard/columns/value_columns.cpp

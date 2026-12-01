@@ -46,6 +46,7 @@ bool ClipLaunch::status_pad(project::ClipAddress clip, bool on, const shell::UiC
 		return true;
 	}
 	status_held_ = true;
+	status_clip_ = clip;
 	consumed_clip_release_ = true;
 	launch->toggle(clip, ctx.shift);
 	return true;
@@ -136,13 +137,13 @@ void ClipLaunch::open_arming_view(uint32_t now_ms) {
 	next_blink_ms_ = now_ms + kArmingBlinkMs;
 }
 
-bool ClipLaunch::tick(uint32_t now_ms, const shell::UiContext& ctx) {
+bool ClipLaunch::tick(uint32_t now_ms, bool record_held) {
 	bool repaint = false;
 	if (held_section_ && !held_section_->editing_repeats && now_ms - held_section_->since_ms >= kSectionHoldMs) {
 		held_section_->editing_repeats = true;
 		repaint = true;
 	}
-	if (record_since_ms_ && now_ms - *record_since_ms_ >= kArmingViewMs && held(ctx, shell::ButtonId::Record)) {
+	if (record_since_ms_ && now_ms - *record_since_ms_ >= kArmingViewMs && record_held) {
 		open_arming_view(now_ms);
 		repaint = true;
 	}

@@ -461,6 +461,18 @@ void shift_clip_colour(Clip& clip, int8_t offset) {
 	edits::apply(ctx, edit);
 }
 
+bool move_clip(Clip& clip, int8_t direction) {
+	auto& clips = currentSong->live.clips.session_clips;
+	const int32_t from = clips.getIndexForClip(&clip);
+	const int32_t to = from + direction;
+	if (from < 0 || to < 0 || to >= std::ssize(clips)) {
+		return false;
+	}
+	actionLogger.deleteAllLogs();
+	clips.swapClips(to, from);
+	return true;
+}
+
 std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* target_output, Clip* source,
                                                    const storage::AcquireResult* acquired) {
 	actionLogger.deleteAllLogs();
@@ -700,6 +712,13 @@ public:
 		if (::Clip* clip = clip_for(address)) {
 			sm::shift_clip_colour(*clip, offset);
 		}
+	}
+
+	void set_rows_scroll(int32_t scroll) override { currentSong->persistentView.songViewYScroll = scroll; }
+
+	bool move_clip(project::ClipAddress address, int8_t direction) override {
+		::Clip* clip = clip_for(address);
+		return clip != nullptr && sm::move_clip(*clip, direction);
 	}
 };
 

@@ -76,6 +76,12 @@ public:
 	insert_into_arrangement(project::ClipAddress clip, int32_t pressed_x, int32_t pressed_y) = 0;
 	/// @brief @p clip's colour moved @p offset steps.
 	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
+	/// @brief @p clip moved one place along the session's order (@p direction +1 up, -1 down), as the rows layout's
+	///        vertical turn drags a held clip.
+	/// @return Whether it moved (not past either end).
+	virtual bool move_clip(project::ClipAddress clip, int8_t direction) = 0;
+	/// @brief The rows layout scrolled to @p scroll (the session index on the bottom row), as the song keeps it.
+	virtual void set_rows_scroll(int32_t scroll) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -10,8 +10,19 @@
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
 #include "support/differential/differential.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
+#include "support/real_services.h"
 #include "support/song_fixture.h"
+
+#include "base/notify/notice_queue.h"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/shell.h"
 
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -54,6 +65,16 @@ extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 extern bool shiftCurrentlyPressed;
 extern bool shiftCurrentlyStuck;
 } // namespace Buttons
+/// @}
+
+/// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
+/// @{
+namespace PadLEDs {
+extern uint32_t greyoutCols;
+extern uint32_t greyoutRows;
+extern uint8_t slowFlashSquares[kDisplayHeight];
+extern int32_t greyProportion;
+} // namespace PadLEDs
 /// @}
 
 namespace deluge::ui::test::session {
@@ -140,10 +161,11 @@ inline std::string song_digest() {
 	return out;
 }
 
-/// @brief The digest both sides are compared on: the song, the launch log and the side's own LEDs.
-/// @param leds The side's lit LEDs, as `legacy_leds()` writes them.
-inline std::string model_digest(std::string_view leds) {
-	return std::format("{} | {} | leds={}", song_digest(), launch_log(), leds);
+/// @brief The digest both sides are compared on: the song and the launch log. Legacy's LEDs are its indicator state
+///        and the scene's its board's, written by different hands (legacy's views set the mod LEDs the scene's
+///        services set), so the LEDs are compared on the shared shell (`ShimSide`) and by the parity scripts.
+inline std::string model_digest() {
+	return std::format("{} | {}", song_digest(), launch_log());
 }
 
 /// @brief The `(x, y)` the button matrix gives @p b.
@@ -355,6 +377,9 @@ public:
 		}
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		currentUIMode = UI_MODE_NONE;
+		::PadLEDs::greyoutCols = 0;
+		::PadLEDs::greyoutRows = 0;
+		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		// The view's own latches (held clip, section and pad-release markers, grid mode and presses): a fresh view.
 		std::destroy_at(&sessionView);
 		std::construct_at(&sessionView);
@@ -416,6 +441,9 @@ public:
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)sessionView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 		(void)sessionView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		// The greyout as it stands at the end of its fade, in or out: nothing here runs `PadLEDs`' ramp, and the
+		// scene's shell greys at full strength at once; on the device both fade through that ramp.
+		PadLEDs::skipGreyoutFade();
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 				const RGB c =
@@ -423,7 +451,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		out.model = model_digest(legacy_leds());
+		out.model = model_digest();
 		const auto& events = popups_.events();
 		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
 		                                                        events.end()};
@@ -438,6 +466,173 @@ private:
 	void (*enter_view_)();
 	deluge::ui::scenes::spec::PopupCapture popups_;
 	size_t seen_ = 0;
+	uint32_t base_samples_ = 0;
+};
+
+/// @brief A frame's screen while a UI is open over the view: the menus' and browsers' own specs compare those.
+inline constexpr const char* kUiOverView = "(a UI over the view)";
+
+/// @brief `SessionScene` on a shell of its own over the fake board, read back from the fake's panel and grid. Pads take
+///        the live path (they reach the scene at the press); the knob, control and learn services sit behind it in
+///        the router's order.
+class SceneSide final : public diff::Side {
+public:
+	explicit SceneSide(void (*enter_view)())
+	    : enter_view_(enter_view), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		ports_ = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::session::session_scene().set_ports(&ports_);
+	}
+	~SceneSide() override {
+		shell_.set_services({});
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::session::session_scene().reset();
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		display->cancelPopup();
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
+		                                                               deluge::ui::shell::LoweringConfig{});
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		currentUIMode = UI_MODE_NONE;
+		enter_view_();
+		services_.emplace();
+		services_->song = currentSong;
+		services_->installer()(shell_);
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		epoch_ms_ += kGapBetweenCasesMs;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.reset();
+		scene.open(&currentSong->project);
+		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::session::kSessionSceneKind, 0});
+		shell_.tick(epoch_ms_);
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		lowering_->begin_tick(at_ms);
+		using deluge::ui::shell::UiEvent;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			legacy_hold(s.button, s.down);
+			if (s.button == ButtonId::Play) {
+				// The transport's own button, as the rig's legacy side runs it.
+				if (s.down) {
+					if (playbackHandler.playbackState != 0) {
+						playbackHandler.endPlayback();
+					}
+					else {
+						Rig::play();
+					}
+				}
+				break;
+			}
+			const auto [x, y] = matrix_xy(s.button);
+			lowering_->on_board_event(
+			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
+			UiEvent e{UiEvent::Kind::AllReleased};
+			while (lowering_->next(e)) {
+				route(e, at_ms);
+			}
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
+			route(UiEvent{.kind = UiEvent::Kind::Pad,
+			              .x = s.x,
+			              .y = s.y,
+			              .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
+			              .on = s.down},
+			      at_ms);
+			break;
+		case diff::Step::Kind::Encoder:
+			route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
+			break;
+		}
+		lowering_->end_tick(at_ms);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		shell_.boot();
+		shell_.tick(at_ms);
+		diff::Frame out;
+		out.oled = fake_.pbm(0);
+		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		if (shell_.stack().depth() > 1) {
+			out.oled = kUiOverView;
+			out.pads = {};
+		}
+		out.model = model_digest();
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
+		return deluge::ui::shell::UiContext{
+		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
+		    lowering_->profile(), lowering_.get()};
+	}
+	/// @brief The scene, then each service in the router's order until one handles @p e.
+	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
+		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
+		const deluge::ui::shell::Result r = deluge::ui::scenes::session::session_scene().handle(e, ctx);
+		popups_.take(r);
+		if (r.handled) {
+			return;
+		}
+		for (deluge::ui::shell::Service* service : {static_cast<deluge::ui::shell::Service*>(&*services_->knobs),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
+			const deluge::ui::shell::Result sr = service->handle(e, ctx);
+			popups_.take(sr);
+			if (sr.handled) {
+				return;
+			}
+		}
+	}
+
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture popups_;
+	deluge::ui::scenes::bind::Ports ports_{};
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	::uitest::FakeSurfaceSet fake_;
+	deluge::ui::shell::Shell shell_;
+	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
+	std::optional<deluge::ui::scenes::spec::RealServices> services_;
+	uint32_t epoch_ms_ = 0;
 	uint32_t base_samples_ = 0;
 };
 

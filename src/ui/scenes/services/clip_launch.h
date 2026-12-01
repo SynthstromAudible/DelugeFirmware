@@ -62,7 +62,7 @@ public:
 	bool record_button(bool on, const shell::UiContext& ctx);
 	/// @brief Advance the timers to @p now_ms: a section hold reaching the editor, RECORD reaching the arming view.
 	/// @return Whether a repaint is due.
-	bool tick(uint32_t now_ms, const shell::UiContext& ctx);
+	bool tick(uint32_t now_ms, bool record_held);
 	/// @brief When the next timer is due, if one is running.
 	[[nodiscard]] std::optional<uint32_t> next_due_ms() const;
 
@@ -75,6 +75,16 @@ public:
 	///        held clip's tap no longer enters it.
 	[[nodiscard]] bool consumed_clip_release() const { return consumed_clip_release_; }
 	void clear_consumed_clip_release() { consumed_clip_release_ = false; }
+
+	/// @brief The arming view ends, as a pending overdub made in it ends it.
+	void end_arming_view() {
+		arming_view_ = false;
+		record_since_ms_.reset();
+	}
+	/// @brief The clip whose status pad is held, while one is: what SELECT opens CLIP SETTINGS on.
+	[[nodiscard]] std::optional<project::ClipAddress> held_status_clip() const {
+		return status_held_ ? status_clip_ : std::nullopt;
+	}
 
 	/// @brief End every hold: no section held, no repeats editor, no arming view, no status hold.
 	void release_all();
@@ -89,6 +99,7 @@ private:
 	bool blink_on_ = false;
 	bool arming_view_ = false;
 	bool status_held_ = false;
+	std::optional<project::ClipAddress> status_clip_;
 	bool consumed_clip_release_ = false;
 };
 

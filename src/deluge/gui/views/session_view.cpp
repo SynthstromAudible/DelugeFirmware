@@ -1241,10 +1241,8 @@ ActionResult SessionView::verticalScrollOneSquare(int32_t direction) {
 			}
 		}
 
-		actionLogger.deleteAllLogs();
-
-		int32_t newIndex = oldIndex + direction;
-		currentSong->live.clips.session_clips.swapClips(newIndex, oldIndex);
+		(void)deluge::gui::session_model::move_clip(*currentSong->live.clips.session_clips[oldIndex],
+		                                            static_cast<int8_t>(direction));
 	}
 
 	currentSong->persistentView.songViewYScroll += direction;
