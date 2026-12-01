@@ -693,6 +693,8 @@ const std::vector<std::string_view> kFloatWarpCaseNames{
     "fp_warp_wt2d_a90_f256_poly4",
     "fp_warp_wt2d_a45_f64_poly4",
     "fp_warp_wt2d_a45_mono",
+    "fp_warp_wt_scan_poly4",
+    "fp_warp_wt2d_scan_poly4",
     "fp_warp_wt_pm_poly4",
     "fp_halfband_allpass_poly4",
     "fp_halfband_allpass_mono",

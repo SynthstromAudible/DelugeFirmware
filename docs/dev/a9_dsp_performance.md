@@ -1468,6 +1468,22 @@ stack, and the D-cache stall at 256 frames (14 at 45°, 22 at 90°) the probe pa
 structural: the rotation's x and y stepped incrementally (both are affine in the phase within a cycle) instead of
 recomputed from it, or the frame offset carried in integers.
 
+### SCAN (T4)
+
+SCAN (a warp slot moving the frame position by signal · depth · ½ · wet each sample) at 2x, the case's depth 0.6, the
+modulator the warp cases' triangle; `float_warp` list, three rounds, 2026-12-01, within 0.5 % (captures
+`.superpowers/estate/bench/wavetable-t4/`); per voice-sample at the output rate, n = 64:
+
+| case | cycles | beside it |
+|---|---:|---|
+| `fp_warp_wt_scan_poly4` (WAVETABLE, 64 frames) | 153.3 | `fp_warp_wt_pm_poly4` 117.6; the saw's `fp_warp_pm_poly4` 94.2 |
+| `fp_warp_wt2d_scan_poly4` (WAVETABLE_2D, 45°, 256 frames) | 287.0 | slotless at 1x 87.3 |
+
+The spec books no SCAN budget (§4); the pool's cost terms (T5) must book these. A rotated read under SCAN takes none of
+T3b's fast paths (SCAN is a slot, so the phasor pass runs, and the position moves every sample, so nothing is held),
+and at 2x it runs twice per output sample. In this build the slotless 2D cases measured 87.3 (45°, F = 256), 75.9
+(F = 64) and 96.1 (90°), about 3 above T3b's capture with that code unchanged: placement.
+
 ### The table build
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its

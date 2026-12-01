@@ -198,8 +198,9 @@ The `float_wavetable` list holds the table saw and the two controls; before them
 wavetable build's times as `BENCH-INFO` lines (plain and rotating at 256 frames, rotating at 8, plain at 300) and three
 of its parts (the 256-frame map, 256 transforms each way at 2048 points). The wavetable reads are timed in the engine:
 the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*` (`Shape::WAVETABLE_2D`, at 45° and
-90°) cases, over tables the build makes from the list's synthetic source. T0's layout probe that the list first held
-is retired; its figures stay in `docs/dev/a9_dsp_performance.md`, "Float wavetable".
+90°) cases, and SCAN on each (`fp_warp_wt_scan_poly4`, `fp_warp_wt2d_scan_poly4`), over tables the build makes
+from the list's synthetic source. T0's layout probe that the list first held is retired; its figures stay in
+`docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
 The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
