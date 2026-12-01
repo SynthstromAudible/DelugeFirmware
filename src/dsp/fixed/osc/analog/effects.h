@@ -127,6 +127,9 @@ struct Fusing {
 	uint32_t target_increment;
 	float per_n; ///< 1 / the block's length
 	int32_t n;   ///< The block's length
+	/// Null, or where to write where the target read each sample (room for n rounded up to 4): set when the target's
+	/// to be band limited, for a warp that band limits it fused (kFusesBandLimited)
+	uint32_t* record;
 };
 
 /// A warper's increment as a ratio of @p increment: 2^(timbre · @p octaves), timbre clamped to ±1. Kept below Nyquist
