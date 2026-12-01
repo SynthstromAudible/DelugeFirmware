@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace deluge::ui::scenes::services {
 
@@ -76,6 +77,17 @@ public:
 	[[nodiscard]] bool consumed_clip_release() const { return consumed_clip_release_; }
 	void clear_consumed_clip_release() { consumed_clip_release_ = false; }
 
+	/// @brief A section pad held in the grid: its repeats edited at once (the Edit mode) or after the hold time (the
+	///        Launch mode's green selection). SELECT edits them as a rows section hold's.
+	void hold_section(uint8_t section, uint32_t now_ms, bool editing) {
+		held_section_ = HeldSection{.section = section, .since_ms = now_ms, .editing_repeats = false};
+		if (editing) {
+			begin_repeats();
+		}
+	}
+	/// @brief The grid's section hold ended.
+	/// @return The hold, which arms its section on release if it never reached the editor.
+	std::optional<HeldSection> release_section() { return std::exchange(held_section_, std::nullopt); }
 	/// @brief The arming view ends, as a pending overdub made in it ends it.
 	void end_arming_view() {
 		arming_view_ = false;
@@ -93,6 +105,11 @@ private:
 	void open_arming_view(uint32_t now_ms);
 	const bind::Ports* ports_ = nullptr;
 	[[nodiscard]] bind::LaunchActions* actions() const { return ports_ != nullptr ? ports_->launch : nullptr; }
+	/// @brief The held section's repeats popped up (legacy's `drawSectionRepeatNumber`): until the hold ends in the
+	///        grid, for a moment in the rows.
+	void show_repeats() const;
+	/// @brief The held section's repeats editor opened, its repeats shown.
+	void begin_repeats();
 	std::optional<HeldSection> held_section_;
 	std::optional<uint32_t> record_since_ms_;
 	uint32_t next_blink_ms_ = 0;

@@ -46,6 +46,15 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 [[nodiscard]] std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
                                                                                        int32_t pressed_y);
 void shift_clip_colour(Clip& clip, int8_t offset);
+/// @brief @p output given the next hue of the grid's sequence (each an eighth of the wheel past the last), when it
+///        has none: legacy's grid gives a track its hue as it first draws it.
+void give_track_a_hue(Output& output);
+/// @brief Every track with a session clip and no hue given one, in the session's order, as the grid's first draw does.
+void give_tracks_hues();
+/// @brief The session's layout switched: to the rows scrolled to the last clips, to the grid scrolled home.
+void set_layout(bool grid);
+/// @brief The grid scrolled by @p dx tracks and @p dy sections (up is positive), clamped.
+void scroll_grid(int32_t dx, int32_t dy);
 /// @brief @p clip swapped with its neighbour one place along the session (@p direction +1 or -1); false at either end.
 [[nodiscard]] bool move_clip(Clip& clip, int8_t direction);
 

@@ -40,6 +40,10 @@ public:
 	virtual void cancel_arming() = 0;
 	/// @brief Set @p clip's launch style (Clip Mode's cursor).
 	virtual void set_launch_style(project::ClipAddress clip, project::LaunchStyle style) = 0;
+	/// @brief The grid's loop pads: loop the song's recording, or loop it layering (the community setting's pads).
+	virtual void loop_command(bool layering) = 0;
+	/// @brief @p clip no longer armed to launch or stop (the grid's empty pad stopping its track).
+	virtual void disarm(project::ClipAddress clip) = 0;
 	/// @brief Hand playback from the arrangement to the session, as a sidebar pad does while the arrangement plays.
 	virtual void switch_to_session() = 0;
 };

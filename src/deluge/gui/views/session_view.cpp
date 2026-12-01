@@ -1321,8 +1321,6 @@ void SessionView::drawSectionSquare(uint8_t yDisplay, RGB thisImage[]) {
 
 // @p acquired is what InstrumentLoad acquired for this gesture, or what a scenario's own fixture loader did: this
 // reads no card of its own.
-constexpr float colourStep = 22.5882352941;
-static float lastColour = 192 - colourStep + 1;
 
 Clip* SessionView::createNewClip(OutputType outputType, int32_t yDisplay,
                                  const deluge::storage::AcquireResult* acquired) {
@@ -2623,18 +2621,8 @@ void SessionView::selectLayout(int8_t offset) {
 	}
 	// Layout change
 	if (offset != 0) {
-		switch (currentSong->persistentView.sessionLayout) {
-		case SessionLayoutType::SessionLayoutTypeRows: {
-			currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-			break;
-		}
-		case SessionLayoutType::SessionLayoutTypeGrid: {
-			currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
-			break;
-		}
-		// explicit fallthrough cases
-		case SessionLayoutType::SessionLayoutTypeMaxElement:;
-		}
+		deluge::gui::session_model::set_layout(currentSong->persistentView.sessionLayout
+		                                       != SessionLayoutType::SessionLayoutTypeGrid);
 		renderLayoutChange();
 	}
 }
@@ -2646,15 +2634,11 @@ void SessionView::renderLayoutChange(bool displayPopup) {
 			display->displayPopup("Rows");
 		}
 		selectedClipYDisplay = 255;
-		currentSong->persistentView.songViewYScroll =
-		    (std::ssize(currentSong->live.clips.session_clips) - kDisplayHeight);
 	}
 	else if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
 		if (displayPopup) {
 			display->displayPopup("Grid");
 		}
-		currentSong->persistentView.songGridScrollX = 0;
-		currentSong->persistentView.songGridScrollY = 0;
 	}
 
 	requestRendering(&sessionView, 0xFFFFFFFF, 0xFFFFFFFF);
@@ -2672,7 +2656,7 @@ void SessionView::selectSpecificLayout(SessionLayoutType layout) {
 	gridModeActive = gridModeSelected;
 
 	if (currentSong->persistentView.sessionLayout != layout) {
-		currentSong->persistentView.sessionLayout = layout;
+		deluge::gui::session_model::set_layout(layout == SessionLayoutType::SessionLayoutTypeGrid);
 		renderLayoutChange(false);
 	}
 	else {
@@ -2912,8 +2896,7 @@ RGB SessionView::gridRenderClipColor(Clip* clip, int32_t x, int32_t y, bool rend
 
 	// Set a random colour if unset and convert to result colour
 	if (clip->output->colour == 0) {
-		lastColour = std::fmod(lastColour + colourStep + 192, 192);
-		clip->output->setColour(static_cast<int16_t>(lastColour));
+		deluge::gui::session_model::give_track_a_hue(*clip->output);
 	}
 
 	RGB resultColour = RGB::fromHue(clip->output->colour);
@@ -3249,13 +3232,13 @@ ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
 			}
 			case GridMode::RED: {
 				if (enableLoopPads) {
-					playbackHandler.tryLoopCommand(GlobalMIDICommand::LOOP);
+					deluge::gui::shell_host::launch_actions().loop_command(false);
 				}
 				break;
 			}
 			case GridMode::MAGENTA: {
 				if (enableLoopPads) {
-					playbackHandler.tryLoopCommand(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING);
+					deluge::gui::shell_host::launch_actions().loop_command(true);
 				}
 				break;
 			}
@@ -3553,7 +3536,8 @@ ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on,
 								gridToggleClipPlay(sessionClip, Buttons::isShiftButtonPressed());
 							}
 							else {
-								sessionClip->armState = ArmState::OFF;
+								deluge::gui::shell_host::launch_actions().disarm(
+								    deluge::project::ClipAddress{.clip_id = sessionClip->id()});
 							}
 						}
 					}
@@ -3831,11 +3815,7 @@ ActionResult SessionView::gridHandleScroll(int32_t offsetX, int32_t offsetY) {
 	}
 
 	// Fix the range
-	currentSong->persistentView.songGridScrollY =
-	    std::clamp<int32_t>(currentSong->persistentView.songGridScrollY - offsetY, 0, kMaxNumSections - kGridHeight);
-	currentSong->persistentView.songGridScrollX =
-	    std::clamp<int32_t>(currentSong->persistentView.songGridScrollX + offsetX, 0,
-	                        std::max<int32_t>(0, (gridTrackCount() - kDisplayWidth) + 1));
+	deluge::gui::session_model::scroll_grid(offsetX, offsetY);
 
 	// This is the right place to add new features like moving clips or tracks :)
 

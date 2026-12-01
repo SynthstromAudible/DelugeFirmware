@@ -58,8 +58,22 @@ struct SessionScreen {
 	std::string root_and_scale;          ///< the song's root note and scale name
 	bool resampling_at_loop_end = false; ///< arrangement playback stops its output recording at the loop's end
 	bool stem_export = false;            ///< a stem export is running (its own screen shows)
-	int32_t repeats_til_launch = 1;      ///< the session\'s repeats before a queued launch
+	int32_t repeats_til_launch = 1;      ///< the session's repeats before a queued launch
+	bool recording = false;              ///< the transport records (a pending overdub, a linear recording)
+	std::string zoom;                    ///< the session's zoom as a note length a column ("16th-notes")
 	bool operator==(const SessionScreen&) const = default;
+};
+
+/// @brief The grid layout's settings.
+struct GridSettings {
+	/// The mode a mode pad's release leaves: none (the last one pressed stays), Launch or Edit.
+	enum class DefaultMode : uint8_t { Selection, Launch, Edit } default_mode = DefaultMode::Selection;
+	bool green_selection = false;       ///< Launch mode holds a pad to select its clip, launching on a short release
+	bool empty_pads_unarm = false;      ///< Launch mode: an empty pad stops its track's clips
+	bool empty_pads_create_rec = false; ///< Launch mode, recording: an empty pad makes a clip and launches it
+	bool loop_pads = false;             ///< the mode column's loop and layering pads
+	bool launch_playhead = false;       ///< the top row counts down a queued launch's last sixteen sixteenths
+	bool operator==(const GridSettings&) const = default;
 };
 
 /// @brief A clip's single row as the rows layout draws it.
@@ -94,6 +108,13 @@ public:
 	[[nodiscard]] virtual bool session_playing() const = 0;
 	/// @brief Whether any clip solos.
 	[[nodiscard]] virtual bool any_soloing() const = 0;
+	/// @brief The grid layout's settings, read now.
+	[[nodiscard]] virtual GridSettings grid_settings() const = 0;
+	/// @brief Whether the session shows the grid layout (else the rows layout).
+	[[nodiscard]] virtual bool grid_layout() const = 0;
+	/// @brief The grid layout's scroll: tracks scrolled off the left, sections scrolled off the top.
+	[[nodiscard]] virtual int32_t grid_scroll_x() const = 0;
+	[[nodiscard]] virtual int32_t grid_scroll_y() const = 0;
 	/// @brief The rows layout's scroll: the session index of the clip on the bottom row (negative while the first clip
 	///        sits higher up).
 	[[nodiscard]] virtual int32_t rows_scroll() const = 0;

@@ -339,6 +339,13 @@ struct Rig {
 				                                  PgmChangeSend::NEVER);
 			}
 		}
+		// Each track its hue, as a saved song's tracks have: the grid gives a track with none the next of a sequence
+		// that runs on across cases, which each side would then draw differently.
+		int16_t hue = 1;
+		for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+			output->setColour(hue);
+			hue = static_cast<int16_t>(hue + 23);
+		}
 		song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		song->persistentView.songViewYScroll =
 		    kind == SongKind::Boot ? 1 - kDisplayHeight : std::ssize(song->live.clips.session_clips) - kDisplayHeight;
@@ -363,6 +370,8 @@ class LegacySide final : public diff::Side {
 public:
 	/// @param enter_view Runs the view's entry for a case: a fresh song of the case's kind, the view opened on it.
 	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
+	/// @brief The popups this side records, which the scene side shares (one capture is the display at a time).
+	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() { return popups_; }
 
 	void enter() override {
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
@@ -387,7 +396,7 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_;
 		enter_view_();
 		(void)static_cast<UI&>(sessionView).opened();
-		seen_ = popups_.events().size();
+		popups_.clear();
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
@@ -452,11 +461,8 @@ public:
 			}
 		}
 		out.model = model_digest();
-		const auto& events = popups_.events();
-		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
-		                                                        events.end()};
-		seen_ = events.size();
-		out.popups = diff::popups_text(fresh);
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
 		return out;
 	}
 
@@ -465,7 +471,6 @@ private:
 	void advance(uint32_t at_ms) { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
 	void (*enter_view_)();
 	deluge::ui::scenes::spec::PopupCapture popups_;
-	size_t seen_ = 0;
 	uint32_t base_samples_ = 0;
 };
 
@@ -477,8 +482,9 @@ inline constexpr const char* kUiOverView = "(a UI over the view)";
 ///        the router's order.
 class SceneSide final : public diff::Side {
 public:
-	explicit SceneSide(void (*enter_view)())
-	    : enter_view_(enter_view), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	SceneSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups),
+	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::gui::shell_host::host_ports();
@@ -625,7 +631,7 @@ private:
 	}
 
 	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture popups_;
+	deluge::ui::scenes::spec::PopupCapture& popups_;
 	deluge::ui::scenes::bind::Ports ports_{};
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;

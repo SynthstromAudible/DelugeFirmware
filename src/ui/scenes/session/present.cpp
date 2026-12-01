@@ -1,11 +1,15 @@
 /// @file
-/// @brief The session scene's present step: the rows layout and main's screens, from the facts.
+/// @brief The session scene's present step: the rows and grid layouts, the grid's launch playhead and main's screens,
+///        from the facts.
 
 #include "ui/scenes/session/session_scene.h"
 
+#include "project/device_settings.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
+#include "ui/widgets/grid/launch_countdown.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
@@ -157,7 +161,84 @@ views::oled::SessionMain SessionScene::present_oled() const {
 	return views::oled::SessionResting{.tempo = w.tempo, .song_name = w.song_name, .root_and_scale = w.root_and_scale};
 }
 
+views::grid::SessionGrid SessionScene::present_grid() const {
+	views::grid::SessionGrid d{};
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return d;
+	}
+	const auto tracks = f->grid_tracks();
+	const bool any_soloing = f->any_soloing();
+	const bool arm_flash = f->arm_flash_on();
+	const int32_t scroll_x = f->grid_scroll_x();
+	const int32_t scroll_y = f->grid_scroll_y();
+	for (int32_t y = 0; y < kRows; ++y) {
+		const int32_t section = (kRows - 1 - y) + scroll_y;
+		d.sections[y] = widgets::grid::SectionPad{.colour = rgb(f->section(static_cast<uint8_t>(section)).colour)};
+		for (int32_t x = 0; x < kMainColumns; ++x) {
+			const int32_t track = x + scroll_x;
+			if (track >= std::ssize(tracks)) {
+				continue;
+			}
+			const std::optional<bind::SessionClipFact> c = f->clip_at(tracks[track], static_cast<uint8_t>(section));
+			if (!c) {
+				continue;
+			}
+			// The selected clip keeps the pulse's last colour once its pad is up, until another is selected (legacy's
+			// `gridSelectedClipRenderedColour`): the pulse steps only while a clip is held.
+			const bool pulsing = pulse_clip_ && *pulse_clip_ == c->clip && !launch_.arming_view();
+			d.cells[y][x] = widgets::grid::GridCell{
+			    .track_hue = c->output_hue,
+			    .active = c->active,
+			    .soloing = c->soloing || c->armed_to_solo,
+			    .armed = c->armed,
+			    .arm_flash_on = arm_flash,
+			    .arming_view = launch_.arming_view(),
+			    .armed_for_recording = c->armed_for_recording,
+			    .blink_on = launch_.arming_blink_on(),
+			    .wants_linear_record = c->wants_linear_record,
+			    .overdub_clone = c->overdub_clone,
+			    .any_soloing = any_soloing,
+			    .pulse = pulsing ? std::optional{pulse_colour_} : std::nullopt,
+			};
+		}
+	}
+	const bind::GridSettings settings = f->grid_settings();
+	d.modes = widgets::grid::ModeColumn{.active = grid_mode_, .loop_pads = settings.loop_pads};
+	return d;
+}
+
+views::grid::Playhead SessionScene::present_playhead() const {
+	const auto cursor = bind::read_device<project::FlashCursor>(ports_ != nullptr ? ports_->device : nullptr,
+	                                                            project::device_path::kPlayCursor);
+	views::grid::Playhead d{
+	    .per_row = {},
+	    .paint = false,
+	    .muted = RGB{},
+	    .flash = true, // legacy hands the squares over every frame; the latch flashes only a moved one
+	    .fast = cursor == project::FlashCursor::FAST,
+	};
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return d;
+	}
+	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
+		if (const std::optional<uint8_t> col =
+		        widgets::grid::launch_countdown_column(*remaining, f->grid_settings().launch_playhead)) {
+			d.per_row[kRows - 1] = widgets::grid::TickSquare{.col = *col};
+			d.paint = cursor == project::FlashCursor::SLOW;
+		}
+	}
+	return d;
+}
+
 void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
+		views::grid::session_grid(frame, present_grid());
+		// Last, over the whole image, as the driver applies legacy's tick squares on the way out.
+		views::grid::playhead(frame, present_playhead(), flashed_ticks_);
+		return;
+	}
 	views::grid::session_rows(frame, present_rows());
 }
 

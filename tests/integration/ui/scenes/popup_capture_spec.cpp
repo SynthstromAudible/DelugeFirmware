@@ -101,6 +101,16 @@ describe popup_capture_spec_body("spec::PopupCapture", $ {
 		expect(capture.seen().size()).to_equal(size_t{3});
 	});
 
+	it("records a display popup after a clear, though it matches a notice popped before the clear", _ {
+		drain_notices();
+		PopupCapture capture;
+		deluge::base::notify::notice_text("Grid");
+		drain_notices(); // popped and dropped, as a scene side drains its notices
+		capture.clear();
+		display->displayPopup("Grid");
+		expect(capture.seen()).to_equal(std::vector<std::string>{"popup: Grid"});
+	});
+
 	it("answers hasPopup and hasPopupOfType as the popup on show, until it is cancelled", _ {
 		PopupCapture capture;
 		expect(display->hasPopup()).to_equal(false);

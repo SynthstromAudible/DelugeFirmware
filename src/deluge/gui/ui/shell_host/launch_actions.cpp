@@ -160,6 +160,17 @@ public:
 		}
 	}
 
+	void loop_command(bool layering) override {
+		playbackHandler.tryLoopCommand(layering ? GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING
+		                                        : GlobalMIDICommand::LOOP);
+	}
+
+	void disarm(project::ClipAddress address) override {
+		if (::Clip* clip = clip_for(address)) {
+			clip->armState = ArmState::OFF;
+		}
+	}
+
 	void switch_to_session() override { playbackHandler.switchToSession(); }
 };
 

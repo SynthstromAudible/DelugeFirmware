@@ -16,12 +16,15 @@
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/shell/scene.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/grid/session_grid.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -67,10 +70,7 @@ public:
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
-	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
-		(void)y;
-		return x == kStatusColumn || x == kSectionColumn;
-	}
+	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
@@ -84,6 +84,11 @@ public:
 	void tick(uint32_t dt_ms) override;
 
 	[[nodiscard]] const std::optional<HeldClip>& held_clip() const { return held_; }
+	/// @brief The grid layout as the present step draws it.
+	[[nodiscard]] views::grid::SessionGrid present_grid() const;
+	/// @brief The grid's launch playhead (legacy's `potentiallyRenderClipLaunchPlayhead`): the top row counts down
+	///        the last sixteen sixteenths before a queued launch, with the community setting on.
+	[[nodiscard]] views::grid::Playhead present_playhead() const;
 	/// @brief The rows layout as the present step draws it.
 	[[nodiscard]] views::grid::SessionRows present_rows() const;
 	/// @brief Main's screen as the present step draws it.
@@ -92,6 +97,27 @@ public:
 private:
 	shell::Result pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
 	shell::Result main_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result grid_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result grid_section_pad(uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result grid_launch_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result grid_edit_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief A Launch-mode press of @p clip: solo with X_ENC held, a record arm with RECORD held or in the arming
+	/// view,
+	///        otherwise a launch or stop (at once with SHIFT).
+	void grid_toggle_arming(project::ClipAddress clip, bool immediate, const shell::UiContext& ctx);
+	/// @brief The grid's track at column @p x (none past the tracks), and the section at row @p y.
+	[[nodiscard]] std::optional<uint32_t> grid_track_at(uint8_t x) const;
+	[[nodiscard]] int32_t grid_section_at(uint8_t y) const;
+	[[nodiscard]] std::optional<bind::SessionClipFact> grid_clip_at(uint8_t x, uint8_t y) const;
+	void grid_select(project::ClipAddress clip, const shell::UiContext& ctx);
+	void grid_end_press();
+	void grid_default_mode();
+	void pulse_step();
+	void restart_pulse(project::ClipAddress clip);
+	/// @brief "COPY CLIPS" up until something takes it down: a second pad is held for a copy.
+	void show_copy_clips();
+	/// @brief The held clip copied to the grid's pad (@p x, @p y).
+	void grid_copy(uint8_t x, uint8_t y);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result select_press(const shell::UiContext& ctx);
@@ -108,6 +134,26 @@ private:
 	services::TrackOps tracks_;
 	std::optional<HeldClip> held_;
 	std::optional<project::TrackKind> last_created_; ///< the kind of the last clip an empty row made
+	/// @name The grid layout's state (legacy's `gridFirstPressed*`, `gridSecondPressed*`, `gridMode*`, the pulse).
+	/// @{
+	struct Press {
+		uint8_t x = 0;
+		uint8_t y = 0;
+	};
+	std::optional<Press> grid_first_;
+	std::optional<Press> grid_second_;
+	widgets::grid::GridMode grid_mode_ = widgets::grid::GridMode::Edit;
+	widgets::grid::GridMode grid_mode_selected_ = widgets::grid::GridMode::Edit;
+	bool grid_mode_used_ = false;
+	std::optional<project::ClipAddress> pulse_clip_;
+	RGB pulse_colour_{};
+	int32_t pulse_progress_ = 0;
+	bool pulse_forward_ = false;
+	uint32_t pulse_due_ms_ = 0;
+	std::array<uint8_t, kRows> flashed_ticks_ = {255, 255, 255, 255, 255, 255, 255, 255}; ///< the playhead's latch
+	/// @}
+	bool session_held_ = false; ///< SESSION is down: SELECT switches the layout
+	bool session_used_ = false; ///< SESSION's hold switched the layout, so its release goes nowhere
 	bool x_enc_held_ = false;
 	bool record_held_ = false;
 	uint32_t now_ms_ = 0;

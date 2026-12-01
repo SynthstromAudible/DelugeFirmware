@@ -13,6 +13,7 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -181,6 +182,10 @@ public:
 		out.resampling_at_loop_end = arrangement_playing() && playbackHandler.stopOutputRecordingAtLoopEnd;
 		out.stem_export = stemExport.processStarted;
 		out.repeats_til_launch = session.numRepeatsTilLaunch;
+		out.recording = playbackHandler.recording == RecordingMode::NORMAL;
+		etl::string<30> zoom;
+		currentSong->getNoteLengthName(zoom, currentSong->persistentView.xZoom[NAVIGATION_CLIP], "-notes", true);
+		out.zoom = zoom.c_str();
 		return out;
 	}
 
@@ -202,6 +207,35 @@ public:
 
 	[[nodiscard]] bool any_soloing() const override {
 		return currentSong != nullptr && currentSong->getAnyClipsSoloing();
+	}
+
+	[[nodiscard]] ui::scenes::bind::GridSettings grid_settings() const override {
+		using Mode = ui::scenes::bind::GridSettings::DefaultMode;
+		return ui::scenes::bind::GridSettings{
+		    .default_mode = FlashStorage::defaultGridActiveMode == GridDefaultActiveModeGreen  ? Mode::Launch
+		                    : FlashStorage::defaultGridActiveMode == GridDefaultActiveModeBlue ? Mode::Edit
+		                                                                                       : Mode::Selection,
+		    .green_selection = FlashStorage::gridAllowGreenSelection,
+		    .empty_pads_unarm = FlashStorage::gridEmptyPadsUnarm,
+		    .empty_pads_create_rec = FlashStorage::gridEmptyPadsCreateRec,
+		    .loop_pads = runtimeFeatureSettings.get(RuntimeFeatureSettingType::EnableGridViewLoopPads)
+		                 == RuntimeFeatureStateToggle::On,
+		    .launch_playhead = runtimeFeatureSettings.get(RuntimeFeatureSettingType::EnableLaunchEventPlayhead)
+		                       == RuntimeFeatureStateToggle::On,
+		};
+	}
+
+	[[nodiscard]] bool grid_layout() const override {
+		return currentSong != nullptr
+		       && currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid;
+	}
+
+	[[nodiscard]] int32_t grid_scroll_x() const override {
+		return currentSong != nullptr ? currentSong->persistentView.songGridScrollX : 0;
+	}
+
+	[[nodiscard]] int32_t grid_scroll_y() const override {
+		return currentSong != nullptr ? currentSong->persistentView.songGridScrollY : 0;
 	}
 
 	[[nodiscard]] int32_t rows_scroll() const override {

@@ -1,5 +1,7 @@
 #include "ui/scenes/session/session_scene.h"
 
+#include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -58,6 +60,17 @@ void SessionScene::reset() {
 	held_.reset();
 	x_enc_held_ = false;
 	record_held_ = false;
+	session_held_ = false;
+	session_used_ = false;
+	grid_first_.reset();
+	grid_second_.reset();
+	grid_mode_ = widgets::grid::GridMode::Edit;
+	grid_mode_selected_ = widgets::grid::GridMode::Edit;
+	grid_mode_used_ = false;
+	pulse_clip_.reset();
+	pulse_colour_ = RGB{};
+	pulse_progress_ = 0;
+	pulse_forward_ = false;
 }
 
 bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
@@ -104,6 +117,9 @@ Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
 }
 
 Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
+		return grid_pad(x, y, on, ctx);
+	}
 	if (x < kMainColumns) {
 		return main_pad(x, y, on, ctx);
 	}
@@ -210,9 +226,39 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 	const ButtonId b = event.button;
 	const bool on = event.on;
 	switch (b) {
-	case ButtonId::XEnc:
+	case ButtonId::Session:
+		if (ctx.shift) {
+			return Result::unhandled();
+		}
+		session_held_ = on;
+		if (on) {
+			session_used_ = false;
+			// A clip held in the grid cannot go to the arrangement: its rows do not line up with the arranger's.
+			if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout() && held_) {
+				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_IMPOSSIBLE_FROM_GRID));
+			}
+		}
+		return handled();
+	case ButtonId::XEnc: {
+		// The rows layout shows its zoom while X is held, nothing else held (legacy's `displayZoomLevel`), and takes
+		// it down on the release; the grid has no zoom to show.
+		const bool was_held = x_enc_held_;
 		x_enc_held_ = on;
+		const bind::SessionFacts* const f = facts();
+		if (f != nullptr && !f->grid_layout()) {
+			if (on && !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view()) {
+				base::notify::Notice n{.kind = base::notify::Notice::Kind::Text,
+				                       .severity = base::notify::Notice::Severity::Warn};
+				const std::string zoom = f->screen().zoom;
+				std::copy_n(zoom.data(), std::min(zoom.size(), sizeof(n.text) - 1), n.text);
+				(void)base::notify::notices().push(n);
+			}
+			else if (!on && was_held) {
+				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+			}
+		}
 		return Result::unhandled();
+	}
 	case ButtonId::Record:
 		record_held_ = on;
 		if (launch_.record_button(on, ctx)) {
@@ -285,6 +331,31 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 		if (launch_.select_turn(offset)) {
 			return repaint();
 		}
+		// SESSION held with no other mode up (no hold, no arming view, X not held): the other layout (legacy's
+		// `selectLayout`, reached from `selectEncoderAction` in `UI_MODE_NONE` only), its name popped up.
+		if (session_held_ && !held_ && !launch_.status_held() && !launch_.held_section() && !launch_.arming_view()
+		    && !x_enc_held_ && edits() != nullptr && facts() != nullptr) {
+			session_used_ = true;
+			grid_default_mode();
+			if (!grid_first_ || !ctx.held_pads.test(grid_first_->x, grid_first_->y)) {
+				grid_first_.reset();
+			}
+			grid_second_.reset();
+			grid_mode_ = grid_mode_selected_;
+			if (ctx.held_pads.test(kSectionColumn, widgets::grid::kLaunchModeRow)) {
+				grid_mode_ = widgets::grid::GridMode::Launch;
+			}
+			else if (ctx.held_pads.test(kSectionColumn, widgets::grid::kEditModeRow)) {
+				grid_mode_ = widgets::grid::GridMode::Edit;
+			}
+			const bool to_grid = !facts()->grid_layout();
+			edits()->set_layout(to_grid);
+			if (!to_grid) {
+				pulse_clip_.reset(); // the rows have no pulse (legacy's `gridStopSelectedClipPulsing`)
+			}
+			base::notify::notice_text(to_grid ? "Grid" : "Rows");
+			return repaint();
+		}
 		if (held_) {
 			held_->release_acts = false;
 			(void)tracks_.select_turn(held_->clip, offset);
@@ -294,9 +365,28 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 			ports_->launch->next_section_command(offset);
 		}
 		return repaint();
+	case widgets::core::EncoderRole::Horizontal:
+		if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout() && edits() != nullptr) {
+			grid_end_press();
+			edits()->scroll_grid(offset, 0);
+			return repaint();
+		}
+		return Result::unhandled();
 	case widgets::core::EncoderRole::Vertical: {
 		bind::SessionEdits* const e = edits();
 		const bind::SessionFacts* const f = facts();
+		if (f != nullptr && f->grid_layout() && e != nullptr) {
+			// A held clip's track takes the colour (a hue step a detent with Y_ENC held); otherwise the grid scrolls.
+			if (held_ && grid_first_) {
+				if (const std::optional<uint32_t> track = grid_track_at(grid_first_->x)) {
+					tracks_.colour_turn(*track, offset, ctx.held.has(ButtonId::YEnc));
+				}
+				return repaint();
+			}
+			grid_end_press();
+			e->scroll_grid(0, offset);
+			return repaint();
+		}
 		if (e == nullptr || f == nullptr || launch_.held_section() || launch_.status_held()) {
 			return handled();
 		}
@@ -326,7 +416,10 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 }
 
 std::optional<uint32_t> SessionScene::next_timer() const {
-	const std::optional<uint32_t> due = launch_.next_due_ms();
+	std::optional<uint32_t> due = launch_.next_due_ms();
+	if (held_ && pulse_clip_ && facts() != nullptr && facts()->grid_layout()) {
+		due = due ? std::min(*due, pulse_due_ms_) : pulse_due_ms_;
+	}
 	if (!due) {
 		return std::nullopt;
 	}
@@ -337,11 +430,24 @@ std::optional<uint32_t> SessionScene::next_timer() const {
 void SessionScene::tick(uint32_t dt_ms) {
 	now_ms_ += dt_ms;
 	(void)launch_.tick(now_ms_, record_held_);
+	while (held_ && pulse_clip_ && static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
+		pulse_step();
+		pulse_due_ms_ += 50;
+	}
 }
 
 void SessionScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Session),
 	                widgets::core::LedState{widgets::core::LedState::Kind::On, 0, 0});
+}
+
+bool SessionScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {
+	// The grid's launch pads, and its section column, launch at the press; in the rows layout, the status and section
+	// columns.
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
+		return x == kStatusColumn || (x < kMainColumns && grid_mode_ == widgets::grid::GridMode::Launch);
+	}
+	return x == kStatusColumn || x == kSectionColumn;
 }
 
 widgets::grid::GreyoutMask SessionScene::greyout_mask() const {

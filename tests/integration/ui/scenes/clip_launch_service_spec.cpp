@@ -53,6 +53,8 @@ struct RecordingLaunch final : bind::LaunchActions {
 	void set_launch_style(ClipAddress c, deluge::project::LaunchStyle s) override {
 		calls.push_back("style " + std::to_string(c.clip_id) + " " + std::to_string(static_cast<int>(s)));
 	}
+	void loop_command(bool layering) override { calls.push_back(layering ? "layering" : "loop"); }
+	void disarm(ClipAddress c) override { calls.push_back("disarm " + std::to_string(c.clip_id)); }
 	void switch_to_session() override { calls.push_back("to_session"); }
 };
 
@@ -69,6 +71,10 @@ struct OneSection final : bind::SessionFacts {
 	[[nodiscard]] bool session_playing() const override { return false; }
 	[[nodiscard]] bool any_soloing() const override { return false; }
 	[[nodiscard]] int32_t rows_scroll() const override { return 0; }
+	[[nodiscard]] bool grid_layout() const override { return false; }
+	[[nodiscard]] bind::GridSettings grid_settings() const override { return {}; }
+	[[nodiscard]] int32_t grid_scroll_x() const override { return 0; }
+	[[nodiscard]] int32_t grid_scroll_y() const override { return 0; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };

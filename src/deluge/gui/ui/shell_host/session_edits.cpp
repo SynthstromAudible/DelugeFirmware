@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <new>
 #include <string>
@@ -461,6 +462,47 @@ void shift_clip_colour(Clip& clip, int8_t offset) {
 	edits::apply(ctx, edit);
 }
 
+void give_track_a_hue(Output& output) {
+	static constexpr float kHueStep = 22.5882352941f;
+	static float last = 192 - kHueStep + 1;
+	if (output.colour != 0) {
+		return;
+	}
+	last = std::fmod(last + kHueStep + 192, 192);
+	output.setColour(static_cast<int16_t>(last));
+}
+
+void give_tracks_hues() {
+	for (Clip* clip : currentSong->live.clips.session_clips) {
+		give_track_a_hue(*clip->output);
+	}
+}
+
+void set_layout(bool grid) {
+	auto& v = currentSong->persistentView;
+	if (grid) {
+		give_tracks_hues();
+		v.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		v.songGridScrollX = 0;
+		v.songGridScrollY = 0;
+	}
+	else {
+		v.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+		v.songViewYScroll = static_cast<int32_t>(std::ssize(currentSong->live.clips.session_clips)) - kDisplayHeight;
+	}
+}
+
+void scroll_grid(int32_t dx, int32_t dy) {
+	auto& v = currentSong->persistentView;
+	int32_t tracks = 0;
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		tracks += output->getActiveClip() != nullptr ? 1 : 0;
+	}
+	v.songGridScrollY = std::clamp<int32_t>(v.songGridScrollY - dy, 0, kMaxNumSections - kDisplayHeight);
+	v.songGridScrollX =
+	    std::clamp<int32_t>(v.songGridScrollX + dx, 0, std::max<int32_t>(0, tracks - kDisplayWidth + 1));
+}
+
 bool move_clip(Clip& clip, int8_t direction) {
 	auto& clips = currentSong->live.clips.session_clips;
 	const int32_t from = clips.getIndexForClip(&clip);
@@ -580,6 +622,8 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 		clip->output->setActiveClip(stack);
 	}
 	currentSong->setCurrentClip(clip);
+	// A new track in the grid has its hue before it is first drawn.
+	give_track_a_hue(*clip->output);
 	return clip;
 }
 
@@ -715,6 +759,10 @@ public:
 	}
 
 	void set_rows_scroll(int32_t scroll) override { currentSong->persistentView.songViewYScroll = scroll; }
+
+	void set_layout(bool grid) override { sm::set_layout(grid); }
+
+	void scroll_grid(int32_t dx, int32_t dy) override { sm::scroll_grid(dx, dy); }
 
 	bool move_clip(project::ClipAddress address, int8_t direction) override {
 		::Clip* clip = clip_for(address);

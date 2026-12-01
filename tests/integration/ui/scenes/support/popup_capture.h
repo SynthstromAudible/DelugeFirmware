@@ -188,7 +188,12 @@ public:
 	}
 
 	/// @brief Forget every event so far.
-	void clear() { events_.clear(); }
+	/// @brief Every event forgotten, and the notice last popped with them: a display call after a clear is a popup of
+	///        its own, not that notice shown.
+	void clear() {
+		events_.clear();
+		popped_.reset();
+	}
 
 	/// @return Whether legacy's display holds a popup now (what `hasPopup` answers).
 	[[nodiscard]] bool showing() const { return recorder_.shown_.has_value(); }

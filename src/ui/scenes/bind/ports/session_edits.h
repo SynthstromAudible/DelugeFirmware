@@ -80,6 +80,12 @@ public:
 	///        vertical turn drags a held clip.
 	/// @return Whether it moved (not past either end).
 	virtual bool move_clip(project::ClipAddress clip, int8_t direction) = 0;
+	/// @brief The session's layout switched (SESSION held + SELECT): to the rows, scrolled to show the last clips at
+	/// the
+	///        bottom; to the grid, scrolled home.
+	virtual void set_layout(bool grid) = 0;
+	/// @brief The grid scrolled by @p dx tracks and @p dy sections, clamped to the tracks and sections there are.
+	virtual void scroll_grid(int32_t dx, int32_t dy) = 0;
 	/// @brief The rows layout scrolled to @p scroll (the session index on the bottom row), as the song keeps it.
 	virtual void set_rows_scroll(int32_t scroll) = 0;
 };

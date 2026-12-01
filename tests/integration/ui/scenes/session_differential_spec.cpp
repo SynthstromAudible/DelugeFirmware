@@ -151,6 +151,15 @@ std::vector<LedgerCase> cases() {
 	add("affect_entire", K::EightClips, 40, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
 	// S26, S67-S81: the grid layout.
 	add("layout_switch", K::EightClips, 26, Steps{}.layout().layout(-1));
+	// Review Focus 3: the layout switched with a hold up ends the hold as legacy's switch does, nothing left armed, no
+	// repeats editor open, no pad stuck: each case presses on afterwards to show it.
+	add("layout_clip_held", K::EightClips, 26, Steps{}.wait_down(3, 7, 600).layout().up(3, 7).pad(3, 6));
+	add("layout_section_held", K::EightClips, 26,
+	    Steps{}.wait_down(17, 5, 400).layout().up(17, 5).turn(EncoderRole::Select, 1));
+	add("layout_arming_view", K::EightClips, 26,
+	    Steps{}.hold_for(ButtonId::Record, 600).layout().release(ButtonId::Record).pad(16, 3));
+	add("layout_grid_clip_held", K::EightClips, 26,
+	    Steps{}.layout().pad(17, 6).down(1, 1).layout(-1).up(1, 1).pad(3, 6));
 	add("grid_modes", K::EightClips, 67, Steps{}.layout().pad(17, 7).pad(17, 6).down(17, 7).up(17, 7));
 	add("grid_launch", K::EightClips, 68, Steps{}.layout().pad(17, 7).pad(0, 0).pad(1, 1).pad(0, 0));
 	add("grid_launch_shift", K::EightClips, 69,
@@ -180,17 +189,35 @@ std::vector<LedgerCase> cases() {
 }
 
 /// @brief The cases the scene ports so far, by name: run against legacy, frame by frame.
-constexpr std::array<std::string_view, 19> kPorted{
-    "status_tap",      "status_shift",
-    "status_solo",     "status_record_arm",
-    "section_tap",     "section_shift_cycle",
-    "section_repeats", "section_with_clip_held",
-    "next_section",    "clip_held",
-    "clone",           "pending_overdub",
-    "arming_view",     "delete",
-    "convert",         "colour",
-    "type_change",     "preset_step",
+constexpr std::array<std::string_view, 28> kPorted{
+    "status_tap",
+    "status_shift",
+    "status_solo",
+    "status_record_arm",
+    "section_tap",
+    "section_shift_cycle",
+    "section_repeats",
+    "section_with_clip_held",
+    "next_section",
+    "clip_held",
+    "clone",
+    "pending_overdub",
+    "arming_view",
+    "delete",
+    "convert",
+    "colour",
+    "type_change",
+    "preset_step",
     "scroll",
+    "layout_switch",
+    "grid_modes",
+    "grid_launch",
+    "grid_launch_shift",
+    "grid_edit",
+    "grid_scroll",
+    "grid_track_colour",
+    "layout_section_held",
+    "layout_grid_clip_held",
 };
 
 [[nodiscard]] bool ported(const LedgerCase& lc) {
@@ -236,7 +263,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		ss::Rig rig;
 		g_rig = &rig;
 		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
 		for (const bool playing : {false, true}) {
 			g_playing = playing;
 			for (const LedgerCase& lc : cases()) {
@@ -250,6 +277,24 @@ describe session_differential("scenes/session SessionScene against SessionView's
 			}
 		}
 		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("reaches the grid layout on both sides when SESSION is held and SELECT turned", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
+		const std::vector<diff::Step> to_grid = Steps{}.layout().s;
+		for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
+			side->enter();
+			uint32_t at = diff::kFirstFrameMs;
+			for (const diff::Step& step : to_grid) {
+				side->feed(step, ++at);
+			}
+			expect(side->frame(at).model).to_contain("layout=1");
+		}
 		g_rig = nullptr;
 	});
 
