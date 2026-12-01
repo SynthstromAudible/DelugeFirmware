@@ -74,6 +74,10 @@ alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kScratchBytes> wavetable_scrat
 
 std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms{};
 
+/// The source's two ends, one 2048-sample cycle each: a sine and a naive saw, mixed per frame.
+alignas(16) std::array<dsp::f32, 2048> source_sine{};
+alignas(16) std::array<dsp::f32, 2048> source_saw{};
+
 const fft::RealFft* bench_transform(int32_t magnitude) {
 	if (magnitude < kFirstMagnitude || magnitude > kLastMagnitude || !wavetable_transforms[magnitude]) {
 		return nullptr;
@@ -84,6 +88,12 @@ const fft::RealFft* bench_transform(int32_t magnitude) {
 } // namespace
 
 void prepare_float_wavetable_build() {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	for (std::size_t n = 0; n < 2048; ++n) {
+		const dsp::f32 phase = static_cast<dsp::f32>(n) / 2048.f;
+		source_sine[n] = dsp::fp::sine_unit(phase);
+		source_saw[n] = (2.f * phase) - 1.f;
+	}
 	std::byte* at = wavetable_scratch.data() + (kScratchBytes - transform_bytes());
 	for (int32_t m = kFirstMagnitude; m <= kLastMagnitude; ++m) {
 		fft::Layout layout = fft::lay_out({at, fft::storage_bytes(m)}, m);
@@ -125,8 +135,7 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 		const dsp::f32 t = frames > 1 ? static_cast<dsp::f32>(j) / static_cast<dsp::f32>(frames - 1) : 0.f;
 		const std::span<dsp::f32> in = builder.cycle_input();
 		for (std::size_t n = 0; n < in.size(); ++n) {
-			const dsp::f32 phase = static_cast<dsp::f32>(n) / 2048.f;
-			in[n] = ((1.f - t) * dsp::fp::sine_unit(phase)) + (t * ((2.f * phase) - 1.f));
+			in[n] = ((1.f - t) * source_sine[n]) + (t * source_saw[n]);
 		}
 		if (builder.add_cycle() != wt::BuildError::NONE) {
 			return false;
