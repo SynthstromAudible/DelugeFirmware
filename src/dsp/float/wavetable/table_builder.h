@@ -66,7 +66,6 @@ struct ScratchSizes {
 	std::size_t block;       ///< f32: a frame map's column block and panel (frame_block_floats; 0 when no map runs).
 	std::size_t cycle;       ///< f32: one source cycle in, one band's frame out.
 	std::size_t bins;        ///< fft::Complex: one transform's bins.
-	std::size_t band;        ///< f32: one band's frames as synthesised, kSpectrumFloats per table frame.
 };
 
 /// @brief The buffers a build of @p source as @p kind needs.
@@ -80,7 +79,6 @@ struct Scratch {
 	std::span<f32> block;         ///< See ScratchSizes.
 	std::span<f32> cycle;         ///< See ScratchSizes.
 	std::span<fft::Complex> bins; ///< See ScratchSizes.
-	std::span<f32> band;          ///< See ScratchSizes.
 };
 
 /// @brief Builds one table: fill cycle_input() and add_cycle() once per source cycle, then finish().
@@ -98,8 +96,8 @@ public:
 	[[nodiscard]] BuildError add_cycle();
 
 	/// @brief Writes the table (table_samples(frames_for(kind, cycles)) samples) and its 11 gains.
-	/// @details Per band, pass 1 synthesises every frame from the harmonics up to top_harmonic(band) into the band
-	/// scratch and finds the band's peak; pass 2 writes round(x · 32767 / peak) (to nearest) and the guard. gain[b] =
+	/// @details Per band, pass 1 synthesises every frame from the harmonics up to top_harmonic(band) and finds the
+	/// band's peak; pass 2 synthesises again and writes round(x · 32767 / peak) (to nearest) and the guard. gain[b] =
 	/// peak_b / max_peak · 32768/32767, so the loudest band reads 1.0 at its peak (all 0 when silent). A single cycle
 	/// is written twice.
 	/// @pre every cycle was added.

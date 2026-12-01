@@ -137,7 +137,6 @@ Built build(const std::vector<Series>& frames, int32_t cycle_size, Kind kind,
 	std::vector<f32> block(sizes.block);
 	std::vector<f32> cycle(sizes.cycle);
 	std::vector<ff::Complex> bins(sizes.bins);
-	std::vector<f32> band(sizes.band);
 	wavetable::TableBuilder builder{source,
 	                                kind,
 	                                {.spectra_in = spectra_in,
@@ -145,8 +144,7 @@ Built build(const std::vector<Series>& frames, int32_t cycle_size, Kind kind,
 	                                 .weights = weights,
 	                                 .block = block,
 	                                 .cycle = cycle,
-	                                 .bins = bins,
-	                                 .band = band},
+	                                 .bins = bins},
 	                                transforms};
 	for (const Series& s : frames) {
 		std::span<f32> in = builder.cycle_input();
@@ -344,6 +342,15 @@ describe float_wavetable_builder_spec_body("float wavetable builder", ${
 			}
 			expect(std::all_of(built.table.begin(), built.table.end(), [](int16_t s) { return s == 0; })).to_be_true();
 		}
+	});
+	it("synthesises each band's frames independently", _ {
+		const std::vector<Series> frames{series(3, 21), series(200, 22), series(3, 21), series(900, 23)};
+		const Built built = build(frames, 2048, Kind::PLAIN);
+		expect(static_cast<int>(built.error)).to_equal(static_cast<int>(BuildError::NONE));
+		for (std::size_t n = 0; n < wavetable::row_samples(0); ++n) {
+			expect(built.sample(0, 2, n)).to_equal(built.sample(0, 0, n));
+		}
+		expect(worst_band_error(built, frames)).to_be_less_than(0x1p-13);
 	});
 	it("stores a single cycle twice", _ {
 		const Built built = build({series(100, 13)}, 2048, Kind::PLAIN);

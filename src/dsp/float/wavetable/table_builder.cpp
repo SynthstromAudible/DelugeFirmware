@@ -82,8 +82,7 @@ ScratchSizes scratch_sizes(Source source, Kind kind) {
 	        .weights = weights,
 	        .block = block,
 	        .cycle = std::max(size, std::size_t{2048}),
-	        .bins = std::max((size / 2) + 1, std::size_t{1025}),
-	        .band = frames * kSpectrumFloats};
+	        .bins = std::max((size / 2) + 1, std::size_t{1025})};
 }
 
 namespace {
@@ -109,8 +108,7 @@ TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformF
 	[[maybe_unused]] const ScratchSizes sizes = scratch_sizes(source, kind);
 	assert(scratch.spectra_in.size() >= sizes.spectra_in && scratch.spectra_out.size() >= sizes.spectra_out
 	       && scratch.weights.size() >= sizes.weights && scratch.block.size() >= sizes.block
-	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins
-	       && scratch.band.size() >= sizes.band);
+	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins);
 }
 
 std::span<f32> TableBuilder::cycle_input() const {
@@ -191,21 +189,22 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 			           out_stride, count);
 			band_spectra = scratch_.spectra_in.data();
 		}
-		const auto synthesise = [&](uint32_t frame, std::span<f32> samples) {
+		// Synthesised twice, peak then quantise, into one frame of L1 scratch: holding a band's frames would cost
+		// more in SDRAM traffic than the second inverse. Bins above top stay zero across the band's frames.
+		const std::span<fft::Complex> bins = scratch_.bins.first((size / 2) + 1);
+		std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
+		const std::span<f32> samples = scratch_.cycle.first(size);
+		const auto synthesise = [&](uint32_t frame) {
 			const f32* in = band_spectra + (static_cast<std::size_t>(frame) * band_stride);
-			std::span<fft::Complex> bins = scratch_.bins.first((size / 2) + 1);
-			std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
 			// The unscaled inverse makes x_n = Σ Re(2X_h e^(2πihn/N)): each amplitude halves into X_h.
 			for (std::size_t h = 1; h <= top; ++h) {
 				bins[h] = {.r = in[2 * h] * 0.5f, .i = in[(2 * h) + 1] * 0.5f};
 			}
 			transform->inverse(bins, samples);
 		};
-		const std::span<f32> band_frames = scratch_.band.first(frames * size);
 		f32 peak = 0.f;
 		for (uint32_t j = 0; j < frames; ++j) {
-			const std::span<f32> samples = band_frames.subspan(j * size, size);
-			synthesise(j, samples);
+			synthesise(j);
 			peak = std::max(peak, peak_abs(samples));
 		}
 		if (peak <= kSilentPeak) {
@@ -217,7 +216,8 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		int16_t* band = table.data() + band_offset(frames, b);
 		for (uint32_t j = 0; j < frames; ++j) {
 			int16_t* out = band + (j * row);
-			quantise(band_frames.subspan(j * size, size), to_q15, {out, size});
+			synthesise(j);
+			quantise(samples, to_q15, {out, size});
 			out[size] = out[0];
 		}
 		if (frames == 1) {
