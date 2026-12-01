@@ -27,6 +27,8 @@
 using namespace deluge::gui;
 using namespace velocity_edit;
 
+namespace deluge::gui {
+
 namespace {
 /// fn(modelStackWithNoteRow, noteRowIndex) for every note row in the clip that has notes
 template <typename F>
@@ -282,3 +284,5 @@ void VelocityFold::adjustHeldVelocity(InstrumentClip* clip, int32_t offset) {
 		renderDisplay(displayVelocity);
 	}
 }
+
+} // namespace deluge::gui

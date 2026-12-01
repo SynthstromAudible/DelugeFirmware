@@ -33,6 +33,8 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 
+namespace deluge::gui {
+
 uint32_t ClipView::getMaxZoom() {
 	return getCurrentClip()->getMaxZoom();
 }
@@ -76,7 +78,11 @@ ActionResult ClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardR
 	return ActionResult::DEALT_WITH;
 }
 
+} // namespace deluge::gui
+
 extern bool allowResyncingDuringClipLengthChange;
+
+namespace deluge::gui {
 
 // Check newLength valid before calling this
 Action* ClipView::lengthenClip(int32_t newLength) {
@@ -468,3 +474,5 @@ bool ClipView::maybeRenderShortcutsOverview(uint32_t whichRows, RGB image[][kDis
 	}
 	return false;
 }
+
+} // namespace deluge::gui

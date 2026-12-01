@@ -52,6 +52,8 @@ class HorizontalMenu;
 enum class RangeEdit : uint8_t;
 } // namespace deluge::gui::menu_item
 
+namespace deluge::gui {
+
 class SoundEditor final : public UI {
 public:
 	SoundEditor();
@@ -207,3 +209,8 @@ private:
 };
 
 extern SoundEditor soundEditor;
+
+} // namespace deluge::gui
+
+using deluge::gui::SoundEditor;
+using deluge::gui::soundEditor;

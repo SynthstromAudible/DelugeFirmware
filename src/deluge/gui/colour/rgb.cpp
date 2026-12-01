@@ -1,6 +1,8 @@
 #include "rgb.h"
 #include "util/functions.h"
 
+namespace deluge::gui {
+
 RGB RGB::fromHue(int32_t hue) {
 	RGB rgb{};
 	hue = (uint16_t)(hue + 1920) % 192;
@@ -64,3 +66,5 @@ RGB RGB::fromHuePastel(int32_t hue) {
 	}
 	return rgb;
 }
+
+} // namespace deluge::gui

@@ -42,9 +42,16 @@ extern "C" {
 #include "RZA1/oled/oled_low_level.h"
 }
 
+namespace deluge::gui {
+
 UITimerManager uiTimerManager{};
+
+} // namespace deluge::gui
+
 extern void inputRoutine();
 extern void batteryLEDBlink();
+
+namespace deluge::gui {
 
 UITimerManager::UITimerManager() {
 	timeNextEvent = 2147483647;
@@ -310,3 +317,5 @@ void UITimerManager::workOutNextEventTime() {
 
 	timeNextEvent = AudioEngine::audioSampleTimer + (uint32_t)timeTilNextEvent;
 }
+
+} // namespace deluge::gui

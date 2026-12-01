@@ -20,8 +20,15 @@
 #include "gui/menu_item/selection.h"
 #include "gui/ui/sound_editor.h"
 
+namespace deluge::gui {
+
 extern void setCvNumberForTitle(int32_t m);
 extern deluge::gui::menu_item::cv::Submenu cvSubmenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::cvSubmenu;
+using deluge::gui::setCvNumberForTitle;
 
 namespace deluge::gui::menu_item::cv {
 class Selection final : public menu_item::Selection {

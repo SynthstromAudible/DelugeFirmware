@@ -26,7 +26,13 @@
 #include <cstdint>
 #include <optional>
 
+namespace deluge::gui {
+
 struct WaveformRenderData;
+
+} // namespace deluge::gui
+
+using deluge::gui::WaveformRenderData;
 
 namespace deluge::gui::waveform {
 

@@ -26,6 +26,8 @@
 /// Settings > Pads > Mic velocity > Calibrate: the centre pad and the four corners, each lit in turn, tapped twice
 /// softly then twice hard (20 taps). Then any pad can be tried, its velocity shown; SELECT saves the calibration and
 /// turns mic velocity on, BACK leaves without saving.
+namespace deluge::gui {
+
 class MicVelocityCalibration final : public UI {
 public:
 	MicVelocityCalibration() { oledShowsUIUnderneath = false; }
@@ -71,3 +73,8 @@ private:
 };
 
 extern MicVelocityCalibration micVelocityCalibration;
+
+} // namespace deluge::gui
+
+using deluge::gui::MicVelocityCalibration;
+using deluge::gui::micVelocityCalibration;

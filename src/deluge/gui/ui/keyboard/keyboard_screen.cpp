@@ -56,18 +56,22 @@
 #include "model/song/note_spelling.h"
 #include "util/functions.h"
 
-PLACE_SDRAM_BSS deluge::gui::ui::keyboard::KeyboardScreen keyboardScreen{};
+namespace deluge::gui {
+
+deluge::gui::ui::keyboard::KeyboardScreen keyboardScreen{};
+
+} // namespace deluge::gui
 
 namespace deluge::gui::ui::keyboard {
 
-PLACE_SDRAM_DATA layout::KeyboardLayoutIsomorphic keyboard_layout_isomorphic{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutVelocityDrums keyboard_layout_velocity_drums{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutInKey keyboard_layout_in_key{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutPiano keyboard_layout_piano{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutChord keyboard_layout_chord{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutChordLibrary keyboard_layout_chord_library{};
-PLACE_SDRAM_DATA layout::KeyboardLayoutNorns keyboard_layout_norns{};
-PLACE_SDRAM_DATA std::array<KeyboardLayout*, KeyboardLayoutType::KeyboardLayoutTypeMaxElement> layout_list = {nullptr};
+layout::KeyboardLayoutIsomorphic keyboard_layout_isomorphic{};
+layout::KeyboardLayoutVelocityDrums keyboard_layout_velocity_drums{};
+layout::KeyboardLayoutInKey keyboard_layout_in_key{};
+layout::KeyboardLayoutPiano keyboard_layout_piano{};
+layout::KeyboardLayoutChord keyboard_layout_chord{};
+layout::KeyboardLayoutChordLibrary keyboard_layout_chord_library{};
+layout::KeyboardLayoutNorns keyboard_layout_norns{};
+std::array<KeyboardLayout*, KeyboardLayoutType::KeyboardLayoutTypeMaxElement> layout_list = {nullptr};
 
 bool KeyboardScreen::padUsesVelocity(int32_t x, int32_t y) const {
 	if (x >= kDisplayWidth) {

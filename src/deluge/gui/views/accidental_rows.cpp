@@ -21,6 +21,8 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 namespace {
 /// Washed-out version of a row colour, for notes outside the song's scale
 RGB accidentalColour(RGB c) {
@@ -109,3 +111,5 @@ void AccidentalRows::render(YNoteRange hidden, RGB rowColour, bool allowNoteTail
 		}
 	}
 }
+
+} // namespace deluge::gui

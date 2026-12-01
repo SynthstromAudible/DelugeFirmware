@@ -43,7 +43,9 @@ using namespace gui;
 
 extern uint8_t currentlyAccessingCard;
 
-PLACE_SDRAM_BSS SaveSongUI saveSongUI{};
+namespace deluge::gui {
+
+SaveSongUI saveSongUI{};
 
 SaveSongUI::SaveSongUI() {
 	filePrefix = "SONG";
@@ -527,3 +529,5 @@ cardError:
 	close();
 	return true;
 }
+
+} // namespace deluge::gui

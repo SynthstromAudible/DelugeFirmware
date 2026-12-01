@@ -48,7 +48,9 @@
 using namespace deluge;
 namespace encoders = deluge::hid::encoders;
 
-PLACE_SDRAM_BSS LoadInstrumentPresetUI loadInstrumentPresetUI{};
+namespace deluge::gui {
+
+LoadInstrumentPresetUI loadInstrumentPresetUI{};
 
 bool LoadInstrumentPresetUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 	// grey out the mute pads, not the audition pads or main pads
@@ -1681,3 +1683,5 @@ doPendingPresetNavigation:
 
 	return toReturn;
 }
+
+} // namespace deluge::gui

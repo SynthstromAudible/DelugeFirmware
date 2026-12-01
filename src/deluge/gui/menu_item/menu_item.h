@@ -24,6 +24,8 @@
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include <span>
 
+namespace deluge::gui {
+
 enum class PatchingSourceShortcutTarget { PARAMETER, RANGE, PARENT };
 
 enum class MenuPermission {
@@ -39,6 +41,12 @@ struct SlotPosition {
 	uint8_t height{0};
 };
 
+} // namespace deluge::gui
+
+using deluge::gui::MenuPermission;
+using deluge::gui::PatchingSourceShortcutTarget;
+using deluge::gui::SlotPosition;
+
 class Sound;
 class MultiRange;
 class MIDICable;
@@ -47,6 +55,8 @@ namespace deluge::gui::menu_item {
 class Submenu;
 class HorizontalMenu;
 } // namespace deluge::gui::menu_item
+
+namespace deluge::gui {
 
 /// Base class for all menu items.
 class MenuItem {
@@ -346,3 +356,8 @@ public:
 /// @brief  Returns true if the item is relevant using current soundEditor
 /// modControllable and sourceIndex.
 bool isItemRelevant(MenuItem* item);
+
+} // namespace deluge::gui
+
+using deluge::gui::isItemRelevant;
+using deluge::gui::MenuItem;

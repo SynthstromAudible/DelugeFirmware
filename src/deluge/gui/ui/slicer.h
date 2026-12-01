@@ -24,6 +24,8 @@
 #define SLICER_MODE_MANUAL 1
 #define MAX_MANUAL_SLICES 64
 
+namespace deluge::gui {
+
 struct SliceItem {
 	int32_t startPos;
 	int32_t transpose;
@@ -68,3 +70,9 @@ private:
 };
 
 extern Slicer slicer;
+
+} // namespace deluge::gui
+
+using deluge::gui::SliceItem;
+using deluge::gui::Slicer;
+using deluge::gui::slicer;

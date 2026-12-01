@@ -34,11 +34,19 @@ class SoundDrum;
 class NumericLayerScrollingText;
 class Source;
 class Sample;
+namespace deluge::gui {
+
 class MenuItem;
+
+} // namespace deluge::gui
+
+using deluge::gui::MenuItem;
 
 namespace deluge::gui::menu_item {
 class HorizontalMenu;
 }
+
+namespace deluge::gui {
 
 class SampleBrowser final : public Browser {
 public:
@@ -105,3 +113,8 @@ private:
 };
 
 extern SampleBrowser sampleBrowser;
+
+} // namespace deluge::gui
+
+using deluge::gui::SampleBrowser;
+using deluge::gui::sampleBrowser;

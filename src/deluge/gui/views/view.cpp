@@ -94,9 +94,15 @@ namespace encoders = deluge::hid::encoders;
 using namespace deluge;
 using namespace gui;
 
+namespace deluge::gui {
+
 View view{};
 
+} // namespace deluge::gui
+
 extern GlobalMIDICommand pendingGlobalMIDICommand;
+
+namespace deluge::gui {
 
 View::View() {
 	midiLearnFlashOn = false;
@@ -133,7 +139,11 @@ void View::focusRegained() {
 	cachedMaxYDisplayForVUMeterR = 255;
 }
 
+} // namespace deluge::gui
+
 extern GlobalMIDICommand pendingGlobalMIDICommandNumClustersWritten;
+
+namespace deluge::gui {
 
 ActionResult View::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
@@ -1903,6 +1913,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 			// save the VU meter rendering status so that grid can be refreshed later if required
 			// (e.g. if you switch mod buttons or turn off affect entire)
 			renderedVUMeter = true;
+			vuMeterImageChanged = true;
 		}
 
 		PadLEDs::renderingLock = false;
@@ -1916,6 +1927,15 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
+}
+
+/// For the views' graphicsRoutine(): render the VU meter into the sidebar if it's showing, and send the sidebar only
+/// if that changed it - most of the time the level hasn't moved a pad
+void View::potentiallyRenderAndSendVUMeter() {
+	if (potentiallyRenderVUMeter(PadLEDs::image) && vuMeterImageChanged) {
+		vuMeterImageChanged = false;
+		PadLEDs::sendOutSidebarColours();
+	}
 }
 
 // lookup table for the min value of each pad's value range used to display vu meter on the grid
@@ -3077,6 +3097,8 @@ Clip* View::findNextClipForOutput(Output* output) {
 
 	return nullptr;
 }
+
+} // namespace deluge::gui
 
 /*
 char modelStackMemory[MODEL_STACK_MAX_SIZE];

@@ -26,7 +26,13 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 extern gui::menu_item::Submenu noteRowCustomIteranceRootMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::noteRowCustomIteranceRootMenu;
 
 namespace deluge::gui::menu_item::note_row {
 

@@ -31,6 +31,7 @@
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table_reader.h"
 #include "util/fixedpoint.h"
+#include <limits>
 #include <new>
 
 extern int32_t oscSyncRenderingBuffer[];
@@ -136,9 +137,9 @@ void dft_r2c(ne10_fft_cpx_int32_t* __restrict__ out, int32_t const* __restrict__
 #define WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE 7 // That's in samples - it'll be twice as many bytes.
 #define SHOULD_DISCARD_WAVETABLE_DATA_WITH_INSUFFICIENT_HF_CONTENT 0
 
-Error WaveTable::setup(Sample* sample, int32_t rawFileCycleSize, uint32_t audioDataStartPosBytes,
-                       uint32_t audioDataLengthBytes, int32_t byteDepth, RawDataFormat rawDataFormat,
-                       WaveTableReader* reader) {
+PLACE_SDRAM_TEXT Error WaveTable::setup(Sample* sample, int32_t rawFileCycleSize, uint32_t audioDataStartPosBytes,
+                                        uint32_t audioDataLengthBytes, int32_t byteDepth, RawDataFormat rawDataFormat,
+                                        WaveTableReader* reader) {
 	AudioEngine::logAction("WaveTable::setup");
 
 	uint32_t originalSampleLengthInSamples;
@@ -262,9 +263,15 @@ gotError2:
 	for (int32_t b = 0; b < bands.getNumElements(); b++) {
 		int32_t cycleSizeNoDuplicates = initialBandCycleSizeNoDuplicates >> (b * NUM_OCTAVES_BETWEEN_WAVETABLE_BANDS);
 
-		int32_t bandSizeSamplesWithDuplicates =
-		    numCycles * (cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE);
-		int32_t bandSizeBytesWithDuplicates = bandSizeSamplesWithDuplicates << 1; // All bands contain just 16-bit data.
+		// In 64 bits: a huge file could make this overflow and allocate far too little
+		int64_t bandSizeBytes64 =
+		    (int64_t)numCycles * (cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE) * 2;
+		if (bandSizeBytes64 > std::numeric_limits<int32_t>::max() / 2) {
+			error = Error::FILE_TOO_BIG;
+			bands.deleteAtIndex(b, bands.getNumElements() - b);
+			goto gotError2;
+		}
+		int32_t bandSizeBytesWithDuplicates = (int32_t)bandSizeBytes64; // All bands contain just 16-bit data.
 		// Ironically we'll even do that if the source file was just 8-bit, but that's really uncommon.
 		void* bandDataMemory = GeneralMemoryAllocator::get().allocStealable<WaveTableBandData>(
 		    bandSizeBytesWithDuplicates + sizeof(WaveTableBandData));

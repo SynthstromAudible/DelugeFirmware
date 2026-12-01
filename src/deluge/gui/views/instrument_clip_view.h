@@ -54,6 +54,8 @@ class ModelStackWithNoteRow;
 /// length, and do the mod encoders edit the held step's automation.
 constexpr int32_t kEditPadHoldTime = 80 * 44;
 
+namespace deluge::gui {
+
 struct EditPadPress {
 	bool isActive;
 	uint8_t yDisplay;
@@ -75,9 +77,15 @@ struct EditPadPress {
 	uint16_t intendedLockSet; // The note's parameter locks while it's lifted out of its row by a vertical drag
 };
 
+} // namespace deluge::gui
+
+using deluge::gui::EditPadPress;
+
 #define MPE_RECORD_LENGTH_FOR_NOTE_EDITING 3
 #define MPE_RECORD_INTERVAL_TIME (kSampleRate >> 2) // 250ms
 static constexpr const char* PATTERN_FILE_VERSION = "0.0.1";
+
+namespace deluge::gui {
 
 enum class NudgeMode { QUANTIZE, QUANTIZE_ALL };
 
@@ -451,3 +459,9 @@ private:
 };
 
 extern InstrumentClipView instrumentClipView;
+
+} // namespace deluge::gui
+
+using deluge::gui::InstrumentClipView;
+using deluge::gui::instrumentClipView;
+using deluge::gui::NudgeMode;

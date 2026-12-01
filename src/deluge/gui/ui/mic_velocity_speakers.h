@@ -23,6 +23,8 @@
 /// Settings > Pads > Mic velocity > Calibrate speakers: with speakers on the line outputs, plays a short burst of noise
 /// through them and finds how far away they are, so mic velocity can take their sound out of the mic. Shows the
 /// result and goes back to the menu; BACK cancels.
+namespace deluge::gui {
+
 class MicVelocitySpeakers final : public UI {
 public:
 	MicVelocitySpeakers() { oledShowsUIUnderneath = false; }
@@ -38,3 +40,8 @@ private:
 };
 
 extern MicVelocitySpeakers micVelocitySpeakers;
+
+} // namespace deluge::gui
+
+using deluge::gui::MicVelocitySpeakers;
+using deluge::gui::micVelocitySpeakers;

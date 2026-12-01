@@ -27,6 +27,8 @@ using namespace deluge::gui;
 
 // colours for the velocity editor
 
+namespace deluge::gui {
+
 const RGB velocityRowColour[kDisplayHeight] = {{0, 0, 255},   {36, 0, 219}, {73, 0, 182}, {109, 0, 146},
                                                {146, 0, 109}, {182, 0, 73}, {219, 0, 36}, {255, 0, 0}};
 
@@ -55,7 +57,9 @@ const int32_t maxPadDisplayValues[kDisplayHeight] = {16, 32, 48, 64, 80, 96, 112
 // y = 1 ::  17 <  18 <  32
 // y = 0 ::  0  <   0 <  16
 
-PLACE_SDRAM_BSS AutomationEditorLayoutNoteVelocity automationEditorLayoutNoteVelocity{};
+AutomationEditorLayoutNoteVelocity automationEditorLayoutNoteVelocity{};
+
+} // namespace deluge::gui
 
 using namespace velocity_edit;
 
@@ -66,6 +70,8 @@ int32_t velocity_edit::getVelocityFromY(int32_t y) {
 bool velocity_edit::velocityReachesY(int32_t velocity, int32_t y) {
 	return velocity >= minPadDisplayValues[y];
 }
+
+namespace deluge::gui {
 
 /// render each square in each column of the note editor grid
 void AutomationEditorLayoutNoteVelocity::renderNoteColumn(ModelStackWithNoteRow* modelStackWithNoteRow,
@@ -369,5 +375,7 @@ void AutomationEditorLayoutNoteVelocity::setVelocityRamp(ModelStackWithNoteRow* 
 		                        rowSquareInfo[x].squareEndPos, velocity);
 	    });
 }
+
+} // namespace deluge::gui
 
 // }; // namespace deluge::gui::views::automation::editor_layout::note

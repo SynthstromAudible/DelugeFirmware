@@ -41,6 +41,8 @@ extern uint8_t currentlyAccessingCard;
 
 using namespace deluge::gui::waveform;
 
+namespace deluge::gui {
+
 WaveformRenderer waveformRenderer{};
 
 WaveformRenderer::WaveformRenderer() {
@@ -748,3 +750,5 @@ void WaveformRenderer::renderOneCol(Sample* sample, int32_t xDisplay, RGB thisIm
 		drawColBar(xDisplay, min24, max24, thisImage, brightness, rgb);
 	}
 }
+
+} // namespace deluge::gui

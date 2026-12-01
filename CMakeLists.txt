@@ -266,6 +266,9 @@ set(MAP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.map)
 # set(OBJDUMP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.objdump)
 set(NMDUMP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.nmdump)
 
+# Relink when the linker script changes; it decides which code lives in SDRAM.
+set_property(TARGET deluge APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/linker_script_rz_a1l.ld)
+
 # add link options to generate memory map
 target_link_options(deluge PUBLIC
 
@@ -293,6 +296,10 @@ target_link_options(deluge PUBLIC
     $<$<CONFIG:RELEASE,RELWITHDEBINFO>:-fuse-linker-plugin>
         # this makes the optimization better at the cost of linking being REALLY slow
         $<$<CONFIG:RELEASE>:-flto-partition=none>
+    # LTO code generation uses link-time flags. Keep one section per function so the
+    # linker script can place cold code by name.
+    -ffunction-sections
+    -fdata-sections
 
     # Coloring
     $<$<CXX_COMPILER_ID:GNU>:-fdiagnostics-color=always>

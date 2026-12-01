@@ -1088,6 +1088,17 @@ void sendOutMainPadColoursSoon() {
 	setTimerForSoon();
 }
 
+// Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes
+// of sendOutMainPadColours(). Anything already waiting to go out still goes with the next full send.
+void sendOutMainPadColoursForColumn(int32_t x) {
+	if (x < 0 || x >= kDisplayWidth || uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInColUpdateMessage) {
+		sendOutMainPadColoursSoon();
+		return;
+	}
+	sortLedsForCol(x);
+	PIC::flush();
+}
+
 void sendOutSidebarColours() {
 
 	if (uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInSidebarRedraw) {

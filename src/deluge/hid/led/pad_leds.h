@@ -29,7 +29,10 @@ extern "C" {
 #include "RZA1/uart/sio_char.h"
 }
 
+namespace deluge::gui {
 class UI;
+} // namespace deluge::gui
+using deluge::gui::UI;
 class AudioClip;
 
 namespace PadLEDs {
@@ -69,6 +72,7 @@ void clearColumnWithoutSending(int32_t x);
 
 void sendOutMainPadColours();
 void sendOutMainPadColoursSoon();
+void sendOutMainPadColoursForColumn(int32_t x);
 void sendOutSidebarColours();
 void sendOutSidebarColoursSoon();
 

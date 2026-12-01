@@ -22,6 +22,8 @@
 
 class Instrument;
 
+namespace deluge::gui {
+
 class SlotBrowser : public Browser {
 public:
 	SlotBrowser() = default;
@@ -48,3 +50,7 @@ protected:
 	// onto a folder, the currentInstrument needs to remain the same.
 	Instrument* currentInstrument = nullptr;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::SlotBrowser;

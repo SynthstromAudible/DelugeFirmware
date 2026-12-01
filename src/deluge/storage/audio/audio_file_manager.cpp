@@ -89,7 +89,7 @@ void AudioFileManager::firstCardRead() {
 	}
 }
 
-void AudioFileManager::init() {
+PLACE_SDRAM_TEXT void AudioFileManager::init() {
 
 	clusterBeingLoaded = nullptr;
 	sd_async_init(SD_PORT, sdAsyncNextRead, sdAsyncReadDone);
@@ -363,25 +363,36 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(String& filePath, String
 		char namedPath[255]{0};
 		char tempPath[255]{0};
 		int i = 0;
+		// If the name's too long to fit, snprintf() cuts off the number, every try gives the same name, and once that
+		// file exists we'd look for a free one forever
+		auto formatPath = [&](char* path, char const* folder) {
+			int length =
+			    snprintf(path, sizeof(namedPath), "%s/%s/%s_%03d.wav", folder, songName->get(), channelName, i);
+			return length >= 0 && length < (int)sizeof(namedPath) && i < 10000;
+		};
 		bool changed = true;
 		// iterate through the main and temp folders until we find a path that's free in both
 		while (changed) {
 			changed = false;
-			snprintf(namedPath, sizeof(namedPath), "%s/%s/%s_%03d.wav", filePath.get(), songName->get(), channelName,
-			         i);
+			if (!formatPath(namedPath, filePath.get())) {
+				return Error::UNSPECIFIED;
+			}
 			while (StorageManager::fileExists(namedPath)) {
-				snprintf(namedPath, sizeof(namedPath), "%s/%s/%s_%03d.wav", filePath.get(), songName->get(),
-				         channelName, i);
+				if (!formatPath(namedPath, filePath.get())) {
+					return Error::UNSPECIFIED;
+				}
 				i++;
 				changed = true;
 			}
 			if (doingTempFolder) {
-				snprintf(tempPath, sizeof(tempPath), "%s/%s/%s_%03d.wav", tempFilePathForRecording->get(),
-				         songName->get(), channelName, i);
+				if (!formatPath(tempPath, tempFilePathForRecording->get())) {
+					return Error::UNSPECIFIED;
+				}
 
 				while (StorageManager::fileExists(tempPath)) {
-					snprintf(tempPath, sizeof(tempPath), "%s/%s/%s_%03d.wav", tempFilePathForRecording->get(),
-					         songName->get(), channelName, i);
+					if (!formatPath(tempPath, tempFilePathForRecording->get())) {
+						return Error::UNSPECIFIED;
+					}
 					i++;
 					changed = true;
 				}

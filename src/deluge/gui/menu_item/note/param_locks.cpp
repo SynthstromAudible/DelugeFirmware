@@ -157,7 +157,7 @@ void ParamLocks::readLocks() {
 	locks_ = instrumentClipView.noteLocks.getMenuLocks();
 
 	constexpr int32_t kLen = 32;
-	PLACE_SDRAM_BSS static char bufs[note_locks::kMaxLocksPerNote][kLen];
+	static char bufs[note_locks::kMaxLocksPerNote][kLen];
 	options_.clear();
 	for (int32_t i = 0; i < locks_.size(); i++) {
 		int32_t param = locks_.params()[i];

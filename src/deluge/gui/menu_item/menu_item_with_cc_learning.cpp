@@ -21,6 +21,8 @@
 #include "hid/display/display.h"
 #include "model/song/song.h"
 
+namespace deluge::gui {
+
 void MenuItemWithCCLearning::unlearnAction() {
 
 	ParamDescriptor paramDescriptor = getLearningThing();
@@ -56,3 +58,5 @@ void MenuItemWithCCLearning::learnKnob(MIDICable* cable, int32_t whichKnob, int3
 		soundEditor.markInstrumentAsEdited();
 	}
 }
+
+} // namespace deluge::gui

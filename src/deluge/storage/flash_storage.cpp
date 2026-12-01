@@ -47,9 +47,14 @@ extern "C" {
 
 using namespace deluge;
 
-extern gui::menu_item::IntegerRange defaultTempoMenu;
-extern gui::menu_item::IntegerRange defaultSwingAmountMenu;
-extern gui::menu_item::KeyRange defaultKeyMenu;
+namespace deluge::gui {
+extern menu_item::IntegerRange defaultTempoMenu;
+extern menu_item::IntegerRange defaultSwingAmountMenu;
+extern menu_item::KeyRange defaultKeyMenu;
+} // namespace deluge::gui
+using deluge::gui::defaultKeyMenu;
+using deluge::gui::defaultSwingAmountMenu;
+using deluge::gui::defaultTempoMenu;
 
 namespace FlashStorage {
 

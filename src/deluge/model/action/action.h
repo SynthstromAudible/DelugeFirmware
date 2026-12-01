@@ -31,7 +31,10 @@ class AutoParam;
 class ConsequenceParamChange;
 class Note;
 class ActionClipState;
+namespace deluge::gui {
 class RootUI;
+} // namespace deluge::gui
+using deluge::gui::RootUI;
 class Instrument;
 class ClipInstance;
 class Song;

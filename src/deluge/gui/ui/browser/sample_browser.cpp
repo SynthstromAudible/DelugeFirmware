@@ -81,7 +81,9 @@ namespace params = deluge::modulation::params;
 using namespace deluge;
 using namespace gui;
 
-PLACE_SDRAM_BSS SampleBrowser sampleBrowser{};
+namespace deluge::gui {
+
+SampleBrowser sampleBrowser{};
 
 char const* allowedFileExtensionsAudio[] = {"WAV", "AIFF", "AIF", NULL};
 
@@ -2210,3 +2212,5 @@ bool SampleBrowser::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth
 
 	return (qwertyVisible || currentlyShowingSamplePreview);
 }
+
+} // namespace deluge::gui

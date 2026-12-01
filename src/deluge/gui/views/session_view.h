@@ -30,6 +30,8 @@ class Clip;
 class ModelStack;
 class ModelStackWithTimelineCounter;
 
+namespace deluge::gui {
+
 enum SessionGridMode : uint8_t {
 	SessionGridModeEdit,
 	SessionGridModeLaunch,
@@ -37,9 +39,15 @@ enum SessionGridMode : uint8_t {
 	SessionGridModeMaxElement // Keep as boundary
 };
 
+} // namespace deluge::gui
+
+using deluge::gui::SessionGridMode;
+
 extern float getTransitionProgress();
 
 constexpr uint32_t kGridHeight = kDisplayHeight;
+
+namespace deluge::gui {
 
 class SessionView final : public ClipNavigationTimelineView {
 public:
@@ -326,3 +334,8 @@ private:
 };
 
 extern SessionView sessionView;
+
+} // namespace deluge::gui
+
+using deluge::gui::SessionView;
+using deluge::gui::sessionView;

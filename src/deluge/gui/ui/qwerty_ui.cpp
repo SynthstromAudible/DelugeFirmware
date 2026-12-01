@@ -35,6 +35,8 @@
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 bool QwertyUI::predictionInterrupted;
 String QwertyUI::enteredText{};
 // entered text edit position is the first difference from
@@ -527,3 +529,5 @@ ActionResult QwertyUI::timerCallback() {
 
 	return ActionResult::DEALT_WITH;
 }
+
+} // namespace deluge::gui

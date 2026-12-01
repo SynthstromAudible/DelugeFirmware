@@ -68,6 +68,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include <algorithm>
+#include <arm_neon.h>
 #include <array>
 #include <bits/ranges_algo.h>
 #include <cstdint>
@@ -291,6 +292,8 @@ bool isSampleBeingRecorded(Sample const* sample) {
 int32_t cpuDireness = 0;
 uint32_t timeDirenessChanged;
 uint32_t timeThereWasLastSomeReverb = 0x8FFFFFFF;
+uint32_t timeReverbLastAudible = 0x8FFFFFFF;
+bool reverbRunning = false;
 int32_t numSamplesLastTime = 0;
 uint32_t nextVoiceState = 1;
 bool renderInStereo = true;
@@ -324,6 +327,8 @@ uint16_t lastRoutineTime;
 
 alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> renderingMemory;
 alignas(CACHE_LINE_SIZE) std::array<int32_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reverbMemory;
+// The reverb's own output, before it's mixed into renderingMemory, so we can tell when its tail has died away
+alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
 StereoSample* renderingBufferOutputPos = renderingMemory.begin();
 StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
@@ -1351,6 +1356,36 @@ startAgain:
 	}
 }
 
+namespace {
+// About where the whole mix's level used to stop the reverb (approxRMSLevel of 9, a mean of e^9), so a tail on its own
+// rings for at least as long as it did. 0.5 s more after it falls below, so a quiet moment in the tail can't cut it
+constexpr int32_t kReverbAudibleLevel = 8192;
+constexpr uint32_t kReverbAudibleHoldSamples = kSampleRate / 2;
+
+/// Adds source into dest and returns source's peak absolute value
+int32_t mixInAndFindPeak(std::span<StereoSample const> source, std::span<StereoSample> dest) {
+	int32_t const* __restrict__ in = &source.data()->l;
+	int32_t* __restrict__ out = &dest.data()->l;
+	size_t numValues = source.size() * 2;
+	int32x4_t peak = vdupq_n_s32(0);
+	size_t i = 0;
+	for (; i + 4 <= numValues; i += 4) {
+		int32x4_t wet = vld1q_s32(in + i);
+		vst1q_s32(out + i, vaddq_s32(vld1q_s32(out + i), wet));
+		peak = vmaxq_s32(peak, vqabsq_s32(wet));
+	}
+	int32x2_t peakPair = vpmax_s32(vget_low_s32(peak), vget_high_s32(peak));
+	int32_t peakValue = vget_lane_s32(vpmax_s32(peakPair, peakPair), 0);
+	for (; i < numValues; i++) {
+		out[i] = (int32_t)((uint32_t)out[i] + (uint32_t)in[i]);
+		peakValue =
+		    std::max(peakValue, in[i] == std::numeric_limits<int32_t>::min() ? std::numeric_limits<int32_t>::max()
+		                                                                     : std::abs(in[i]));
+	}
+	return peakValue;
+}
+} // namespace
+
 void feedReverbBackdoorForGrain(int index, q31_t value) {
 	reverbMemory[index] += value;
 }
@@ -1376,33 +1411,50 @@ void renderReverb(size_t numSamples) {
 	int32_t reverbAmplitudeL;
 	int32_t reverbAmplitudeR;
 
-	// Stop reverb after 12 seconds of inactivity
+	// Run the reverb for 12 seconds after anything last sent to it, and after that for as long as its own output is
+	// still audible. (Not the whole mix's level, which includes the dry sound, so would keep a reverb nothing sends to
+	// running whenever anything plays.)
 	bool reverbOn = ((uint32_t)(audioSampleTimer - timeThereWasLastSomeReverb) < kSampleRate * 12);
-	// around the mutable noise floor, ~70dB from peak
-	reverbOn |= (std::max(approxRMSLevel.l, approxRMSLevel.r) > 9);
+	reverbOn |= reverbRunning && ((uint32_t)(audioSampleTimer - timeReverbLastAudible) < kReverbAudibleHoldSamples);
 
-	if (reverbOn) {
-		// Patch that to reverb volume
-		int32_t positivePatchedValue =
-		    multiply_32x32_rshift32(sidechainOutput, reverbSidechainVolumeInEffect) + 0x20000000;
-		int32_t reverbOutputVolume = (positivePatchedValue >> 15) * (positivePatchedValue >> 14);
-
-		// Reverb panning
-		bool thisDoPanning = (renderInStereo && shouldDoPanning(reverbPan, &reverbAmplitudeL, &reverbAmplitudeR));
-
-		if (thisDoPanning) {
-			reverbAmplitudeL = multiply_32x32_rshift32(reverbAmplitudeL, reverbOutputVolume) << 2;
-			reverbAmplitudeR = multiply_32x32_rshift32(reverbAmplitudeR, reverbOutputVolume) << 2;
+	if (!reverbOn) {
+		if (reverbRunning) {
+			// Otherwise the tail left in the delay lines plays when it next starts
+			reverb.clear();
+			reverbRunning = false;
 		}
-		else {
-			reverbAmplitudeL = reverbAmplitudeR = reverbOutputVolume;
-		}
-
-		// Mix reverb into main render
-		reverb.setPanLevels(reverbAmplitudeL, reverbAmplitudeR);
-		reverb.process(reverbBuffer, renderingBuffer);
-		logAction("Reverb complete");
+		return;
 	}
+	if (!reverbRunning) {
+		reverbRunning = true;
+		timeReverbLastAudible = audioSampleTimer;
+	}
+
+	// Patch that to reverb volume
+	int32_t positivePatchedValue = multiply_32x32_rshift32(sidechainOutput, reverbSidechainVolumeInEffect) + 0x20000000;
+	int32_t reverbOutputVolume = (positivePatchedValue >> 15) * (positivePatchedValue >> 14);
+
+	// Reverb panning
+	bool thisDoPanning = (renderInStereo && shouldDoPanning(reverbPan, &reverbAmplitudeL, &reverbAmplitudeR));
+
+	if (thisDoPanning) {
+		reverbAmplitudeL = multiply_32x32_rshift32(reverbAmplitudeL, reverbOutputVolume) << 2;
+		reverbAmplitudeR = multiply_32x32_rshift32(reverbAmplitudeR, reverbOutputVolume) << 2;
+	}
+	else {
+		reverbAmplitudeL = reverbAmplitudeR = reverbOutputVolume;
+	}
+
+	// Render the reverb on its own, then mix it into the main render. The reverbs add their output with plain
+	// (wrapping) adds, so this gives exactly what rendering it straight into the main buffer would
+	std::span reverbOutput{reverbOutputMemory.data(), numSamples};
+	memset(reverbOutput.data(), 0, reverbOutput.size_bytes());
+	reverb.setPanLevels(reverbAmplitudeL, reverbAmplitudeR);
+	reverb.process(reverbBuffer, reverbOutput);
+	if (mixInAndFindPeak(reverbOutput, renderingBuffer) > kReverbAudibleLevel) {
+		timeReverbLastAudible = audioSampleTimer;
+	}
+	logAction("Reverb complete");
 }
 void renderSamplePreview(size_t numSamples) { // Previewing sample
 	std::span renderingBuffer{renderingMemory.data(), numSamples};

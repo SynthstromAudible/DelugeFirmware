@@ -20,6 +20,8 @@
 #include "io/midi/midi_device.h"
 #include "modulation/params/param_descriptor.h"
 
+namespace deluge::gui {
+
 class MenuItemWithCCLearning {
 public:
 	MenuItemWithCCLearning() = default;
@@ -29,3 +31,7 @@ public:
 	[[nodiscard]] bool allowsLearnMode() const { return true; }
 	void learnKnob(MIDICable* cable, int32_t whichKnob, int32_t modKnobMode, int32_t midiChannel);
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::MenuItemWithCCLearning;
