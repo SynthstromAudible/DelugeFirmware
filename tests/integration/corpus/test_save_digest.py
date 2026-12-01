@@ -1,5 +1,12 @@
 """The round-trip gates hash a save with its firmware version normalized: the version says which firmware wrote the
-file, and a round trip is about what the file holds, so a version bump must not change a fixture's hash."""
+file, and a round trip is about what the file holds, so a version bump must not change a fixture's hash.
+
+Gate corpus-digest-selftest:
+    `driver.save_digest`, the hash every song and preset round-trip fixture records, empties the firmware version a save
+    records in either of its forms (the JSON key, the XML attribute) and nothing else: two saves differing only in
+    version hash alike, any other difference (even the same text under another key) still changes the hash, and a save
+    with no version hashes as its own bytes
+"""
 
 import unittest
 
