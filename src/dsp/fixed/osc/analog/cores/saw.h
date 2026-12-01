@@ -24,26 +24,7 @@
 
 namespace deluge::dsp::fixed::analog {
 
-/// The plain saw, 2 · phase − 1: SawCore with timbre and colour 0, which the driver renders instead
-struct PlainSawCore {
-	struct Coeffs {};
-
-	static Coeffs coeffs(const BlockParams& /*params*/) { return {}; }
-
-	template <class V>
-	[[gnu::always_inline]] static V evaluate(const Coeffs& /*coeffs*/, const Lanes<V>& x) {
-		return V{-1.f}.MultiplyAdd(unit_phase(x.phase), V{2.f});
-	}
-
-	static EdgeList edges(const Coeffs& /*coeffs*/) {
-		EdgeList edges; // not `{}`, which zeroes its array
-		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
-		return edges;
-	}
-};
-static_assert(OscillatorCore<PlainSawCore>);
-
-/// A saw with a second, smaller jump that timbre sweeps through the cycle, and colour skewing it toward a triangle.
+/// A saw with a second, smaller jump that timbre sweeps through the cycle, and shape bending its ramp into an S.
 ///
 /// Timbre: the wave is the saw plus a copy of itself shifted by part of a cycle, at up to half its size: the copy's
 /// drop is the second jump, `second` of the way through the cycle. A comb of notches moves through the harmonics as it
@@ -57,71 +38,45 @@ static_assert(OscillatorCore<PlainSawCore>);
 ///   doesn't move the level: the copy, partly cancelling the saw, would otherwise take up to 5 dB off. The peaks go up
 ///   to about ±1.6.
 ///
-/// Colour (either way, by its size) skews the ramp toward a triangle: the rise takes `peak` of the cycle and the drop
-/// the rest, peak going from the cycle's end (the saw) to its middle at full colour. The drop becomes a fall, so the
-/// high harmonics thin out (1/n² rather than 1/n) and the low ones stand out: the opposite of timbre. Any such ramp
-/// from −1 to 1 has the saw's RMS, so the level holds. Its corners replace the jump as edges. (Its shortest fall is
-/// 1/64 of a cycle: any shorter and a corner's slopes couldn't be measured either side of it.)
-///
-/// Like the square's width, the second jump's place and size and the skew are the block's (at its middle), not each
-/// sample's: the edges are listed per block, and the wave must turn exactly where they say.
+/// Like the square's width, the second jump's place and size are the block's (at its middle), not each sample's: the
+/// edges are listed per block, and the wave must jump exactly where they say.
 ///
 /// Shape (0 to 1: an oscillator's shape menu) bends the ramp into an S: each ramp value s (−1 to 1) becomes
 /// s · (1 + a − a · s²), a = shape, so the middle of each rise steepens and its ends flatten, toward a rounder wave
-/// with less of the top end. The bend is smooth and odd, so it adds no edges: the jump and corners stay where they
-/// are, at their bent sizes. Scaled back to the saw's RMS (any of these ramps takes every value from −1 to 1 evenly,
-/// so that's the same scale whatever the skew). 3 vector ops for 4 samples.
+/// with less of the top end. The bend is smooth and odd, so it adds no edges: the jumps stay where they are, at their
+/// bent sizes. Scaled back to the saw's RMS.
 ///
-/// With timbre, colour and shape 0 it's PlainSawCore, which the driver renders instead.
+/// Colour isn't used.
+///
+/// evaluate() does the same work whatever the controls, with no branches: a control at 0 is computed with values that
+/// change nothing (the copy at level 0, the bend 1 · s). The compiler won't take a per-block test out of the render
+/// loop, and a branch there splits the loop so its two vectors' work can't be interleaved: this keeps the cost the same
+/// at any setting. Each ramp is 5 vector ops for 4 samples: the phase moved half a cycle and read as signed turns,
+/// t = φ − ½ (s = 2t), then the bend as t · (2b + 8c · t²).
 struct SawCore {
-	using Plain = PlainSawCore;
-
 	/// The second jump's size at full scale, as a share of the main drop's
 	static constexpr float kSecondSize = 0.5f;
 	/// How far into the cycle (from its end) full timbre sweeps the second jump
 	static constexpr float kSweep = 0.9f;
-	/// The latest the peak comes with any colour: the fall at least 1/64 of the cycle
-	static constexpr float kLatestPeak = 1.f - (1.f / 64.f);
 
 	struct Coeffs {
-		bool skewed;     ///< Colour not 0
-		bool copied;     ///< Timbre not 0: a second jump
-		bool bent;       ///< Shape not 0
-		float copy;      ///< The shifted copy's level: + for a second drop, − for a second rise
-		float scale;     ///< What brings the sum back to the plain saw's RMS
-		uint32_t shift;  ///< How far ahead the copy is read, UQ32: its drop lands at 2^32 − shift
-		uint32_t peak;   ///< Where the skewed ramp turns, UQ32
-		float rise;      ///< Its rise per cycle: 2 / peak
-		float fall;      ///< Its fall per cycle: 2 / (1 − peak)
-		float fall_from; ///< Where the fall would start at phase 0: 1 + peak · fall
-		float linear;    ///< The bend's s term, its RMS scale folded in: (1 + a) · scale
-		float cubic;     ///< And its s³ term: −a · scale
+		bool copied;    ///< Timbre not 0: a second jump
+		float copy;     ///< The shifted copy's level: + for a second drop, − for a second rise
+		float scale;    ///< What brings the sum back to the plain saw's RMS
+		uint32_t shift; ///< How far ahead the copy is read, UQ32: its drop lands at 2^32 − shift
+		float linear;   ///< The bend's s term, its RMS scale folded in: (1 + a) · scale
+		float cubic;    ///< And its s³ term: −a · scale
+		/// What evaluate() reads, as a row (ConstantRows): the bend in t = s / 2, {2 · linear, 8 · cubic}, then
+		/// {copy, scale}
+		ConstantRows<1> rows;
 	};
-
-	/// Whether this block's is the plain saw (PlainSawCore): timbre, colour and shape 0 all block. (As bits, as
-	/// Ramp::is_zero(): a block that only averages 0 is left to coeffs(), which renders it the same)
-	static bool plain(const BlockParams& params) {
-		return params.timbre.is_zero() && params.colour.is_zero() && params.shape.is_zero();
-	}
 
 	static Coeffs coeffs(const BlockParams& params) {
 		const float timbre = timbre_of(params);
-		const float colour = colour_of(params);
 		const float amount = std::abs(timbre);
 		const float bend = shape_of(params);
-		Coeffs coeffs{.skewed = colour != 0.f,
-		              .copied = amount != 0.f,
-		              .bent = bend != 0.f,
-		              .copy = 0.f,
-		              .scale = 1.f,
-		              .shift = 0,
-		              .peak = 0,
-		              .rise = 2.f,
-		              .fall = 0.f,
-		              .fall_from = 0.f,
-		              .linear = 1.f,
-		              .cubic = 0.f};
-		if (coeffs.bent) {
+		Coeffs coeffs{.copied = amount != 0.f, .copy = 0.f, .scale = 1.f, .shift = 0, .linear = 1.f, .cubic = 0.f};
+		if (bend != 0.f) {
 			// The bent ramp's power over the straight one's (⅓): 3 · E[(b s + c s³)²] = 3 (b²/3 + 2bc/5 + c²/7)
 			const float b = 1.f + bend;
 			const float c = -bend;
@@ -129,81 +84,53 @@ struct SawCore {
 			coeffs.linear = b * scale;
 			coeffs.cubic = c * scale;
 		}
-		if (coeffs.skewed) {
-			const float peak = std::min(1.f - (0.5f * colour), kLatestPeak);
-			coeffs.peak = static_cast<uint32_t>(peak * 0x1p32f);
-			coeffs.rise = 2.f / peak;
-			coeffs.fall = 2.f / (1.f - peak);
-			coeffs.fall_from = 1.f + (peak * coeffs.fall);
-		}
 		if (coeffs.copied) {
 			const float size = kSecondSize * std::min(1.f, 4.f * amount);
 			coeffs.copy = timbre > 0.f ? size : -size;
 			const float second = 1.f - (kSweep * amount); // how far through the cycle the second jump is
 			// A saw shifted by w of a cycle correlates with itself 1 − 6w(1 − w), so the sum's power is (1 + c² + 2cρ)
-			// times the saw's (near enough for a skewed one too)
+			// times the saw's (near enough for a bent one too)
 			const float lag = 1.f - second;
 			const float correlation = 1.f - (6.f * lag * (1.f - lag));
 			const float power = 1.f + (coeffs.copy * coeffs.copy) + (2.f * coeffs.copy * correlation);
 			coeffs.scale = 1.f / std::sqrt(power);
 			coeffs.shift = static_cast<uint32_t>((1.f - second) * 0x1p32f);
 		}
+		coeffs.rows = {2.f * coeffs.linear, 8.f * coeffs.cubic, coeffs.copy, coeffs.scale};
 		return coeffs;
 	}
 
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
-		const V minus_one{-1.f};
-		// The ramp read at @p phase: the saw, 2φ − 1, or skewed, rising to the peak and falling from it; then bent
-		auto ramp = [&](UintOf<V> phase) __attribute__((always_inline)) {
-			const V position = unit_phase(phase);
-			V s = minus_one.MultiplyAdd(position, V{2.f});
-			if (coeffs.skewed) {
-				const V rise = minus_one.MultiplyAdd(position, V{coeffs.rise});
-				const V fall = V{coeffs.fall_from}.MultiplyAdd(position, V{-coeffs.fall});
-				s = (phase < UintOf<V>{coeffs.peak}).Select(rise, fall);
-			}
-			if (coeffs.bent) {
-				s = s * V{coeffs.linear}.MultiplyAdd(s * s, V{coeffs.cubic});
-			}
-			return s;
+		// The bent ramp read at @p offset past the phase: t = φ − ½ as signed turns (the phase moved half a cycle, so
+		// it wraps where the saw drops), bent as t · (2b + 8c · t²). The constants loaded and broadcast where they're
+		// used (rows, splat_here()), so the loop holds none
+		auto ramp = [&](uint32_t offset) __attribute__((always_inline)) {
+			const V t = signed_turns(x.phase + widen<UintOf<V>>(splat_here(offset)));
+			Argon<float> k = load_row_here(coeffs.rows, 0);
+			const V linear{k.GetLane<0>()};
+			return t * linear.MultiplyAdd(t * t, k.GetLane<1>());
 		};
-		const V saw = ramp(x.phase);
-		if (!coeffs.copied) {
-			return saw;
-		}
-		// The copy, read `shift` ahead (the phase wraps by itself)
-		const V copy = ramp(x.phase + UintOf<V>{coeffs.shift});
-		return saw.MultiplyAdd(copy, V{coeffs.copy}) * coeffs.scale;
+		// The copy, read `shift` ahead (the phase wraps by itself), at its level (0 with timbre at 0)
+		const V saw = ramp(0x80000000u);
+		const V copy = ramp(coeffs.shift + 0x80000000u);
+		Argon<float> k = load_row_here(coeffs.rows, 0);
+		return saw.MultiplyAdd(copy, k.GetLane<2>()).Multiply(k.GetLane<3>());
 	}
 
 	static EdgeList edges(const Coeffs& coeffs) {
-		EdgeList edges;
-		// (At 0 the copy's turns are the main one's: sized as one, listed once)
-		const bool second = coeffs.copied && coeffs.shift != 0;
-		if (coeffs.skewed) { // corners: the foot of the rise, and the peak
-			edges.add({.phase = 0, .kind = Edge::Kind::CORNER});
-			edges.add({.phase = coeffs.peak, .kind = Edge::Kind::CORNER});
-			if (second) {
-				edges.add({.phase = 0u - coeffs.shift, .kind = Edge::Kind::CORNER});
-				edges.add({.phase = coeffs.peak - coeffs.shift, .kind = Edge::Kind::CORNER});
-			}
-			return edges;
-		}
+		EdgeList edges; // not `{}`, which zeroes its array
 		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
-		if (second) {
+		if (coeffs.copied && coeffs.shift != 0) { // (at 0 the copy's drop is the main one's: sized as one, listed once)
 			edges.add({.phase = 0u - coeffs.shift, .kind = Edge::Kind::JUMP}); // where the copy drops
 		}
 		return edges;
 	}
 
 private:
-	/// The block's timbre and colour (at its middle), as coeffs() takes them
+	/// The block's timbre and shape (at its middle), as coeffs() takes them
 	static float timbre_of(const BlockParams& params) {
 		return std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f);
-	}
-	static float colour_of(const BlockParams& params) {
-		return std::min(std::abs((params.colour.start + params.colour.end) * 0.5f), 1.f);
 	}
 	static float shape_of(const BlockParams& params) {
 		return std::clamp((params.shape.start + params.shape.end) * 0.5f, 0.f, 1.f);

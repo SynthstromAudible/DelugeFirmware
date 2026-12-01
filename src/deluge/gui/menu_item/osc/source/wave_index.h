@@ -66,7 +66,9 @@ public:
 			return false;
 		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
-			return true; // every core takes a colour
+			// The sine and square take a colour; the saw doesn't (voice_virtual_analog.cpp's modelFor())
+			return source.oscType == OscType::SINE || source.oscType == OscType::SQUARE
+			       || source.oscType == OscType::ANALOG_SQUARE;
 		}
 		// The supersaw uses it for spread
 		return source.oscType == OscType::SUPERSAW
