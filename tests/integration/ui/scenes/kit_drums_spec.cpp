@@ -20,9 +20,9 @@ using namespace deluge::ui::scenes;
 namespace {
 
 /// The drums @p kit's accessors walk, in order.
-std::vector<Drum*> walked(Kit& kit, Song* song) {
+std::vector<Drum*> walked(Kit& kit) {
 	std::vector<Drum*> drums;
-	kit.for_each_drum(song, [&](Drum& drum) { drums.push_back(&drum); });
+	kit.for_each_drum([&](Drum& drum) { drums.push_back(&drum); });
 	return drums;
 }
 
@@ -43,10 +43,10 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(kit->pool().size()).to_equal(std::size_t{3});
 		expect(kit->drum(row_of(b)) == b).to_equal(true);
 		expect(kit->drum(deluge::project::KitRowId{0xFFFFFF}) == nullptr).to_equal(true);
-		expect(walked(*kit, f.song) == std::vector<Drum*>{a, b, c}).to_equal(true);
-		expect(kit->drum_at(f.song, 1) == b).to_equal(true);
-		expect(kit->drum_at(f.song, 3) == nullptr).to_equal(true);
-		expect(kit->index_of(f.song, c) == std::optional<int32_t>{2}).to_equal(true);
+		expect(walked(*kit) == std::vector<Drum*>{a, b, c}).to_equal(true);
+		expect(kit->drum_at(1) == b).to_equal(true);
+		expect(kit->drum_at(3) == nullptr).to_equal(true);
+		expect(kit->index_of(c) == std::optional<int32_t>{2}).to_equal(true);
 	});
 
 	it("follows the rows when they are reordered, and drops a drum whose row goes", _ {
@@ -57,11 +57,11 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* c = spec::add_drum<GateDrum>(f);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::writes::move_kit_row(ctx, *kit, row_of(c), 0);
-		expect(walked(*kit, f.song) == std::vector<Drum*>{c, a, b}).to_equal(true);
-		expect(kit->index_of(f.song, a) == std::optional<int32_t>{1}).to_equal(true);
+		expect(walked(*kit) == std::vector<Drum*>{c, a, b}).to_equal(true);
+		expect(kit->index_of(a) == std::optional<int32_t>{1}).to_equal(true);
 		kit->removeDrum(b);
 		expect(kit->drum(row_of(b)) == nullptr).to_equal(true);
-		expect(walked(*kit, f.song) == std::vector<Drum*>{c, a}).to_equal(true);
+		expect(walked(*kit) == std::vector<Drum*>{c, a}).to_equal(true);
 	});
 });
 

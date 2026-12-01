@@ -2369,12 +2369,12 @@ void kitRowsHomeTarget(Song* song) {
 	deluge::edits::Context ctx{*song, song->project};
 	const deluge::project::KitRowId last = deluge::model::kit_record(*song, *kit)->rows.back().id;
 	deluge::edits::writes::move_kit_row(ctx, *kit, last, 0);
-	const deluge::project::Kit before = kit->rows(song);
+	const deluge::project::Kit before = kit->rows();
 	(void)song->removeOutputFromMainList(kit);
-	check(kit->rows(song) == before && kit->own_rows() == before, "kit-rows-home: off the list, it holds its rows");
+	check(kit->rows() == before && kit->own_rows() == before, "kit-rows-home: off the list, it holds its rows");
 	song->addOutput(kit);
 	deluge::bridge::refresh_topology_if_dirty(*song); // the job end's refresh and publish
-	check(deluge::model::kit_record(*song, *kit) != nullptr && kit->rows(song) == before,
+	check(deluge::model::kit_record(*song, *kit) != nullptr && kit->rows() == before,
 	      "kit-rows-home: back on the list, its track holds them again");
 	check_topology("kit-rows-home");
 }

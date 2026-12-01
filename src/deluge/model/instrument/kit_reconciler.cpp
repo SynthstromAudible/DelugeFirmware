@@ -188,6 +188,7 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		// The first time the records see the kit on its track, its rows are the ones it held itself
 		at->device.kit = kit.own_rows();
 	}
+	kit.rows_song_ = &song;
 	return &*at->device.kit;
 }
 
@@ -195,6 +196,7 @@ void release_kit_rows(::Song& song, ::Kit& kit) {
 	if (const project::Kit* record = kit_record(song, kit)) {
 		AudioExcludedSection section; // the render's shadow reads a kit's own rows
 		kit.own_rows_ = *record;
+		kit.rows_song_ = nullptr;
 		forget_kit_rows(song, project::TrackId{*kit.id()});
 	}
 }

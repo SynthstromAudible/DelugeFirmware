@@ -42,6 +42,12 @@ namespace deluge::model {
 void reconcile_kit(::Song& song, ::Kit& kit);
 void release_kit_rows(::Song& song, ::Kit& kit);
 } // namespace deluge::model
+namespace deluge::project {
+struct Kit;
+}
+namespace deluge::model {
+deluge::project::Kit* kit_record(::Song& song, const ::Kit& kit);
+} // namespace deluge::model
 
 class Kit final : public Instrument {
 public:
@@ -152,9 +158,9 @@ public:
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
-	/// @brief The kit's rows: its track's record while it is on a track of @p song's records, else the kit's own.
-	/// @param song The song whose records to look in; nullptr for a kit held outside any song.
-	[[nodiscard]] deluge::project::Kit& rows(Song* song);
+	/// @brief [interaction] The kit's rows: its track's record while it is on a track of its song's records, else the
+	///        kit's own.
+	[[nodiscard]] deluge::project::Kit& rows();
 	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
 	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
 	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
@@ -164,19 +170,18 @@ public:
 	[[nodiscard]] const deluge::model::DrumPool& pool() const noexcept { return pool_; }
 	/// @brief [interaction] Calls @p fn(Drum&) for each row's drum, in row order (a row whose drum is not built yet
 	///        skipped).
-	/// @param song The song whose records to look in (rows()); nullptr for a kit held outside any song.
 	template <class Fn>
-	void for_each_drum(Song* song, Fn&& fn) {
-		for (const deluge::project::KitRow& row : rows(song).rows) {
+	void for_each_drum(Fn&& fn) {
+		for (const deluge::project::KitRow& row : rows().rows) {
 			if (Drum* found = pool_.find(row.id)) {
 				fn(*found);
 			}
 		}
 	}
 	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
-	[[nodiscard]] Drum* drum_at(Song* song, int32_t index);
+	[[nodiscard]] Drum* drum_at(int32_t index);
 	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
-	[[nodiscard]] std::optional<int32_t> index_of(Song* song, const Drum* drum);
+	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum);
 	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
 	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
@@ -239,6 +244,7 @@ private:
 	void discard_pruned_drum(Song& song, Drum* drum);
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
+	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
 	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp
@@ -251,6 +257,8 @@ private:
 	Drum* selected_drum_{nullptr};
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
+	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
+	mutable Song* rows_song_{nullptr};
 	deluge::model::DrumPool pool_; ///< the kit's drums by id, kept to its list by every list write
 	/// The pool holds the list's drums again (every list write calls it, inside its section).
 	void sync_pool();

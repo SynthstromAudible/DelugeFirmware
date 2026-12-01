@@ -106,16 +106,16 @@ void Kit::resolve_selected_drum() {
 	}
 }
 
-Drum* Kit::drum_at(Song* song, int32_t index) {
-	const auto& rows = this->rows(song).rows;
+Drum* Kit::drum_at(int32_t index) {
+	const auto& rows = this->rows().rows;
 	return index >= 0 && index < std::ssize(rows) ? pool_.find(rows[index].id) : nullptr;
 }
 
-std::optional<int32_t> Kit::index_of(Song* song, const Drum* drum) {
+std::optional<int32_t> Kit::index_of(const Drum* drum) {
 	if (drum == nullptr || !drum->id()) {
 		return std::nullopt;
 	}
-	const auto& rows = this->rows(song).rows;
+	const auto& rows = this->rows().rows;
 	const auto at = std::ranges::find(rows, deluge::project::KitRowId{*drum->id()}, &deluge::project::KitRow::id);
 	return at != rows.end() ? std::optional{static_cast<int32_t>(at - rows.begin())} : std::nullopt;
 }
@@ -599,9 +599,9 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	}
 }
 
-deluge::project::Kit& Kit::rows(Song* song) {
-	if (song != nullptr) {
-		if (deluge::project::Kit* record = deluge::model::kit_record(*song, *this)) {
+deluge::project::Kit& Kit::rows() {
+	if (rows_song_ != nullptr) {
+		if (deluge::project::Kit* record = deluge::model::kit_record(*rows_song_, *this)) {
 			return *record;
 		}
 	}
