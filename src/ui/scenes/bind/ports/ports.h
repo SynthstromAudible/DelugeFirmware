@@ -42,6 +42,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
@@ -101,6 +102,7 @@ struct Ports {
 	const SessionFacts* session{nullptr};             ///< what the session view reads of its clips and sections
 	LaunchActions* launch{nullptr};                   ///< the session's launches, solos, record-arms and sections
 	SessionEdits* session_edits{nullptr};             ///< the session's clip creation, cloning, removal and conversion
+	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

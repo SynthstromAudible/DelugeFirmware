@@ -504,102 +504,38 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 
 changeOutputType:
 		if (on && currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW && !Buttons::isShiftButtonPressed()) {
-
 			performActionOnPadRelease = false;
-
-			if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-				return ActionResult::DEALT_WITH;
-			}
-
 			Clip* clip = getClipForLayout();
-
 			if (clip != nullptr) {
-				// Don't allow converting audio clip to instrument clip
-				if (clip->type == ClipType::AUDIO) {
-					display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_CONVERT_TYPE));
-					requestRendering(this, 1 << selectedClipYDisplay, 0);
+				const deluge::project::ClipAddress address{.clip_id = clip->id()};
+				const deluge::project::TrackKind kind =
+				    newOutputType == OutputType::KIT        ? deluge::project::TrackKind::KIT
+				    : newOutputType == OutputType::MIDI_OUT ? deluge::project::TrackKind::MIDI_OUT
+				    : newOutputType == OutputType::CV       ? deluge::project::TrackKind::CV
+				                                            : deluge::project::TrackKind::SYNTH;
+				auto& tracks = deluge::gui::shell_host::track_edits();
+				// With LOAD held, a synth or kit button opens the preset browser on the track (MIDI and CV have no
+				// presets, so they change the type); the browser takes the screen and masks this view's rows.
+				if (Buttons::isButtonPressed(deluge::hid::button::LOAD) && clip->type == ClipType::INSTRUMENT
+				    && (newOutputType == OutputType::SYNTH || newOutputType == OutputType::KIT)
+				    && !((static_cast<Instrument*>(clip->output)->type == OutputType::KIT
+				          || newOutputType == OutputType::KIT)
+				         && (!clip->isEmpty() || !clip->output->isEmpty()))
+				    && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
+					currentUIMode = UI_MODE_NONE;
+					selectedClipYDisplay = 255;
+					tracks.open_preset_browser(address, kind);
 				}
 				else {
-
-					InstrumentClip* instrumentClip = (InstrumentClip*)clip;
-					Instrument* instrument = (Instrument*)instrumentClip->output;
-
-					// don't allow clip type change if clip is not empty
-					// only impose this restriction if switching to/from kit clip
-					if (((instrument->type == OutputType::KIT) || (newOutputType == OutputType::KIT))
-					    && (!clip->isEmpty() || !clip->output->isEmpty())) {
-						return ActionResult::DEALT_WITH;
-					}
-
-					// If load button held, open the preset load browser
-					if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
-
-						// Can't do that for MIDI or CV Clips though
-						if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-							goto doActualSimpleChange;
-						}
-
-						actionLogger.deleteAllLogs();
-
-						currentUIMode = UI_MODE_NONE;
-						selectedClipYDisplay = 255;
-
-						(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *instrument, nullptr);
-						// No requestRendering() here, deliberately: the open hands the screen to the
-						// preset load browser, which masks this view's rows while it's up, and
-						// selectedClipYDisplay was JUST set to 255 above -- the old unconditional
-						// requestRendering(this, 1 << selectedClipYDisplay, 0) after this whole if/else
-						// would have shifted by 255, undefined behaviour on a 32-bit value, so this
-						// branch never usefully redrew anything through that call either.
-					}
-
-					// Otherwise, just change the instrument type
-					else {
-doActualSimpleChange:
-
-						switch (currentSong->persistentView.sessionLayout) {
-						case SessionLayoutType::SessionLayoutTypeRows: {
-							alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-							ModelStackWithTimelineCounter* modelStack =
-							    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, instrumentClip);
-
-							// The redraw cannot run right here: for Synth/Kit, PresetAcquirer::dispatch()
-							// only just enqueued the swap, so redrawing now would show the OLD instrument.
-							// completeChangeOutputTypeRows() runs it instead, once the swap (if any) has
-							// actually happened.
-							view.changeOutputType(newOutputType, modelStack, true,
-							                      deluge::storage::PresetConsumer::SessionRowsChangeType);
-							break;
-						}
-						case SessionLayoutType::SessionLayoutTypeGrid: {
-							if (instrument->type == newOutputType) {
-								// Nothing to swap, so nothing to defer, but the row still needs redrawing here.
-								requestRendering(this, 1 << selectedClipYDisplay, 0);
-							}
-							// MIDI and CV allocate a non-audio instrument and read no card, so they stay
-							// synchronous -- dispatching them would defer this gesture behind a storage
-							// round-trip for nothing. Only Synth/Kit reaches the directory.
-							else if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-								completeChangeOutputType(newOutputType, instrument);
-							}
-							else {
-								deluge::storage::PresetRequest request{
-								    .consumer = deluge::storage::PresetConsumer::SessionChangeType,
-								    .outputType = newOutputType,
-								    .availability = Availability::INSTRUMENT_UNUSED,
-								    .oldInstrument = instrument,
-								};
-								// A dropped gesture leaves the clip on its existing Instrument and the row
-								// showing it; the next button press dispatches again. See
-								// PresetAcquirer::dispatch()'s doc.
-								(void)deluge::gui::presetAcquirer.dispatch(request);
-							}
-							break;
-						}
-						// explicit fallthrough cases
-						case SessionLayoutType::SessionLayoutTypeMaxElement:;
-						}
+					const auto changed = tracks.change_type(address, kind);
+					// The rows' synth or kit swap redraws its row when its acquisition lands; every other answer
+					// redraws it now.
+					const bool rows_deferred =
+					    currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows
+					    && changed.has_value();
+					if (!rows_deferred
+					    && (changed || changed.error() == deluge::ui::scenes::bind::EditRefusal::CantConvertType)) {
+						requestRendering(this, 1 << selectedClipYDisplay, 0);
 					}
 				}
 			}
@@ -1158,56 +1094,9 @@ void SessionView::commandChangeSectionRepeats(int8_t offset) {
 
 void SessionView::commandChangeClipPreset(int8_t offset) {
 	performActionOnPadRelease = false;
-
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-		return;
-	}
-
-	Clip* clip = getClipForLayout();
-
-	if (clip == nullptr) {
-		return;
-	}
-
-	if (clip->type == ClipType::INSTRUMENT) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-
-		switch (currentSong->persistentView.sessionLayout) {
-		case SessionLayoutType::SessionLayoutTypeRows: {
-			view.navigateThroughPresetsForInstrumentClip(offset, modelStack, true);
-			break;
-		}
-		case SessionLayoutType::SessionLayoutTypeGrid: {
-			Output* oldOutput = clip->output;
-			// Song::navigateThroughPresetsForInstrument() branches internally: MIDI/CV just re-channels
-			// the existing Instrument and reads no card, so it stays synchronous.
-			if (oldOutput->type == OutputType::MIDI_OUT || oldOutput->type == OutputType::CV) {
-				completeNavigate(offset, oldOutput);
-				break;
-			}
-			deluge::storage::PresetRequest request{
-			    .consumer = deluge::storage::PresetConsumer::SessionNavigate,
-			    .outputType = oldOutput->type,
-			    .availability = Availability::INSTRUMENT_UNUSED,
-			    .offset = offset,
-			    .doBlink = true,
-			    .oldInstrument = (Instrument*)oldOutput,
-			};
-			// A dropped gesture leaves the clip on the preset it already had; nothing to undo, and the
-			// next encoder tick dispatches again. See PresetAcquirer::dispatch()'s doc.
-			(void)deluge::gui::presetAcquirer.dispatch(request);
-			break;
-		}
-		// explicit fallthrough cases
-		case SessionLayoutType::SessionLayoutTypeMaxElement:;
-		}
-	}
-	else {
-		auto ao = (AudioOutput*)clip->output;
-		deluge::edits::scrollAudioModeFor(*ao, offset);
+	if (Clip* clip = getClipForLayout(); clip != nullptr) {
+		deluge::gui::shell_host::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = clip->id()},
+		                                                       offset);
 	}
 }
 
@@ -3927,16 +3816,8 @@ ActionResult SessionView::gridHandleScroll(int32_t offsetX, int32_t offsetY) {
 	if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW && offsetY != 0) {
 		auto track = gridTrackFromX(gridFirstPressedX, gridTrackCount());
 		if (track != nullptr) {
-			if (Buttons::isButtonPressed(hid::button::Y_ENC)) {
-				int16_t newColour = static_cast<int16_t>(track->colour + offsetY);
-				if (newColour == 0) {
-					newColour = static_cast<int16_t>(newColour + offsetY);
-				}
-				track->setColour(newColour);
-			}
-			else {
-				track->setColour(static_cast<int16_t>(track->colour + (colourStep * offsetY) + 192) % 192);
-			}
+			deluge::gui::shell_host::track_edits().shift_track_colour(
+			    track->id().value_or(0), static_cast<int8_t>(offsetY), Buttons::isButtonPressed(hid::button::Y_ENC));
 			requestRendering(this);
 		}
 
