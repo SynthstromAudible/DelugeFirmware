@@ -151,20 +151,15 @@ bool published_tracks_name(const Drum* drum) noexcept {
 }
 
 std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch) {
-	// The table's rows, when they are the whole kit: a drum the records do not name (one with no id) is only listed
+	// The table's rows, when they are the whole kit: a kit the table does not hold yet, or holds behind its pool, reads
+	// its own rows and pool
 	if (const TrackTable* table = tracks_table_of(song)) {
-		if (const TrackEntry* track = table->find(kit); track != nullptr) {
-			std::size_t listed = 0;
-			for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-				++listed;
-			}
-			if (listed == track->rows.size()) {
-				return track->rows;
-			}
+		if (const TrackEntry* track = table->find(kit); track != nullptr && track->rows.size() == kit.pool().size()) {
+			return track->rows;
 		}
 	}
 	scratch.clear();
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		scratch.push_back(drum);
 	}
 	return scratch;
@@ -235,6 +230,14 @@ namespace {
 	if (at != track.rows.size()) {
 		return false;
 	}
+	// Every drum the pool holds is a record row's (the reconciler takes a drum whose row is gone out of it)
+	if (record != nullptr && record->device.kit) {
+		const auto& rows = record->device.kit->rows;
+		const auto built = std::ranges::count_if(rows, [&](const project::KitRow& row) { return kit.drum(row.id); });
+		if (static_cast<std::size_t>(built) != kit.pool().size()) {
+			return false;
+		}
+	}
 	for (const ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
 		for (const Clip* clip : *clips) {
 			if (clip->output != &output || clip->type != ClipType::INSTRUMENT) {
@@ -250,6 +253,13 @@ namespace {
 		}
 	}
 	return true;
+}
+
+/// Whether @p kit, holding its rows itself, holds exactly its pool's drums, one row each.
+[[nodiscard]] bool own_rows_agree(const ::Kit& kit) {
+	const auto& rows = kit.own_rows().rows;
+	return rows.size() == kit.pool().size()
+	       && std::ranges::all_of(rows, [&](const project::KitRow& row) { return kit.drum(row.id) != nullptr; });
 }
 
 } // namespace
@@ -279,6 +289,10 @@ bool track_table_agrees(const ::Song& song) noexcept {
 		if (!kit_agrees(song, *output, record, *track)) {
 			return false;
 		}
+		if (output->type == OutputType::KIT && (record == nullptr || !record->device.kit)
+		    && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+			return false;
+		}
 		for (std::size_t i = 0; i < held; i++) {
 			const InstanceView& view = track->views[i];
 			const project::Instance& instance = record->instances[i];
@@ -287,6 +301,13 @@ bool track_table_agrees(const ::Song& song) noexcept {
 			    || view.length != instance.length) {
 				return false;
 			}
+		}
+	}
+	// A hibernating kit holds its rows itself
+	for (const Output* output = song.live.media.first_hibernating_instrument; output != nullptr;
+	     output = output->next) {
+		if (output->type == OutputType::KIT && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+			return false;
 		}
 	}
 	return true;

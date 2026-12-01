@@ -17,6 +17,9 @@
 
 #include "model/instrument/kit_reconciler.h"
 
+#include "io/midi/mapping_index_stale.h"
+#include "model/project_bridge/topology_bridge.h"
+
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -63,8 +66,7 @@ void stop_drum(::Kit& kit, Drum* drum) {
 }
 
 /// Gives each row of @p kit's clips the drum its link names where it plays another: a drum of @p drums, or none for a
-/// row whose link was cleared or that plays a drum not in @p drums (a row playing a listed drum with no id holds no
-/// link, and keeps it).
+/// row whose link was cleared or that plays a drum not in @p drums.
 void relink_rows(::Song& song, ::Kit& kit, std::span<Drum* const> drums) {
 	const auto drum_for = [&](project::KitRowId id) -> Drum* {
 		const auto at =
@@ -179,21 +181,39 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 	}
 	project::Topology& topology = song.project.topology;
 	auto at = std::ranges::find(topology.tracks, project::TrackId{*id}, &project::Track::id);
-	if (at == topology.tracks.end()) {
-		at = topology.tracks.insert(
-		    topology.tracks.end(),
-		    project::Track{.id = project::TrackId{*id}, .device = project::Device{.kind = project::DeviceKind::KIT}});
-	}
-	if (!at->device.kit) {
-		// The first time the records see the kit, its rows are its list's
-		project::Kit& rows = at->device.kit.emplace();
-		for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-			if (const std::optional<uint32_t> drum_id = drum->id()) {
-				rows.rows.push_back(project::KitRow{.id = project::KitRowId{*drum_id}});
-			}
+	if (at == topology.tracks.end() || !at->device.kit || kit.rows_song_ != &song) {
+		// The render reads a kit's rows through its track's record (Kit::rows_view): a track inserted, or a record
+		// seeded, while it reads would move them under it
+		AudioExcludedSection section;
+		if (at == topology.tracks.end()) {
+			at = topology.tracks.insert(topology.tracks.end(),
+			                            project::Track{.id = project::TrackId{*id},
+			                                           .device = project::Device{.kind = project::DeviceKind::KIT}});
 		}
+		if (!at->device.kit) {
+			// The first time the records see the kit on its track, its rows are the ones it held itself
+			at->device.kit = kit.own_rows();
+		}
+		kit.rows_song_ = &song;
 	}
 	return &*at->device.kit;
+}
+
+void release_kit_rows(::Song& song, ::Kit& kit) {
+	const project::Kit* record = kit_record(song, kit);
+	AudioExcludedSection section; // the render reads a kit's rows: its own, or through its song's records
+	if (record != nullptr) {
+		kit.own_rows_ = *record;
+		forget_kit_rows(song, project::TrackId{*kit.id()});
+	}
+	kit.rows_song_ = nullptr;
+}
+
+void kit_rows_reordered(const ::Song& song) {
+	bridge::mark_topology_dirty();
+	if (&song == currentSong) {
+		markMappingIndexStale();
+	}
 }
 
 void forget_kit_rows(::Song& song, project::TrackId track) {
@@ -209,10 +229,7 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	if (record == nullptr) {
 		return;
 	}
-	std::vector<Drum*> listed;
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-		listed.push_back(drum);
-	}
+	std::vector<Drum*> listed(kit.pool().unordered().begin(), kit.pool().unordered().end());
 	// Detach first: a drum whose row is gone hibernates before any drum is built
 	for (Drum*& drum : listed) {
 		if (drum == nullptr || !drum->id()
@@ -248,12 +265,6 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 		}
 		if (drum != nullptr) {
 			drum->kit = &kit;
-			next.push_back(drum);
-		}
-	}
-	// The records hold no row for a drum with no id: it stays in the list, after the rowed drums
-	for (Drum* drum : listed) {
-		if (drum != nullptr) {
 			next.push_back(drum);
 		}
 	}

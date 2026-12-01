@@ -3632,7 +3632,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 		if (!paramManager.containsAnyMainParamCollections()) {
 			if (favourClipForCloningParamManager) {
-				NoteRow* noteRow = favourClipForCloningParamManager->getNoteRowForDrum(soundDrum);
+				NoteRow* noteRow = favourClipForCloningParamManager->row_playing(soundDrum);
 				if (noteRow) {
 					paramManager.cloneParamCollectionsFrom(&noteRow->paramManager, false, true);
 					// That might not work if there was insufficient RAM, but we'll still try the other options

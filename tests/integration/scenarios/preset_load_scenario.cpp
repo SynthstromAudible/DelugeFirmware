@@ -772,7 +772,7 @@ void pressSelect() {
 SoundDrum* kitFirstDrum(NoteRow** row, int32_t* rowIndex) {
 	auto* clip = static_cast<InstrumentClip*>(g_kitClip);
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
-	Drum* drum = kit->firstDrum;
+	Drum* drum = kit->drum_at(0);
 	if (drum == nullptr || drum->type != DrumType::SOUND) {
 		return nullptr;
 	}
@@ -983,7 +983,7 @@ int32_t orphanedParamManagers() {
 					return true;
 				}
 				if (output->type == OutputType::KIT) {
-					for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+					for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 						if (matches(deluge::bridge::BackupOwner{drum})) {
 							return true;
 						}
@@ -1301,7 +1301,7 @@ void checkLeg() {
 		const bool isKit = kit->type == OutputType::KIT;
 		int32_t drums = 0;
 		int32_t matched = 0;
-		for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next, drums++) {
+		for (Drum* drum = kit->drum_at(drums); drum != nullptr; drum = kit->drum_at(++drums)) {
 			if (drum->type != DrumType::SOUND || drums >= kKitDrumCount) {
 				continue;
 			}
@@ -1330,7 +1330,7 @@ void checkLeg() {
 			              "NoteRow, or the browser is still open");
 		}
 		bool off = isKit && delayResolvedOff(kit);
-		for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : kit->drums()) {
 			off = off && (drum->type != DrumType::SOUND || delayResolvedOff(static_cast<SoundDrum*>(drum)));
 		}
 		printf("PL-DELAY leg=kit off=%d\n", off ? 1 : 0);
@@ -2114,8 +2114,8 @@ int32_t kitDrumsBound(Output* output, const char* const* samples, int32_t drums)
 	}
 	int32_t bound = 0;
 	int32_t index = 0;
-	for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr && index < drums;
-	     drum = drum->next, index++) {
+	for (Drum* drum = static_cast<Kit*>(output)->drum_at(index); drum != nullptr && index < drums;
+	     drum = static_cast<Kit*>(output)->drum_at(++index)) {
 		if (drum->type == DrumType::SOUND && boundTo(firstHolder(*static_cast<SoundDrum*>(drum), 0), samples[index])) {
 			bound++;
 		}

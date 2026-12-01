@@ -342,7 +342,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 			audio = output;
 		}
 		if (output->type == OutputType::KIT && row == nullptr) {
-			for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
 				if (drum->id()) {
 					kit = output;
 					row = drum;

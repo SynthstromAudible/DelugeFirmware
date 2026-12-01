@@ -295,7 +295,7 @@ bool anySoundRegistered(Output const* first) {
 			}
 		}
 		else if (output->type == OutputType::KIT) {
-			for (Drum const* d = static_cast<Kit const*>(output)->firstDrum; d != nullptr; d = d->next) {
+			for (Drum const* d : static_cast<Kit const*>(output)->drums()) {
 				if (d->type == DrumType::SOUND && soundRegistered(static_cast<SoundDrum const*>(d))) {
 					return true;
 				}
@@ -1313,12 +1313,8 @@ void Song::assignMissingIds() {
 		// again.
 		adoptOutput(o);
 		if (o->type == OutputType::KIT) {
-			for (Drum* d = static_cast<Kit*>(o)->firstDrum; d != nullptr; d = d->next) {
-				if (!d->id()) {
-					d->setId(generateNewDrumId());
-				}
-				// The drum already has its id (file-restored or just minted above), so adoptDrum binds without
-				// minting again.
+			// Each drum has its id (a kit holds only drums with ids), so adoptDrum binds without minting
+			for (Drum* d : static_cast<Kit*>(o)->pool().unordered()) {
 				adoptDrum(d);
 			}
 			// Its selection reaches its record once every drum has its id
@@ -1502,7 +1498,7 @@ void Song::removeDocOutput(Output* output) {
 		project.output_structure.remove(*output->id());
 		deluge::bridge::forgetOutputMappings(*this, *output->id());
 		if (output->type == OutputType::KIT) { // a kit's rows go with it, their records too
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->docDrum_ != nullptr) {
 					removeDocDrum(drum);
 					drum->docDrum_ = nullptr;
@@ -2783,7 +2779,7 @@ traverseClips:
 			instrumentClip = (InstrumentClip*)clipInstance->clip;
 		}
 
-		NoteRow* noteRow = instrumentClip->getNoteRowForDrum(drum);
+		NoteRow* noteRow = instrumentClip->row_playing(drum); // the row holding the drum's params now
 		if (noteRow) {
 			return noteRow;
 		}
@@ -3121,7 +3117,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 		else if (output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)output;
 
-			for (Drum* drum = kit->firstDrum; drum; drum = drum->next) {
+			for (Drum* drum : kit->drums()) {
 				if (drum->type == DrumType::SOUND && drum->midiInput.containsSomething()
 				    && drum->midiInput.cable == &cable) {
 
@@ -3531,6 +3527,10 @@ int32_t Song::removeOutputFromMainList(
 	if (stopAnyAuditioningFirst) { // See comment above.
 		output->stopAnyAuditioning(modelStack);
 	}
+	// A kit off the list holds its rows itself
+	if (output->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));
+	}
 
 	// Remove the Output from the main list
 	Output** prevPointer;
@@ -3632,6 +3632,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	oldOutput->stopAnyAuditioning(modelStack);
+	// A kit off the list holds its rows itself
+	if (oldOutput->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(oldOutput));
+	}
 
 	// Remove the oldInstrument from the list of Instruments
 	Output** prevPointer;
@@ -3652,7 +3656,7 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		newOutput->setId(generateNewOutputId());
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
-	// The kit replaced takes its hibernated drums with it: nothing can re-add its rows
+	// The kit replaced takes its hibernated drums with it (nothing can re-add its rows), and holds its rows itself
 	if (oldOutput->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(oldOutput));
 	}
@@ -3869,6 +3873,7 @@ void Song::deleteOutput(Output* output) {
 	clearRecordingFromReferencesTo(output);
 	if (output->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));  // it outlives its song's records
 	}
 	for (int y = 0; y < 8; y++) {
 		auto& m = project.arrangement.session_macros[y];
@@ -4075,7 +4080,7 @@ void Song::syncSerialIdCountersFromLoaded() {
 	}
 	for (Output* output = live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type == OutputType::KIT) {
-			for (Drum* drum = ((Kit*)output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : ((Kit*)output)->drums()) {
 				advancePast(drumIdCounter_, drum->id());
 			}
 		}
@@ -4110,7 +4115,7 @@ Drum* Song::drumForId(uint32_t id) {
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		for (Drum* drum = ((Kit*)output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : ((Kit*)output)->drums()) {
 			if (drum->id() == id) {
 				return drum;
 			}
@@ -4524,7 +4529,7 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 		// For Kits, ensure that every audio Drum has a ParamManager somewhere
 		if (output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)output;
-			for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 					if (!live.param_backup.getPreferablyWithClip(soundDrum,
@@ -5371,6 +5376,10 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	oldOutput->stopAnyAuditioning(modelStack);
+	// A kit off the list holds its rows itself
+	if (oldOutput->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(oldOutput));
+	}
 
 	Output** prevPointer;
 	for (prevPointer = &live.media.first_output; *prevPointer != oldOutput; prevPointer = &(*prevPointer)->next) {}

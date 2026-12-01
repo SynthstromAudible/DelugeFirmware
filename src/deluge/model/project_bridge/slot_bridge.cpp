@@ -96,7 +96,7 @@ deluge::project::InstrumentSlot* slotOf(::Sound& sound) {
 		return static_cast<SoundInstrument*>(&output);
 	}
 	if (output.type == OutputType::KIT && address.kind == Kind::DRUM) {
-		for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit&>(output).drums()) {
 			if (drum->type == DrumType::SOUND && drum->id() == address.id) {
 				return static_cast<SoundDrum*>(drum);
 			}
@@ -290,7 +290,7 @@ void recordLoadedOutput(::Output& output, ::Song& song) {
 		record(*static_cast<SoundInstrument*>(&output));
 	}
 	else if (output.type == OutputType::KIT) {
-		for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit&>(output).drums()) {
 			if (drum->type == DrumType::SOUND) {
 				record(*static_cast<SoundDrum*>(drum));
 			}

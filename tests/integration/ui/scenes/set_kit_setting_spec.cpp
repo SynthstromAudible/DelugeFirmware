@@ -38,7 +38,8 @@ constexpr int32_t kKitDrums = 16;
 std::vector<int> disagreeing(spec::SongFixture& f, std::string_view path, std::string_view word) {
 	std::vector<int> found;
 	int index = 0;
-	for (Drum* drum = static_cast<Kit*>(f.instrument)->firstDrum; drum != nullptr; drum = drum->next, ++index) {
+	for (Drum* drum = static_cast<Kit*>(f.instrument)->drum_at(index); drum != nullptr;
+	     drum = static_cast<Kit*>(f.instrument)->drum_at(++index)) {
 		auto& sound = *static_cast<SoundDrum*>(drum);
 		const auto held = deluge::instruments::classic::setting_value(sound.state(), path);
 		auto* slot = f.song->project.resolveSlot(*deluge::bridge::slotAddressOf(sound));
@@ -82,9 +83,9 @@ describe set_kit_setting("one setting across a kit's sound drums, as one Edit", 
 	it("writes only the drums its fan-out rule picks, and passes over a drum that refuses the value", _ {
 		spec::SongFixture f = full_kit();
 		auto* kit = static_cast<Kit*>(f.instrument);
-		auto* mono = static_cast<SoundDrum*>(kit->firstDrum);
+		auto* mono = static_cast<SoundDrum*>(kit->drum_at(0));
 		deluge::edits::settingFor(*mono, "polyphonic", Value::makeScalar("mono"));
-		for (Drum* drum = mono->next; drum != nullptr; drum = drum->next) {
+		for (int32_t i = 1; Drum* drum = kit->drum_at(i); ++i) {
 			deluge::edits::settingFor(*static_cast<SoundDrum*>(drum), "polyphonic", Value::makeScalar("poly"));
 		}
 		const int before = deluge::instruments::classic::voicing(mono->state()).max_voices;
@@ -95,7 +96,7 @@ describe set_kit_setting("one setting across a kit's sound drums, as one Edit", 
 		expect(static_cast<int>(deluge::instruments::classic::voicing(mono->state()).max_voices)).to_equal(before);
 		// A saw drum does not take a sample's reverse: the rest of the kit does, and the Edit succeeds.
 		deluge::edits::settingFor(*mono, "osc1/type", Value::makeScalar("saw"));
-		for (Drum* drum = mono->next; drum != nullptr; drum = drum->next) {
+		for (int32_t i = 1; Drum* drum = kit->drum_at(i); ++i) {
 			deluge::edits::settingFor(*static_cast<SoundDrum*>(drum), "osc1/type", Value::makeScalar("sample"));
 		}
 		deluge::edits::SetKitSetting reverse{kit_id(f), "osc1/reversed", Value::makeNumber(1), {}};

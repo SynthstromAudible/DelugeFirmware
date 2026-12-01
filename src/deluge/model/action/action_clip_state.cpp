@@ -41,7 +41,7 @@ void ActionClipState::grabFromClip(Clip* thisClip) {
 		if (thisClip->output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)thisClip->output;
 			if (kit->selected_drum() != nullptr) {
-				if (kit->getDrumIndex(kit->selected_drum()) == -1) {
+				if (!kit->holds(kit->selected_drum())) {
 					kit->select_drum(nullptr); // a selection the kit does not hold
 				}
 				else {

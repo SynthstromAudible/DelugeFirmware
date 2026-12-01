@@ -215,7 +215,8 @@ builds only `golden-vt-render`.
 | spec-comparisons-selftest | unit | script | unit | gate | the spec-comparison check finds a comparison judged by a truth matcher and nothing else, and refuses only the sites a commit adds | tooling | pr | tooling | ~1s |
 | fixed-point-raw-selftest | unit | script | unit | gate | the fixed-point raw-arithmetic ratchet counts raw helper calls, DSP inline asm, seam views and typed-boundary crossings apart, outside comments | tooling | pr | tooling | ~1s |
 | fixed-point-raw | unit | script | unit | gate | raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink | all | pr | tooling | ~2s |
-| kit-row-writes | unit | script | unit | gate | only the kit-row reconciler splices a kit's drum list | model, render-data | pr | tooling | ~2s |
+| kit-row-writes | unit | script | unit | gate | only the kit-row reconciler writes the drum pool of a kit on a track | model, render-data | pr | tooling | ~2s |
+| kit-drum-list | unit | script | unit | gate | a kit has no drum list: its order is its rows record and its drums a pool by id | model, render-data | pr | tooling | ~2s |
 | render-instance-reads | unit | script | unit | gate | no file under src/ names an output's instance list: the instances are the model records' | model, render-data | pr | tooling | ~2s |
 | spec-comparisons | unit | script | unit | gate | no C++ spec judges a comparison with to_be_true(), to_be_false(), to_be_truthy() or to_be_falsy(), so every failed comparison prints its values | all | pr | tooling | ~2s |
 | dx7-presets | unit | script | unit | gate | the render presets in DX7 mode are as recorded, and none holds a DX7 on an oscillator | synth, render-data, tooling | pr | tooling | ~1s |

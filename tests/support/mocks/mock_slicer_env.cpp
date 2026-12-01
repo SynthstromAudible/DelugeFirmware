@@ -138,7 +138,6 @@ void resetSlicerEnv() {
 	new (&g_range.get()->sampleHolder.filePath) std::string();
 	new (&g_sample.get()->filePath) std::string("SAMPLES/SLICE.WAV");
 
-	g_kit.get()->firstDrum = static_cast<Drum*>(g_drum.get());
 	// The drum's record, which the slicer's zone edits copy, change and hand to applyRanges: one range, as the mock's
 	// first range is.
 	static deluge::instruments::classic::SoundState record;
@@ -325,7 +324,7 @@ DELUGE_STUB_FN(stub_modFxDtor, "_ZN6deluge7effects5ModFxD1Ev")
 DELUGE_STUB_FN(stub_granularDtor, "_ZN6deluge7effects8GranularD1Ev")
 DELUGE_STUB_FN(stub_sampleHolderForVoiceClaimClusterReasons, "_ZN20SampleHolderForVoice19claimClusterReasonsEbi")
 DELUGE_STUB_FN(stub_paramManagerForTimelineCtor, "_ZN23ParamManagerForTimelineC1Ev")
-DELUGE_STUB_RET(stub_kitGetDrumFromIndex, "_ZN3Kit16getDrumFromIndexEi", Drum*, static_cast<Drum*>(g_drum.get()))
+DELUGE_STUB_RET(stub_kitDrumAt, "_ZNK3Kit7drum_atEi", Drum*, static_cast<Drum*>(g_drum.get()))
 DELUGE_STUB_FN(stub_kitResetDrumTempValues, "_ZN3Kit19resetDrumTempValuesEv")
 DELUGE_STUB_FN(stub_kitAddDrum, "_ZN3Kit7addDrumEP4DrumP4Song")
 DELUGE_STUB_FN(stub_drumCtor, "_ZN4DrumC2EN6deluge7project8DrumTypeE")

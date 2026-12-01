@@ -97,7 +97,7 @@ deluge::ui::controls::KnobFocus knobFocusFromStack(::Song& song, const ModelStac
 			}
 			if (output->type == OutputType::KIT) {
 				auto& kit = static_cast<::Kit&>(*output);
-				for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+				for (Drum* drum : kit.drums()) {
 					if (drum->type == DrumType::SOUND && deluge::model::owner_of(*drum) == owner) {
 						focus = drumFocus(kit, *static_cast<::SoundDrum*>(drum), clip);
 						break;

@@ -183,7 +183,7 @@ public:
 				return false;
 			}
 			bool took = true;
-			for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
 				if (drum->type == DrumType::SOUND && drum->id()) {
 					took = one({project::SlotAddress::Kind::DRUM, *drum->id()}, std::nullopt) && took;
 				}

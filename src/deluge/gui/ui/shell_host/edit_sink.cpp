@@ -97,7 +97,7 @@ bool silences_kit_arp(const deluge::ui::scenes::bind::Target& target, const plug
 /// @param kit The kit.
 /// @return True when one of its drums is a sound.
 bool has_sound_drum(const Kit& kit) {
-	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (const Drum* drum : kit.drums()) {
 		if (drum->type == DrumType::SOUND) {
 			return true;
 		}
@@ -485,7 +485,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
-		for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : kit->drums()) {
 			const auto lane = drum->type == DrumType::SOUND ? bridge::laneAddressOf(*drum, *currentSong) : std::nullopt;
 			if (!lane || project::sound_routing(currentSong->project, *lane) == nullptr) {
 				continue;

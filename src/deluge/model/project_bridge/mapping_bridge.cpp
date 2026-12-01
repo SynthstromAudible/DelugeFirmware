@@ -131,7 +131,7 @@ bool bringsBindings(Output& output) {
 	if (output.type != OutputType::KIT) {
 		return false;
 	}
-	for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : static_cast<Kit&>(output).drums()) {
 		if (drum->muteMIDICommand.containsSomething() || drum->midiInput.containsSomething()
 		    || (drum->type == DrumType::SOUND && !knobsOf(*drum)->loaded.empty())) {
 			return true;
@@ -161,7 +161,7 @@ void recordOutputBindings(Output& output, ::Song& song) {
 	if (output.type != OutputType::KIT) {
 		return;
 	}
-	for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : static_cast<Kit&>(output).drums()) {
 		recordDrumBindings(*drum, song);
 	}
 }
@@ -361,7 +361,7 @@ struct HeldIds {
 				if (output->type != OutputType::KIT) {
 					continue;
 				}
-				for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+				for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 					if (drum->id()) {
 						drums.push_back(*drum->id());
 					}
@@ -724,7 +724,7 @@ std::vector<uint32_t> rowIdsOf(const ::Output* output) {
 	if (output == nullptr || output->type != OutputType::KIT) {
 		return rows;
 	}
-	for (const Drum* drum = static_cast<const Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+	for (const Drum* drum : static_cast<const Kit*>(output)->drums()) {
 		if (drum->id()) {
 			rows.push_back(*drum->id());
 		}
@@ -756,7 +756,7 @@ void recordMovedDrumCommands(::Kit& kit, std::span<const Mapping> before, std::s
                              ::Song& song) {
 	// The writes the render held since @p before was taken land after the moves (the rebuild below), so a forget among
 	// them is not undone by a moved command.
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		if (!drum->id()) {
 			continue;
 		}

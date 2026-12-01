@@ -1715,35 +1715,22 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: the republished snapshot is walked");
 
-	// A kit's drums are the track table's rows, which hold only drums the records name: a reader of a kit holding more
-	// (a drum with no id has no record) reads its list
+	// A kit's drums are the track table's rows; a kit the table does not hold (one not yet on the song's list) is read
+	// from its own rows and its pool
 	ParamManagerForTimeline kit_params;
 	Instrument* kit_output = StorageManager::createNewInstrument(OutputType::KIT, &kit_params);
-	ctx.song.addOutput(kit_output);
 	auto& kit = *static_cast<Kit*>(kit_output);
-	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) != nullptr, "render topology: a kit with no rows is whole");
 	GateDrum drum;
-	{
-		AudioExcludedSection section;
-		drum.next = kit.firstDrum;
-		kit.firstDrum = &drum;
-		deluge::bridge::mark_topology_dirty();
-	}
-	deluge::bridge::refresh_topology_if_dirty();
+	kit.addDrum(&drum);
 	std::vector<Drum*> scratch;
 	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
-	      "kit rows: a drum the table does not hold is read from the kit's list");
-	drum.setId(0x7e570001);
+	      "kit rows: a kit the table does not hold is read from its rows and pool");
+	ctx.song.addOutput(kit_output);
 	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) != nullptr, "render topology: a kit with a row is whole");
 	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
-	      "kit rows: a drum the records do not name is read from the kit's list");
-	{
-		AudioExcludedSection section;
-		kit.firstDrum = drum.next;
-		drum.next = nullptr;
-		deluge::bridge::mark_topology_dirty();
-	}
+	      "kit rows: a kit the table holds is read from the table");
+	kit.removeDrum(&drum); // the kit hands the drum back before it goes
 	ctx.song.removeOutputFromMainList(kit_output);
 	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names the drum or the kit now
 	void* kit_memory = dynamic_cast<void*>(kit_output);

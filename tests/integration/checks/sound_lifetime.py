@@ -48,7 +48,8 @@ Gate sound-lifetime:
     drumsWithRenderingActive, Kit::removeDrum, the note row's reassignment, then AudioEngine::retire; the only
     drum-delete site that can reach a sounding drum, since the preset-replace site kills the voices first and the
     folder-import, slicer and instrument-load sites only drop drums that never sounded) -- and requires
-    Sound::soundsDestroyedWithLiveVoices() to be 0 for every path. Every deletion retires: the render ends the voices
+    Sound::soundsDestroyedWithLiveVoices() to be 0 for every path, and retireViolations=0 (each of the path's Sounds,
+    a kit's drums among them, let go of by the render before it is destroyed). Every deletion retires: the render ends the voices
     and deregisters the Sounds at the top of its next block and the memory is freed by the first reclaim after that once
     two blocks have begun, so each count is read after settle blocks, a leg whose objects are still waiting then fails,
     and SL-RECLAIM requires nothing retired to be left waiting at the end. SL-OPPORTUNISTIC requires a retire to free an
@@ -73,6 +74,12 @@ def check(gate, run):
         if not run.has_line(f"{leg} destroyedWithLiveVoices=0"):
             gate.fail(
                 f"{_lines(run, f'{leg} destroyedWithLiveVoices=')}: a Sound was destroyed with live voices"
+            )
+            return
+        # The render let go of each of the deletion's Sounds (out of its registry) before it was destroyed
+        if not run.has_line(f"{leg} retireViolations=0"):
+            gate.fail(
+                f"{_lines(run, f'{leg} retireViolations=')}: a Sound was destroyed before the render let go of it"
             )
             return
 

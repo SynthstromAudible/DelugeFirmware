@@ -115,11 +115,13 @@ void MappingSnapshot::copyOwners(::Song& song) {
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		uint32_t ordinal = 0;
-		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next, ordinal++) {
-			if (drum->id()) {
-				rows.push_back({*drum->id(), *output->id(), ordinal});
+		const auto* kit = static_cast<Kit*>(output);
+		uint32_t ordinal = 0; // a row's place in its kit's rows, a row whose drum is not built counted
+		for (const deluge::project::KitRow& row : kit->rows_view().rows) {
+			if (kit->drum(row.id) != nullptr) {
+				rows.push_back({std::to_underlying(row.id), *output->id(), ordinal});
 			}
+			ordinal++;
 		}
 	}
 	for (int32_t c = 0; c < std::ssize(song.live.clips.session_clips); c++) {

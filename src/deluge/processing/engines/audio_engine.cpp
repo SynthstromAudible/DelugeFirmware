@@ -266,7 +266,7 @@ void letGoOfSong(Song* song) {
 			}
 			else if (output->type == OutputType::KIT) {
 				auto* kit = static_cast<Kit*>(output);
-				for (Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+				for (Drum* d : kit->pool().unordered()) { // a song let go of: no order
 					if (d->type == DrumType::SOUND) {
 						mark(*static_cast<SoundDrum*>(d));
 						// Out of the kit's rendering list too: ending the voices does not take it out (a drum leaves
@@ -299,7 +299,7 @@ void letGo(const RetireRequest& r) {
 		}
 		else if (r.output->type == OutputType::KIT) {
 			auto* kit = static_cast<Kit*>(r.output);
-			for (Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+			for (Drum* d : kit->pool().unordered()) { // an output let go of: no order
 				if (d->type == DrumType::SOUND) {
 					letGoOfSound(*static_cast<SoundDrum*>(d));
 					// As for a song's kits in letGoOfSong(): out of the rendering list before ~Kit destroys it.
@@ -329,8 +329,8 @@ void checkLetGoBeforeDestroy(Output* output, SoundDrum* drum) {
 		reachable = stillRegistered(static_cast<SoundInstrument*>(output));
 	}
 	else if (output->type == OutputType::KIT) {
-		for (Drum* d = static_cast<Kit*>(output)->firstDrum; d != nullptr && !reachable; d = d->next) {
-			reachable = d->type == DrumType::SOUND && stillRegistered(static_cast<SoundDrum*>(d));
+		for (Drum* d : static_cast<Kit*>(output)->pool().unordered()) {
+			reachable = reachable || (d->type == DrumType::SOUND && stillRegistered(static_cast<SoundDrum*>(d)));
 		}
 	}
 	if (reachable) {

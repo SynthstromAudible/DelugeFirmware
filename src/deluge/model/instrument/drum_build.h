@@ -30,7 +30,7 @@ namespace deluge::model {
 
 /// @brief A runtime drum built from its record: its kind and id, bound to the record (name, channel and note are the
 ///        record's), a sound playing the record's state and routing, its knobs and arp settings the record's. The
-///        drum is not linked into @p kit's list and loads no sample: the caller does both.
+///        drum is not in @p kit's pool and loads no sample: the caller does both.
 ///
 /// A kit row's params are not the drum's: they are each clip row's (`NoteRow::paramManager`), or, for a drum no row
 /// plays, the song's `param_backup` under the drum's id, which the bound drum finds.

@@ -107,6 +107,8 @@ bool g_inSong = false;
 uint32_t g_timerAtNoteOn = 0;
 /// The counter before the deletion.
 int32_t g_before = 0;
+/// AudioEngine::retireViolations() when the running leg's deletion began.
+std::size_t g_violationsBefore = 0;
 /// Which step of the deletion is running, for the abort report: a deletion that aborts has no other way to say where.
 const char* volatile g_step = nullptr;
 /// The handlers the deletion's own replaced, restored at the report.
@@ -510,6 +512,7 @@ void runTick() {
 	}
 	case Stage::Delete: {
 		g_before = Sound::soundsDestroyedWithLiveVoices();
+		g_violationsBefore = AudioEngine::retireViolations();
 		g_step = nullptr;
 		g_terminated = false;
 		// The handlers stay in until the report: the deletion hands the leg's objects to the render, and they are
@@ -535,6 +538,8 @@ void runTick() {
 		std::set_terminate(g_previousTerminate);
 		g_step = nullptr;
 		printf("SL-%s destroyedWithLiveVoices=%d\n", legName(g_leg), Sound::soundsDestroyedWithLiveVoices() - g_before);
+		printf("SL-%s retireViolations=%u\n", legName(g_leg),
+		       static_cast<unsigned>(AudioEngine::retireViolations() - g_violationsBefore));
 		fflush(stdout);
 		if (AudioEngine::retiredPending() != 0) {
 			// The count covers only what was destroyed: an object still waiting would not be in it.

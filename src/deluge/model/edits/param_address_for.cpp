@@ -42,7 +42,7 @@ std::optional<deluge::project::ParamAddress> backedOwnerOf(::Song& song, const d
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 			if (deluge::model::owner_of(*drum) == owner) {
 				const std::optional<uint32_t> id = drum->id();
 				return id ? std::optional{deluge::project::ParamAddress{.owner = deluge::project::OwnerId::drum(*id)}}

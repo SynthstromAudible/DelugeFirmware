@@ -810,7 +810,7 @@ bool setupLeg() {
 		           : setupFailed("no memory for two note rows");
 	case Leg::RenderAlloc: {
 		// Notes on the drum's row every 24 ticks, so the drum starts and stops sounding on the render.
-		Drum* drum = g_kit->firstDrum;
+		Drum* drum = g_kit->drum_at(0);
 		g_row = (drum != nullptr) ? g_clip->getNoteRowForDrum(drum, &g_rowIndex) : nullptr;
 		if (g_row == nullptr) {
 			return setupFailed("the kit clip has no note row for its drum");
@@ -834,8 +834,12 @@ bool setupLeg() {
 		}
 		const deluge::serialization::Value choke = deluge::serialization::Value::makeScalar(
 		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::CHOKE)));
-		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->firstDrum), "polyphonic", choke);
+		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "polyphonic", choke);
 		deluge::edits::settingFor(*second, "polyphonic", choke);
+		// Saws, which sound until something ends them: a choke is what ends one
+		const deluge::serialization::Value saw = deluge::serialization::Value::makeScalar("saw");
+		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "osc1/type", saw);
+		deluge::edits::settingFor(*second, "osc1/type", saw);
 		g_drum = second;
 		return true;
 	}
@@ -885,7 +889,7 @@ bool setupLeg() {
 	case Leg::DrumDel: {
 		// A second drum, so the kit keeps one, and the first drum's volume turned: its automation store is in the
 		// song's backed params, which deleting the drum drops.
-		g_drum = static_cast<SoundDrum*>(g_kit->firstDrum);
+		g_drum = static_cast<SoundDrum*>(g_kit->drum_at(0));
 		g_row = (g_drum != nullptr) ? g_clip->getNoteRowForDrum(g_drum, &g_rowIndex) : nullptr;
 		if (g_row == nullptr || makeDrum(g_kit) == nullptr) {
 			return setupFailed("the kit clip has no note row for its drum, or no second drum");
@@ -920,7 +924,7 @@ bool setupLeg() {
 		return true;
 	case Leg::RowDel: {
 		// The kit clip's one row, for its one drum.
-		Drum* drum = g_kit->firstDrum;
+		Drum* drum = g_kit->drum_at(0);
 		g_row = (drum != nullptr) ? g_clip->getNoteRowForDrum(drum, &g_rowIndex) : nullptr;
 		return (g_row != nullptr) ? true : setupFailed("the kit clip has no note row for its drum");
 	}
@@ -1289,7 +1293,7 @@ void editLeg() {
 		g_step = "noteOn";
 		// An audition's note-on, from the interaction tier: the drum starts rendering (its kit's rendering set gains
 		// it) while the render may be walking that set.
-		auto* drum = static_cast<SoundDrum*>(g_kit->firstDrum);
+		auto* drum = static_cast<SoundDrum*>(g_kit->drum_at(0));
 		NoteRow* row = g_clip->getNoteRowForDrum(drum);
 		if (drum == nullptr || row == nullptr) {
 			setupFailed("the kit clip has no drum with a note row");
@@ -1305,7 +1309,7 @@ void editLeg() {
 		g_step = "choke";
 		// The two drums sound in turn from the interaction tier, each choking the other, while the render walks the
 		// kit's rendering drums as they start and stop.
-		auto* first = static_cast<SoundDrum*>(g_kit->firstDrum);
+		auto* first = static_cast<SoundDrum*>(g_kit->drum_at(0));
 		NoteRow* row = g_clip->getNoteRowForDrum(first);
 		if (row == nullptr) {
 			setupFailed("the kit clip has no note row for its first drum");
@@ -1319,6 +1323,21 @@ void editLeg() {
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 			renderBlocks(10);
 		}
+		// Then the first sounds (a saw sustains), and the second's note-on chokes it: the first falls silent within a
+		// block
+		auto sound = [&](SoundDrum* drum) {
+			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
+			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			drum->noteOn(ms, kVelocity, zeroMPEValues);
+		};
+		sound(first);
+		renderBlocks(5);
+		const size_t before = first->numActiveVoices();
+		sound(g_drum);
+		renderBlocks(1);
+		printf("CG-CHOKE firstBefore=%d firstAfter=%zu\n", before != 0 ? 1 : 0, first->numActiveVoices());
+		fflush(stdout);
 		break;
 	}
 	case Leg::VoicePoly: {
@@ -1369,7 +1388,7 @@ void editLeg() {
 		// Then the drum's own delay, sounding with each of its notes: it starts, has its rate stepped past double, down
 		// and below half (each a new tape grown and swapped in), and abandons its tapes between the notes.
 		constexpr int32_t kRate = static_cast<int32_t>(deluge::modulation::params::GLOBAL_DELAY_RATE);
-		auto* drum = static_cast<SoundDrum*>(g_kit->firstDrum);
+		auto* drum = static_cast<SoundDrum*>(g_kit->drum_at(0));
 		const auto turnDrum = [&](int32_t id, int32_t value) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			turnParam(setupModelStackWithTimelineCounter(memory, currentSong, g_clip)

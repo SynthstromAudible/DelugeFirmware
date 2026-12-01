@@ -918,7 +918,7 @@ void deleteLeg() {
 /// in the set of drums the kit's render walks. Compared by value only: the drum may be freed.
 void printDrumDangling() {
 	bool inKit = false;
-	for (Drum const* drum = g_kit->firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum const* drum : g_kit->drums()) {
 		inKit = inKit || drum == g_drum;
 	}
 	printf("CL-DANGLING leg=%s inKit=%d renderingActive=%d\n", legName(g_leg), inKit ? 1 : 0,

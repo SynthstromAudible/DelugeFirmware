@@ -17,14 +17,17 @@
 
 #pragma once
 
+#include <optional>
 #include <span>
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "model/fx/track_channel.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/rendering_drums.h"
 #include "modulation/arpeggiator.h"
+#include "project/topology/topology.h"
 #include "util/containers.h"
 #include "util/functions.h"
 class InstrumentClip;
@@ -38,7 +41,14 @@ class ModelStackWithNoteRow;
 enum class MIDIMatchType;
 namespace deluge::model {
 void reconcile_kit(::Song& song, ::Kit& kit);
+void release_kit_rows(::Song& song, ::Kit& kit);
+} // namespace deluge::model
+namespace deluge::project {
+struct Kit;
 }
+namespace deluge::model {
+deluge::project::Kit* kit_record(::Song& song, const ::Kit& kit);
+} // namespace deluge::model
 
 class Kit final : public Instrument {
 public:
@@ -52,16 +62,11 @@ public:
 	ArpeggiatorForKit arpeggiator;
 	ArpeggiatorSettings defaultArpSettings;
 
-	Drum* getNextDrum(Drum* fromSoundSource);
-	Drum* getPrevDrum(Drum* fromSoundSource);
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	void addDrum(Drum* newDrum, Song* adoptSong = nullptr);
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	Drum* getFirstUnassignedDrum(InstrumentClip* clip);
 	~Kit() override;
-	int32_t getDrumIndex(Drum* drum);
-	Drum* getDrumFromIndex(int32_t index);
-	Drum* getDrumFromIndexAllowNull(int32_t index);
 	/// @brief The row whose id is @p id.
 	/// @param id A row's id.
 	/// @return The row, or nullptr when the kit has none with that id.
@@ -145,15 +150,39 @@ public:
 
 	char const* getXMLTag() override { return "kit"; }
 
-	Drum* firstDrum;
-
 	/// @brief The selected row's drum, or nullptr.
 	[[nodiscard]] Drum* selected_drum() const { return selected_drum_; }
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
-	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
-	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
+	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
+	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
+	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
+	/// @brief The kit's drum with id @p id, or nullptr.
+	[[nodiscard]] Drum* drum(deluge::project::KitRowId id) const noexcept { return pool_.find(id); }
+	/// @brief The kit's drums, by id and in no order (a walk that needs none: let-go, teardown).
+	[[nodiscard]] const deluge::model::DrumPool& pool() const noexcept { return pool_; }
+	/// @brief The kit's rows as they stand, created nowhere (a reader on a hot path or the render): its song's track's
+	///        record when one holds them, else the kit's own.
+	[[nodiscard]] const deluge::project::Kit& rows_view() const;
+	/// @brief The kit's drums in its rows' order (rows_view()), each from the pool.
+	[[nodiscard]] deluge::model::RowDrums drums() const { return deluge::model::RowDrums{*this}; }
+	/// @brief How many rows the kit has (rows_view()).
+	[[nodiscard]] int32_t row_count() const;
+	/// @brief [interaction] Calls @p fn(Drum&) for each row's drum, in row order (a row whose drum is not built yet
+	///        skipped).
+	template <class Fn>
+	void for_each_drum(Fn&& fn) {
+		for (Drum* drum : drums()) {
+			fn(*drum);
+		}
+	}
+	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
+	[[nodiscard]] Drum* drum_at(int32_t index) const;
+	/// @brief Whether @p drum is one of the kit's.
+	[[nodiscard]] bool holds(const Drum* drum) const noexcept;
+	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
+	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
 	void resolve_selected_drum();
 
@@ -202,10 +231,10 @@ private:
 	                       int32_t readAutomationUpToPos);
 	void writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* paramManagerForDrum, bool savingSong,
 	                     int32_t* selectedDrumIndex, int32_t* drumIndex, Song* song);
-	void removeDrumFromLinkedList(Drum* drum);
+	/// @brief Take @p drum out of the pool and the kit's own rows (a kit no track's record holds).
+	void remove_from_pool(Drum* drum);
 	void drumRemoved(Drum* drum);
-	/// @brief Make the kit's list exactly @p drums, in that order (the kit-row reconciler's alone: the records say
-	///        what the list holds).
+	/// @brief Make the kit's pool exactly @p drums (the kit-row reconciler's alone: the records say what it holds).
 	/// @param drums The drums, each with `kit` this kit.
 	/// @param song  The song the kit is part of.
 	void relink_drums(std::span<Drum* const> drums, const Song& song);
@@ -213,6 +242,8 @@ private:
 	///        through the retire list.
 	void discard_pruned_drum(Song& song, Drum* drum);
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
+	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
+	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
 	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp
@@ -223,4 +254,9 @@ private:
 
 	/// The selected row's drum, as the kit's record names it (`DocOutput::selected_drum`).
 	Drum* selected_drum_{nullptr};
+	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
+	deluge::project::Kit own_rows_;
+	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
+	mutable Song* rows_song_{nullptr};
+	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 };

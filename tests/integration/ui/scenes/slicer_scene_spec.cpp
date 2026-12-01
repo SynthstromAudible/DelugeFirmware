@@ -1001,7 +1001,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.settle(30);
 		const int32_t after_two = static_cast<int32_t>(slicer_scene().mode());
 		// Main's own arm, from main's own state, as `slicer/x_enc modes` holds it. Its
-		// `AudioEngine::stopAnyPreviewing()` and `getCurrentKit()->firstDrum->killAllVoices()` both need
+		// `AudioEngine::stopAnyPreviewing()` and `getCurrentKit()->drum_at(0)->killAllVoices()` both need
 		// a booted engine and a kit clip, so the row is the arm's mode arithmetic run exactly as main
 		// writes it -- see `SliceOps` for why the two calls are behind the boundary rather than here.
 		expect(std::vector<std::string>{std::to_string(after_one), std::to_string(after_two)})

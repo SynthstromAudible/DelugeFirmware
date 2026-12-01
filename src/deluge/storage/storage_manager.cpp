@@ -356,7 +356,7 @@ paramManagersMissing:
 	// For Kits, ensure that every audio Drum has a ParamManager somewhere
 	if (newInstrument->type == OutputType::KIT) {
 		Kit* kit = (Kit*)newInstrument;
-		for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+		for (Drum* thisDrum : kit->drums()) {
 			if (thisDrum->type == DrumType::SOUND) {
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 

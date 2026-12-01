@@ -133,7 +133,7 @@ void forEachSound(Output& output, const std::function<void(Sound&, const char*)>
 		visit(*static_cast<SoundInstrument*>(&output), "synth");
 	}
 	else if (output.type == OutputType::KIT) {
-		for (Drum* drum = static_cast<Kit*>(&output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(&output)->drums()) {
 			if (drum->type == DrumType::SOUND) {
 				visit(*static_cast<SoundDrum*>(drum), "drum");
 			}
@@ -598,7 +598,7 @@ int affectEntireRangeLeg(Kit& kit, Song& song) {
 	deluge::edits::Context ctx{song, song.project};
 	std::vector<SoundDrum*> nudgedDrums;
 	std::vector<std::vector<deluge::synth::SourceRange>> before;
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		auto* soundDrum = drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum) : nullptr;
 		const auto address = soundDrum != nullptr ? deluge::bridge::slotAddressOf(*soundDrum) : std::nullopt;
 		if (!address || !playsSamples(*soundDrum, "osc1/loopMode") || soundDrum->sourceResources[0].ranges.empty()) {
@@ -633,7 +633,7 @@ int affectEntireRangeLeg(Kit& kit, Song& song) {
 int affectEntireLeg(Kit& kit, Song& song, std::string_view path, const Value& value) {
 	deluge::edits::Context ctx{song, song.project};
 	std::vector<SoundDrum*> taking;
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		auto* soundDrum = drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum) : nullptr;
 		const auto address = soundDrum != nullptr ? deluge::bridge::slotAddressOf(*soundDrum) : std::nullopt;
 		if (!address) {
@@ -697,7 +697,7 @@ int settingsOf(Output& output, Song& song) {
 			code = affectEntireRangeLeg(static_cast<Kit&>(output), song);
 		}
 		// A kit of sample drums is made mixed: its first sound drum's oscillator becomes a saw, which plays no samples.
-		for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit&>(output).drums()) {
 			if (drum->type != DrumType::SOUND) {
 				continue;
 			}
@@ -872,7 +872,7 @@ void collectBoundSounds(Output& output, std::vector<Sound*>& sounds) {
 		sounds.push_back(static_cast<SoundInstrument*>(&output));
 	}
 	else if (output.type == OutputType::KIT) {
-		for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit&>(output).drums()) {
 			if (drum->type == DrumType::SOUND) {
 				sounds.push_back(static_cast<SoundDrum*>(drum));
 			}
@@ -1029,7 +1029,7 @@ int sharedDrumIdLeg(std::string_view bytes, deluge::storage::DocumentFormat form
 				continue;
 			}
 			int32_t sounds = 0;
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->type == DrumType::SOUND && ++sounds == 3 && drum->id() != std::optional<uint32_t>{1}) {
 					std::fprintf(io.err, "drum lost its file id in kit %s\n", output->name.c_str());
 					return 3;
@@ -1048,7 +1048,7 @@ int sharedDrumIdLeg(std::string_view bytes, deluge::storage::DocumentFormat form
 			continue;
 		}
 		std::vector<const void*> records;
-		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 			if (drum->type != DrumType::SOUND || drum->docDrum_ == nullptr) {
 				continue;
 			}

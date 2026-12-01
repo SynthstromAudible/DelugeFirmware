@@ -84,7 +84,7 @@ void forEachSound(Output& output, const std::function<void(Sound&, const std::st
 		visit(*static_cast<SoundInstrument*>(&output), "synth " + output.name);
 	}
 	else if (output.type == OutputType::KIT) {
-		for (Drum* drum = static_cast<Kit*>(&output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(&output)->drums()) {
 			if (drum->type == DrumType::SOUND) {
 				visit(*static_cast<SoundDrum*>(drum), "kit " + output.name + " drum " + drum->name());
 			}
@@ -417,7 +417,7 @@ std::string kit_incoherence(const Kit& kit, const deluge::project::Track& track)
 	}
 	const auto& rows = track.device.kit->rows;
 	size_t i = 0;
-	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next, ++i) {
+	for (const Drum* drum = kit.drum_at(i); drum != nullptr; drum = kit.drum_at(++i)) {
 		if (i >= rows.size() || !drum->id() || rows[i].id != deluge::project::KitRowId{*drum->id()}) {
 			return "track " + std::to_string(std::to_underlying(track.id)) + ": kit " + mismatch("rows", i);
 		}

@@ -72,7 +72,7 @@ void arpSettingFor(::ArpeggiatorSettings& arp, std::string_view path, serializat
 			if (output->type != OutputType::KIT) {
 				continue;
 			}
-			for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
 				if (&drum->arpSettings == &arp) {
 					laneArpSettingFor(*drum, path, std::move(value));
 					return;

@@ -42,7 +42,6 @@
 #include <string.h>
 
 Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
-	next = nullptr;
 
 	earlyNoteVelocity = 0;
 	earlyNoteStillActive = false;

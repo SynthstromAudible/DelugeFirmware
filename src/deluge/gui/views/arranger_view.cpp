@@ -784,7 +784,7 @@ Drum* ArrangerView::getDrumForAudition(Kit* kit) {
 	if (!drum) {
 		drum = kit->selected_drum();
 		if (!drum) {
-			drum = kit->firstDrum;
+			drum = kit->drum_at(0);
 		}
 	}
 

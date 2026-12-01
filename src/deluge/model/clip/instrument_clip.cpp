@@ -26,6 +26,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
@@ -530,7 +531,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 
 		Action* action = nullptr;
 
-		for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+		for (Drum* thisDrum : kit->drums()) {
 
 			int32_t velocity = thisDrum->earlyNoteVelocity;
 
@@ -1184,6 +1185,27 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineC
 }
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
+	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
+
+	// The interaction tier reads the model: the row whose link names the drum. The render reads its own view, the rows'
+	// cached drums below (one word each, which the track table's shadow holds to the links), since a link is written
+	// with the render running. A clip with no records links none of its rows: the cache finds those.
+	if (drum != nullptr && drum->id() && !deluge::memory::onRenderTier()) {
+		const deluge::project::KitRowId row_id{*drum->id()};
+		for (int32_t i = 0; i < numRows; i++) {
+			if (noteRows[i].doc_kit_row() == row_id) {
+				if (getIndex) {
+					*getIndex = i;
+				}
+				return &noteRows[i];
+			}
+		}
+	}
+
+	return row_playing(drum, getIndex);
+}
+
+NoteRow* InstrumentClip::row_playing(Drum* drum, int32_t* getIndex) {
 	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
 
 	// A SoundDrum has at most one row in a clip, so if the row where it was last found still has it, it is the one: a
@@ -2215,7 +2237,14 @@ void InstrumentClip::assignDrumsToNoteRows(ModelStackWithTimelineCounter* modelS
 
 	Kit* kit = (Kit*)output;
 
-	Drum* nextPotentiallyUnassignedDrum = kit->firstDrum;
+	// A cursor through the kit's drums, in its rows' order
+	const deluge::model::RowDrums kitDrums = kit->drums();
+	auto drumCursor = kitDrums.begin();
+	const auto advanceDrum = [&]() -> Drum* {
+		++drumCursor;
+		return drumCursor != kitDrums.end() ? *drumCursor : nullptr;
+	};
+	Drum* nextPotentiallyUnassignedDrum = drumCursor != kitDrums.end() ? *drumCursor : nullptr;
 
 	// We first need to know whether any NoteRows already have a Drum
 	int32_t firstNoteRowToHaveADrum = -1;
@@ -2243,7 +2272,7 @@ void InstrumentClip::assignDrumsToNoteRows(ModelStackWithTimelineCounter* modelS
 			// bottom, it'll take us up to the drum in question
 		}
 		else {
-			maxNumNoteRowsToInsertAtBottom = kit->getDrumIndex(lowestDrumOnscreen) - firstNoteRowToHaveADrum;
+			maxNumNoteRowsToInsertAtBottom = kit->index_of(lowestDrumOnscreen).value_or(-1) - firstNoteRowToHaveADrum;
 		}
 
 insertSomeAtBottom:
@@ -2252,7 +2281,7 @@ insertSomeAtBottom:
 		while (nextPotentiallyUnassignedDrum && numNoteRowsInsertedAtBottom < maxNumNoteRowsToInsertAtBottom) {
 
 			Drum* thisDrum = nextPotentiallyUnassignedDrum;
-			nextPotentiallyUnassignedDrum = nextPotentiallyUnassignedDrum->next;
+			nextPotentiallyUnassignedDrum = advanceDrum();
 
 			// If this Drum is already assigned to a NoteRow...
 			if (thisDrum->noteRowAssignedTemp) {
@@ -2297,7 +2326,7 @@ noUnassignedDrumsLeft:
 			}
 
 			while (nextPotentiallyUnassignedDrum->noteRowAssignedTemp) {
-				nextPotentiallyUnassignedDrum = nextPotentiallyUnassignedDrum->next;
+				nextPotentiallyUnassignedDrum = advanceDrum();
 				if (!nextPotentiallyUnassignedDrum) {
 					goto noUnassignedDrumsLeft;
 				}
@@ -2307,7 +2336,7 @@ noUnassignedDrumsLeft:
 			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
 
 			thisNoteRow->setDrum(nextPotentiallyUnassignedDrum, kit, modelStackWithNoteRow);
-			nextPotentiallyUnassignedDrum = nextPotentiallyUnassignedDrum->next;
+			nextPotentiallyUnassignedDrum = advanceDrum();
 
 			if (shouldGiveMIDICommandsToDrums) {
 				thisNoteRow->giveMidiCommandsToDrum();
@@ -2325,7 +2354,7 @@ noUnassignedDrumsLeft:
 	// NoteRow, and make them one
 	else {
 
-		for (; nextPotentiallyUnassignedDrum; nextPotentiallyUnassignedDrum = nextPotentiallyUnassignedDrum->next) {
+		for (; nextPotentiallyUnassignedDrum; nextPotentiallyUnassignedDrum = advanceDrum()) {
 
 			// If this Drum is already assigned to a NoteRow...
 			if (nextPotentiallyUnassignedDrum->noteRowAssignedTemp) {
@@ -2688,7 +2717,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 			std::optional<uint32_t> drum_id;
 			if (output->type == OutputType::KIT && thisNoteRow->drum) {
 				drum_id = thisNoteRow->drum->id();
-				if (((Kit*)output)->getDrumIndex(thisNoteRow->drum) == -1 || !drum_id) {
+				if (!((Kit*)output)->holds(thisNoteRow->drum) || !drum_id) {
 					continue;
 				}
 			}

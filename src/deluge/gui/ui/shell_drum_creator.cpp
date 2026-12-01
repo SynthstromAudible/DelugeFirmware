@@ -41,7 +41,7 @@ SoundDrum* creatorDrum = nullptr;
 
 /// Whether @p kit still holds @p drum: the guest's own loads can replace a kit's drums before it closes.
 bool kitHolds(const Kit& kit, const SoundDrum* drum) {
-	for (const Drum* d = kit.firstDrum; d != nullptr; d = d->next) {
+	for (const Drum* d : kit.drums()) {
 		if (d == drum) {
 			return true;
 		}

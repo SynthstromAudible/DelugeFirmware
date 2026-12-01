@@ -92,6 +92,7 @@ void move_kit_row(Context& ctx, ::Kit& kit, project::KitRowId id, int32_t to) {
 	const project::KitRow row = rows->rows[*from];
 	rows->rows.erase(rows->rows.begin() + *from);
 	rows->rows.insert(rows->rows.begin() + clamped(to, rows->rows.size()), row);
+	model::kit_rows_reordered(ctx.song);
 }
 
 Error set_note_row_kit_row(Context& ctx, ::InstrumentClip& clip, project::NoteRowId row,
