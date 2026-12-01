@@ -88,7 +88,7 @@ describe float_wavetable_rotate_spec_body("float wavetable rotation", ${
 	it("keeps the first 16 events per lane", _ {
 		wavetable::WrapEvents<4> events;
 		for (uint16_t i = 0; i < 20; ++i) {
-			events.add(1, {.index = i, .lane = 1, .sign = 1, .tau = 0.5f, .weight = 1.f});
+			events.add(1, {.index = i, .lane = 1, .sign = 1, .tau = 0.5f, .weight = 1.f, .y = 0.f});
 		}
 		expect(events.count(1)).to_equal(std::size_t{16});
 		expect(events.count(0)).to_equal(std::size_t{0});

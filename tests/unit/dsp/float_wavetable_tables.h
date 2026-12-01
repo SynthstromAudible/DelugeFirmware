@@ -151,4 +151,25 @@ inline Table synthetic(uint32_t frames, uint32_t seed) {
 	return t;
 }
 
+/// A table whose every frame is constant: frame j holds round(0.9 · 32767 · j/(frames − 1)) in every band, gain 1. Read
+/// at 90° and position 0.5 it is a saw of height 0.9 (y = u + ½), whatever the band.
+inline Table ramp_frames(uint32_t frames) {
+	Table t;
+	t.samples.assign(wt::table_samples(frames), 0);
+	for (std::size_t b = 0; b < deluge::dsp::fp::kSawBands; ++b) {
+		int16_t* band = t.samples.data() + wt::band_offset(frames, b);
+		for (uint32_t j = 0; j < wt::stored_frames(frames); ++j) {
+			const auto v = static_cast<int16_t>(std::lround(0.9 * 32767.0 * j / static_cast<double>(frames - 1)));
+			int16_t* row = band + (j * wt::row_samples(b));
+			for (std::size_t n = 0; n <= deluge::dsp::fp::band_size(b); ++n) {
+				row[n] = v;
+			}
+		}
+		t.view.gain[b] = 1.f;
+	}
+	t.view.samples = t.samples.data();
+	t.view.frames = frames;
+	return t;
+}
+
 } // namespace wavetable_tables

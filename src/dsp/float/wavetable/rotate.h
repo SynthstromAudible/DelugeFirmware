@@ -116,6 +116,7 @@ struct WrapEvent {
 	int8_t sign;    ///< +1 forward, −1 backward: the step's height is D · sign.
 	f32 tau;        ///< wrap_tau: the fraction of the step after the wrap.
 	f32 weight;     ///< The read's share of the output (a blend's wet or dry weight; 1 alone).
+	f32 y;          ///< The frame position the read used at that sample: the step's height is taken there.
 };
 
 /// @brief A span's wrap events, at most kPerLane per lane; later ones are dropped (the first kept).

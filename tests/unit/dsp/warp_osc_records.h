@@ -22,7 +22,9 @@
 // half-band that replaced the 47-tap FIR. The super_ entries, recorded 2026-11-30, pin SUPER: each shape, three
 // copies, beside FM linear, hard sync, FM phase and fold, and beside feedback. The wavetable_ entries, recorded
 // 2026-12-01, pin Shape::WAVETABLE at 2x on the spec's synthetic 64-frame table (seed 41) at position 0.35: alone,
-// beside FM phase and beside hard sync. A change here is a change in what the oscillator renders.
+// beside FM phase and beside hard sync. The wavetable2d_ entries, recorded 2026-12-01, pin Shape::WAVETABLE_2D on the
+// same table at position 0.35: at 45° and 90° at 1x, and at 45° beside FM phase at 2x. A change here is a change in
+// what the oscillator renders.
 
 #include <array>
 #include <cstdint>
@@ -57,6 +59,8 @@ inline constexpr std::array kOscDigests{
     Record{"super_mode2", 0x75b4400bU},     Record{"super_mode10", 0x058b58c5U},
     Record{"super_feedback", 0x3624c034U},  Record{"wavetable_x2", 0x693ba4afU},
     Record{"wavetable_pm", 0x7e08fc3dU},    Record{"wavetable_sync", 0x20f13786U},
+    Record{"wavetable2d_a45", 0xe418a166U}, Record{"wavetable2d_a90", 0xed646b13U},
+    Record{"wavetable2d_pm", 0x6833a1cdU},
 };
 
 } // namespace warp_records

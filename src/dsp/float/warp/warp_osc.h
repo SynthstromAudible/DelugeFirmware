@@ -20,7 +20,9 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
+#include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"
+#include "dsp/float/math/sine.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
@@ -28,6 +30,7 @@
 #include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/phase_warps.h"
 #include "dsp/float/wavetable/read.h"
+#include "dsp/float/wavetable/rotate.h"
 #include "dsp/float/wavetable/table.h"
 
 #include <algorithm>
@@ -58,11 +61,13 @@ namespace deluge::dsp::fp::warp {
 
 /// @brief The wave a slot-free oscillator reads.
 enum class Shape : uint8_t {
-	SAW,       ///< The saw bands.
-	TRIANGLE,  ///< The triangle bands.
-	SINE,      ///< The saw set's last band, a sine, rescaled.
-	PULSE,     ///< Two saw reads a pulse width apart, subtracted: DC-free, peak to peak 2.
-	WAVETABLE, ///< A user wavetable (OscModes::table) read bilinearly at the phase and the ramped frame position.
+	SAW,          ///< The saw bands.
+	TRIANGLE,     ///< The triangle bands.
+	SINE,         ///< The saw set's last band, a sine, rescaled.
+	PULSE,        ///< Two saw reads a pulse width apart, subtracted: DC-free, peak to peak 2.
+	WAVETABLE,    ///< A user wavetable (OscModes::table) read bilinearly at the phase and the ramped frame position.
+	WAVETABLE_2D, ///< A rotating wavetable: each cycle read along the line through (½, position) at the angle, the
+	              ///< frame axis mirrored, the wrap's step corrected by a polyBLEP; one sample late.
 };
 
 /// @brief A warp slot's type and mode.
@@ -123,7 +128,8 @@ void decimate(DecimatorStateT<V>& state, std::span<const V> in, std::span<V> out
 struct OscSettings {
 	f32 frequency = 0.01f;  ///< f0/fs at the output rate, clamped to [1e−6, 0.45].
 	f32 pulse_width = 0.5f; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99].
-	f32 position = 0.f;     ///< WAVETABLE only: the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
+	f32 position = 0.f;     ///< WAVETABLE(_2D): the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
+	f32 angle = 0.f;        ///< WAVETABLE_2D: the read's angle in degrees, clamped to [−90, 90] (NaN reads 0).
 };
 
 /// @brief A slot's per-lane settings.
@@ -288,7 +294,7 @@ struct OscModes {
 	const bool no_ratio = m.slot[0] != Mode::SYNC_RATIO && m.slot[1] != Mode::SYNC_RATIO;
 	const bool super_alone = super_slot(m) < 0 || no_ratio; // no SUPER beside a ratio phasor
 	const bool count = m.super_count >= 1 && m.super_count <= kSuperCopies;
-	const bool super_table = m.shape != Shape::WAVETABLE || super_slot(m) < 0;
+	const bool super_table = (m.shape != Shape::WAVETABLE && m.shape != Shape::WAVETABLE_2D) || super_slot(m) < 0;
 	return one_ratio && one_super && super_alone && count && super_table;
 }
 
@@ -328,15 +334,18 @@ struct OscBlockT {
 	V position{0.f};                     ///< WAVETABLE: the block's target frame position.
 	V wt_row_bytes{0.f};                 ///< WAVETABLE: the band's row in bytes, as f32.
 	V wt_gain{0.f};                      ///< WAVETABLE: the band's gain.
+	V rot_cos_minus_1{0.f};              ///< WAVETABLE_2D: cos θ − 1 (exactly 0 at θ = 0).
+	V rot_sin{0.f};                      ///< WAVETABLE_2D: sin θ.
 	std::array<SlotBlockT<V>, 2> slot{}; ///< Each slot's values.
 	V super_detune{0.f};                 ///< SUPER: as SuperValues::detune.
 	V super_centre{1.f};                 ///< SUPER: the centre copy's gain.
 	V super_side{0.f};                   ///< SUPER: each side copy's gain.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-	static constexpr auto fields =
-	    std::tuple{&OscBlockT::inc,          &OscBlockT::pulse_width,  &OscBlockT::band,      &OscBlockT::band_bits,
-	               &OscBlockT::position,     &OscBlockT::wt_row_bytes, &OscBlockT::wt_gain,   &OscBlockT::slot,
-	               &OscBlockT::super_detune, &OscBlockT::super_centre, &OscBlockT::super_side};
+	static constexpr auto fields = std::tuple{
+	    &OscBlockT::inc,       &OscBlockT::pulse_width,  &OscBlockT::band,         &OscBlockT::band_bits,
+	    &OscBlockT::position,  &OscBlockT::wt_row_bytes, &OscBlockT::wt_gain,      &OscBlockT::rot_cos_minus_1,
+	    &OscBlockT::rot_sin,   &OscBlockT::slot,         &OscBlockT::super_detune, &OscBlockT::super_centre,
+	    &OscBlockT::super_side};
 };
 
 /// @brief An oscillator's carried state over V. OscStateT{} is at rest.
@@ -352,11 +361,15 @@ struct OscStateT {
 	std::array<U32Of<V>, kSuperCopies - 1> super_phase = side_phases<V>();     ///< SUPER: the side copies' phasors.
 	std::array<U32Of<V>, kSuperCopies - 1> super_dry_phase = side_phases<V>(); ///< SUPER: their dry phasors.
 	V position{-1.f}; ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
+	U32Of<V> rot_prev{uint32_t{0}};     ///< WAVETABLE_2D: the last read phase, for a wrap on a call's first sample.
+	U32Of<V> rot_prev_dry{uint32_t{0}}; ///< WAVETABLE_2D: the last dry read phase.
+	V rot_held{0.f};                    ///< WAVETABLE_2D: the last sample, emitted at the start of the next call.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::tuple{
 	    &OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous, &OscStateT::signal_previous,
 	    &OscStateT::feedback1,       &OscStateT::feedback2,   &OscStateT::dry_phase,       &OscStateT::super_phase,
-	    &OscStateT::super_dry_phase, &OscStateT::position};
+	    &OscStateT::super_dry_phase, &OscStateT::position,    &OscStateT::rot_prev,        &OscStateT::rot_prev_dry,
+	    &OscStateT::rot_held};
 };
 
 /// @brief SUPER copy @p k's increment under @p c: the centre's exactly; each side copy's `inc · (1 + offset · detune)`,
@@ -400,12 +413,23 @@ template <class V>
 		b.super_side = v.side;
 		effective = effective * v.rate_factor;
 	}
+	f32 turn = 0.f; // WAVETABLE_2D: the angle as a fraction of a turn
+	if (modes.shape == Shape::WAVETABLE_2D) {
+		turn = (std::isnan(osc.angle) ? 0.f : std::clamp(osc.angle, -90.f, 90.f)) / 360.f;
+		// A rotated read crosses |cos θ| + |sin θ| times as much table per cycle (at most √2).
+		effective = effective * (std::fabs(sine_unit(turn + 0.25f)) + std::fabs(sine_unit(turn)));
+	}
 	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
 	const f32 limit = modes.rate == Rate::X2 ? 2.f * effective : effective;
 	const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
 	b.band = static_cast<uint32_t>(band_offset(band));
 	b.band_bits = band_bits(band);
-	if (modes.shape == Shape::WAVETABLE) {
+	if (modes.shape == Shape::WAVETABLE_2D) {
+		const f32 half = sine_unit(turn * 0.5f);
+		b.rot_cos_minus_1 = -2.f * (half * half);
+		b.rot_sin = sine_unit(turn);
+	}
+	if (modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D) {
 		b.position = std::isnan(osc.position) ? 0.f : std::clamp(osc.position, 0.f, 1.f);
 		if (modes.table != nullptr) {
 			b.band = static_cast<uint32_t>(2 * wavetable::band_offset(modes.table->frames, band));
@@ -588,6 +612,7 @@ struct OscRender {
 		case Shape::PULSE:
 			return read_shape<Shape::PULSE>(c, p);
 		case Shape::WAVETABLE:
+		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated
 			return read_wavetable(m, c, p, y);
 		}
 		return V{0.f};
@@ -615,6 +640,7 @@ struct OscRender {
 		case Shape::PULSE:
 			read_each<Shape::PULSE>(c, out, phase);
 			break;
+		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated
 		case Shape::WAVETABLE: {
 			const WavetableReader r = wavetable_reader(m, c);
 			if (!any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
@@ -714,6 +740,7 @@ struct OscRender {
 			super_add_each<Shape::PULSE>(c, out, phase, dry_phase, phasor_wet, gain, first);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
+		case Shape::WAVETABLE_2D:
 			assert(false);
 			break;
 		}
@@ -830,6 +857,144 @@ struct OscRender {
 		}
 	}
 
+	/// Lane @p l of @p v.
+	[[nodiscard]] static f32 lane_of(V v, std::size_t l) {
+		if constexpr (std::same_as<V, f32>) {
+			return v;
+		}
+		else {
+			return v.get(l);
+		}
+	}
+	/// Lane @p l of @p p.
+	[[nodiscard]] static uint32_t lane_of(P p, std::size_t l) {
+		if constexpr (std::same_as<P, uint32_t>) {
+			return p;
+		}
+		else {
+			return p.get(l);
+		}
+	}
+	/// Adds @p x to lane @p l of @p v.
+	static void add_to_lane(V& v, std::size_t l, f32 x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		if constexpr (std::same_as<V, f32>) {
+			v = v + x;
+		}
+		else {
+			v.set(l, v.get(l) + x);
+		}
+	}
+
+	/// WAVETABLE_2D's read at phase @p p and frame position @p position (§1.2).
+	[[nodiscard]] [[gnu::always_inline]] static V rotated_read(const WavetableReader& r, const C& c, P p, V position) {
+		return r(wavetable::rotated_x<V>(p, c.rot_cos_minus_1), wavetable::rotated_y<V>(p, position, c.rot_sin));
+	}
+
+	/// Lane @p l's step at the wrap at frame position @p position: v(u = −½) − v(u = +½), each x the phase offset
+	/// u·(cos θ − 1) from the cycle's boundary, so at θ = 0 both sides are the same point and the step is exactly 0.
+	[[nodiscard]] static f32 wrap_step(const WavetableReader& r, const C& c, std::size_t l, f32 position) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const f32 cm1 = lane_of(c.rot_cos_minus_1, l);
+		const f32 sin = lane_of(c.rot_sin, l);
+		const auto read_at = [&](f32 u) {
+			const uint32_t x = phase_of(u * cm1);
+			const f32 y = wavetable::mirror_unit(mul_add(position, u, sin));
+			return wavetable::read_flat<f32>(r.base, lane_of(r.band, l), lane_of(r.bits, l), lane_of(r.row_bytes, l),
+			                                 r.stored, x, y)
+			       * lane_of(r.gain, l);
+		};
+		return read_at(-0.5f) - read_at(0.5f);
+	}
+
+	/// Records each lane's wrap from @p prev to @p now at sample @p i into @p events, at @p weight's lane share.
+	static void record_wraps(wavetable::WrapEvents<kLanesOf<V>>& events, P prev, P now, std::size_t i, V position,
+	                         V weight) {
+		for (std::size_t l = 0; l < kLanesOf<V>; ++l) {
+			const uint32_t a = lane_of(prev, l);
+			const uint32_t b = lane_of(now, l);
+			const int kind = wavetable::wrap_kind(a, b);
+			if (kind != 0) {
+				events.add(static_cast<uint8_t>(l), {.index = static_cast<uint16_t>(i),
+				                                     .lane = static_cast<uint8_t>(l),
+				                                     .sign = static_cast<int8_t>(kind),
+				                                     .tau = wavetable::wrap_tau(a, b),
+				                                     .weight = lane_of(weight, l),
+				                                     .y = lane_of(position, l)});
+			}
+		}
+	}
+
+	/// The BLEP fix-up (§2.4): each event's step D·sign·weight adds next_blep(τ) to its sample and this_blep(τ) to the
+	/// one before (@p held when that is the previous call's last).
+	static void fix_up(const wavetable::WrapEvents<kLanesOf<V>>& events, const WavetableReader& r, const C& c,
+	                   std::span<V> out, V& held) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t l = 0; l < kLanesOf<V>; ++l) {
+			for (const wavetable::WrapEvent& e : events.of(static_cast<uint8_t>(l))) {
+				const f32 h = wrap_step(r, c, l, e.y) * static_cast<f32>(e.sign) * e.weight;
+				add_to_lane(out[e.index], l, h * next_blep(e.tau));
+				add_to_lane(e.index == 0 ? held : out[e.index - 1U], l, h * this_blep(e.tau));
+			}
+		}
+	}
+
+	/// WAVETABLE_2D's read, after the phasor pass (and the read warps, unless a feedback slot fuses them): in spans of
+	/// 64, the read recording each lane's wraps, a phasor warp's dry blend with its own, the fix-up; then the whole
+	/// call one sample late through the state's held sample (B1), so a fix-up never reaches a sample handed on.
+	static void render_rotated(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
+	                           std::span<const P> dry_phase, const Inputs<V>& in, PositionRamp<V> ramp, V phasor_wet) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		constexpr std::size_t kRotatedSpan = 64;
+		const WavetableReader r = wavetable_reader(m, c);
+		const bool dry = any(phasor_wet < V{1.f});
+		const bool fused = m.feedback_slot >= 0;
+		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
+		const V wet_weight = dry ? phasor_wet : V{1.f};
+		const V dry_weight = V{1.f} - phasor_wet;
+		PositionRamp<V> dry_ramp = ramp;
+		wavetable::WrapEvents<kLanesOf<V>> wet_events;
+		wavetable::WrapEvents<kLanesOf<V>> dry_events;
+		for (std::size_t s0 = 0; s0 < out.size(); s0 += kRotatedSpan) {
+			const std::size_t s1 = std::min(out.size(), s0 + kRotatedSpan);
+			wet_events.clear();
+			dry_events.clear();
+			for (std::size_t i = s0; i < s1; ++i) {
+				const V position = ramp_next(ramp.value, ramp.step);
+				const P p = fused ? warp_fused(m, c, st, phase[i], in, i, partial) : phase[i];
+				if (wavetable::any_wrap<V>(st.rot_prev, p)) [[unlikely]] {
+					record_wraps(wet_events, st.rot_prev, p, i, position, wet_weight);
+				}
+				st.rot_prev = p;
+				const V v = rotated_read(r, c, p, position);
+				if (fused) {
+					st.feedback2 = st.feedback1;
+					st.feedback1 = v;
+				}
+				out[i] = v;
+			}
+			if (dry) {
+				for (std::size_t i = s0; i < s1; ++i) {
+					const V position = ramp_next(dry_ramp.value, dry_ramp.step);
+					const P p = dry_phase[i];
+					if (wavetable::any_wrap<V>(st.rot_prev_dry, p)) [[unlikely]] {
+						record_wraps(dry_events, st.rot_prev_dry, p, i, position, dry_weight);
+					}
+					st.rot_prev_dry = p;
+					const V d = rotated_read(r, c, p, position);
+					out[i] = d + ((out[i] - d) * phasor_wet);
+				}
+			}
+			fix_up(wet_events, r, c, out, st.rot_held);
+			fix_up(dry_events, r, c, out, st.rot_held);
+		}
+		V carry = st.rot_held;
+		for (V& o : out) {
+			std::swap(o, carry);
+		}
+		st.rot_held = carry;
+	}
+
 	/// The read-domain warps and the read as one per-sample loop, for a feedback slot. Feedback is the mean of the last
 	/// two outputs, which keeps it from hunting at high depth.
 	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
@@ -925,6 +1090,7 @@ struct SuperLanes {
 			render_shape<Shape::PULSE>(m, c4, st, p, u, out, in);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
+		case Shape::WAVETABLE_2D:
 			assert(false);
 			break;
 		}
@@ -1043,7 +1209,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		assert(dry_phase.size() >= out.size());
 		dry_phase = dry_phase.first(out.size());
 	}
-	const bool table = modes.shape == Shape::WAVETABLE;
+	const bool table = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
 	if (table && modes.table == nullptr) {
 		std::ranges::fill(out, V{0.f}); // no table: silence, and nothing reads through the null view
 		return;
@@ -1060,7 +1226,19 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 	}
 	else {
 		R::advance(modes, block, state, phase, in, dry_phase);
-		if (modes.feedback_slot >= 0) {
+		if (modes.shape == Shape::WAVETABLE_2D) {
+			if (modes.feedback_slot < 0) {
+				R::read_warps(modes, block, phase, in);
+			}
+			V wet{1.f};
+			for (std::size_t s = 0; s < R::kSlots; ++s) {
+				if (is_phasor_warp(modes.slot[s])) {
+					wet = wet * block.slot[s].wet;
+				}
+			}
+			R::render_rotated(modes, block, state, out, phase, dry_phase, in, ramp, wet);
+		}
+		else if (modes.feedback_slot >= 0) {
 			R::read_fused(modes, block, state, out, phase, in, ramp);
 		}
 		else {
@@ -1082,7 +1260,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 				phasor_wet = phasor_wet * block.slot[s].wet;
 			}
 		}
-		if (any(phasor_wet < V{1.f})) {
+		if (modes.shape != Shape::WAVETABLE_2D && any(phasor_wet < V{1.f})) { // 2D blends in render_rotated
 			assert(dry_phase.size() == out.size());
 			if (table) {
 				const typename R::WavetableReader r = R::wavetable_reader(modes, block);
