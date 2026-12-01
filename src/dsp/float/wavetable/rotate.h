@@ -21,6 +21,8 @@
 #include "dsp/float/osc/u32_pack.h"
 
 #include <array>
+#include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -50,13 +52,28 @@ template <class V>
 	return detail::lower_of(a, V{2.f} - a);
 }
 
+/// @brief @p cycles in (−127, 127) as a wrapped phase: phase_of without its clamp, which a rotation's |u·(cos θ − 1)|
+/// ≤ 1 never reaches (two compares and selects a sample saved; the same result in range).
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline U32Of<V> small_phase_of(V cycles) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	if constexpr (std::same_as<V, f32>) {
+		return static_cast<uint32_t>(static_cast<int32_t>(cycles * 16777216.f)) << 8;
+	}
+	else {
+		const V scaled = cycles * V{16777216.f};
+		const auto ints = __builtin_convertvector(scaled.v, dsp::detail::I32Lanes<kLanesOf<V>>);
+		return U32Of<V>{std::bit_cast<dsp::detail::U32Lanes<kLanesOf<V>>>(ints) << 8};
+	}
+}
+
 /// @brief The rotated read's phase: `phase + phase_of(u · (cos θ − 1))`, u = to_unit(phase) − ½; exactly @p phase when
 /// @p cos_minus_1 is 0.
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline U32Of<V> rotated_x(U32Of<V> phase, V cos_minus_1) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const V u = to_unit(phase) - V{0.5f};
-	return phase + phase_of(u * cos_minus_1);
+	return phase + small_phase_of<V>(u * cos_minus_1);
 }
 
 /// @brief The rotated read's frame position: `mirror_unit(position + u · sin θ)`; exactly @p position (in [0, 1])
@@ -97,6 +114,22 @@ template <class V>
 		// below + negative is 1 exactly on a wrap (forward: below, positive step; backward: above, negative step).
 		return any((below + negative - one) < one);
 	}
+}
+
+/// @brief All ones in each lane whose step from @p prev to @p now wraps (wrap_kind ≠ 0), else 0: or-able across
+/// samples, so a loop can test for any wrap once per group instead of moving a mask to a core register every sample.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline U32Of<V> wrap_mask(U32Of<V> prev, U32Of<V> now) {
+	using P = U32Of<V>;
+	const P below = select(now < prev, P{~uint32_t{0}}, P{uint32_t{0}});
+	const P negative = P{uint32_t{0}} - ((now - prev) >> 31);
+	return below ^ negative;
+}
+
+/// @brief Whether any lane of @p mask is set.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline bool any_set(U32Of<V> mask) {
+	return any(U32Of<V>{uint32_t{0}} < mask);
 }
 
 /// @brief The fraction of a wrapping step from @p prev to @p now that falls after the wrap, in (0, 1]: the distance
@@ -140,7 +173,10 @@ struct WrapEvents {
 	void clear() { count_ = {}; }
 
 private:
-	std::array<std::array<WrapEvent, kPerLane>, Lanes> events_{};
+	// Left uninitialised: only the counts say which entries hold events, and zeroing ~1 KB a list on every render
+	// cost cycles the read needs.
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+	std::array<std::array<WrapEvent, kPerLane>, Lanes> events_;
 	std::array<std::size_t, Lanes> count_{};
 };
 

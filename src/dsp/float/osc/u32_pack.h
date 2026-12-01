@@ -67,6 +67,10 @@ struct U32Pack {
 	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator+(U32Pack a, U32Pack b) { return U32Pack{a.v + b.v}; }
 	/// @brief @p a − @p b in each lane, wrapping.
 	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator-(U32Pack a, U32Pack b) { return U32Pack{a.v - b.v}; }
+	/// @brief Lanewise bitwise or.
+	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator|(U32Pack a, U32Pack b) { return U32Pack{a.v | b.v}; }
+	/// @brief Lanewise bitwise exclusive or.
+	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator^(U32Pack a, U32Pack b) { return U32Pack{a.v ^ b.v}; }
 	/// @brief The low 32 bits of @p a · @p b in each lane (vmul.i32: half rate on the A9).
 	[[nodiscard]] [[gnu::always_inline]] friend U32Pack operator*(U32Pack a, U32Pack b) { return U32Pack{a.v * b.v}; }
 	/// @brief Each lane shifted left by @p shift, in [0, 32).
