@@ -19,6 +19,7 @@
 
 #include "dsp/float/fft/real_dft.h"
 #include "dsp/float/wavetable/frame_map.h"
+#include "dsp/float/wavetable/quantise.h"
 
 #include <algorithm>
 #include <bit>
@@ -81,7 +82,8 @@ ScratchSizes scratch_sizes(Source source, Kind kind) {
 	        .weights = weights,
 	        .block = block,
 	        .cycle = std::max(size, std::size_t{2048}),
-	        .bins = std::max((size / 2) + 1, std::size_t{1025})};
+	        .bins = std::max((size / 2) + 1, std::size_t{1025}),
+	        .band = frames * kSpectrumFloats};
 }
 
 namespace {
@@ -107,7 +109,8 @@ TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformF
 	[[maybe_unused]] const ScratchSizes sizes = scratch_sizes(source, kind);
 	assert(scratch.spectra_in.size() >= sizes.spectra_in && scratch.spectra_out.size() >= sizes.spectra_out
 	       && scratch.weights.size() >= sizes.weights && scratch.block.size() >= sizes.block
-	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins);
+	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins
+	       && scratch.band.size() >= sizes.band);
 }
 
 std::span<f32> TableBuilder::cycle_input() const {
@@ -174,7 +177,6 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		if (transform == nullptr) {
 			return BuildError::NO_TRANSFORM;
 		}
-		const std::span<f32> samples = scratch_.cycle.first(size);
 		// A rotating band whose harmonics stop below the frame cutoff smooths its frame axis to them too, into a
 		// compact copy of its harmonics in spectra_in (free once the frames are mapped).
 		const f32* band_spectra = spectra.data();
@@ -189,7 +191,7 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 			           out_stride, count);
 			band_spectra = scratch_.spectra_in.data();
 		}
-		const auto synthesise = [&](uint32_t frame) {
+		const auto synthesise = [&](uint32_t frame, std::span<f32> samples) {
 			const f32* in = band_spectra + (static_cast<std::size_t>(frame) * band_stride);
 			std::span<fft::Complex> bins = scratch_.bins.first((size / 2) + 1);
 			std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
@@ -199,12 +201,12 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 			}
 			transform->inverse(bins, samples);
 		};
+		const std::span<f32> band_frames = scratch_.band.first(frames * size);
 		f32 peak = 0.f;
 		for (uint32_t j = 0; j < frames; ++j) {
-			synthesise(j);
-			for (f32 x : samples) {
-				peak = std::max(peak, std::fabs(x));
-			}
+			const std::span<f32> samples = band_frames.subspan(j * size, size);
+			synthesise(j, samples);
+			peak = std::max(peak, peak_abs(samples));
 		}
 		if (peak <= kSilentPeak) {
 			continue; // silent: zero samples, gain 0
@@ -214,12 +216,8 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		const std::size_t row = row_samples(b);
 		int16_t* band = table.data() + band_offset(frames, b);
 		for (uint32_t j = 0; j < frames; ++j) {
-			synthesise(j);
 			int16_t* out = band + (j * row);
-			for (std::size_t n = 0; n < size; ++n) {
-				const long q = std::lround(samples[n] * to_q15);
-				out[n] = static_cast<int16_t>(std::clamp(q, -32767L, 32767L));
-			}
+			quantise(band_frames.subspan(j * size, size), to_q15, {out, size});
 			out[size] = out[0];
 		}
 		if (frames == 1) {

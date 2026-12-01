@@ -54,11 +54,12 @@ constexpr std::size_t kWeightsFloats = std::size_t{256} * (256 + 256); // the fa
 constexpr std::size_t kBlockFloats = std::size_t{256} * wt::kFrameBlock;
 constexpr std::size_t kCycleFloats = 2048;
 constexpr std::size_t kBins = 1025;
+constexpr std::size_t kBandFloats = std::size_t{256} * wt::kSpectrumFloats;
 constexpr int32_t kFirstMagnitude = 9;
 constexpr int32_t kLastMagnitude = 11;
 
-/// The build's scratch: two spectra sets, the factors, a column block, a cycle, the bins, then each transform's
-/// block.
+/// The build's scratch: two spectra sets, the factors, a column block, a cycle, the bins, one band's frames, then
+/// each transform's block.
 constexpr std::size_t transform_bytes() {
 	std::size_t bytes = 0;
 	for (int32_t m = kFirstMagnitude; m <= kLastMagnitude; ++m) {
@@ -68,7 +69,7 @@ constexpr std::size_t transform_bytes() {
 }
 constexpr std::size_t kScratchBytes =
     (sizeof(dsp::f32) * ((2 * kSpectraFloats) + kWeightsFloats + kBlockFloats + kCycleFloats))
-    + (sizeof(fft::Complex) * kBins) + transform_bytes();
+    + (sizeof(fft::Complex) * kBins) + (sizeof(dsp::f32) * kBandFloats) + transform_bytes();
 alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kScratchBytes> wavetable_scratch;
 
 std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms{};
@@ -104,9 +105,10 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 	const std::span<dsp::f32> block{floats + (2 * kSpectraFloats) + kWeightsFloats, kBlockFloats};
 	const std::span<dsp::f32> cycle{block.data() + kBlockFloats, kCycleFloats};
 	const std::span<fft::Complex> bins{reinterpret_cast<fft::Complex*>(cycle.data() + kCycleFloats), kBins};
+	const std::span<dsp::f32> band{reinterpret_cast<dsp::f32*>(bins.data() + kBins), kBandFloats};
 	static_assert(kLargestSource.cycles * wt::kSpectrumFloats <= kSpectraFloats);
 	const wt::ScratchSizes sizes = wt::scratch_sizes(source, kind);
-	if (sizes.weights > kWeightsFloats || sizes.block > kBlockFloats) {
+	if (sizes.weights > kWeightsFloats || sizes.block > kBlockFloats || sizes.band > kBandFloats) {
 		return false;
 	}
 	wt::TableBuilder builder{source,
@@ -116,7 +118,8 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 	                          .weights = weights,
 	                          .block = block,
 	                          .cycle = cycle,
-	                          .bins = bins},
+	                          .bins = bins,
+	                          .band = band},
 	                         bench_transform};
 	for (uint32_t j = 0; j < frames; ++j) {
 		const dsp::f32 t = frames > 1 ? static_cast<dsp::f32>(j) / static_cast<dsp::f32>(frames - 1) : 0.f;
