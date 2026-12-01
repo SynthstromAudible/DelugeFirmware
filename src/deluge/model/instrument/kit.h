@@ -149,8 +149,6 @@ public:
 
 	char const* getXMLTag() override { return "kit"; }
 
-	Drum* firstDrum;
-
 	/// @brief The selected row's drum, or nullptr.
 	[[nodiscard]] Drum* selected_drum() const { return selected_drum_; }
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
@@ -187,8 +185,6 @@ public:
 	[[nodiscard]] bool holds(const Drum* drum) const noexcept;
 	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
 	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;
-	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
-	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
 	void resolve_selected_drum();
 
@@ -237,7 +233,8 @@ private:
 	                       int32_t readAutomationUpToPos);
 	void writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* paramManagerForDrum, bool savingSong,
 	                     int32_t* selectedDrumIndex, int32_t* drumIndex, Song* song);
-	void removeDrumFromLinkedList(Drum* drum);
+	/// @brief Take @p drum out of the pool and the kit's own rows (a kit no track's record holds).
+	void remove_from_pool(Drum* drum);
 	void drumRemoved(Drum* drum);
 	/// @brief Make the kit's list exactly @p drums, in that order (the kit-row reconciler's alone: the records say
 	///        what the list holds).
@@ -264,7 +261,5 @@ private:
 	deluge::project::Kit own_rows_;
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
 	mutable Song* rows_song_{nullptr};
-	deluge::model::DrumPool pool_; ///< the kit's drums by id, kept to its list by every list write
-	/// The pool holds the list's drums again (every list write calls it, inside its section).
-	void sync_pool();
+	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 };

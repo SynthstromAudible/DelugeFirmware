@@ -95,8 +95,6 @@ public:
 	/// through a relaxed std::atomic_ref.
 	alignas(std::atomic_ref<int16_t>::required_alignment) int16_t noteRowIndexHint{-1};
 
-	Drum* next;
-
 	std::optional<uint32_t> id_; // Stable per-song identity; see id(). nullopt = standalone / unassigned.
 
 	LearnedMIDI midiInput;

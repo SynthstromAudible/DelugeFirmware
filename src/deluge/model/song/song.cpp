@@ -1313,13 +1313,8 @@ void Song::assignMissingIds() {
 		// again.
 		adoptOutput(o);
 		if (o->type == OutputType::KIT) {
-			std::vector<Drum*> listed; // the list: a drum with no id is in no row yet
-			for (Drum* d : static_cast<Kit*>(o)->list_of(listed)) {
-				if (!d->id()) {
-					d->setId(generateNewDrumId());
-				}
-				// The drum already has its id (file-restored or just minted above), so adoptDrum binds without
-				// minting again.
+			// Each drum has its id (a kit holds only drums with ids), so adoptDrum binds without minting
+			for (Drum* d : static_cast<Kit*>(o)->pool().unordered()) {
 				adoptDrum(d);
 			}
 			// Its selection reaches its record once every drum has its id

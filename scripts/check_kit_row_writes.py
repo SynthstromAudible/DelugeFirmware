@@ -1,12 +1,13 @@
-"""A kit's list of drums follows its records: only the kit-row reconciler splices it.
+"""A kit's drum pool follows its records: only the kit-row reconciler writes the pool of a kit on a track.
 
-Every splice of a kit's drum list goes through `noteDrumListEdit` (model/instrument/kit.cpp). The reconciler's own,
-`Kit::relink_drums`, is the one meant to stay; every other is a writer the records do not see yet, and their number may
-only fall (KIT_ROW_SPLICES below). No file but kit.cpp assigns a kit's `firstDrum`.
+Every write of a kit's drum pool goes through `noteDrumListEdit` (model/instrument/kit.cpp). The reconciler's own,
+`Kit::relink_drums`, is the one for a kit whose rows a track's record holds; every other is a write to a kit that holds
+its rows itself (one being read, or a preset not yet on a track), which writes its own rows with it. Their number may
+only fall (KIT_ROW_SPLICES below).
 
 Gate kit-row-writes:
-    only the kit-row reconciler splices a kit's drum list (Kit::relink_drums): the other splices, writers not yet moved
-    onto the records, may only fall in number, and no file but kit.cpp assigns a kit's firstDrum
+    only the kit-row reconciler writes the drum pool of a kit on a track (Kit::relink_drums): the writes of a kit that
+    holds its rows itself may only fall in number
 """
 
 import re
@@ -15,9 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "src/deluge/model/instrument/kit.cpp"
-# The splices outside Kit::relink_drums that remain, each for a kit no song's records hold (one being read, or a
-# preset not yet in a song), which keeps its own list until it joins one: addDrum's link, removeDrumFromLinkedList, and
-# the save's relink. Never raise it.
+# The pool writes outside Kit::relink_drums that remain, each for a kit that holds its rows itself: addDrum's, the
+# removal's (remove_from_pool), and the save's prune. Never raise it.
 KIT_ROW_SPLICES = 3
 
 
@@ -57,29 +57,17 @@ def main() -> int:
     failed = False
     if len(splices) > KIT_ROW_SPLICES:
         print(
-            f"kit-row-writes: {len(splices)} splices outside Kit::relink_drums, more than {KIT_ROW_SPLICES}:"
+            f"kit-row-writes: {len(splices)} pool writes outside Kit::relink_drums, more than {KIT_ROW_SPLICES}:"
         )
         for site in splices:
             print(f"  {site}")
         failed = True
     elif len(splices) < KIT_ROW_SPLICES:
         print(
-            f"kit-row-writes: {len(splices)} splices now: lower KIT_ROW_SPLICES to {len(splices)}"
+            f"kit-row-writes: {len(splices)} pool writes now: lower KIT_ROW_SPLICES to {len(splices)}"
         )
         failed = True
-    for path in sorted((ROOT / "src").rglob("*.cpp")) + sorted(
-        (ROOT / "src").rglob("*.h")
-    ):
-        if path == KIT:
-            continue
-        stripped = _strip_comments(path.read_text(errors="replace"))
-        for match in re.finditer(r"(?:->|\.)firstDrum\s*=(?!=)", stripped):
-            line = stripped.count("\n", 0, match.start()) + 1
-            print(
-                f"kit-row-writes: {path.relative_to(ROOT)}:{line} assigns a kit's firstDrum"
-            )
-            failed = True
-    print(f"kit-row-writes: {len(splices)} splices outside the reconciler")
+    print(f"kit-row-writes: {len(splices)} pool writes outside the reconciler")
     return 1 if failed else 0
 
 

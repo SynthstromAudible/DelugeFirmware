@@ -214,8 +214,7 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 	if (record == nullptr) {
 		return;
 	}
-	std::vector<Drum*> listed;
-	(void)kit.list_of(listed);
+	std::vector<Drum*> listed(kit.pool().unordered().begin(), kit.pool().unordered().end());
 	// Detach first: a drum whose row is gone hibernates before any drum is built
 	for (Drum*& drum : listed) {
 		if (drum == nullptr || !drum->id()

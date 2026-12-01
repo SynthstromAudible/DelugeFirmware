@@ -90,7 +90,6 @@ void noteDrumListEdit(const Song* song) {
 
 Kit::Kit() : Instrument(OutputType::KIT), arpeggiator(), defaultArpSettings() {
 	defaultArpSettings.numOctaves = 1;
-	firstDrum = nullptr;
 }
 
 void Kit::select_drum(Drum* drum) {
@@ -152,19 +151,6 @@ std::optional<int32_t> Kit::index_of(const Drum* drum) const {
 	return at != rows.end() ? std::optional{static_cast<int32_t>(at - rows.begin())} : std::nullopt;
 }
 
-void Kit::sync_pool() {
-	std::vector<Drum*> listed;
-	pool_.assign(list_of(listed));
-}
-
-std::span<Drum* const> Kit::list_of(std::vector<Drum*>& scratch) const {
-	scratch.clear();
-	for (Drum* drum = firstDrum; drum != nullptr; drum = drum->next) {
-		scratch.push_back(drum);
-	}
-	return scratch;
-}
-
 void Kit::discard_pruned_drum(Song& song, Drum* drum) {
 	if (drum->type == DrumType::SOUND) {
 		auto* soundDrum = static_cast<SoundDrum*>(drum);
@@ -189,24 +175,12 @@ void Kit::discard_pruned_drum(Song& song, Drum* drum) {
 }
 
 void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
-	bool same = true;
-	const Drum* listed = firstDrum;
-	for (const Drum* drum : drums) {
-		same = same && listed == drum;
-		listed = listed != nullptr ? listed->next : nullptr;
-	}
-	if (same && listed == nullptr) {
+	if (drums.size() == pool_.size() && std::ranges::all_of(drums, [&](const Drum* drum) { return holds(drum); })) {
 		return;
 	}
 	AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 	noteDrumListEdit(&song);
-	Drum** link = &firstDrum;
-	for (Drum* drum : drums) {
-		*link = drum;
-		link = &drum->next;
-	}
-	*link = nullptr;
-	sync_pool();
+	pool_.assign(drums);
 }
 
 Kit::~Kit() {
@@ -238,13 +212,10 @@ Kit::~Kit() {
 	}
 
 	// Delete all Drums
+	const std::vector<Drum*> drums(pool_.unordered().begin(), pool_.unordered().end());
 	pool_.assign({});
-	while (firstDrum) {
-		Drum* toDelete = firstDrum;
-		firstDrum = firstDrum->next;
-
+	for (Drum* toDelete : drums) {
 		void* toDealloc = dynamic_cast<void*>(toDelete);
-
 		toDelete->~Drum();
 		delugeDealloc(toDealloc);
 	}
@@ -382,21 +353,21 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 		}
 	}
 	else {
-		// A kit no song's records hold keeps its own list
+		// A kit no song's records hold keeps its own rows, and its pool loses the pruned drums
 		{
 			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 			noteDrumListEdit(song);
-			Drum** link = &firstDrum;
 			own_rows_.rows.clear();
 			for (Drum* drum : order) {
-				*link = drum;
-				link = &drum->next;
 				if (const std::optional<uint32_t> drum_id = drum->id()) {
 					own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
 				}
 			}
-			*link = nullptr;
-			sync_pool();
+			for (Drum* drum : pruned) {
+				if (const std::optional<uint32_t> drum_id = drum->id()) {
+					(void)pool_.take(deluge::project::KitRowId{*drum_id});
+				}
+			}
 		}
 		for (Drum* drum : pruned) {
 			discard_pruned_drum(*song, drum);
@@ -605,10 +576,6 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 			return;
 		}
 	}
-	Drum** prevPointer = &firstDrum;
-	while (*prevPointer != nullptr) {
-		prevPointer = &((*prevPointer)->next);
-	}
 	newDrum->kit = this;
 
 	// Bind the drum to its DOM structural record. Idempotent — during load the drum is (re)bound by
@@ -624,12 +591,15 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	{
 		AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 		noteDrumListEdit(adoptSong);
-		*prevPointer = newDrum;
-		sync_pool();
-		// A kit no track's record holds keeps its rows itself
-		if (const std::optional<uint32_t> drum_id = newDrum->id()) {
-			own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
+		// A kit no track's record holds keeps its rows itself. A drum takes its id from its song: one with none (no
+		// song at all) would be in no row
+		if (!pool_.add(newDrum)) {
+#if ALPHA_OR_BETA_VERSION
+			FREEZE_WITH_ERROR("E477");
+#endif
+			return;
 		}
+		own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*newDrum->id()}});
 	}
 }
 
@@ -660,27 +630,19 @@ void Kit::removeDrum(Drum* drum) {
 		drumRemoved(drum);
 		return;
 	}
-	removeDrumFromLinkedList(drum);
+	remove_from_pool(drum);
 	drumRemoved(drum);
 }
 
-void Kit::removeDrumFromLinkedList(Drum* drum) {
-	Drum** prevPointer = &firstDrum;
-	while (*prevPointer) {
-		if (*prevPointer == drum) {
-			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-			noteDrumListEdit(nullptr);
-			*prevPointer = drum->next;
-			sync_pool();
-			if (const std::optional<uint32_t> drum_id = drum->id()) {
-				std::erase_if(own_rows_.rows, [&](const deluge::project::KitRow& row) {
-					return row.id == deluge::project::KitRowId{*drum_id};
-				});
-			}
-			return;
-		}
-		prevPointer = &((*prevPointer)->next);
+void Kit::remove_from_pool(Drum* drum) {
+	if (!holds(drum)) {
+		return;
 	}
+	const deluge::project::KitRowId row{*drum->id()};
+	AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
+	noteDrumListEdit(nullptr);
+	(void)pool_.take(row);
+	std::erase_if(own_rows_.rows, [&](const deluge::project::KitRow& r) { return r.id == row; });
 }
 
 void Kit::drumRemoved(Drum* drum) {
@@ -1521,8 +1483,14 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 
 GateDrum* Kit::getGateDrumForChannel(int32_t gateChannel) {
 	std::vector<Drum*> scratch;
-	const std::span<Drum* const> rows =
-	    currentSong != nullptr ? deluge::model::kit_rows_of(*currentSong, *this, scratch) : list_of(scratch);
+	if (currentSong == nullptr) {
+		for (Drum* drum : drums()) {
+			scratch.push_back(drum);
+		}
+	}
+	const std::span<Drum* const> rows = currentSong != nullptr
+	                                        ? deluge::model::kit_rows_of(*currentSong, *this, scratch)
+	                                        : std::span<Drum* const>{scratch};
 	for (Drum* thisDrum : rows) {
 		if (thisDrum->type == DrumType::GATE) {
 			GateDrum* gateDrum = (GateDrum*)thisDrum;
