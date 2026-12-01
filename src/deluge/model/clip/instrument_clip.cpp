@@ -27,6 +27,7 @@
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/consequence/consequence_note_row_mute.h"
 #include "model/drum/drum_name.h"
@@ -67,6 +68,7 @@
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/schema/values_schema.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -98,6 +100,9 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 	midiBank = 128; // Means none
 	midiSub = 128;  // Means none
 	midiPGM = 128;  // Means none
+
+	// A new clip's keyboard opens on the device's default layout; a song's clip then reads its own.
+	keyboardState.layout = static_cast<deluge::project::KeyboardLayout>(FlashStorage::defaultKeyboardLayout);
 
 	currentlyRecordingLinearly = false;
 
@@ -1693,9 +1698,9 @@ bool InstrumentClip::renderAsSingleRow(ModelStackWithTimelineCounter* modelStack
 
 	// Special case if we're a simple keyboard-mode Clip
 	if (onKeyboardScreen && !containsAnyNotes()) {
-		int32_t increment = (kDisplayWidth + (kDisplayHeight * keyboardState.isomorphic.rowInterval)) / kDisplayWidth;
+		int32_t increment = (kDisplayWidth + (kDisplayHeight * keyboardState.isomorphic.row_interval)) / kDisplayWidth;
 		for (int32_t x = xStart; x < xEnd; x++) {
-			image[x] = getMainColourFromY(keyboardState.isomorphic.scrollOffset + x * increment, 0);
+			image[x] = getMainColourFromY(keyboardState.isomorphic.scroll_offset + x * increment, 0);
 		}
 		return true;
 	}
@@ -2547,7 +2552,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("clipName", docClip_->name.c_str());
 	writer.writeAttribute("inKeyMode", inScaleMode);
 	writer.writeAttribute("yScroll", yScroll);
-	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scrollOffset);
+	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scroll_offset);
 
 	if (onKeyboardScreen) {
 		writer.writeAttribute("onKeyboardScreen", 1);
@@ -2604,12 +2609,12 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	Clip::writeDataToFile(writer, song);
 
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
-	writer.writeAttribute("keyboardLayout", keyboardState.currentLayout);
-	writer.writeAttribute("keyboardRowInterval", keyboardState.isomorphic.rowInterval);
+	writer.writeAttribute("keyboardLayout", static_cast<int32_t>(keyboardState.layout));
+	writer.writeAttribute("keyboardRowInterval", keyboardState.isomorphic.row_interval);
 	writer.writeAttribute("drumsScrollOffset", keyboardState.drums.scroll_offset);
 	writer.writeAttribute("drumsZoomLevel", keyboardState.drums.zoom_level);
-	writer.writeAttribute("inKeyScrollOffset", keyboardState.inKey.scrollOffset);
-	writer.writeAttribute("inKeyRowInterval", keyboardState.inKey.rowInterval);
+	writer.writeAttribute("inKeyScrollOffset", keyboardState.in_key.scroll_offset);
+	writer.writeAttribute("inKeyRowInterval", keyboardState.in_key.row_interval);
 
 	writer.writeOpeningTagEnd();
 
@@ -2653,7 +2658,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 
 	writer.writeOpeningTag("columnControls");
-	keyboardState.columnControl.writeToFile(writer);
+	deluge::model::write_keyboard_columns(writer, keyboardState.columns);
 	writer.writeClosingTag("columnControls");
 
 	if (!noteRows.empty()) {
@@ -2707,13 +2712,13 @@ void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
 		yScroll = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("keyboardLayout")) {
-		keyboardState.currentLayout = static_cast<KeyboardLayoutType>(stringToInt(n->str().c_str()));
+		keyboardState.layout = static_cast<deluge::project::KeyboardLayout>(stringToInt(n->str().c_str()));
 	}
 	if (const Value* n = clipNode.find("yScrollKeyboard")) {
-		keyboardState.isomorphic.scrollOffset = stringToInt(n->str().c_str());
+		keyboardState.isomorphic.scroll_offset = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("keyboardRowInterval")) {
-		keyboardState.isomorphic.rowInterval = stringToInt(n->str().c_str());
+		keyboardState.isomorphic.row_interval = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("drumsScrollOffset")) {
 		keyboardState.drums.scroll_offset = stringToInt(n->str().c_str());
@@ -2722,10 +2727,10 @@ void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
 		keyboardState.drums.zoom_level = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("inKeyScrollOffset")) {
-		keyboardState.inKey.scrollOffset = stringToInt(n->str().c_str());
+		keyboardState.in_key.scroll_offset = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("inKeyRowInterval")) {
-		keyboardState.inKey.rowInterval = stringToInt(n->str().c_str());
+		keyboardState.in_key.row_interval = stringToInt(n->str().c_str());
 	}
 	if (const Value* n = clipNode.find("crossScreenEditLevel")) {
 		wrapEditLevel = stringToInt(n->str().c_str());
@@ -3113,7 +3118,7 @@ doReadBendRange:
 			goto doReadBendRange;
 		}
 		else if (!strcmp(tagName, "columnControls")) {
-			keyboardState.columnControl.readFromFile(reader);
+			deluge::model::read_keyboard_columns(reader, keyboardState.columns);
 		}
 		// Base-clip tags are read in Song::readClipsFromFile; anything not
 		// handled above falls through to the reader.exitTag() below.

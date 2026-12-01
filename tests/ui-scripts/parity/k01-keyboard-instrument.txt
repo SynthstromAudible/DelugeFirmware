@@ -1,0 +1,44 @@
+# The instrument buttons from the keyboard view: SYNTH, KIT, MIDI and CV each changing the clip's instrument, the view
+# redrawn for each; SHIFT + SYNTH; AFFECT ENTIRE; the select encoder stepping presets; a held kit pad with LOAD.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  button Midi down
+1920  button Midi up
+2500  snapshot midi
+3500  button Cv down
+3620  button Cv up
+4200  snapshot cv
+5200  button Kit down
+5320  button Kit up
+5900  snapshot kit
+6900  button Synth down
+7020  button Synth up
+7600  snapshot synth
+8600  button Shift down
+8850  button Synth down
+8970  button Synth up
+9100  button Shift up
+9800  snapshot shift_synth
+10800 button AffectEntire down
+10920 button AffectEntire up
+11500 snapshot affect_entire
+12500 button AffectEntire down
+12620 button AffectEntire up
+12750 encoder Select +1
+13450 snapshot select_next
+14450 encoder Select -1
+15150 snapshot select_back
+16150 button Kit down
+16270 button Kit up
+16850 snapshot kit_again
+17850 pad 0 0 down
+18100 button Load down
+18220 button Load up
+18350 pad 0 0 up
+19050 snapshot kit_load
+20050 button Back down
+20170 button Back up
+20750 snapshot kit_load_back
+21750 quit

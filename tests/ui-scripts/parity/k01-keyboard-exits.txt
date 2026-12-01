@@ -1,0 +1,44 @@
+# Leaving the keyboard view: KEYBOARD back to the clip view; again, SONG to the song view; again, SELECT opens the menu
+# and a pad over it reaches the keyboard; BACK; again, a held pad then SELECT (the note ends) and BACK; and LOAD opening
+# the preset browser over the view, BACK.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  button Keyboard down
+1920  button Keyboard up
+2500  snapshot clip
+3500  button Keyboard down
+3620  button Keyboard up
+3750  button Session down
+3870  button Session up
+4450  snapshot song
+5450  button Clip down
+5570  button Clip up
+5700  button Keyboard down
+5820  button Keyboard up
+6400  snapshot again
+7400  button SelectEnc down
+7520  button SelectEnc up
+8100  snapshot menu
+9100  pad 2 2 down
+9220  pad 2 2 up
+9800  snapshot menu_pad
+10800 button Back down
+10920 button Back up
+11500 snapshot menu_closed
+12500 pad 4 4 down
+12750 button SelectEnc down
+12870 button SelectEnc up
+13000 pad 4 4 up
+13700 snapshot held_menu
+14700 button Back down
+14820 button Back up
+15400 snapshot held_back
+16400 button Load down
+16520 button Load up
+17100 snapshot browser
+18100 button Back down
+18220 button Back up
+18800 snapshot browser_back
+19800 quit

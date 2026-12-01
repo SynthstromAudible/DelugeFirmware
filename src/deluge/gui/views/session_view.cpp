@@ -25,7 +25,6 @@
 #include "gui/context_menu/clip_settings/new_clip_type.h"
 #include "gui/context_menu/context_menu.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/load_browsers.h"
@@ -36,6 +35,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
@@ -2795,8 +2795,7 @@ void SessionView::transitionToViewForClip(Clip* clip) {
 		if (onKeyboardScreen) {
 
 			// Keyboard view uses only its visible rows for this animation, so it starts at store row 0.
-			keyboardScreen.renderMainPads(0xFFFFFFFF, PadLEDs::imageStore, PadLEDs::occupancyMaskStore);
-			keyboardScreen.renderSidebar(0xFFFFFFFF, PadLEDs::imageStore, PadLEDs::occupancyMaskStore);
+			keyboardTransitionPads(PadLEDs::imageStore, PadLEDs::occupancyMaskStore, true);
 
 			PadLEDs::numAnimatedRows = kDisplayHeight;
 			for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
@@ -4816,7 +4815,7 @@ void SessionView::gridTransitionToViewForClip(Clip* clip) {
 
 		// If going to KeyboardView...
 		if (onKeyboardScreen) {
-			keyboardScreen.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
+			keyboardTransitionPads(&PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
 			memset(PadLEDs::occupancyMaskStore[0], 0, kDisplayWidth + kSideBarWidth);
 			memset(PadLEDs::occupancyMaskStore[kDisplayHeight + 1], 0, kDisplayWidth + kSideBarWidth);
 		}

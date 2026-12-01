@@ -17,7 +17,7 @@
 
 #include "model/instrument/melodic_instrument.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -29,15 +29,18 @@
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
+#include "model/instrument/live_note.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "util/notify.h"
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <ranges>
@@ -131,172 +134,46 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	case MIDIMatchType::MPE_MEMBER:
 		mpeValues = mpeValuesOrNull = cable.inputChannels[midiChannel].defaultInputMPEValues.data();
 		// no break
-	case MIDIMatchType::CHANNEL:
-		// -1 means no change
+	case MIDIMatchType::CHANNEL: {
 		auto* instrumentClip = (InstrumentClip*)activeClip;
-
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    instrumentClip ? instrumentClip->getNoteRowForYNote(note, modelStack) : modelStack->addNoteRow(0, nullptr);
+		const bool showsHighlights = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
+		                                 == RuntimeFeatureStateToggle::On
+		                             && instrumentClip == getCurrentInstrumentClip();
 
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-
-		// Note-on
 		if (on) {
-			if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
-			        == RuntimeFeatureStateToggle::On
-			    && instrumentClip == getCurrentInstrumentClip()) {
+			if (showsHighlights) {
 				highlightNoteValue = velocity;
 			}
-
 			// MPE stuff - if editing note, we need to record the initial values which might have been sent before this
 			// note-on.
 			instrumentClipView.reportMPEInitialValuesForNoteEditing(
 			    modelStackWithNoteRow,
 			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
 
-			// NoteRow must not already be sounding a note
-			if (!noteRow || !noteRow->sequenced) {
-
-				if (instrumentClip) {
-
-					// If we wanna record...
-					if (shouldRecordNotes && instrumentClip->armedForRecording) {
-
-						bool forcePos0 = false;
-
-						// Special case - if recording session to arrangement, then yes we do want to record to the Clip
-						// always (even if not designated as "active")
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-						    && instrumentClip->isArrangementOnlyClip()) {
-							goto doRecord;
-
-							// If count-in is on, we only got here if it's very nearly finished
-						}
-						else if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-recordingEarly:
-							earlyNotes[note] = {
-							    .velocity = static_cast<uint8_t>(velocity),
-							    .still_active = instrumentClip->allowNoteTails(modelStackWithNoteRow),
-							};
-							goto justAuditionNote;
-						}
-
-						// And another special case - if there's a linear recording beginning really soon,
-						// and activeClip is not linearly recording (and maybe not even active)...
-						else if (currentPlaybackMode == &session && session.launchEventAtSwungTickCount
-						         && !instrumentClip->getCurrentlyRecordingLinearly()) {
-							int32_t ticksTilLaunch =
-							    session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
-							int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
-
-							if (samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance) {
-								Clip* clipAboutToRecord =
-								    currentSong->getClipWithOutputAboutToBeginLinearRecording(this);
-								if (clipAboutToRecord) {
-									goto recordingEarly;
-								}
-							}
-						}
-
-						// Ok, special case checking is all done - do the normal thing.
-
-						// If Clip is active, nice and easy - we know we can record to it
-						if (currentSong->isClipActive(instrumentClip)) {
-doRecord:
-							instrumentClip->possiblyCloneForArrangementRecording(
-							    modelStack); // Will have to re-get modelStackWithNoteRow after this call
-							instrumentClip =
-							    (InstrumentClip*)
-							        modelStack->getTimelineCounter(); // Re-get it, cos it might have changed
-
-							// Have to re-get this anyway since called possiblyCloneForArrangementRecording(), above.
-							modelStackWithNoteRow = instrumentClip->getOrCreateNoteRowForYNote(note, modelStack);
-							noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-							if (noteRow) {
-								// midichannel is not used by instrument clip
-								instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, forcePos0,
-								                             mpeValuesOrNull, midiChannel);
-								if (getRootUI()) {
-									instrumentClip->notify_content_changed();
-									deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
-								}
-							}
-						}
-					}
-				}
-justAuditionNote:
-				/*
-				int16_t tempExpressionParams[NUM_MPE_SOURCES];
-				// If it was not MPE, then get the pitch bend and channel pressure values from the ParamManager, so e.g.
-				the synth can make the correct sound on
-				// the note-on it's going to do now.
-				if (mpeValues == zeroMPEValues) {
-				    ParamManager* paramManager = getParamManager(modelStackWithNoteRow->song);
-				    MPEParamSet* expressionParams = paramManager->getMPEParamSet();
-				    if (expressionParams) {
-				        for (int32_t m = 0; m < NUM_MPE_SOURCES; m++) {
-				            tempExpressionParams[m] = expressionParams->params[m].getCurrentValue() >> 16;
-				        }
-				        mpeValues = tempExpressionParams;
-				    }
-				}
-				*/
-				beginAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
-				                        note, velocity, mpeValues, midiChannel);
-			}
+			deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
+			                                        .record_mpe = mpeValuesOrNull != nullptr,
+			                                        .midi_channel = midiChannel,
+			                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+			std::copy_n(mpeValues, kNumExpressionDimensions, noteOn.mpe.begin());
+			(void)deluge::model::live_note::melodic_on(*modelStack, *this, note, noteOn, shouldRecordNotes);
 		}
-
-		// Note-off
 		else {
-			if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
-			        == RuntimeFeatureStateToggle::On
-			    && instrumentClip == getCurrentInstrumentClip()) {
+			if (showsHighlights) {
 				highlightNoteValue = 0;
 			}
-			// NoteRow must already be auditioning
-			if (notesAuditioned.contains(note)) {
-				if (noteRow) {
-					// If we get here, we know there is a Clip
-					if (shouldRecordNotes
-					    && ((playbackHandler.recording == RecordingMode::ARRANGEMENT
-					         && instrumentClip->isArrangementOnlyClip())
-					        || currentSong->isClipActive(instrumentClip))) {
-
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-						    && !instrumentClip->isArrangementOnlyClip()) {}
-						else {
-							instrumentClip->recordNoteOff(modelStackWithNoteRow, velocity);
-							if (getRootUI()) {
-								instrumentClip->notify_content_changed();
-								deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
-							}
-						}
-					}
-
-					instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
-				}
+			if (notesAuditioned.contains(note) && modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
+				instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
 			}
-
-			if (noteRow) {
-				// MPE-controlled params are a bit special in that we can see (via this note-off) when the user has
-				// removed their finger and won't be sending more values. So, let's unlatch those params now.
-				ExpressionParamSet* mpeParams = noteRow->paramManager.getExpressionParamSet();
-				if (mpeParams) {
-					mpeParams->cancelAllOverriding();
-				}
-			}
-
-			// We want to make sure we sent the note-off even if it didn't think auditioning was happening. This is to
-			// stop a stuck note if MIDI thru was on and they're releasing the note while still holding learn to learn
-			// that input to a MIDIInstrument (with external synth attached)
-			endAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
-			                      note, velocity);
+			deluge::model::live_note::melodic_off(*modelStack, *this, note, velocity, shouldRecordNotes);
 		}
+		break;
+	}
 	} // end match switch
 
 	if (highlightNoteValue != -1) {
-		keyboardScreen.highlightedNotes[note] = highlightNoteValue;
-		keyboardScreen.requestRendering();
+		deluge::gui::shell_host::highlight_incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
 	}
 }
 
@@ -314,13 +191,11 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	// you can't set a device
 	// norns midigrid mod sends deluge midi note_on messages on channel 16 to update pad brightness
 	// (an instrument with no clip, such as a track just added in the arranger, has no layout to check)
-	else if (instrumentClip != nullptr
-	         && instrumentClip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeNorns
+	else if (instrumentClip != nullptr && instrumentClip->keyboardState.layout == deluge::project::KeyboardLayout::Norns
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {
-		keyboardScreen.nornsNotes[note] = on ? velocity : 0;
-		keyboardScreen.requestRendering();
+		deluge::gui::shell_host::light_norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
 	}
 }
 

@@ -67,7 +67,7 @@ not called yet. The pad pictures are the grid views' (`src/ui/views/grid/README.
 | `slicer_count` | `slicer_count` (`SlicerCount`: the heading and the formatted count in a window) | the slicer |
 | `rename` | `rename_window` (`RenameWindow`: the title and the name, with the text editor's state as the trailing `edit`) | the rename editor |
 | `context_menu` | `context_menu` (`ContextMenuWindow`: the heading, the options with one selected, the footer; the two scrollers as trailing state; returns the select press and BACK it claimed as `ContextMenuInput`) | the context menu |
-| `audio_clip` | `audio_clip_name` (`AudioClipName`: the output's type and name and the clip's line, side-scrolling what is too wide; the two scrollers are trailing) | the audio clip view |
+| `clip_name` | `clip_name_screen` (`ClipNameScreen`: the output's type and name and the clip's line, side-scrolling what is too wide; the two scrollers are trailing) | the audio clip view, the keyboard |
 | `browser` | `browser_list` (`BrowserList`: the title, the file icons, the edited name and the rows, each a name, a folder flag, the selection and whether it side-scrolls; the text editor's state and the row's scroller are the trailing `edit` and `row_scroll`), `browser_text_x` | the file browser |
 
 Each view's layout follows its sketch on the OLED canvas (boards "Resting", "Moments" and "Pages").

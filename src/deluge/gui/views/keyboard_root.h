@@ -1,0 +1,56 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief The keyboard view: `KeyboardScene` as a legacy root view, hosted on the shared shell, and what the code
+///        outside the view asks of it.
+
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_root_view.h"
+#include "ui/gfx/grid/rgb.h"
+
+#include <cstdint>
+
+namespace deluge::ui::scenes::keyboard {
+class KeyboardScene;
+}
+class Instrument;
+
+/// @brief The keyboard view, which legacy code roots (`changeRootUI(&keyboardScreen)`) and compares against.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen;
+
+/// @name What the code outside the view asks of it (legacy's `KeyboardScreen` members). The layout refresh and the
+///       instrument change act on the current clip whichever view is the root, as legacy's did; the rest do nothing
+///       under any other root.
+/// @{
+/// @brief Let go of every held pad, ending its notes (`exitAuditionMode`).
+void keyboardExitAuditionMode();
+/// @brief The song's scale or root changed under the view (`onScaleChanged`).
+void keyboardScaleChanged();
+/// @brief The clip's kind may have changed: a layout it can show (`completeLayoutRefresh`).
+void keyboardLayoutRefresh();
+/// @brief The clip's instrument changed: the DX column follows a DX7 synth (`checkNewInstrument`).
+void keyboardInstrumentChanged(Instrument* instrument);
+/// @brief The view opened behind something else (`openedInBackground`).
+void keyboardOpenedInBackground();
+/// @brief The current clip's keyboard drawn into @p image for the transition into the view: every main pad occupied
+///        in @p occupancy, as legacy's `renderMainPads` marked them, and the sidebar too when @p sidebar.
+void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+                            uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar);
+/// @}

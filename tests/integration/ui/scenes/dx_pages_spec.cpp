@@ -563,8 +563,8 @@ describe dx_pages("the DX7 menu pages", ${
 		select_language();
 		MenuRig r;
 		IsomorphicRoot root{r.song.clip};
-		r.song.clip->keyboardState.isomorphic.scrollOffset = 40;
-		r.song.clip->keyboardState.isomorphic.rowInterval = 5;
+		r.song.clip->keyboardState.isomorphic.scroll_offset = 40;
+		r.song.clip->keyboardState.isomorphic.row_interval = 5;
 		r.patch().params[1 * 21 + 8] = 45;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
@@ -937,8 +937,8 @@ describe dx_pages("the DX7 menu pages", ${
 		select_language();
 		MenuRig r;
 		IsomorphicRoot root{r.song.clip};
-		r.song.clip->keyboardState.isomorphic.scrollOffset = 40;
-		r.song.clip->keyboardState.isomorphic.rowInterval = 5;
+		r.song.clip->keyboardState.isomorphic.scroll_offset = 40;
+		r.song.clip->keyboardState.isomorphic.row_interval = 5;
 		r.patch().params[1 * 21 + 8] = 45;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();

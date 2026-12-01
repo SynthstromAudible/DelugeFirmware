@@ -7,6 +7,7 @@ add_library(deluge_music STATIC
     degree_letters.cpp
     musical_key.cpp
     note_length.cpp
+    chords.cpp
     note_set.cpp
     preset_scales.cpp
     regroup.cpp

@@ -49,6 +49,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_bridge.h"
 #include "gui/ui/ui.h"
@@ -57,12 +58,11 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/column_controls/dx.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -87,6 +87,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "support/card_access.h"
 #include "support/feature_setting.h"
@@ -584,7 +585,8 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 	});
 
 	it("site 15 opens the DX7 parameter page on the column's operator, its pad blinking, keeping the undo log", _ {
-		// `DXColumn::handlePad`'s Shift arm: `openForOpOrGlobal`'s `setup(getCurrentClip(), &dxParam, 0)`.
+		// The keyboard DX column's SHIFT arm (`KeyboardColumns::open_dx_page`): `openForOpOrGlobal`'s
+		// `setup(getCurrentClip(), &dxParam, 0)`.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
@@ -594,16 +596,8 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		closeGuest();
 
-		// Through the column itself, its Shift arm gated: row 5 is operator index 2 (`8 - y - 1`), acted on release.
-		{
-			HeldShift shift;
-			deluge::gui::ui::keyboard::controls::DXColumn column;
-			deluge::gui::ui::keyboard::PressedPad release{};
-			release.x = 17;
-			release.y = 5;
-			release.active = false;
-			column.handlePad(nullptr, release, nullptr);
-		}
+		// What the column asks on SHIFT + the release of row 5: operator index 2 (`8 - y - 1`).
+		expect(deluge::gui::shell_host::keyboard_columns().open_dx_page(2)).to_be_true();
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		expect(opened_on())
 		    .to_equal(shell::SceneId{.kind = shell::SceneKind::FirstApp, .arg = menu::node_id(nodes::dx_param)});
@@ -1295,6 +1289,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
 		setRootUILowLevel(&keyboardScreen);
+		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Settings);
 		{
@@ -1373,6 +1368,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = true;
 		setRootUILowLevel(&keyboardScreen);
+		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
 		(void)keyboardScreen.padAction(0, 0, 64);
 		(void)keyboardScreen.padAction(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1570,6 +1566,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		kit.clip->affectEntire = true;
 		setRootUILowLevel(&keyboardScreen);
+		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
 		(void)keyboardScreen.padAction(0, 0, 64);
 		(void)keyboardScreen.padAction(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1881,6 +1878,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
 		setRootUILowLevel(&keyboardScreen);
+		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;

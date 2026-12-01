@@ -41,17 +41,18 @@
 
 #include "definitions_cxx.hpp" // kDisplayWidth
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -1227,7 +1228,8 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		RGB plain[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		setRootUILowLevel(&keyboardScreen);
-		(void)keyboardScreen.renderMainPads(0xFF, plain, occupancy);
+		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
+		keyboardTransitionPads(plain, occupancy, false);
 		expect(open_shortcut_over(&keyboardScreen, fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 		shellHostUI.shell().tick(1);
@@ -1250,7 +1252,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		const int32_t now = static_cast<int32_t>(menu_scene().menu_context().range_index);
 
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)keyboardScreen.renderMainPads(0xFF, image, occupancy);
+		keyboardTransitionPads(image, occupancy, false);
 		int32_t brighter = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {

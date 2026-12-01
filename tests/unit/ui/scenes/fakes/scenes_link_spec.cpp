@@ -28,7 +28,7 @@ describe scenes_link("the scenes library with no app", ${
 		// The menu, rename, the context menu, the browser, the marker editor, the recorder, the slicer, the audio clip,
 		// the save browser, the song browser, the preset load browser, the pattern load browser, the performance view and
 		// the three overlays (the param popup, the count-in and the screensaver).
-		expect(registered).to_equal(std::size_t{16});
+		expect(registered).to_equal(std::size_t{17});
 	});
 });
 // clang-format on

@@ -83,6 +83,14 @@ swallows it in `handle()` instead.
 `Shell::route_midi` (MIDI learn) and `Shell::route_lowered_turn` (a gold turn the host already
 debounced and accelerated) route synchronously, outside the lowering and its window.
 
+**Live pads.** A root scene's note pads (`Scene::claims_live_pad`) go to it at the press through
+`Shell::route_live_pad`, as legacy's `padAction` sounded a note, not at the next tick a busy render
+may hold back. A press goes live only when the root takes the input and nothing waits ahead of it:
+no event in the tick's window, no card routine holding input, input not locked
+(`Shell::live_pad_open`); otherwise it is lowered as any pad, so input keeps its order. A release
+follows its press: if the press went live, so does the release, so the note it started ends. The
+lowering still records a live pad's level and the sticky-shift rule; it queues no event for it.
+
 **Widget-owned shapes.** The `Select`, `GoldUpper`, `GoldLower`, `Horizontal` and `Vertical` turns,
 the select push and `Button{Back}` can be claimed by a widget (`is_widget_owned_shape`). `pump_input`
 takes events in arrival order and asks the input-frontmost scene `Scene::owns(event)` for each such

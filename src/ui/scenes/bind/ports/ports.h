@@ -9,12 +9,17 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -85,6 +90,11 @@ struct Ports {
 	Lister* lister{nullptr};                          ///< lists the folder a browser shows
 	CardActions* card_actions{nullptr};               ///< what a scene asks of the card's files
 	Favourites* favourites{nullptr};                  ///< the browsers' favourites bank
+	ClipNotes* clip_notes{nullptr};                   ///< plays a scene's pad notes on a clip's instrument
+	ClipEdits* clip_edits{nullptr};                   ///< the clip-screen edits: scale mode, key, instrument, kit rows
+	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
+	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
+	KeyboardColumns* keyboard_columns{nullptr};       ///< what the keyboard's sidebar columns act on
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

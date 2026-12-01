@@ -5,8 +5,8 @@
 ///        on the isomorphic layout, the patches the parameter page is drawn over and the keyboard layouts the
 ///        breakpoint pad is asked over. The spec and the menu oracle freezer share them.
 
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/root_ui.h"
+#include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
@@ -37,11 +37,11 @@ struct Feature {
 struct IsomorphicRoot {
 	RootUI* saved = getRootUI();
 	InstrumentClip* clip;
-	deluge::gui::ui::keyboard::KeyboardState saved_state;
+	deluge::project::KeyboardState saved_state;
 	explicit IsomorphicRoot(InstrumentClip* c) : clip(c), saved_state(c->keyboardState) {
 		currentSong->setCurrentClip(clip);
 		setRootUILowLevel(&keyboardScreen);
-		clip->keyboardState.currentLayout = KeyboardLayoutType::KeyboardLayoutTypeIsomorphic;
+		clip->keyboardState.layout = deluge::project::KeyboardLayout::Isomorphic;
 	}
 	~IsomorphicRoot() {
 		clip->keyboardState = saved_state;

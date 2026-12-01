@@ -1,0 +1,73 @@
+#pragma once
+
+/// @file
+/// @brief What a clip screen's buttons do beyond the clip's own edits: the SAVE- and LOAD-held browsers, the menu,
+///        clearing the clip, stepping through presets, a MIDI CC's selection, and what the screen shows of its
+///        output. `services::ClipControls` decides which arm a press takes; the host runs that arm's body, the one
+///        legacy's `InstrumentClipMinder` runs too.
+
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+
+#include <cstdint>
+#include <string_view>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief Which of SAVE and LOAD is held, waiting for the button that says what to save or load.
+enum class SaveLoadHold : uint8_t { None, Save, Load };
+
+/// @brief How a pattern load pastes: over the clip, without overwriting (CROSS SCREEN held), or keeping the pattern's
+///        own scale (SCALE held).
+enum class PatternPaste : uint8_t { Plain, NoOverwrite, NoScaling };
+
+/// @brief What the clip screen shows of its output, every word finished by the host: the type, the name (an unnamed
+///        MIDI or CV output's channel, or legacy's "Lower", "Upper", "Transpose", "1 and 2"), and the clip's line.
+struct ClipScreenName {
+	std::string_view type_text; ///< "SYNTH", "KIT", "MIDI", "CV"
+	std::string_view name;
+	std::string_view info; ///< "Section N", or "N: name"
+};
+
+/// @brief The clip screen's arm bodies. The app runs each as legacy does; a spec records them.
+class ClipScreen {
+public:
+	virtual ~ClipScreen() = default;
+	/// @brief Which of SAVE and LOAD is held.
+	[[nodiscard]] virtual SaveLoadHold hold() const = 0;
+	/// @brief The held SAVE or LOAD has been used: it no longer waits, its LED off.
+	virtual void end_hold() = 0;
+	/// @brief SAVE + the button of the clip's own kind: the preset save browser.
+	virtual bool open_preset_save() = 0;
+	/// @brief SAVE + X: the pattern save browser. False, with legacy's popup, for a kit row with no drum selected.
+	virtual bool open_pattern_save() = 0;
+	/// @brief SAVE or LOAD + a gold knob's button on a MIDI clip: the MIDI device definition browser.
+	virtual bool open_midi_device_browser(bool save) = 0;
+	/// @brief LOAD + X: playback stopped, the pattern load browser pasting as @p paste. False, with legacy's popup, for
+	///        a kit row with no drum selected.
+	virtual bool open_pattern_load(PatternPaste paste) = 0;
+	/// @brief LOAD + SYNTH, KIT or MIDI: the preset load browser for @p kind, refused (false) where the clip would
+	///        change to or from a kit while it or its output holds notes.
+	virtual bool open_preset_load(project::TrackKind kind) = 0;
+	/// @brief SELECT: the clip's menu (the kit's global FX when affect-entire).
+	virtual bool open_menu() = 0;
+	/// @brief BACK with the horizontal encoder held: the clip cleared, its notes or all of it as the setting says, with
+	///        legacy's popup naming which.
+	virtual void clear_clip() = 0;
+	/// @brief A select turn on a clip screen: the next or previous preset of the clip's kind.
+	virtual void navigate_presets(int8_t offset) = 0;
+	/// @brief Whether a gold knob's CC is being chosen (a MIDI clip's knob button held), and the turn that chooses it:
+	///        the next CC, or with SELECT held the next unused one.
+	[[nodiscard]] virtual bool selecting_midi_cc() const = 0;
+	virtual void turn_midi_cc(int8_t offset, bool select_held) = 0;
+	/// @brief What the screen shows of @p clip's output.
+	[[nodiscard]] virtual ClipScreenName name(project::ClipAddress clip) const = 0;
+	/// @brief Whether @p clip edits wrap (CROSS SCREEN's LED).
+	[[nodiscard]] virtual bool wrap_editing(project::ClipAddress clip) const = 0;
+	/// @brief The song's root note and scale, as a popup (SCALE held in scale mode, or scale mode entered).
+	virtual void show_key() = 0;
+	/// @brief SHIFT + SCALE in scale mode: the song's list of scales.
+	virtual bool open_scale_list() = 0;
+};
+
+} // namespace deluge::ui::scenes::bind

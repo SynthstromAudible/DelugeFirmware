@@ -690,6 +690,13 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 		// shell for good.
 		const auto px = static_cast<uint8_t>(x);
 		const auto py = static_cast<uint8_t>(y);
+		// A pad pressed on the root view before this UI opened, its press gone live: the release is the root's, ahead
+		// of any claim, so the note it started ends and the scene on top never sees a release it had no press for.
+		if (velocity == 0 && shell().release_live_pad(px, py, nowMs())) {
+			refreshRootFacts();
+			armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
 		const bool release_of_fed = velocity == 0 && fedPads_.test(px, py);
 		if (release_of_fed || claimsGridPad(x, y, velocity)) {
 			// Why the menu may take a press without SHIFT, decided now and carried on the press itself: the audition
@@ -1137,10 +1144,9 @@ ActionResult ShellHostUI::exitUI() {
 	// and they read it for different values:
 	//
 	//   * `gui/ui_timer_manager.cpp` stores it. There is no `closeUI` in that path.
-	//   * `gui/ui/keyboard/layout/column_controls.cpp` tests for
-	//     `ACTIONED_AND_CAUSED_CHANGE`, and on it calls `keyboardScreen.killColumnSwitchKey(LEFT_COL)`
-	//     -- the keyboard sidebar's menu-exit pad, behind
-	//     `RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit`.
+	//   * the keyboard columns' host (`KeyboardColumns::exit_overlay`, `shell_host/keyboard_columns.cpp`) tests for
+	//     `ACTIONED_AND_CAUSED_CHANGE`, and on it the scene's sidebar kills its top-left key -- the keyboard sidebar's
+	//     menu-exit pad, behind `RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit`.
 	//
 	// **The close path answers `ACTIONED_AND_CAUSED_CHANGE`, and the reason is not the keyboard
 	// reader above.** Routing pads into the *shell* does not put a pad anywhere near
@@ -1150,8 +1156,8 @@ ActionResult ShellHostUI::exitUI() {
 	// when the keyboard screen is the root and what this guest does **not** do. `evaluatePads` has
 	// **one route in**, not one caller: `grep -rn evaluatePads src/deluge` gives six call sites, of
 	// which five are subclasses chaining up to `ColumnControlsKeyboard::evaluatePads` (the layouts
-	// under `gui/ui/keyboard/layout/`) and only `KeyboardScreen` enters from outside the hierarchy.
-	// So that reader stays unreachable under the guest.
+	// under `origin/main:src/deluge/gui/ui/keyboard/layout/`) and only `KeyboardScreen` enters from outside the
+	// hierarchy. So that reader stays unreachable under the guest.
 	//
 	// The value is what it is for the reasons that do hold:
 	//

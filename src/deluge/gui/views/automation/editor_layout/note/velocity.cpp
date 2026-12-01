@@ -20,6 +20,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note.h"
+#include "model/song/song.h"
 #include "util/etl_string.h"
 
 // namespace deluge::gui::views::automation::editor_layout::note {

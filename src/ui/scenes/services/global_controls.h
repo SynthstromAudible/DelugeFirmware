@@ -50,9 +50,9 @@
 /// gold knobs and mod buttons on (`gui/ui/root_knobs`), which is why `ModKnobs` really is a
 /// base-class fallback. `View::buttonAction` has exactly
 /// two callers, `TimelineView::buttonAction`'s final `else` (`gui/views/timeline_view.cpp`)
-/// and `KeyboardScreen::buttonAction` (`gui/ui/keyboard/keyboard_screen.cpp`) -- and
+/// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and
 /// `grep "public RootUI"` finds exactly those two classes (`gui/views/timeline_view.h`,
-/// `gui/ui/keyboard/keyboard_screen.h`). So "the current UI is the root UI" is not an
+/// `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`). So "the current UI is the root UI" is not an
 /// approximation of the rule; it **is** the rule.
 ///
 /// Hence `handle()` gates the `View`-arm group on `stack_.input_top().is_root()`

@@ -343,6 +343,48 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	return r.handled;
 }
 
+bool Shell::live_pad_open(uint8_t x, uint8_t y, bool on) {
+	if (live_root_generation_ != stack_.root_generation()) {
+		// The root the live presses went to has gone, and their notes with it: the new root's pads start unmarked.
+		live_pads_ = widgets::core::PadMask{};
+		live_root_generation_ = stack_.root_generation();
+	}
+	if (!on) {
+		return live_pads_.test(x, y);
+	}
+	Scene* const root = stack_.root();
+	return root != nullptr && root->is_root() && &stack_.input_top() == root && root->claims_live_pad(x, y)
+	       && !tick_open_ && !lowering_.sd_busy() && !lowering_.input_locked();
+}
+
+bool Shell::route_live_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms) {
+	const bool down = velocity != 0;
+	live_pads_.set(x, y, down);
+	live_root_generation_ = stack_.root_generation();
+	lowering_.note_live_pad(x, y, velocity);
+	Scene* const root = stack_.root();
+	if (root == nullptr) {
+		return false;
+	}
+	UiEvent e{UiEvent::Kind::Pad};
+	e.x = x;
+	e.y = y;
+	e.velocity = velocity;
+	e.on = down;
+	screensaver_.note_activity(now_ms);
+	const Result r = root->handle(e, make_context(now_ms));
+	router_.apply(r);
+	return r.handled;
+}
+
+bool Shell::release_live_pad(uint8_t x, uint8_t y, uint32_t now_ms) {
+	if (!live_pad_open(x, y, false)) {
+		return false;
+	}
+	(void)route_live_pad(x, y, 0, now_ms);
+	return true;
+}
+
 void Shell::set_sd_busy(bool busy) {
 	// Releasing the lock replays the whole deferred queue through the ordinary lowering path
 	// (`InputLowering::set_sd_busy`), which writes the tick-scoped state -- the detent sums, the pad

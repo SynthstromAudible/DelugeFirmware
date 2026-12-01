@@ -41,6 +41,7 @@
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit_reconciler.h"
+#include "model/instrument/live_note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -1539,167 +1540,58 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
                               int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
                               Drum* thisDrum) {
-	InstrumentClip* instrumentClip = (InstrumentClip*)modelStack->getTimelineCounterAllowNull(); // Yup it might be NULL
-
-	// do we need to update the selected_drum()?
+	// do we need to update the selected drum?
 	possiblySetSelectedDrumAndRefreshUI(thisDrum);
 
-	bool recordingNoteOnEarly = false;
-
-	bool shouldRecordNoteOn = shouldRecordNotes && instrumentClip && currentSong->isClipActive(instrumentClip)
-	                          && instrumentClip->armedForRecording; // Even if this comes out as false here,
-	                                                                // there are some special cases below where
-	                                                                // we might insist on making it true
 	// If MIDIDrum, outputting same note, then don't additionally do thru
 	if (doingMidiThru && thisDrum->type == DrumType::MIDI && ((MIDIDrum*)thisDrum)->channel() == channel
 	    && ((MIDIDrum*)thisDrum)->note() == note) {
 		*doingMidiThru = false;
 	}
 
-	// Just once, for first Drum we're doing a note-on on, see if we want to switch to a different InstrumentClip, for a
-	// couple of reasons For simplicity we can do this every time, it only matters if you have multiple drums mapped to
-	// the same note
-	if (on && instrumentClip && shouldRecordNotes) {
-
-		// Firstly, if recording session to arranger...
-		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-
-			instrumentClip->possiblyCloneForArrangementRecording(modelStack);
-
-			instrumentClip = (InstrumentClip*)modelStack->getTimelineCounter(); // Re-get it, cos it might have changed
-
-			if (instrumentClip->isArrangementOnlyClip()) {
-				shouldRecordNoteOn = true;
-			}
+	// The row the note-editing MPE reports go to: the clip's row for the drum (none, and nothing reported, when the
+	// clip has no row for it), or no row with no clip.
+	auto noteRowFor = [&]() -> ModelStackWithNoteRow* {
+		auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounterAllowNull());
+		if (clip == nullptr) {
+			return modelStack->addNoteRow(0, nullptr);
 		}
-
-		// If count-in is on, we only got here if it's very nearly finished
-		else if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-goingToRecordNoteOnEarly:
-			recordingNoteOnEarly = true;
-			shouldRecordNoteOn = false;
-		}
-
-		// And another special case - if there's a pending overdub beginning really soon,
-		// and activeClip is not linearly recording (and maybe not even active)...
-		else if (currentPlaybackMode == &session && session.launchEventAtSwungTickCount
-		         && !instrumentClip->getCurrentlyRecordingLinearly()) {
-			int32_t ticksTilLaunch = session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
-			int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
-			if (samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance) {
-				Clip* clipAboutToRecord = currentSong->getClipWithOutputAboutToBeginLinearRecording(this);
-				if (clipAboutToRecord) {
-					goto goingToRecordNoteOnEarly;
-				}
-			}
-		}
-	}
-
-	ModelStackWithNoteRow* modelStackWithNoteRow;
-
-	NoteRow* thisNoteRow = nullptr; // Will only be set to true if there's a Clip / activeClip
-
-	if (instrumentClip) {
-		modelStackWithNoteRow = instrumentClip->getNoteRowForDrum(modelStack, thisDrum);
-		thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-		if (!thisNoteRow) {
-			return; // Yeah, we won't even let them sound one with no NoteRow
-		}
-	}
-	else {
-		modelStackWithNoteRow = modelStack->addNoteRow(0, nullptr);
-	}
-
-	if (recordingNoteOnEarly) {
-		bool allowingNoteTails = instrumentClip && instrumentClip->allowNoteTails(modelStackWithNoteRow);
-		thisDrum->recordNoteOnEarly(velocity, allowingNoteTails);
-	}
+		ModelStackWithNoteRow* withRow = clip->getNoteRowForDrum(modelStack, thisDrum);
+		return withRow->getNoteRowAllowNull() != nullptr ? withRow : nullptr;
+	};
 
 	// Note-on
 	if (on) {
-
+		const bool mpeInput = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
 		// If input is MPE, we need to give the Drum the most recent MPE expression values received on the channel on
 		// the Device. It doesn't keep track of these when a note isn't on, and even if it did this new note might be on
-		// a different channel (just same notecode).
-		if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
-			for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
-				thisDrum->lastExpressionInputsReceived[BEND_RANGE_FINGER_LEVEL][i] =
-				    cable.inputChannels[channel].defaultInputMPEValues[i] >> 8;
-			}
+		// a different channel (just same notecode). And if non-MPE input, just set those finger-level MPE values to 0.
+		// If an MPE instrument had been used just before, it could have left them set to something.
+		for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
+			thisDrum->lastExpressionInputsReceived[BEND_RANGE_FINGER_LEVEL][i] =
+			    mpeInput ? cable.inputChannels[channel].defaultInputMPEValues[i] >> 8 : 0;
 		}
 
-		// And if non-MPE input, just set those finger-level MPE values to 0. If an MPE instrument had been used just
-		// before, it could have left them set to something.
-		else {
-			for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
-				thisDrum->lastExpressionInputsReceived[BEND_RANGE_FINGER_LEVEL][i] = 0;
-			}
-		}
-
-		int16_t mpeValues[kNumExpressionDimensions];
-		thisDrum->getCombinedExpressionInputs(mpeValues);
+		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
+		                                        .record_mpe = mpeInput,
+		                                        .midi_channel = channel,
+		                                        .in_count_in = currentUIMode == UI_MODE_RECORD_COUNT_IN};
+		thisDrum->getCombinedExpressionInputs(noteOn.mpe.data());
+		(void)deluge::model::live_note::drum_on(*modelStack, *this, *thisDrum, noteOn, shouldRecordNotes);
 
 		// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
-		// this note-on.
-		instrumentClipView.reportMPEInitialValuesForNoteEditing(modelStackWithNoteRow, mpeValues);
-
-		if (!thisNoteRow || !thisNoteRow->sequenced) {
-
-			if (thisNoteRow && shouldRecordNoteOn) {
-
-				int16_t const* mpeValuesOrNull = nullptr;
-
-				if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
-					mpeValuesOrNull = mpeValues;
-				}
-
-				instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull);
-				if (getRootUI()) {
-					instrumentClip->notify_content_changed();
-					deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
-				}
-			}
-			// TODO: possibly should change the MPE params' currentValue to the initial values, since that usually does
-			// get updated by the subsequent MPE that will come in. Or does that not matter?
-
-			if (thisNoteRow && thisDrum->type == DrumType::SOUND
-			    && !thisNoteRow->paramManager.containsAnyMainParamCollections()) {
-				FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
-			}
-
-			beginAuditioningforDrum(modelStackWithNoteRow, thisDrum, velocity, mpeValues, channel);
+		// this note-on (on the row it played: the arrangement's clone's, if recording cloned the clip).
+		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
+			instrumentClipView.reportMPEInitialValuesForNoteEditing(withRow, noteOn.mpe.data());
 		}
 	}
 
 	// Note-off
 	else {
-		if (thisNoteRow) {
-			if (shouldRecordNotes && thisDrum->auditioned
-			    && ((playbackHandler.recording == RecordingMode::ARRANGEMENT && instrumentClip->isArrangementOnlyClip())
-			        || currentSong->isClipActive(instrumentClip))) {
-
-				if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-				    && !instrumentClip->isArrangementOnlyClip()) {}
-				else {
-					instrumentClip->recordNoteOff(modelStackWithNoteRow, velocity);
-					if (getRootUI()) {
-						instrumentClip->notify_content_changed();
-						deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
-					}
-				}
-			}
-			instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
-
-			// MPE-controlled params are a bit special in that we can see (via this note-off) when the user has removed
-			// their finger and won't be sending more values. So, let's unlatch those params now.
-			ExpressionParamSet* mpeParams = thisNoteRow->paramManager.getExpressionParamSet();
-			if (mpeParams) {
-				mpeParams->cancelAllOverriding();
-			}
+		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr && withRow->getNoteRowAllowNull()) {
+			instrumentClipView.reportNoteOffForMPEEditing(withRow);
 		}
-		endAuditioningForDrum(modelStackWithNoteRow, thisDrum,
-		                      velocity); // Do this even if not marked as auditioned, to avoid stuck notes in cases like
-		                                 // if two note-ons were sent
+		deluge::model::live_note::drum_off(*modelStack, *this, *thisDrum, velocity, shouldRecordNotes);
 	}
 }
 

@@ -9,6 +9,7 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/grid/columns.h"
 
@@ -39,7 +40,7 @@ constexpr RGB kUnreachableMutedColour = deluge::gui::colours::black;
 
 } // namespace
 
-std::optional<deluge::ui::views::oled::AudioClipName> AudioClipScene::present_name(NameText& text) const {
+std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_name(NameText& text) const {
 	// `AudioClipView::renderOLED` is one call: `view.displayOutputName(getCurrentOutput(), false, getCurrentClip())`
 	// (`gui/views/view.cpp`), which flattens the output into five values and hands them to
 	// `View::drawOutputNameFromDetails`. `doBlink` is **false** here, so that function's whole first half -- the
@@ -89,7 +90,7 @@ std::optional<deluge::ui::views::oled::AudioClipName> AudioClipScene::present_na
 	}
 	text.info_len = len;
 
-	return deluge::ui::views::oled::AudioClipName{
+	return deluge::ui::views::oled::ClipNameScreen{
 	    .type_text = project::track_kind_name(project::TrackKind::AUDIO, channel),
 	    .name = text.name,
 	    .info = std::string_view{text.info.data(), text.info_len},
@@ -165,8 +166,6 @@ AudioClipScene::present_sidebar(bool session_held,
                                 const std::array<bool, deluge::ui::gfx::grid::kDelugeGrid.rows>& held) const {
 	// `AudioClipView::renderSidebar`: both columns black, and `view.renderMacros(kDisplayWidth, y, -1, ...)` per row in
 	// the first while SESSION is held.
-	namespace grid = deluge::ui::widgets::grid;
-	using deluge::ui::scenes::bind::MacroKind;
 	deluge::ui::views::grid::ClipSidebar d{.macros = session_held, .cells = {}};
 	if (!session_held) {
 		return d;
@@ -175,28 +174,8 @@ AudioClipScene::present_sidebar(bool session_held,
 	const bool flash_on = global_controls_ != nullptr && global_controls_->clip_arm_flash_on();
 	static_assert(deluge::ui::scenes::bind::SessionMacros::kSlots == kRows, "one macro per row");
 	for (uint8_t y = 0; y < d.cells.size(); y++) {
-		const deluge::ui::scenes::bind::MacroFact fact =
-		    m != nullptr ? m->macro(y) : deluge::ui::scenes::bind::MacroFact{};
-		grid::MacroCell& cell = d.cells[y];
-		switch (fact.kind) {
-		case MacroKind::CLIP_LAUNCH:
-			// A clip launch whose clip the song does not hold draws as an unassigned slot, as legacy's `break` does.
-			cell.kind = fact.has_clip ? grid::MacroKind::ClipLaunch : grid::MacroKind::None;
-			break;
-		case MacroKind::OUTPUT_CYCLE:
-			cell.kind = grid::MacroKind::OutputCycle;
-			break;
-		case MacroKind::SECTION:
-			cell.kind = grid::MacroKind::Section;
-			break;
-		case MacroKind::NONE:
-			cell.kind = grid::MacroKind::None;
-			break;
-		}
-		cell.clip_active = fact.clip_active;
-		cell.clip_armed = fact.clip_armed;
-		cell.arm_flash = flash_on;
-		cell.held = held[y];
+		d.cells[y] = deluge::ui::scenes::services::macro_cell(
+		    m != nullptr ? m->macro(y) : deluge::ui::scenes::bind::MacroFact{}, flash_on, held[y]);
 	}
 	return d;
 }

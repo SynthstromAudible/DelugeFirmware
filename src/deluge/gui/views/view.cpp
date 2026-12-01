@@ -24,7 +24,6 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
@@ -35,6 +34,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_stack.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
@@ -2343,12 +2343,12 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
 		bool success = instrumentClipView.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
 		// Gated on the clip still being current, exactly as the KeyboardNewInstrument arm is: unlike
 		// the LED/redraw tail beside it, selectLayout() both READS and WRITES per-clip model state
-		// (keyboardState.currentLayout) through getCurrentInstrumentClip(). `clip` already survived
+		// (keyboardState.layout) through getCurrentInstrumentClip(). `clip` already survived
 		// PresetAcquirer's follow-up's liveness guard; comparing it against what is current NOW is what
 		// makes the write land on the clip the gesture was made on, rather than on whichever clip the
 		// user moved to while the swap was in flight.
 		if (success && getCurrentInstrumentClip() == clip) {
-			keyboardScreen.completeLayoutRefresh();
+			keyboardLayoutRefresh();
 		}
 		return success;
 	}
@@ -2386,7 +2386,7 @@ void View::instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrume
 	setActiveModControllableTimelineCounter(modelStack->getTimelineCounter());
 
 	if (newInstrument != nullptr) {
-		keyboardScreen.checkNewInstrument(newInstrument);
+		keyboardInstrumentChanged(newInstrument);
 	}
 }
 

@@ -4,12 +4,12 @@
 // as it was.
 
 #include "board_controls.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_stack.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"

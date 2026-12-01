@@ -224,6 +224,9 @@ public:
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
+	/// @brief Record a pad the shell handed to the root at the press (`Shell::route_live_pad`): its level, and the
+	///        sticky-shift rule a pad press applies (`on_pad`), with no event queued and no tick window opened.
+	void note_live_pad(uint8_t x, uint8_t y, uint8_t velocity);
 	/// @brief Drop what was lowered and not yet routed: the queue, the events carried to the next tick, and this
 	///        tick's detent sums, edges and pads. The held buttons and pads, the shift machine and each encoder's
 	///        partial detent stay, as a physical encoder's remainder does. Of the events held back while the card is

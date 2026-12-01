@@ -18,13 +18,14 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -76,38 +77,11 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	if (currentUIMode == UI_MODE_SELECTING_MIDI_CC) {
-		if (editingMIDICCForWhichModKnob < kNumPhysicalModKnobs) {
-			MIDIInstrument* instrument = (MIDIInstrument*)getCurrentOutput();
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStack->addOtherTwoThingsButNoNoteRow(instrument, &getCurrentInstrumentClip()->paramManager);
-
-			int32_t newCC;
-
-			if (!Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
-				newCC = instrument->changeControlNumberForModKnob(offset, editingMIDICCForWhichModKnob,
-				                                                  instrument->modKnobMode);
-				view.setKnobIndicatorLevels();
-			}
-			else {
-				const std::optional<int32_t> moved = deluge::edits::moveModKnobCCFor(
-				    deluge::project::TrackAddress{currentSong->outputIdFor(*instrument)},
-				    static_cast<uint8_t>(instrument->modKnobMode * kNumPhysicalModKnobs + editingMIDICCForWhichModKnob),
-				    offset);
-				newCC = moved.value_or(-1);
-				if (newCC == -1) {
-					display->displayPopup(
-					    deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS));
-					return;
-				}
-			}
-
-			bool automationExists = instrument->doesAutomationExistOnMIDIParam(modelStackWithThreeMainThings, newCC);
-
-			drawMIDIControlNumber(newCC, automationExists);
-		}
+		deluge::gui::shell_host::clip_screen().turn_midi_cc(static_cast<int8_t>(offset),
+		                                                    Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC));
 	}
 	else {
-		view.navigateThroughPresetsForInstrumentClip(offset, modelStack);
+		deluge::gui::shell_host::clip_screen().navigate_presets(static_cast<int8_t>(offset));
 	}
 }
 
@@ -344,98 +318,50 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 
 	// If holding save button...
 	if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && on) {
-		currentUIMode = UI_MODE_NONE;
-		indicator_leds::setLedState(IndicatorLED::SAVE, false);
+		auto& screen = deluge::gui::shell_host::clip_screen();
+		screen.end_hold();
 
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
-			(void)deluge::gui::ui::openMidiDeviceSaveBrowser();
+			(void)screen.open_midi_device_browser(true);
 		}
 		else if (b == X_ENC) {
-			// New Tracks have not Drum selected -> abort Drum action
-			if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
-			    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NODRUM));
-				return ActionResult::DEALT_WITH;
-			}
-
-			(void)deluge::gui::ui::openPatternSaveBrowser();
+			(void)screen.open_pattern_save();
 		}
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)
 		         || (b == MIDI && getCurrentOutputType() == OutputType::MIDI_OUT)) {
-			(void)deluge::gui::ui::openPresetSaveBrowser();
+			(void)screen.open_preset_save();
 		}
 	}
 
 	// If holding load button...
 	else if (currentUIMode == UI_MODE_HOLDING_LOAD_BUTTON && on) {
+		auto& screen = deluge::gui::shell_host::clip_screen();
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
-			currentUIMode = UI_MODE_NONE;
-			indicator_leds::setLedState(IndicatorLED::LOAD, false);
-			(void)deluge::gui::ui::openMidiDeviceLoadBrowser();
+			screen.end_hold();
+			(void)screen.open_midi_device_browser(false);
 		}
 		else if (b == X_ENC) {
-			currentUIMode = UI_MODE_NONE;
-			indicator_leds::setLedState(IndicatorLED::LOAD, false);
-			// Need to stop Playback before loading a new Pattern to prevent Stuck notes on big Midi files
-			playbackHandler.endPlayback();
-
-			// New Tracks have not Drum selected -> abort Drum action
-			if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
-			    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NODRUM));
-				return ActionResult::DEALT_WITH;
-			}
-
+			screen.end_hold();
 			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
-			using deluge::gui::ui::PatternPaste;
-			const PatternPaste paste =
+			using deluge::ui::scenes::bind::PatternPaste;
+			(void)screen.open_pattern_load(
 			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
 			    : Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
-			                                                                     : PatternPaste::Plain;
-			(void)deluge::gui::ui::openPatternLoadBrowser(paste);
+			                                                                     : PatternPaste::Plain);
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
-			currentUIMode = UI_MODE_NONE;
-			indicator_leds::setLedState(IndicatorLED::LOAD, false);
-			OutputType newOutputType;
-			if (b == SYNTH) {
-				newOutputType = OutputType::SYNTH;
-			}
-			else if (b == KIT) {
-				newOutputType = OutputType::KIT;
-			}
-			else if (b == MIDI) {
-				newOutputType = OutputType::MIDI_OUT;
-			}
-			InstrumentClip* clip = getCurrentInstrumentClip();
-			Output* output = clip->output;
-			OutputType oldOutputType = output->type;
-			Instrument* instrument = (Instrument*)output;
-			// don't allow clip type change if clip is not empty
-			// only impose this restriction if switching to/from kit clip
-			if (!((oldOutputType != newOutputType)
-			      && ((oldOutputType == OutputType::KIT) || (newOutputType == OutputType::KIT))
-			      && (!clip->isEmpty() || !clip->output->isEmpty()))) {
-				(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *instrument, clip);
-			}
+			screen.end_hold();
+			(void)screen.open_preset_load(b == SYNTH ? deluge::project::TrackKind::SYNTH
+			                              : b == KIT ? deluge::project::TrackKind::KIT
+			                                         : deluge::project::TrackKind::MIDI_OUT);
 		}
 	}
 
 	// Select button, without shift
 	else if (b == SELECT_ENC && !Buttons::isShiftButtonPressed()) {
 		if (on && currentUIMode == UI_MODE_NONE) {
-			// Site 6 of `gui/ui/menu_entry.cpp`'s table. Main's `setupKitGlobalFXMenu` write is made to the
-			// menu's own latch (`menuKitGlobalFx`), which the open and the shortcut presses then read. The
-			// root is then one of six, and `context_for` runs the same six tests in the same order; the two UI-mode
-			// roots legacy could otherwise pick are unreachable because this arm is `currentUIMode == UI_MODE_NONE`.
-			const bool kitGlobalFx = deluge::gui::ui::editKitAffectEntire();
-			if (!deluge::gui::ui::openMenu(getCurrentClip(), /*sourceIndex=*/0,
-			                               /*performanceView=*/false,
-			                               /*sessionOrArrangerRoot=*/false,
-			                               /*sessionViewRoot=*/false, kitGlobalFx)) {
-				return ActionResult::DEALT_WITH;
-			}
+			(void)deluge::gui::shell_host::clip_screen().open_menu();
 		}
 	}
 
@@ -453,45 +379,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// Back button to clear Clip
 	else if (b == BACK && currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON) {
 		if (on) {
-			// Clear Clip
-
-			UI* currentUI = getCurrentUI();
-
-			// If you're in Automation View, only clear automation if you're not in the Note Editor
-			// or also clear Automation when default setting to only clear automation in Automation View is false
-			bool clearAutomation = ((currentUI == &automationView && !automationView.inNoteEditor())
-			                        || (currentUI != &automationView && !FlashStorage::automationClear));
-
-			// If you're in Automation View, only clear Notes and MPE if you're in the Note Editor
-			// Always clear Notes and MPE when you're not in Automation View
-			bool clearSequenceAndMPE =
-			    ((currentUI != &automationView) || (currentUI == &automationView && automationView.inNoteEditor()));
-
-			deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-			deluge::edits::ClearClip clearEdit{*deluge::edits::clipAddressFor(*getCurrentClip()), clearAutomation,
-			                                   clearSequenceAndMPE};
-			deluge::edits::apply(clipCtx, clearEdit);
-
-			// New default as part of Automation Clip View Implementation
-			// If this is enabled, then when you are in a regular Instrument Clip View (Synth, Kit, MIDI, CV), clearing
-			// a clip will only clear the Notes (automations remain intact). If this is enabled, if you want to clear
-			// automations, you will enter Automation Clip View and clear the clip there. If this is enabled, the
-			// message displayed on the OLED screen is adjusted to reflect the nature of what is being cleared
-
-			// if you're in automation view but not in the note editor, you're clearing non-MPE automation
-			if (currentUI == &automationView) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
-			}
-			// if you're not in automation view and automationClear default is on, you're only clearing Notes and MPE
-			else if (FlashStorage::automationClear) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
-			}
-			// if you're not in automation view and automationClear default is off, you're clearing everything
-			else {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_CLIP_CLEARED));
-			}
-
-			uiNeedsRendering(currentUI, 0xFFFFFFFF, 0);
+			deluge::gui::shell_host::clip_screen().clear_clip();
 		}
 	}
 
@@ -550,8 +438,8 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 	// If we're in Chords mode, don't display the note name because the Chord class will display the chord name
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip->onKeyboardScreen
-	    && ((clip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeChordLibrary)
-	        || (clip->keyboardState.currentLayout == KeyboardLayoutType::KeyboardLayoutTypeChord))) {
+	    && (clip->keyboardState.layout == deluge::project::KeyboardLayout::ChordLibrary
+	        || clip->keyboardState.layout == deluge::project::KeyboardLayout::Chord)) {
 		return;
 	}
 
