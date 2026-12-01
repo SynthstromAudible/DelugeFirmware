@@ -83,7 +83,7 @@ struct FmWarp {
 	static bool fusable(uint32_t /*increment*/) { return true; }
 	static auto fuse(const Fusing& fusing) {
 		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
-		    .unit = UnitStream<Core, true>{fusing.increment, fusing.params, fusing.per_n, fusing.state},
+		    .unit = UnitStream<Core, true>{kCoeffs, fusing.increment, fusing.params, fusing.per_n, fusing.state},
 		    .modulate = modulation(fusing.params, fusing.per_n),
 		    .record = fusing.record,
 		    .slew = fusing.record != nullptr ? slew(fusing.params, fusing.increment, fusing.per_n) : 0u,
@@ -103,6 +103,9 @@ struct FmWarp {
 	}
 
 private:
+	/// Its sine's Coeffs (none: a plain sine), for the stream to keep a reference to
+	static constexpr Core::Coeffs kCoeffs{};
+
 	/// The most phase swing, in cycles: more than the FM mode's modulators reach, and short of phase_of()'s ±64
 	static constexpr float kMaxCycles = 63.f;
 

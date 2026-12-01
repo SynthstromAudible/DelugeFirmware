@@ -825,11 +825,16 @@ struct OutputGain {
 /// warper's sine straight into its target's phase as both render (part.cpp's fused warpers). No effects but where its
 /// phase is read (a phase source), no feedback, no band limiting: the caller corrects what it needs to.
 /// @tparam kTight For a loop short of vector registers: the ramp's step broadcast each pass (splat_here()), not held
+///
+/// It keeps the core's Coeffs by reference, not a copy: the caller works them out once a block and keeps them for as
+/// long as the stream. A copy made the stream as big as the core's Coeffs, and past a size GCC won't split an object
+/// into registers, so then every member the loop updates (the ramp, the last vectors) went to the stack every pass
 template <OscillatorCore C, bool kTight = false>
 class UnitStream {
 public:
-	UnitStream(uint32_t increment, const BlockParams& params, float per_n, const UnitState& state)
-	    : coeffs_{C::coeffs(params)}, ramps_{params, per_n},
+	UnitStream(const typename C::Coeffs& coeffs, uint32_t increment, const BlockParams& params, float per_n,
+	           const UnitState& state)
+	    : coeffs_{coeffs}, ramps_{params, per_n},
 	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
 	      step_scalar_{increment * 4}, increment_{increment}, before_{before_block(state)}, earlier_{before_},
 	      last_read_{0u} {}
@@ -933,7 +938,7 @@ private:
 		}
 	}
 
-	typename C::Coeffs coeffs_;
+	const typename C::Coeffs& coeffs_;
 	ParamRamps ramps_;
 	Argon<uint32_t> ramp_;
 	Argon<uint32_t> step_;
@@ -1024,10 +1029,12 @@ struct StreamedOffsets {
 /// (UnitStream), read where @p source says, handing the output samples to @p consume(i, samples) as they're made:
 /// the block's samples i on, 8 at a time (Vec8<float>) while there's room, then 4 (Argon<float>). The last pass is
 /// whole, past n: room for n rounded up to 4. Returns the block's last sample, for the caller to hold.
+/// @param coeffs C::coeffs(params), worked out by the caller
 template <OscillatorCore C, class Source, class Consume>
-[[gnu::always_inline]] inline float stream_unit(int32_t n, uint32_t increment, const BlockParams& params, float per_n,
-                                                Source& source, UnitState& state, Consume&& consume) {
-	UnitStream<C, Source::kTight> unit{increment, params, per_n, state};
+[[gnu::always_inline]] inline float stream_unit(const typename C::Coeffs& coeffs, int32_t n, uint32_t increment,
+                                                const BlockParams& params, float per_n, Source& source,
+                                                UnitState& state, Consume&& consume) {
+	UnitStream<C, Source::kTight> unit{coeffs, increment, params, per_n, state};
 	int32_t i = 0;
 	for (; i + 4 < n; i += 8) {
 		consume(i, unit.template next<Vec8<float>>(i, source));
@@ -1060,6 +1067,7 @@ template <OscillatorCore C, bool kAdd, class Source>
 	}
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
+	const typename C::Coeffs coeffs = C::coeffs(params); // once, for the render and the band limiting
 	Argon<float> scale = gain.lanes();
 	const float step = gain.per_sample * 4.f;
 	const Argon<float> scale_step{step};
@@ -1089,12 +1097,11 @@ template <OscillatorCore C, bool kAdd, class Source>
 			scale = level.b + scale_step_here();
 		}
 	};
-	float held = stream_unit<C>(n, increment, params, per_n, source, state, to_out);
+	float held = stream_unit<C>(coeffs, n, increment, params, per_n, source, state, to_out);
 
 	// (A smooth core has no edges of its own, but a source's restarts still make jumps in it)
 	if constexpr ((S::kPlain && !kSmoothCore<C>) || S::kBandLimits) {
 		if (band_limit) {
-			const typename C::Coeffs coeffs = C::coeffs(params);
 			const ParamRamps ramps{params, per_n};
 			auto add = [&](int32_t sample, float value) {
 				const int32_t at = sample + 1; // where it went out, one sample late

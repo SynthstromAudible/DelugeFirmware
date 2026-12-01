@@ -109,9 +109,9 @@ static_assert(OscillatorCore<PureSineCore>);
 /// Each is scaled back to the plain sine's loudness (RMS), so the controls change the tone, not the level. The corners,
 /// a quarter and three quarters through the cycle, are listed as edges whenever timbre isn't 0.
 ///
-/// With timbre and colour 0 it's PureSineCore, which the driver renders instead (Plain).
+/// evaluate() does the same work whatever the controls, with no branches (as SawCore): the triangle is always scaled
+/// (by 1 unfolded), and the triangle and sin³ always blended in (at 0 when their controls are).
 struct SineCore {
-	using Plain = PureSineCore;
 
 	struct Coeffs {
 		bool triangle; ///< Timbre below 0
@@ -121,14 +121,12 @@ struct SineCore {
 		float fold;    ///< The triangle's scale before the sine: 1 + 3 · timbre
 		float cube;    ///< How far toward sin³, 0 to 1
 		float scale;   ///< What brings it back to the plain sine's RMS
+		/// What evaluate() reads, as a row (ConstantRows): {fold, toward, (1 − cube) · scale, cube · scale}
+		ConstantRows<1> rows;
 	};
 
 	/// How far full timbre folds: the triangle scaled up to this
 	static constexpr float kMaxFold = 4.f;
-
-	/// Whether this block's is the plain sine (PureSineCore): timbre and colour 0 all block. (As bits, as
-	/// Ramp::is_zero(): a block that only averages 0 is left to coeffs(), which renders it the same)
-	static bool plain(const BlockParams& params) { return params.timbre.is_zero() && params.colour.is_zero(); }
 
 	static Coeffs coeffs(const BlockParams& params) {
 		const float timbre = timbre_of(params);
@@ -141,6 +139,7 @@ struct SineCore {
 		              .cube = colour,
 		              .scale = 1.f};
 		if (!coeffs.triangle && !coeffs.folds && !coeffs.cubes) {
+			coeffs.rows = {coeffs.fold, coeffs.toward, 1.f, 0.f};
 			return coeffs;
 		}
 		// The power (mean square) each makes of a full scale wave, against the sine's ½. Toward the triangle: the
@@ -159,6 +158,7 @@ struct SineCore {
 		const float c = coeffs.cube;
 		const float cubed = ((1.f - c) * (1.f - c) * 0.5f) + (2.f * c * (1.f - c) * 0.375f) + (c * c * 0.3125f);
 		coeffs.scale = 0.5f / std::sqrt(power * cubed);
+		coeffs.rows = {coeffs.fold, coeffs.toward, (1.f - c) * coeffs.scale, c * coeffs.scale};
 		return coeffs;
 	}
 
@@ -166,15 +166,15 @@ struct SineCore {
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		using namespace sine_internal;
 		const V y = fold_quarter(signed_turns(x.phase)); // the triangle, in turns: ±¼ at its peaks
-		V wave = coeffs.folds ? sine_of_quarter(fold_quarter(signed_turns(phase_of_turns(y * V{coeffs.fold}))))
-		                      : sine_of_quarter(y);
-		if (coeffs.triangle) {
-			wave = wave.MultiplyAdd((y * V{4.f}) - wave, V{coeffs.toward}); // toward the triangle, ±1
-		}
-		if (coeffs.cubes) {
-			wave = wave * V{1.f - coeffs.cube}.MultiplyAdd(wave * wave, V{coeffs.cube}); // (1 − c) sin + c sin³
-		}
-		return wave * V{coeffs.scale};
+		// The constants loaded and broadcast where they're used (rows), so the loop holds none. Folded: the triangle
+		// scaled, back to a phase and folded again (scaled by 1, the triangle itself)
+		Argon<float> k = load_row_here(coeffs.rows, 0);
+		const V sine = sine_of_quarter(fold_quarter(signed_turns(phase_of_turns(y.Multiply(k.GetLane<0>())))));
+		const V softened = sine.MultiplyAdd((y * V{4.f}) - sine, k.GetLane<1>()); // toward the triangle, ±1
+		// ((1 − c) sin + c sin³), scaled
+		Argon<float> again = load_row_here(coeffs.rows, 0);
+		const V keep{again.GetLane<2>()};
+		return softened * keep.MultiplyAdd(softened * softened, again.GetLane<3>());
 	}
 
 	static EdgeList edges(const Coeffs& coeffs) {

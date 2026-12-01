@@ -28,6 +28,7 @@
 /// |            | its pitch                   |                         |                         |                 |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
+/// - The saw doesn't use colour (its menu isn't offered for it).
 /// - Osc s's shape is the saw's and square's shape, and the sine's feedback.
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
 ///   sync. Warper 1 warps osc 1; warper 2 warps osc 2, or warper 1 if "Mod2 dest" is Mod1.
