@@ -117,8 +117,6 @@ private:
 	                                   int32_t firstPadY, int32_t secondPadX, int32_t secondPadY,
 	                                   int32_t effectiveLength, int32_t xScroll, int32_t xZoom,
 	                                   bool modEncoderAction = false);
-	int32_t calculateAutomationKnobPosForModEncoderTurn(ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos,
-	                                                    int32_t offset);
 };
 //}; // namespace deluge::gui::views::automation::editor_layout
 

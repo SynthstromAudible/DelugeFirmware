@@ -712,7 +712,7 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 
 			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, squareStart);
 
-			int32_t newKnobPos = calculateAutomationKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 			// use default interpolation settings
 			initInterpolation();
@@ -751,7 +751,7 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, view.modPos);
 
-			int32_t newKnobPos = calculateAutomationKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
@@ -1368,17 +1368,6 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 		// update position of mod controllable stack
 		updateAutomationModPosition(modelStackWithParam, squareStart, false, false);
 	}
-}
-
-// used to calculate new knobPos when you turn the mod encoders (gold knobs)
-int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForModEncoderTurn(
-    ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos, int32_t offset) {
-
-	params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
-
-	int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(kind, knobPos, offset);
-
-	return newKnobPos;
 }
 
 } // namespace deluge::gui
