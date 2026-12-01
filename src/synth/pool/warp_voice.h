@@ -410,23 +410,71 @@ inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 526.42f, .poly2 = 920.82
 /// 2×): `fp_pool_warp_super_pm_{1,2,4}`, measured 2026-11-30 as kWarpSuperVoiceCosts.
 inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1463.03f, .poly2 = 2494.04f, .poly4 = 3138.56f};
 
-/// @brief The bank costs a pool for @p sound is built with: SUPER's tables when an oscillator has a SUPER slot (beside
-/// a warp when the sound renders at 2×, alone at 1×), else the plain voice's.
-/// @details A SUPER sound is booked at seven copies whatever its count: fewer copies cost less, so the pool culls a
-/// little early, never late.
-[[nodiscard]] constexpr CostTable warp_costs_for(const WarpSound& sound) {
-	bool super = false;
-	bool other = false;
-	for (const WarpOscSound& osc : sound.osc) {
-		for (const WarpSlotSound& slot : osc.slots) {
-			super = super || slot.mode == warp::Mode::SUPER;
-			other = other || (slot.mode != warp::Mode::OFF && slot.mode != warp::Mode::SUPER);
+/// @brief One bank of a wavetable voice (as kWarpVoiceCosts with osc 1 the WAVETABLE shape on a 64-frame table,
+/// position 0.5: FM phase from osc 2 and a fold, at 2×), cycles per sample on the A9 at n = 128:
+/// `fp_pool_warp_wt_{1,2,4}` in the `float_pool_warp` bench list, measured 2026-12-01 (three rounds within 0.25 %);
+/// docs/dev/a9_dsp_performance.md.
+inline constexpr CostTable kWarpWavetableVoiceCosts{.mono = 708.65f, .poly2 = 926.48f, .poly4 = 1151.08f};
+/// @brief As kWarpWavetableVoiceCosts with osc 1 WAVETABLE_2D at 45° on a 256-frame table: `fp_pool_warp_wt2d_{1,2,4}`.
+inline constexpr CostTable kWarpWavetable2dVoiceCosts{.mono = 899.11f, .poly2 = 1253.74f, .poly4 = 1991.72f};
+/// @brief As kWarpWavetable2dVoiceCosts with SCAN from osc 2 in place of the fold (SCAN beside a phase warp, the
+/// costliest SCAN: it moves the position, so no held-position path): `fp_pool_warp_wt_scan_{1,2,4}`.
+inline constexpr CostTable kWarpWavetableScanVoiceCosts{.mono = 872.20f, .poly2 = 1378.12f, .poly4 = 2618.36f};
+/// @brief Osc 1 WAVETABLE_2D (45°, 256 frames) with SUPER (seven copies) alone, at 1×: `fp_pool_warp_wt_super_{1,2,4}`.
+/// Booked for SUPER on either wavetable shape in a 1× sound.
+inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1630.50f, .poly2 = 2363.34f, .poly4 = 3602.40f};
+/// @brief As kWarpSuperWavetableVoiceCosts with FM phase from osc 2 too, at 2×: `fp_pool_warp_wt_super_pm_{1,2,4}`.
+/// Booked for SUPER on either wavetable shape in a 2× sound.
+inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 3981.66f, .poly2 = 5242.34f, .poly4 = 6603.48f};
+
+namespace detail {
+/// Each lane count's larger of @p a and @p b.
+[[nodiscard]] constexpr CostTable worst_of(const CostTable& a, const CostTable& b) {
+	return {.mono = a.mono > b.mono ? a.mono : b.mono,
+	        .poly2 = a.poly2 > b.poly2 ? a.poly2 : b.poly2,
+	        .poly4 = a.poly4 > b.poly4 ? a.poly4 : b.poly4};
+}
+/// The class an oscillator on a wavetable shape books: its shape's table, and SCAN's and SUPER's where it has them
+/// (SUPER's at the sound's rate: @p warped is a 2× sound), each lane count's costliest.
+[[nodiscard]] constexpr CostTable wavetable_cost(const WarpOscSound& osc, bool warped) {
+	CostTable cost = osc.shape == warp::Shape::WAVETABLE_2D ? kWarpWavetable2dVoiceCosts : kWarpWavetableVoiceCosts;
+	for (const WarpSlotSound& slot : osc.slots) {
+		const warp::Mode mode = resolved_mode(osc, slot);
+		if (mode == warp::Mode::SCAN) {
+			cost = worst_of(cost, kWarpWavetableScanVoiceCosts);
+		}
+		if (mode == warp::Mode::SUPER) {
+			cost = worst_of(cost, warped ? kWarpSuperWarpedWavetableVoiceCosts : kWarpSuperWavetableVoiceCosts);
 		}
 	}
-	if (!super) {
-		return kWarpVoiceCosts;
+	return cost;
+}
+} // namespace detail
+
+/// @brief The bank costs a pool for @p sound is built with. The VA class, chosen as before: SUPER beside a warp (at
+/// 2×), SUPER alone, the plain voice. Each oscillator on a wavetable shape adds its class (detail::wavetable_cost), and
+/// the sound books each lane count's costliest of them, so the pool culls a little early, never late.
+/// @details A SUPER sound is booked at seven copies whatever its count, and each wavetable class at its costliest
+/// measured case (2D at 45°, 256 frames, for the 2D shape, SCAN and SUPER).
+[[nodiscard]] constexpr CostTable warp_costs_for(const WarpSound& sound) {
+	bool va_super = false;
+	bool warped = false;
+	for (const WarpOscSound& osc : sound.osc) {
+		const bool table_shape = osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D;
+		for (const WarpSlotSound& slot : osc.slots) {
+			const warp::Mode mode = detail::resolved_mode(osc, slot);
+			va_super = va_super || (mode == warp::Mode::SUPER && !table_shape);
+			warped = warped || (mode != warp::Mode::OFF && mode != warp::Mode::SUPER);
+		}
 	}
-	return other ? kWarpSuperWarpedVoiceCosts : kWarpSuperVoiceCosts;
+	const CostTable& va_super_cost = warped ? kWarpSuperWarpedVoiceCosts : kWarpSuperVoiceCosts;
+	CostTable cost = va_super ? va_super_cost : kWarpVoiceCosts;
+	for (const WarpOscSound& osc : sound.osc) {
+		if (osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D) {
+			cost = detail::worst_of(cost, detail::wavetable_cost(osc, warped));
+		}
+	}
+	return cost;
 }
 
 } // namespace deluge::synth::fp

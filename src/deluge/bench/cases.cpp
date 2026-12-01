@@ -1231,7 +1231,7 @@ std::span<const Case> float_pool_list() {
 /// @brief The float pool warp list.
 std::span<const Case> float_pool_warp_list() {
 	static const auto float_pool_warp = [] {
-		CaseArray<13> list;
+		CaseArray<28> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_2, FloatWarpPoolCase<2>{});
@@ -1243,6 +1243,21 @@ std::span<const Case> float_pool_warp_list() {
 		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_1, FloatWarpPoolCase<1, false, WarpPoolSound::SUPER_PM>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_2, FloatWarpPoolCase<2, false, WarpPoolSound::SUPER_PM>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_super_pm_4, FloatWarpPoolCase<4, false, WarpPoolSound::SUPER_PM>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_1, FloatWarpPoolCase<1, false, WarpPoolSound::WT>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_2, FloatWarpPoolCase<2, false, WarpPoolSound::WT>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_4, FloatWarpPoolCase<4, false, WarpPoolSound::WT>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt2d_1, FloatWarpPoolCase<1, false, WarpPoolSound::WT2D>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt2d_2, FloatWarpPoolCase<2, false, WarpPoolSound::WT2D>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt2d_4, FloatWarpPoolCase<4, false, WarpPoolSound::WT2D>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_scan_1, FloatWarpPoolCase<1, false, WarpPoolSound::WT_SCAN>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_scan_2, FloatWarpPoolCase<2, false, WarpPoolSound::WT_SCAN>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_scan_4, FloatWarpPoolCase<4, false, WarpPoolSound::WT_SCAN>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_1, FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_2, FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_4, FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_pm_1, FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER_PM>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_pm_2, FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER_PM>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_wt_super_pm_4, FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER_PM>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

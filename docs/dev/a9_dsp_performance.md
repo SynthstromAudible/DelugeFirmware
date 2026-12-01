@@ -1484,6 +1484,33 @@ T3b's fast paths (SCAN is a slot, so the phasor pass runs, and the position move
 and at 2x it runs twice per output sample. In this build the slotless 2D cases measured 87.3 (45°, F = 256), 75.9
 (F = 64) and 96.1 (90°), about 3 above T3b's capture with that code unchanged: placement.
 
+### The pool's wavetable voices (T5)
+
+The warp voice through the pool with osc 1 on a wavetable shape, osc 2 the triangle, `float_pool_warp` list
+(`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt`: the whole list no longer fits one image), three rounds, 2026-12-01, within
+0.25 % (captures `.superpowers/estate/bench/wavetable-t5/`); per voice-sample at the output rate, n = 128 (medians):
+
+| case | 1 part | 2 parts | 4 parts |
+|---|---:|---:|---:|
+| `fp_pool_warp_wt_*`: WAVETABLE (64 frames), FM phase + fold, 2x | 708.65 | 463.24 | 287.77 |
+| `fp_pool_warp_wt2d_*`: WAVETABLE_2D (45°, 256 frames), FM phase + fold, 2x | 899.11 | 626.87 | 497.93 |
+| `fp_pool_warp_wt_scan_*`: as wt2d, SCAN in place of the fold, 2x | 872.20 | 689.06 | 654.59 |
+| `fp_pool_warp_wt_super_*`: WAVETABLE_2D with SUPER (seven copies) alone, 1x | 1,630.50 | 1,181.67 | 900.60 |
+| `fp_pool_warp_wt_super_pm_*`: as wt_super with FM phase from osc 2, 2x | 3,981.66 | 2,621.17 | 1,650.87 |
+
+The bank tables (`synth::fp::kWarpWavetableVoiceCosts`, `kWarpWavetable2dVoiceCosts`, `kWarpWavetableScanVoiceCosts`,
+`kWarpSuperWavetableVoiceCosts`, `kWarpSuperWarpedWavetableVoiceCosts`) are these as 1 × , 2 × and 4 × the voice-sample
+figure. `warp_costs_for` books a sound's VA class as before, then each wavetable oscillator's shape table, with SCAN's
+and SUPER's (at the sound's rate) where it has them, each lane count's costliest.
+
+- The cases read a table in the built layout whose samples are a hash, not a built table: the read's work and memory
+  traffic depend on the layout, and linking the table builder beside the pool overflows the image's on-chip SRAM.
+- The 2D case holds its position (T3b's held path); SCAN moves it every sample, so SCAN's case, beside a phase warp, is
+  the 2D shape's costliest non-SUPER figure at 2 and 4 parts.
+- SUPER on 2D runs one rotated read per copy per sample: seven copies at 1x cost 1.8 × the 2D voice at 2x, and beside a
+  warp at 2x one voice is 3,982 cycles a sample, about 44 % of the A9 at 44.1 kHz. A grouped wrap test per copy (T3b's)
+  is the first lever if this needs to come down.
+
 ### The table build
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its
