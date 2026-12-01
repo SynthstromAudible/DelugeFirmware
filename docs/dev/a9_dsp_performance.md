@@ -1412,11 +1412,24 @@ cycles per voice-sample, n = 64:
 | beside them: `fp_table_saw_poly4` (the saw alone) | 31.12 |
 | T0's probe flat loop alone (above) | 38.14 |
 
-**Over the design's budget** (WAVETABLE ≤ 45, §4), by 10 cycles. The engine costs the saw nothing (28.2 through it
-against 31.1 alone), so the 17 cycles over the probe's loop are in the wavetable read itself as the engine calls it:
-per sample it ramps the position, multiplies by the band's gain, and reaches the table through `OscModes::table`,
-whose view (base, frames) the compiler may reload each sample. Not yet measured apart; recorded, not optimised (T2).
-The frame count does not matter (64 and 256 within 0.1 %): the read is not cache-bound at these pitches.
+That was over the design's budget (WAVETABLE ≤ 45, §4). The engine costs the saw nothing (28.2 through it against
+31.1 alone); the PMU put the extra in core instructions (30.2 per voice-sample against the probe's 17.9, NEON 18.7
+against 16.3): the read reached the table and band through `OscModes::table` and the block, which the output's stores
+may alias, so the compiler reloaded and recomputed them every sample. T2b (three rounds, 2026-12-01, within 0.2 %):
+
+| case, n = 64 | T2 | loaded once per loop | and a held position's frame once per block |
+|---|---:|---:|---:|
+| `fp_warp_wt_flat_x1_poly4` | 55.03 | 48.04 | **36.34** |
+| `fp_warp_wt_flat_x1_f256_poly4` | 55.06 | 48.05 | 36.35 |
+| `fp_warp_wt_flat_x1_mono` | 110.68 | 113.19 | 74.92 |
+| `fp_warp_wt_pm_poly4` | 149.2 | 134.9 | 112.3 |
+
+- **Loaded once per loop** (`WavetableReader`): the table's base, frames and the band's offset, bits, row and gain in
+  registers. 48.0 is also what a block costs whose position moves: the per-sample ramp, frame and fraction.
+- **A held position** (every lane's ramp step 0, the common case between modulation steps): the frame's row offset and
+  fraction are resolved once for the block (`wavetable::frame_at`, then `read_cell` per sample), 36.3: under the budget
+  and under T0's bare loop (38.14). Both loops are bit-identical to T2's (the warp specs' digests unchanged).
+- The frame count does not matter (64 and 256 within 0.1 %): the read is not cache-bound at these pitches.
 
 ### The table build
 

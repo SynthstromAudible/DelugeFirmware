@@ -545,6 +545,37 @@ struct OscRender {
 		       * c.wt_gain;
 	}
 
+	/// WAVETABLE's read with its table and band loaded once: a loop holds these in registers, where through `m` and
+	/// `c` the compiler reloaded them every sample (the output's stores may alias the block).
+	struct WavetableReader {
+		const std::byte* base; ///< The table's first byte.
+		P band;                ///< The band's byte offset.
+		P bits;                ///< log2 of the band's size.
+		V row_bytes;           ///< The band's row in bytes, as f32.
+		uint32_t stored;       ///< The table's stored frames.
+		V gain;                ///< The band's gain.
+		/// The read at phase @p x and frame position @p y.
+		[[nodiscard]] [[gnu::always_inline]] V operator()(P x, V y) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			return wavetable::read_flat<V>(base, band, bits, row_bytes, stored, x, y) * gain;
+		}
+		/// The read at phase @p x of a frame resolved once (frame_at), for a block whose position holds.
+		[[nodiscard]] [[gnu::always_inline]] V at_frame(P x, const wavetable::Frame<V>& frame, P row) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			return wavetable::read_cell<V>(base, band, bits, row, frame, x) * gain;
+		}
+	};
+
+	/// The reader for @p m's table and @p c's band.
+	[[nodiscard]] [[gnu::always_inline]] static WavetableReader wavetable_reader(const M& m, const C& c) {
+		return {.base = reinterpret_cast<const std::byte*>(m.table->samples),
+		        .band = c.band,
+		        .bits = c.band_bits,
+		        .row_bytes = c.wt_row_bytes,
+		        .stored = wavetable::stored_frames(m.table->frames),
+		        .gain = c.wt_gain};
+	}
+
 	/// The read at @p p; @p y is WAVETABLE's frame position, which the other shapes ignore.
 	[[nodiscard]] static V read(const M& m, const C& c, P p, V y = V{0.f}) {
 		switch (m.shape) {
@@ -584,11 +615,22 @@ struct OscRender {
 		case Shape::PULSE:
 			read_each<Shape::PULSE>(c, out, phase);
 			break;
-		case Shape::WAVETABLE:
+		case Shape::WAVETABLE: {
+			const WavetableReader r = wavetable_reader(m, c);
+			if (!any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
+				// The position holds in every lane: its frame and fraction are the block's, resolved once.
+				const wavetable::Frame<V> frame = wavetable::frame_at<V>(r.row_bytes, r.stored, ramp.value);
+				const P row = wavetable::detail::to_u32(r.row_bytes);
+				for (std::size_t i = 0; i < out.size(); ++i) {
+					out[i] = r.at_frame(phase[i], frame, row);
+				}
+				break;
+			}
 			for (std::size_t i = 0; i < out.size(); ++i) {
-				out[i] = read_wavetable(m, c, phase[i], ramp_next(ramp.value, ramp.step));
+				out[i] = r(phase[i], ramp_next(ramp.value, ramp.step));
 			}
 			break;
+		}
 		}
 	}
 
@@ -1042,11 +1084,19 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		}
 		if (any(phasor_wet < V{1.f})) {
 			assert(dry_phase.size() == out.size());
-			PositionRamp<V> dry = ramp;
-			for (std::size_t i = 0; i < out.size(); ++i) {
-				const V position = table ? ramp_next(dry.value, dry.step) : V{0.f};
-				const V d = R::read(modes, block, dry_phase[i], position);
-				out[i] = d + ((out[i] - d) * phasor_wet);
+			if (table) {
+				const typename R::WavetableReader r = R::wavetable_reader(modes, block);
+				PositionRamp<V> dry = ramp;
+				for (std::size_t i = 0; i < out.size(); ++i) {
+					const V d = r(dry_phase[i], ramp_next(dry.value, dry.step));
+					out[i] = d + ((out[i] - d) * phasor_wet);
+				}
+			}
+			else {
+				for (std::size_t i = 0; i < out.size(); ++i) {
+					const V d = R::read(modes, block, dry_phase[i]);
+					out[i] = d + ((out[i] - d) * phasor_wet);
+				}
 			}
 		}
 	}

@@ -121,28 +121,51 @@ requires(N != 4)
 }
 } // namespace detail
 
-/// @brief The bilinear read at phase @p x and frame position @p y in [0, 1] of the band at @p band_byte_offset bytes
-/// into the table at @p base, unscaled (Q15 as f32).
-/// @details The sample index is x's top @p bits bits and its fraction the rest, as read_band; the frame is
-/// `min(trunc(y · (stored − 1)), stored − 2)` and its fraction the rest. The row offset is an f32 product (@p
-/// row_bytes, a band's row in bytes, as f32), converted, never an integer multiply.
-/// @tparam V f32 (scalar loads) or Pack<f32, 4> (lane loads).
+/// @brief A frame position resolved to its rows: the lower frame's byte offset within the band and the fraction toward
+/// the next.
 template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline V read_flat(const std::byte* base, U32Of<V> band_byte_offset, U32Of<V> bits,
-                                                        V row_bytes, uint32_t stored_frames, U32Of<V> x, V y) {
+struct Frame {
+	U32Of<V> row_offset; ///< `j · row_bytes`, j = min(trunc(y · (stored − 1)), stored − 2).
+	V ty;                ///< y · (stored − 1) − j.
+};
+
+/// @brief Frame position @p y in [0, 1] of a table of @p stored_frames, rows @p row_bytes apart (as f32: the offset is
+/// an f32 product, converted, never an integer multiply).
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline Frame<V> frame_at(V row_bytes, uint32_t stored_frames, V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	using P = U32Of<V>;
-	const P n = x >> (P{uint32_t{32}} - bits);
 	const f32 top = static_cast<f32>(stored_frames - 1);
 	const V fy = y * V{top};
 	const V jf = detail::lower(trunc_nonnegative(fy), V{top - 1.f});
-	const P at = band_byte_offset + detail::to_u32(jf * row_bytes) + (n << 1);
-	const detail::Cell<V> c = detail::load_cell(base, at, detail::to_u32(row_bytes));
+	return {.row_offset = detail::to_u32(jf * row_bytes), .ty = fy - jf};
+}
+
+/// @brief The bilinear read at phase @p x of @p frame in the band at @p band_byte_offset bytes into the table at
+/// @p base, rows @p row_bytes apart, unscaled (Q15 as f32). The sample index is x's top @p bits bits and its fraction
+/// the rest, as read_band.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V read_cell(const std::byte* base, U32Of<V> band_byte_offset, U32Of<V> bits,
+                                                        U32Of<V> row_bytes, const Frame<V>& frame, U32Of<V> x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	using P = U32Of<V>;
+	const P n = x >> (P{uint32_t{32}} - bits);
+	const P at = band_byte_offset + frame.row_offset + (n << 1);
+	const detail::Cell<V> c = detail::load_cell(base, at, row_bytes);
 	const V tx = to_unit(x << bits);
-	const V ty = fy - jf;
 	const V a = mul_add(c.s00, tx, c.s01 - c.s00);
 	const V b = mul_add(c.s10, tx, c.s11 - c.s10);
-	return mul_add(a, ty, b - a);
+	return mul_add(a, frame.ty, b - a);
+}
+
+/// @brief The bilinear read at phase @p x and frame position @p y in [0, 1] of the band at @p band_byte_offset bytes
+/// into the table at @p base, unscaled (Q15 as f32): frame_at, then read_cell.
+/// @pre y in [0, 1] (a negative y would wrap the row offset).
+/// @tparam V f32 (scalar loads) or Pack<f32, 4> (lane loads); other packs load per lane.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V read_flat(const std::byte* base, U32Of<V> band_byte_offset, U32Of<V> bits,
+                                                        V row_bytes, uint32_t stored_frames, U32Of<V> x, V y) {
+	return read_cell<V>(base, band_byte_offset, bits, detail::to_u32(row_bytes),
+	                    frame_at<V>(row_bytes, stored_frames, y), x);
 }
 
 /// @brief read_flat over @p t's band @p band, for one lane.
