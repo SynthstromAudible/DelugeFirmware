@@ -22,6 +22,7 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "model/fx/track_channel.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/rendering_drums.h"
 #include "modulation/arpeggiator.h"
@@ -54,8 +55,6 @@ public:
 	ArpeggiatorForKit arpeggiator;
 	ArpeggiatorSettings defaultArpSettings;
 
-	Drum* getNextDrum(Drum* fromSoundSource);
-	Drum* getPrevDrum(Drum* fromSoundSource);
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	void addDrum(Drum* newDrum, Song* adoptSong = nullptr);
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
@@ -63,7 +62,6 @@ public:
 	~Kit() override;
 	int32_t getDrumIndex(Drum* drum);
 	Drum* getDrumFromIndex(int32_t index);
-	Drum* getDrumFromIndexAllowNull(int32_t index);
 	/// @brief The row whose id is @p id.
 	/// @param id A row's id.
 	/// @return The row, or nullptr when the kit has none with that id.
@@ -160,6 +158,25 @@ public:
 	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
 	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
 	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
+	/// @brief The kit's drum with id @p id, or nullptr.
+	[[nodiscard]] Drum* drum(deluge::project::KitRowId id) const noexcept { return pool_.find(id); }
+	/// @brief The kit's drums, by id and in no order (a walk that needs none: let-go, teardown).
+	[[nodiscard]] const deluge::model::DrumPool& pool() const noexcept { return pool_; }
+	/// @brief [interaction] Calls @p fn(Drum&) for each row's drum, in row order (a row whose drum is not built yet
+	///        skipped).
+	/// @param song The song whose records to look in (rows()); nullptr for a kit held outside any song.
+	template <class Fn>
+	void for_each_drum(Song* song, Fn&& fn) {
+		for (const deluge::project::KitRow& row : rows(song).rows) {
+			if (Drum* found = pool_.find(row.id)) {
+				fn(*found);
+			}
+		}
+	}
+	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
+	[[nodiscard]] Drum* drum_at(Song* song, int32_t index);
+	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
+	[[nodiscard]] std::optional<int32_t> index_of(Song* song, const Drum* drum);
 	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
 	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
@@ -234,4 +251,7 @@ private:
 	Drum* selected_drum_{nullptr};
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
+	deluge::model::DrumPool pool_; ///< the kit's drums by id, kept to its list by every list write
+	/// The pool holds the list's drums again (every list write calls it, inside its section).
+	void sync_pool();
 };

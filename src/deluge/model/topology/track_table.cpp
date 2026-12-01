@@ -285,6 +285,21 @@ namespace {
 	return at == rows.size();
 }
 
+/// Whether @p kit's pool holds exactly the drums of its list that have ids.
+[[nodiscard]] bool pool_agrees(const ::Kit& kit) {
+	std::size_t listed = 0;
+	std::vector<Drum*> scratch;
+	for (const Drum* drum : kit.list_of(scratch)) {
+		if (drum->id()) {
+			if (kit.drum(project::KitRowId{*drum->id()}) != drum) {
+				return false;
+			}
+			++listed;
+		}
+	}
+	return listed == kit.pool().size();
+}
+
 } // namespace
 
 bool track_table_agrees(const ::Song& song) noexcept {
@@ -312,8 +327,9 @@ bool track_table_agrees(const ::Song& song) noexcept {
 		if (!kit_agrees(song, *output, record, *track)) {
 			return false;
 		}
-		if (output->type == OutputType::KIT && (record == nullptr || !record->device.kit)
-		    && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+		if (output->type == OutputType::KIT
+		    && ((record == nullptr || !record->device.kit) && !own_rows_agree(static_cast<const ::Kit&>(*output))
+		        || !pool_agrees(static_cast<const ::Kit&>(*output)))) {
 			return false;
 		}
 		for (std::size_t i = 0; i < held; i++) {
@@ -329,7 +345,9 @@ bool track_table_agrees(const ::Song& song) noexcept {
 	// A hibernating kit holds its rows itself
 	for (const Output* output = song.live.media.first_hibernating_instrument; output != nullptr;
 	     output = output->next) {
-		if (output->type == OutputType::KIT && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+		if (output->type == OutputType::KIT
+		    && (!own_rows_agree(static_cast<const ::Kit&>(*output))
+		        || !pool_agrees(static_cast<const ::Kit&>(*output)))) {
 			return false;
 		}
 	}

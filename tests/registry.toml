@@ -2261,6 +2261,20 @@ job = "tooling"
 runtime_s = 2
 
 [[harness]]
+name = "kit-drum-list"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "nothing reads a kit's drum list but the kit's own list functions"
+areas = ["model", "render-data"]
+run = ["python3", "scripts/check_kit_drum_list.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 2
+
+[[harness]]
 name = "render-instance-reads"
 path = "."
 level = "unit"
