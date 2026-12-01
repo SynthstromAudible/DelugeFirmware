@@ -562,6 +562,119 @@ void band_limit_stored_edge(float* out, const uint32_t* phases, int32_t n, uint3
 	pending.StoreTo(out + ((n - 1) & ~3));
 }
 
+/// One step's correction for @p edge, if the step into sample @p k (from @p before to @p now) crosses it, handed to
+/// @p add(sample, value) as band_limit_ramp_to() does: tested and worked out as band_limit_stored_edge() does, so
+/// the two agree to rounding. The edge's size is measured the first time it's needed (@p size, @p sized)
+template <OscillatorCore C, class Sink>
+[[gnu::always_inline]] inline void correct_step(Sink&& add, int32_t k, uint32_t before, uint32_t now, const Edge& edge,
+                                                BlockEdgeSize& size, bool& sized, const typename C::Coeffs& coeffs,
+                                                const ParamRamps& ramps, int32_t n) {
+	// Forward the edge is crossed if it's in (before, now], backward (now, before]
+	const auto step = static_cast<int32_t>(now - before);
+	const bool is_forward = step > 0;
+	const uint32_t distance = is_forward ? static_cast<uint32_t>(step) : 0u - static_cast<uint32_t>(step);
+	const uint32_t gate = is_forward ? now - edge.phase : before - edge.phase;
+	if (gate >= distance) {
+		return;
+	}
+	if (!sized) {
+		size = BlockEdgeSize::measure<C>(coeffs, ramps, n, edge.phase);
+		sized = true;
+	}
+	const uint32_t past = is_forward ? now - edge.phase : edge.phase - now;
+	// The fraction as band_limit_stored_edge() works it out (a refined reciprocal, not a divide)
+	Argon<float> per_distance = Argon<float>{static_cast<float>(distance)}.ReciprocalEstimateRefine(1);
+	const float t = std::min(static_cast<float>(past) * per_distance.GetLane<0>(), 1.f);
+	const float u = 1.f - t;
+	const EdgeSize here = size.at(k);
+	if (edge.kind == Edge::Kind::JUMP) {
+		// Going backwards the sample before the crossing has the value after the edge
+		const float jump = is_forward ? here.jump : -here.jump;
+		add(k - 1, 0.5f * jump * t * t);
+		add(k, -0.5f * jump * u * u);
+	}
+	else {
+		// The slope's change per sample is the same either way round: the step's size scales it
+		constexpr float kSixth = 1.f / 6.f;
+		const float change = here.slope_change * static_cast<float>(distance) * 0x1p-32f;
+		add(k - 1, change * kSixth * t * t * t);
+		add(k, change * kSixth * u * u * u);
+	}
+}
+
+/// Pass 3 for a unit read at phases that move smoothly (a fused FM carrier: its read phase is its ramp plus a sine's
+/// offsets), each sample's corrections handed to @p add(sample, value) as band_limit_ramp_to() does. Sample k was read
+/// at @p phases[k], the one before the block at @p previous, and each step from sample 1 on is within
+/// @p increment ± @p slew.
+///
+/// It finds exactly the crossings band_limit_stored_edge() finds (each step tested the same way), but doesn't test
+/// every step: from where the phase is, the edge ahead can't be reached sooner than its distance over the fastest the
+/// phase moves forward, nor the edge behind sooner than its distance over the fastest it moves back. So it jumps
+/// those steps, and looks closely only near a crossing: a few looks per crossing rather than every sample, every edge.
+/// (With a loose bound, deep FM, the jumps shrink toward a step at a time: never wrong, only slower.)
+///
+/// The steps into samples 0 and 1 are always tested: sample 0's offset is the warper's held sample, which needn't
+/// follow on from where the phase was (a note's first block, or a warper that wasn't on last block) nor lead on to
+/// sample 1's within the bound.
+template <OscillatorCore C, class Sink>
+void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t* phases, uint32_t increment,
+                       uint32_t slew, const typename C::Coeffs& coeffs, const ParamRamps& ramps) {
+	// The fastest the phase moves each way in a step. Past half a cycle a step's direction is ambiguous (the test reads
+	// it the shorter way), so then every step is tested, as the stored path does
+	const int64_t forward = int64_t{increment} + int64_t{slew};
+	const int64_t backward = int64_t{slew} - int64_t{increment}; // above 0 if it can run backwards
+	const bool jumps = forward < (int64_t{1} << 31);
+	// Steps per unit of phase each way, UQ32 (2^32 / speed), a little under, so a jump never reaches the edge. Integer:
+	// each look works out its jump with a multiply, never a float turned into a count, which stalls the A9 (a value
+	// moving from the VFP registers to the core ones). Both worked out together, by a refined reciprocal estimate (two
+	// VFP divides cost more than the rest of the setup): its error, under 1e−6, is well inside the 0.999. The speeds
+	// converted from 32 bits (a 64-bit one is a library call): only one under 2^31 is used
+	const auto speed32 = [](int64_t speed) {
+		return static_cast<float>(static_cast<uint32_t>(std::clamp<int64_t>(speed, 1, 0xFFFFFFFF)));
+	};
+	const Argon<float> speeds{speed32(forward), speed32(backward), 1.f, 1.f};
+	Argon<uint32_t> pers = // (not const: GetLane() needs it so)
+	    (speeds.ReciprocalEstimateRefine(2) * (0.999f * 0x1p32f))
+	        .Min(Argon<float>{0x1p32f - 256.f})
+	        .ConvertTo<uint32_t>();
+	const uint32_t per_forward = pers.GetLane<0>();
+	const uint32_t per_backward = backward > 0 ? pers.GetLane<1>() : 0u;
+	auto steps_for = [](uint32_t distance, uint32_t per_step) {
+		return static_cast<uint32_t>((static_cast<uint64_t>(distance) * per_step) >> 32);
+	};
+
+	for (const Edge& edge : C::edges(coeffs)) {
+		BlockEdgeSize size{};
+		bool sized = false;
+		uint32_t before = previous; // where sample k − 1 was read
+		int32_t k = 0;
+		while (k < n) {
+			const uint32_t now = phases[k];
+			correct_step<C>(add, k, before, now, edge, size, sized, coeffs, ramps, n);
+			before = now;
+			k++;
+			if (!jumps || k < 2) {
+				continue;
+			}
+			// How many more steps can't cross: the edge ahead is `ahead` away (a whole cycle if the phase is on it),
+			// and crossing back past the edge behind takes moving `behind` + 1
+			const uint32_t ahead = edge.phase - before;
+			const uint32_t behind = before - edge.phase;
+			uint32_t clear = steps_for(ahead == 0 ? ~0u : ahead, per_forward);
+			if (backward > 0) {
+				clear = std::min(clear, steps_for(behind, per_backward));
+			}
+			const auto skip = static_cast<int32_t>(std::min(clear, static_cast<uint32_t>(n)));
+			if (skip > 0) {
+				k += skip;
+				if (k < n) {
+					before = phases[k - 1];
+				}
+			}
+		}
+	}
+}
+
 } // namespace driver_internal
 
 /// Render one block of the core @p C, read at its phase plus @p effects' phase effects and its own @p feedback, band
@@ -863,20 +976,38 @@ inline V UnitStream<C, kTight>::next(int32_t i) {
 }
 
 /// Offsets made as their target renders: unit @p Core (a warper's base shape) a vector at a time, through @p Modulate
-/// (its warp's, turning samples into offsets). Neither's ever stored. finish() moves the unit on once its target's done
+/// (its warp's, turning samples into offsets). Neither's ever stored. finish() moves the unit on once its target's
+/// done.
+///
+/// Band limits its target too, if it's given somewhere to record where the target read each sample: the offsets are
+/// smooth (a sine's), changing at most `slew` a sample, so band_limit_smooth() finds the crossings from the record.
 template <OscillatorCore Core, class Modulate>
 struct StreamedOffsets {
 	static constexpr bool kPlain = false;
-	static constexpr bool kTight = true; ///< Two units in one loop
-	static constexpr bool kBandLimits = false;
+	static constexpr bool kTight = true;      ///< Two units in one loop
+	static constexpr bool kBandLimits = true; ///< When `record` is set (else there's nothing to band limit)
 	UnitStream<Core, true> unit;
 	Modulate modulate;
+	uint32_t* record; ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
+	uint32_t slew;    ///< The most the offsets change from one sample to the next, UQ32
 
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) {
 		phases = phases + modulate(unit.template next<VecLike<Phases, float>>(i));
+		if (record != nullptr) {
+			phases.StoreTo(record + i);
+		}
 	}
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
+
+	/// The target's corrections, from the record (band_limit_smooth())
+	template <OscillatorCore C, class Sink>
+	void band_limit(Sink&& add, int32_t n, uint32_t previous, uint32_t /*phase*/, uint32_t increment,
+	                const typename C::Coeffs& coeffs, const ParamRamps& ramps) const {
+		if (record != nullptr) {
+			driver_internal::band_limit_smooth<C>(add, n, previous, record, increment, slew, coeffs, ramps);
+		}
+	}
 	/// Moves the unit (the warper) on, as its target's done
 	void finish(int32_t n, UnitState& state) { state.held = unit.finish(n, PlainRamp{}, state); }
 };
