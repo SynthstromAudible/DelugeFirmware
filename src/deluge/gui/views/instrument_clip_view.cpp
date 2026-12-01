@@ -3677,7 +3677,7 @@ NoteRow* InstrumentClipView::remembered_row(int32_t selection_index, int32_t* pl
 	if (!address || clip == nullptr || std::to_underlying(address->clip) != clip->id()) {
 		return nullptr;
 	}
-	return deluge::bridge::row_at(*currentSong, *address, place);
+	return clip->find_row(address->row, place);
 }
 
 ModelStackWithNoteRow* InstrumentClipView::get_note_edit_row(ModelStackWithTimelineCounter* model_stack,
@@ -3783,8 +3783,9 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 				// find an existing or unused slot to save this released note pad info into
 				while (selection_index < remembered_note_count) {
 					const auto& target = remembered_notes[selection_index];
-					if (remembered_rows[selection_index]
-					        == deluge::bridge::address_of(*getCurrentInstrumentClip(), *row)
+					if (remembered_rows[selection_index].has_value()
+					    && remembered_rows[selection_index]
+					           == deluge::bridge::address_of(*getCurrentInstrumentClip(), *row)
 					    && target.intendedPos == press.intendedPos && target.intendedLength == press.intendedLength
 					    && target.isBlurredSquare == press.isBlurredSquare) {
 						break;

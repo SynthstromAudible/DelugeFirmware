@@ -34,6 +34,40 @@ struct OutputPeek : ::Output {
 	static Clip*& active_clip(Output& output) { return output.*(&OutputPeek::activeClip); }
 };
 
+/// Makes @p clip @p kit's active clip for its scope, and none again after, whether or not a check failed.
+struct ActiveClip {
+	ActiveClip(Kit& kit, InstrumentClip& clip) : kit_{kit} { OutputPeek::active_clip(kit_) = &clip; }
+	~ActiveClip() { OutputPeek::active_clip(kit_) = nullptr; }
+	ActiveClip(const ActiveClip&) = delete;
+	ActiveClip& operator=(const ActiveClip&) = delete;
+
+private:
+	Kit& kit_;
+};
+
+/// The drums the arpeggiator's played order names, in that order, once it has caught up with the clip's rows.
+std::vector<Drum*> played_drums(Kit& kit, InstrumentClip& clip) {
+	kit.rederive_arp();
+	std::vector<Drum*> drums;
+	for (const ArpJustNoteCode& played : kit.arpeggiator.notesAsPlayed) {
+		drums.push_back(played.noteCode >= 0 && played.noteCode < std::ssize(clip.noteRows)
+		                    ? clip.noteRows[played.noteCode].drum
+		                    : nullptr);
+	}
+	return drums;
+}
+
+/// The drums the arpeggiator's held notes name, in the order it steps up through them.
+std::vector<Drum*> stepped_drums(Kit& kit, InstrumentClip& clip) {
+	kit.rederive_arp();
+	std::vector<Drum*> drums;
+	for (const ArpNote& note : kit.arpeggiator.notes) {
+		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+		drums.push_back(code >= 0 && code < std::ssize(clip.noteRows) ? clip.noteRows[code].drum : nullptr);
+	}
+	return drums;
+}
+
 /// The drums @p kit's arpeggiator will play for the notes it holds, in address order, once it has caught up with the
 /// clip's rows as its next use does.
 std::vector<Drum*> held_drums(Kit& kit, InstrumentClip& clip) {
@@ -97,11 +131,10 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		SoundDrum* b = add_saw(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
-		OutputPeek::active_clip(*kit) = &clip;
+		const ActiveClip active{*kit, clip};
 		hold(*f.song, *kit, clip, a);
 		hold(*f.song, *kit, clip, b);
 		expect(held_drums(*kit, clip)).to_equal(sorted({a, b}));
-		OutputPeek::active_clip(*kit) = nullptr;
 	});
 
 	it("keeps each held note on its drum as rows are inserted, moved, changed and removed", _ {
@@ -111,7 +144,7 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		SoundDrum* c = add_saw(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
-		OutputPeek::active_clip(*kit) = &clip;
+		const ActiveClip active{*kit, clip};
 		hold(*f.song, *kit, clip, a);
 		hold(*f.song, *kit, clip, b);
 		expect(held_drums(*kit, clip)).to_equal(sorted({a, b}));
@@ -134,7 +167,26 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		deluge::edits::RemoveNoteRow remove{clip_id, row_of(clip, b)};
 		expect(deluge::edits::apply(ctx, remove, nullptr)).to_equal(Error::NONE);
 		expect(held_drums(*kit, clip)).to_equal(std::vector<Drum*>{});
-		OutputPeek::active_clip(*kit) = nullptr;
+	});
+
+	it("keeps the played order and steps through the rows in their new order after a move", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* a = add_saw(f);
+		SoundDrum* b = add_saw(f);
+		SoundDrum* c = add_saw(f);
+		auto* kit = static_cast<Kit*>(f.instrument);
+		InstrumentClip& clip = *f.clip;
+		const ActiveClip active{*kit, clip};
+		hold(*f.song, *kit, clip, c);
+		hold(*f.song, *kit, clip, a);
+		hold(*f.song, *kit, clip, b);
+		expect(stepped_drums(*kit, clip)).to_equal(std::vector<Drum*>{a, b, c});
+
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveNoteRow move{deluge::project::ClipId{clip.id()}, row_of(clip, c), 0};
+		expect(deluge::edits::apply(ctx, move, nullptr)).to_equal(Error::NONE);
+		expect(stepped_drums(*kit, clip)).to_equal(std::vector<Drum*>{c, a, b});
+		expect(played_drums(*kit, clip)).to_equal(std::vector<Drum*>{c, a, b});
 	});
 
 	it("keeps each held note on its drum as row changes are undone and redone", _ {
@@ -143,7 +195,7 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		SoundDrum* b = add_saw(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
-		OutputPeek::active_clip(*kit) = &clip;
+		const ActiveClip active{*kit, clip};
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		hold(*f.song, *kit, clip, a);
@@ -166,7 +218,6 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
-		OutputPeek::active_clip(*kit) = nullptr;
 	});
 });
 

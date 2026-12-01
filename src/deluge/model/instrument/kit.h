@@ -144,15 +144,21 @@ public:
 	/// @brief Starts auditioning lane @p lane: its drum plays through the kit's arpeggiator, unless its row in @p clip
 	/// is
 	///        droning a sequenced note.
+	/// @param song The song.
 	/// @param clip The clip the audition plays in, normally the kit's active clip (a clip being recorded into when
 	///             that is a clone of it); null when the kit has none.
+	/// @param lane The lane.
+	/// @param velocity The note's velocity.
 	/// @param mpe The note's MPE values, one per expression dimension.
+	/// @param from_channel The MIDI channel the note came in on, or MIDI_CHANNEL_NONE.
 	void audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowId lane, int32_t velocity,
 	                 const int16_t* mpe, int32_t from_channel = MIDI_CHANNEL_NONE);
 	/// @brief Ends auditioning lane @p lane, whether or not it is marked auditioned, so no note is left stuck; a row
 	///        in @p clip droning a sequenced note keeps sounding. The note ends at the default lift, whatever lift
 	///        ended the audition, as main's `endAuditioningForDrum` ends it.
+	/// @param song The song.
 	/// @param clip As audition_on's.
+	/// @param lane The lane.
 	void audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRowId lane);
 	void offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone, int32_t whichBendRange,
 	                          int32_t bendSemitones) override;
@@ -211,11 +217,23 @@ public:
 
 	/// @brief Plays lane @p lane of @p clip through the kit's arpeggiator: a note from outside the engine (a pad, a
 	///        MIDI note, the shell host).
+	/// @param song The song.
+	/// @param clip The clip the lane's row is in.
+	/// @param lane The lane.
+	/// @param velocity The note's velocity.
 	/// @param mpe The note's MPE values, one per expression dimension.
+	/// @param from_channel The MIDI channel the note came in on, or MIDI_CHANNEL_NONE.
+	/// @param sample_sync_length A sample's stretch length to keep with the note.
+	/// @param ticks_late How many ticks late the note starts.
+	/// @param samples_late How many samples late the note starts.
 	void note_on_pre_arp(Song& song, InstrumentClip& clip, deluge::project::KitRowId lane, int32_t velocity,
 	                     const int16_t* mpe, int32_t from_channel = MIDI_CHANNEL_NONE, uint32_t sample_sync_length = 0,
 	                     int32_t ticks_late = 0, uint32_t samples_late = 0);
 	/// @brief Ends lane @p lane's note in @p clip through the kit's arpeggiator.
+	/// @param song The song.
+	/// @param clip The clip the lane's row is in.
+	/// @param lane The lane.
+	/// @param velocity The lift velocity.
 	void note_off_pre_arp(Song& song, InstrumentClip& clip, deluge::project::KitRowId lane,
 	                      int32_t velocity = kDefaultLiftValue);
 

@@ -185,4 +185,50 @@ describe drum_stack("the row bridge's drum stacks", ${
 	});
 });
 
-DELUGE_SPEC(row_stack_spec, row_stack, drum_stack)
+describe row_lookups("the row bridge's lookups for a row or a clip in hand", ${
+	it("builds the stack for a row in hand, and none for a row its clip does not hold", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		Drum* drum = spec::add_drum<SoundDrum>(f);
+		NoteRow* row = f.clip->getNoteRowForDrum(drum);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *f.song, *f.clip, *row);
+		expect(stack).not_().to_be_null();
+		if (stack != nullptr) {
+			expect(stack->getNoteRowAllowNull()).to_equal(row);
+			expect(stack->getTimelineCounterAllowNull()).to_equal(static_cast<TimelineCounter*>(f.clip));
+		}
+		NoteRow loose;
+		expect(deluge::bridge::row_stack_of(memory, *f.song, *f.clip, loose)).to_be_null();
+	});
+
+	it("finds an instrument clip by its id, and nothing for an id the song does not hold", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		expect(deluge::bridge::instrument_clip_at(*f.song, deluge::project::ClipId{f.clip->id()})).to_equal(f.clip);
+		expect(deluge::bridge::instrument_clip_at(*f.song, deluge::project::ClipId{f.clip->id() + 1000})).to_be_null();
+	});
+
+	it("means the current clip for a kit's lanes when it is the kit's, else the kit's active clip", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		expect(deluge::bridge::lane_clip(*f.song, *kit)).to_equal(f.clip);
+		f.song->setCurrentClip(nullptr);
+		expect(deluge::bridge::lane_clip(*f.song, *kit)).to_equal(static_cast<InstrumentClip*>(kit->getActiveClip()));
+		f.song->setCurrentClip(f.clip);
+	});
+
+	it("builds a lane's stack over a clip stack, keeping that stack's clip", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		Drum* drum = spec::add_drum<MIDIDrum>(f);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		ModelStackWithThreeMainThings* stack =
+		    deluge::bridge::drum_stack_on(*clip_stack, *static_cast<Kit*>(f.instrument), f.clip, *drum->lane());
+		expect(stack).not_().to_be_null();
+		if (stack != nullptr) {
+			expect(stack->getNoteRowAllowNull()).to_equal(f.clip->getNoteRowForDrum(drum));
+			expect(stack->getTimelineCounterAllowNull()).to_equal(static_cast<TimelineCounter*>(f.clip));
+		}
+	});
+});
+
+DELUGE_SPEC(row_stack_spec, row_stack, drum_stack, row_lookups)

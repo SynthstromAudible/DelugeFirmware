@@ -39,37 +39,67 @@ class ModelStackWithTimelineCounter;
 
 namespace deluge::bridge {
 
-/// @brief The song's instrument clip with id @p id, in the session or the arrangement only; nullptr when none.
+/// @brief The song's instrument clip with id @p id, in the session or the arrangement only.
+/// @param song The song.
+/// @param id The clip's id.
+/// @return The clip; nullptr when the song holds no instrument clip with that id.
 [[nodiscard]] ::InstrumentClip* instrument_clip_at(::Song& song, project::ClipId id);
 
-/// @brief The address of @p row in @p clip; nullopt for a row with no id (a clip with no records).
+/// @brief The address of @p row in @p clip.
+/// @param clip The clip holding @p row.
+/// @param row The row.
+/// @return Its address; nullopt for a row with no id (a clip with no records).
 [[nodiscard]] std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, const ::NoteRow& row);
 
-/// @brief The row @p address names, and its place in its clip now; nullptr when the song holds no such clip or row.
+/// @brief The row @p address names.
+/// @param song The song.
+/// @param address The row's address.
+/// @param index Set to the row's place in its clip now, when given and the row is found.
+/// @return The row; nullptr when the song holds no such clip or row.
 [[nodiscard]] ::NoteRow* row_at(::Song& song, project::NoteRowAddress address, int32_t* index = nullptr);
 
-/// @brief The note-row stack for @p row, a row of @p clip in hand (one the clip may not yet have given an id), built in
-///        @p memory; nullptr when @p clip does not hold @p row.
+/// @brief The note-row stack for @p row, a row of @p clip in hand (one the clip may not yet have given an id).
+/// @param memory Where to build the stack, `MODEL_STACK_MAX_SIZE` bytes.
+/// @param song The song.
+/// @param clip The clip holding @p row.
+/// @param row The row.
+/// @return The stack; nullptr when @p clip does not hold @p row.
 [[nodiscard]] ::ModelStackWithNoteRow* row_stack_of(void* memory, ::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
 
-/// @brief The note-row stack for the row @p address names, built in @p memory (`MODEL_STACK_MAX_SIZE` bytes);
-///        nullptr when the song holds no such clip or row.
+/// @brief The note-row stack for the row @p address names.
+/// @param memory Where to build the stack, `MODEL_STACK_MAX_SIZE` bytes.
+/// @param song The song.
+/// @param address The row's address.
+/// @return The stack; nullptr when the song holds no such clip or row.
 [[nodiscard]] ::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address);
 
-/// @brief The stack for lane @p lane of @p kit in @p clip, built in @p memory (`MODEL_STACK_MAX_SIZE` bytes): its row
-///        there when it has one, the drum as owner, and the row's params, or, with no row, the song's backup of a sound
-///        drum's params (none for a MIDI or gate drum, or a sound drum the song has no backup for).
+/// @brief The stack for lane @p lane of @p kit in @p clip: its row there when it has one, the drum as owner, and the
+///        row's params, or, with no row, the song's backup of a sound drum's params (none for a MIDI or gate drum, or a
+///        sound drum the song has no backup for).
+/// @param memory Where to build the stack, `MODEL_STACK_MAX_SIZE` bytes.
+/// @param song The song.
+/// @param kit The kit holding the lane.
 /// @param clip The clip, which may be null: then the stack has no clip and no row.
-/// @return nullptr when @p kit holds no such lane.
+/// @param lane The lane.
+/// @return The stack; nullptr when @p kit holds no such lane.
 [[nodiscard]] ::ModelStackWithThreeMainThings* drum_stack_at(void* memory, ::Song& song, ::Kit& kit,
                                                              ::InstrumentClip* clip, project::KitRowId lane);
 
-/// @brief The clip a menu or the shell host means for @p kit's lanes: the song's current clip when it is one of @p
-/// kit's,
-///        as main reads it, else the clip @p kit plays; null when neither is.
+/// @brief The clip a menu or the shell host means for @p kit's lanes: the song's current clip when it is one of
+///        @p kit's, as main reads the current clip, else the clip @p kit plays.
+/// @param song The song.
+/// @param kit The kit.
+/// @return The clip; nullptr when neither is.
 [[nodiscard]] ::InstrumentClip* lane_clip(::Song& song, ::Kit& kit);
 
-/// @brief As drum_stack_at, built over @p stack, which keeps its own clip: the row is lane @p lane's in @p clip.
+/// @brief As drum_stack_at, built over @p stack, which keeps its own clip. The stack is written into @p stack's own
+///        memory, so a stack built from @p stack before is overwritten, and this one lasts until the next is built
+///        there.
+/// @param stack The clip stack to build over.
+/// @param kit The kit holding the lane.
+/// @param clip The clip whose row for the lane the stack holds; may be null.
+/// @param lane The lane.
+/// @return The stack; nullptr when @p kit holds no such lane.
 [[nodiscard]] ::ModelStackWithThreeMainThings* drum_stack_on(::ModelStackWithTimelineCounter& stack, ::Kit& kit,
                                                              ::InstrumentClip* clip, project::KitRowId lane);
 

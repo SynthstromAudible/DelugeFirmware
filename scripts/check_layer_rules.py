@@ -457,7 +457,7 @@ RULES = [
     (
         # A clip's row is named by its address (project::NoteRowAddress) and a kit lane by its KitRowId; the row bridge
         # (model/project_bridge/row_stack) alone turns one into a note-row stack. These calls build one from a place in
-        # the clip or a pointer in hand. Counted per file: the count may only fall, and reaches zero as the engine's
+        # the clip or a pointer in hand, the clip's own row lookups that return a stack among them. Counted per file: the count may only fall, and reaches zero as the engine's
         # own row methods stop taking stacks (P5-3 note editing and clip launch, P5-4 lane timing).
         "note-row-stacks",
         (
@@ -468,7 +468,8 @@ RULES = [
         "symbol",
         (
             r"\b(?:addNoteRow|addNoteRowId|addNoteRowAndExtraStuff|setupModelStackWith\w*IncludingNoteRow"
-            r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum)\s*\("
+            r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum|getOrCreateNoteRowForYNote)\s*\("
+            r"|\bgetNoteRowOnScreen\s*\((?![^)]*\b(?:currentSong|song)\b)"
         ),
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),

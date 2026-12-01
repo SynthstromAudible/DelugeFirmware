@@ -1575,7 +1575,9 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		if (clip == nullptr) {
 			return modelStack->addNoteRow(0, nullptr);
 		}
-		ModelStackWithNoteRow* withRow = deluge::bridge::drum_stack_on(*modelStack, *this, clip, *thisDrum->lane());
+		const std::optional<deluge::project::KitRowId> lane = thisDrum->lane();
+		ModelStackWithNoteRow* withRow =
+		    lane ? deluge::bridge::drum_stack_on(*modelStack, *this, clip, *lane) : nullptr;
 		return withRow != nullptr && withRow->getNoteRowAllowNull() != nullptr ? withRow : nullptr;
 	};
 
@@ -1656,7 +1658,8 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable
 		else if (instrumentClip && on) {
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    deluge::bridge::drum_stack_on(*modelStack, *this, instrumentClip, *thisDrum->lane());
+			    thisDrum->lane() ? deluge::bridge::drum_stack_on(*modelStack, *this, instrumentClip, *thisDrum->lane())
+			                     : nullptr;
 
 			NoteRow* thisNoteRow =
 			    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
@@ -2076,7 +2079,8 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
                                                               bool forEdit) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
-	if (selected_drum() && selected_drum()->type == DrumType::SOUND) { // no automation for MIDI or CV kit drum types
+	// no automation for MIDI or CV kit drum types
+	if (selected_drum() && selected_drum()->type == DrumType::SOUND && selected_drum()->lane()) {
 
 		ModelStackWithNoteRow* modelStackWithNoteRow = deluge::bridge::drum_stack_on(
 		    *modelStack, *this, static_cast<InstrumentClip*>(clip), *selected_drum()->lane());

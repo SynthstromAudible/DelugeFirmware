@@ -49,18 +49,7 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 
 ::NoteRow* row_at(::Song& song, project::NoteRowAddress address, int32_t* index) {
 	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
-	if (clip == nullptr) {
-		return nullptr;
-	}
-	for (int32_t i = 0; ::NoteRow* row = clip->noteRows.tryGet(i); i++) {
-		if (row->row_id() == address.row) {
-			if (index != nullptr) {
-				*index = i;
-			}
-			return row;
-		}
-	}
-	return nullptr;
+	return clip != nullptr ? clip->find_row(address.row, index) : nullptr;
 }
 
 ::ModelStackWithNoteRow* row_stack_of(void* memory, ::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
@@ -73,12 +62,12 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 }
 
 ::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address) {
+	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
 	int32_t index = 0;
-	::NoteRow* row = row_at(song, address, &index);
+	::NoteRow* row = clip != nullptr ? clip->find_row(address.row, &index) : nullptr;
 	if (row == nullptr) {
 		return nullptr;
 	}
-	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
 	return setupModelStackWithTimelineCounter(memory, &song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 }
 

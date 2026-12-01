@@ -428,15 +428,13 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	// Steal the param manager that loading backed up, so its emptied backup entry leaves the song. Take it out of
 	// the backups first: setDrum() backs up the old param manager, which can move the backups around.
 	ParamManagerForTimeline paramManager;
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    row_ ? deluge::bridge::row_stack_at(modelStackMemory, *currentSong, *row_) : nullptr;
-	if (modelStackWithNoteRow == nullptr
-	    || currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {
-		// The old drum stays where it was; the new one never reached the kit.
+	// The old drum stays where it was when the row is gone or the params are not there; the new one never reached the
+	// kit.
+	const bool row_held = row_ && deluge::bridge::row_at(*currentSong, *row_) != nullptr;
+	if (!row_held || currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {
 		currentSong->live.param_backup.deleteFor(newDrum);
 		AudioEngine::retire(newDrum);
-		return Error::FILE_CORRUPTED;
+		return row_held ? Error::FILE_CORRUPTED : Error::BUG;
 	}
 
 	kitToLoadFor->addDrum(newDrum);
@@ -445,6 +443,9 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	deluge::edits::laneSettingFor(*newDrum, "name",
 	                              deluge::serialization::Value::makeScalar(std::string{request.target.name}));
 
+	// The row's stack, built now the drum is in the kit
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* modelStackWithNoteRow = deluge::bridge::row_stack_at(modelStackMemory, *currentSong, *row_);
 	NoteRow* const noteRow = modelStackWithNoteRow->getNoteRow();
 	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 	// The old param manager is backed up, so it goes with the old drum below rather than leaking.

@@ -415,13 +415,17 @@ public:
 	ArpType getArpType() override { return ArpType::KIT; }
 
 	/// @brief Notes the lane the note just played at @p code was played on, so its code can be derived again.
+	/// @param code The note's code: its lane's row's place in the kit's active clip.
+	/// @param lane The lane.
 	void hold_lane(int32_t code, deluge::project::KitRowId lane);
 
 	/// @brief Brings the held notes' codes up to date with the clip's rows. A held note's code is its lane's row's
 	///        place in the kit's active clip; when some note's code no longer names its lane's row (a row inserted,
 	///        removed or moved, or a row's drum changed), every code is derived again from its lane, a note whose lane
 	///        has no row is ended, and the notes sort by their new codes. Codes of notes sounding now that a held note
-	///        had move with it; one no held note had stays, as main leaves it.
+	///        had move with it; one no held note had stays, as main leaves it. The step goes on from the note it was
+	///        on.
+	/// @param settings The kit's arpeggiator settings, whose pattern order is rebuilt from the new codes.
 	/// @param lane_at The lane the row at a place plays (a callable `std::optional<KitRowId>(int32_t)`); none past the
 	///                last row, or for a row with no drum.
 	/// @param place_of The place of a lane's row (a callable `int32_t(KitRowId)`); -1 when the clip has none.
@@ -433,18 +437,28 @@ private:
 	static int16_t& code_of(ArpNote& note) {
 		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
 	}
+	static int16_t code_of(const ArpNote& note) {
+		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+	}
 	/// @brief Every place a code is kept that changes with @p from: the held notes, the order played, and the codes
-	///        sounding now, @p from becoming @p to.
+	///        sounding now.
+	/// @param from The code before.
+	/// @param to The code after.
 	void recode(int16_t from, int16_t to);
 };
 
 template <class LaneAt, class PlaceOf>
 bool ArpeggiatorForKit::rederive(ArpeggiatorSettings* settings, LaneAt lane_at, PlaceOf place_of) {
-	const bool current =
-	    std::ranges::all_of(notes, [&](ArpNote& note) { return !note.lane || lane_at(code_of(note)) == note.lane; });
+	const bool current = std::ranges::all_of(
+	    notes, [&](const ArpNote& note) { return !note.lane || lane_at(code_of(note)) == note.lane; });
 	if (current) {
 		return false;
 	}
+	// The note the step is on, found again by its lane once the notes have their new order.
+	const std::optional<deluge::project::KitRowId> stepping =
+	    whichNoteCurrentlyOnPostArp >= 0 && whichNoteCurrentlyOnPostArp < std::ssize(notes)
+	        ? notes[whichNoteCurrentlyOnPostArp].lane
+	        : std::nullopt;
 	// Each held note's code goes to its new place, encoded below -1 so no code is moved twice; -1 for a lane with no
 	// row, whose note ends.
 	for (ArpNote& note : notes) {
@@ -454,7 +468,7 @@ bool ArpeggiatorForKit::rederive(ArpeggiatorSettings* settings, LaneAt lane_at, 
 		const int32_t place = place_of(*note.lane);
 		recode(code_of(note), static_cast<int16_t>(place >= 0 ? -(place + 2) : -1));
 	}
-	std::erase_if(notes, [](ArpNote& note) { return code_of(note) == -1; });
+	std::erase_if(notes, [](const ArpNote& note) { return code_of(note) == -1; });
 	std::erase_if(notesAsPlayed, [](const ArpJustNoteCode& played) { return played.noteCode == -1; });
 	const auto decode = [](int16_t& code) {
 		if (code <= -2) {
@@ -474,8 +488,11 @@ bool ArpeggiatorForKit::rederive(ArpeggiatorSettings* settings, LaneAt lane_at, 
 	decode(code_of(active_note));
 	std::ranges::for_each(active_note.noteCodeOnPostArp, decode);
 	std::ranges::for_each(glideNoteCodeCurrentlyOnPostArp, decode);
-	std::ranges::sort(notes, {}, [](ArpNote& note) { return code_of(note); });
-	if (!notes.empty() && whichNoteCurrentlyOnPostArp >= std::ssize(notes)) {
+	std::ranges::sort(notes, {}, [](const ArpNote& note) { return code_of(note); });
+	if (const auto still = std::ranges::find(notes, stepping, &ArpNote::lane); stepping && still != notes.end()) {
+		whichNoteCurrentlyOnPostArp = static_cast<int16_t>(still - notes.begin());
+	}
+	else if (!notes.empty() && whichNoteCurrentlyOnPostArp >= std::ssize(notes)) {
 		whichNoteCurrentlyOnPostArp = static_cast<int16_t>(std::ssize(notes) - 1);
 	}
 	rearrangePatterntArpNotes(settings);

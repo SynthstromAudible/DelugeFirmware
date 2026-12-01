@@ -16,6 +16,7 @@
  */
 
 #include "model/consequence/consequence_note_row_length.h"
+#include "base/panic.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
@@ -32,6 +33,9 @@ Error ConsequenceNoteRowLength::revert(TimeType time, ModelStack* modelStack) {
 	int32_t place = 0;
 	NoteRow* noteRow = rowId ? clip->find_row(*rowId, &place) : nullptr;
 	if (!noteRow) {
+#if ALPHA_OR_BETA_VERSION
+		FREEZE_WITH_ERROR("E479"); // the row this record names is gone: a step that cannot undo exactly
+#endif
 		return Error::BUG;
 	}
 	ModelStackWithNoteRow* modelStackWithNoteRow =
