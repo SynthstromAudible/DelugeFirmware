@@ -156,7 +156,7 @@ resumes, so the table is never behind the store; an operation spans the write on
 deletion (whose retire may wait on the render). A retire of a clip or output republishes it, as does a drum's when the
 table names the drum; a song's withdraws it; the job-end refresh republishes it for the outputs the list gained or
 lost. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
-through `model::kit_rows_of`, which falls back to the kit's list when the table does not hold the kit.
+through `model::kit_rows_of`, which reads the kit's rows and pool when the table does not hold the kit.
 
 Both tiers read the instances through `model::instances_of` and `model::for_each_track`
 (`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output, or, for an output
@@ -179,18 +179,37 @@ writes the link whenever its drum changes (`NoteRow::sync_kit_row`). The file na
 Files that named the drum by its position (`drumIndex`) are converted by the upgrader's drum-ids pass
 (`tools/deluge-upgrade/src/passes/drum_ids.rs`), which gives each drum an id first.
 
-A kit's rows are records: `project::Kit::rows`, on the kit's track record, each a `KitRowId` whose `DocDrum` holds the
-drum's kind, name, preset path, arp (with what it generated: its locked sets and note pattern) and controls; the kit's
-selected drum is `DocOutput::selected_drum`. The records take a kit's rows from its list the first time they see the
-kit (`model::kit_record`). From then the rows are written only through the kit-row writes (`edits::writes::add_kit_row`,
-`remove_kit_row`, `move_kit_row`, `set_note_row_kit_row`) and the Edits over them, and the list follows: at the end of
+A kit's rows are records: a `project::Kit` of `KitRowId`s, each naming a `DocDrum` that holds the drum's kind, name,
+preset path, arp (with what it generated: its locked sets and note pattern) and controls; the kit's selected drum is
+`DocOutput::selected_drum`. Every kit has one. A kit on a track of a song's records has its track's
+(`model::kit_record`, which also notes the song on the kit); any other kit holds its own (`Kit::own_rows()`): a preset
+being read, a hibernating or replaced kit, a kit with no id. The record moves with the kit: a track's record takes the
+kit's own rows the first time it sees the kit, and a kit taken off the song's list (hibernated, deleted, undone,
+replaced) takes its rows back (`model::release_kit_rows`). `Kit::rows_view()` reads them wherever they are, creating
+nothing. A drum gets its id from its song when it joins a kit, and a kit holds only drums with ids.
+
+A kit's runtime drums are a pool, `model::DrumPool` (`model/instrument/drum_pool.h`), owned by the kit and keyed by id,
+with no order of its own: the order is the rows record's. Readers walk `Kit::drums()`, each row's drum from the pool in
+row order, re-reading the rows at each step (so a walk whose steps write the records goes on by place, and nothing is
+allocated); `Kit::drum(id)`, `drum_at(index)`, `index_of(drum)` and `holds(drum)` answer one drum. A let-go or teardown,
+which needs no order, walks `pool().unordered()`. The script gate `kit-drum-list` keeps any list from coming back: no
+`firstDrum`, no `Drum::next`, and no file key naming a kit row's drum by its position.
+
+For a kit on a track the rows are written only through the kit-row writes (`edits::writes::add_kit_row`,
+`remove_kit_row`, `move_kit_row`, `set_note_row_kit_row`) and the Edits over them, and the pool follows: at the end of
 each record write the reconciler (`model::reconcile_kit`, `model/instrument/kit_reconciler.h`) first detaches each drum
 whose row is gone, then gives each row with no drum the drum kept for it, or one built from its record
-(`model::build_drum`), puts the list in the rows' order (a drum with no id after them), and points each clip row whose
-link names a drum it does not hold at that drum, and a row still playing a detached drum at none. The
-list itself is spliced only inside the reconciler (`Kit::relink_drums`); the script gate `kit-row-writes` holds the
-other splices to a shrinking count. The load still reads drums from the file and the reconciler links them;
-`drum-rebuild` holds every drum built from its record to the drum the load read.
+(`model::build_drum`), makes the pool hold exactly the rows' drums, and points each clip row whose link names a drum it
+does not hold at that drum, and a row still playing a detached drum at none. The pool of a kit on a track is written
+only inside the reconciler (`Kit::relink_drums`); a kit holding its own rows writes them with its pool (`addDrum`,
+`remove_from_pool`, the save's prune), and the script gate `kit-row-writes` holds those to a shrinking count. The load
+still reads drums from the file and the reconciler links them; `drum-rebuild` holds every drum built from its record to
+the drum the load read.
+
+A clip row's drum is found by its link: on the interaction tier `InstrumentClip::getNoteRowForDrum` takes the row whose
+`kit_row` names the drum. The render keeps its own view, the rows' cached `Drum*` (one word each, written as the link
+changes and held to it by the track table's shadow at every block start and job end), since a link is written with the
+render running.
 
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
 params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
