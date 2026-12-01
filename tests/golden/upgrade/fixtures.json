@@ -33,27 +33,27 @@
   },
   "upgrade/songs/learned_knobs_1_1_0.song.XML": {
     "kind": "song",
-    "sha256": "9e6647552b0ce3679c19d5df64a419509b4f04b425d02bc0516b8d55f537bcac"
+    "sha256": "3f0e3887ef137af1c8b4dbda9b9328c9c8a4aa9b7227522c6b5bb89019a5de1f"
   },
   "upgrade/songs/learned_knobs_1_4_0.song.XML": {
     "kind": "song",
-    "sha256": "5ea0cb4e875db90342655044419adeb57d5a49b97de0f71b97089d80f4ca7d42"
+    "sha256": "2f7a1ea9043246d6450c16bdad058f18075e076939e707283d365629b0c6b829"
   },
   "upgrade/songs/stutter_own_1_1_0.song.XML": {
     "kind": "song",
-    "sha256": "58d12567c31d7651fb277efd785733fdd7d9a17fad3a6f4ca4597a91e31e2f37"
+    "sha256": "7b2c2b8e09ffe494205a7c7d2cb7886abac2c2fe024073d8bf82a38dd0f53ae4"
   },
   "upgrade/songs/stutter_own_1_4_0.song.XML": {
     "kind": "song",
-    "sha256": "0e98cd955b736809e67bcf7eb65e0b3409ca4d676bc066a0b8caf52ec40878f8"
+    "sha256": "f8bc9556cb5b5505461f22a263eeb069ffa3d52b4e9a5a95f14975ab3605bc32"
   },
   "upgrade/songs/syncscale_1_1_0.song.XML": {
     "kind": "song",
-    "sha256": "cbb947e64fec73e9b102bfcd7ee243da07765bc794aa50a9f37a484bd63d5c9f"
+    "sha256": "843796882c5f986208a6db18c2f21bcf694d59e8bfb1b9aa8c6ad6485a163299"
   },
   "upgrade/songs/syncscale_1_4_0.song.XML": {
     "kind": "song",
-    "sha256": "01f604b6d154df1c7df32b0b642370fe95b45efd359187a8bcd31819c98a462e"
+    "sha256": "0db4ad3e6389e1f2587e1ab2dfffc3c9304d8039ad7c848ad4650ca43d45620b"
   },
   "upgrade/sound/delay_feedback_then_rate.synth.XML": {
     "kind": "SYNTH",
