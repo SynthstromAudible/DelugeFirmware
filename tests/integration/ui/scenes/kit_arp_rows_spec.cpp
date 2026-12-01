@@ -2,9 +2,13 @@
 // row moved, a row's drum changed and a row removed.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/session_view.h"
+#include "model/action/action_logger.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
@@ -65,6 +69,24 @@ deluge::project::NoteRowId row_of(InstrumentClip& clip, Drum* drum) {
 	return *clip.getNoteRowForDrum(drum)->row_id();
 }
 
+/// Applies @p edit as its own undo step, then undoes and redoes it: what the held notes play after each.
+struct UndoRedo {
+	Error applied{Error::NONE};
+	std::vector<Drum*> after_undo;
+	std::vector<Drum*> after_redo;
+};
+
+UndoRedo undo_redo(Kit& kit, InstrumentClip& clip, deluge::edits::Context& ctx, deluge::edits::ReversibleEdit& edit) {
+	UndoRedo result;
+	result.applied = deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{ActionType::KIT_ROW_EDIT, ActionAddition::NOT_ALLOWED});
+	(void)actionLogger.revert(BEFORE, false, false);
+	result.after_undo = held_drums(kit, clip);
+	(void)actionLogger.revert(AFTER, false, false);
+	result.after_redo = held_drums(kit, clip);
+	return result;
+}
+
 } // namespace
 
 // clang-format off
@@ -112,6 +134,38 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		deluge::edits::RemoveNoteRow remove{clip_id, row_of(clip, b)};
 		expect(deluge::edits::apply(ctx, remove, nullptr)).to_equal(Error::NONE);
 		expect(held_drums(*kit, clip)).to_equal(std::vector<Drum*>{});
+		OutputPeek::active_clip(*kit) = nullptr;
+	});
+
+	it("keeps each held note on its drum as row changes are undone and redone", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* a = add_saw(f);
+		SoundDrum* b = add_saw(f);
+		auto* kit = static_cast<Kit*>(f.instrument);
+		InstrumentClip& clip = *f.clip;
+		OutputPeek::active_clip(*kit) = &clip;
+		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		actionLogger.deleteAllLogs();
+		hold(*f.song, *kit, clip, a);
+		hold(*f.song, *kit, clip, b);
+		const std::vector<Drum*> both = sorted({a, b});
+
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::project::ClipId clip_id{clip.id()};
+		deluge::edits::AddNoteRow insert{clip_id, 0, std::nullopt};
+		const UndoRedo inserted = undo_redo(*kit, clip, ctx, insert);
+		expect(inserted.applied).to_equal(Error::NONE);
+		expect(inserted.after_undo).to_equal(both);
+		expect(inserted.after_redo).to_equal(both);
+
+		deluge::edits::MoveNoteRow move{clip_id, row_of(clip, b), 0};
+		const UndoRedo moved = undo_redo(*kit, clip, ctx, move);
+		expect(moved.applied).to_equal(Error::NONE);
+		expect(moved.after_undo).to_equal(both);
+		expect(moved.after_redo).to_equal(both);
+
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 		OutputPeek::active_clip(*kit) = nullptr;
 	});
 });
