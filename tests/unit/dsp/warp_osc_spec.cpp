@@ -148,8 +148,11 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 /// gain and summed in copy order, as SUPER sums.
 [[nodiscard]] std::vector<f32> super_reference(const Setup& s, std::size_t n, std::span<const f32> signal,
                                                std::span<const uint32_t> master) {
-	const warp::OscModes modes{
-	    .shape = s.shape, .rate = s.rate, .slot = s.modes, .super_count = static_cast<uint8_t>(s.super_count)};
+	const warp::OscModes modes{.shape = s.shape,
+	                           .rate = s.rate,
+	                           .slot = s.modes,
+	                           .super_count = static_cast<uint8_t>(s.super_count),
+	                           .table = s.table};
 	const warp::OscBlockT<f32> block = warp::osc_block(modes, s.osc, s.slots);
 	warp::OscModes plain = modes;
 	plain.slot[0] = warp::Mode::OFF;
@@ -311,6 +314,11 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	                         .osc = wt45,
 	                         .slots = scan,
 	                         .table = &table64()});
+	add("super_wavetable", {.shape = warp::Shape::WAVETABLE,
+	                        .modes = {warp::Mode::SUPER, warp::Mode::OFF},
+	                        .osc = wt,
+	                        .slots = slots,
+	                        .table = &table64()});
 	add("wavetable2d_pm", {.shape = warp::Shape::WAVETABLE_2D,
 	                       .rate = warp::Rate::X2,
 	                       .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
@@ -820,9 +828,9 @@ describe warp_osc_spec_body("warped oscillator", ${
 				}
 			}
 		});
-		it("refuses SUPER beside a wavetable", _ {
+		it("admits SUPER beside a wavetable (T5)", _ {
 			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::SUPER, warp::Mode::OFF}}))
-			    .to_be_false();
+			    .to_be_true();
 			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::FM_PHASE, warp::Mode::OFF}}))
 			    .to_be_true();
 		});
@@ -1388,6 +1396,44 @@ describe warp_osc_spec_body("warped oscillator", ${
 				for (std::size_t k = 0; k < whole.size(); ++k) { expect(parts[k]).to_equal(whole[k]); }
 				expect(pp).to_equal(0.7f);
 			}
+		});
+	});
+	context("super wavetable", _ {
+		const wavetable::View& t = table64();
+		const std::vector<f32> signal = sine(0.0031, 256);
+		const std::vector<uint32_t> master = master_phasor(256);
+		const auto sup = [&](warp::Mode beside, f32 beside_wet = 1.f) {
+			return Setup{.shape = warp::Shape::WAVETABLE,
+			             .modes = {warp::Mode::SUPER, beside},
+			             .osc = {.frequency = 0.013f, .position = 0.35f},
+			             .slots = {warp::SlotSettings{.depth = 0.6f}, warp::SlotSettings{.depth = 0.5f, .wet = beside_wet}},
+			             .table = &t};
+		};
+		it("renders SUPER on a wavetable at one copy or wet 0 as the plain wavetable", _ {
+			Setup one = sup(warp::Mode::OFF);
+			one.super_count = 1;
+			Setup dry = sup(warp::Mode::OFF);
+			dry.slots[0].wet = 0.f;
+			const std::vector<f32> plain = render(plain_of(one), 256, signal, master);
+			for (const Setup& s : {one, dry}) {
+				const std::vector<f32> y = render(s, 256, signal, master);
+				for (std::size_t k = 0; k < 256; ++k) { expect(y[k]).to_equal(plain[k]); }
+			}
+		});
+		it("renders SUPER on a wavetable as its copies rendered alone and summed", _ {
+			for (const Setup& s : {sup(warp::Mode::OFF), sup(warp::Mode::SCAN), sup(warp::Mode::FM_LINEAR, 0.5f)}) {
+				const std::vector<f32> y = render(s, 256, signal, master);
+				const std::vector<f32> ref = super_reference(s, 256, signal, master);
+				for (std::size_t k = 0; k < 256; ++k) { expect(y[k]).to_equal(ref[k]); }
+			}
+		});
+		it("refuses SUPER beside feedback on a wavetable", _ {
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE,
+			                            .slot = {warp::Mode::SUPER, warp::Mode::FM_PHASE},
+			                            .feedback_slot = 1}))
+			    .to_be_false();
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::SUPER, warp::Mode::FM_PHASE}}))
+			    .to_be_true();
 		});
 	});
 });

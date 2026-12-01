@@ -309,7 +309,10 @@ struct OscModes {
 	const bool no_ratio = m.slot[0] != Mode::SYNC_RATIO && m.slot[1] != Mode::SYNC_RATIO;
 	const bool super_alone = super_slot(m) < 0 || no_ratio; // no SUPER beside a ratio phasor
 	const bool count = m.super_count >= 1 && m.super_count <= kSuperCopies;
-	const bool super_table = (m.shape != Shape::WAVETABLE && m.shape != Shape::WAVETABLE_2D) || super_slot(m) < 0;
+	// SUPER on a wavetable: copy-major, not beside a feedback slot (the fused SUPER loop has no wavetable read); not
+	// yet on the 2D shape.
+	const bool super_table =
+	    super_slot(m) < 0 || (m.shape != Shape::WAVETABLE_2D && (m.shape != Shape::WAVETABLE || m.feedback_slot < 0));
 	return one_ratio && one_super && super_alone && count && super_table;
 }
 
@@ -804,6 +807,28 @@ struct OscRender {
 		}
 	}
 
+	/// SUPER on WAVETABLE: one copy's read at the block's frame position (each copy restarts the block's ramp, so every
+	/// copy reads the same positions, the SCAN offset added), its dry blend at the same position, added at @p gain.
+	static void super_add_wavetable(const M& m, const C& c, std::span<V> out, std::span<const P> phase,
+	                                std::span<const P> dry_phase, V phasor_wet, V gain, bool first,
+	                                PositionRamp<V> ramp, const Inputs<V>& in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const WavetableReader r = wavetable_reader(m, c);
+		const bool scan = has_scan(m);
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			V position = ramp_next(ramp.value, ramp.step);
+			if (scan) {
+				position = clamp_unit(position + scan_offset(m, c, in, i));
+			}
+			V y = r(phase[i], position);
+			if (!dry_phase.empty()) {
+				const V d = r(dry_phase[i], position);
+				y = d + ((y - d) * phasor_wet);
+			}
+			out[i] = first ? gain * y : out[i] + (gain * y);
+		}
+	}
+
 	/// super_add_each, the shape dispatched once.
 	static void super_add(const M& m, const C& c, std::span<V> out, std::span<const P> phase,
 	                      std::span<const P> dry_phase, V phasor_wet, V gain, bool first) {
@@ -864,13 +889,15 @@ struct OscRender {
 	/// read added to @p out at its gain. A phasor warp below full wet blends per copy against that copy's dry phasor
 	/// (in @p dry_phase), so one copy is the plain oscillator bit for bit.
 	static void render_super(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase, const Inputs<V>& in,
-	                         std::span<P> dry_phase) {
+	                         std::span<P> dry_phase, PositionRamp<V> ramp = {}) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const bool wavetable = m.shape == Shape::WAVETABLE;
 		if constexpr (std::same_as<V, f32>) {
 			// One voice's copies in lanes win where each copy does work beside its read (a read warp, feedback): the
 			// copies' arithmetic shares the vector instructions. SUPER alone, or beside a phasor or output warp, keeps
 			// the copy-major passes: the lanes' per-sample loop waits on the vector pipeline more than it saves.
-			if (is_read_warp(m.slot[0]) || is_read_warp(m.slot[1])) {
+			// (A wavetable's copies keep the copy-major passes: its read takes the block's position.)
+			if (!wavetable && (is_read_warp(m.slot[0]) || is_read_warp(m.slot[1]))) {
 				SuperLanes<V>::render(m, c, st, out, in);
 				return;
 			}
@@ -894,7 +921,12 @@ struct OscRender {
 		for (std::size_t k = 0; k < count; ++k) {
 			super_advance(m, c, st, k, phase, dry, other_phasor, in);
 			read_warps(m, c, phase, in);
-			super_add(m, c, out, phase, dry, phasor_wet, super_gain(c, k), k == 0);
+			if (wavetable) {
+				super_add_wavetable(m, c, out, phase, dry, phasor_wet, super_gain(c, k), k == 0, ramp, in);
+			}
+			else {
+				super_add(m, c, out, phase, dry, phasor_wet, super_gain(c, k), k == 0);
+			}
 		}
 		super_carry_sync(m, st, in, out.size());
 	}
@@ -1426,9 +1458,9 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		dry_phase = dry_phase.first(out.size());
 	}
 	const bool table = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
-	if (table && (modes.table == nullptr || super_slot(modes) >= 0)) {
-		// No table: silence, and nothing reads through the null view. SUPER beside a wavetable is refused
-		// (modes_allowed); should it arrive, it is silent too, not an unwritten block.
+	if (table && (modes.table == nullptr || (super_slot(modes) >= 0 && !modes_allowed(modes)))) {
+		// No table: silence, and nothing reads through the null view. A SUPER the modes refuse (beside feedback, or
+		// on the 2D shape for now) is silent too, should it arrive, not an unwritten block.
 		std::ranges::fill(out, V{0.f});
 		return;
 	}
@@ -1457,7 +1489,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		}
 	}
 	if (super_slot(modes) >= 0) {
-		R::render_super(modes, block, state, out, phase, in, dry_phase);
+		R::render_super(modes, block, state, out, phase, in, dry_phase, ramp);
 	}
 	else {
 		const bool slotless = modes.slot[0] == Mode::OFF && modes.slot[1] == Mode::OFF && modes.feedback_slot < 0;
