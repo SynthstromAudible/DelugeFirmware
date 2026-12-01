@@ -51,6 +51,10 @@ enum class BuildError : uint8_t {
 /// @brief The most cycles a source may have: 1024 (8 MiB of source spectra; the build resamples them to 256 frames).
 inline constexpr uint32_t kMaxSourceCycles = 1024;
 
+/// @brief The builder's output revision: bump it whenever a build of the same source writes other samples or gains, so
+/// a table cached by an older build is not adopted.
+inline constexpr uint16_t kBuildRevision = 1;
+
 /// @brief Whether @p source can be built: a cycle of 8…65536 samples, 1…kMaxSourceCycles cycles, and a cycle that is
 /// not a power of two only as the source's one cycle.
 [[nodiscard]] BuildError check(Source source);
