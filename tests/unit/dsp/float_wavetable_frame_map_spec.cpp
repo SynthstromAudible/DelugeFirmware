@@ -157,7 +157,7 @@ std::pair<double, bool> apply_error(const ApplyCase& c) {
 		v = d(rng);
 	}
 	std::vector<f32> out((c.out * c.out_stride) + 8, kSentinel);
-	std::vector<f32> block(static_cast<std::size_t>(rank) * wavetable::kFrameBlock);
+	std::vector<f32> block(wavetable::frame_block_floats(rank, c.in));
 	wavetable::apply_frame_factors(analysis, synthesis, rank, c.in, c.out, in, out, c.in_stride, c.out_stride, c.count,
 	                               block);
 	const std::vector<double> w = reference_weights(c.in, c.out, c.cutoff);

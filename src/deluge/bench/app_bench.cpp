@@ -89,7 +89,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	}
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
-	// The float wavetable build, three ways, the transforms built first: each build's cycles, from its first source
+	// The float wavetable build, four ways, the transforms built first: each build's cycles, from its first source
 	// cycle (generated, standing in for the file's) to its last gain, caches as the previous build left them.
 	pmu.start();
 	deluge::bench::prepare_float_wavetable_build();
@@ -102,7 +102,8 @@ extern "C" bool deluge_app_bench(void) noexcept {
 		};
 		for (const Build& b : {Build{"build_wavetable_plain_256_cycles", Kind::PLAIN, 256},
 		                       Build{"build_wavetable_rotating_256_cycles", Kind::ROTATING, 256},
-		                       Build{"build_wavetable_rotating_8_cycles", Kind::ROTATING, 8}}) {
+		                       Build{"build_wavetable_rotating_8_cycles", Kind::ROTATING, 8},
+		                       Build{"build_wavetable_plain_300_cycles", Kind::PLAIN, 300}}) {
 			const deluge::bench::Sample build_before = pmu.read();
 			const bool built = deluge::bench::build_float_wavetable(b.kind, b.frames);
 			const deluge::bench::Sample build_after = pmu.read();

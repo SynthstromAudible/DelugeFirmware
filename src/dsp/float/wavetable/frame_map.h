@@ -43,12 +43,19 @@ void frame_factors(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, s
 /// @brief Floats per column block of apply_frame_factors: four q-register accumulators.
 inline constexpr std::size_t kFrameBlock = 16;
 
+/// @brief The floats apply_frame_factors' @p block needs: the rank coefficients and a panel of the source's columns,
+/// `(rank + in_frames) × kFrameBlock`.
+[[nodiscard]] constexpr std::size_t frame_block_floats(uint32_t rank, uint32_t in_frames) {
+	return (static_cast<std::size_t>(rank) + in_frames) * kFrameBlock;
+}
+
 /// @brief Applies the factors to @p count floats per frame,
 /// `out[j′·out_stride + x] = Σ_k B[j′][k] · Σ_j A[k][j] · in[j·in_stride + x]`, one column block at a time: the block's
-/// source columns are read from memory once, both products accumulate in registers, and each output is stored once.
+/// source columns are copied once into a contiguous panel, both products accumulate in registers from L1, and each
+/// output is stored once.
 /// @pre The factors are frame_factors(@p in_frames, @p out_frames, …) of rank @p rank; `in` holds in_frames frames
 /// @p in_stride floats apart and `out` out_frames @p out_stride apart, not overlapping; @p block holds
-/// `rank × kFrameBlock` floats.
+/// frame_block_floats(rank, in_frames) floats.
 void apply_frame_factors(std::span<const f32> analysis, std::span<const f32> synthesis, uint32_t rank,
                          uint32_t in_frames, uint32_t out_frames, std::span<const f32> in, std::span<f32> out,
                          std::size_t in_stride, std::size_t out_stride, std::size_t count, std::span<f32> block);

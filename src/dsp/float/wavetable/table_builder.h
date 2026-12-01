@@ -63,7 +63,7 @@ struct ScratchSizes {
 	std::size_t spectra_in;  ///< f32: the source's spectra, kSpectrumFloats per cycle.
 	std::size_t spectra_out; ///< f32: the mapped spectra, kSpectrumFloats per table frame (0 when no map runs).
 	std::size_t weights;     ///< f32: a frame map's factors, analysis then synthesis (0 when no map runs).
-	std::size_t block;       ///< f32: a frame map's column block, rank × kFrameBlock (0 when no map runs).
+	std::size_t block;       ///< f32: a frame map's column block and panel (frame_block_floats; 0 when no map runs).
 	std::size_t cycle;       ///< f32: one source cycle in, one band's frame out.
 	std::size_t bins;        ///< fft::Complex: one transform's bins.
 	std::size_t band;        ///< f32: one band's frames as synthesised, kSpectrumFloats per table frame.

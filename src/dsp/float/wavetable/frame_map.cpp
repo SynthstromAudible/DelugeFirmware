@@ -140,14 +140,20 @@ void apply_frame_factors(std::span<const f32> analysis, std::span<const f32> syn
                          std::size_t in_stride, std::size_t out_stride, std::size_t count, std::span<f32> block) {
 	assert(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
 	assert(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
-	assert(block.size() >= static_cast<std::size_t>(rank) * kFrameBlock);
-	// Per column block: its source columns are read once (stage 1 re-reads them from L1), the rank coefficients
-	// Σ_j A[k][j] · in[j] sit in `block`, and each output is stored once.
+	assert(block.size() >= frame_block_floats(rank, in_frames));
+	f32* coefficients = block.data();                                           // rank × kFrameBlock
+	f32* panel = coefficients + (static_cast<std::size_t>(rank) * kFrameBlock); // in_frames × kFrameBlock
+	// Per column block: its source columns are copied once into a contiguous panel (frames a power-of-two stride
+	// apart share a few cache sets, so read in place they would miss on every pass), stage 1 makes the rank
+	// coefficients Σ_j A[k][j] · in[j] from the panel in L1, and stage 2 stores each output once.
 	for (std::size_t x0 = 0; x0 < count; x0 += kFrameBlock) {
 		const std::size_t width = std::min(kFrameBlock, count - x0);
-		block_product(analysis.data(), rank, in_frames, {.base = in.data() + x0, .stride = in_stride},
-		              {.base = block.data(), .stride = kFrameBlock}, width);
-		block_product(synthesis.data(), out_frames, rank, {.base = block.data(), .stride = kFrameBlock},
+		for (uint32_t j = 0; j < in_frames; ++j) {
+			std::copy_n(in.data() + (j * in_stride) + x0, width, panel + (static_cast<std::size_t>(j) * kFrameBlock));
+		}
+		block_product(analysis.data(), rank, in_frames, {.base = panel, .stride = kFrameBlock},
+		              {.base = coefficients, .stride = kFrameBlock}, width);
+		block_product(synthesis.data(), out_frames, rank, {.base = coefficients, .stride = kFrameBlock},
 		              {.base = out.data() + x0, .stride = out_stride}, width);
 	}
 }

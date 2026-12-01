@@ -47,11 +47,11 @@ alignas(16) std::array<dsp::Pack<dsp::f32, 4>, kMaxBlock> wavetable_out_poly4{};
 namespace fft = dsp::fp::fft;
 namespace wt = dsp::fp::wavetable;
 
-/// The largest build the bench times: 256 frames of 2048, rotating (the same buffers as plain).
-constexpr wt::Source kLargestSource{.cycle_size = 2048, .cycles = 256};
-constexpr std::size_t kSpectraFloats = std::size_t{256} * wt::kSpectrumFloats;
-constexpr std::size_t kWeightsFloats = std::size_t{256} * (256 + 256); // the factors at rank ≤ 256
-constexpr std::size_t kBlockFloats = std::size_t{256} * wt::kFrameBlock;
+/// The largest source the bench builds: 300 cycles of 2048 (resampled to 256 frames); each spectra set holds it.
+constexpr wt::Source kLargestSource{.cycle_size = 2048, .cycles = 300};
+constexpr std::size_t kSpectraFloats = std::size_t{kLargestSource.cycles} * wt::kSpectrumFloats;
+constexpr std::size_t kWeightsFloats = std::size_t{256} * (kLargestSource.cycles + 256); // the factors at rank 256
+constexpr std::size_t kBlockFloats = wt::frame_block_floats(256, kLargestSource.cycles);
 constexpr std::size_t kCycleFloats = 2048;
 constexpr std::size_t kBins = 1025;
 constexpr std::size_t kBandFloats = std::size_t{256} * wt::kSpectrumFloats;

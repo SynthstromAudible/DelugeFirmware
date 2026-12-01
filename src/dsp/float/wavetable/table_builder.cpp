@@ -66,14 +66,14 @@ ScratchSizes scratch_sizes(Source source, Kind kind) {
 		const f32 cutoff = frame_cutoff(kind, source.cycles);
 		const std::size_t rank = frame_rank(source.cycles, cutoff);
 		weights = rank * (source.cycles + frames);
-		block = rank * kFrameBlock;
+		block = frame_block_floats(static_cast<uint32_t>(rank), source.cycles);
 		// A rotating band whose harmonics stop below the cutoff maps its frames again, frames to frames.
 		for (std::size_t b = 0; kind == Kind::ROTATING && b < kSawBands; ++b) {
 			const std::size_t top = top_harmonic(b);
 			if (static_cast<f32>(top) < cutoff) {
 				const std::size_t band_rank = frame_rank(frames, static_cast<f32>(top));
 				weights = std::max(weights, band_rank * 2 * frames);
-				block = std::max(block, band_rank * kFrameBlock);
+				block = std::max(block, frame_block_floats(static_cast<uint32_t>(band_rank), frames));
 			}
 		}
 	}
