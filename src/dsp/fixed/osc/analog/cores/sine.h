@@ -18,13 +18,46 @@
 
 #include "dsp/fixed/osc/analog/core.h"
 #include <argon.hpp>
+#include <array>
+#include <cstdint>
 
 namespace deluge::dsp::fixed::analog {
 
-/// A sine, sin(2π · phase), as a polynomial: NEON arithmetic only. (A table sine has to gather, and NEON can't, so it
-/// moves each lane's index out to the core registers, which stalls the A9 every time.) No params yet, and no edges.
-/// It's the FM warper's base shape
-struct SineCore {
+namespace sine_internal {
+
+/// sin(2πy) for y in [0, ¼], the minimax odd polynomial of degree 7 (Remez, least worst absolute error). Near the
+/// Taylor coefficients, (2π)^k / k! alternating in sign, but spread to share the error across the range. In order: y,
+/// y³, y⁵, y⁷
+alignas(16) inline constexpr std::array<float, 4> kPolynomial{6.283164024f, -41.33714294f, 81.34076691f, -70.99343109f};
+
+/// @p turns (in [−½, ½) of a cycle) folded into [−¼, ¼], where the series converges fast: sin(2π(½ − a)) = sin(2πa).
+/// The sign put back onto the folded magnitude with one bitwise select, not a compare, a negate and a select
+template <class V>
+[[gnu::always_inline]] inline V fold_quarter(V turns) {
+	const V magnitude = turns.Absolute();
+	const V folded = magnitude.Min(V{0.5f} - magnitude);
+	return UintOf<V>{0x80000000u}.BitwiseSelect(turns, folded);
+}
+
+/// sin(2πy), y in [−¼, ¼]: the polynomial, in Horner form in y² (within 8e-7, in float). Its coefficients loaded here
+/// as one vector, each broadcast or multiplied by from its lane: one register for a moment, where four broadcast
+/// constants would take four all through a loop, and the fused FM loop (part.cpp) renders two sines and needs all 16
+template <class V>
+[[gnu::always_inline]] inline V sine_of_quarter(V y) {
+	Argon<float> k = load_here(kPolynomial.data());
+	const V y2 = y * y;
+	V series = V{k.GetLane<2>()}.MultiplyAdd(y2, k.GetLane<3>());
+	series = V{k.GetLane<1>()}.MultiplyAdd(y2, series);
+	series = V{k.GetLane<0>()}.MultiplyAdd(y2, series);
+	return y * series;
+}
+
+} // namespace sine_internal
+
+/// A plain sine, sin(2π · phase), as a polynomial: NEON arithmetic only. (A table sine has to gather, and NEON can't,
+/// so it moves each lane's index out to the core registers, which stalls the A9 every time.) No params, no edges: the
+/// FM warper's base shape, and for now the sine oscillator (SineCore)
+struct PureSineCore {
 	static constexpr bool kSmooth = true; ///< No edges: nothing to band limit
 	struct Coeffs {};
 
@@ -32,36 +65,18 @@ struct SineCore {
 
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& /*coeffs*/, const Lanes<V>& x) {
-		const V turns = signed_turns(x.phase);
-		// Folded into [−¼, ¼], where the series converges fast: sin(2π(½ − a)) = sin(2πa). turns' sign put back onto
-		// the folded magnitude with one bitwise select, not a compare, a negate and a select
-		const V magnitude = turns.Absolute();
-		const V folded = magnitude.Min(V{0.5f} - magnitude);
-		const V y = UintOf<V>{0x80000000u}.BitwiseSelect(turns, folded);
-		// An odd polynomial to y⁷, in Horner form in y²: within 8e-7 over a quarter cycle (in float), closer than the
-		// Taylor series to y⁹ and a multiply-add shorter. Its coefficients loaded here as one vector, each broadcast
-		// or multiplied by from its lane: one register for a moment, where four broadcast constants would take four
-		// all through a loop, and the fused FM loop (part.cpp) renders two sines and needs all 16 it has
-		Argon<float> k = load_here(kPolynomial.data());
-		const V y2 = y * y;
-		V series = V{k.GetLane<2>()}.MultiplyAdd(y2, k.GetLane<3>());
-		series = V{k.GetLane<1>()}.MultiplyAdd(y2, series);
-		series = V{k.GetLane<0>()}.MultiplyAdd(y2, series);
-		return y * series;
+		using namespace sine_internal;
+		return sine_of_quarter(fold_quarter(signed_turns(x.phase)));
 	}
 
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
 		EdgeList none; // not `{}`, which zeroes its array: a memset every block
 		return none;
 	}
-
-private:
-	/// sin(2πy) for y in [0, ¼], the minimax odd polynomial of degree 7 (Remez, least worst absolute error). Near
-	/// the Taylor coefficients, (2π)^k / k! alternating in sign, but spread to share the error across the range. In
-	/// order: y, y³, y⁵, y⁷
-	alignas(16) static constexpr std::array<float, 4> kPolynomial{6.283164024f, -41.33714294f, 81.34076691f,
-	                                                              -70.99343109f};
 };
-static_assert(OscillatorCore<SineCore>);
+static_assert(OscillatorCore<PureSineCore>);
+
+/// The sine oscillator: the plain sine, for now
+using SineCore = PureSineCore;
 
 } // namespace deluge::dsp::fixed::analog

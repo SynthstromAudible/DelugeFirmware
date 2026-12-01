@@ -22,8 +22,8 @@ target_link_libraries(deluge_spec PUBLIC eyalroz_printf argon)
 
 target_include_directories(deluge_spec PUBLIC ../../src/deluge ../../src ../32bit_unit_test/mocks/ ${simde_SOURCE_DIR}/simde)
 
-#Turns every DelayLine read outside its own reserved region into a hard failure.
-#Compiled out of the firmware; see dsp / reverb / fx_engine.hpp.
+# Turns every DelayLine read outside its own reserved region into a hard failure.
+# Compiled out of the firmware; see dsp/reverb/fx_engine.hpp.
 target_compile_definitions(deluge_spec PUBLIC DELUGE_DSP_BOUNDS_CHECK=1)
 
 set_target_properties(deluge_spec PROPERTIES
@@ -32,9 +32,8 @@ set_target_properties(deluge_spec PROPERTIES
 )
 
 function(create_specs_driver driver_name spec_dir)
-#Discover Specs
-  file(GLOB_RECURSE spec_sources RELATIVE ${spec_dir} ${
-	spec_dir}/*_spec.cpp)
+  # Discover Specs
+  file(GLOB_RECURSE spec_sources RELATIVE ${spec_dir} ${spec_dir}/*_spec.cpp)
 
   create_test_sourcelist(specs ${driver_name}.cpp ${spec_sources})
   add_executable(${driver_name} ${specs})
