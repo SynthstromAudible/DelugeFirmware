@@ -225,6 +225,21 @@ and the full sweep against `main` once per sub-project.
 
 Exit: the shell is root; `ShellHostUI` deleted.
 
+The big-views stage runs as seven sub-projects (decided 2026-12-01). Each piece lands with its first user, the
+instrument clip view's two seams move out first while the legacy views still run, and each sub-project is one branch
+merged into `next` and parity-checked on its own. The OLED views reproduce main's screens; the OLED-first designs are
+a later migration.
+
+| # | Sub-project | Brings | Status |
+| --- | --- | --- | --- |
+| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | In progress |
+| 2 | The arranger | `instance_row`, `Follow`, rename `Output` | |
+| 3 | The note editing service | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves | |
+| 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | |
+| 5 | The instrument clip view | `note_grid`, `accidental_rows`, `selection_pulse`, `row_blink`; the scene | |
+| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | |
+| 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted | |
+
 ## Synth line
 
 Two instruments (decided 2026-10-31). The **q31 Deluge instrument** is frozen in sound: legacy patches load and sound
