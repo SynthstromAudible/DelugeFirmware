@@ -58,6 +58,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .keyboard = &gui::shell_host::keyboard_facts(),
 	    .clip_screen = &gui::shell_host::clip_screen(),
 	    .keyboard_columns = &gui::shell_host::keyboard_columns(),
+	    .session = &gui::shell_host::session_facts(),
 	};
 	return ports;
 }

@@ -31,6 +31,7 @@
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/song_load.h"
@@ -95,6 +96,7 @@ struct Ports {
 	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
 	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
 	KeyboardColumns* keyboard_columns{nullptr};       ///< what the keyboard's sidebar columns act on
+	const SessionFacts* session{nullptr};             ///< what the session view reads of its clips and sections
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

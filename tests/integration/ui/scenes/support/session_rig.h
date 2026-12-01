@@ -308,9 +308,15 @@ struct Rig {
 		}
 		spec::make_current(song);
 		song->setCurrentClip(f.clip);
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, song, f.clip),
-		                                  PgmChangeSend::NEVER);
+		// Each output's first session clip is its active clip, as a loaded song's are: the grid lays out the outputs
+		// that have one.
+		for (Clip* clip : song->live.clips.session_clips) {
+			if (clip->output->getActiveClip() == nullptr) {
+				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+				(void)clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, song, clip),
+				                                  PgmChangeSend::NEVER);
+			}
+		}
 		song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		song->persistentView.songViewYScroll =
 		    kind == SongKind::Boot ? 1 - kDisplayHeight : std::ssize(song->live.clips.session_clips) - kDisplayHeight;

@@ -1,0 +1,93 @@
+#pragma once
+
+/// @file
+/// @brief What the session view reads of the song and the transport: the session clips in their order with each one's
+///        launch state, the grid's tracks, the sections, a clip's single-row image, and what the resting screen shows.
+
+#include "project/clip_address.h"
+#include "project/launch_style.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief One session clip as the session view draws and launches it.
+struct SessionClipFact {
+	project::ClipAddress clip;
+	uint32_t output_id = 0; ///< the track: the clip's output, by the model's id
+	project::TrackKind kind{project::TrackKind::SYNTH};
+	bool audio = false; ///< an audio clip (its output is an audio track)
+	uint8_t section = 0;
+	project::LaunchStyle launch_style = project::LaunchStyle::DEFAULT;
+	bool active = false;              ///< plays when nothing solos
+	bool soloing = false;             ///< solos now
+	bool armed = false;               ///< armed to launch or to stop
+	bool armed_to_solo = false;       ///< armed to start soloing
+	bool armed_for_recording = false; ///< record-armed
+	bool wants_linear_record = false; ///< would begin a linear recording at its next launch
+	bool recording = false;           ///< records linearly now
+	bool overdub_clone = false;       ///< an audio clip whose overdubs clone its output
+	bool pending_overdub = false;     ///< a pending overdub, not yet recording
+	bool has_mute_command = false;    ///< a MIDI command is learned to its launch
+	bool input_learned = false;       ///< its instrument's MIDI input is learned
+	int16_t output_hue = 0;           ///< the track's hue, 0 while none is set
+	bool operator==(const SessionClipFact&) const = default;
+};
+
+/// @brief One section as its pad draws it.
+struct SectionFact {
+	PadColour colour;
+	int32_t repeats = 0;  ///< repetitions before the next section launches; 0 infinite, -1 and -2 the special arms
+	bool learned = false; ///< a MIDI command is learned to its launch
+	bool operator==(const SectionFact&) const = default;
+};
+
+/// @brief What the resting screen shows.
+struct SessionScreen {
+	std::string song_name;               ///< empty for an unsaved song
+	std::string tempo;                   ///< as the transport writes it for the OLED
+	std::string root_and_scale;          ///< the song's root note and scale name
+	bool resampling_at_loop_end = false; ///< arrangement playback stops its output recording at the loop's end
+	bool stem_export = false;            ///< a stem export is running (its own screen shows)
+	bool operator==(const SessionScreen&) const = default;
+};
+
+/// @brief A clip's single row as the rows layout draws it.
+struct RowImage {
+	std::array<PadColour, 16> pads{};
+	bool complete = true; ///< false while its samples are still loading: the row is drawn again when they land
+	bool operator==(const RowImage&) const = default;
+};
+
+/// @brief The session view's reads. The app answers from the song and the transport; a spec from its fixtures.
+class SessionFacts {
+public:
+	virtual ~SessionFacts() = default;
+	/// @brief Every session clip, in the session's order (the rows layout's order, bottom up).
+	[[nodiscard]] virtual std::vector<SessionClipFact> clips() const = 0;
+	/// @brief The grid layout's tracks, left to right: each output that has an active clip, by id.
+	[[nodiscard]] virtual std::vector<uint32_t> grid_tracks() const = 0;
+	/// @brief The first session clip on @p output_id in @p section, as the grid draws and presses it.
+	[[nodiscard]] virtual std::optional<SessionClipFact> clip_at(uint32_t output_id, uint8_t section) const = 0;
+	/// @brief Section @p s's pad.
+	[[nodiscard]] virtual SectionFact section(uint8_t s) const = 0;
+	/// @brief @p clip's single row (an instrument clip's notes, an audio clip's waveform) at the song's clip scroll and
+	///        zoom, each clip scrolled into its own loop as the rows layout draws it.
+	[[nodiscard]] virtual RowImage row_image(project::ClipAddress clip) const = 0;
+	/// @brief The resting screen's text.
+	[[nodiscard]] virtual SessionScreen screen() const = 0;
+	/// @brief Sixteenth notes until the queued launch, or none while nothing is queued or the session is not playing.
+	[[nodiscard]] virtual std::optional<int32_t> launch_countdown() const = 0;
+	/// @brief Whether the arrangement, not the session, is playing.
+	[[nodiscard]] virtual bool arrangement_playing() const = 0;
+	/// @brief Whether any clip solos.
+	[[nodiscard]] virtual bool any_soloing() const = 0;
+};
+
+} // namespace deluge::ui::scenes::bind
