@@ -28,6 +28,14 @@ reduction, EQ, mod FX, delay, compressor, reverb send, pan, volume) beside RS_ST
 record in tests/golden/render/songs.json; its dry twin with those settings at their defaults must render
 differently (RS-FX), so the settings reach the render
 
+## render-kit-arp
+
+a kit whose clip's arpeggiator is on plays its rows in their order, as recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_KIT_ARP) of three sample drums and a gate drum, each row
+holding one note over the whole clip, so the arpeggiator holds all four and steps up through the clip's rows, compared
+with its record in tests/golden/render/songs.json (recorded before the kit arpeggiator held its notes by lane); its
+dry twin RS_KIT_ARP_DRY, with no arpeggiator, must render differently (RS-FX), so the arpeggiator reaches the render
+
 ## render-kit-fx-rebuilt
 
 a kit renders as recorded with every drum rebuilt from its record: render-kit-fx's song, its drums replaced once it has

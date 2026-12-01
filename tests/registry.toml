@@ -974,6 +974,13 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_KIT_FX" }
 
 [[harness]]
+name = "render-kit-arp"
+template = "render-song"
+gates = "a kit whose clip's arpeggiator is on plays its rows in their order, as recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_ARP" }
+
+[[harness]]
 name = "render-kit-fx-rebuilt"
 template = "render-song"
 gates = "a kit renders as recorded with every drum rebuilt from its record (model::build_drum)"
