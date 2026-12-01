@@ -24,6 +24,25 @@
 
 namespace deluge::dsp::fixed::analog {
 
+/// The plain saw, 2 · phase − 1: SawCore with timbre and colour 0, which the driver renders instead
+struct PlainSawCore {
+	struct Coeffs {};
+
+	static Coeffs coeffs(const BlockParams& /*params*/) { return {}; }
+
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& /*coeffs*/, const Lanes<V>& x) {
+		return V{-1.f}.MultiplyAdd(unit_phase(x.phase), V{2.f});
+	}
+
+	static EdgeList edges(const Coeffs& /*coeffs*/) {
+		EdgeList edges; // not `{}`, which zeroes its array
+		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
+		return edges;
+	}
+};
+static_assert(OscillatorCore<PlainSawCore>);
+
 /// A saw with a second, smaller jump that timbre sweeps through the cycle, and colour skewing it toward a triangle.
 ///
 /// Timbre: the wave is the saw plus a copy of itself shifted by part of a cycle, at up to half its size: the copy's
@@ -52,7 +71,11 @@ namespace deluge::dsp::fixed::analog {
 /// with less of the top end. The bend is smooth and odd, so it adds no edges: the jump and corners stay where they
 /// are, at their bent sizes. Scaled back to the saw's RMS (any of these ramps takes every value from −1 to 1 evenly,
 /// so that's the same scale whatever the skew). 3 vector ops for 4 samples.
+///
+/// With timbre, colour and shape 0 it's PlainSawCore, which the driver renders instead.
 struct SawCore {
+	using Plain = PlainSawCore;
+
 	/// The second jump's size at full scale, as a share of the main drop's
 	static constexpr float kSecondSize = 0.5f;
 	/// How far into the cycle (from its end) full timbre sweeps the second jump
@@ -74,6 +97,12 @@ struct SawCore {
 		float linear;    ///< The bend's s term, its RMS scale folded in: (1 + a) · scale
 		float cubic;     ///< And its s³ term: −a · scale
 	};
+
+	/// Whether this block's is the plain saw (PlainSawCore): timbre, colour and shape 0 all block. (As bits, as
+	/// Ramp::is_zero(): a block that only averages 0 is left to coeffs(), which renders it the same)
+	static bool plain(const BlockParams& params) {
+		return params.timbre.is_zero() && params.colour.is_zero() && params.shape.is_zero();
+	}
 
 	static Coeffs coeffs(const BlockParams& params) {
 		const float timbre = timbre_of(params);
