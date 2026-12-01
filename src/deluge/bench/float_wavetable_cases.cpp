@@ -50,13 +50,15 @@ namespace wt = dsp::fp::wavetable;
 /// The largest build the bench times: 256 frames of 2048, rotating (the same buffers as plain).
 constexpr wt::Source kLargestSource{.cycle_size = 2048, .cycles = 256};
 constexpr std::size_t kSpectraFloats = std::size_t{256} * wt::kSpectrumFloats;
-constexpr std::size_t kWeightsFloats = std::size_t{256} * 256;
+constexpr std::size_t kWeightsFloats = std::size_t{256} * (256 + 256); // the factors at rank ≤ 256
+constexpr std::size_t kBlockFloats = std::size_t{256} * wt::kFrameBlock;
 constexpr std::size_t kCycleFloats = 2048;
 constexpr std::size_t kBins = 1025;
 constexpr int32_t kFirstMagnitude = 9;
 constexpr int32_t kLastMagnitude = 11;
 
-/// The build's scratch: two spectra sets, the weights, a cycle, the bins, then each transform's block.
+/// The build's scratch: two spectra sets, the factors, a column block, a cycle, the bins, then each transform's
+/// block.
 constexpr std::size_t transform_bytes() {
 	std::size_t bytes = 0;
 	for (int32_t m = kFirstMagnitude; m <= kLastMagnitude; ++m) {
@@ -64,8 +66,9 @@ constexpr std::size_t transform_bytes() {
 	}
 	return bytes;
 }
-constexpr std::size_t kScratchBytes = (sizeof(dsp::f32) * ((2 * kSpectraFloats) + kWeightsFloats + kCycleFloats))
-                                      + (sizeof(fft::Complex) * kBins) + transform_bytes();
+constexpr std::size_t kScratchBytes =
+    (sizeof(dsp::f32) * ((2 * kSpectraFloats) + kWeightsFloats + kBlockFloats + kCycleFloats))
+    + (sizeof(fft::Complex) * kBins) + transform_bytes();
 alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kScratchBytes> wavetable_scratch;
 
 std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms{};
@@ -98,14 +101,23 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 	const std::span<dsp::f32> spectra_in{floats, kSpectraFloats};
 	const std::span<dsp::f32> spectra_out{floats + kSpectraFloats, kSpectraFloats};
 	const std::span<dsp::f32> weights{floats + (2 * kSpectraFloats), kWeightsFloats};
-	const std::span<dsp::f32> cycle{floats + (2 * kSpectraFloats) + kWeightsFloats, kCycleFloats};
+	const std::span<dsp::f32> block{floats + (2 * kSpectraFloats) + kWeightsFloats, kBlockFloats};
+	const std::span<dsp::f32> cycle{block.data() + kBlockFloats, kCycleFloats};
 	const std::span<fft::Complex> bins{reinterpret_cast<fft::Complex*>(cycle.data() + kCycleFloats), kBins};
 	static_assert(kLargestSource.cycles * wt::kSpectrumFloats <= kSpectraFloats);
-	wt::TableBuilder builder{
-	    source,
-	    kind,
-	    {.spectra_in = spectra_in, .spectra_out = spectra_out, .weights = weights, .cycle = cycle, .bins = bins},
-	    bench_transform};
+	const wt::ScratchSizes sizes = wt::scratch_sizes(source, kind);
+	if (sizes.weights > kWeightsFloats || sizes.block > kBlockFloats) {
+		return false;
+	}
+	wt::TableBuilder builder{source,
+	                         kind,
+	                         {.spectra_in = spectra_in,
+	                          .spectra_out = spectra_out,
+	                          .weights = weights,
+	                          .block = block,
+	                          .cycle = cycle,
+	                          .bins = bins},
+	                         bench_transform};
 	for (uint32_t j = 0; j < frames; ++j) {
 		const dsp::f32 t = frames > 1 ? static_cast<dsp::f32>(j) / static_cast<dsp::f32>(frames - 1) : 0.f;
 		const std::span<dsp::f32> in = builder.cycle_input();
@@ -127,14 +139,18 @@ void float_wavetable_map_256() {
 	const std::span<dsp::f32> spectra_in{floats, kSpectraFloats};
 	const std::span<dsp::f32> spectra_out{floats + kSpectraFloats, kSpectraFloats};
 	const std::span<dsp::f32> weights{floats + (2 * kSpectraFloats), kWeightsFloats};
-	wt::frame_map(256, 256, 32.f, weights);
-	wt::apply_frame_map(weights, 256, 256, spectra_in, spectra_out, wt::kSpectrumFloats, wt::kSpectrumFloats,
-	                    wt::kSpectrumFloats);
+	const std::span<dsp::f32> block{weights.data() + kWeightsFloats, kBlockFloats};
+	const uint32_t rank = wt::frame_rank(256, 32.f);
+	const std::span<dsp::f32> analysis = weights.first(std::size_t{rank} * 256);
+	const std::span<dsp::f32> synthesis = weights.subspan(analysis.size(), std::size_t{256} * rank);
+	wt::frame_factors(256, 256, 32.f, analysis, synthesis);
+	wt::apply_frame_factors(analysis, synthesis, rank, 256, 256, spectra_in, spectra_out, wt::kSpectrumFloats,
+	                        wt::kSpectrumFloats, wt::kSpectrumFloats, block);
 }
 
 void float_wavetable_transforms(bool inverse, uint32_t count) {
 	auto* floats = reinterpret_cast<dsp::f32*>(wavetable_scratch.data());
-	const std::span<dsp::f32> samples{floats + (2 * kSpectraFloats) + kWeightsFloats, kCycleFloats};
+	const std::span<dsp::f32> samples{floats + (2 * kSpectraFloats) + kWeightsFloats + kBlockFloats, kCycleFloats};
 	const std::span<fft::Complex> bins{reinterpret_cast<fft::Complex*>(samples.data() + kCycleFloats), kBins};
 	const fft::RealFft& transform = *bench_transform(11);
 	for (uint32_t i = 0; i < count; ++i) {

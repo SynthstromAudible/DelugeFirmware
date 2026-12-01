@@ -56,23 +56,58 @@ BuildError check(Source source) {
 }
 
 ScratchSizes scratch_sizes(Source source, Kind kind) {
-	const std::size_t frames = frames_for(kind, source.cycles);
+	const uint32_t frames = frames_for(kind, source.cycles);
 	const bool maps = maps_frames(source, kind);
 	const auto size = static_cast<std::size_t>(source.cycle_size);
+	std::size_t weights = 0;
+	std::size_t block = 0;
+	if (maps) {
+		const f32 cutoff = frame_cutoff(kind, source.cycles);
+		const std::size_t rank = frame_rank(source.cycles, cutoff);
+		weights = rank * (source.cycles + frames);
+		block = rank * kFrameBlock;
+		// A rotating band whose harmonics stop below the cutoff maps its frames again, frames to frames.
+		for (std::size_t b = 0; kind == Kind::ROTATING && b < kSawBands; ++b) {
+			const std::size_t top = top_harmonic(b);
+			if (static_cast<f32>(top) < cutoff) {
+				const std::size_t band_rank = frame_rank(frames, static_cast<f32>(top));
+				weights = std::max(weights, band_rank * 2 * frames);
+				block = std::max(block, band_rank * kFrameBlock);
+			}
+		}
+	}
 	return {.spectra_in = source.cycles * kSpectrumFloats,
 	        .spectra_out = maps ? frames * kSpectrumFloats : 0,
-	        .weights = maps ? std::max(frames * source.cycles, frames * frames) : 0,
+	        .weights = weights,
+	        .block = block,
 	        .cycle = std::max(size, std::size_t{2048}),
 	        .bins = std::max((size / 2) + 1, std::size_t{1025})};
 }
+
+namespace {
+
+/// @brief Maps @p count floats of @p in_frames frames to @p out_frames under @p cutoff through the factors, built in
+/// @p scratch's weights.
+void map_frames(const Scratch& scratch, uint32_t in_frames, uint32_t out_frames, f32 cutoff, std::span<const f32> in,
+                std::span<f32> out, std::size_t in_stride, std::size_t out_stride, std::size_t count) {
+	const uint32_t rank = frame_rank(in_frames, cutoff);
+	const std::span<f32> analysis = scratch.weights.first(static_cast<std::size_t>(rank) * in_frames);
+	const std::span<f32> synthesis =
+	    scratch.weights.subspan(analysis.size(), static_cast<std::size_t>(out_frames) * rank);
+	frame_factors(in_frames, out_frames, cutoff, analysis, synthesis);
+	apply_frame_factors(analysis, synthesis, rank, in_frames, out_frames, in, out, in_stride, out_stride, count,
+	                    scratch.block);
+}
+
+} // namespace
 
 TableBuilder::TableBuilder(Source source, Kind kind, Scratch scratch, TransformFor transforms)
     : source_{source}, kind_{kind}, scratch_{scratch}, transforms_{transforms} {
 	assert(check(source) == BuildError::NONE);
 	[[maybe_unused]] const ScratchSizes sizes = scratch_sizes(source, kind);
 	assert(scratch.spectra_in.size() >= sizes.spectra_in && scratch.spectra_out.size() >= sizes.spectra_out
-	       && scratch.weights.size() >= sizes.weights && scratch.cycle.size() >= sizes.cycle
-	       && scratch.bins.size() >= sizes.bins);
+	       && scratch.weights.size() >= sizes.weights && scratch.block.size() >= sizes.block
+	       && scratch.cycle.size() >= sizes.cycle && scratch.bins.size() >= sizes.bins);
 }
 
 std::span<f32> TableBuilder::cycle_input() const {
@@ -126,9 +161,8 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 	std::span<f32> spectra = scratch_.spectra_in;
 	const f32 cutoff = frame_cutoff(kind_, source_.cycles);
 	if (maps_frames(source_, kind_)) {
-		frame_map(source_.cycles, frames, cutoff, scratch_.weights);
-		apply_frame_map(scratch_.weights, source_.cycles, frames, scratch_.spectra_in, scratch_.spectra_out,
-		                kSpectrumFloats, kSpectrumFloats, kSpectrumFloats);
+		map_frames(scratch_, source_.cycles, frames, cutoff, scratch_.spectra_in, scratch_.spectra_out, kSpectrumFloats,
+		           kSpectrumFloats, kSpectrumFloats);
 		spectra = scratch_.spectra_out;
 	}
 
@@ -148,12 +182,11 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		if (kind_ == Kind::ROTATING && frames > 1 && static_cast<f32>(top) < cutoff) {
 			band_stride = 2 * (top + 1);
 			assert(scratch_.spectra_in.size() >= frames * band_stride);
-			frame_map(frames, frames, static_cast<f32>(top), scratch_.weights);
 			const std::size_t in_stride = kSpectrumFloats; // the mapped spectra, read
 			const std::size_t out_stride = band_stride;    // the compact copy, written
 			const std::size_t count = band_stride;         // the band's harmonics 0…top, as floats
-			apply_frame_map(scratch_.weights, frames, frames, spectra, scratch_.spectra_in, in_stride, out_stride,
-			                count);
+			map_frames(scratch_, frames, frames, static_cast<f32>(top), spectra, scratch_.spectra_in, in_stride,
+			           out_stride, count);
 			band_spectra = scratch_.spectra_in.data();
 		}
 		const auto synthesise = [&](uint32_t frame) {

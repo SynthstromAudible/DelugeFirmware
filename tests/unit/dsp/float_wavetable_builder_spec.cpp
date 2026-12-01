@@ -134,13 +134,18 @@ Built build(const std::vector<Series>& frames, int32_t cycle_size, Kind kind,
 	std::vector<f32> spectra_in(sizes.spectra_in);
 	std::vector<f32> spectra_out(sizes.spectra_out);
 	std::vector<f32> weights(sizes.weights);
+	std::vector<f32> block(sizes.block);
 	std::vector<f32> cycle(sizes.cycle);
 	std::vector<ff::Complex> bins(sizes.bins);
-	wavetable::TableBuilder builder{
-	    source,
-	    kind,
-	    {.spectra_in = spectra_in, .spectra_out = spectra_out, .weights = weights, .cycle = cycle, .bins = bins},
-	    transforms};
+	wavetable::TableBuilder builder{source,
+	                                kind,
+	                                {.spectra_in = spectra_in,
+	                                 .spectra_out = spectra_out,
+	                                 .weights = weights,
+	                                 .block = block,
+	                                 .cycle = cycle,
+	                                 .bins = bins},
+	                                transforms};
 	for (const Series& s : frames) {
 		std::span<f32> in = builder.cycle_input();
 		for (std::size_t n = 0; n < in.size(); ++n) {

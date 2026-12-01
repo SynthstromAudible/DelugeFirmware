@@ -62,7 +62,8 @@ inline constexpr std::size_t kSpectrumFloats = 2048;
 struct ScratchSizes {
 	std::size_t spectra_in;  ///< f32: the source's spectra, kSpectrumFloats per cycle.
 	std::size_t spectra_out; ///< f32: the mapped spectra, kSpectrumFloats per table frame (0 when no map runs).
-	std::size_t weights;     ///< f32: the frame map's weights (0 when no map runs).
+	std::size_t weights;     ///< f32: a frame map's factors, analysis then synthesis (0 when no map runs).
+	std::size_t block;       ///< f32: a frame map's column block, rank × kFrameBlock (0 when no map runs).
 	std::size_t cycle;       ///< f32: one source cycle in, one band's frame out.
 	std::size_t bins;        ///< fft::Complex: one transform's bins.
 };
@@ -75,6 +76,7 @@ struct Scratch {
 	std::span<f32> spectra_in;    ///< See ScratchSizes.
 	std::span<f32> spectra_out;   ///< See ScratchSizes.
 	std::span<f32> weights;       ///< See ScratchSizes.
+	std::span<f32> block;         ///< See ScratchSizes.
 	std::span<f32> cycle;         ///< See ScratchSizes.
 	std::span<fft::Complex> bins; ///< See ScratchSizes.
 };

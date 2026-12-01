@@ -131,6 +131,54 @@ double cosine_residual(const std::vector<f32>& w, uint32_t n, uint32_t k, double
 	return std::sqrt(sum / n);
 }
 
+/// One application case: the map, the floats per frame, and the frames' strides.
+struct ApplyCase {
+	uint32_t in;
+	uint32_t out;
+	f32 cutoff;
+	std::size_t count;
+	std::size_t in_stride;
+	std::size_t out_stride;
+};
+
+constexpr f32 kSentinel = 12345.f;
+
+/// The largest |apply_frame_factors − reference| over @p c, and whether every float it should not write kept the
+/// sentinel.
+std::pair<double, bool> apply_error(const ApplyCase& c) {
+	const uint32_t rank = wavetable::frame_rank(c.in, c.cutoff);
+	std::vector<f32> analysis(static_cast<std::size_t>(rank) * c.in);
+	std::vector<f32> synthesis(static_cast<std::size_t>(c.out) * rank);
+	wavetable::frame_factors(c.in, c.out, c.cutoff, analysis, synthesis);
+	std::mt19937 rng{static_cast<uint32_t>(c.in + c.count)};
+	std::uniform_real_distribution<float> d{-1.f, 1.f};
+	std::vector<f32> in(c.in * c.in_stride);
+	for (f32& v : in) {
+		v = d(rng);
+	}
+	std::vector<f32> out((c.out * c.out_stride) + 8, kSentinel);
+	std::vector<f32> block(static_cast<std::size_t>(rank) * wavetable::kFrameBlock);
+	wavetable::apply_frame_factors(analysis, synthesis, rank, c.in, c.out, in, out, c.in_stride, c.out_stride, c.count,
+	                               block);
+	const std::vector<double> w = reference_weights(c.in, c.out, c.cutoff);
+	double worst = 0.0;
+	bool untouched = true;
+	for (std::size_t i = 0; i < out.size(); ++i) {
+		const std::size_t r = i / c.out_stride;
+		const std::size_t x = i % c.out_stride;
+		if (r >= c.out || x >= c.count) {
+			untouched = untouched && out[i] == kSentinel;
+			continue;
+		}
+		double want = 0.0;
+		for (uint32_t j = 0; j < c.in; ++j) {
+			want += w[(r * c.in) + j] * in[(j * c.in_stride) + x];
+		}
+		worst = std::max(worst, std::abs(out[i] - want));
+	}
+	return {worst, untouched};
+}
+
 } // namespace
 
 // clang-format off
@@ -181,32 +229,16 @@ describe float_wavetable_frame_map_spec_body("float wavetable frame map", ${
 			expect(worst).to_be_less_than(1e-6);
 		}
 	});
-	it("applies the map across a strided spectrum", _ {
-		constexpr uint32_t kIn = 12;
-		constexpr uint32_t kOut = 64;
-		constexpr std::size_t kStride = 2048;
-		constexpr std::size_t kCount = 37;
-		std::vector<f32> w(static_cast<std::size_t>(kIn) * kOut);
-		wavetable::frame_map(kIn, kOut, 3.f, w);
-		std::mt19937 rng{5};
-		std::uniform_real_distribution<float> d{-1.f, 1.f};
-		std::vector<f32> in(kIn * kStride);
-		for (f32& v : in) {
-			v = d(rng);
+	it("applies the factors as the dense map, across strides and a partial block", _ {
+		for (const ApplyCase& c : {ApplyCase{.in = 256, .out = 256, .cutoff = 32.f, .count = 2048, .in_stride = 2048, .out_stride = 2048},
+		                           ApplyCase{.in = 300, .out = 256, .cutoff = 128.f, .count = 64, .in_stride = 2048, .out_stride = 2048},
+		                           ApplyCase{.in = 8, .out = 64, .cutoff = 4.f, .count = 34, .in_stride = 2048, .out_stride = 34},
+		                           ApplyCase{.in = 64, .out = 64, .cutoff = 4.f, .count = 10, .in_stride = 2048, .out_stride = 10},
+		                           ApplyCase{.in = 12, .out = 64, .cutoff = 3.f, .count = 37, .in_stride = 2048, .out_stride = 2048}}) {
+			const auto [worst, untouched] = apply_error(c);
+			expect(worst).to_be_less_than(1e-4);
+			expect(untouched).to_be_true();
 		}
-		std::vector<f32> out(kOut * kStride, 0.f);
-		wavetable::apply_frame_map(w, kIn, kOut, in, out, kStride, kStride, kCount);
-		double worst = 0.0;
-		for (uint32_t r = 0; r < kOut; ++r) {
-			for (std::size_t x = 0; x < kCount; ++x) {
-				double want = 0.0;
-				for (uint32_t c = 0; c < kIn; ++c) {
-					want += static_cast<double>(w[(r * kIn) + c]) * in[(c * kStride) + x];
-				}
-				worst = std::max(worst, std::abs(out[(r * kStride) + x] - want));
-			}
-		}
-		expect(worst).to_be_less_than(1e-5);
 	});
 });
 // clang-format on
