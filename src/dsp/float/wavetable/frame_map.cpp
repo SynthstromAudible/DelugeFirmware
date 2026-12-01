@@ -96,31 +96,55 @@ struct OutColumns {
 	std::size_t stride;
 };
 
+using Lanes = Argon<float>;
+
+/// @brief A whole block's four accumulators.
+struct Accumulators {
+	Lanes a0;
+	Lanes a1;
+	Lanes a2;
+	Lanes a3;
+};
+
+/// @brief Adds lane @p L of @p w times the 16 floats at @p in to @p acc.
+template <int L>
+[[gnu::always_inline]] inline void multiply_add_lane(Accumulators& acc, const f32* in, Lanes& w) {
+	acc.a0 = acc.a0.MultiplyAdd(Lanes::Load(in), w.GetLane<L>());
+	acc.a1 = acc.a1.MultiplyAdd(Lanes::Load(in + 4), w.GetLane<L>());
+	acc.a2 = acc.a2.MultiplyAdd(Lanes::Load(in + 8), w.GetLane<L>());
+	acc.a3 = acc.a3.MultiplyAdd(Lanes::Load(in + 12), w.GetLane<L>());
+}
+
 /// @brief `dst[i][x] = Σ_j matrix[i][j] · src[j][x]` for i < @p rows and x < @p width (≤ kFrameBlock), @p matrix
 /// row-major `rows × inner`: a whole block in four accumulators, a partial one in scalar.
 void block_product(const f32* matrix, uint32_t rows, uint32_t inner, Columns src, OutColumns dst, std::size_t width) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	using V = Argon<float>;
 	for (uint32_t i = 0; i < rows; ++i) {
 		const f32* m = matrix + (static_cast<std::size_t>(i) * inner);
 		f32* out = dst.base + (i * dst.stride);
 		if (width == kFrameBlock) {
-			V acc0{0.f};
-			V acc1{0.f};
-			V acc2{0.f};
-			V acc3{0.f};
-			for (uint32_t j = 0; j < inner; ++j) {
+			Accumulators acc{.a0 = Lanes{0.f}, .a1 = Lanes{0.f}, .a2 = Lanes{0.f}, .a3 = Lanes{0.f}};
+			uint32_t j = 0;
+			// Four weights a load, each multiplied by lane (vmla.f32 q, q, d[x]).
+			for (; j + 4 <= inner; j += 4) {
+				Lanes w = Lanes::Load(m + j);
+				multiply_add_lane<0>(acc, src.base + (j * src.stride), w);
+				multiply_add_lane<1>(acc, src.base + ((j + 1) * src.stride), w);
+				multiply_add_lane<2>(acc, src.base + ((j + 2) * src.stride), w);
+				multiply_add_lane<3>(acc, src.base + ((j + 3) * src.stride), w);
+			}
+			for (; j < inner; ++j) {
 				const f32* in = src.base + (j * src.stride);
 				const f32 w = m[j];
-				acc0 = acc0.MultiplyAdd(V::Load(in), w);
-				acc1 = acc1.MultiplyAdd(V::Load(in + 4), w);
-				acc2 = acc2.MultiplyAdd(V::Load(in + 8), w);
-				acc3 = acc3.MultiplyAdd(V::Load(in + 12), w);
+				acc.a0 = acc.a0.MultiplyAdd(Lanes::Load(in), w);
+				acc.a1 = acc.a1.MultiplyAdd(Lanes::Load(in + 4), w);
+				acc.a2 = acc.a2.MultiplyAdd(Lanes::Load(in + 8), w);
+				acc.a3 = acc.a3.MultiplyAdd(Lanes::Load(in + 12), w);
 			}
-			acc0.StoreTo(out);
-			acc1.StoreTo(out + 4);
-			acc2.StoreTo(out + 8);
-			acc3.StoreTo(out + 12);
+			acc.a0.StoreTo(out);
+			acc.a1.StoreTo(out + 4);
+			acc.a2.StoreTo(out + 8);
+			acc.a3.StoreTo(out + 12);
 			continue;
 		}
 		std::fill_n(out, width, 0.f);

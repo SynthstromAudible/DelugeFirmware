@@ -234,9 +234,10 @@ describe float_wavetable_frame_map_spec_body("float wavetable frame map", ${
 		                           ApplyCase{.in = 300, .out = 256, .cutoff = 128.f, .count = 64, .in_stride = 2048, .out_stride = 2048},
 		                           ApplyCase{.in = 8, .out = 64, .cutoff = 4.f, .count = 34, .in_stride = 2048, .out_stride = 34},
 		                           ApplyCase{.in = 64, .out = 64, .cutoff = 4.f, .count = 10, .in_stride = 2048, .out_stride = 10},
-		                           ApplyCase{.in = 12, .out = 64, .cutoff = 3.f, .count = 37, .in_stride = 2048, .out_stride = 2048}}) {
+		                           ApplyCase{.in = 12, .out = 64, .cutoff = 3.f, .count = 37, .in_stride = 2048, .out_stride = 2048},
+		                           ApplyCase{.in = 12, .out = 64, .cutoff = 3.f, .count = 50, .in_stride = 2048, .out_stride = 50}}) {
 			const auto [worst, untouched] = apply_error(c);
-			expect(worst).to_be_less_than(1e-4);
+			expect(worst).to_be_less_than(1e-5);
 			expect(untouched).to_be_true();
 		}
 	});
