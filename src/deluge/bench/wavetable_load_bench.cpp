@@ -135,6 +135,9 @@ void put(std::byte*& at, T value) {
 	    audioFileManager.getAudioFileFromFilename(path, true, &error, storage::float_file_type(kind), true);
 	const Micros total = nowUs() - t;
 	auto* table = static_cast<storage::FloatWaveTable*>(file);
+	if (table != nullptr) {
+		table->addReason(); // held while the check uses it: an unleased table may be evicted by the next load
+	}
 	const char* kind_name = kind == wt::Kind::PLAIN ? "plain" : "rotating";
 	if (table == nullptr) {
 		D_PRINTLN("WT-LOAD kind=%s pass=%s ok=0 error=%d total_us=%u", kind_name, pass, static_cast<int>(error),
@@ -169,6 +172,7 @@ void run() {
 			fail("miss-not-built");
 		}
 		if (built != nullptr) {
+			built->removeReason("WTB1");
 			audioFileManager.deleteUnusedAudioFileFromMemoryIndexUnknown(*built);
 		}
 		storage::FloatWaveTable* cached = load(kind, "hit");
@@ -185,6 +189,7 @@ void run() {
 	}
 	for (storage::FloatWaveTable* t : resident) {
 		if (t != nullptr) {
+			t->removeReason("WTB2");
 			audioFileManager.deleteUnusedAudioFileFromMemoryIndexUnknown(*t);
 		}
 	}

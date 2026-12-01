@@ -30,7 +30,8 @@
 namespace deluge::storage {
 
 /// @brief Adopts @p source_path's record of @p want's kind into @p table when it is @p want's: the header checked,
-/// the samples read straight into the table's own block. On a miss @p table keeps no table.
+/// the samples read straight into the table's own block. On a miss @p table gets no new table: a miss before the
+/// samples are read leaves it as it was, and one while reading them leaves it empty.
 [[nodiscard]] std::expected<void, CacheMiss> load_cached(std::string_view source_path, const CacheKey& want,
                                                          FloatTable& table);
 

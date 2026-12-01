@@ -1606,7 +1606,7 @@ AudioFile* AudioFileManager::buildAudioFileFromCard(const std::string& filePath,
 			destroyAudioFileObject(*audioFile);
 			return nullptr;
 		}
-		waveTablesBuiltFromCard_++;
+		(floatKind ? floatWaveTablesLoadedFromCard_ : waveTablesBuiltFromCard_)++;
 
 		audioFile->finalizeAfterLoad(sizeBytes);
 

@@ -140,6 +140,8 @@ uint8_t pack_fat_attrs(const MockEntry& entry) {
 
 std::map<std::string, DelugeStatus> g_injected;
 std::map<std::string, DelugeStatus> g_injected_rename; ///< rename-only injections, by old path
+/// Write injections, by path: writes fail with the status once they would take the file past the byte count.
+std::map<std::string, std::pair<uint32_t, DelugeStatus>> g_injected_write;
 
 // DELUGE_OK when no injection applies, otherwise the injected failure.
 DelugeStatus injectedFor(const char* path) {
@@ -160,6 +162,7 @@ void mock_file_io_reset() {
 	g_open_dirs_gen.clear();
 	g_injected.clear();
 	g_injected_rename.clear();
+	g_injected_write.clear();
 }
 
 void mock_file_io_inject_status(const char* path, DelugeStatus status) {
@@ -170,9 +173,14 @@ void mock_file_io_inject_rename_status(const char* old_path, DelugeStatus status
 	g_injected_rename[std::string{old_path}] = status;
 }
 
+void mock_file_io_inject_write_status(const char* path, uint32_t after_bytes, DelugeStatus status) {
+	g_injected_write[std::string{path}] = {after_bytes, status};
+}
+
 void mock_file_io_clear_injections() {
 	g_injected.clear();
 	g_injected_rename.clear();
+	g_injected_write.clear();
 }
 
 extern "C" {
@@ -217,6 +225,11 @@ DelugeStatus deluge_efatfs_file_write(DelugeHandle handle, const void* src, uint
 	auto* file = checkout(g_open_files, g_open_files_gen, handle);
 	if (file == nullptr) {
 		return DELUGE_ERR_PARAM;
+	}
+	if (auto it = g_injected_write.find(file->path);
+	    it != g_injected_write.end() && file->position + count > it->second.first) {
+		*out_written = 0;
+		return it->second.second;
 	}
 	auto& entry = g_entries.at(file->path);
 	if (file->position + count > entry.data.size()) {

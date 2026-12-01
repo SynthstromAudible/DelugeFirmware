@@ -117,6 +117,9 @@ CacheHeader FloatTable::header(const CacheKey& key) const {
 Error FloatTable::build(CycleSource& cycles, wt::Source source) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	release_table();
+	if (wt::BuildTransforms::Scope::active()) {
+		return Error::BUG; // one build at a time: the transforms' slot is the running build's
+	}
 	if (wt::check(source) != wt::BuildError::NONE) {
 		return Error::FILE_NOT_LOADABLE_AS_WAVETABLE;
 	}

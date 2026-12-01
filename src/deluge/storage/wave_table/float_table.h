@@ -82,10 +82,12 @@ public:
 	FloatTable& operator=(FloatTable&&) = delete;
 
 	/// @brief Builds the table from @p cycles, @p source's cycles in order. The scratch and transforms are allocated
-	/// for the build and freed before it returns.
+	/// for the build and freed before it returns. One build runs at a time (the loader's, off the audio tier): the
+	/// transforms are served through one slot (BuildTransforms::Scope), and a build started while it is held is
+	/// refused with BUG.
 	/// @return NONE; FILE_NOT_LOADABLE_AS_WAVETABLE when check(@p source) refuses; INSUFFICIENT_RAM when a block cannot
 	/// be had; or
-	/// @p cycles' own error.
+	/// @p cycles' own error; BUG when another build is running.
 	[[nodiscard]] Error build(CycleSource& cycles, dsp::fp::wavetable::Source source);
 
 	/// @brief A writable block for @p header's samples, not yet visible: commit() makes it the table, discard() frees

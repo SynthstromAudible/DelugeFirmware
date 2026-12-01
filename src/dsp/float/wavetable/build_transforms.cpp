@@ -95,6 +95,10 @@ BuildTransforms::Scope::~Scope() {
 	current() = nullptr;
 }
 
+bool BuildTransforms::Scope::active() {
+	return current() != nullptr;
+}
+
 TransformFor BuildTransforms::Scope::function() {
 	return scoped;
 }

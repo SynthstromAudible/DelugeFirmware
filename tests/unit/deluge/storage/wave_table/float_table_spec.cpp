@@ -23,9 +23,13 @@ namespace {
 struct Counting {
 	static inline std::size_t live = 0;
 	static inline std::size_t fail_bytes = 0;
+	static inline std::size_t fail_nth = 0; ///< fail the nth allocation from now (1-based; 0: none)
 	static void* alloc(std::size_t bytes, std::size_t align) {
 		if (bytes == fail_bytes) {
 			fail_bytes = 0;
+			return nullptr;
+		}
+		if (fail_nth != 0 && --fail_nth == 0) {
 			return nullptr;
 		}
 		++live;
@@ -102,7 +106,7 @@ Direct direct(wt::Source source, wt::Kind kind) {
 
 // clang-format off
 describe float_table("float table", $ {
-	before_each([] { Counting::live = 0; Counting::fail_bytes = 0; });
+	before_each([] { Counting::live = 0; Counting::fail_bytes = 0; Counting::fail_nth = 0; });
 	it("builds either kind as the builder does", _ {
 		const wt::Source source{.cycle_size = 2048, .cycles = 8};
 		for (const wt::Kind kind : {wt::Kind::PLAIN, wt::Kind::ROTATING}) {
@@ -146,6 +150,24 @@ describe float_table("float table", $ {
 		FakeCycles cycles{2048};
 		Counting::fail_bytes = 2 * wt::table_samples(wt::frames_for(wt::Kind::ROTATING, 8));
 		expect(t.build(cycles, source)).to_equal(Error::INSUFFICIENT_RAM);
+		expect(t.view().samples).to_equal(static_cast<const int16_t*>(nullptr));
+		expect(Counting::live).to_equal(std::size_t{0});
+	});
+	it("refuses when the build's scratch cannot be allocated, keeping no table and leaking nothing", _ {
+		FloatTable t{wt::Kind::ROTATING, kMemory};
+		FakeCycles cycles{2048};
+		Counting::fail_nth = 2; // the table first, then the scratch
+		expect(t.build(cycles, {.cycle_size = 2048, .cycles = 8})).to_equal(Error::INSUFFICIENT_RAM);
+		expect(t.view().samples).to_equal(static_cast<const int16_t*>(nullptr));
+		expect(Counting::live).to_equal(std::size_t{0});
+	});
+	it("refuses a build started while another holds the transforms, keeping no table", _ {
+		std::vector<std::byte> storage(64);
+		wt::BuildTransforms other{storage};
+		const wt::BuildTransforms::Scope busy{other};
+		FloatTable t{wt::Kind::PLAIN, kMemory};
+		FakeCycles cycles{2048};
+		expect(t.build(cycles, {.cycle_size = 2048, .cycles = 2})).to_equal(Error::BUG);
 		expect(t.view().samples).to_equal(static_cast<const int16_t*>(nullptr));
 		expect(Counting::live).to_equal(std::size_t{0});
 	});

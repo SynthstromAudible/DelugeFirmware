@@ -161,6 +161,17 @@ describe float_table_cache_io("float table cache on the card", $ {
 		expect(exists(tmp)).to_equal(false);
 		expect(exists(path)).to_equal(false);
 	});
+	it("leaves no file when a write fails partway, as on a card that fills up", _ {
+		const std::string path = deluge::storage::cache_path(kSource, wt::Kind::ROTATING);
+		const std::string tmp = path.substr(0, path.size() - 4) + ".TMP";
+		FloatTable built{wt::Kind::ROTATING, kMemory};
+		build(built);
+		mock_file_io_inject_write_status(tmp.c_str(), 40000, DELUGE_ERR_NO_SPACE);
+		expect(deluge::storage::store_cached(kSource, key(wt::Kind::ROTATING), built)).to_equal(Error::WRITE_FAIL);
+		mock_file_io_clear_injections();
+		expect(exists(tmp)).to_equal(false);
+		expect(exists(path)).to_equal(false);
+	});
 	it("keeps one file per kind", _ {
 		FloatTable plain{wt::Kind::PLAIN, kMemory};
 		FloatTable rotating{wt::Kind::ROTATING, kMemory};

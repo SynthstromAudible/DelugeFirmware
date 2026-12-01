@@ -67,6 +67,8 @@ public:
 		Scope& operator=(Scope&&) = delete;
 		/// @brief The TransformFor over the scoped arena.
 		[[nodiscard]] static TransformFor function();
+		/// @brief Whether a Scope is alive (a build holds the slot): a second build must not start.
+		[[nodiscard]] static bool active();
 	};
 
 private:
