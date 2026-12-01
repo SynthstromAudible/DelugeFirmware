@@ -256,9 +256,14 @@ struct SlotValues {
 		v.depth = d;
 		v.rate_factor = 1.f + v.depth; // a heuristic, as FM phase's: the alias gate checks it
 		break;
+	// One case a mode, each with its own break: a new mode's case can then never adopt its neighbours' (label stacking
+	// is grouping, which -Wimplicit-fallthrough cannot see).
 	case Mode::OFF:
+		break;
 	case Mode::SYNC_HARD:
+		break;
 	case Mode::RING:
+		break;
 	case Mode::SUPER: // its values are super_values'
 		break;
 	}
@@ -796,7 +801,9 @@ struct OscRender {
 			super_add_each<Shape::PULSE>(c, out, phase, dry_phase, phasor_wet, gain, first);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
-		case Shape::WAVETABLE_2D:
+			assert(false);
+			break;
+		case Shape::WAVETABLE_2D: // refused beside SUPER (modes_allowed)
 			assert(false);
 			break;
 		}
@@ -1278,7 +1285,9 @@ struct SuperLanes {
 			render_shape<Shape::PULSE>(m, c4, st, p, u, out, in);
 			break;
 		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
-		case Shape::WAVETABLE_2D:
+			assert(false);
+			break;
+		case Shape::WAVETABLE_2D: // refused beside SUPER (modes_allowed)
 			assert(false);
 			break;
 		}
