@@ -1,0 +1,44 @@
+# The session view's screens: resting with the metronome on and off, the tempo, the launch countdown while
+# playing, a section held, a held clip's name, SHIFT + the status pad, and resampling at loop end.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+870   snapshot resting
+1870  button Shift down
+2120  button TapTempo down
+2240  button TapTempo up
+2490  button Shift up
+3140  snapshot metronome_on
+4140  encoder Tempo +3
+4790  snapshot tempo
+5790  pad 0 6 down
+6390  pad 0 6 up
+6640  pad 0 6 down
+7290  snapshot clip_held
+8290  pad 0 6 up
+8540  button Play down
+8660  button Play up
+9310  snapshot playing
+10310 pad 16 6 down
+10430 pad 16 6 up
+11080 snapshot countdown
+14480 snapshot countdown_late
+15980 pad 17 7 down
+17230 snapshot section_held
+18230 pad 17 7 up
+18480 button Record down
+18730 button Session down
+19380 snapshot arrangement_record
+20880 button Session up
+21130 button Record up
+21380 button Session down
+21500 button Session up
+22150 snapshot record_ended
+23650 button Play down
+23770 button Play up
+24420 snapshot stopped
+25420 button Shift down
+25670 button TapTempo down
+25790 button TapTempo up
+26040 button Shift up
+26690 snapshot metronome_off

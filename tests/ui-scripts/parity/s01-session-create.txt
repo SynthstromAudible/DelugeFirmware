@@ -1,0 +1,49 @@
+# Track creation in the rows layout: a new clip of each type from a held clip's type buttons (SYNTH, KIT,
+# MIDI, CV), a refused kit change on a clip with notes, a preset step by SELECT on a held clip, and LOAD + SYNTH
+# opening the preset browser.
+# card: content/card.img
+100   button Session down
+220   button Session up
+870   snapshot song
+1870  pad 0 6 down
+2470  pad 0 6 up
+3120  snapshot created
+4120  pad 0 6 down
+4370  button Kit down
+4490  button Kit up
+4740  pad 0 6 up
+5390  snapshot kit
+6890  pad 0 6 down
+7140  button Midi down
+7260  button Midi up
+7510  pad 0 6 up
+8160  snapshot midi
+9660  pad 0 6 down
+9910  button Cv down
+10030 button Cv up
+10280 pad 0 6 up
+10930 snapshot cv
+12430 pad 0 6 down
+12680 button Synth down
+12800 button Synth up
+13050 pad 0 6 up
+13700 snapshot synth
+15200 pad 0 6 down
+15450 encoder Select +1
+16100 snapshot preset_next
+17600 encoder Select +1
+17850 pad 0 6 up
+18500 snapshot preset_released
+20000 pad 0 5 down
+20600 pad 0 5 up
+21250 snapshot third
+22250 pad 0 5 down
+22500 button Load down
+22750 button Synth down
+22870 button Synth up
+23120 button Load up
+23370 pad 0 5 up
+24020 snapshot browser
+25520 button Back down
+25640 button Back up
+26290 snapshot browser_closed

@@ -1,0 +1,53 @@
+# Sections in the rows layout: two clips in two sections, a section tap arming one while playing, SHIFT
+# cycling a clip's section, a held section pad's repeats with SELECT, the next-section command and the
+# launch countdown.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+870   snapshot song
+1870  pad 0 6 down
+2470  pad 0 6 up
+2720  pad 0 5 down
+3320  pad 0 5 up
+3970  snapshot three_clips
+4970  button Shift down
+5220  pad 17 6 down
+5340  pad 17 6 up
+5590  pad 17 5 down
+5710  pad 17 5 up
+5960  pad 17 5 down
+6080  pad 17 5 up
+6330  button Shift up
+6980  snapshot sections_cycled
+7980  pad 17 7 down
+8100  pad 17 7 up
+8750  snapshot armed_stopped
+9750  button Play down
+9870  button Play up
+10520 snapshot playing
+11520 pad 17 6 down
+11640 pad 17 6 up
+12290 snapshot section_armed
+16690 snapshot section_launched
+18190 pad 17 5 down
+19440 snapshot repeats_editor
+20440 encoder Select +1
+20690 encoder Select +1
+21340 snapshot repeats_two
+22340 encoder Select -4
+22990 snapshot repeats_low
+23990 button SelectEnc down
+24110 button SelectEnc up
+24760 snapshot repeats_zeroed
+25760 pad 17 5 up
+26410 snapshot repeats_released
+27410 encoder Select +1
+28060 snapshot next_section
+28360 encoder Select +1
+29010 snapshot repeats_til_launch
+29310 button SelectEnc down
+29430 button SelectEnc up
+30080 snapshot arming_cancelled
+31080 button Play down
+31200 button Play up
+31850 snapshot stopped

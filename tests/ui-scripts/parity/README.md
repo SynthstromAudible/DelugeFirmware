@@ -79,6 +79,13 @@ audio.
 INPUT toggle flip on their list, and a choice column (POLYPHONY on the VOICE page, set to MONO) stays on its page. Its
 turns count the dropped first detent after boot (`+3` to ARPEGGIATOR) and none after (`+5` to USB AUDIO).
 
+`s01-session-*` cover the session view, recorded on `main`: the rows layout's status, section and main pads (launch,
+SHIFT, solo, the arming view, a pending overdub, colour, clone, delete, Clip Settings and its convert and Clip Mode),
+sections and repeats, the grid layout's modes and scroll, track creation and type changes, MIDI learn, song macros,
+the transitions into each clip kind and back in both layouts, and the session's screens. A new clip on an empty row
+is a pad held 600 ms: a tap enters the clip it made. KEYBOARD and the view buttons are pressed for 20 ms, as `p30-*`
+press them: a longer press on KEYBOARD peeks.
+
 `sm26-follow-channel` covers a MIDI follow channel's own screen: the differentiation line, the device and the channel,
 turned through CHANNEL 1, UNASSIGNED and both MPE zones, and the device a learned note names.
 
