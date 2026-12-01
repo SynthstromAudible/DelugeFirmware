@@ -22,14 +22,14 @@
 #include "gui/ui/shell_pad_forward.h"
 
 #include "base/notify/notice_queue.h"
-#include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
-#include "extern.h"            // picFirmwareVersion
-#include "gui/ui/keyboard/keyboard_screen.h"
+#include "definitions_cxx.hpp"            // kDisplayWidth, the same include sound_editor.cpp itself uses
+#include "extern.h"                       // picFirmwareVersion
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"

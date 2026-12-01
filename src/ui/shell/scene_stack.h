@@ -124,6 +124,18 @@ public:
 	///         the stack empty with `top()` the `NullScene`.
 	bool replace_root(SceneId id);
 
+	/// @brief Put \p id beneath every scene already on the stack, as its root: a root view swapped in under a UI open
+	///        over it.
+	///
+	/// A root scene (`Scene::is_root`) already at the bottom is saved and exited first, and \p id takes its place;
+	/// otherwise every scene moves up one. The scenes above are not exited or resumed, and the input top stays as it
+	/// was (on an empty stack \p id is it). A slot saved for \p id's kind is restored after its `on_enter`, as
+	/// `replace_root` restores one.
+	/// @param id The new root.
+	/// @return False, touching nothing, when the kind is unregistered, the stack is full, or the scene's `on_enter`
+	///         refused.
+	bool insert_root(SceneId id);
+
 	/// @brief Swap the top scene for \p id without saving state.
 	///
 	/// The sideways move between peer scenes. On an empty stack this is a plain `push`.
@@ -169,6 +181,9 @@ public:
 	/// @brief The bottom scene.
 	/// @return The root scene, or null when the stack is empty.
 	Scene* root();
+	/// @brief A count that moves whenever the bottom scene is entered or left: a root pushed onto an empty stack,
+	///        replaced, inserted or popped. Equal counts mean the same visit of the same root.
+	[[nodiscard]] uint32_t root_generation() const { return root_generation_; }
 	/// @brief How many scenes are on the stack.
 	size_t depth() const { return n_; }
 	/// @brief The whole stack, root first, for a render pass that walks it bottom-up.
@@ -236,6 +251,7 @@ private:
 	std::array<bool, kMaxSceneKinds> slot_valid_{};
 	NullScene null_;
 	bool changed_ = false;
+	uint32_t root_generation_ = 0;
 };
 
 } // namespace deluge::ui::shell

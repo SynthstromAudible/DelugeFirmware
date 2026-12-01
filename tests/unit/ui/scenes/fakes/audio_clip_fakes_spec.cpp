@@ -720,7 +720,7 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 		AudioClipScene scene;
 		opened(scene, h);
 		AudioClipScene::NameText text;
-		const std::optional<deluge::ui::views::oled::AudioClipName> d = scene.present_name(text);
+		const std::optional<deluge::ui::views::oled::ClipNameScreen> d = scene.present_name(text);
 		expect(d.has_value()).to_be_true();
 		expect(d->type_text.empty()).to_be_false();
 		expect(std::string{d->name}).to_equal(std::string{});

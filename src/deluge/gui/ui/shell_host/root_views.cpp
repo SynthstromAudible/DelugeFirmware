@@ -5,6 +5,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/automation_view.h"
+#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -26,6 +27,7 @@ class HostRootViews final : public deluge::ui::scenes::bind::RootViews {
 public:
 	void to_session_or_arranger() override { pending = Open::SESSION_OR_ARRANGER; }
 	void to_automation() override { pending = Open::AUTOMATION; }
+	void to_instrument_clip() override { pending = Open::INSTRUMENT_CLIP; }
 
 	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
 		return deluge::gui::ui::menuShortcutPadAction(x, y, on) != ActionResult::NOT_DEALT_WITH;
@@ -45,7 +47,16 @@ public:
 	void open_clear_song() override { pending = Open::CLEAR_SONG; }
 
 	/// The view or UI a press asked for, which `dispatchRootViewOpens` opens after the tick.
-	enum class Open : uint8_t { NONE, SESSION_OR_ARRANGER, AUTOMATION, CLIP_MENU, SAVER, LOADER, CLEAR_SONG };
+	enum class Open : uint8_t {
+		NONE,
+		SESSION_OR_ARRANGER,
+		AUTOMATION,
+		INSTRUMENT_CLIP,
+		CLIP_MENU,
+		SAVER,
+		LOADER,
+		CLEAR_SONG
+	};
 	Open pending = Open::NONE;
 
 	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {
@@ -87,6 +98,10 @@ void dispatchRootViewOpens() {
 		break;
 	case HostRootViews::Open::AUTOMATION:
 		changeRootUI(&automationView);
+		break;
+	case HostRootViews::Open::INSTRUMENT_CLIP:
+		instrumentClipView.recalculateColours();
+		changeRootUI(&instrumentClipView);
 		break;
 	case HostRootViews::Open::CLIP_MENU:
 		// Site 5 of `gui/ui/menu_entry.cpp`'s table: an audio clip under a clip-minder root. The view drops its marker

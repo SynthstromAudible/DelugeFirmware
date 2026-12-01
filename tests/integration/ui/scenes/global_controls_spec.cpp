@@ -168,9 +168,9 @@ spec::QuietAudio& quiet_audio() {
 ///          (`gui/ui/ui.h`) -- it does **not** forward to `view`. `View::buttonAction` has
 ///          exactly two callers in the whole tree: `TimelineView::buttonAction`'s final `else`
 ///          (`gui/views/timeline_view.cpp`) and `KeyboardScreen::buttonAction`
-///          (`gui/ui/keyboard/keyboard_screen.cpp`) -- and `grep "public RootUI"` finds exactly
+///          (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and `grep "public RootUI"` finds exactly
 ///          those two classes (`gui/views/timeline_view.h`,
-///          `gui/ui/keyboard/keyboard_screen.h`), so "the current UI is the root UI" IS the
+///          `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), so "the current UI is the root UI" IS the
 ///          reachability rule rather than an approximation of it. With a menu open,
 ///          main's `SoundEditor::buttonAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) ends by delegating to
 ///          `currentMenuItem->buttonAction`, whose base

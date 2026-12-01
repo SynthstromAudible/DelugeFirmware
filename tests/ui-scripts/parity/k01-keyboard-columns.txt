@@ -1,0 +1,136 @@
+# The keyboard view's sidebar columns: each column's top pad held while HORIZONTAL turns steps its function through
+# velocity, mod, chord, song chord memory, chord memory, scale mode, DX and session, each drawn and a pad of it pressed;
+# a chord memory slot stored from three held notes and recalled.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  pad 16 3 down
+1920  pad 16 3 up
+2500  snapshot left0_pad
+3500  pad 17 3 down
+3620  pad 17 3 up
+4200  snapshot right0_pad
+5200  pad 16 7 down
+5450  encoder Horizontal +1
+5700  pad 16 7 up
+6400  snapshot left1
+7400  pad 17 7 down
+7650  encoder Horizontal +1
+7900  pad 17 7 up
+8600  snapshot right1
+9600  pad 16 3 down
+9720  pad 16 3 up
+10300 snapshot left1_pad
+11300 pad 17 3 down
+11420 pad 17 3 up
+12000 snapshot right1_pad
+13000 pad 16 7 down
+13250 encoder Horizontal +1
+13500 pad 16 7 up
+14200 snapshot left2
+15200 pad 17 7 down
+15450 encoder Horizontal +1
+15700 pad 17 7 up
+16400 snapshot right2
+17400 pad 16 3 down
+17520 pad 16 3 up
+18100 snapshot left2_pad
+19100 pad 17 3 down
+19220 pad 17 3 up
+19800 snapshot right2_pad
+20800 pad 16 7 down
+21050 encoder Horizontal +1
+21300 pad 16 7 up
+22000 snapshot left3
+23000 pad 17 7 down
+23250 encoder Horizontal +1
+23500 pad 17 7 up
+24200 snapshot right3
+25200 pad 16 3 down
+25320 pad 16 3 up
+25900 snapshot left3_pad
+26900 pad 17 3 down
+27020 pad 17 3 up
+27600 snapshot right3_pad
+28600 pad 16 7 down
+28850 encoder Horizontal +1
+29100 pad 16 7 up
+29800 snapshot left4
+30800 pad 17 7 down
+31050 encoder Horizontal +1
+31300 pad 17 7 up
+32000 snapshot right4
+33000 pad 16 3 down
+33120 pad 16 3 up
+33700 snapshot left4_pad
+34700 pad 17 3 down
+34820 pad 17 3 up
+35400 snapshot right4_pad
+36400 pad 16 7 down
+36650 encoder Horizontal +1
+36900 pad 16 7 up
+37600 snapshot left5
+38600 pad 17 7 down
+38850 encoder Horizontal +1
+39100 pad 17 7 up
+39800 snapshot right5
+40800 pad 16 3 down
+40920 pad 16 3 up
+41500 snapshot left5_pad
+42500 pad 17 3 down
+42620 pad 17 3 up
+43200 snapshot right5_pad
+44200 pad 16 7 down
+44450 encoder Horizontal +1
+44700 pad 16 7 up
+45400 snapshot left6
+46400 pad 17 7 down
+46650 encoder Horizontal +1
+46900 pad 17 7 up
+47600 snapshot right6
+48600 pad 16 3 down
+48720 pad 16 3 up
+49300 snapshot left6_pad
+50300 pad 17 3 down
+50420 pad 17 3 up
+51000 snapshot right6_pad
+52000 pad 16 7 down
+52250 encoder Horizontal +1
+52500 pad 16 7 up
+53200 snapshot left7
+54200 pad 17 7 down
+54450 encoder Horizontal +1
+54700 pad 17 7 up
+55400 snapshot right7
+56400 pad 16 3 down
+56520 pad 16 3 up
+57100 snapshot left7_pad
+58100 pad 17 3 down
+58220 pad 17 3 up
+58800 snapshot right7_pad
+59800 pad 16 7 down
+60050 encoder Horizontal +1
+60300 pad 16 7 up
+61000 snapshot left8
+62000 pad 17 7 down
+62250 encoder Horizontal +1
+62500 pad 17 7 up
+63200 snapshot right8
+64200 pad 1 2 down
+64450 pad 3 2 down
+64700 pad 5 2 down
+64950 pad 16 1 down
+65070 pad 16 1 up
+65200 pad 17 1 down
+65320 pad 17 1 up
+65450 pad 1 2 up
+65700 pad 3 2 up
+65950 pad 5 2 up
+66650 snapshot stored
+67650 pad 16 1 down
+67770 pad 16 1 up
+67900 pad 17 1 down
+68020 pad 17 1 up
+68600 snapshot recalled
+69600 quit

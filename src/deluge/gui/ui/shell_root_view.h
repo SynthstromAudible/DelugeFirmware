@@ -28,6 +28,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/button.h"
+#include "hid/buttons.h"
 #include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_minder.h"
@@ -117,7 +118,43 @@ public:
 		return true;
 	}
 
+	/// @brief The view swapped in as the root beneath a UI open over it (legacy's `openedInBackground`): the scene
+	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
+	void openedInBackground() {
+		ShellRuntime& rt = runtime_();
+		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
+		             currentSong != nullptr ? &currentSong->project : nullptr);
+		if (!rt.shell().stack().insert_root(deluge::ui::shell::SceneId{kind_, 0})) {
+			return;
+		}
+		rt.setRootHost(this);
+		greyout_ = {};
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		ShellRuntime::armTickSoon();
+	}
+
+	/// @brief Let the shell go of every button it holds that the hardware no longer does: one released while a legacy
+	///        view was the root, or under a UI that closed, never reached the shell, which would read it held.
+	void releaseStaleButtons() {
+		ShellRuntime& rt = runtime_();
+		const deluge::ui::shell::BoardProfile& p = rt.shell().lowering().profile();
+		for (size_t i = 0; i < p.button_by_matrix.size(); ++i) {
+			const deluge::ui::shell::ButtonId b = p.button_by_matrix[i];
+			if (b == deluge::ui::shell::ButtonId::None || !rt.shell().lowering().held().has(b)) {
+				continue;
+			}
+			const auto x = static_cast<uint8_t>(i % p.button_cols);
+			const auto y = static_cast<uint8_t>(i / p.button_cols);
+			if (!Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y))) {
+				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
+			}
+		}
+	}
+
 	void focusRegained() override {
+		releaseStaleButtons();
 		if (focus_ != nullptr) {
 			focus_();
 		}
@@ -180,6 +217,14 @@ public:
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
 		if (!current()) {
+			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
+			// the note ends and the live mark with it.
+			if (velocity == 0
+			    && runtime_().shell().release_live_pad(static_cast<uint8_t>(x), static_cast<uint8_t>(y),
+			                                           runtime_().nowMs())) {
+				ShellRuntime::armTickSoon();
+				return ActionResult::DEALT_WITH;
+			}
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
@@ -189,7 +234,16 @@ public:
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
-		runtime_().feedPad(static_cast<uint8_t>(x), static_cast<uint8_t>(y), velocity, false);
+		// A pad the scene plays a note on reaches it now, as legacy's `padAction` sounded it (`Shell::live_pad_open`).
+		const auto px = static_cast<uint8_t>(x);
+		const auto py = static_cast<uint8_t>(y);
+		if (runtime_().shell().live_pad_open(px, py, velocity != 0)) {
+			(void)runtime_().shell().route_live_pad(px, py, static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                                        runtime_().nowMs());
+			ShellRuntime::armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
+		runtime_().feedPad(px, py, velocity, false);
 		ShellRuntime::armTickSoon();
 		return ActionResult::DEALT_WITH;
 	}

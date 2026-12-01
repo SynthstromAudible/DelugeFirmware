@@ -22,7 +22,6 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
@@ -32,6 +31,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -2006,7 +2006,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 		// If going to KeyboardView...
 		if (onKeyboardScreen) {
-			keyboardScreen.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
+			keyboardTransitionPads(&PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
 			memset(PadLEDs::occupancyMaskStore[0], 0, kDisplayWidth + kSideBarWidth);
 			memset(PadLEDs::occupancyMaskStore[kDisplayHeight + 1], 0, kDisplayWidth + kSideBarWidth);
 		}

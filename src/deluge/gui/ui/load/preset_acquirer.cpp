@@ -1,10 +1,10 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "model/action/action_logger.h"
@@ -223,13 +223,13 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		//
 		// ALSO gated on request.clip still being current: unlike the LED tail beside it (setLedStates(),
 		// a pure "show the truth" read), selectLayout() both reads AND WRITES per-clip model state
-		// (keyboardState.currentLayout) -- if the current clip changed between dispatch and this
+		// (keyboardState.layout) -- if the current clip changed between dispatch and this
 		// completion running, writing through getCurrentInstrumentClip() would set the layout on the
 		// WRONG clip. request.clip already survived the liveness guard above; comparing it against
 		// what's current now is what makes the write itself safe, not just the pointer.
 		if (instrumentClipView.completeNewInstrument(request.clip, request.outputType, request.isDx, acquired)
 		    && getCurrentInstrumentClip() == request.clip) {
-			keyboardScreen.completeLayoutRefresh();
+			keyboardLayoutRefresh();
 		}
 		break;
 	}

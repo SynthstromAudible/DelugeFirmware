@@ -1,0 +1,79 @@
+# The keyboard view's layouts: from the boot synth clip, KEYBOARD held with SELECT cycles through each synth layout,
+# each drawn at its default scroll, after a vertical scroll and after a horizontal scroll; then a kit clip's velocity
+# drums, zoomed with shift and horizontal.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  encoder Vertical +1
+2500  snapshot l0_up
+3500  encoder Horizontal +1
+4200  snapshot l0_right
+5200  button Keyboard down
+5450  encoder Select +1
+5700  button Keyboard up
+6400  snapshot l1
+7400  encoder Vertical +1
+8100  snapshot l1_up
+9100  encoder Horizontal +1
+9800  snapshot l1_right
+10800 button Keyboard down
+11050 encoder Select +1
+11300 button Keyboard up
+12000 snapshot l2
+13000 encoder Vertical +1
+13700 snapshot l2_up
+14700 encoder Horizontal +1
+15400 snapshot l2_right
+16400 button Keyboard down
+16650 encoder Select +1
+16900 button Keyboard up
+17600 snapshot l3
+18600 encoder Vertical +1
+19300 snapshot l3_up
+20300 encoder Horizontal +1
+21000 snapshot l3_right
+22000 button Keyboard down
+22250 encoder Select +1
+22500 button Keyboard up
+23200 snapshot l4
+24200 encoder Vertical +1
+24900 snapshot l4_up
+25900 encoder Horizontal +1
+26600 snapshot l4_right
+27600 button Keyboard down
+27850 encoder Select +1
+28100 button Keyboard up
+28800 snapshot l5
+29800 encoder Vertical +1
+30500 snapshot l5_up
+31500 encoder Horizontal +1
+32200 snapshot l5_right
+33200 button Keyboard down
+33450 encoder Select +1
+33700 button Keyboard up
+34400 snapshot l6
+35400 encoder Vertical +1
+36100 snapshot l6_up
+37100 encoder Horizontal +1
+37800 snapshot l6_right
+38800 button Keyboard down
+39050 encoder Select +1
+39300 button Keyboard up
+40000 snapshot l7
+41000 button Keyboard down
+41120 button Keyboard up
+41700 snapshot back_clip
+42700 button Kit down
+42820 button Kit up
+43400 snapshot kit_clip
+44400 button Keyboard down
+44520 button Keyboard up
+45100 snapshot kit_keyboard
+46100 button Shift down
+46350 encoder Horizontal +1
+46600 button Shift up
+47300 snapshot kit_zoom
+48300 encoder Vertical +1
+49000 snapshot kit_up
+50000 quit

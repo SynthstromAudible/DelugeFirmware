@@ -1,0 +1,141 @@
+#include "ui/scenes/services/clip_controls.h"
+
+namespace deluge::ui::scenes::services {
+
+namespace {
+
+using project::TrackKind;
+using shell::ButtonId;
+
+constexpr widgets::core::LedState kOff{widgets::core::LedState::Kind::Off, 0, 0};
+constexpr widgets::core::LedState kOn{widgets::core::LedState::Kind::On, 0, 0};
+
+constexpr widgets::core::LedId led(ButtonId b) {
+	return static_cast<widgets::core::LedId>(b);
+}
+
+/// @brief The instrument button for @p kind.
+constexpr ButtonId button_of(TrackKind kind) {
+	switch (kind) {
+	case TrackKind::KIT:
+		return ButtonId::Kit;
+	case TrackKind::MIDI_OUT:
+		return ButtonId::Midi;
+	case TrackKind::CV:
+		return ButtonId::Cv;
+	default:
+		return ButtonId::Synth;
+	}
+}
+
+bool is_mod_encoder(ButtonId b) {
+	return b == ButtonId::ModEnc0 || b == ButtonId::ModEnc1;
+}
+
+} // namespace
+
+bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle) {
+	bind::ClipScreen* const s = screen();
+	const bind::SaveLoadHold hold = s != nullptr ? s->hold() : bind::SaveLoadHold::None;
+	const bool midi = clip.kind == TrackKind::MIDI_OUT;
+
+	// SAVE held: the next press says what to save, and ends the hold whatever it is.
+	if (hold == bind::SaveLoadHold::Save && on) {
+		s->end_hold();
+		if (midi && is_mod_encoder(b)) {
+			(void)s->open_midi_device_browser(true);
+		}
+		else if (b == ButtonId::XEnc) {
+			(void)s->open_pattern_save();
+		}
+		else if ((b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) && b == button_of(clip.kind)) {
+			(void)s->open_preset_save();
+		}
+		return true;
+	}
+
+	// LOAD held: only a load's own buttons end the hold.
+	if (hold == bind::SaveLoadHold::Load && on) {
+		if (midi && is_mod_encoder(b)) {
+			s->end_hold();
+			(void)s->open_midi_device_browser(false);
+		}
+		else if (b == ButtonId::XEnc) {
+			s->end_hold();
+			(void)s->open_pattern_load(ctx.held.has(ButtonId::CrossScreen) ? bind::PatternPaste::NoOverwrite
+			                           : ctx.held.has(ButtonId::Scale)     ? bind::PatternPaste::NoScaling
+			                                                               : bind::PatternPaste::Plain);
+		}
+		else if (b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) {
+			s->end_hold();
+			(void)s->open_preset_load(b == ButtonId::Synth ? TrackKind::SYNTH
+			                          : b == ButtonId::Kit ? TrackKind::KIT
+			                                               : TrackKind::MIDI_OUT);
+		}
+		return true;
+	}
+
+	switch (b) {
+	case ButtonId::SelectEnc:
+		if (ctx.shift) {
+			return false;
+		}
+		if (on && idle && s != nullptr) {
+			(void)s->open_menu();
+		}
+		return true;
+	case ButtonId::AffectEntire:
+		if (on && idle && clip.kind == TrackKind::KIT && edits() != nullptr) {
+			edits()->set_affect_entire(clip.clip, !clip.affect_entire);
+		}
+		return true;
+	case ButtonId::Back:
+		// BACK with the horizontal encoder held clears the clip.
+		if (!ctx.held.has(ButtonId::XEnc)) {
+			return false;
+		}
+		if (on && s != nullptr) {
+			s->clear_clip();
+		}
+		return true;
+	case ButtonId::Synth:
+	case ButtonId::Kit:
+	case ButtonId::Midi:
+	case ButtonId::Cv:
+		if (on && idle && edits() != nullptr) {
+			(void)edits()->change_device(clip.clip, b == ButtonId::Synth  ? TrackKind::SYNTH
+			                                        : b == ButtonId::Kit  ? TrackKind::KIT
+			                                        : b == ButtonId::Midi ? TrackKind::MIDI_OUT
+			                                                              : TrackKind::CV);
+		}
+		return true;
+	default:
+		return false;
+	}
+}
+
+void ClipControls::select_turn(int8_t offset, const shell::UiContext& ctx) {
+	bind::ClipScreen* const s = screen();
+	if (s == nullptr) {
+		return;
+	}
+	if (s->selecting_midi_cc()) {
+		s->turn_midi_cc(offset, ctx.held.has(ButtonId::SelectEnc));
+	}
+	else {
+		s->navigate_presets(offset);
+	}
+}
+
+void ClipControls::leds(widgets::core::LedFrame& frame, const bind::KeyboardClip& clip) const {
+	(void)frame.set(led(ButtonId::Synth), clip.kind == TrackKind::SYNTH ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Kit), clip.kind == TrackKind::KIT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Midi), clip.kind == TrackKind::MIDI_OUT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Cv), clip.kind == TrackKind::CV ? kOn : kOff);
+	const bind::ClipScreen* const s = screen();
+	(void)frame.set(led(ButtonId::CrossScreen), s != nullptr && s->wrap_editing(clip.clip) ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Scale), clip.in_scale_mode && clip.kind != TrackKind::KIT ? kOn : kOff);
+	(void)frame.set(led(ButtonId::Back), kOff);
+}
+
+} // namespace deluge::ui::scenes::services

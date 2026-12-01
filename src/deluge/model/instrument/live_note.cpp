@@ -1,0 +1,198 @@
+#include "model/instrument/live_note.h"
+
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "modulation/params/param_manager.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "util/notify.h"
+
+namespace deluge::model::live_note {
+
+namespace {
+
+/// @brief Whether a linear recording launches soon enough that a note now is its first: the session is about to
+///        launch, @p clip is not already recording linearly, and some clip of @p output is about to start.
+bool linear_recording_imminent(InstrumentClip& clip, Output& output) {
+	if (currentPlaybackMode != &session || session.launchEventAtSwungTickCount == 0
+	    || clip.getCurrentlyRecordingLinearly()) {
+		return false;
+	}
+	const int32_t ticks_til_launch = session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
+	const int32_t samples_til_launch = ticks_til_launch * playbackHandler.getTimePerInternalTick();
+	return samples_til_launch <= kLinearRecordingEarlyFirstNoteAllowance
+	       && currentSong->getClipWithOutputAboutToBeginLinearRecording(&output) != nullptr;
+}
+
+/// @brief The clip's notes changed: raise it for whoever draws them.
+void notify_recorded(InstrumentClip& clip) {
+	clip.notify_content_changed();
+	deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
+}
+
+/// @brief Whether a recorded note's end goes into @p clip: recording the arrangement into its arrangement-only clip,
+///        or the clip active in the song otherwise.
+bool records_note_off(InstrumentClip& clip) {
+	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		return clip.isArrangementOnlyClip();
+	}
+	return currentSong->isClipActive(&clip);
+}
+
+/// @brief A note's end lets go of the expression params its row's note held.
+void release_expression(NoteRow* row) {
+	if (row == nullptr) {
+		return;
+	}
+	if (ExpressionParamSet* params = row->paramManager.getExpressionParamSet(); params != nullptr) {
+		params->cancelAllOverriding();
+	}
+}
+
+} // namespace
+
+bool melodic_on(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrument, int32_t note, const NoteOn& on,
+                bool record) {
+	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
+	ModelStackWithNoteRow* with_row =
+	    clip != nullptr ? clip->getNoteRowForYNote(note, &stack) : stack.addNoteRow(0, nullptr);
+	if (const NoteRow* row = with_row->getNoteRowAllowNull(); row != nullptr && row->sequenced) {
+		return false;
+	}
+
+	if (clip != nullptr && record && clip->armedForRecording) {
+		bool early = false;
+		bool record_now = false;
+		if (playbackHandler.recording == RecordingMode::ARRANGEMENT && clip->isArrangementOnlyClip()) {
+			record_now = true;
+		}
+		else if (on.in_count_in) {
+			// The count-in only lets a note through when it is very nearly over: the note is the recording's first.
+			early = true;
+		}
+		else if (linear_recording_imminent(*clip, instrument)) {
+			early = true;
+		}
+		else if (currentSong->isClipActive(clip)) {
+			record_now = true;
+		}
+
+		if (early) {
+			instrument.earlyNotes[note] = {
+			    .velocity = static_cast<uint8_t>(on.velocity),
+			    .still_active = clip->allowNoteTails(with_row),
+			};
+		}
+		else if (record_now) {
+			clip->possiblyCloneForArrangementRecording(&stack);
+			clip = static_cast<InstrumentClip*>(stack.getTimelineCounter()); // The clone, if it cloned.
+			with_row = clip->getOrCreateNoteRowForYNote(note, &stack);
+			if (with_row->getNoteRowAllowNull() != nullptr) {
+				clip->recordNoteOn(with_row, on.velocity, false, on.record_mpe ? on.mpe.data() : nullptr,
+				                   on.midi_channel);
+				notify_recorded(*clip);
+			}
+		}
+	}
+
+	instrument.beginAuditioningForNote(stack.toWithSong(), note, on.velocity, on.mpe.data(), on.midi_channel);
+	return true;
+}
+
+void melodic_off(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrument, int32_t note, int32_t velocity,
+                 bool record) {
+	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
+	ModelStackWithNoteRow* with_row =
+	    clip != nullptr ? clip->getNoteRowForYNote(note, &stack) : stack.addNoteRow(0, nullptr);
+	NoteRow* row = with_row->getNoteRowAllowNull();
+	// Only a note the instrument is auditioning was recorded starting, so only its end is recorded.
+	if (row != nullptr && record && instrument.notesAuditioned.contains(note) && records_note_off(*clip)) {
+		clip->recordNoteOff(with_row, velocity);
+		notify_recorded(*clip);
+	}
+	release_expression(row);
+	// The sound ends even if the instrument has no record of the note, so a note-off never leaves one stuck (MIDI thru
+	// to an external synth while learn is held can start one the instrument did not log).
+	instrument.endAuditioningForNote(stack.toWithSong(), note, velocity);
+}
+
+bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const NoteOn& on, bool record) {
+	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
+
+	bool early = false;
+	// Even when this is false here, recording the arrangement into its own clip makes it true below.
+	bool record_now = record && clip != nullptr && currentSong->isClipActive(clip) && clip->armedForRecording;
+	if (record && clip != nullptr) {
+		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+			clip->possiblyCloneForArrangementRecording(&stack);
+			clip = static_cast<InstrumentClip*>(stack.getTimelineCounter()); // The clone, if it cloned.
+			if (clip->isArrangementOnlyClip()) {
+				record_now = true;
+			}
+		}
+		else if (on.in_count_in || linear_recording_imminent(*clip, kit)) {
+			early = true;
+			record_now = false;
+		}
+	}
+
+	ModelStackWithNoteRow* with_row = nullptr;
+	NoteRow* row = nullptr;
+	if (clip != nullptr) {
+		with_row = clip->getNoteRowForDrum(&stack, &drum);
+		row = with_row->getNoteRowAllowNull();
+		if (row == nullptr) {
+			return false; // A drum with no row in the clip is not sounded.
+		}
+	}
+	else {
+		with_row = stack.addNoteRow(0, nullptr);
+	}
+
+	if (early) {
+		drum.recordNoteOnEarly(on.velocity, clip != nullptr && clip->allowNoteTails(with_row));
+	}
+	if (row != nullptr && row->sequenced) {
+		return false;
+	}
+	if (row != nullptr && record_now) {
+		clip->recordNoteOn(with_row, on.velocity, false, on.record_mpe ? on.mpe.data() : nullptr);
+		notify_recorded(*clip);
+	}
+	if (row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()) {
+		FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
+	}
+	kit.beginAuditioningforDrum(with_row, &drum, on.velocity, on.mpe.data(), on.midi_channel);
+	return true;
+}
+
+void drum_off(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, int32_t velocity, bool record) {
+	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
+	ModelStackWithNoteRow* with_row = nullptr;
+	NoteRow* row = nullptr;
+	if (clip != nullptr) {
+		with_row = clip->getNoteRowForDrum(&stack, &drum);
+		row = with_row->getNoteRowAllowNull();
+		if (row == nullptr) {
+			return;
+		}
+	}
+	else {
+		with_row = stack.addNoteRow(0, nullptr);
+	}
+	if (row != nullptr && record && drum.auditioned && records_note_off(*clip)) {
+		clip->recordNoteOff(with_row, velocity);
+		notify_recorded(*clip);
+	}
+	release_expression(row);
+	// Even if the drum is not marked auditioned, so two note-ons never leave one stuck.
+	kit.endAuditioningForDrum(with_row, &drum, velocity);
+}
+
+} // namespace deluge::model::live_note

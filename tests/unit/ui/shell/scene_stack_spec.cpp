@@ -216,6 +216,71 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		r.st.reset();
 	});
 
+	it("insert_root puts a root beneath the scenes already up, whose input top stays as it was", _ {
+		Rig r;
+		expect(r.st.push({kB})).to_be_true();
+		const int resumes = r.b.resumes;
+		expect(r.st.insert_root({kA, 7})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.root()->kind()).to_equal(kA);
+		expect(r.st.top().kind()).to_equal(kB);
+		expect(r.a.enters).to_equal(1);
+		expect(static_cast<int>(r.a.arg)).to_equal(7);
+		expect(r.b.resumes).to_equal(resumes);
+		expect(r.b.exits).to_equal(0);
+	});
+
+	it("insert_root takes the place of a root already at the bottom, which exits and saves", _ {
+		Rig r;
+		r.a.root = true;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({kB})).to_be_true();
+		expect(r.st.insert_root({kC})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.root()->kind()).to_equal(kC);
+		expect(r.st.top().kind()).to_equal(kB);
+		expect(r.a.exits).to_equal(1);
+		expect(r.a.saves).to_equal(1);
+		expect(r.b.exits).to_equal(0);
+	});
+
+	it("insert_root refused by the scene leaves the stack as it was", _ {
+		Rig r;
+		expect(r.st.push({kB})).to_be_true();
+		expect(r.st.insert_root({kA, 99})).to_be_false();
+		expect(r.st.depth()).to_equal(size_t(1));
+		expect(r.st.top().kind()).to_equal(kB);
+		expect(r.b.exits).to_equal(0);
+	});
+
+	it("insert_root of the scene already at the root leaves it as it is, neither exited nor entered again", _ {
+		Rig r;
+		r.a.root = true;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({kB})).to_be_true();
+		expect(r.st.insert_root({kA})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.a.enters).to_equal(1);
+		expect(r.a.exits).to_equal(0);
+	});
+
+	it("moves its root generation when the root changes, and not for a scene pushed or popped above it", _ {
+		Rig r;
+		r.a.root = true;
+		const uint32_t empty = r.st.root_generation();
+		expect(r.st.push({kA})).to_be_true();
+		const uint32_t first = r.st.root_generation();
+		expect(first).not_().to_equal(empty);
+		expect(r.st.push({kB})).to_be_true();
+		r.st.pop();
+		expect(r.st.root_generation()).to_equal(first);
+		expect(r.st.insert_root({kC})).to_be_true();
+		const uint32_t inserted = r.st.root_generation();
+		expect(inserted).not_().to_equal(first);
+		expect(r.st.replace_root({kA})).to_be_true();
+		expect(r.st.root_generation()).not_().to_equal(inserted);
+	});
+
 	it("pop_to_root with no root scene at the bottom empties the stack, as reset does", _ {
 		Rig r;
 		expect(r.st.push({kA})).to_be_true();

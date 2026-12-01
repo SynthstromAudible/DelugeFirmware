@@ -38,6 +38,8 @@ public:
 	virtual void to_session_or_arranger() = 0;
 	/// @brief Open the current clip in the automation view (the CLIP button's arm).
 	virtual void to_automation() = 0;
+	/// @brief The instrument clip view, its colours worked out again (the keyboard's KEYBOARD release).
+	virtual void to_instrument_clip() = 0;
 	/// @brief Offer a main pad to the menu's shortcuts, as `menuShortcutPadAction` does, press and release alike: the
 	///        host decides from the shortcut settings and the menu's tables whether the pad is a shortcut.
 	/// @param x The pad's column. @param y The pad's row. @param on True for a press.

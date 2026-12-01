@@ -51,9 +51,9 @@
 /// `UI::buttonAction`'s base implementation is `return ActionResult::NOT_DEALT_WITH`
 /// (`gui/ui/ui.h`) and does not forward to `view`, and `View::buttonAction` has exactly two
 /// callers -- `TimelineView::buttonAction`'s final `else` (`gui/views/timeline_view.cpp`)
-/// and `KeyboardScreen::buttonAction` (`gui/ui/keyboard/keyboard_screen.cpp`) -- which are
+/// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- which are
 /// exactly the two classes `grep "public RootUI"` finds (`gui/views/timeline_view.h`,
-/// `gui/ui/keyboard/keyboard_screen.h`). So `handle()` gates all four arms on
+/// `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`). So `handle()` gates all four arms on
 /// `stack_.input_top().is_root()`.
 ///
 /// @warning **The gate is load-bearing here in a way it is not in `GlobalControls`, and the

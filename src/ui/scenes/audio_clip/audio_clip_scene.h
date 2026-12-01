@@ -50,7 +50,7 @@
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/grid/playhead.h"
-#include "ui/views/oled/audio_clip.h"
+#include "ui/views/oled/clip_name.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/scroll_transition.h"
@@ -240,7 +240,7 @@ public:
 	};
 	/// @brief The OLED: the output's type and name, and the clip's line, formatted into @p text.
 	/// @return None with no clip record or no track: the view draws nothing.
-	[[nodiscard]] std::optional<deluge::ui::views::oled::AudioClipName> present_name(NameText& text) const;
+	[[nodiscard]] std::optional<deluge::ui::views::oled::ClipNameScreen> present_name(NameText& text) const;
 	/// @brief Where the clip's start and end markers fall, and how they show this pass.
 	[[nodiscard]] deluge::ui::views::grid::ClipMarkers present_markers() const;
 	/// @brief The waveform's columns: each read from its source column (mirrored when @p reversed), and none from the
