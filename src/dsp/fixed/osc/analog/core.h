@@ -103,6 +103,12 @@ struct Pair {
 	[[nodiscard]] Pair MultiplyAdd(Pair x, C c) const {
 		return {a.MultiplyAdd(x.a, c), b.MultiplyAdd(x.b, c)};
 	}
+	/// this · c, with c a lane of another vector
+	template <class C>
+	requires(!std::is_same_v<std::remove_cvref_t<C>, Pair>)
+	[[nodiscard]] Pair Multiply(C c) const {
+		return {a.Multiply(c), b.Multiply(c)};
+	}
 	[[nodiscard]] Pair Absolute() const { return {a.Absolute(), b.Absolute()}; }
 	[[nodiscard]] Pair Min(Pair y) const { return {a.Min(y.a), b.Min(y.b)}; }
 	[[nodiscard]] Pair Max(Pair y) const { return {a.Max(y.a), b.Max(y.b)}; }
@@ -343,16 +349,6 @@ inline constexpr bool kEightWide =
 template <class C>
 inline constexpr bool kSmoothCore = requires { requires C::kSmooth; };
 
-/// Whether core @p C names a cheaper core it equals in some blocks: `using Plain = ...` (another OscillatorCore) and
-/// `static bool plain(const BlockParams&)`, true for a block whose params leave it rendering just what Plain does
-/// (SineCore with timbre and colour 0 is PureSineCore). The driver renders Plain in those blocks, so a core's extra
-/// controls cost nothing while they're at 0: the compiler won't take a per-block test out of a render loop itself
-template <class C>
-inline constexpr bool kHasPlain = requires(const BlockParams& params) {
-	requires OscillatorCore<typename C::Plain>;
-	{ C::plain(params) } -> std::same_as<bool>;
-};
-
 /// A phase as a float in [0, 1), from UQ32, for a core's arithmetic. For either width
 template <class U>
 [[gnu::always_inline]] inline auto unit_phase(U phase) {
@@ -401,6 +397,27 @@ requires(sizeof(T) == 4)
 	asm volatile("vld1.32 {%e0-%f0}, [%1:128]"
 	             : "=w"(lanes)
 	             : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
+	return lanes;
+#else
+	return Argon<float>::Load(four);
+#endif
+}
+
+/// A core's per-block constants, 4 to a row, for evaluate() to load where it uses them (load_row_here()) and take
+/// as lanes (V{row.GetLane<n>()}, MultiplyAdd(x, row.GetLane<n>()), Multiply(row.GetLane<n>())): one register for
+/// a moment per 4 of them, where each as its own vector would be held all through the render loop, which hasn't the
+/// registers (the fused FM pass, part.cpp, spills them to the stack and reloads them every pass)
+template <size_t kRows>
+using ConstantRows = std::array<float, 4 * kRows>;
+
+/// Row @p row of @p rows (ConstantRows), loaded right here, as load_here(): one load in the loop. Without
+/// load_here()'s alignment hint, as the rows are in a Coeffs, which may be copied anywhere
+template <class Rows>
+[[gnu::always_inline]] inline Argon<float> load_row_here(const Rows& rows, size_t row) {
+	const float* four = rows.data() + (4 * row);
+#if defined(__arm__)
+	float32x4_t lanes;
+	asm volatile("vld1.32 {%e0-%f0}, [%1]" : "=w"(lanes) : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
 	return lanes;
 #else
 	return Argon<float>::Load(four);
