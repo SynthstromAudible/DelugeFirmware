@@ -1,0 +1,259 @@
+/// @file
+/// @brief `SessionScene` against legacy `SessionView`, case by case, through the differential driver.
+///
+/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree) and
+/// the song it plays on, and runs with the song stopped and again playing. A case whose row is still open plays into
+/// legacy alone, which proves its steps reach the view; the task that ports the row runs it against the scene.
+
+#include "support/differential/differential.h"
+#include "support/session_rig.h"
+
+#include "cppspec.hpp"
+
+#include <string>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace ss = deluge::ui::test::session;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+/// @brief A case, the song it plays on and the completeness-ledger row it closes; open until that row's task ports it.
+struct LedgerCase {
+	diff::Case c;
+	ss::SongKind song;
+	int ledger_row;
+	bool ported = false;
+};
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	Steps& hold(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		return *this;
+	}
+	Steps& release(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief @p held down, @p b tapped, @p held up.
+	Steps& chord(ButtonId held, ButtonId b) { return hold(held).tap(b).release(held); }
+	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	/// @brief A pad pressed and held @p ms before it is let go: past a tap, a held pad's timer.
+	Steps& long_pad(uint8_t x, uint8_t y, uint16_t ms) { return wait_down(x, y, ms).up(x, y); }
+	/// @brief A pad pressed and still held @p ms later.
+	Steps& wait_down(uint8_t x, uint8_t y, uint16_t ms) {
+		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
+		return *this;
+	}
+	/// @brief A button pressed and held @p ms: RECORD's arming view.
+	Steps& hold_for(ButtonId b, uint16_t ms) {
+		s.push_back(diff::Step::press(b, true).then_wait(ms));
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief SESSION held while SELECT turns @p detents: the other layout.
+	Steps& layout(int8_t detents = 1) {
+		return hold(ButtonId::Session).turn(EncoderRole::Select, detents).release(ButtonId::Session);
+	}
+};
+
+/// @brief The rig every case runs on, the song the case being entered plays on, and whether it plays.
+ss::Rig* g_rig = nullptr;
+ss::SongKind g_song = ss::SongKind::Boot;
+bool g_playing = false;
+
+/// @brief The view's entry for every case: a fresh song of the case's kind, playing if the run plays.
+void enter_legacy_view() {
+	g_rig->reseed(g_song);
+	if (g_playing) {
+		ss::Rig::play();
+	}
+}
+
+std::vector<LedgerCase> cases() {
+	using K = ss::SongKind;
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, K song, int row, Steps steps) {
+		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row});
+	};
+	// S1-S5: the status pads.
+	add("status_tap", K::EightClips, 1, Steps{}.pad(16, 7).pad(16, 6).pad(16, 7));
+	add("status_shift", K::EightClips, 2, Steps{}.hold(ButtonId::Shift).pad(16, 5).release(ButtonId::Shift));
+	add("status_solo", K::EightClips, 3, Steps{}.hold(ButtonId::XEnc).pad(16, 4).pad(16, 4).release(ButtonId::XEnc));
+	add("status_record_arm", K::EightClips, 4, Steps{}.hold(ButtonId::Record).pad(16, 3).release(ButtonId::Record));
+	add("status_held_select", K::EightClips, 31, Steps{}.down(16, 6).tap(ButtonId::SelectEnc).up(16, 6));
+	// S8-S14: sections.
+	add("section_tap", K::EightClips, 8, Steps{}.pad(17, 6).pad(17, 2));
+	add("section_shift_cycle", K::EightClips, 9,
+	    Steps{}.hold(ButtonId::Shift).pad(17, 7).pad(17, 7).pad(17, 0).release(ButtonId::Shift));
+	add("section_repeats", K::EightClips, 10,
+	    Steps{}
+	        .wait_down(17, 5, 400)
+	        .turn(EncoderRole::Select, 2)
+	        .turn(EncoderRole::Select, -5)
+	        .tap(ButtonId::SelectEnc)
+	        .up(17, 5));
+	add("section_with_clip_held", K::EightClips, 12, Steps{}.down(0, 6).pad(17, 6).up(0, 6));
+	add("next_section", K::EightClips, 13,
+	    Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, 1).tap(ButtonId::SelectEnc));
+	// S16-S21, S25, S27, S32, S44: the main pads.
+	add("clip_held", K::EightClips, 16, Steps{}.long_pad(3, 7, 600));
+	add("clip_tap_enters", K::EightClips, 17, Steps{}.pad(3, 7));
+	add("new_track", K::Boot, 19, Steps{}.long_pad(0, 6, 600));
+	add("clone", K::EightClips, 20, Steps{}.down(0, 7).pad(0, 0).up(0, 7));
+	add("pending_overdub", K::EightClips, 21, Steps{}.hold(ButtonId::Record).pad(0, 5).release(ButtonId::Record));
+	add("arming_view", K::EightClips, 22, Steps{}.hold_for(ButtonId::Record, 600).release(ButtonId::Record));
+	add("arrangement_insert", K::EightClips, 25, Steps{}.down(0, 7).tap(ButtonId::Session).up(0, 7));
+	add("delete", K::EightClips, 27, Steps{}.down(0, 6).tap(ButtonId::Save).up(0, 6));
+	add("convert", K::EightClips, 32, Steps{}.down(0, 7).tap(ButtonId::SelectEnc).up(0, 7));
+	add("colour", K::EightClips, 45,
+	    Steps{}
+	        .hold(ButtonId::Shift)
+	        .down(0, 7)
+	        .release(ButtonId::Shift)
+	        .turn(EncoderRole::Vertical, 1)
+	        .turn(EncoderRole::Vertical, 2)
+	        .up(0, 7));
+	// S34-S36: type and preset.
+	add("type_change", K::EightClips, 35,
+	    Steps{}.down(0, 2).tap(ButtonId::Midi).tap(ButtonId::Cv).tap(ButtonId::Kit).up(0, 2));
+	add("preset_step", K::EightClips, 34, Steps{}.down(0, 2).turn(EncoderRole::Select, 1).up(0, 2));
+	// S44, S46-S47: encoders.
+	add("transpose", K::EightClips, 44,
+	    Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc));
+	add("scroll", K::EightClips, 46, Steps{}.turn(EncoderRole::Vertical, -1).turn(EncoderRole::Vertical, 1));
+	add("zoom", K::EightClips, 47,
+	    Steps{}.hold(ButtonId::XEnc).release(ButtonId::XEnc).turn(EncoderRole::Horizontal, 1));
+	add("affect_entire", K::EightClips, 40, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
+	// S26, S67-S81: the grid layout.
+	add("layout_switch", K::EightClips, 26, Steps{}.layout().layout(-1));
+	add("grid_modes", K::EightClips, 67, Steps{}.layout().pad(17, 7).pad(17, 6).down(17, 7).up(17, 7));
+	add("grid_launch", K::EightClips, 68, Steps{}.layout().pad(17, 7).pad(0, 0).pad(1, 1).pad(0, 0));
+	add("grid_launch_shift", K::EightClips, 69,
+	    Steps{}.layout().pad(17, 7).hold(ButtonId::Shift).pad(2, 0).release(ButtonId::Shift));
+	add("grid_edit", K::EightClips, 74, Steps{}.layout().pad(17, 6).down(0, 0).pad(0, 3).up(0, 0));
+	add("grid_scroll", K::EightClips, 79,
+	    Steps{}
+	        .layout()
+	        .turn(EncoderRole::Horizontal, 1)
+	        .turn(EncoderRole::Vertical, 1)
+	        .turn(EncoderRole::Vertical, -1));
+	add("grid_track_colour", K::EightClips, 80,
+	    Steps{}
+	        .layout()
+	        .hold(ButtonId::Shift)
+	        .down(1, 0)
+	        .release(ButtonId::Shift)
+	        .turn(EncoderRole::Vertical, 1)
+	        .up(1, 0));
+	// S82-S84: macros and learn.
+	add("learn_held", K::EightClips, 84, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
+	// S38-S39: the view buttons.
+	add("clip_button", K::EightClips, 38, Steps{}.tap(ButtonId::Clip));
+	add("keyboard_button", K::EightClips, 39, Steps{}.tap(ButtonId::Keyboard));
+	add("session_release", K::EightClips, 24, Steps{}.tap(ButtonId::Session));
+	return out;
+}
+
+/// @brief Play @p lc into @p legacy, a frame after each step.
+void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
+	g_song = lc.song;
+	legacy.enter();
+	uint32_t at = diff::kFirstFrameMs;
+	(void)legacy.frame(at);
+	for (const diff::Step& s : lc.c.steps) {
+		at += 1;
+		legacy.feed(s, at);
+		at += s.wait_ms;
+		(void)legacy.frame(at);
+	}
+}
+
+} // namespace
+
+// clang-format off
+describe session_differential("scenes/session SessionScene against SessionView's frames", $ {
+	it("plays every open case into legacy, stopped and playing, which shows a frame for each step", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		ss::LegacySide legacy{enter_legacy_view};
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				play_into(lc, legacy);
+				expect(lc.ledger_row).to_be_greater_than(0);
+			}
+		}
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("logs a status pad's launch while playing and its toggle while stopped", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		ss::LegacySide legacy{enter_legacy_view};
+		g_playing = false;
+		legacy.enter();
+		const diff::Frame stopped = legacy.frame(diff::kFirstFrameMs);
+		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
+		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		const diff::Frame toggled = legacy.frame(diff::kFirstFrameMs + 2);
+		// The pad's row is the eight-clip song's last clip, its audio clip.
+		expect(stopped.model.find(" 7aA----/0/0 ") != std::string::npos).to_equal(true);
+		expect(toggled.model.find(" 7a-----/0/0 ") != std::string::npos).to_equal(true);
+		expect(toggled.pads != stopped.pads).to_equal(true);
+
+		g_playing = true;
+		legacy.enter();
+		(void)legacy.frame(diff::kFirstFrameMs);
+		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
+		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		const diff::Frame armed = legacy.frame(diff::kFirstFrameMs + 2);
+		expect(armed.model.find(" 7aAo---/0/0 ") != std::string::npos).to_equal(true);
+		expect(armed.model.find("queued=0 ") == std::string::npos).to_equal(true);
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("waits a held section pad into its repeats editor", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		g_playing = false;
+		ss::LegacySide legacy{enter_legacy_view};
+		legacy.enter();
+		const diff::Frame rest = legacy.frame(diff::kFirstFrameMs);
+		legacy.feed(diff::Step::pad(17, 5, true), diff::kFirstFrameMs + 1);
+		const diff::Frame pressed = legacy.frame(diff::kFirstFrameMs + 1);
+		const diff::Frame held = legacy.frame(diff::kFirstFrameMs + 400);
+		expect(pressed.popups).to_equal(rest.popups);
+		expect(held.popups).to_equal(std::string{"popup Repeats: infinite\n"});
+		g_rig = nullptr;
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(session_differential_spec, session_differential)

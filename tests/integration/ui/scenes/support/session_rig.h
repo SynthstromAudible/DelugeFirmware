@@ -1,0 +1,438 @@
+#pragma once
+/// @file
+/// @brief The session view's differential rig: a song of the case's kind, legacy's side of the differential driver,
+///        and the model digest and launch log both sides are compared on.
+///
+/// The digest and the launch log read the song, the playback handler and the session playback mode, never either
+/// side: each clip's place, type, names, colour and section, the sections' repeats, the layout and its scroll, the
+/// undo depth, and per clip whether it plays, is armed, solos or records, with the tick a queued launch waits for. So
+/// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
+/// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
+
+#include "support/differential/differential.h"
+#include "support/popup_capture.h"
+#include "support/song_fixture.h"
+
+#include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
+#include "gui/views/session_view.h"
+#include "gui/views/view.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
+#include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
+#include "hid/matrix/matrix_driver.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/audio_clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
+#include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
+#include "unit/ui/gfx/support/pbm.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
+///       `isButtonPressed` / `isShiftButtonPressed` read.
+/// @{
+namespace Buttons {
+extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
+extern bool shiftCurrentlyPressed;
+extern bool shiftCurrentlyStuck;
+} // namespace Buttons
+/// @}
+
+namespace deluge::ui::test::session {
+
+namespace diff = deluge::ui::test::differential;
+using deluge::ui::shell::ButtonId;
+
+/// @brief Which song a case plays on.
+enum class SongKind : uint8_t {
+	/// The boot song: one synth clip in section 0.
+	Boot,
+	/// Eight clips over three sections, one of each clip type: two synth clips on one synth and one on another, two
+	/// kit clips on one kit, a MIDI, a CV and an audio clip.
+	EightClips,
+};
+
+/// @brief How many steps the undo log holds.
+inline int32_t undo_steps() {
+	int32_t n = 0;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		n++;
+	}
+	return n;
+}
+
+/// @brief One letter for a clip's output type.
+inline char type_letter(const Clip& clip) {
+	if (clip.type == ClipType::AUDIO) {
+		return 'a';
+	}
+	switch (clip.output->type) {
+	case OutputType::SYNTH:
+		return 's';
+	case OutputType::KIT:
+		return 'k';
+	case OutputType::MIDI_OUT:
+		return 'm';
+	case OutputType::CV:
+		return 'c';
+	default:
+		return '?';
+	}
+}
+
+/// @brief The launch log: per session clip, in session order, whether it plays (`A`), is armed (`r` to start, `o` to
+///        stop), solos (`S`), records (`R`) or is a pending overdub (`P`), its launch style and section; then the
+///        session's queued launch tick, its repeats till launch and last armed section, and the transport.
+inline std::string launch_log() {
+	std::string out = "launch=";
+	const auto& clips = currentSong->live.clips.session_clips;
+	for (int32_t i = 0; i < std::ssize(clips); ++i) {
+		Clip* c = clips[i];
+		const char arm = c->armState == ArmState::OFF ? '-' : (c->activeIfNoSolo ? 'o' : 'r');
+		out += std::format("{}{}{}{}{}{}{}/{}/{} ", i, type_letter(*c), c->activeIfNoSolo ? 'A' : '-', arm,
+		                   c->soloingInSessionMode ? 'S' : '-', c->getCurrentlyRecordingLinearly() ? 'R' : '-',
+		                   c->isPendingOverdub ? 'P' : '-', static_cast<int32_t>(c->launchStyle()), c->section());
+	}
+	out += std::format("queued={} repeats={} lastArmed={} play={} rec={}", ::session.launchEventAtSwungTickCount,
+	                   ::session.numRepeatsTilLaunch, ::session.lastSectionArmed, playbackHandler.playbackState,
+	                   static_cast<int32_t>(playbackHandler.recording));
+	return out;
+}
+
+/// @brief The song as the session view edits it: each session clip's type, output and clip names, colour and section;
+///        the sections' repeats that are set; the layout and its scroll; the undo depth.
+inline std::string song_digest() {
+	std::string out = "clips=";
+	const auto& clips = currentSong->live.clips.session_clips;
+	for (int32_t i = 0; i < std::ssize(clips); ++i) {
+		const Clip* c = clips[i];
+		out += std::format("{}{}:{}:{}:{}:{} ", i, type_letter(*c), c->output->name, c->name, c->colourOffset(),
+		                   c->section());
+	}
+	out += "repeats=";
+	for (int32_t s = 0; s < kMaxNumSections; ++s) {
+		const int16_t n = currentSong->project.arrangement.sections[s].num_repetitions;
+		if (n != 0) {
+			out += std::format("{}:{} ", s, n);
+		}
+	}
+	const auto& v = currentSong->persistentView;
+	out += std::format("layout={} yScroll={} grid={},{} undo={}", static_cast<int32_t>(v.sessionLayout),
+	                   v.songViewYScroll, v.songGridScrollX, v.songGridScrollY, undo_steps());
+	return out;
+}
+
+/// @brief The digest both sides are compared on: the song, the launch log and the side's own LEDs.
+/// @param leds The side's lit LEDs, as `legacy_leds()` writes them.
+inline std::string model_digest(std::string_view leds) {
+	return std::format("{} | {} | leds={}", song_digest(), launch_log(), leds);
+}
+
+/// @brief The `(x, y)` the button matrix gives @p b.
+inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
+	const deluge::ui::shell::BoardProfile& p = deluge::ui::scenes::deluge_profile();
+	for (uint8_t y = 0; y < p.button_rows; y++) {
+		for (uint8_t x = 0; x < p.button_cols; x++) {
+			const size_t i = static_cast<size_t>(y) * p.button_cols + x;
+			if (i < p.button_by_matrix.size() && p.button_by_matrix[i] == b) {
+				return {x, y};
+			}
+		}
+	}
+	return {255, 255};
+}
+
+/// @brief Legacy's button for @p b, through legacy's own constructor.
+inline deluge::hid::Button legacy_button(ButtonId b) {
+	const auto [x, y] = matrix_xy(b);
+	return deluge::hid::button::fromXY(x, y);
+}
+
+/// @brief Legacy's lit LEDs: each button's LED by `ButtonId`, then the mod LEDs, a blinking one marked `*`.
+inline std::string legacy_leds() {
+	std::string out;
+	auto add = [&](indicator_leds::LED led, std::string_view name) {
+		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255;
+		if (indicator_leds::ledStates[static_cast<int32_t>(led)] || blinking) {
+			out += std::format("{}{} ", name, blinking ? "*" : "");
+		}
+	};
+	for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Mod0); ++b) {
+		const auto [x, y] = matrix_xy(static_cast<ButtonId>(b));
+		if (x != 255) {
+			const auto xy = deluge::hid::button::toXY(legacy_button(static_cast<ButtonId>(b)));
+			add(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)), std::format("b{}", b));
+		}
+	}
+	for (int32_t m = 0; m < 8; ++m) {
+		add(indicator_leds::modLed[m], std::format("m{}", m));
+	}
+	return out;
+}
+
+/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
+///        `Buttons::buttonAction`'s pre-section.
+inline void legacy_hold(ButtonId b, bool on) {
+	const auto xy = deluge::hid::button::toXY(legacy_button(b));
+	::Buttons::buttonStates[xy.x][xy.y] = on;
+	if (b == ButtonId::Shift) {
+		::Buttons::shiftCurrentlyPressed = on;
+		::Buttons::shiftCurrentlyStuck = false;
+	}
+}
+
+namespace detail {
+
+/// @brief A new session clip at the end of the session order, on a new instrument of @p type, in @p section.
+inline InstrumentClip* add_instrument_clip(Song* song, OutputType type, uint8_t section) {
+	namespace spec = deluge::ui::scenes::spec;
+	InstrumentClip* clip = spec::detail::place<InstrumentClip>(*song);
+	clip->setLoopLength(kDefaultClipLength << song->project.transport.inside_world_tick_magnitude);
+	(void)song->live.clips.session_clips.insertClipAt(clip, song->live.clips.session_clips.size());
+	ParamManagerForTimeline params;
+	Instrument* instrument = nullptr;
+	switch (type) {
+	case OutputType::SYNTH: {
+		auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
+		synth->dirPath = "SYNTHS";
+		synth->name = std::format("{}", song->getNumOutputs());
+		synth->setupAsDefaultSynth(&params);
+		instrument = synth;
+		break;
+	}
+	case OutputType::KIT: {
+		params.setupUnpatched();
+		deluge::model::initGlobalParams(&params);
+		auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
+		kit->dirPath = "KITS";
+		kit->name = std::format("{}", song->getNumOutputs());
+		instrument = kit;
+		break;
+	}
+	case OutputType::MIDI_OUT:
+		params.setupMIDI();
+		instrument = StorageManager::createNewInstrument(OutputType::MIDI_OUT, &params);
+		break;
+	default:
+		params.setupMIDI();
+		instrument = StorageManager::createNewNonAudioInstrument(OutputType::CV, 0, 0);
+		break;
+	}
+	spec::detail::attach(song, clip, instrument, params);
+	clip->setSection(section);
+	return clip;
+}
+
+/// @brief A second session clip on @p source's output, in @p section: legacy's grid clone of a track's clip.
+inline Clip* add_clip_on_same_output(Song* song, Clip* source, uint8_t section) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, song)->addTimelineCounter(source);
+	if (source->clone(stack, false) != Error::NONE) {
+		return nullptr;
+	}
+	auto* clip = static_cast<Clip*>(stack->getTimelineCounter());
+	(void)song->live.clips.session_clips.insertClipAt(clip, song->live.clips.session_clips.size());
+	clip->setSection(section);
+	return clip;
+}
+
+/// @brief A new audio clip on a new audio output, in @p section.
+inline AudioClip* add_audio_clip(Song* song, uint8_t section) {
+	namespace spec = deluge::ui::scenes::spec;
+	auto* clip = spec::detail::place<AudioClip>(*song);
+	clip->setLoopLength(kDefaultClipLength << song->project.transport.inside_world_tick_magnitude);
+	clip->paramManager.setupUnpatched();
+	deluge::model::initGlobalParams(&clip->paramManager);
+	(void)song->live.clips.session_clips.insertClipAt(clip, song->live.clips.session_clips.size());
+	clip->output = song->createNewAudioOutput();
+	clip->setSection(section);
+	return clip;
+}
+
+} // namespace detail
+
+/// @brief A song of the case's kind, current, its first clip current, the session view its root in the rows layout.
+///        `reseed()` puts a fresh song in its place, so every case starts from the same model.
+struct Rig {
+	deluge::ui::scenes::spec::SongFixture f{};
+	Song* const saved_song = currentSong;
+	explicit Rig(SongKind kind = SongKind::Boot) { reseed(kind); }
+	Rig(const Rig&) = delete;
+	Rig& operator=(const Rig&) = delete;
+	~Rig() {
+		if (playbackHandler.playbackState != 0) {
+			playbackHandler.endPlayback();
+		}
+		view.releaseActiveModControllable();
+		nullifyUIs();
+		actionLogger.deleteAllLogs();
+		deluge::ui::scenes::spec::make_current(saved_song);
+	}
+	/// @brief A fresh song of @p kind, current, the rows layout scrolled to show its first clip on the top row (the
+	///        boot song) or all eight (the eight-clip song), an empty undo log and the transport stopped.
+	void reseed(SongKind kind) {
+		namespace spec = deluge::ui::scenes::spec;
+		if (playbackHandler.playbackState != 0) {
+			playbackHandler.endPlayback();
+		}
+		actionLogger.deleteAllLogs();
+		f = spec::make_synth_song();
+		Song* song = f.song;
+		if (kind == SongKind::EightClips) {
+			InstrumentClip* const synth_a = f.clip;
+			(void)detail::add_clip_on_same_output(song, synth_a, 1);
+			(void)detail::add_instrument_clip(song, OutputType::SYNTH, 2);
+			InstrumentClip* const kit = detail::add_instrument_clip(song, OutputType::KIT, 0);
+			(void)detail::add_clip_on_same_output(song, kit, 1);
+			(void)detail::add_instrument_clip(song, OutputType::MIDI_OUT, 1);
+			(void)detail::add_instrument_clip(song, OutputType::CV, 2);
+			(void)detail::add_audio_clip(song, 0);
+		}
+		spec::make_current(song);
+		song->setCurrentClip(f.clip);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, song, f.clip),
+		                                  PgmChangeSend::NEVER);
+		song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+		song->persistentView.songViewYScroll =
+		    kind == SongKind::Boot ? 1 - kDisplayHeight : std::ssize(song->live.clips.session_clips) - kDisplayHeight;
+		song->persistentView.songGridScrollX = 0;
+		song->persistentView.songGridScrollY = 0;
+		::session.cancelAllArming();
+		::session.cancelAllLaunchScheduling();
+		::session.lastSectionArmed = 255;
+		setRootUILowLevel(&sessionView);
+		view.setActiveModControllableTimelineCounter(song, false);
+	}
+	/// @brief Start the song on the internal clock, as PLAY does, with no count-in.
+	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
+};
+
+/// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
+inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
+
+/// @brief Legacy's `SessionView`, driven through its own hooks with legacy's held-button state set first, read back
+///        through its render hooks; its UI timer runs when a step's wait passes its time.
+class LegacySide final : public diff::Side {
+public:
+	/// @param enter_view Runs the view's entry for a case: a fresh song of the case's kind, the view opened on it.
+	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
+
+	void enter() override {
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		std::fill_n(indicator_leds::ledStates, NUM_LED_COLS * NUM_LED_ROWS, false);
+		for (indicator_leds::LED led : indicator_leds::modLed) {
+			indicator_leds::stopLedBlinking(led);
+		}
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		currentUIMode = UI_MODE_NONE;
+		// The view's own latches (held clip, section and pad-release markers, grid mode and presses): a fresh view.
+		std::destroy_at(&sessionView);
+		std::construct_at(&sessionView);
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		enter_view_();
+		(void)static_cast<UI&>(sessionView).opened();
+		seen_ = popups_.events().size();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		advance(at_ms);
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			if (s.button == ButtonId::Play) {
+				if (s.down) {
+					if (playbackHandler.playbackState != 0) {
+						playbackHandler.endPlayback();
+					}
+					else {
+						Rig::play();
+					}
+				}
+				break;
+			}
+			(void)sessionView.buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)sessionView.padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				sessionView.selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)sessionView.horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)sessionView.verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		advance(at_ms);
+		Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
+		if (timer.active && static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer) < 0) {
+			timer.active = false;
+			(void)sessionView.timerCallback();
+		}
+		diff::Frame out;
+		deluge::hid::display::OLED::clearMainImage();
+		static_cast<UI&>(sessionView).renderOLED(deluge::hid::display::OLED::main);
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)sessionView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)sessionView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const RGB c =
+				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = model_digest(legacy_leds());
+		const auto& events = popups_.events();
+		std::vector<deluge::ui::scenes::spec::PopupEvent> fresh{events.begin() + static_cast<std::ptrdiff_t>(seen_),
+		                                                        events.end()};
+		seen_ = events.size();
+		out.popups = diff::popups_text(fresh);
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	void advance(uint32_t at_ms) { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture popups_;
+	size_t seen_ = 0;
+	uint32_t base_samples_ = 0;
+};
+
+} // namespace deluge::ui::test::session
