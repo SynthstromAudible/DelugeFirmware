@@ -40,4 +40,14 @@ inline constexpr std::array<double, 15> kWarpAliasCeilingDb{-54.2, -2.1, -15.0, 
 /// as the saw's FM_PHASE row above), so its ceilings bound little and the gate's 2x-below-1x check carries it.
 inline constexpr std::array<double, 16> kWavetableAliasCeilingDb{-83.4, -5.3, -88.3, 1.5, -79.9, -2.1, -87.2, 1.6,
                                                                  -69.6, 1.4,  -82.1, 1.8, -70.4, 2.0,  -79.2, 2.2};
+/// warp_alias_spec's 2D cases, in order: the smooth then the harsh ROTATING table (64 frames), each at bin 185 then
+/// 371, each at θ = 0, 20, 45, 70, 90 (position 0.5, 1x). Measured 2026-12-01 (host and ARM identical) plus 3 dB,
+/// rounded up to 0.1 dB. θ = 0 sits at −76 to −87 dB, the rotated angles at −14 to −48: the 2-point polyBLEP's residual
+/// on the wrap's step (an angle that skips a saw's edge steps by about 1.9) and the linear interpolation along 64
+/// frames at steep angles. Without the fix-up the rotated cases measured 3 to 16 dB worse. The smooth table at 90°
+/// reads the column x = ½, near zero on a sine-to-saw morph, so its share is of a small signal. The spec's goal was
+/// rebased from "within 5 dB of θ = 0" (set against the prototype's −28 to −35 dB floor) to these ceilings, 2026-12-01.
+inline constexpr std::array<double, 20> kWavetable2dAliasCeilingDb{-77.3, -22.4, -39.5, -29.7, -14.8, -83.8, -20.4,
+                                                                   -45.2, -27.0, -11.5, -72.9, -19.2, -40.2, -40.8,
+                                                                   -36.4, -80.2, -36.3, -28.3, -27.0, -37.6};
 } // namespace records

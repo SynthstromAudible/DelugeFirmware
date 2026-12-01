@@ -196,6 +196,26 @@ constexpr std::array<WavetableCase, 16> kWavetableCases = [] {
 	return {out.begin() + static_cast<std::ptrdiff_t>(kWarmup), out.end()};
 }
 
+/// The 2D gate's angles.
+constexpr std::array<f32, 5> kAngles{0.f, 20.f, 45.f, 70.f, 90.f};
+
+/// The output-rate render of WAVETABLE_2D over @p table at @p angle and fundamental bin @p bin, position 0.5, slotless
+/// at 1x: kWarmup + kBins samples, the warm-up dropped.
+[[nodiscard]] std::vector<f32> render_2d(const wavetable::View& table, f32 angle, std::size_t bin) {
+	const std::size_t n = kWarmup + kBins;
+	warp::Osc<f32> osc;
+	osc.set_shape(warp::Shape::WAVETABLE_2D);
+	osc.set_rate(warp::Rate::X1);
+	osc.set_table(&table);
+	osc.configure(0, {.frequency = static_cast<f32>(bin) / static_cast<f32>(kBins), .position = 0.5f, .angle = angle},
+	              {});
+	osc.reset();
+	std::vector<f32> y(n);
+	std::vector<uint32_t> phase(n);
+	osc.render(y, phase, {});
+	return {y.begin() + static_cast<std::ptrdiff_t>(kWarmup), y.end()};
+}
+
 } // namespace
 
 // clang-format off
@@ -228,6 +248,22 @@ describe warp_alias_spec_body("warp alias gate", ${
 				const double x1 = warp_spec::alias_db(render_wavetable(c, t, warp::Rate::X1), c.bin);
 				if (print) { std::printf("WARP-ALIAS wavetable=%zu x1=%.2f\n", k, x1); }
 				expect(share).to_be_less_than(x1);
+			}
+		}
+	});
+	it("keeps a 2D wavetable's alias share under its ceiling", _ {
+		static_assert(records::kWavetable2dAliasCeilingDb.size() == 2 * 2 * kAngles.size());
+		const wavetable_tables::Table smooth_table = wavetable_tables::build(64, 0U, wavetable::Kind::ROTATING, 0, smooth);
+		const wavetable_tables::Table harsh_table = wavetable_tables::build(64, 3U, wavetable::Kind::ROTATING, 0, harsh);
+		std::size_t k = 0;
+		for (const wavetable::View* t : {&smooth_table.view, &harsh_table.view}) {
+			for (const std::size_t bin : {std::size_t{185}, std::size_t{371}}) {
+				for (const f32 angle : kAngles) {
+					const double share = warp_spec::alias_db(render_2d(*t, angle, bin), bin);
+					if (print) { std::printf("WARP-ALIAS wavetable2d=%zu angle=%.0f x1=%.2f\n", k, static_cast<double>(angle), share); }
+					expect(share).to_be_less_than(records::kWavetable2dAliasCeilingDb[k]);
+					++k;
+				}
 			}
 		}
 	});
