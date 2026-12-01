@@ -1097,7 +1097,7 @@ std::span<const Case> float_voice_list() {
 std::span<const Case> float_warp_list() {
 	static const auto float_warp = [] {
 		using Pack4 = dsp::Pack<dsp::f32, 4>;
-		CaseArray<26> list;
+		CaseArray<30> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
 		DELUGE_BENCH_CASE(list, fp_warp_dry_x1_poly4, FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1}});
@@ -1142,6 +1142,20 @@ std::span<const Case> float_warp_list() {
 		                  FloatWarpCase<1>{{.modes = {dsp::fp::warp::Mode::SUPER, dsp::fp::warp::Mode::FM_PHASE}}});
 		DELUGE_BENCH_CASE(list, fp_warp_super_fold_poly4,
 		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::SUPER, dsp::fp::warp::Mode::FOLD}}});
+		using dsp::fp::warp::Shape;
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt_flat_x1_poly4,
+		    FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE, .table_frames = 64}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt_flat_x1_f256_poly4,
+		    FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE, .table_frames = 256}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt_flat_x1_mono,
+		    FloatWarpCase<1>{{.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE, .table_frames = 64}});
+		DELUGE_BENCH_CASE(list, fp_warp_wt_pm_poly4,
+		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF},
+		                                    .shape = Shape::WAVETABLE,
+		                                    .table_frames = 64}});
 		DELUGE_BENCH_CASE(list, fp_halfband_allpass_poly4, FloatHalfbandCase<Pack4, dsp::fp::warp::Decimator<Pack4>>{});
 		DELUGE_BENCH_CASE(list, fp_halfband_allpass_mono,
 		                  FloatHalfbandCase<dsp::f32, dsp::fp::warp::Decimator<dsp::f32>>{});
@@ -1158,12 +1172,9 @@ std::span<const Case> float_warp_list() {
 /// @brief The float wavetable list: the read the layout probe chose.
 std::span<const Case> float_wavetable_list() {
 	static const auto float_wavetable = [] {
-		CaseArray<13> list;
+		CaseArray<10> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
-		DELUGE_BENCH_CASE(list, fp_wt_flat_f64_poly4, FloatWavetableCase<false, 4>{{.frames = 64}});
-		DELUGE_BENCH_CASE(list, fp_wt_flat_f256_poly4, FloatWavetableCase<false, 4>{{.frames = 256}});
-		DELUGE_BENCH_CASE(list, fp_wt_flat_f64_mono, FloatWavetableCase<false, 1>{{.frames = 64}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_a0_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 0.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_a20_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 20.f}});
 		DELUGE_BENCH_CASE(list, fp_wt_rot_a45_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 45.f}});

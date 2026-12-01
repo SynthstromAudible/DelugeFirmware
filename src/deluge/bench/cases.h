@@ -2475,6 +2475,8 @@ struct FloatWarpSettings {
 	dsp::f32 depth = 0.6f;                                  ///< Every slot's depth.
 	dsp::fp::warp::Shape shape = dsp::fp::warp::Shape::SAW; ///< The wave.
 	std::size_t super_count = dsp::fp::warp::kSuperCopies;  ///< SUPER's copies.
+	uint32_t table_frames =
+	    0; ///< WAVETABLE: the built table's frames (float_wavetable_built); lane l at 0.35 + 0.15·l.
 };
 
 /// @brief One warped oscillator (fp::warp::Osc) over N voices, with its decimator at 2x.
@@ -2545,6 +2547,10 @@ void prepare_float_wavetable_build();
 /// polynomial sine, generated as each cycle is added) into the list's table, with the scratch in SDRAM.
 /// @return Whether it built.
 bool build_float_wavetable(dsp::fp::wavetable::Kind kind, uint32_t frames);
+/// @brief The list's table built PLAIN from @p frames cycles (as build_float_wavetable), building it only when the last
+/// build was of another frame count, with the transforms prepared on first use; nullptr if it does not build. A probe
+/// case's setup rewrites the same storage, so the two kinds of case do not share an image's list.
+[[nodiscard]] const dsp::fp::wavetable::View* float_wavetable_built(uint32_t frames);
 
 /// @brief The build's parts alone, for the bench's split: the 256 → 256 frame map (weights and application), and
 /// @p count forward or inverse 2048-point transforms over the scratch. After prepare_float_wavetable_build().

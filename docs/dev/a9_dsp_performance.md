@@ -1396,6 +1396,28 @@ rounds, n = 128: flat 38.14 (64 and 256 frames), rotated 53.13 at 0°, 54.03 at 
 frames), 53.18 at 45° (64 frames), one voice 85.14 flat and 133.52 rotated: within 1 % of the probe's figures, the
 controls unchanged.
 
+### The WAVETABLE shape in the engine (T2)
+
+`fp::warp::Osc` reads a built table as `Shape::WAVETABLE` (`float_warp` list: `fp_warp_wt_*`, a PLAIN table built from
+the list's synthetic source, lane l at position 0.35 + 0.15·l, 110 Hz · 1.5^l). Three rounds, 2026-12-01, within 0.5 %;
+cycles per voice-sample, n = 64:
+
+| case | cycles |
+|---|---:|
+| `fp_warp_wt_flat_x1_poly4` (64 frames, 1×, no slots) | 55.03 |
+| `fp_warp_wt_flat_x1_f256_poly4` (256 frames) | 55.06 |
+| `fp_warp_wt_flat_x1_mono` | 110.68 |
+| `fp_warp_wt_pm_poly4` (FM phase, 2×, with the decimator) | 149.2 |
+| beside them: `fp_warp_dry_x1_poly4` (the saw through the engine) | 28.24 |
+| beside them: `fp_table_saw_poly4` (the saw alone) | 31.12 |
+| T0's probe flat loop alone (above) | 38.14 |
+
+**Over the design's budget** (WAVETABLE ≤ 45, §4), by 10 cycles. The engine costs the saw nothing (28.2 through it
+against 31.1 alone), so the 17 cycles over the probe's loop are in the wavetable read itself as the engine calls it:
+per sample it ramps the position, multiplies by the band's gain, and reaches the table through `OscModes::table`,
+whose view (base, frames) the compiler may reload each sample. Not yet measured apart; recorded, not optimised (T2).
+The frame count does not matter (64 and 256 within 0.1 %): the read is not cache-bound at these pitches.
+
 ### The table build
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its

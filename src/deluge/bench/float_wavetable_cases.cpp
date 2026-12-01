@@ -73,6 +73,9 @@ alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kScratchBytes> wavetable_scrat
 
 std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms{};
 
+/// The last build's table: its view over wavetable_table (frames 0 when none).
+dsp::fp::wavetable::View built_view{.samples = nullptr, .frames = 0, .gain = {}};
+
 /// The source's two ends, one 2048-sample cycle each: a sine and a naive saw, mixed per frame.
 alignas(16) std::array<dsp::f32, 2048> source_sine{};
 alignas(16) std::array<dsp::f32, 2048> source_saw{};
@@ -139,8 +142,25 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 		}
 	}
 	const std::span<int16_t> table{reinterpret_cast<int16_t*>(wavetable_table.data()), wt::table_samples(256)};
-	std::array<dsp::f32, dsp::fp::kSawBands> gains{};
-	return builder.finish(table, gains) == wt::BuildError::NONE;
+	built_view.frames = 0;
+	if (builder.finish(table, built_view.gain) != wt::BuildError::NONE) {
+		return false;
+	}
+	built_view.samples = table.data();
+	built_view.frames = wt::frames_for(kind, frames);
+	return true;
+}
+
+const dsp::fp::wavetable::View* float_wavetable_built(uint32_t frames) {
+	static bool prepared = false;
+	if (!prepared) {
+		prepare_float_wavetable_build();
+		prepared = true;
+	}
+	if (built_view.frames != frames && !build_float_wavetable(wt::Kind::PLAIN, frames)) {
+		return nullptr;
+	}
+	return &built_view;
 }
 
 void float_wavetable_map_256() {
