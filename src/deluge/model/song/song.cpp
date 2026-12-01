@@ -3531,6 +3531,10 @@ int32_t Song::removeOutputFromMainList(
 	if (stopAnyAuditioningFirst) { // See comment above.
 		output->stopAnyAuditioning(modelStack);
 	}
+	// A kit off the list holds its rows itself
+	if (output->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));
+	}
 
 	// Remove the Output from the main list
 	Output** prevPointer;
@@ -3632,6 +3636,10 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	oldOutput->stopAnyAuditioning(modelStack);
+	// A kit off the list holds its rows itself
+	if (oldOutput->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(oldOutput));
+	}
 
 	// Remove the oldInstrument from the list of Instruments
 	Output** prevPointer;
@@ -3652,7 +3660,7 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		newOutput->setId(generateNewOutputId());
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
-	// The kit replaced takes its hibernated drums with it: nothing can re-add its rows
+	// The kit replaced takes its hibernated drums with it (nothing can re-add its rows), and holds its rows itself
 	if (oldOutput->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(oldOutput));
 	}
@@ -5371,6 +5379,10 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	oldOutput->stopAnyAuditioning(modelStack);
+	// A kit off the list holds its rows itself
+	if (oldOutput->type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(oldOutput));
+	}
 
 	Output** prevPointer;
 	for (prevPointer = &live.media.first_output; *prevPointer != oldOutput; prevPointer = &(*prevPointer)->next) {}

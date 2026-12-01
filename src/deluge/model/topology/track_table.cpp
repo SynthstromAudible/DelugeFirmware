@@ -235,6 +235,23 @@ namespace {
 	if (at != track.rows.size()) {
 		return false;
 	}
+	// The list holds the record's rows in the record's order (a drum with no id has no row)
+	if (record != nullptr && record->device.kit) {
+		const auto& rows = record->device.kit->rows;
+		std::size_t row = 0;
+		for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+			if (!drum->id()) {
+				continue;
+			}
+			while (row < rows.size() && kit.drumWithId(std::to_underlying(rows[row].id)) == nullptr) {
+				++row; // a row whose drum is not built yet
+			}
+			if (row >= rows.size() || rows[row].id != project::KitRowId{*drum->id()}) {
+				return false;
+			}
+			++row;
+		}
+	}
 	for (const ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
 		for (const Clip* clip : *clips) {
 			if (clip->output != &output || clip->type != ClipType::INSTRUMENT) {
@@ -250,6 +267,22 @@ namespace {
 		}
 	}
 	return true;
+}
+
+/// Whether @p kit, holding its rows itself, holds the ones its list does, in its list's order.
+[[nodiscard]] bool own_rows_agree(const ::Kit& kit) {
+	const auto& rows = kit.own_rows().rows;
+	std::size_t at = 0;
+	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		if (!drum->id()) {
+			continue;
+		}
+		if (at >= rows.size() || rows[at].id != project::KitRowId{*drum->id()}) {
+			return false;
+		}
+		++at;
+	}
+	return at == rows.size();
 }
 
 } // namespace
@@ -279,6 +312,10 @@ bool track_table_agrees(const ::Song& song) noexcept {
 		if (!kit_agrees(song, *output, record, *track)) {
 			return false;
 		}
+		if (output->type == OutputType::KIT && (record == nullptr || !record->device.kit)
+		    && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+			return false;
+		}
 		for (std::size_t i = 0; i < held; i++) {
 			const InstanceView& view = track->views[i];
 			const project::Instance& instance = record->instances[i];
@@ -287,6 +324,13 @@ bool track_table_agrees(const ::Song& song) noexcept {
 			    || view.length != instance.length) {
 				return false;
 			}
+		}
+	}
+	// A hibernating kit holds its rows itself
+	for (const Output* output = song.live.media.first_hibernating_instrument; output != nullptr;
+	     output = output->next) {
+		if (output->type == OutputType::KIT && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
+			return false;
 		}
 	}
 	return true;

@@ -25,6 +25,7 @@
 #include "model/instrument/instrument.h"
 #include "model/instrument/rendering_drums.h"
 #include "modulation/arpeggiator.h"
+#include "project/topology/topology.h"
 #include "util/containers.h"
 #include "util/functions.h"
 class InstrumentClip;
@@ -38,7 +39,8 @@ class ModelStackWithNoteRow;
 enum class MIDIMatchType;
 namespace deluge::model {
 void reconcile_kit(::Song& song, ::Kit& kit);
-}
+void release_kit_rows(::Song& song, ::Kit& kit);
+} // namespace deluge::model
 
 class Kit final : public Instrument {
 public:
@@ -152,6 +154,12 @@ public:
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
+	/// @brief The kit's rows: its track's record while it is on a track of @p song's records, else the kit's own.
+	/// @param song The song whose records to look in; nullptr for a kit held outside any song.
+	[[nodiscard]] deluge::project::Kit& rows(Song* song);
+	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
+	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
+	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
 	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
 	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
@@ -213,6 +221,7 @@ private:
 	///        through the retire list.
 	void discard_pruned_drum(Song& song, Drum* drum);
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
+	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp
@@ -223,4 +232,6 @@ private:
 
 	/// The selected row's drum, as the kit's record names it (`DocOutput::selected_drum`).
 	Drum* selected_drum_{nullptr};
+	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
+	deluge::project::Kit own_rows_;
 };

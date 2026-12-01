@@ -67,6 +67,10 @@ private:
 ///        the records see the kit; nullptr for a kit with no id (the records hold no track for it).
 [[nodiscard]] project::Kit* kit_record(::Song& song, const ::Kit& kit);
 
+/// @brief [interaction] @p kit leaves its track (it hibernates, is taken off the song's list or is replaced): it holds
+///        its rows itself from now, and its track's record holds none (a kit put on the track brings its own).
+void release_kit_rows(::Song& song, ::Kit& kit);
+
 /// @brief [interaction] Forget the rows the records hold for track @p track: a kit put on the track (an instrument
 ///        replaced) brings its own, which the records take from its list as when they first see a kit.
 void forget_kit_rows(::Song& song, project::TrackId track);

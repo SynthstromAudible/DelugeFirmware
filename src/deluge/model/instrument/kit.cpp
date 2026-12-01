@@ -355,9 +355,13 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 			noteDrumListEdit(song);
 			Drum** link = &firstDrum;
+			own_rows_.rows.clear();
 			for (Drum* drum : order) {
 				*link = drum;
 				link = &drum->next;
+				if (const std::optional<uint32_t> drum_id = drum->id()) {
+					own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
+				}
 			}
 			*link = nullptr;
 		}
@@ -570,12 +574,6 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	while (*prevPointer != nullptr) {
 		prevPointer = &((*prevPointer)->next);
 	}
-	{
-		AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
-		noteDrumListEdit(adoptSong);
-		*prevPointer = newDrum;
-	}
-
 	newDrum->kit = this;
 
 	// Bind the drum to its DOM structural record. Idempotent — during load the drum is (re)bound by
@@ -583,11 +581,29 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	// owns this kit (`adoptSong`, threaded through by the load callers) rather than the ambient `currentSong`, which
 	// during a load-while-another-song-plays is still the *previous* song. Runtime callers pass nullptr and fall back
 	// to `currentSong` (correct at runtime). Guarded for null (early boot / whole-song teardown), mirroring the DOM
-	// binding's other call sites.
+	// binding's other call sites. It comes first: the binding gives the drum its id, which its row is.
 	Song* songForAdopt = (adoptSong != nullptr) ? adoptSong : currentSong;
 	if (songForAdopt != nullptr) {
 		songForAdopt->adoptDrum(newDrum);
 	}
+	{
+		AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
+		noteDrumListEdit(adoptSong);
+		*prevPointer = newDrum;
+		// A kit no track's record holds keeps its rows itself
+		if (const std::optional<uint32_t> drum_id = newDrum->id()) {
+			own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*drum_id}});
+		}
+	}
+}
+
+deluge::project::Kit& Kit::rows(Song* song) {
+	if (song != nullptr) {
+		if (deluge::project::Kit* record = deluge::model::kit_record(*song, *this)) {
+			return *record;
+		}
+	}
+	return own_rows_;
 }
 
 void Kit::removeDrumFromKitArpeggiator(int32_t drumIndex) {
@@ -619,6 +635,11 @@ void Kit::removeDrumFromLinkedList(Drum* drum) {
 			AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 			noteDrumListEdit(nullptr);
 			*prevPointer = drum->next;
+			if (const std::optional<uint32_t> drum_id = drum->id()) {
+				std::erase_if(own_rows_.rows, [&](const deluge::project::KitRow& row) {
+					return row.id == deluge::project::KitRowId{*drum_id};
+				});
+			}
 			return;
 		}
 		prevPointer = &((*prevPointer)->next);

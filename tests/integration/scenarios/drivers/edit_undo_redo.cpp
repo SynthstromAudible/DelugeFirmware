@@ -2349,6 +2349,36 @@ void kitRowGesturesTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
+/// A kit taken off the song's list holds its rows itself, in its track's order; put back, its track takes them again.
+void kitRowsHomeTarget(Song* song) {
+	Kit* kit = nullptr;
+	for (Output* output = song->live.media.first_output; output != nullptr && kit == nullptr; output = output->next) {
+		if (output->type == OutputType::KIT && output->id()
+		    && deluge::model::kit_record(*song, *(Kit*)output) != nullptr
+		    && deluge::model::kit_record(*song, *(Kit*)output)->rows.size() >= 2) {
+			kit = (Kit*)output;
+		}
+	}
+	if (kit == nullptr) {
+		std::fprintf(io.out, "# no-kit-for-rows-home\n");
+		return;
+	}
+	std::fprintf(io.out, "# target kit-rows-home\n");
+	actionLogger.deleteAllLogs();
+	// Reordered first, so the order the kit takes off the list is one its list was not created in
+	deluge::edits::Context ctx{*song, song->project};
+	const deluge::project::KitRowId last = deluge::model::kit_record(*song, *kit)->rows.back().id;
+	deluge::edits::writes::move_kit_row(ctx, *kit, last, 0);
+	const deluge::project::Kit before = kit->rows(song);
+	(void)song->removeOutputFromMainList(kit);
+	check(kit->rows(song) == before && kit->own_rows() == before, "kit-rows-home: off the list, it holds its rows");
+	song->addOutput(kit);
+	deluge::bridge::refresh_topology_if_dirty(*song); // the job end's refresh and publish
+	check(deluge::model::kit_record(*song, *kit) != nullptr && kit->rows(song) == before,
+	      "kit-rows-home: back on the list, its track holds them again");
+	check_topology("kit-rows-home");
+}
+
 /// The kit-row Edits, each applied, undone and redone by id, the topology checked after each: a gate kit row added (the
 /// same drum back on redo), a clip row added on it, its link cleared, moved to the front, removed; a row with notes
 /// removed (its notes and drum back on undo); the kit row removed (its drum hibernates; the same drum back on undo; let
@@ -3488,6 +3518,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	tempo_join_target(song);
 	history_marks_target(song);
 	pasteTarget(song);
+	kitRowsHomeTarget(song);
 	kitRowEditsTarget(song);
 	kitRowGesturesTarget(song);
 	kitRowWritesTarget(song);

@@ -66,20 +66,10 @@ std::optional<uint32_t> refreshed_generation;
 	return DeviceKind::SYNTH;
 }
 
-[[nodiscard]] Kit kit_rows(const ::Kit& kit) {
-	Kit rows;
-	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-		if (const std::optional<uint32_t> id = drum->id()) {
-			rows.rows.push_back(KitRow{.id = KitRowId{*id}});
-		}
-	}
-	return rows;
-}
-
 [[nodiscard]] Device device_of(Output& output) {
 	Device device{.kind = device_kind(output.type)};
 	if (output.type == OutputType::KIT) {
-		device.kit = kit_rows(static_cast<const ::Kit&>(output));
+		device.kit = static_cast<const ::Kit&>(output).own_rows(); // a kit the records first see brings its rows
 	}
 	return device;
 }

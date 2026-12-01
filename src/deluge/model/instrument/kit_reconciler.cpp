@@ -185,15 +185,18 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		    project::Track{.id = project::TrackId{*id}, .device = project::Device{.kind = project::DeviceKind::KIT}});
 	}
 	if (!at->device.kit) {
-		// The first time the records see the kit, its rows are its list's
-		project::Kit& rows = at->device.kit.emplace();
-		for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-			if (const std::optional<uint32_t> drum_id = drum->id()) {
-				rows.rows.push_back(project::KitRow{.id = project::KitRowId{*drum_id}});
-			}
-		}
+		// The first time the records see the kit on its track, its rows are the ones it held itself
+		at->device.kit = kit.own_rows();
 	}
 	return &*at->device.kit;
+}
+
+void release_kit_rows(::Song& song, ::Kit& kit) {
+	if (const project::Kit* record = kit_record(song, kit)) {
+		AudioExcludedSection section; // the render's shadow reads a kit's own rows
+		kit.own_rows_ = *record;
+		forget_kit_rows(song, project::TrackId{*kit.id()});
+	}
 }
 
 void forget_kit_rows(::Song& song, project::TrackId track) {
