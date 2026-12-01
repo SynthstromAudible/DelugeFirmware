@@ -8,8 +8,8 @@ tree's golden_vt_render on the corpus as this tree's upgrader makes it.
 
 For each song in the test corpus with a kit row, matched by its path in the reference corpus:
   save   the two saves (save(load(song)) through the song_roundtrip driver) must be equal once normalized: each kit row's
-         drumId or drumIndex becomes the position of its drum in its kit's soundSources, and the drums' ids are
-         dropped.
+         drumId or drumIndex becomes the position of its drum in its kit's soundSources, the drums' ids are dropped,
+         and so is the saving firmware's version.
   render the song rendered through render_song from a card holding only the song (so samples are absent and sample
          drums are silent; the corpus fixtures' sample-backed renders are gated by render-song-corpus and stem-export)
          must give the same PCM.
@@ -93,7 +93,8 @@ def _drum(element: dict) -> dict:
 
 
 def normalize(document: dict) -> dict:
-    """@p document with each kit row's drum named by its position in its kit, and the drums' ids dropped. Raises
+    """@p document with each kit row's drum named by its position in its kit, and the drums' ids and the saving
+    firmware's version dropped. Raises
     ValueError for a row whose kit cannot be found, a kit holding one id twice, or an id its kit lacks."""
     song = document["song"]
     kits = _kits(song)
@@ -126,6 +127,9 @@ def normalize(document: dict) -> dict:
             visit(value)
 
     visit(song)
+    # The version is the saving firmware's, which differs between the two builds by design
+    document.pop("firmwareVersion", None)
+    song.pop("firmwareVersion", None)
     for *_, sources in kits:
         for element in sources:
             _drum(element).pop("id", None)
