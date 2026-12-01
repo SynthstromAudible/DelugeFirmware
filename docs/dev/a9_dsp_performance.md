@@ -1396,32 +1396,41 @@ rounds, n = 128: flat 38.14 (64 and 256 frames), rotated 53.13 at 0°, 54.03 at 
 frames), 53.18 at 45° (64 frames), one voice 85.14 flat and 133.52 rotated: within 1 % of the probe's figures, the
 controls unchanged.
 
-### The table build (T1)
+### The table build
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its
 cases: `BENCH-INFO` lines, PMU cycles, caches as the previous build left them, the transforms built first. The source
 is 2048-sample cycles of a sine morphing to a naive saw, generated as each cycle is added (standing in for the file's
-read). Three rounds on 996b8514e, 2026-11-30, within 0.1 % of each other; the split from a fourth image:
+read). T1 is the first build (996b8514e); T1b factors the frame map, blocks it, holds each band's frames in f32 and
+quantises with NEON. Three rounds each, 2026-11-30, within 0.1 % of each other:
 
-| build or part | cycles | at 400 MHz |
-|---|---:|---:|
-| plain, 256 frames | 479,600,000 | 1.20 s |
-| rotating, 256 frames | 3,557,300,000 | 8.89 s |
-| rotating, 8 frames (upsampled to 64) | 117,700,000 | 0.29 s |
-| frame map 256 → 256 (weights and application) | 2,832,444,612 | 7.08 s |
-| 256 forward transforms, 2048 points | 24,256,606 | 0.061 s |
-| 256 inverse transforms, 2048 points | 23,650,093 | 0.059 s |
+| build or part | T1 cycles | T1 at 400 MHz | T1b cycles | T1b at 400 MHz |
+|---|---:|---:|---:|---:|
+| plain, 256 frames | 479,600,000 | 1.20 s | 389,950,000 | 0.975 s |
+| rotating, 256 frames | 3,557,300,000 | 8.89 s | 603,200,000 | 1.51 s |
+| rotating, 8 frames (upsampled to 64) | 117,700,000 | 0.29 s | 85,000,000 | 0.21 s |
+| plain, 300 frames (resampled to 256) | — | — | 1,230,600,000 | 3.08 s |
+| frame map 256 → 256 (factors and application) | 2,832,444,612 | 7.08 s | 199,790,000 | 0.50 s |
+| 256 forward transforms, 2048 points | 24,256,606 | 0.061 s | 24,250,000 | 0.061 s |
+| 256 inverse transforms, 2048 points | 23,650,093 | 0.059 s | 23,660,000 | 0.059 s |
 
 - **The FFT is not the cost.** A 2048-point float transform (the Ne10-derived port) takes about 93,000 cycles, 45 per
   sample, either way.
-- **The frame map is.** Applying the 256 × 256 weights to 256 spectra is 134 M multiply-adds at about 21 cycles each:
-  for each output frame `apply_frame_map` streams all 256 input spectra (2 MB, SDRAM) and stores every partial sum, so
-  the loop waits on SDRAM and on NEON-sourced stores (about 512 MB read in all).
-- **The plain build** is the synthesis: two passes (peak, then quantise) of 11 bands × 256 frames of inverse transforms,
-  and per-sample scalar loops (`std::lround`, `std::fabs`, clamping) over every band's samples.
-- **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 8.9× over. Blocking the map
-  (accumulators in registers over a few columns, the input block resident in L1) and vectorising the quantise loop
-  are the levers the split names; neither is in T1.
+- **The frame map was, through its layout.** T1 applied the dense 256 × 256 weights row by row, streaming all 256
+  input spectra (2 MB, SDRAM) for each output frame: 134 M multiply-adds at about 21 cycles each. The map's DCT-I keeps
+  only `rank` indices (64 at a 256-frame rotating table's cutoff of 32 cycles), so T1b applies it as two thin factors
+  (67 M multiply-adds), one 16-float column block at a time. Blocking alone did not help: a block's source columns
+  sit 2048 floats (8 KiB) apart, a power-of-two stride that maps every frame to the same L1 sets, so each load still
+  went to SDRAM (still 21 cycles a multiply-add, 1.42 G cycles). Copying each block's columns into a contiguous panel
+  first brought it to 3 cycles a multiply-add. A 32-float block (eight accumulators) was slower (218.8 M).
+- **The synthesis is now the cost.** Plain 256 frames is 390 M cycles: 24 M of forward transforms and, at 45 cycles a
+  sample, about 112 M of inverse transforms (11 bands, 9,728 samples a frame). The rest, about 250 M, is not yet
+  attributed: the per-frame bin setup, the band scratch's and table's SDRAM traffic, and the source generation are
+  the candidates. Holding the band in f32 (one inverse pass, not two) and the NEON quantise took 90 M off.
+- **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 1.51 s, 1.5× over. The
+  frame-axis work is now 213 M of it; the plain synthesis's unattributed 250 M is what to profile (PTM trace) next.
+- **Long sources:** 300 frames resample through rank-256 factors (291 M multiply-adds) in 3.08 s. A source of up to
+  1024 cycles (the build's cap) scales with its cycle count.
 
 ## Per-block divides
 

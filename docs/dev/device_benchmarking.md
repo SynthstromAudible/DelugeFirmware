@@ -200,7 +200,7 @@ frame-major and read bilinearly with Argon lane loads at 1×, over four voices (
 loop (WAVETABLE) at 64 and 256 frames, the rotated loop (WAVETABLE_2D) at 0°, 20°, 45° and 90° at 256 frames and at 45°
 at 64, beside the table saw and the two controls. The table (about 4.8 MiB) is one SDRAM static, rewritten at each
 case's setup. Cycles are per voice-sample. Before the cases the image prints the wavetable build's times as `BENCH-INFO`
-lines (plain and rotating at 256 frames, rotating at 8) and three of its parts (the 256-frame map, 256 transforms each
+lines (plain and rotating at 256 frames, rotating at 8, plain at 300) and three of its parts (the 256-frame map, 256 transforms each
 way at 2048 points). The figures, and those of the layouts and gather forms the probe rejected,
 are in `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
