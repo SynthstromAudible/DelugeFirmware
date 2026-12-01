@@ -19,112 +19,98 @@
 #include "dsp/fixed/osc/analog/core.h"
 #include <algorithm>
 #include <argon.hpp>
+#include <cmath>
 #include <cstdint>
 
 namespace deluge::dsp::fixed::analog {
 
-/// A pulse: +1 from phase 0 to its width, −1 for the rest of the cycle; colour softens it toward a triangle, shape
-/// blends in a saw.
+/// A pulse: +1 from phase 0 to its width, −1 for the rest of the cycle, with a smooth bump added to it or taken from
+/// it.
 ///
 /// - Timbre is the width: ½ (square) at 0, out to ½ ± kMaxSwing at ±1.
-/// - Colour (by its size) moves it toward a triangle that peaks where the pulse drops: rising while the pulse is high,
-///   falling while it's low. Same width, same fundamental, the highs thinning out (1/n² rather than 1/n).
-/// - Shape (0 to 1: an oscillator's shape menu) moves it toward a falling saw, which adds the even harmonics a square
-///   lacks. Falling, so it jumps up at 0 with the pulse and adds to it (a rising saw would half cancel it), and adds no
-///   edge of its own.
-/// - The width, colour and shape are the block's (its middle), not each sample's: the edges are listed per block, and
-///   the wave must jump or turn exactly where they say. A width moving at audio rate is a warp's job.
-/// - Its DC (2 · width − 1) is taken off, so narrowing it doesn't move the level; colour and shape are scaled back to
-///   the pulse's loudness (RMS).
+/// - Colour (−1 to 1) is the body: a smooth, nearly sinusoidal bump b(s) = s · (1 − s²)², centred on the middle of the
+///   pulse's high part, added at colour > 0 (more fundamental: warmer, rounder) and taken away at colour < 0 (less: a
+///   hollow, nasal pulse). At ±1 it's kMaxBody of the bump: at width ½, −1 takes the fundamental out entirely and +1
+///   nearly doubles it. The bump's slope and curvature are the same either side of where its own cycle wraps, so it
+///   adds no edges: the pulse's two jumps are all there is to band limit, at any setting.
+/// - Shape isn't used.
+/// - The width and body are the block's (its middle), not each sample's: the edges are listed per block, and the wave
+///   must jump exactly where they say. A width moving at audio rate is a warp's job.
+/// - Its DC (2 · width − 1) is taken off, so narrowing it doesn't move the level, and the body is scaled back to the
+///   pulse's loudness (RMS), boosting by at most kMaxBoost (a deep notch would otherwise clip).
 ///
-/// evaluate() does the same work whatever the controls, with no branches (as SawCore): the triangle and the saw are
-/// always worked out, and blended in at 0 when their controls are.
+/// evaluate() does the same work whatever the controls, with no branches (as SawCore): about 10 vector ops for 4
+/// samples, the bump added at level 0 when colour is.
 struct SquareCore {
 	/// How far timbre moves the width from ½, each way, at full scale: short of 0 and 1, where the pulse vanishes
 	static constexpr float kMaxSwing = 0.45f;
+	/// The bump's level at full shape: what takes a square's fundamental (4/π) out, the bump's own being 0.2682
+	static constexpr float kMaxBody = 4.75f;
+	/// Where in its own cycle the bump's fundamental peaks: s = ½ (b is odd, so its fundamental is a pure sin(πs)),
+	/// three quarters through. Lined up with the middle of the pulse's high part, where the pulse's own fundamental
+	/// peaks, so −1 cancels it. (The bump itself peaks a little earlier, at s = 1/√5)
+	static constexpr float kPeak = 0.75f;
+	/// The bump's power (mean square) over its cycle: ∫ s² (1 − s²)⁴ ds over [0, 1]
+	static constexpr float kBumpPower = 0.03694084f;
+	/// The most the RMS scaling boosts
+	static constexpr float kMaxBoost = 1.5f;
 
 	struct Coeffs {
-		bool softened;   ///< Colour not 0
-		bool sawed;      ///< Shape not 0
-		uint32_t width;  ///< Where it drops, UQ32
-		float dc;        ///< Its mean, taken off
-		float toward;    ///< How far toward the triangle, 0 to 1
-		float saw;       ///< How far toward the saw, 0 to 1
-		float rise;      ///< The triangle's rise per cycle: 2 / width
-		float fall;      ///< Its fall per cycle: 2 / (1 − width)
-		float fall_from; ///< Where its fall would start at phase 0: 1 + width · fall
-		float scale;     ///< What brings it back to the pulse's RMS
-		/// What evaluate() reads, as rows (ConstantRows): {1 − dc, −1 − dc, rise, fall_from}, {−fall, toward, saw,
-		/// scale}
-		ConstantRows<2> rows;
+		uint32_t width; ///< Where it drops, UQ32
+		/// Where the bump is read from: its own phase, moved so it peaks mid-high, and half a cycle more, so it's read
+		/// as signed turns t = s / 2
+		uint32_t bump_offset;
+		/// What evaluate() reads, as a row (ConstantRows): the pulse's levels {1 − dc, −1 − dc}, then the bump's level
+		/// in t, 2 · body (b = 2t · (1 − 4t²)²), all scaled; then −4
+		ConstantRows<1> rows;
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
-		const float colour = colour_of(params);
-		const float shape = shape_of(params);
 		const float width =
 		    0.5f + (std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f) * kMaxSwing);
 		const float dc = (2.f * width) - 1.f;
-		Coeffs coeffs{.softened = colour != 0.f,
-		              .sawed = shape != 0.f,
-		              .width = static_cast<uint32_t>(width * 0x1p32f),
-		              .dc = dc,
-		              .toward = colour,
-		              .saw = shape,
-		              .rise = 2.f / width,
-		              .fall = 2.f / (1.f - width),
-		              .fall_from = 1.f + (width * (2.f / (1.f - width))),
-		              .scale = 1.f};
-		if (coeffs.softened || coeffs.sawed) {
-			// Powers (mean squares): the pulse's 1 − dc², the triangle's and saw's ⅓. The pulse and triangle don't
-			// correlate (the triangle averages 0 over each of the pulse's levels); the falling saw correlates with the
-			// pulse 2w(1 − w) and with the triangle −dc / 3
-			const float pulse = 1.f - (dc * dc);
-			const float softened = ((1.f - colour) * (1.f - colour) * pulse) + (colour * colour / 3.f);
-			const float with_saw = ((1.f - colour) * 2.f * width * (1.f - width)) - (colour * dc / 3.f);
-			const float power = ((1.f - shape) * (1.f - shape) * softened) + (shape * shape / 3.f)
-			                    + (2.f * shape * (1.f - shape) * with_saw);
-			coeffs.scale = std::sqrt(pulse / power);
-		}
-		coeffs.rows = {1.f - dc,     -1.f - dc,     coeffs.rise, coeffs.fall_from,
-		               -coeffs.fall, coeffs.toward, coeffs.saw,  coeffs.scale};
-		return coeffs;
+		const float body = std::clamp((params.colour.start + params.colour.end) * 0.5f, -1.f, 1.f) * kMaxBody;
+		// The bump's own phase, s = 2 · wrap(φ + kPeak − width / 2) − 1: its fundamental peaks where the pulse's high
+		// part is halfway
+		const float start = kPeak - (0.5f * width); // its phase at φ = 0, mod 1
+		// Power: the pulse's 4w(1 − w) = 1 − dc², the bump's body² · kBumpPower, and twice their product's mean,
+		// body · ∫ P · b. The bump averages 0 over a cycle, so that's 2 · body · ∫ b over the high part, which is the
+		// bump's integral B(s) = −(1 − s²)³ / 6 from φ = 0 to the width (ds = 2 dφ; B(±1) is 0, so the wrap is
+		// seamless)
+		auto integral = [](float phase) {
+			const float s = (2.f * (phase - std::floor(phase))) - 1.f;
+			const float u = 1.f - (s * s);
+			return -(u * u * u) / 6.f;
+		};
+		const float pulse = 1.f - (dc * dc);
+		const float cross = integral(start + width) - integral(start);
+		const float power = pulse + (2.f * body * cross) + (body * body * kBumpPower);
+		const float scale = std::min(std::sqrt(pulse / power), kMaxBoost);
+		const float offset =
+		    start + 0.5f; // in (0.7, 1.2): wrapped in float, as a float-to-64-bit move is a library call
+		return {.width = static_cast<uint32_t>(width * 0x1p32f),
+		        .bump_offset =
+		            static_cast<uint32_t>(std::min((offset - std::floor(offset)) * 0x1p32f, 0x1p32f - 256.f)),
+		        .rows = {(1.f - dc) * scale, (-1.f - dc) * scale, 2.f * body * scale, -4.f}};
 	}
 
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		// The constants loaded and broadcast where they're used (rows, splat_here()), so the loop holds none
-		const auto high = x.phase < widen<UintOf<V>>(splat_here(coeffs.width)); // the pulse high, the triangle rising
+		const auto high = x.phase < widen<UintOf<V>>(splat_here(coeffs.width));
 		Argon<float> k = load_row_here(coeffs.rows, 0);
 		const V pulse = high.Select(V{k.GetLane<0>()}, V{k.GetLane<1>()});
-		const V position = unit_phase(x.phase);
-		const V rise = V{-1.f}.MultiplyAdd(position, k.GetLane<2>());
-		const V fall_from{k.GetLane<3>()};
-		Argon<float> k1 = load_row_here(coeffs.rows, 1);
-		const V fall = fall_from.MultiplyAdd(position, k1.GetLane<0>());
-		const V softened = pulse.MultiplyAdd(high.Select(rise, fall) - pulse, k1.GetLane<1>());
-		const V saw = V{1.f}.MultiplyAdd(position, V{-2.f}); // falling: 1 − 2φ
-		return softened.MultiplyAdd(saw - softened, k1.GetLane<2>()).Multiply(k1.GetLane<3>());
+		// The bump, b(s) = s (1 − s²)², in t = s / 2: 2t (1 − 4t²)², its 2 and level in the row
+		const V t = signed_turns(x.phase + widen<UintOf<V>>(splat_here(coeffs.bump_offset)));
+		const V u = V{1.f}.MultiplyAdd(t * t, k.GetLane<3>());
+		return pulse.MultiplyAdd(t * (u * u), k.GetLane<2>());
 	}
 
 	static EdgeList edges(const Coeffs& coeffs) {
-		EdgeList edges;
-		edges.add({.phase = 0, .kind = Edge::Kind::JUMP}); // (sized by evaluating: 0 when there's nothing to jump)
+		EdgeList edges; // not `{}`, which zeroes its array. (The bump has none: smooth through its own wrap)
+		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
 		edges.add({.phase = coeffs.width, .kind = Edge::Kind::JUMP});
-		if (coeffs.softened) { // the triangle's foot and peak
-			edges.add({.phase = 0, .kind = Edge::Kind::CORNER});
-			edges.add({.phase = coeffs.width, .kind = Edge::Kind::CORNER});
-		}
 		return edges;
-	}
-
-private:
-	/// The block's colour and shape (at its middle), as coeffs() takes them
-	static float colour_of(const BlockParams& params) {
-		return std::min(std::abs((params.colour.start + params.colour.end) * 0.5f), 1.f);
-	}
-	static float shape_of(const BlockParams& params) {
-		return std::clamp((params.shape.start + params.shape.end) * 0.5f, 0.f, 1.f);
 	}
 };
 static_assert(OscillatorCore<SquareCore>);

@@ -22,14 +22,14 @@
 /// | Unit       | timbre                      | colour                  | shape                   | feedback        |
 /// |------------|-----------------------------|-------------------------|-------------------------|-----------------|
 /// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index        | Osc s feedback ("Shape")| Osc s feedback  |
-/// |            |                             | ("Colour", ±)           | for the saw and square  | ("Shape") for   |
+/// |            |                             | ("Colour", ±)           | for the saw             | ("Shape") for   |
 /// |            |                             |                         |                         | the sine        |
 /// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")  | Mod m feedback ("Shape")| (from shape)    |
 /// |            | its pitch                   |                         |                         |                 |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
-/// - The saw doesn't use colour (its menu isn't offered for it).
-/// - Osc s's shape is the saw's and square's shape, and the sine's feedback.
+/// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
+///   sine colour (toward sin³) and shape (its feedback). The menus of the controls a core doesn't use aren't offered.
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
 ///   sync. Warper 1 warps osc 1; warper 2 warps osc 2, or warper 1 if "Mod2 dest" is Mod1.
 /// - A warper's pitch is a ratio of its target's (Sound::analogWarpRatios). Sync swaps the two: the target sounds at
@@ -76,8 +76,10 @@ constexpr float kFullShape = 2.f * 5931642.f;
 [[gnu::always_inline]] inline void readOscillatorControls(VirtualAnalogControls& controls, int32_t s, Model model,
                                                           const std::array<int32_t, params::LOCAL_LAST>& values) {
 	const int32_t shape = values[params::LOCAL_CARRIER_0_FEEDBACK + s];
-	// The saw and square take their shape menu as their shape; the sine as feedback
-	const bool core_shape = model != Model::SINE;
+	// The saw takes its shape menu as its shape, the sine as its feedback; the square doesn't use it (its menu isn't
+	// offered), so neither, whatever it was left at
+	const bool core_shape = model == Model::SAW;
+	const bool feeds_back = model == Model::SINE;
 	controls.oscillators[s] = {
 	    // PW's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In this mode their menus
 	    // are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0 in the
@@ -87,7 +89,7 @@ constexpr float kFullShape = 2.f * 5931642.f;
 	    .shape = core_shape ? std::min(static_cast<float>(shape) / kFullShape, 1.f) : 0.f,
 	};
 	// The FM mode feeds back (output · feedback) >> 32 in 2^-24ths of a cycle, of a ±2^31 output
-	controls.oscillatorFeedback[s] = core_shape ? 0.f : static_cast<float>(shape) * 0x1p-25f;
+	controls.oscillatorFeedback[s] = feeds_back ? static_cast<float>(shape) * 0x1p-25f : 0.f;
 }
 
 /// The warpers' controls into @p controls, from their ratios in @p block
