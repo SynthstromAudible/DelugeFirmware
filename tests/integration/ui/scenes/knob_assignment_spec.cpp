@@ -29,6 +29,7 @@
 #include "support/song_fixture.h"
 
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/row_stack.h"
 
 #include "cppspec.hpp"
 
@@ -152,7 +153,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 			const bind::KnobFocus focus{.owner = bind::SoundFocus{
 			    .slot = {deluge::project::SlotAddress::Kind::DRUM, *drum->id()},
 			    .clip = deluge::project::ClipAddress{f.clip->id()},
-			    .row = deluge::project::NoteRowAddress{f.clip->id(), true, static_cast<int32_t>(*drum->id())},
+			    .row = *deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)),
 			    .kit = *kit->id()}};
 			size_t next = 0;
 			const auto found = disagreements(*f.song, focus, deluge::project::TrackAddress{*kit->id()},

@@ -76,6 +76,7 @@
 #include "model/note/note.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -3122,9 +3123,16 @@ int32_t AutomationView::getEffectiveLength(ModelStackWithTimelineCounter* modelS
 		effectiveLength = arrangerView.getMaxLength();
 	}
 	else if (outputType == OutputType::KIT && !getAffectEntire()) {
-		ModelStackWithNoteRow* modelStackWithNoteRow = ((InstrumentClip*)clip)->getNoteRowForSelectedDrum(modelStack);
-
-		effectiveLength = modelStackWithNoteRow->getLoopLength();
+		// The selected drum's row's length, or the clip's with no row
+		auto* kit = static_cast<Kit*>(clip->output);
+		Drum* selected = kit->selected_drum();
+		ModelStackWithNoteRow* modelStackWithNoteRow =
+		    selected != nullptr && selected->lane()
+		        ? deluge::bridge::drum_stack_on(*modelStack, *kit, static_cast<InstrumentClip*>(clip),
+		                                        *selected->lane())
+		        : nullptr;
+		effectiveLength =
+		    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getLoopLength() : clip->loopLength();
 	}
 	else {
 		// this will differ for a kit when in note row mode

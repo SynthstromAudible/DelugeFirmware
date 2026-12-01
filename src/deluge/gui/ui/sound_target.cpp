@@ -29,6 +29,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
@@ -77,15 +78,20 @@ ModelStackWithThreeMainThings* modelStackFor(const SoundTarget& target, void* me
 		return modelStack->addOtherTwoThingsButNoNoteRow(target.mod, target.params);
 	}
 	NoteRow* noteRow = nullptr;
-	int32_t noteRowIndex;
 	if (instrument->type == OutputType::KIT) {
 		Drum* selectedDrum = static_cast<Kit*>(instrument)->selected_drum();
 		if (selectedDrum) {
-			noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
+			noteRow = clip->getNoteRowForDrum(selectedDrum);
 		}
 	}
-	return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
-	                                                          noteRow, target.mod, target.params);
+	// The selected drum's row in the clip, or no row
+	ModelStackWithNoteRow* withRow =
+	    noteRow != nullptr ? deluge::bridge::row_stack_of(memory, *currentSong, *clip, *noteRow) : nullptr;
+	if (withRow == nullptr) {
+		return currentSong->setupModelStackWithCurrentClip(memory)->addOtherTwoThingsButNoNoteRow(target.mod,
+		                                                                                          target.params);
+	}
+	return withRow->addOtherTwoThings(target.mod, target.params);
 }
 
 AudioFileHolder* audioFileHolderFor(const SoundTarget& target) {

@@ -26,6 +26,7 @@
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_node.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "util/c_string.h"
 #include <optional>
 #include <span>
@@ -475,7 +476,11 @@ private:
 	Note* get_remembered_note(int32_t selection_index = -1);
 	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const EditPadPress& target);
 	EditPadPress remembered_notes[kEditPadPressBufferSize]{};
-	int32_t remembered_note_row_ids[kEditPadPressBufferSize]{};
+	/// The rows the remembered presses are on, by address: a row keeps its remembered press across a move.
+	std::optional<deluge::project::NoteRowAddress> remembered_rows[kEditPadPressBufferSize]{};
+	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when
+	///        the clip no longer holds it.
+	NoteRow* remembered_row(int32_t selection_index, int32_t* place = nullptr);
 	int32_t remembered_note_count = 0;
 
 	// note editor selected note pulsing

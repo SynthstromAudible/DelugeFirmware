@@ -36,7 +36,8 @@ public:
 	void performChange(ModelStackWithNoteRow* modelStack, Action* actionToRecordTo, int32_t oldPos,
 	                   bool hadIndependentPlayPosBefore);
 	int32_t backedUpLength;
-	int32_t noteRowId;
-	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	/// The row, by its id, which finds it again after the rows move; none for a row with no id, which undo cannot find.
 	std::optional<deluge::project::NoteRowId> rowId;
+	/// The clip the row is in, whatever clip is current when this reverts.
+	InstrumentClip* clip;
 };

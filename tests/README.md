@@ -87,6 +87,7 @@ builds only `golden-vt-render`.
 | idle-job-rates | integration | scenario | property | gate | an idle app runs each job only as often as it has work | platform, host-app, storage, model, ui, synth, effects | pr | app | ~5s |
 | render-song | integration | scenario | property | gate | a song must play as the device plays it | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
 | render-kit-fx | integration | scenario | property | gate | a kit's effect chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
+| render-kit-arp | integration | scenario | property | gate | a kit whose clip's arpeggiator is on plays its rows in their order, as recorded | platform, host-app, storage, model, dsp, synth, effects, render-data | pr | render | ~20s |
 | render-kit-fx-rebuilt | integration | scenario | property | gate | a kit renders as recorded with every drum rebuilt from its record (model::build_drum) | platform, host-app, storage, model, dsp, synth, effects, render-data | pr | render | ~20s |
 | render-kit-filters | integration | scenario | property | gate | a kit's filter chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
 | render-audio-track-filters | integration | scenario | property | gate | an audio track's filter chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |

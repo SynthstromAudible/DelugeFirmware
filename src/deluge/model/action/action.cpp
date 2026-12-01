@@ -206,15 +206,17 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, Mod
 }
 
 bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {
+	// The same row: by its id, which stays true after the rows move. A row with no id has no record to share.
+	const std::optional<deluge::project::NoteRowId> rowId = clip->row_id_at(noteRowId);
+	if (!rowId) {
+		return false;
+	}
 
 	for (Consequence** prevPointer = &firstConsequence; *prevPointer; prevPointer = &(*prevPointer)->next) {
 		Consequence* thisCons = *prevPointer;
 		if (thisCons->type == Consequence::NOTE_ARRAY_CHANGE) {
 			ConsequenceNoteArrayChange* thisNoteArrayChange = (ConsequenceNoteArrayChange*)thisCons;
-			// The same row: by its id where the record holds one, which stays true after the rows move
-			const bool sameRow = thisNoteArrayChange->rowId ? thisNoteArrayChange->rowId == clip->row_id_at(noteRowId)
-			                                                : thisNoteArrayChange->noteRowId == noteRowId;
-			if (thisNoteArrayChange->clip == clip && sameRow) {
+			if (thisNoteArrayChange->clip == clip && thisNoteArrayChange->rowId == rowId) {
 				if (moveToFrontIfFound) {
 					*prevPointer = thisCons->next;
 

@@ -185,6 +185,12 @@
   "rms_db": -21.19,
   "sha256": "b99ab3f1eb51338e3201484bcde52ea9077712cecda8fcafeabdcd541006c1e8"
  },
+ "RS_KIT_ARP": {
+  "frames": 384000,
+  "peak": 194266368,
+  "rms_db": -30.64,
+  "sha256": "652acd9b49c26ca1458282462c48826369a983192192f0d2cb69a53cc8bfc66b"
+ },
  "RS_KIT_COMP": {
   "frames": 384000,
   "peak": 844851968,

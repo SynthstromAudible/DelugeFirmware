@@ -385,7 +385,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(view.knobMode()).to_equal(0);
 		expect(view.knobFocus().vu_meter).to_be_true();
 
-		view.setModRegion(96, 48, 0);
+		view.setModRegion(96, 48);
 		expect(knobs->focus().region).to_equal(deluge::ui::controls::ModRegion{.pos = 96, .length = 48});
 
 		view.setModRegion();

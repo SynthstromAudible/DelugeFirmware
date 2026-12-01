@@ -858,8 +858,9 @@ bool buildCrucialSong() {
 		if (name == kCrucialDrumC) {
 			continue;
 		}
-		ModelStackWithNoteRow* rowStack = kitClip->getNoteRowForDrum(modelStack, drum);
-		NoteRow* row = (rowStack != nullptr) ? rowStack->getNoteRowAllowNull() : nullptr;
+		int32_t rowIndex = 0;
+		NoteRow* row = kitClip->getNoteRowForDrum(drum, &rowIndex);
+		ModelStackWithNoteRow* rowStack = modelStack->addNoteRow(rowIndex, row);
 		if (row == nullptr) {
 			return setupFailed("a crucial kit drum has no note row");
 		}

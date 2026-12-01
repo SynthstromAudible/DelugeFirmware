@@ -146,8 +146,9 @@ public:
 	///        region on a stopped clip grabs its params' values from @p pos.
 	/// @param pos         The region's start; `0xFFFFFFFF` (legacy's default) is "at the playhead".
 	/// @param length      The region's length; 0 for none.
-	/// @param note_row_id The held note's row id.
-	void set_mod_region(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t note_row_id = 0);
+	/// @param row         The held note's row.
+	void set_mod_region(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0,
+	                    std::optional<project::NoteRowAddress> row = std::nullopt);
 
 	/// @brief The mod button the knobs follow -- `View::getModKnobMode` (`origin/main:src/deluge/gui/views/view.cpp`).
 	/// @return The mode, or -1 with no focus (or a CV track's, which has no modes).

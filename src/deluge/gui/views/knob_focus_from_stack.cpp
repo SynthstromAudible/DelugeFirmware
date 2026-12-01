@@ -6,6 +6,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
@@ -56,7 +57,12 @@ deluge::ui::controls::KnobFocus drumFocus(::Kit& kit, ::SoundDrum& drum, const :
 	deluge::ui::controls::SoundFocus sound{.slot = {project::SlotAddress::Kind::DRUM, *drum.id()}, .kit = *kit.id()};
 	if (clip != nullptr) {
 		sound.clip = project::ClipAddress{clip->id()};
-		sound.row = project::NoteRowAddress{clip->id(), true, static_cast<int32_t>(*drum.id())};
+		if (clip->type == ClipType::INSTRUMENT) {
+			const auto& instrument_clip = static_cast<const ::InstrumentClip&>(*clip);
+			if (const ::NoteRow* row = const_cast<::InstrumentClip&>(instrument_clip).getNoteRowForDrum(&drum)) {
+				sound.row = bridge::address_of(instrument_clip, *row);
+			}
+		}
 	}
 	return {.owner = sound};
 }

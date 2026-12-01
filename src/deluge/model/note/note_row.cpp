@@ -4368,7 +4368,7 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 	// Only if this exact TimelineCounter and NoteRow is having automation step-edited, we can set the value for
 	// just a region.
-	if (view.stepEditRegionHolds(*modelStackWithAutoParam->getTimelineCounter(), modelStackWithAutoParam->noteRowId)) {
+	if (view.stepEditRegionHolds(*modelStackWithAutoParam->getTimelineCounter(), *this)) {
 
 		// As well as just setting values now, InstrumentClipView keeps a record, for in case the user then
 		// releases the note, in which case we'll want the values from when they pressed hardest etc.

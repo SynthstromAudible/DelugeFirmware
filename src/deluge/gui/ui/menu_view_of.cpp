@@ -32,7 +32,10 @@ deluge::ui::scenes::services::MenuView menuViewOf(::Clip* clip) {
 			if (selected != nullptr && selected->id()) {
 				view.selected_row = *selected->id();
 				view.selected_row_type = selected->type;
-				view.row_in_clip = instrumentClip->getNoteRowForDrum(const_cast<Drum*>(selected)) != nullptr;
+				if (const NoteRow* row = instrumentClip->getNoteRowForDrum(const_cast<Drum*>(selected))) {
+					view.row_in_clip = true;
+					view.selected_note_row = row->row_id();
+				}
 			}
 		}
 	}

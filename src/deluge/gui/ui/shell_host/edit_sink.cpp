@@ -120,15 +120,9 @@ void kit_arp_note_off(Kit* kit) {
 	if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
 		return;
 	}
-	int32_t note_row_index = 0;
-	NoteRow* note_row = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(kit->selected_drum(), &note_row_index);
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	auto* stack = reinterpret_cast<ModelStack*>(memory);
-	const deluge::model::LaneOwner mod = deluge::model::owner_of(*kit->selected_drum());
-	ParamManager* params = note_row != nullptr ? &note_row->paramManager : nullptr;
-	kit->noteOffPreKitArp(
-	    stack->addTimelineCounter(clip)->addNoteRow(note_row_index, note_row)->addOtherTwoThings(mod, params),
-	    kit->selected_drum());
+	if (const std::optional<deluge::project::KitRowId> lane = kit->selected_drum()->lane()) {
+		kit->note_off_pre_arp(*currentSong, *static_cast<InstrumentClip*>(clip), *lane);
+	}
 }
 
 /// @brief Whether another of @p owner's siblings already has @p name: another clip of the clip's track, another audio

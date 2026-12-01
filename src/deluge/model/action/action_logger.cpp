@@ -949,7 +949,7 @@ bool ActionLogger::undoJustOneConsequencePerNoteRow(ModelStack* modelStack) {
 			const auto& first = *static_cast<ConsequenceNoteArrayChange*>(firstConsequence);
 			// The same row: by the records' row ids where both hold one
 			const auto sameRow = [&](const ConsequenceNoteArrayChange& other) {
-				return first.rowId && other.rowId ? first.rowId == other.rowId : first.noteRowId == other.noteRowId;
+				return first.rowId && first.rowId == other.rowId;
 			};
 
 			for (Consequence* thisConsequence = firstConsequence->next; thisConsequence;

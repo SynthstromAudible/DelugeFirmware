@@ -25,6 +25,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
@@ -449,7 +450,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		side.focus = {.owner = bind::SoundFocus{
 		    .slot = {deluge::project::SlotAddress::Kind::DRUM, *drum->id()},
 		    .clip = deluge::project::ClipAddress{a.clip->id()},
-		    .row = deluge::project::NoteRowAddress{a.clip->id(), true, static_cast<int32_t>(*drum->id())},
+		    .row = *deluge::bridge::address_of(*a.clip, *a.clip->getNoteRowForDrum(drum)),
 		    .kit = *kit->id()}};
 		side.mode_owner = deluge::project::TrackAddress{*kit->id()};
 		const auto found = push_everything(side, "kit row", knob_recorded::kKitRowPushes);

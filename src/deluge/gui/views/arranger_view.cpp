@@ -88,6 +88,7 @@
 #include "util/c_string.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/string.h"
 #include "util/try.h"
 #include <algorithm>
 #include <cstdint>
@@ -752,43 +753,31 @@ drawNormally:
 	}
 }
 
-ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStack, Kit* kit) {
-
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(kit->getActiveClip());
-
-	ModelStackWithNoteRow* modelStackWithNoteRow;
-
-	if (kit->getActiveClip()) {
-
-		InstrumentClip* instrumentClip = (InstrumentClip*)kit->getActiveClip();
-		modelStackWithNoteRow = instrumentClip->getNoteRowForDrumName(modelStackWithTimelineCounter, "SNAR");
-		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (kit->selected_drum()) {
-				modelStackWithNoteRow =
-				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selected_drum());
-			}
-			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-				modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, &instrumentClip->noteRows[0]);
-			}
-		}
-	}
-	else {
-		modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, nullptr);
-	}
-
-	return modelStackWithNoteRow;
-}
-
 Drum* ArrangerView::getDrumForAudition(Kit* kit) {
-	Drum* drum = kit->getDrumFromName("SNAR");
-	if (!drum) {
-		drum = kit->selected_drum();
+	auto* clip = static_cast<InstrumentClip*>(kit->getActiveClip());
+	if (clip == nullptr) {
+		Drum* drum = kit->getDrumFromName("SNAR");
 		if (!drum) {
-			drum = kit->drum_at(0);
+			drum = kit->selected_drum();
+			if (!drum) {
+				drum = kit->drum_at(0);
+			}
+		}
+		return drum;
+	}
+	// The clip's row for a sound drum named SNAR with its params, else the selected drum's row, else the clip's first
+	// row: that row's drum, none for a row with no drum.
+	for (NoteRow& row : clip->noteRows) {
+		if (row.drum != nullptr && row.drum->type == DrumType::SOUND
+		    && row.paramManager.containsAnyMainParamCollections()
+		    && deluge::string::caselessEquals(static_cast<SoundDrum*>(row.drum)->name(), "SNAR")) {
+			return row.drum;
 		}
 	}
-
-	return drum;
+	if (kit->selected_drum() != nullptr && clip->getNoteRowForDrum(kit->selected_drum()) != nullptr) {
+		return kit->selected_drum();
+	}
+	return clip->noteRows.empty() ? nullptr : clip->noteRows[0].drum;
 }
 
 void ArrangerView::beginAudition(Output* output) {
@@ -807,23 +796,10 @@ void ArrangerView::beginAudition(Output* output) {
 		if (instrument->type == OutputType::KIT) {
 
 			Kit* kit = (Kit*)instrument;
-			ModelStackWithNoteRow* modelStackWithNoteRow = getNoteRowForAudition(modelStack, kit);
-
-			Drum* drum;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-
-			if (noteRow) {
-				drum = noteRow->drum;
-				if (drum && drum->type == DrumType::SOUND && !noteRow->paramManager.containsAnyMainParamCollections()) {
-					FREEZE_WITH_ERROR("E324"); // Vinz got this! I may have since fixed.
-				}
-			}
-			else {
-				drum = getDrumForAudition(kit);
-			}
-
-			if (drum) {
-				kit->beginAuditioningforDrum(modelStackWithNoteRow, drum, kit->defaultVelocity, zeroMPEValues);
+			Drum* drum = getDrumForAudition(kit);
+			if (drum != nullptr && drum->lane()) {
+				kit->audition_on(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane(),
+				                 kit->defaultVelocity, zeroMPEValues);
 			}
 		}
 		else {
@@ -851,20 +827,9 @@ void ArrangerView::endAudition(Output* output, bool evenIfPlaying) {
 		if (instrument->type == OutputType::KIT) {
 
 			Kit* kit = (Kit*)instrument;
-			ModelStackWithNoteRow* modelStackWithNoteRow = getNoteRowForAudition(modelStack, kit);
-
-			Drum* drum;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-
-			if (noteRow) {
-				drum = noteRow->drum;
-			}
-			else {
-				drum = getDrumForAudition(kit);
-			}
-
-			if (drum) {
-				kit->endAuditioningForDrum(modelStackWithNoteRow, drum);
+			Drum* drum = getDrumForAudition(kit);
+			if (drum != nullptr && drum->lane()) {
+				kit->audition_off(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane());
 			}
 		}
 		else {

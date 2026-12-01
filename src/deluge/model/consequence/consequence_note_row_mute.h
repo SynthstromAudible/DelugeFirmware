@@ -30,8 +30,7 @@ public:
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
-	int32_t noteRowId;
-	/// The row\'s id, which finds it again after the rows move (noteRowId is where it was then).
+	/// The row, by its id, which finds it again after the rows move; none for a row with no id, which undo cannot find.
 	std::optional<deluge::project::NoteRowId> rowId;
 	InstrumentClip* clip;
 };

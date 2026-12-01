@@ -152,7 +152,7 @@ void forEachSettingAddress(
 		auto& instrumentClip = *static_cast<::InstrumentClip*>(clip);
 		for (int32_t i = 0; ::NoteRow* row = instrumentClip.noteRows.tryGet(i); i++) {
 			if (const auto address = deluge::bridge::noteRowAddressOf(*row, instrumentClip, song)) {
-				visitGroup({SettingGroupId::NOTE_ROW, *address}, address->clip_id, nullptr);
+				visitGroup({SettingGroupId::NOTE_ROW, *address}, std::to_underlying(address->clip), nullptr);
 			}
 		}
 	}
@@ -178,15 +178,12 @@ bool comparesBendRange(::Song& song, const SettingAddress& address, std::string_
 	}
 	const auto& row = std::get<deluge::project::NoteRowAddress>(address.owner);
 	for (::Clip* clip : AllClips::everywhere(&song)) {
-		if (clip->id() != row.clip_id || clip->type != ClipType::INSTRUMENT) {
+		if (clip->id() != std::to_underlying(row.clip) || clip->type != ClipType::INSTRUMENT) {
 			continue;
 		}
 		auto& instrumentClip = *static_cast<::InstrumentClip*>(clip);
 		for (int32_t i = 0; ::NoteRow* noteRow = instrumentClip.noteRows.tryGet(i); i++) {
-			const bool matches =
-			    row.is_kit ? noteRow->drum != nullptr && noteRow->drum->id() == static_cast<uint32_t>(row.row_key)
-			               : noteRow->y() == row.row_key;
-			if (matches) {
+			if (noteRow->row_id() == row.row) {
 				return noteRow->paramManager.getExpressionParamSet() != nullptr;
 			}
 		}

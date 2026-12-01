@@ -160,7 +160,7 @@ describe arp_targets("the arp menus edit the arp their root names", ${
 		spec::SongFixture f = spec::make_kit_song();
 		auto* drum = spec::add_drum<SoundDrum>(f);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		PatchedParamSet* patched = getModelStackFromSoundDrum(memory, drum)->paramManager->getPatchedParamSet();
+		PatchedParamSet* patched = spec::drum_stack(memory, *drum)->paramManager->getPatchedParamSet();
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
 		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(

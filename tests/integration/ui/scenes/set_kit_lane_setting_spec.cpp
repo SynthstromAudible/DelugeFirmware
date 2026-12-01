@@ -94,7 +94,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 		Lanes l;
 		// The second row's envelope never sustains (no sustain, and a release no shorter than its decay): it holds no tails.
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		PatchedParamSet* patched = getModelStackFromSoundDrum(memory, l.second)->paramManager->getPatchedParamSet();
+		PatchedParamSet* patched = spec::drum_stack(memory, *l.second)->paramManager->getPatchedParamSet();
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
 		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(

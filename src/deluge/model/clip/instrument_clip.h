@@ -134,10 +134,8 @@ public:
 	///        must find its row again after the rows move.
 	/// @return The row's id; none when no row is named or it has none.
 	[[nodiscard]] std::optional<deluge::project::NoteRowId> row_id_at(int32_t stack_id);
-	/// @brief Bring @p stack_id up to date with the row @p row_id names: its index or y now. A record without a row id
-	///        (a row made before ids, which never moves) keeps @p stack_id.
-	/// @return False when the row is gone.
-	[[nodiscard]] bool follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id);
+	/// @brief The row whose id is @p row_id, and its place among the rows now; nullptr when the clip holds none.
+	[[nodiscard]] NoteRow* find_row(deluge::project::NoteRowId row_id, int32_t* place = nullptr);
 	NoteRow* getNoteRowFromId(int32_t id);
 	/// Return true if successfully shifted. Instrument clips always succeed
 	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
@@ -226,8 +224,6 @@ public:
 	uint32_t getWrapEditLevel();
 	ModelStackWithNoteRow* getNoteRowForYNote(int32_t yNote, ModelStackWithTimelineCounter* modelStack);
 	NoteRow* getNoteRowForYNote(int32_t, int32_t* getIndex = nullptr);
-	ModelStackWithNoteRow* getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack);
-	ModelStackWithNoteRow* getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum);
 	/// @brief The row of @p drum: on the interaction tier the row whose link names it, else (the render, or a clip with
 	///        no records) the row playing it (row_playing).
 	NoteRow* getNoteRowForDrum(Drum* drum, int32_t* getIndex = nullptr);

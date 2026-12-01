@@ -38,8 +38,9 @@ inline constexpr project::ClipAddress kKitClip{41};
 inline constexpr project::LaneAddress kSoundLane{kKit, kDrum.id};
 inline constexpr project::LaneAddress kMidiLane{kKit, 42};
 inline constexpr project::LaneAddress kGateLane{kKit, 43};
-inline constexpr project::NoteRowAddress kSoundRow{
-    .clip_id = kKitClip.clip_id, .is_kit = true, .row_key = static_cast<int32_t>(kDrum.id)};
+/// The kit clip's row playing kDrum.
+inline constexpr project::NoteRowAddress kSoundRow{.clip = project::ClipId{kKitClip.clip_id},
+                                                   .row = project::NoteRowId{44}};
 /// The device's default bend ranges the fixture's track facts give (main, MPE).
 inline constexpr int32_t kDeviceBendRange = 7;
 inline constexpr int32_t kDeviceBendRangeMpe = 30;

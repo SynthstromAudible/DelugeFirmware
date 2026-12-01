@@ -46,6 +46,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
@@ -615,8 +616,26 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	}
 }
 
-void Kit::removeDrumFromKitArpeggiator(int32_t drumIndex) {
-	arpeggiator.removeDrumIndex(getArpSettings(), drumIndex);
+void Kit::rederive_arp() {
+	ArpeggiatorSettings* settings = getArpSettings();
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr || settings == nullptr) {
+		return;
+	}
+	const auto lane_at = [clip](int32_t code) -> std::optional<deluge::project::KitRowId> {
+		const NoteRow* row = code >= 0 && code < std::ssize(clip->noteRows) ? &clip->noteRows[code] : nullptr;
+		return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
+	};
+	const auto place_of = [clip](deluge::project::KitRowId lane) -> int32_t {
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			const Drum* drum = clip->noteRows[i].drum;
+			if (drum != nullptr && drum->lane() == lane) {
+				return i;
+			}
+		}
+		return -1;
+	};
+	(void)arpeggiator.rederive(settings, lane_at, place_of);
 }
 
 void Kit::removeDrum(Drum* drum) {
@@ -911,6 +930,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 	if (arpSettings == nullptr) {
 		return;
 	}
+	rederive_arp();
 	playKitArpValues(*arpSettings, *paramManager);
 
 	if (arpSettings->mode != ArpMode::OFF) {
@@ -1248,6 +1268,7 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
+	rederive_arp();
 	playKitArpValues(*arpSettings, *paramManager);
 
 	ArpReturnInstruction kitInstruction;
@@ -1408,6 +1429,7 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate, samplesLate);
 		return;
 	}
+	rederive_arp();
 	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
 	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
 		// Check if kit arp is bypassed
@@ -1430,6 +1452,9 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		// If kit arp not bypassed, execute instruction
 		kitInstruction.sampleSyncLengthOn = sampleSyncLength;
 		arpeggiator.noteOn(arpSettings, drumIndex, velocity, &kitInstruction, fromMIDIChannel, mpeValues);
+		if (const std::optional<deluge::project::KitRowId> lane = thisNoteRow->drum->lane()) {
+			arpeggiator.hold_lane(drumIndex, *lane);
+		}
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Set the invertReverse flag for the drum arpeggiator
 			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
@@ -1450,6 +1475,7 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 		drum->noteOff(modelStack, velocity);
 		return;
 	}
+	rederive_arp();
 	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
 	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
 		// Check if kit arp is bypassed
@@ -1549,8 +1575,10 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		if (clip == nullptr) {
 			return modelStack->addNoteRow(0, nullptr);
 		}
-		ModelStackWithNoteRow* withRow = clip->getNoteRowForDrum(modelStack, thisDrum);
-		return withRow->getNoteRowAllowNull() != nullptr ? withRow : nullptr;
+		const std::optional<deluge::project::KitRowId> lane = thisDrum->lane();
+		ModelStackWithNoteRow* withRow =
+		    lane ? deluge::bridge::drum_stack_on(*modelStack, *this, clip, *lane) : nullptr;
+		return withRow != nullptr && withRow->getNoteRowAllowNull() != nullptr ? withRow : nullptr;
 	};
 
 	// Note-on
@@ -1629,9 +1657,12 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable
 		// both does not confuse the two.
 		else if (instrumentClip && on) {
 
-			ModelStackWithNoteRow* modelStackWithNoteRow = instrumentClip->getNoteRowForDrum(modelStack, thisDrum);
+			ModelStackWithNoteRow* modelStackWithNoteRow =
+			    thisDrum->lane() ? deluge::bridge::drum_stack_on(*modelStack, *this, instrumentClip, *thisDrum->lane())
+			                     : nullptr;
 
-			NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+			NoteRow* thisNoteRow =
+			    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 
 			if (thisNoteRow) {
 				instrumentClip->toggleNoteRowMute(modelStackWithNoteRow);
@@ -1908,15 +1939,9 @@ bool Kit::isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) {
 
 void Kit::stopAnyAuditioning(ModelStack* modelStack) {
 
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(activeClip);
-
 	for (Drum* thisDrum : drums()) {
-		if (thisDrum->auditioned) {
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    activeClip ? ((InstrumentClip*)activeClip)->getNoteRowForDrum(modelStackWithTimelineCounter, thisDrum)
-			               : modelStackWithTimelineCounter->addNoteRow(0, nullptr);
-
-			endAuditioningForDrum(modelStackWithNoteRow, thisDrum);
+		if (thisDrum->auditioned && thisDrum->lane()) {
+			audition_off(*modelStack->song, static_cast<InstrumentClip*>(activeClip), *thisDrum->lane());
 		}
 	}
 }
@@ -1930,55 +1955,47 @@ bool Kit::isAnyAuditioningHappening() {
 	return false;
 }
 
-// You must supply noteRow if there is an activeClip with a NoteRow for that Drum. The TimelineCounter should be the
-// activeClip. Drum must not be NULL - check first if not sure!
-void Kit::beginAuditioningforDrum(ModelStackWithNoteRow* modelStack, Drum* drum, int32_t velocity,
-                                  int16_t const* mpeValues, int32_t fromMIDIChannel) {
-	if (!drum) {
+void Kit::audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowId lane, int32_t velocity,
+                      const int16_t* mpe, int32_t from_channel) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack = deluge::bridge::drum_stack_at(memory, song, *this, clip, lane);
+	if (stack == nullptr) {
 		return;
 	}
-	ParamManager* paramManagerForDrum = nullptr;
-
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+	Drum* drum = this->drum(lane);
+	NoteRow* noteRow = stack->getNoteRowAllowNull();
 
 	// don't audition this note row if there is a drone note that is currently sounding
-	if (noteRow) {
-		if (noteRow->isDroning(modelStack->getLoopLength()) && noteRow->sequenced) {
+	if (noteRow != nullptr) {
+		if (noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
 			return;
 		}
-
-		paramManagerForDrum = &noteRow->paramManager;
-		if (!paramManagerForDrum->containsAnyMainParamCollections() && drum->type == DrumType::SOUND) {
+		if (!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND) {
 			FREEZE_WITH_ERROR("E313"); // Vinz got this!
 		}
 	}
-	else {
-		if (drum->type == DrumType::SOUND) {
-			paramManagerForDrum = modelStack->song->live.param_backup.getPreferablyWithClip(*drum, NULL);
-			if (!paramManagerForDrum) {
-				// Ron got this, June 2020, while "dragging" a row vertically in arranger
-				FREEZE_WITH_ERROR("E314");
-			}
-		}
+	else if (drum->type == DrumType::SOUND && stack->paramManager == nullptr) {
+		// Ron got this, June 2020, while "dragging" a row vertically in arranger
+		FREEZE_WITH_ERROR("E314");
 	}
 
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThings(deluge::model::owner_of(*drum), paramManagerForDrum);
+	noteOnPreKitArp(stack, drum, velocity, mpe, from_channel);
 
-	noteOnPreKitArp(modelStackWithThreeMainThings, drum, velocity, mpeValues, fromMIDIChannel);
-
-	if (!activeClip || ((InstrumentClip*)activeClip)->allowNoteTails(modelStack)) {
+	if (!activeClip || ((InstrumentClip*)activeClip)->allowNoteTails(stack)) {
 		drum->auditioned = true;
 	}
 
-	drum->lastMIDIChannelAuditioned = fromMIDIChannel;
+	drum->lastMIDIChannelAuditioned = from_channel;
 }
 
-// Check that it's auditioned before calling this if you don't want it potentially sending an extra note-off in some
-// rare cases. You must supply noteRow if there is an activeClip with a NoteRow for that Drum. The TimelineCounter
-// should be the activeClip.
-void Kit::endAuditioningForDrum(ModelStackWithNoteRow* modelStack, Drum* drum, int32_t velocity) {
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+void Kit::audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRowId lane) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack = deluge::bridge::drum_stack_at(memory, song, *this, clip, lane);
+	if (stack == nullptr) {
+		return;
+	}
+	Drum* drum = this->drum(lane);
+	NoteRow* noteRow = stack->getNoteRowAllowNull();
 
 	drum->auditioned = false;
 	drum->lastMIDIChannelAuditioned = MIDI_CHANNEL_NONE; // So it won't record any more MPE
@@ -1986,34 +2003,34 @@ void Kit::endAuditioningForDrum(ModelStackWithNoteRow* modelStack, Drum* drum, i
 
 	// here we check if this note row has a drone note that is currently sounding
 	// in which case we don't want to stop it from sounding
-	if (noteRow && noteRow->isDroning(modelStack->getLoopLength()) && noteRow->sequenced) {
+	if (noteRow != nullptr && noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
 		return;
 	}
 
-	ParamManager* paramManagerForDrum = nullptr;
-
-	if (drum->type == DrumType::SOUND) {
-		if (noteRow) {
-			paramManagerForDrum = &noteRow->paramManager;
-			goto gotParamManager;
-		}
-
-		// If still here, haven't found paramManager yet
-		paramManagerForDrum = modelStack->song->live.param_backup.getPreferablyWithClip(*drum, NULL);
-		if (!paramManagerForDrum) {
-			FREEZE_WITH_ERROR("E312"); // Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
-		}
+	if (drum->type == DrumType::SOUND && noteRow == nullptr && stack->paramManager == nullptr) {
+		FREEZE_WITH_ERROR("E312"); // Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
 	}
 
-gotParamManager:
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThings(deluge::model::owner_of(*drum), paramManagerForDrum);
-
-	noteOffPreKitArp(modelStackWithThreeMainThings, drum);
+	noteOffPreKitArp(stack, drum);
 
 	if (activeClip) {
 		activeClip->expectEvent(); // Because the absence of auditioning here means sequenced notes may play
+	}
+}
+
+void Kit::note_on_pre_arp(Song& song, InstrumentClip& clip, deluge::project::KitRowId lane, int32_t velocity,
+                          const int16_t* mpe, int32_t from_channel, uint32_t sample_sync_length, int32_t ticks_late,
+                          uint32_t samples_late) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (ModelStackWithThreeMainThings* stack = deluge::bridge::drum_stack_at(memory, song, *this, &clip, lane)) {
+		noteOnPreKitArp(stack, drum(lane), velocity, mpe, from_channel, sample_sync_length, ticks_late, samples_late);
+	}
+}
+
+void Kit::note_off_pre_arp(Song& song, InstrumentClip& clip, deluge::project::KitRowId lane, int32_t velocity) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (ModelStackWithThreeMainThings* stack = deluge::bridge::drum_stack_at(memory, song, *this, &clip, lane)) {
+		noteOffPreKitArp(stack, drum(lane), velocity);
 	}
 }
 
@@ -2062,11 +2079,13 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
                                                               bool forEdit) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
-	if (selected_drum() && selected_drum()->type == DrumType::SOUND) { // no automation for MIDI or CV kit drum types
+	// no automation for MIDI or CV kit drum types
+	if (selected_drum() && selected_drum()->type == DrumType::SOUND && selected_drum()->lane()) {
 
-		ModelStackWithNoteRow* modelStackWithNoteRow = ((InstrumentClip*)clip)->getNoteRowForSelectedDrum(modelStack);
+		ModelStackWithNoteRow* modelStackWithNoteRow = deluge::bridge::drum_stack_on(
+		    *modelStack, *this, static_cast<InstrumentClip*>(clip), *selected_drum()->lane());
 
-		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
+		if (modelStackWithNoteRow != nullptr && modelStackWithNoteRow->getNoteRowAllowNull()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;
 
 			if (useMenuStack) {

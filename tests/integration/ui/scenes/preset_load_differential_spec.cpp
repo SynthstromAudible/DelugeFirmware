@@ -400,7 +400,7 @@ public:
 		}
 		if (spec_.opens == Opens::SynthToRow) {
 			deluge::gui::shell_host::bind_preset_load_kit_row(song_.song.instrument, song_.song.clip, song_.drum,
-			                                                  song_.row, song_.row_index);
+			                                                  *song_.row);
 		}
 		else {
 			deluge::gui::shell_host::bind_preset_load_instrument(opened_type(spec_.opens), song_.song.instrument,

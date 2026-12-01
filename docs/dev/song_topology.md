@@ -211,6 +211,24 @@ A clip row's drum is found by its link: on the interaction tier `InstrumentClip:
 changes and held to it by the track table's shadow at every block start and job end), since a link is written with the
 render running.
 
+Outside the engine's own row methods a clip row is named by its address, `project::NoteRowAddress` (its clip's id and
+its own `NoteRowId`, for every row whatever drum it plays), and a kit lane by its `KitRowId`. Setting owners, Edits'
+targets, the held step-edit region, the note editor's remembered rows, a preset load into a kit row and undo records
+keep those, never a row's place, so they name the same row across an insert, a move or a drum change. The row bridge
+(`model/project_bridge/row_stack.h`) is the one place an id becomes a note-row or drum stack: `address_of`, `row_at`
+and `row_stack_at` for a row, `row_stack_of` for a row in hand, and `drum_stack_at` / `drum_stack_on` for a lane (its
+row in the clip and the row's params, or the song's backup of a sound drum's with no row). Its stack return is
+transitional, and goes with the engine methods that take a stack; the layer rule `note-row-stacks` counts the
+stack-building calls outside the bridge and may only fall.
+
+The kit is played by lane: `Kit::audition_on` / `audition_off` (a pad, a MIDI note, the arranger's audition) and
+`note_on_pre_arp` / `note_off_pre_arp` (the shell host) take a `KitRowId`; a row's playback passes its own stack. The
+kit arpeggiator holds each note by its lane; its code, the row's place in the kit's active clip that the arpeggiator
+sorts and steps by, is derived. At every use (a note-on or note-off, the render's and the tick's step)
+`Kit::rederive_arp` checks that each held note's row is still at its code, reading the rows' cached drums as the
+render does, and when one is not it derives every code again from its lane, ends a note whose lane has no row and
+re-sorts; no row writer knows the arpeggiator exists. A lane with no row in the active clip does not play, as on main.
+
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
 params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
 let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
