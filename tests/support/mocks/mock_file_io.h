@@ -18,7 +18,11 @@ void mock_file_io_reset();
 /// @param status The status to return in place of the normal result.
 void mock_file_io_inject_status(const char* path, DelugeStatus status);
 
+/// @brief Test-only: force a rename of @p old_path to fail with @p status, leaving its opens alone (a write that
+///        succeeds and then cannot be renamed into place).
+void mock_file_io_inject_rename_status(const char* old_path, DelugeStatus status);
+
 /// @brief Test-only: drop all injections set via mock_file_io_inject_status().
 ///
-/// Also done by mock_file_io_reset().
+/// Also done by mock_file_io_reset(). Clears the rename-only injections too.
 void mock_file_io_clear_injections();

@@ -74,6 +74,7 @@ enum class CacheMiss : uint8_t {
 	BAD_SHAPE,     ///< Frames or samples that are not the kind's for its source, or a file longer than its samples.
 	BAD_GAIN,      ///< A gain not finite or outside [0, 2].
 	SHORT,         ///< A file shorter than its header and samples (a torn write).
+	NO_MEMORY,     ///< No block for the samples (the build that follows may still find one).
 };
 
 /// @brief Writes @p header little-endian: magic "DWTC", u16 format version, u16 build revision, u8 kind, u8 byte depth,

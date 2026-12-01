@@ -139,6 +139,7 @@ uint8_t pack_fat_attrs(const MockEntry& entry) {
 }
 
 std::map<std::string, DelugeStatus> g_injected;
+std::map<std::string, DelugeStatus> g_injected_rename; ///< rename-only injections, by old path
 
 // DELUGE_OK when no injection applies, otherwise the injected failure.
 DelugeStatus injectedFor(const char* path) {
@@ -158,14 +159,20 @@ void mock_file_io_reset() {
 	g_open_dirs.clear();
 	g_open_dirs_gen.clear();
 	g_injected.clear();
+	g_injected_rename.clear();
 }
 
 void mock_file_io_inject_status(const char* path, DelugeStatus status) {
 	g_injected[std::string{path}] = status;
 }
 
+void mock_file_io_inject_rename_status(const char* old_path, DelugeStatus status) {
+	g_injected_rename[std::string{old_path}] = status;
+}
+
 void mock_file_io_clear_injections() {
 	g_injected.clear();
+	g_injected_rename.clear();
 }
 
 extern "C" {
@@ -340,6 +347,9 @@ DelugeStatus deluge_efatfs_unlink(const char* path) noexcept {
 DelugeStatus deluge_efatfs_rename(const char* old_path, const char* new_path) noexcept {
 	if (DelugeStatus injected = injectedFor(old_path); injected != DELUGE_OK) {
 		return injected;
+	}
+	if (auto it = g_injected_rename.find(std::string{old_path}); it != g_injected_rename.end()) {
+		return it->second;
 	}
 	std::string o(old_path), n(new_path);
 	auto it = g_entries.find(o);
