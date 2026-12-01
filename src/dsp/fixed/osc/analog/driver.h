@@ -62,101 +62,6 @@ enum class FeedbackPath : uint8_t {
 
 namespace driver_internal {
 
-/// One param ramped across a block: one sample's value, or walked 4 samples at a time with a Cursor
-class ParamRamp {
-public:
-	/// @param per_n 1 / the block's length
-	ParamRamp(BlockParams::Ramp ramp, float per_n) : start_{ramp.start}, per_sample_{(ramp.end - ramp.start) * per_n} {}
-
-	/// Sample @p k's value
-	[[nodiscard]] float at(int32_t k) const { return start_ + (per_sample_ * static_cast<float>(k + 1)); }
-
-	/// Walks the ramp 4 samples at a time. Made in the loop that reads it, so a param the core never reads costs
-	/// nothing
-	class Cursor {
-	public:
-		explicit Cursor(const ParamRamp& ramp)
-		    : value_{Argon<float>{ramp.start_}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, ramp.per_sample_)},
-		      step_{ramp.per_sample_ * 4.f} {}
-		/// The next 4 samples' values
-		[[nodiscard]] Argon<float> lanes() const { return value_; }
-		void advance() { value_ = value_ + step_; }
-
-	private:
-		Argon<float> value_;
-		Argon<float> step_;
-	};
-	[[nodiscard]] Cursor cursor() const { return Cursor{*this}; }
-
-	/// The same ramp from sample @p first on, as if that were sample 0
-	[[nodiscard]] ParamRamp from(int32_t first) const {
-		ParamRamp later = *this;
-		later.start_ = at(first - 1);
-		return later;
-	}
-
-private:
-	float start_;
-	float per_sample_;
-};
-
-/// The three params' ramps
-class ParamRamps {
-public:
-	/// @param per_n 1 / the block's length
-	ParamRamps(const BlockParams& params, float per_n)
-	    : timbre_{params.timbre, per_n}, colour_{params.colour, per_n}, shape_{params.shape, per_n}, per_n_{per_n} {}
-
-	/// Walks all three 4 samples at a time
-	class Cursor {
-	public:
-		explicit Cursor(const ParamRamps& ramps)
-		    : timbre_{ramps.timbre_}, colour_{ramps.colour_}, shape_{ramps.shape_} {}
-		/// Lanes for the next 4 samples at @p phase
-		[[nodiscard]] Lanes lanes(Argon<uint32_t> phase) const {
-			return {.phase = phase, .timbre = timbre_.lanes(), .colour = colour_.lanes(), .shape = shape_.lanes()};
-		}
-		void advance() {
-			timbre_.advance();
-			colour_.advance();
-			shape_.advance();
-		}
-
-	private:
-		ParamRamp::Cursor timbre_;
-		ParamRamp::Cursor colour_;
-		ParamRamp::Cursor shape_;
-	};
-	[[nodiscard]] Cursor cursor() const { return Cursor{*this}; }
-
-	/// Lanes at sample @p k's params, all four lanes at @p phase
-	[[nodiscard]] Lanes lanes_at(Argon<uint32_t> phase, int32_t k) const {
-		return {.phase = phase,
-		        .timbre = Argon<float>{timbre_.at(k)},
-		        .colour = Argon<float>{colour_.at(k)},
-		        .shape = Argon<float>{shape_.at(k)}};
-	}
-	/// 1 / the block's length
-	[[nodiscard]] float per_n() const { return per_n_; }
-
-	/// The ramps over samples @p first to @p end − 1 only, as if they were a block of their own (a synced unit's
-	/// stretch between restarts)
-	[[nodiscard]] ParamRamps part(int32_t first, int32_t end) const {
-		ParamRamps part = *this;
-		part.timbre_ = timbre_.from(first);
-		part.colour_ = colour_.from(first);
-		part.shape_ = shape_.from(first);
-		part.per_n_ = 1.f / static_cast<float>(end - first);
-		return part;
-	}
-
-private:
-	ParamRamp timbre_;
-	ParamRamp colour_;
-	ParamRamp shape_;
-	float per_n_;
-};
-
 /// How far around an edge the driver looks to measure a corner's slopes: 1/256 of a cycle
 inline constexpr uint32_t kSlopeSpan = 1u << 24;
 /// A slope measured over kSlopeSpan, per cycle
@@ -170,10 +75,10 @@ struct EdgeSize {
 
 /// The size of the edge at @p phase, from evaluating the core around it
 template <OscillatorCore C>
-[[gnu::always_inline]] inline EdgeSize edge_size(const typename C::Coeffs& coeffs, const Lanes& at_params,
+[[gnu::always_inline]] inline EdgeSize edge_size(const typename C::Coeffs& coeffs, const Lanes<>& at_params,
                                                  uint32_t phase) {
 	// Just before the edge, at it (the value after), and a little way either side for the slopes
-	Lanes around = at_params;
+	Lanes<> around = at_params;
 	around.phase = Argon<uint32_t>{phase - 1u, phase, phase - kSlopeSpan, phase + kSlopeSpan};
 	Argon<float> v = C::evaluate(coeffs, around); // not const: Argon's GetLane needs it mutable
 	const float before = v.GetLane<0>();
@@ -296,13 +201,11 @@ template <typename F>
 template <OscillatorCore C>
 void render_ramp(float* out, int32_t n, uint32_t phase, uint32_t increment, const typename C::Coeffs coeffs,
                  const ParamRamps& ramps) {
-	auto params = ramps.cursor();
 	auto phases = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
 	const Argon<uint32_t> step{increment * 4};
 	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, params.lanes(phases)).StoreTo(out + i);
+		C::evaluate(coeffs, ramps.lanes(phases, i)).StoreTo(out + i);
 		phases = phases + step;
-		params.advance();
 	}
 }
 
@@ -388,7 +291,6 @@ void band_limit_ramp(float* out, int32_t n, uint32_t previous, uint32_t phase, u
 template <OscillatorCore C>
 void render_warped(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
                    const uint32_t* phase_offset, const typename C::Coeffs coeffs, const ParamRamps& ramps) {
-	auto params = ramps.cursor();
 	auto ramp = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
 	const Argon<uint32_t> step{increment * 4};
 	for (int32_t i = 0; i < n; i += 4) {
@@ -396,8 +298,7 @@ void render_warped(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint
 		ramp = ramp + step;
 	}
 	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, params.lanes(Argon<uint32_t>::Load(phases + i))).StoreTo(out + i);
-		params.advance();
+		C::evaluate(coeffs, ramps.lanes(Argon<uint32_t>::Load(phases + i), i)).StoreTo(out + i);
 	}
 }
 
@@ -405,10 +306,8 @@ void render_warped(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint
 template <OscillatorCore C>
 void render_stored(float* out, const uint32_t* phases, int32_t n, const typename C::Coeffs coeffs,
                    const ParamRamps& ramps) {
-	auto params = ramps.cursor();
 	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, params.lanes(Argon<uint32_t>::Load(phases + i))).StoreTo(out + i);
-		params.advance();
+		C::evaluate(coeffs, ramps.lanes(Argon<uint32_t>::Load(phases + i), i)).StoreTo(out + i);
 	}
 }
 
@@ -491,11 +390,8 @@ private:
 template <OscillatorCore C, bool kOffsets>
 void render_fed_back(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
                      const uint32_t* phase_offset, BlockParams::Ramp feedback, const typename C::Coeffs coeffs,
-                     const BlockParams& params, float per_n, const std::array<float, 5>& history) {
-	SplatRamp amount{feedback, per_n};
-	SplatRamp timbre{params.timbre, per_n};
-	SplatRamp colour{params.colour, per_n};
-	SplatRamp shape{params.shape, per_n};
+                     const ParamRamps& ramps, const std::array<float, 5>& history) {
+	SplatRamp amount{feedback, ramps.per_n()};
 	const Argon<uint32_t> step{increment};
 	const Argon<float> clip{kFeedbackClip};
 	const Argon<float> half{0.5f};
@@ -510,15 +406,11 @@ void render_fed_back(float* out, uint32_t* phases, int32_t n, uint32_t phase, ui
 			read = read + Argon<uint32_t>::LoadCopy(phase_offset + i);
 		}
 		read.StoreLaneTo<0>(phases + i);
-		Argon<float> value = C::evaluate(
-		    coeffs, Lanes{.phase = read, .timbre = timbre.value(), .colour = colour.value(), .shape = shape.value()});
+		Argon<float> value = C::evaluate(coeffs, ramps.lanes_at(read, i)); // (every lane is sample i)
 		value.StoreLaneTo<0>(out + i);
 		last2 = last1;
 		last1 = value;
 		amount.advance();
-		timbre.advance();
-		colour.advance();
-		shape.advance();
 	}
 }
 
@@ -529,7 +421,6 @@ template <OscillatorCore C, bool kOffsets>
 void render_fed_back_lagged(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
                             const uint32_t* phase_offset, BlockParams::Ramp feedback, const typename C::Coeffs coeffs,
                             const ParamRamps& ramps, const std::array<float, 5>& history) {
-	auto params = ramps.cursor();
 	auto amount = ParamRamp{feedback, ramps.per_n()}.cursor();
 	auto ramp = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
 	const Argon<uint32_t> step{increment * 4};
@@ -547,13 +438,12 @@ void render_fed_back_lagged(float* out, uint32_t* phases, int32_t n, uint32_t ph
 			read = read + Argon<uint32_t>::Load(phase_offset + i);
 		}
 		read.StoreTo(phases + i);
-		const Argon<float> value = C::evaluate(coeffs, params.lanes(read));
+		const Argon<float> value = C::evaluate(coeffs, ramps.lanes(read, i));
 		value.StoreTo(out + i);
 		eight_back = four_back;
 		four_back = value;
 		ramp = ramp + step;
 		amount.advance();
-		params.advance();
 	}
 }
 
@@ -584,8 +474,8 @@ void render_with_feedback(FeedbackPath path, float* out, uint32_t* phases, int32
 			                                    ramps, state.history);
 		}
 		else {
-			render_fed_back<C, kOffsets>(out, phases, n, state.phase, increment, offsets, feedback, coeffs, params,
-			                             ramps.per_n(), state.history);
+			render_fed_back<C, kOffsets>(out, phases, n, state.phase, increment, offsets, feedback, coeffs, ramps,
+			                             state.history);
 		}
 	};
 	if (offsets != nullptr) {
@@ -809,35 +699,54 @@ struct OutputGain {
 	[[nodiscard]] float at(int32_t k) const { return start + (per_sample * static_cast<float>(k + 1)); }
 };
 
-/// Where a block leaves a unit's phases (UnitState): where its last sample was read, and its running phase
-struct PhaseEnd {
-	uint32_t read_phase;
-	uint32_t phase;
-};
-
-/// A unit rendered a vector at a time, one sample late, so that a loop can render two units at once: the FM warper's
-/// sine straight into its target's phase as both render (part.cpp's fused warpers). Each next() is the next 4 output
-/// samples, the held one first. No effects but where its phase is read, no feedback, no band limiting: the caller
-/// corrects what it needs to. finish() moves the unit on once the block's done.
+/// A unit rendered a vector at a time, one sample late: next() renders the next 4 or 8 output samples, the held one
+/// first, and finish() moves the unit on once the block's done. So a loop can render two units at once, the FM
+/// warper's sine straight into its target's phase as both render (part.cpp's fused warpers). No effects but where its
+/// phase is read (a phase source), no feedback, no band limiting: the caller corrects what it needs to.
 /// @tparam kTight For a loop short of vector registers: the ramp's step broadcast each pass (splat_here()), not held
 template <OscillatorCore C, bool kTight = false>
 class UnitStream {
 public:
 	UnitStream(uint32_t increment, const BlockParams& params, float per_n, const UnitState& state)
-	    : coeffs_{C::coeffs(params)}, cursor_{driver_internal::ParamRamps{params, per_n}.cursor()},
+	    : coeffs_{C::coeffs(params)}, ramps_{params, per_n},
 	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
-	      step_scalar_{increment * 4}, increment_{increment}, before_{before_block(state)}, earlier_{before_} {}
+	      step_scalar_{increment * 4}, increment_{increment}, before_{before_block(state)}, earlier_{before_},
+	      last_read_{0u} {}
 
-	/// Its own ramp for the next 4 samples: where they're read with nothing warping it
-	[[nodiscard]] Argon<uint32_t> ramp() const { return ramp_; }
+	/// The block's samples i to i + 3 (@p V Vec4<float>) or i + 7 (Vec8<float>) out, read where @p source says: the
+	/// sample before, then all but the last of those rendered now (one sample late)
+	template <class V, class Source>
+	[[gnu::always_inline]] V next(int32_t i, Source& source) {
+		using Phases = UintOf<V>;
+		Phases read = ramp<Phases>();
+		if constexpr (!Source::kPlain) {
+			source.read(i, read);
+		}
+		const V now = evaluate<V>(read, i);
+		if constexpr (std::is_same_v<V, Vec4<float>>) {
+			const V out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
+			earlier_ = before_;
+			before_ = now;
+			last_read_ = read;
+			advance(1);
+			return out;
+		}
+		else {
+			const V out{before_.Extract<3>(now.a), now.a.template Extract<3>(now.b)};
+			earlier_ = now.a;
+			before_ = now.b;
+			last_read_ = read.b;
+			advance(2);
+			return out;
+		}
+	}
+	/// next(), read on its own ramp
+	template <class V>
+	[[gnu::always_inline]] V next(int32_t i);
 
-	/// The next 4 samples out, read on its own ramp: {the sample before, then the first 3 of the 4 rendered now}
-	[[gnu::always_inline]] Argon<float> next() { return step(ramp_); }
-	/// next(), read at @p read instead: its ramp() warped (a PhaseSource's read())
-	[[gnu::always_inline]] Argon<float> next_at(Argon<uint32_t> read) { return step(read); }
-
-	/// After @p n samples read as @p source said: moves @p state's history on, and its phases to where @p source
-	/// leaves them. Returns the block's last sample, for the caller to hold once it's done with it
+	/// After @p n samples read as @p source said: moves @p state's history on, its read phase to where sample n − 1
+	/// was read, and its running phase to where @p source leaves it. Returns the block's last sample, for the caller
+	/// to hold once it's done with it
 	template <class Source>
 	float finish(int32_t n, const Source& source, UnitState& state) const {
 		// The block's last sample and the history, from the last two vectors through memory: lanes picked at run time,
@@ -848,9 +757,15 @@ public:
 		const int32_t real = 5 + ((n - 1) & 3); // `last` is real samples up to here, the block's end
 		Argon<float>::Load(last.data() + real - 5).StoreTo(state.history.data()); // (std::copy_n would call memmove)
 		state.history[4] = last[real - 1];
-		const PhaseEnd end = source.end(n, state.phase + (increment_ * static_cast<uint32_t>(n)));
-		state.read_phase = end.read_phase;
-		state.phase = end.phase;
+		const uint32_t ramp_end = state.phase + (increment_ * static_cast<uint32_t>(n));
+		uint32_t last_read = ramp_end; // on the ramp, unless the source read it elsewhere
+		if constexpr (!Source::kPlain) {
+			alignas(16) std::array<uint32_t, 4> lanes;
+			last_read_.StoreTo(lanes.data());
+			last_read = lanes[(n - 1) & 3];
+		}
+		state.read_phase = last_read;
+		state.phase = source.phase_after(ramp_end, last_read);
 		return last[real - 1];
 	}
 
@@ -862,35 +777,58 @@ private:
 		return Argon<float>::Load(past.data());
 	}
 
-	[[gnu::always_inline]] Argon<float> step(Argon<uint32_t> read) {
-		const Argon<float> now = C::evaluate(coeffs_, cursor_.lanes(read));
-		const Argon<float> out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
-		earlier_ = before_;
-		before_ = now;
-		if constexpr (kTight) {
-			ramp_ = ramp_ + splat_here(step_scalar_);
+	/// Its own ramp, as wide as @p Phases
+	template <class Phases>
+	[[nodiscard]] Phases ramp() const {
+		if constexpr (std::is_same_v<Phases, Argon<uint32_t>>) {
+			return ramp_;
+		}
+		else if constexpr (kTight) {
+			return {ramp_, ramp_ + splat_here(step_scalar_)};
 		}
 		else {
-			ramp_ = ramp_ + step_;
+			return {ramp_, ramp_ + step_};
 		}
-		cursor_.advance();
-		return out;
+	}
+
+	/// The ramp on by @p vectors vectors of 4
+	[[gnu::always_inline]] void advance(uint32_t vectors) {
+		if constexpr (kTight) {
+			ramp_ = ramp_ + splat_here(step_scalar_ * vectors);
+		}
+		else {
+			ramp_ = vectors == 1 ? ramp_ + step_ : ramp_ + step_ + step_;
+		}
+	}
+
+	/// The core at @p read: 8 at once if it's written for 8 (kEightWide), else 4 at a time
+	template <class V>
+	[[gnu::always_inline]] V evaluate(UintOf<V> read, int32_t i) const {
+		if constexpr (std::is_same_v<V, Vec4<float>> || kEightWide<C>) {
+			return C::evaluate(coeffs_, ramps_.template lanes<V>(read, i));
+		}
+		else {
+			return {C::evaluate(coeffs_, ramps_.lanes(read.a, i)), C::evaluate(coeffs_, ramps_.lanes(read.b, i + 4))};
+		}
 	}
 
 	typename C::Coeffs coeffs_;
-	driver_internal::ParamRamps::Cursor cursor_;
+	ParamRamps ramps_;
 	Argon<uint32_t> ramp_;
 	Argon<uint32_t> step_;
 	uint32_t step_scalar_; ///< step_, for kTight
 	uint32_t increment_;
 	Argon<float> before_;
-	Argon<float> earlier_; ///< The vector before before_, for the history
+	Argon<float> earlier_;      ///< The vector before before_, for the history
+	Argon<uint32_t> last_read_; ///< Where the last vector was read (unused, so dropped, for a plain ramp)
 };
 
-/// Where a unit's samples are read in stream_unit(), 4 at a time, its phase source:
-///  - read(i, ramp): where samples i to i + 3 are read, given the unit's own ramp for them
-///  - end(n, ramp_end): where the block leaves the unit (PhaseEnd), given where its own ramp ends
-///  - kPlain: it's the ramp itself, which render_unit_into() band limits
+/// Where a unit's samples are read in stream_unit(), its phase source:
+///  - read(i, phases): moves @p phases (4 or 8: Argon<uint32_t> or Vec8<uint32_t>) from the unit's own ramp for
+///    samples i on to where they're read
+///  - phase_after(ramp_end, last_read): the unit's running phase after the block (UnitState::phase), given where its
+///    own ramp ends and where its last sample was read
+///  - kPlain: it's the ramp itself (read() is never called), which render_unit_into() band limits
 ///  - kTight: the loop's short of vector registers (UnitStream)
 ///  - kBandLimits: it band limits what it makes itself, with band_limit<C>() (as band_limit_ramp_to()). One that
 ///    doesn't, and isn't plain, goes unband limited: the caller takes render_unit() when it needs it
@@ -901,21 +839,28 @@ struct PlainRamp {
 	static constexpr bool kPlain = true;
 	static constexpr bool kTight = false;
 	static constexpr bool kBandLimits = false;
-	static Argon<uint32_t> read(int32_t /*i*/, Argon<uint32_t> ramp) { return ramp; }
-	static PhaseEnd end(int32_t /*n*/, uint32_t ramp_end) { return {.read_phase = ramp_end, .phase = ramp_end}; }
+	template <class Phases>
+	static void read(int32_t /*i*/, Phases& /*phases*/) {}
+	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 };
 struct StoredOffsets {
 	static constexpr bool kPlain = false;
 	static constexpr bool kTight = false;
 	static constexpr bool kBandLimits = false;
 	const uint32_t* offsets;
-	[[gnu::always_inline]] Argon<uint32_t> read(int32_t i, Argon<uint32_t> ramp) const {
-		return ramp + Argon<uint32_t>::Load(offsets + i);
+	template <class Phases>
+	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
+		phases = phases + Phases::Load(offsets + i);
 	}
-	[[nodiscard]] PhaseEnd end(int32_t n, uint32_t ramp_end) const {
-		return {.read_phase = ramp_end + offsets[n - 1], .phase = ramp_end};
-	}
+	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 };
+
+template <OscillatorCore C, bool kTight>
+template <class V>
+inline V UnitStream<C, kTight>::next(int32_t i) {
+	PlainRamp plain;
+	return next<V>(i, plain);
+}
 
 /// Offsets made as their target renders: unit @p Core (a warper's base shape) a vector at a time, through @p Modulate
 /// (its warp's, turning samples into offsets). Neither's ever stored. finish() moves the unit on once its target's done
@@ -926,36 +871,30 @@ struct StreamedOffsets {
 	static constexpr bool kBandLimits = false;
 	UnitStream<Core, true> unit;
 	Modulate modulate;
-	Argon<uint32_t> latest; ///< The last vector of offsets, for end()
 
-	[[gnu::always_inline]] Argon<uint32_t> read(int32_t /*i*/, Argon<uint32_t> ramp) {
-		latest = modulate(unit.next());
-		return ramp + latest;
+	template <class Phases>
+	[[gnu::always_inline]] void read(int32_t i, Phases& phases) {
+		phases = phases + modulate(unit.template next<VecLike<Phases, float>>(i));
 	}
-	[[nodiscard]] PhaseEnd end(int32_t n, uint32_t ramp_end) const {
-		alignas(16) std::array<uint32_t, 4> lanes;
-		latest.StoreTo(lanes.data());
-		return {.read_phase = ramp_end + lanes[(n - 1) & 3], .phase = ramp_end};
-	}
+	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 	/// Moves the unit (the warper) on, as its target's done
 	void finish(int32_t n, UnitState& state) { state.held = unit.finish(n, PlainRamp{}, state); }
 };
 
 /// The one pass under render_unit_into() and the FM warper's streaming: renders @p C over a block one sample late
-/// (UnitStream), read where @p source says, handing each vector of 4 output samples to @p consume(i, samples) as it's
-/// made: the block's samples i to i + 3, the last vector whole (past n). Returns the block's last sample, for the
-/// caller to hold.
+/// (UnitStream), read where @p source says, handing the output samples to @p consume(i, samples) as they're made:
+/// the block's samples i on, 8 at a time (Vec8<float>) while there's room, then 4 (Argon<float>). The last pass is
+/// whole, past n: room for n rounded up to 4. Returns the block's last sample, for the caller to hold.
 template <OscillatorCore C, class Source, class Consume>
 [[gnu::always_inline]] inline float stream_unit(int32_t n, uint32_t increment, const BlockParams& params, float per_n,
                                                 Source& source, UnitState& state, Consume&& consume) {
 	UnitStream<C, Source::kTight> unit{increment, params, per_n, state};
-	for (int32_t i = 0; i < n; i += 4) {
-		if constexpr (Source::kPlain) {
-			consume(i, unit.next());
-		}
-		else {
-			consume(i, unit.next_at(source.read(i, unit.ramp())));
-		}
+	int32_t i = 0;
+	for (; i + 4 < n; i += 8) {
+		consume(i, unit.template next<Vec8<float>>(i, source));
+	}
+	if (i < n) {
+		consume(i, unit.template next<Vec4<float>>(i, source));
 	}
 	return unit.finish(n, source, state);
 }
@@ -969,9 +908,12 @@ template <OscillatorCore C, class Source, class Consume>
 /// move between this and render_unit() from one block to the next without a glitch.
 /// @tparam kAdd Whether to add to @p out or overwrite it
 /// @param out Room for n rounded up to 4: the block's last vector is written whole, past n with whatever's there
+/// Inlined into its caller, always: the phase source is passed by reference, and out of line its state (a fused
+/// warper's whole unit) would live in memory, loaded and stored every pass
 template <OscillatorCore C, bool kAdd, class Source>
-void render_unit_into(int32_t* out, int32_t n, uint32_t increment, const BlockParams& params, float per_n,
-                      OutputGain gain, bool band_limit, Source&& source, UnitState& state) {
+[[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
+                                                    const BlockParams& params, float per_n, OutputGain gain,
+                                                    bool band_limit, Source&& source, UnitState& state) {
 	using S = std::remove_cvref_t<Source>;
 	using namespace driver_internal;
 	if (n == 0) {
@@ -982,17 +924,30 @@ void render_unit_into(int32_t* out, int32_t n, uint32_t increment, const BlockPa
 	Argon<float> scale = gain.lanes();
 	const float step = gain.per_sample * 4.f;
 	const Argon<float> scale_step{step};
-	auto to_out = [&](int32_t i, Argon<float> samples) {
-		Argon<int32_t> q = (samples * scale).ConvertTo<int32_t>();
-		if constexpr (kAdd) {
-			q = q + Argon<int32_t>::Load(out + i);
-		}
-		q.StoreTo(out + i);
+	auto scale_step_here = [&]() __attribute__((always_inline)) {
 		if constexpr (S::kTight) {
-			scale = scale + splat_here(step);
+			return splat_here(step);
 		}
 		else {
-			scale = scale + scale_step;
+			return scale_step;
+		}
+	};
+	auto to_out = [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
+		using Q = VecLike<V, int32_t>;
+		V level = widen<V>(scale);
+		if constexpr (!std::is_same_v<V, Argon<float>>) {
+			level.b = scale + scale_step_here();
+		}
+		Q q = (samples * level).template ConvertTo<int32_t>();
+		if constexpr (kAdd) {
+			q = q + Q::Load(out + i);
+		}
+		q.StoreTo(out + i);
+		if constexpr (std::is_same_v<V, Argon<float>>) {
+			scale = scale + scale_step_here();
+		}
+		else {
+			scale = level.b + scale_step_here();
 		}
 	};
 	float held = stream_unit<C>(n, increment, params, per_n, source, state, to_out);
