@@ -216,6 +216,39 @@ constexpr std::array<f32, 5> kAngles{0.f, 20.f, 45.f, 70.f, 90.f};
 	return {y.begin() + static_cast<std::ptrdiff_t>(kWarmup), y.end()};
 }
 
+/// The output-rate render of @p shape with SCAN (depth 0.7) over @p table at @p rate: position 0.5, 45° for the 2D
+/// shape, the modulator a sine at 2·f0 (periodic in f0), bin 185; kWarmup + kBins samples, the warm-up dropped.
+[[nodiscard]] std::vector<f32> render_scan(const wavetable::View& table, warp::Shape shape, warp::Rate rate) {
+	const std::size_t factor = std::to_underlying(rate);
+	const std::size_t n = (kWarmup + kBins) * factor;
+	const double render_f0 = static_cast<double>(kF0) / static_cast<double>(factor);
+	std::vector<f32> signal(n);
+	for (std::size_t i = 0; i < n; ++i) {
+		signal[i] = static_cast<f32>(std::sin(2.0 * std::numbers::pi * 2.0 * render_f0 * static_cast<double>(i)));
+	}
+	warp::Osc<f32> osc;
+	osc.set_shape(shape);
+	osc.set_rate(rate);
+	osc.set_slot(0, warp::Mode::SCAN);
+	osc.set_table(&table);
+	osc.configure(0, {.frequency = kF0, .position = 0.5f, .angle = 45.f}, {{{.depth = 0.7f}, {}}});
+	osc.reset();
+	std::vector<f32> y(n);
+	std::vector<uint32_t> phase(n);
+	warp::Inputs<f32> in;
+	in.signal = {std::span<const f32>{signal}, std::span<const f32>{signal}};
+	osc.render(y, phase, in);
+	std::vector<f32> out(n / factor);
+	if (rate == warp::Rate::X2) {
+		warp::Decimator<f32> d;
+		d.decimate(y, out);
+	}
+	else {
+		out = y;
+	}
+	return {out.begin() + static_cast<std::ptrdiff_t>(kWarmup), out.end()};
+}
+
 } // namespace
 
 // clang-format off
@@ -248,6 +281,24 @@ describe warp_alias_spec_body("warp alias gate", ${
 				const double x1 = warp_spec::alias_db(render_wavetable(c, t, warp::Rate::X1), c.bin);
 				if (print) { std::printf("WARP-ALIAS wavetable=%zu x1=%.2f\n", k, x1); }
 				expect(share).to_be_less_than(x1);
+			}
+		}
+	});
+	it("keeps SCAN's alias share under its ceiling, and 2x below 1x", _ {
+		static_assert(records::kScanAliasCeilingDb.size() == 4);
+		std::size_t k = 0;
+		for (const bool rotating : {false, true}) {
+			const wavetable::Kind kind = rotating ? wavetable::Kind::ROTATING : wavetable::Kind::PLAIN;
+			const warp::Shape shape = rotating ? warp::Shape::WAVETABLE_2D : warp::Shape::WAVETABLE;
+			const wavetable_tables::Table smooth_table = wavetable_tables::build(64, 0U, kind, 0, smooth);
+			const wavetable_tables::Table harsh_table = wavetable_tables::build(64, 3U, kind, 0, harsh);
+			for (const wavetable::View* t : {&smooth_table.view, &harsh_table.view}) {
+				const double x2 = warp_spec::alias_db(render_scan(*t, shape, warp::Rate::X2), kFundamentalBin);
+				const double x1 = warp_spec::alias_db(render_scan(*t, shape, warp::Rate::X1), kFundamentalBin);
+				if (print) { std::printf("WARP-ALIAS scan=%zu x1=%.2f x2=%.2f\n", k, x1, x2); }
+				expect(x2).to_be_less_than(records::kScanAliasCeilingDb[k]);
+				expect(x2).to_be_less_than(x1);
+				++k;
 			}
 		}
 	});

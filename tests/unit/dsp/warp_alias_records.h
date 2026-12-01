@@ -50,4 +50,11 @@ inline constexpr std::array<double, 16> kWavetableAliasCeilingDb{-83.4, -5.3, -8
 inline constexpr std::array<double, 20> kWavetable2dAliasCeilingDb{-77.3, -22.4, -39.5, -29.7, -14.8, -83.8, -20.4,
                                                                    -45.2, -27.0, -11.5, -72.9, -19.2, -40.2, -40.8,
                                                                    -36.4, -80.2, -36.3, -28.3, -27.0, -37.6};
+/// warp_alias_spec's SCAN cases, in order: WAVETABLE on the smooth then the harsh PLAIN table, then WAVETABLE_2D (45°)
+/// on the smooth then the harsh ROTATING table; SCAN depth 0.7 at position 0.5, the modulator at 2·f0. Measured
+/// 2026-12-01 at 2x (host and ARM identical) plus 3 dB, rounded up to 0.1 dB: −97.3, −14.8, −33.8, −33.0 dB, each below
+/// its 1x share (−89.9, −6.4, −22.4, −12.7). The harsh table on the flat shape is the raw sound the design expects
+/// (§1.3: an audio-rate position over unsmoothed frames aliases what the frame jumps contain); the 2D shape reads the
+/// smoothed axis.
+inline constexpr std::array<double, 4> kScanAliasCeilingDb{-94.2, -11.8, -30.7, -30.0};
 } // namespace records
