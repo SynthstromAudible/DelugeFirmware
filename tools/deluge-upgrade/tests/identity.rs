@@ -124,3 +124,49 @@ fn a_midi_instrument_keeps_its_mod_knobs_an_object_as_the_firmware_writes_them()
         r#"{"s":{"midi":{"modKnobs":{"modKnob":{"cc":"none"},"modKnob":{"cc":2}}},"sound":{"modKnobs":[{"modKnob":{"controlsParam":"pan"}}]}}}"#
     );
 }
+
+#[test]
+fn a_misnested_end_tag_is_named_with_both_tags_and_their_lines() {
+    // KITS/041 Jonathan Snipes (Waterfalls).XML's seventh sound: its modKnobs is never closed, so its </sound> closes
+    // modKnobs. The firmware's parser refuses the file; the upgrader says which tags and where, so it can be fixed.
+    let xml = "<kit>\n<sound>\n\t<modKnobs>\n\t\t<modKnob/>\n</sound>\n</kit>\n";
+    let error = Node::parse_xml(xml).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        "bad tags: </sound> on line 5 closes <modKnobs>, opened on line 3"
+    );
+}
+
+#[test]
+fn an_element_left_open_at_the_end_is_named_with_its_line() {
+    let error = Node::parse_xml("<kit>\n<sound>\n</sound>\n")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(error, "bad tags: <kit>, opened on line 1, is never closed");
+}
+
+#[test]
+fn a_file_with_bad_tags_is_kept_in_the_report() {
+    let dir = std::env::temp_dir().join(format!("deluge-upgrade-bad-tags-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join("KIT.XML");
+    std::fs::write(&source, "<kit>\n<sound>\n\t<modKnobs>\n</sound>\n</kit>\n").unwrap();
+    let report = dir.join("report.json");
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_deluge-upgrade"))
+        .arg(&source)
+        .arg("--out")
+        .arg(dir.join("out"))
+        .arg("--report")
+        .arg(&report)
+        .status()
+        .unwrap();
+    assert!(!status.success());
+    let kept = std::fs::read_to_string(&report).unwrap();
+    assert!(kept.contains("KIT.XML"), "{kept}");
+    assert!(
+        kept.contains("bad tags: </sound> on line 4 closes <modKnobs>, opened on line 3"),
+        "{kept}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

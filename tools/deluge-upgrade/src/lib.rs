@@ -15,6 +15,10 @@ pub enum UpgradeError {
     /// The file is not a document the firmware would read.
     #[error("not a Deluge document: {0}")]
     Malformed(&'static str),
+    /// The file's tags do not nest: an end tag closes another element than the one open, or an element is never
+    /// closed. The firmware's parser refuses such a file; the message names the tags and lines so it can be fixed.
+    #[error("bad tags: {0}")]
+    BadTags(String),
     /// The file could not be read or written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
