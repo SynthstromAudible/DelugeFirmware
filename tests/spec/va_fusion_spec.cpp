@@ -31,7 +31,8 @@ struct Scenario {
 	bool shared_target = false;    ///< Warper 2 on oscillator 1 in some blocks (fusion off then)
 	bool warper_feedback = false;  ///< Warper 1 fed back in some blocks (fusion off then)
 	bool sync = false;             ///< Warper 1 syncs oscillator 1 (band limited), its pitch swept
-	bool band_limited = false;     ///< Both oscillators band limited (FM'd saws then aren't fused)
+	bool band_limited = false;     ///< Both oscillators band limited
+	bool light = false;            ///< Shallow FM: a tight bound, so band limiting fused jumps far between crossings
 };
 
 /// 400 blocks of random lengths, the output of every one, with fusion on or off
@@ -91,6 +92,10 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 			setup1.increment = 0x02000000u + (static_cast<uint32_t>(b) * 300000u); // the slave swept up
 			setup1.band_limit = true;
 		}
+		if (scenario.light) {
+			warper1.params.colour = ramp(0.002f, 0.0021f);
+			warper2.params.colour = ramp(0.001f, 0.001f);
+		}
 		const std::array<const OscillatorSetup*, 2> oscillators{&setup1, &setup2};
 		analog::render_part(
 		    oscillators, {warper1, warper2}, true,
@@ -113,9 +118,10 @@ int64_t worst_difference(const Scenario& scenario) {
 	return worst;
 }
 
-/// Sync's corrections go straight into the Q31 output fused, but are summed in float first unfused: they round
-/// differently, more so on a host that fuses multiply-adds (the A9 doesn't). 2^12 steps is −114 dB of full scale
-constexpr int64_t kSyncRounding = 1 << 12;
+/// Band limiting fused puts each correction straight into the Q31 output, where unfused they're summed in float first,
+/// and works out each crossing's fraction by division where the stored path uses a refined reciprocal estimate: they
+/// round differently, more so on a host that fuses multiply-adds (the A9 doesn't). 2^12 steps is −114 dB of full scale
+constexpr int64_t kRounding = 1 << 12;
 
 } // namespace
 
@@ -137,24 +143,38 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		it("moves on and off as the warper's feedback does, without a step", _ {
 			expect(worst_difference({.warper_feedback = true})).to_equal(int64_t{0});
 		});
-		it("leaves band limited saw carriers to the stored path", _ {
-			expect(worst_difference({.model = Model::SAW, .band_limited = true})).to_equal(int64_t{0});
+		it("band limits saw carriers as the stored path does, within rounding", _ {
+			expect(worst_difference({.model = Model::SAW, .band_limited = true})).to_be_less_than(kRounding);
+		});
+		it("band limits square carriers as the stored path does, within rounding", _ {
+			expect(worst_difference({.model = Model::SQUARE, .band_limited = true})).to_be_less_than(kRounding);
+		});
+		it("band limits as fusion moves on and off, within rounding", _ {
+			expect(worst_difference({.model = Model::SAW, .feedback_toggles = true, .shared_target = true,
+			                         .warper_feedback = true, .band_limited = true}))
+			    .to_be_less_than(kRounding);
+		});
+		it("band limits light FM, stepping between crossings, within rounding", _ {
+			expect(worst_difference({.model = Model::SAW, .band_limited = true, .light = true}))
+			    .to_be_less_than(kRounding);
+			expect(worst_difference({.model = Model::SQUARE, .band_limited = true, .light = true}))
+			    .to_be_less_than(kRounding);
 		});
 	});
 
 	context("sync", _ {
 		it("restarts a sine slave as unfused, within rounding", _ {
-			expect(worst_difference({.sync = true})).to_be_less_than(kSyncRounding);
+			expect(worst_difference({.sync = true})).to_be_less_than(kRounding);
 		});
 		it("restarts a saw slave as unfused, within rounding", _ {
-			expect(worst_difference({.model = Model::SAW, .sync = true})).to_be_less_than(kSyncRounding);
+			expect(worst_difference({.model = Model::SAW, .sync = true})).to_be_less_than(kRounding);
 		});
 		it("restarts a square slave as unfused, within rounding", _ {
-			expect(worst_difference({.model = Model::SQUARE, .sync = true})).to_be_less_than(kSyncRounding);
+			expect(worst_difference({.model = Model::SQUARE, .sync = true})).to_be_less_than(kRounding);
 		});
 		it("moves on and off as a second warper shares the slave, within rounding", _ {
 			expect(worst_difference({.model = Model::SAW, .shared_target = true, .sync = true}))
-			    .to_be_less_than(kSyncRounding);
+			    .to_be_less_than(kRounding);
 		});
 	});
 });

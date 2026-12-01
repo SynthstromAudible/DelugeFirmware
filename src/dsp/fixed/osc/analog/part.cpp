@@ -289,16 +289,21 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 /// where the warp's phase source says
 template <OscillatorCore C, bool kAdd>
 [[gnu::always_inline]] inline void render_fused(int32_t* out, int32_t n, const OscillatorSetup& setup, OutputGain level,
-                                                const WarperSetup& fused, uint32_t fused_increment, float per_n) {
+                                                const WarperSetup& fused, uint32_t fused_increment, float per_n,
+                                                uint32_t* record) {
 	with_row<WarpRows>(fused.type, [&]<class W>() {
 		if constexpr (Fusable<W>) {
+			// Where the target reads each sample, to band limit it from: only for a core with edges this block, when
+			// it's band limited
+			const bool edged = !kSmoothCore<C> && setup.band_limit && C::edges(C::coeffs(setup.params)).count > 0;
 			auto source = W::fuse({.params = fused.params,
 			                       .increment = fused_increment,
 			                       .state = *fused.state,
 			                       .target = *setup.state,
 			                       .target_increment = setup.increment,
 			                       .per_n = per_n,
-			                       .n = n});
+			                       .n = n,
+			                       .record = edged ? record : nullptr});
 			render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, per_n, level, setup.band_limit, source,
 			                          *setup.state);
 			source.finish(n, *fused.state);
@@ -337,7 +342,8 @@ template <OscillatorCore C, bool kAdd>
 			const auto into = [&]<bool kAdd>() {
 				const auto length = static_cast<int32_t>(n);
 				if (fused != nullptr) {
-					render_fused<C, kAdd>(raw, length, setup, level, *fused, warped->fused_increment[o], per_n);
+					render_fused<C, kAdd>(raw, length, setup, level, *fused, warped->fused_increment[o], per_n,
+					                      scratch.phases.data());
 				}
 				else if (!offsets.empty()) {
 					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,

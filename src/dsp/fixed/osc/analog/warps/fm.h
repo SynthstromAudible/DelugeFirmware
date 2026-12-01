@@ -79,14 +79,29 @@ struct FmWarp {
 	}
 
 	/// Fused (part.cpp): its sine rendered in its target's own pass, straight into the phase its target reads
-	/// (StreamedOffsets). Its target's then not band limited, so only fused when that needn't be
-	static constexpr bool kFusesBandLimited = false;
+	/// (StreamedOffsets), which band limits the target from where it read each sample: the sine is smooth, so its
+	/// offsets change by at most slew() a sample
+	static constexpr bool kFusesBandLimited = true;
 	static bool fusable(uint32_t /*increment*/) { return true; }
 	static auto fuse(const Fusing& fusing) {
 		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
 		    .unit = UnitStream<Core, true>{fusing.increment, fusing.params, fusing.per_n, fusing.state},
 		    .modulate = modulation(fusing.params, fusing.per_n),
+		    .record = fusing.record,
+		    .slew = fusing.record != nullptr ? slew(fusing.params, fusing.increment, fusing.per_n) : 0u,
 		};
+	}
+
+	/// The most the offsets change from one sample to the next, UQ32, rounded up: depth · sin(φ) moves at most
+	/// depth · 2π · the sine's step (the polynomial's slope is within a hair of 2π cos), plus the depth's own ramp,
+	/// plus the polynomial's error and phase_of()'s rounding. Saturates past half a cycle (then every step is tested)
+	static uint32_t slew(const BlockParams& params, uint32_t increment, float per_n) {
+		const float start = std::min(std::abs(params.colour.start) * kMaxDepth, kMaxCycles);
+		const float end = std::min(std::abs(params.colour.end) * kMaxDepth, kMaxCycles);
+		const float depth = std::max(start, end);
+		const float sine_step = static_cast<float>(increment) * 0x1p-32f * 6.2831853f * 1.01f;
+		const float cycles = (depth * (sine_step + 2e-6f)) + (std::abs(end - start) * per_n * 1.01f) + 0x1p-24f;
+		return static_cast<uint32_t>(std::min(cycles * 0x1p32f, 0x1p31f)) + 2u;
 	}
 
 private:
