@@ -238,10 +238,10 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 					auto modulate = W::modulation(setup.params, per_n);
 					PlainRamp none;
 					setup.state->held = stream_unit<Core>(static_cast<int32_t>(n), increments[w], setup.params, per_n,
-					                                      none, *setup.state, [&](int32_t i, Argon<float> samples) {
-						                                      Argon<uint32_t> offset = modulate(samples);
+					                                      none, *setup.state, [&](int32_t i, auto samples) {
+						                                      auto offset = modulate(samples);
 						                                      if (add) {
-							                                      offset = offset + Argon<uint32_t>::Load(offsets + i);
+							                                      offset = offset + decltype(offset)::Load(offsets + i);
 						                                      }
 						                                      offset.StoreTo(offsets + i);
 					                                      });
@@ -367,8 +367,9 @@ template <OscillatorCore C, bool kAdd>
                                           Output output, float per_n, Scratch& scratch) {
 	const std::array<uint32_t, 2> increments = warper_increments(oscillators, warpers);
 	const std::array<bool, 2> sounds = sounding(oscillators);
-	const std::array<bool, 2> is_fused{fused(0, oscillators, sounds, warpers, increments),
-	                                   fused(1, oscillators, sounds, warpers, increments)};
+	const bool fuse = testing::fuse_warpers;
+	const std::array<bool, 2> is_fused{fuse && fused(0, oscillators, sounds, warpers, increments),
+	                                   fuse && fused(1, oscillators, sounds, warpers, increments)};
 	Warped warped{
 	    .own = {kNoEffects, kNoEffects},
 	    .fused = {nullptr, nullptr},

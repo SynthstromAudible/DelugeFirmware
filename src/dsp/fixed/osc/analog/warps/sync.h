@@ -32,7 +32,7 @@ struct SilentCore {
 	static constexpr bool kSmooth = true;
 	struct Coeffs {};
 	static Coeffs coeffs(const BlockParams& /*params*/) { return {}; }
-	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& /*coeffs*/, const Lanes& /*x*/) {
+	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& /*coeffs*/, const Lanes<>& /*x*/) {
 		return Argon<float>{0.f};
 	}
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
@@ -56,9 +56,9 @@ public:
 	static constexpr bool kTight = false;
 	static constexpr bool kBandLimits = true;
 
-	/// Whether a master at @p increment can be: it must move, and wrap at most once in 4 samples, so a vector takes
-	/// at most one restart
-	static bool fusable(uint32_t increment) { return increment != 0 && increment <= 0x40000000u; }
+	/// Whether a master at @p increment can be: it must move, and wrap at most once in 8 samples, so a pass
+	/// (stream_unit() renders up to 8) takes at most one restart
+	static bool fusable(uint32_t increment) { return increment != 0 && increment <= 0x20000000u; }
 
 	/// @param master The master's state before the block (only its phase is read)
 	/// @param slave_phase The slave's phase before the block
@@ -79,32 +79,38 @@ public:
 		next_ = count_ > 0 ? restarts_[0].sample : kNone;
 	}
 
-	[[gnu::always_inline]] Argon<uint32_t> read(int32_t i, Argon<uint32_t> ramp) {
-		if (next_ < i + 4) [[unlikely]] {
-			// A restart in these 4: the lanes from it on take its correction
+	template <class Phases>
+	[[gnu::always_inline]] void read(int32_t i, Phases& phases) {
+		constexpr int32_t kWidth = std::is_same_v<Phases, Argon<uint32_t>> ? 4 : 8;
+		if (next_ < i + kWidth) [[unlikely]] {
+			// A restart in these samples: the lanes from it on take its correction
+			using Samples = VecLike<Phases, int32_t>;
 			const Restart& restart = restarts_[taken_++];
-			const Argon<int32_t> lanes = Argon<int32_t>::Iota(0) + Argon<int32_t>{i};
-			const Argon<uint32_t> restarted = Argon<uint32_t>{restart.correction};
-			const Argon<uint32_t> correction = (lanes >= Argon<int32_t>{next_}).Select(restarted, correction_);
+			const Argon<int32_t> four = Argon<int32_t>::Iota(0) + Argon<int32_t>{i};
+			Samples lanes = widen<Samples>(four);
+			if constexpr (kWidth == 8) {
+				lanes.b = four + Argon<int32_t>{4};
+			}
+			const Argon<uint32_t> restarted{restart.correction};
+			const Phases correction =
+			    (lanes >= Samples{next_}).Select(widen<Phases>(restarted), widen<Phases>(correction_));
 			correction_ = restarted;
-			last_correction_ = restart.correction;
 			next_ = taken_ < count_ ? restarts_[taken_].sample : kNone;
-			return ramp - correction;
+			phases = phases - correction;
+			return;
 		}
-		return ramp - correction_;
+		phases = phases - widen<Phases>(correction_);
 	}
 
-	[[nodiscard]] PhaseEnd end(int32_t /*n*/, uint32_t ramp_end) const {
-		const uint32_t slave = ramp_end - last_correction_; // where its last sample was read, restarts and all
-		return {.read_phase = slave, .phase = slave};
-	}
+	/// Where its last sample was read, restarts and all: its running phase carries on from there
+	static uint32_t phase_after(uint32_t /*ramp_end*/, uint32_t last_read) { return last_read; }
 
 	/// The corrections, as band_limit_ramp_to(): each stretch between restarts as a ramp of its own (its first step,
 	/// the restart's, tested for no edge, as the stored path skips it), and a polyBLEP for each restart, the core where
 	/// it restarted less where it had got to (as the driver's band_limit_resets())
 	template <OscillatorCore C, class Sink>
 	void band_limit(Sink&& add, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
-	                const typename C::Coeffs& coeffs, const driver_internal::ParamRamps& ramps) const {
+	                const typename C::Coeffs& coeffs, const ParamRamps& ramps) const {
 		const EdgeList edges = C::edges(coeffs);
 		int32_t from = 0;                // the stretch starts at this sample,
 		uint32_t before = phase;         // its ramp from this phase before it,
@@ -158,7 +164,6 @@ private:
 	size_t taken_ = 0; ///< How many read() has passed
 	int32_t next_;     ///< The next restart's sample, or kNone
 	Argon<uint32_t> correction_{0u};
-	uint32_t last_correction_ = 0;
 	uint32_t master_increment_;
 };
 
