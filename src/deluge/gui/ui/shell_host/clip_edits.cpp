@@ -10,9 +10,11 @@
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/drum/drum.h"
 #include "model/edits/change_scale.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -97,7 +99,14 @@ public:
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, ic);
-		instrumentClipView.enterDrumCreator(ic->getNoteRowForDrum(stack, kit->selected_drum()), false);
+		ModelStackWithNoteRow* row =
+		    kit->selected_drum()->lane()
+		        ? deluge::bridge::drum_stack_on(*stack, *kit, ic, *kit->selected_drum()->lane())
+		        : nullptr;
+		if (row == nullptr) {
+			return false;
+		}
+		instrumentClipView.enterDrumCreator(row, false);
 		return true;
 	}
 

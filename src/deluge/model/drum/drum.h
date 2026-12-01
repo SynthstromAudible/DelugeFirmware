@@ -21,6 +21,7 @@
 #include "io/midi/learned_midi.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
+#include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include <atomic>
@@ -139,6 +140,10 @@ public:
 	// Song::generateNewDrumId, restored on load, and used to address this drum's automation lane in the
 	// persistent tree (OwnerId::Drum) independent of its transient linked-list position. nullopt = unassigned. ---
 	[[nodiscard]] std::optional<uint32_t> id() const { return id_; }
+	/// @brief The kit lane this drum plays, by its id; nullopt for a drum not yet given one.
+	[[nodiscard]] std::optional<deluge::project::KitRowId> lane() const {
+		return id_ ? std::optional{deluge::project::KitRowId{*id_}} : std::nullopt;
+	}
 	/// @brief Gives this member its durable id. A first id makes it one of the members the topology counts, so it is
 	///        given under exclusion from the render and noted as a topology change.
 	/// @param id The id.

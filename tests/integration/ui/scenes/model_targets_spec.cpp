@@ -33,6 +33,7 @@
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
+#include <limits>
 #include <string>
 
 using namespace deluge::ui::scenes;
@@ -44,6 +45,11 @@ using deluge::ui::scenes::bind::Target;
 using deluge::ui::scenes::menu::MenuContext;
 
 namespace {
+
+/// Reaches an output's active clip, which a kit row's stack is built on.
+struct OutputPeek : ::Output {
+	static Clip*& active_clip(Output& output) { return output.*(&OutputPeek::activeClip); }
+};
 
 Target model(SettingGroupId group, std::string_view path) {
 	return {.kind = Target::Kind::MODEL, .path = path, .group = group};
@@ -235,7 +241,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		const MenuContext row = clip_root(*kit.song, kit.clip);
 		alignas(ModelStackWithAutoParam) char drum_memory[MODEL_STACK_MAX_SIZE];
 		expect(ports.controls->allows_note_tails(*row.addresses.slot, std::nullopt))
-		    .to_equal(drum->allowNoteTails(getModelStackFromSoundDrum(drum_memory, drum)->addSoundFlags(),
+		    .to_equal(drum->allowNoteTails(spec::drum_stack(drum_memory, *drum)->addSoundFlags(),
 		                                   /*disregardSampleLoop=*/true));
 		drum->arpSettings.mode = ArpMode::ARP;
 		expect(ports.controls->allows_note_tails(*row.addresses.slot, std::nullopt)).to_be_true(); // an arp holds its notes
@@ -247,6 +253,24 @@ describe model_targets("a model target's write reaches the record its menu names
 		deluge::edits::SetSetting custom{arp, "arpeggiator/preset", Value::makeScalar("custom")};
 		expect(deluge::edits::apply(edits, custom)).to_equal(Error::NONE);
 		expect(static_cast<int>(ports.tracks->arp_preset(arp))).to_equal(6);
+	});
+
+	it("answers a kit row's note tails from the clip its kit plays when no clip of the kit is current", _ {
+		const bind::Ports& ports = deluge::gui::shell_host::host_ports();
+		spec::SongFixture kit = spec::make_kit_song();
+		auto* drum = spec::add_drum<SoundDrum>(kit);
+		const MenuContext row = clip_root(*kit.song, kit.clip);
+		// The row's envelope never sustains, so it holds no tails.
+		PatchedParamSet* patched = kit.clip->getNoteRowForDrum(drum)->paramManager.getPatchedParamSet();
+		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
+		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_RELEASE), std::numeric_limits<int32_t>::max());
+		OutputPeek::active_clip(*kit.instrument) = kit.clip;
+		kit.song->setCurrentClip(nullptr);
+		expect(ports.controls->allows_note_tails(*row.addresses.slot, std::nullopt)).to_be_false();
+		kit.song->setCurrentClip(kit.clip);
+		OutputPeek::active_clip(*kit.instrument) = nullptr;
 	});
 
 	it("answers whether a kit would take a whole folder as main's sample browser asks it", _ {

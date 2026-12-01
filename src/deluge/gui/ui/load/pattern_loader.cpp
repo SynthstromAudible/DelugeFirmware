@@ -3,8 +3,11 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
@@ -98,8 +101,13 @@ void PatternLoader::clearForNoScaling() {
 		return;
 	}
 	// A drum's visit is that drum's row alone: the kit's other drums keep their notes.
-	ModelStackWithNoteRow* const row = clip->getNoteRowForSelectedDrum(modelStack);
-	if (row->getNoteRowAllowNull() != nullptr) {
+	auto* kit =
+	    clip->output != nullptr && clip->output->type == OutputType::KIT ? static_cast<Kit*>(clip->output) : nullptr;
+	Drum* selected = kit != nullptr ? kit->selected_drum() : nullptr;
+	ModelStackWithNoteRow* const row = selected != nullptr && selected->lane()
+	                                       ? deluge::bridge::drum_stack_on(*modelStack, *kit, clip, *selected->lane())
+	                                       : nullptr;
+	if (row != nullptr && row->getNoteRowAllowNull() != nullptr) {
 		row->getNoteRow()->clear(action, row, false, true);
 	}
 }

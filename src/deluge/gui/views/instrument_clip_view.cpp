@@ -84,6 +84,7 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -4975,27 +4976,17 @@ void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t vel
 
 			Drum* drum = noteRowOnCurrentClip->drum;
 
-			if (drum) {
-
-				if (getCurrentClip() != instrument->getActiveClip()) {
-					modelStackWithTimelineCounter->setTimelineCounter(instrument->getActiveClip());
-					modelStackWithNoteRow =
-					    ((InstrumentClip*)instrument->getActiveClip())
-					        ->getNoteRowForDrum(modelStackWithTimelineCounter, drum); // On *active* clip!
-					if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-						return;
-					}
+			if (drum != nullptr && drum->lane()) {
+				// The drum plays on the *active* clip, which needs its own row for it.
+				auto* active = static_cast<InstrumentClip*>(instrument->getActiveClip());
+				if (active == nullptr || (active != getCurrentClip() && active->getNoteRowForDrum(drum) == nullptr)) {
+					return;
 				}
-
 				if (on) {
-					if (drum->type == DrumType::SOUND
-					    && !modelStackWithNoteRow->getNoteRow()->paramManager.containsAnyMainParamCollections()) {
-						FREEZE_WITH_ERROR("E325"); // Trying to catch an E313 that Vinz got
-					}
-					((Kit*)instrument)->beginAuditioningforDrum(modelStackWithNoteRow, drum, velocity, zeroMPEValues);
+					((Kit*)instrument)->audition_on(*currentSong, active, *drum->lane(), velocity, zeroMPEValues);
 				}
 				else {
-					((Kit*)instrument)->endAuditioningForDrum(modelStackWithNoteRow, drum);
+					((Kit*)instrument)->audition_off(*currentSong, active, *drum->lane());
 				}
 			}
 		}
@@ -7733,24 +7724,15 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 				return;
 			}
 
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(kit->getActiveClip());
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    ((InstrumentClip*)kit->getActiveClip())
-			        ->getNoteRowForDrum(modelStackWithTimelineCounter,
-			                            kit->selected_drum()); // The NoteRow probably doesn't get referred to...
-
-			NonAudioDrum* drum = (NonAudioDrum*)kit->selected_drum();
-
-			ParamManagerForTimeline* paramManager = nullptr;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-			if (noteRow) {
-				paramManager = &noteRow->paramManager; // Should be NULL currently, cos it's a NonAudioDrum.
-			}
+			auto* drum = static_cast<NonAudioDrum*>(kit->selected_drum());
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*drum), paramManager);
-
-			drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder);
+			    drum->lane()
+			        ? deluge::bridge::drum_stack_on(*modelStack->addTimelineCounter(kit->getActiveClip()), *kit,
+			                                        static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane())
+			        : nullptr;
+			if (modelStackWithThreeMainThings != nullptr) {
+				drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder);
+			}
 		}
 	}
 

@@ -226,8 +226,6 @@ public:
 	uint32_t getWrapEditLevel();
 	ModelStackWithNoteRow* getNoteRowForYNote(int32_t yNote, ModelStackWithTimelineCounter* modelStack);
 	NoteRow* getNoteRowForYNote(int32_t, int32_t* getIndex = nullptr);
-	ModelStackWithNoteRow* getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack);
-	ModelStackWithNoteRow* getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum);
 	/// @brief The row of @p drum: on the interaction tier the row whose link names it, else (the render, or a clip with
 	///        no records) the row playing it (row_playing).
 	NoteRow* getNoteRowForDrum(Drum* drum, int32_t* getIndex = nullptr);

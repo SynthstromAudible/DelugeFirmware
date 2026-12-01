@@ -112,9 +112,8 @@ spec::SongFixture fresh(const Setup& s) {
 	if (s.sequenced) {
 		alignas(ModelStackWithAutoParam) char row_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(row_memory, f.song, f.clip);
-		ModelStackWithNoteRow* with_row = s.kit ? f.clip->getNoteRowForDrum(stack, f.clip->noteRows[0].drum)
-		                                        : f.clip->getOrCreateNoteRowForYNote(kNote, stack);
-		with_row->getNoteRow()->sequenced = true;
+		NoteRow* row = s.kit ? &f.clip->noteRows[0] : f.clip->getOrCreateNoteRowForYNote(kNote, stack)->getNoteRow();
+		row->sequenced = true;
 	}
 	return f;
 }

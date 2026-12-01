@@ -18,6 +18,9 @@
 #include "model/project_bridge/row_stack.h"
 
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
@@ -68,6 +71,38 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	}
 	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
 	return setupModelStackWithTimelineCounter(memory, &song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
+}
+
+::InstrumentClip* lane_clip(::Song& song, ::Kit& kit) {
+	::Clip* current = song.getCurrentClip();
+	if (current != nullptr && current->output == &kit && current->type == ClipType::INSTRUMENT) {
+		return static_cast<::InstrumentClip*>(current);
+	}
+	return static_cast<::InstrumentClip*>(kit.getActiveClip());
+}
+
+::ModelStackWithThreeMainThings* drum_stack_at(void* memory, ::Song& song, ::Kit& kit, ::InstrumentClip* clip,
+                                               project::KitRowId lane) {
+	return drum_stack_on(*setupModelStackWithTimelineCounter(memory, &song, clip), kit, clip, lane);
+}
+
+::ModelStackWithThreeMainThings* drum_stack_on(::ModelStackWithTimelineCounter& stack, ::Kit& kit,
+                                               ::InstrumentClip* clip, project::KitRowId lane) {
+	::Drum* drum = kit.drum(lane);
+	if (drum == nullptr) {
+		return nullptr;
+	}
+	int32_t index = 0;
+	::NoteRow* row = clip != nullptr ? clip->getNoteRowForDrum(drum, &index) : nullptr;
+	::ParamManager* params = nullptr;
+	if (row != nullptr) {
+		params = &row->paramManager;
+	}
+	else if (drum->type == DrumType::SOUND) {
+		params = stack.song->live.param_backup.getPreferablyWithClip(*drum, nullptr);
+	}
+	return stack.addNoteRow(row != nullptr ? clip->getNoteRowId(row, index) : 0, row)
+	    ->addOtherTwoThings(model::owner_of(*drum), params);
 }
 
 } // namespace deluge::bridge

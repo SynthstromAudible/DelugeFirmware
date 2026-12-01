@@ -1041,8 +1041,9 @@ void prepareLeg() {
 			for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(drumIndex);
 			     drum != nullptr && drumIndex < kRandomizeDrumCount;
 			     drum = static_cast<Kit*>(g_kitClip->output)->drum_at(++drumIndex)) {
-				ModelStackWithNoteRow* rowStack = kitClip->getNoteRowForDrum(modelStack, drum);
-				NoteRow* row = (rowStack != nullptr) ? rowStack->getNoteRowAllowNull() : nullptr;
+				int32_t rowIndex = 0;
+				NoteRow* row = kitClip->getNoteRowForDrum(drum, &rowIndex);
+				ModelStackWithNoteRow* rowStack = modelStack->addNoteRow(rowIndex, row);
 				if (row == nullptr) {
 					setupFailed("randomize-one", "a randomizer kit drum has no note row");
 					return;

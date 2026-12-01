@@ -1164,26 +1164,6 @@ NoteRow* InstrumentClip::getNoteRowForYNote(int32_t yNote, int32_t* getIndex) {
 	return nullptr;
 }
 
-// May set noteRow to NULL, of course.
-// Will correctly do that if we're not a Kit Clip.
-ModelStackWithNoteRow* InstrumentClip::getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack) {
-	int32_t noteRowId;
-	NoteRow* noteRow = nullptr;
-	if (output->type == OutputType::KIT) {
-		Kit* kit = (Kit*)output;
-		if (kit->selected_drum()) {
-			noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowId);
-		}
-	}
-	return modelStack->addNoteRow(noteRowId, noteRow);
-}
-
-ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum) {
-	int32_t noteRowId;
-	NoteRow* noteRow = getNoteRowForDrum(drum, &noteRowId);
-	return modelStack->addNoteRow(noteRowId, noteRow);
-}
-
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
 	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
 
@@ -4454,7 +4434,9 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				if (newInstrumentClip) {
 					ModelStackWithNoteRow* modelStackWithNoteRow;
 					if (output->type == OutputType::KIT) {
-						modelStackWithNoteRow = newInstrumentClip->getNoteRowForDrum(modelStack, thisNoteRow->drum);
+						int32_t newIndex = 0;
+						NoteRow* newRow = newInstrumentClip->getNoteRowForDrum(thisNoteRow->drum, &newIndex);
+						modelStackWithNoteRow = modelStack->addNoteRow(newRow != nullptr ? newIndex : 0, newRow);
 					}
 					else {
 						modelStackWithNoteRow =

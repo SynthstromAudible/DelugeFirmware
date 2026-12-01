@@ -12,6 +12,8 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
+#include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
 #include "support/printers/project_address_printer.h"
@@ -52,6 +54,35 @@ Addressed addressed(Song& song, InstrumentClip& clip, NoteRow& row) {
 std::optional<NoteRowAddress> expected_address(const InstrumentClip& clip, const NoteRow& row) {
 	return NoteRowAddress{.clip = deluge::project::ClipId{clip.id()},
 	                      .row = row.row_id().value_or(deluge::project::NoteRowId{})};
+}
+
+/// A sound drum added to @p f's kit with its params backed up in the song, and no row in the clip.
+SoundDrum* add_rowless_sound(spec::SongFixture& f) {
+	auto* drum = spec::detail::place<SoundDrum>();
+	ParamManagerForTimeline params;
+	params.setupWithPatching();
+	Sound::initParams(&params);
+	drum->setupAsSample(&params);
+	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+	static_cast<Kit*>(f.instrument)->addDrum(drum);
+	return drum;
+}
+
+/// What the bridge's drum stack for @p drum in @p clip holds: its row, its owner's drum and its params.
+struct DrumStack {
+	bool built{false};
+	NoteRow* row{nullptr};
+	ParamManager* params{nullptr};
+};
+
+DrumStack drum_stack_of(spec::SongFixture& f, InstrumentClip* clip, deluge::project::KitRowId lane) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack =
+	    deluge::bridge::drum_stack_at(memory, *f.song, *static_cast<Kit*>(f.instrument), clip, lane);
+	if (stack == nullptr) {
+		return {};
+	}
+	return {.built = true, .row = stack->getNoteRowAllowNull(), .params = stack->paramManager};
 }
 
 } // namespace
@@ -113,4 +144,45 @@ describe row_stack("the row bridge", ${
 	});
 });
 
-DELUGE_SPEC(row_stack_spec, row_stack)
+
+describe drum_stack("the row bridge's drum stacks", ${
+	it("holds a lane's row in the clip and the row's params, for each drum kind", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		Drum* drums[] = {spec::add_drum<SoundDrum>(f), spec::add_drum<MIDIDrum>(f), spec::add_drum<GateDrum>(f)};
+		for (Drum* drum : drums) {
+			NoteRow* row = f.clip->getNoteRowForDrum(drum);
+			const DrumStack got = drum_stack_of(f, f.clip, *drum->lane());
+			expect(got.built).to_be_true();
+			expect(got.row).to_equal(row);
+			expect(got.params).to_equal(static_cast<ParamManager*>(&row->paramManager));
+		}
+	});
+
+	it("holds no row and the song's backup of a sound lane's params when the clip has no row for it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = add_rowless_sound(f);
+		const DrumStack got = drum_stack_of(f, f.clip, *drum->lane());
+		expect(got.built).to_be_true();
+		expect(got.row).to_be_null();
+		expect(got.params).to_equal(f.song->live.param_backup.getPreferablyWithClip(*drum, nullptr));
+		expect(got.params).not_().to_be_null();
+	});
+
+	it("holds no row with no clip", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		Drum* drum = spec::add_drum<MIDIDrum>(f);
+		const DrumStack got = drum_stack_of(f, nullptr, *drum->lane());
+		expect(got.built).to_be_true();
+		expect(got.row).to_be_null();
+		expect(got.params).to_be_null();
+	});
+
+	it("builds nothing for a lane the kit does not hold", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		Drum* drum = spec::add_drum<SoundDrum>(f);
+		expect(drum_stack_of(f, f.clip, deluge::project::KitRowId{std::to_underlying(*drum->lane()) + 1000}).built)
+		    .to_be_false();
+	});
+});
+
+DELUGE_SPEC(row_stack_spec, row_stack, drum_stack)

@@ -349,6 +349,7 @@ Song::~Song() {
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_walk.h"
@@ -2859,9 +2860,12 @@ traverseClips:
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
 
 		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, drum);
+		    drum->kit != nullptr && drum->lane()
+		        ? deluge::bridge::drum_stack_on(*modelStackWithTimelineCounter, *drum->kit, instrumentClip,
+		                                        *drum->lane())
+		        : nullptr;
 
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+		NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 		if (noteRow) {
 			if (!output) {
 				output =
@@ -3054,8 +3058,11 @@ traverseClips:
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
 		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    ((InstrumentClip*)clip)->getNoteRowForDrum(modelStackWithTimelineCounter, drum);
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+		    drum->kit != nullptr && drum->lane()
+		        ? deluge::bridge::drum_stack_on(*modelStackWithTimelineCounter, *drum->kit,
+		                                        static_cast<InstrumentClip*>(clip), *drum->lane())
+		        : nullptr;
+		NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 		if (!noteRow) {
 			continue;
 		}
@@ -3122,8 +3129,11 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 				    && drum->midiInput.cable == &cable) {
 
 					ModelStackWithNoteRow* modelStackWithNoteRow =
-					    ((InstrumentClip*)clip)->getNoteRowForDrum(modelStackWithTimelineCounter, drum);
-					NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+					    drum->lane() ? deluge::bridge::drum_stack_on(*modelStackWithTimelineCounter, *kit,
+					                                                 static_cast<InstrumentClip*>(clip), *drum->lane())
+					                 : nullptr;
+					NoteRow* noteRow =
+					    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 					if (!noteRow) {
 						continue;
 					}

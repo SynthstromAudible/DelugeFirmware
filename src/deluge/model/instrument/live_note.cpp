@@ -6,6 +6,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/playback_mode.h"
@@ -142,17 +143,13 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 		}
 	}
 
-	ModelStackWithNoteRow* with_row = nullptr;
-	NoteRow* row = nullptr;
-	if (clip != nullptr) {
-		with_row = clip->getNoteRowForDrum(&stack, &drum);
-		row = with_row->getNoteRowAllowNull();
-		if (row == nullptr) {
-			return false; // A drum with no row in the clip is not sounded.
-		}
+	if (!drum.lane()) {
+		return false;
 	}
-	else {
-		with_row = stack.addNoteRow(0, nullptr);
+	ModelStackWithNoteRow* with_row = deluge::bridge::drum_stack_on(stack, kit, clip, *drum.lane());
+	NoteRow* row = with_row != nullptr ? with_row->getNoteRowAllowNull() : nullptr;
+	if (with_row == nullptr || (clip != nullptr && row == nullptr)) {
+		return false; // A drum with no row in the clip is not sounded.
 	}
 
 	if (early) {
@@ -168,23 +165,19 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 	if (row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()) {
 		FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
 	}
-	kit.beginAuditioningforDrum(with_row, &drum, on.velocity, on.mpe.data(), on.midi_channel);
+	kit.audition_on(*stack.song, clip, *drum.lane(), on.velocity, on.mpe.data(), on.midi_channel);
 	return true;
 }
 
 void drum_off(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, int32_t velocity, bool record) {
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
-	ModelStackWithNoteRow* with_row = nullptr;
-	NoteRow* row = nullptr;
-	if (clip != nullptr) {
-		with_row = clip->getNoteRowForDrum(&stack, &drum);
-		row = with_row->getNoteRowAllowNull();
-		if (row == nullptr) {
-			return;
-		}
+	if (!drum.lane()) {
+		return;
 	}
-	else {
-		with_row = stack.addNoteRow(0, nullptr);
+	ModelStackWithNoteRow* with_row = deluge::bridge::drum_stack_on(stack, kit, clip, *drum.lane());
+	NoteRow* row = with_row != nullptr ? with_row->getNoteRowAllowNull() : nullptr;
+	if (with_row == nullptr || (clip != nullptr && row == nullptr)) {
+		return;
 	}
 	if (row != nullptr && record && drum.auditioned && records_note_off(*clip)) {
 		clip->recordNoteOff(with_row, velocity);
@@ -192,7 +185,7 @@ void drum_off(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, int32_
 	}
 	release_expression(row);
 	// Even if the drum is not marked auditioned, so two note-ons never leave one stuck.
-	kit.endAuditioningForDrum(with_row, &drum, velocity);
+	kit.audition_off(*stack.song, clip, *drum.lane());
 }
 
 } // namespace deluge::model::live_note

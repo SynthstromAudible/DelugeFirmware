@@ -44,6 +44,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
@@ -264,16 +265,21 @@ inline T* add_drum(SongFixture& f) {
 	return drum;
 }
 
+/// @brief @p drum's stack in the current clip, built in @p memory through the row bridge: its row there and the row's
+///        params, or the song's backup of them.
+inline ModelStackWithThreeMainThings* drum_stack(void* memory, Drum& drum) {
+	return deluge::bridge::drum_stack_at(memory, *currentSong, *drum.kit, getCurrentInstrumentClip(), *drum.lane());
+}
+
 /// @brief Can @p drum hold note tails, as the kit arp's inclusion asks it: `Sound::allowNoteTails` on its own stack. A
 ///        non-sound drum always can.
 inline bool drum_allows_note_tails(Drum* drum) {
 	if (drum == nullptr || drum->type != DrumType::SOUND) {
 		return true;
 	}
-	auto* sound_drum = static_cast<SoundDrum*>(drum);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	return sound_drum->allowNoteTails(getModelStackFromSoundDrum(memory, sound_drum)->addSoundFlags(),
-	                                  /*disregardSampleLoop=*/true);
+	return static_cast<SoundDrum*>(drum)->allowNoteTails(drum_stack(memory, *drum)->addSoundFlags(),
+	                                                     /*disregardSampleLoop=*/true);
 }
 
 } // namespace deluge::ui::scenes::spec
