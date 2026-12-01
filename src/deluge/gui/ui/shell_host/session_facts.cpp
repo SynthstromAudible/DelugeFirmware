@@ -183,6 +183,7 @@ public:
 		out.stem_export = stemExport.processStarted;
 		out.repeats_til_launch = session.numRepeatsTilLaunch;
 		out.recording = playbackHandler.recording == RecordingMode::NORMAL;
+		out.recording_arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
 		etl::string<30> zoom;
 		currentSong->getNoteLengthName(zoom, currentSong->persistentView.xZoom[NAVIGATION_CLIP], "-notes", true);
 		out.zoom = zoom.c_str();

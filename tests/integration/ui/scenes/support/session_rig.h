@@ -18,6 +18,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
@@ -26,6 +27,12 @@
 
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_view.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_view.h"
+#include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -161,11 +168,57 @@ inline std::string song_digest() {
 	return out;
 }
 
+/// @brief The root view and the transition both sides hand the host: which view is the root (`s` session, `a`
+///        arranger, `i` instrument clip, `u` audio clip, `t` automation, `k` keyboard, `p` performance), the pad
+///        animation under way (legacy's transition modes, `-` for none), and the song's current clip by session index
+///        (`-1` for none or one outside the session).
+inline std::string view_digest() {
+	const RootUI* root = getRootUI();
+	char r = '?';
+	if (root == &sessionView) {
+		r = 's';
+	}
+	else if (root == &arrangerView) {
+		r = 'a';
+	}
+	else if (root == &instrumentClipView) {
+		r = 'i';
+	}
+	else if (root == &audioClipView) {
+		r = 'u';
+	}
+	else if (root == &automationView) {
+		r = 't';
+	}
+	else if (root == &keyboardScreen) {
+		r = 'k';
+	}
+	else if (root == &performanceView) {
+		r = 'p';
+	}
+	std::string anim = "-";
+	for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
+	                            UI_MODE_AUDIO_CLIP_EXPANDING, UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_EXPLODE_ANIMATION,
+	                            UI_MODE_IMPLODE_ANIMATION, UI_MODE_HOLDING_ARRANGEMENT_ROW}) {
+		if (currentUIMode == mode) {
+			anim = std::format("{}", mode);
+		}
+	}
+	int32_t current = -1;
+	const auto& clips = currentSong->live.clips.session_clips;
+	for (int32_t i = 0; i < std::ssize(clips); ++i) {
+		if (clips[i] == currentSong->getCurrentClip()) {
+			current = i;
+		}
+	}
+	return std::format("root={} anim={} current={}", r, anim, current);
+}
+
 /// @brief The digest both sides are compared on: the song and the launch log. Legacy's LEDs are its indicator state
 ///        and the scene's its board's, written by different hands (legacy's views set the mod LEDs the scene's
 ///        services set), so the LEDs are compared on the shared shell (`ShimSide`) and by the parity scripts.
 inline std::string model_digest() {
-	return std::format("{} | {}", song_digest(), launch_log());
+	return std::format("{} | {} | {}", song_digest(), launch_log(), view_digest());
 }
 
 /// @brief The `(x, y)` the button matrix gives @p b.
@@ -361,6 +414,16 @@ struct Rig {
 	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
 };
 
+/// @brief A frame's surfaces once the root is another view: the device shows that view and sends it the input, so
+///        neither side's session is drawn or fed after a transition has changed the root; the model and popups go on
+///        being compared.
+inline constexpr const char* kOtherRoot = "(another root view)";
+
+/// @brief Whether the session is still the root view (a transition has not opened another).
+[[nodiscard]] inline bool session_is_root() {
+	return getRootUI() == &sessionView;
+}
+
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
@@ -401,6 +464,9 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
+		if (!session_is_root()) {
+			return;
+		}
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
@@ -460,10 +526,32 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
+		if (!session_is_root()) {
+			out.oled = kOtherRoot;
+			out.pads = {};
+		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
 		return out;
+	}
+
+	/// @brief Back from the clip a case entered, as the clip view's way out runs (`ClipMinder::transitionToSession`):
+	///        the collapse or implode set up, then its end, the session the root again.
+	void come_back() {
+		if (session_is_root() && currentUIMode == UI_MODE_NONE) {
+			return; // nothing was entered
+		}
+		// Time passes in the clip view: the grid's pulse timer fires under the explode (or the other view) and stops
+		// the pulse, as it does on the device within a pulse's 50 ms.
+		if (Timer& pulse = uiTimerManager.getTimer(TimerName::SELECTED_CLIP_PULSE); pulse.active) {
+			pulse.active = false;
+			sessionView.gridPulseSelectedClip();
+		}
+		currentUIMode = UI_MODE_NONE;
+		sessionView.transitionToSessionView();
+		sessionView.finishedTransitioningHere();
+		currentUIMode = UI_MODE_NONE;
 	}
 
 private:
@@ -535,6 +623,9 @@ public:
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		if (!session_is_root()) {
+			return;
+		}
 		lowering_->begin_tick(at_ms);
 		using deluge::ui::shell::UiEvent;
 		switch (s.kind) {
@@ -576,6 +667,8 @@ public:
 			break;
 		}
 		lowering_->end_tick(at_ms);
+		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
+		deluge::gui::shell_host::dispatchRootViewOpens();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
@@ -585,6 +678,7 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		shell_.boot();
 		shell_.tick(at_ms);
+		deluge::gui::shell_host::dispatchRootViewOpens();
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
@@ -598,10 +692,31 @@ public:
 			out.oled = kUiOverView;
 			out.pads = {};
 		}
+		if (!session_is_root()) {
+			out.oled = kOtherRoot;
+			out.pads = {};
+		}
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
 		return out;
+	}
+
+	/// @brief Back from the clip a case entered: the clip view's way out (the host's collapse or implode, shared with
+	///        legacy), then the session the root again, the scene entered afresh on its shell as a root returns.
+	void come_back() {
+		if (session_is_root() && currentUIMode == UI_MODE_NONE) {
+			return;
+		}
+		currentUIMode = UI_MODE_NONE;
+		sessionView.transitionToSessionView();
+		currentUIMode = UI_MODE_NONE;
+		setRootUILowLevel(&sessionView);
+		// As `ShellRootView::opened` re-roots its scene: the stack's root replaced, every surface repainted.
+		deluge::ui::scenes::session::session_scene().open(&currentSong->project);
+		(void)shell_.stack().replace_root(
+		    deluge::ui::shell::SceneId{deluge::ui::scenes::session::kSessionSceneKind, 0});
+		shell_.boot();
 	}
 
 private:

@@ -124,7 +124,16 @@ private:
 	/// @brief The clip on row @p y, by the rows scroll; none past the session's ends.
 	[[nodiscard]] std::optional<bind::SessionClipFact> clip_on_row(uint8_t y) const;
 	[[nodiscard]] services::ClipLaunch::Around around() const;
+	/// @brief @p held becomes the held clip: the song's current clip, its knobs on the encoders.
+	void hold(const HeldClip& held);
+	/// @brief The hold ends: the knobs back on the song.
 	void end_held_clip();
+	/// @brief The held clip's tap: into its view (refused while the arrangement records).
+	void enter_held_clip();
+	/// @brief No hold, no arming view, X not held: legacy's `UI_MODE_NONE`.
+	[[nodiscard]] bool idle() const;
+	shell::Result session_button(bool on, const shell::UiContext& ctx);
+	[[nodiscard]] bind::RootViews* root_views() const { return ports_ != nullptr ? ports_->root_views : nullptr; }
 	[[nodiscard]] bind::SessionEdits* edits() const { return ports_ != nullptr ? ports_->session_edits : nullptr; }
 	[[nodiscard]] const bind::SessionFacts* facts() const { return ports_ != nullptr ? ports_->session : nullptr; }
 

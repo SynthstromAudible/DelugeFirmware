@@ -87,9 +87,15 @@ ss::Rig* g_rig = nullptr;
 ss::SongKind g_song = ss::SongKind::Boot;
 bool g_playing = false;
 
+/// @brief Run on the fresh song before each entry, when a case sets it: the clip flags a transition reads.
+void (*g_prepare)() = nullptr;
+
 /// @brief The view's entry for every case: a fresh song of the case's kind, playing if the run plays.
 void enter_legacy_view() {
 	g_rig->reseed(g_song);
+	if (g_prepare != nullptr) {
+		g_prepare();
+	}
 	if (g_playing) {
 		ss::Rig::play();
 	}
@@ -123,6 +129,13 @@ std::vector<LedgerCase> cases() {
 	// S16-S21, S25, S27, S32, S44: the main pads.
 	add("clip_held", K::EightClips, 16, Steps{}.long_pad(3, 7, 600));
 	add("clip_tap_enters", K::EightClips, 17, Steps{}.pad(3, 7));
+	// S87-S89, Review Focus 4: a tap enters each kind of clip, the transition the host drives under way.
+	add("enter_synth", K::EightClips, 87, Steps{}.pad(3, 0));
+	add("enter_kit", K::EightClips, 87, Steps{}.pad(3, 3));
+	add("enter_midi", K::EightClips, 87, Steps{}.pad(3, 5));
+	add("enter_cv", K::EightClips, 87, Steps{}.pad(3, 6));
+	add("enter_scrolled", K::EightClips, 87, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 2));
+	add("enter_late_release", K::EightClips, 17, Steps{}.long_pad(3, 0, 600).pad(3, 1));
 	add("new_track", K::Boot, 19, Steps{}.long_pad(0, 6, 600));
 	add("clone", K::EightClips, 20, Steps{}.down(0, 7).pad(0, 0).up(0, 7));
 	add("pending_overdub", K::EightClips, 21, Steps{}.hold(ButtonId::Record).pad(0, 5).release(ButtonId::Record));
@@ -179,17 +192,23 @@ std::vector<LedgerCase> cases() {
 	        .release(ButtonId::Shift)
 	        .turn(EncoderRole::Vertical, 1)
 	        .up(1, 0));
+	// S82: the grid's explode into a clip, from an Edit-mode tap or CLIP with a clip held.
+	add("grid_enter", K::EightClips, 82, Steps{}.layout().pad(17, 6).pad(0, 7));
+	add("grid_enter_audio", K::EightClips, 82, Steps{}.layout().pad(17, 6).pad(5, 7));
+	add("grid_clip_button_held", K::EightClips, 38,
+	    Steps{}.layout().pad(17, 6).down(2, 5).tap(ButtonId::Clip).up(2, 5));
 	// S82-S84: macros and learn.
 	add("learn_held", K::EightClips, 84, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
 	// S38-S39: the view buttons.
 	add("clip_button", K::EightClips, 38, Steps{}.tap(ButtonId::Clip));
+	add("clip_button_after_hold", K::EightClips, 38, Steps{}.long_pad(3, 5, 600).tap(ButtonId::Clip));
 	add("keyboard_button", K::EightClips, 39, Steps{}.tap(ButtonId::Keyboard));
 	add("session_release", K::EightClips, 24, Steps{}.tap(ButtonId::Session));
 	return out;
 }
 
 /// @brief The cases the scene ports so far, by name: run against legacy, frame by frame.
-constexpr std::array<std::string_view, 28> kPorted{
+constexpr auto kPorted = std::to_array<std::string_view>({
     "status_tap",
     "status_shift",
     "status_solo",
@@ -218,7 +237,24 @@ constexpr std::array<std::string_view, 28> kPorted{
     "grid_track_colour",
     "layout_section_held",
     "layout_grid_clip_held",
-};
+    "clip_tap_enters",
+    "enter_synth",
+    "enter_kit",
+    "enter_midi",
+    "enter_cv",
+    "enter_scrolled",
+    "enter_late_release",
+    "grid_enter",
+    "grid_enter_audio",
+    "grid_clip_button_held",
+    "clip_button",
+    "clip_button_after_hold",
+    "keyboard_button",
+    "session_release",
+    "arrangement_insert",
+    "layout_clip_held",
+    "layout_arming_view",
+});
 
 [[nodiscard]] bool ported(const LedgerCase& lc) {
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
@@ -277,6 +313,65 @@ describe session_differential("scenes/session SessionScene against SessionView's
 			}
 		}
 		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("comes back from each kind of clip view in either layout with the session's scroll, layout and current clip as they were", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
+		struct Way {
+			const char* name;
+			void (*prepare)();
+			Steps steps;
+		};
+		static Clip* (*const clip0)() = +[] { return currentSong->live.clips.session_clips[0]; };
+		const std::vector<Way> ways{
+		    {"rows synth", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 1)},
+		    {"rows kit", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 4)},
+		    {"rows midi", nullptr, Steps{}.pad(3, 5)},
+		    {"rows cv", nullptr, Steps{}.pad(3, 6)},
+		    {"rows audio", nullptr, Steps{}.pad(3, 7)},
+		    {"rows keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; }, Steps{}.pad(3, 0)},
+		    {"rows automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.pad(3, 0)},
+		    {"grid synth", nullptr, Steps{}.layout().pad(17, 6).turn(EncoderRole::Horizontal, 1).pad(0, 6)},
+		    {"grid kit", nullptr, Steps{}.layout().pad(17, 6).pad(2, 7)},
+		    {"grid audio", nullptr, Steps{}.layout().pad(17, 6).pad(5, 7)},
+		    {"grid keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; },
+		     Steps{}.layout().pad(17, 6).pad(0, 7)},
+		    {"grid automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.layout().pad(17, 6).pad(0, 7)},
+		};
+		for (const Way& way : ways) {
+			g_prepare = way.prepare;
+			diff::Frame back[2];
+			int i = 0;
+			for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
+				side->enter();
+				uint32_t at = diff::kFirstFrameMs;
+				(void)side->frame(at);
+				for (const diff::Step& step : way.steps.s) {
+					side->feed(step, ++at);
+					at += step.wait_ms;
+					(void)side->frame(at);
+				}
+				at += 1;
+				if (side == &legacy) {
+					legacy.come_back();
+				}
+				else {
+					scene.come_back();
+				}
+				back[i++] = side->frame(at + 1);
+			}
+			const std::string name = way.name;
+			expect(name + " " + back[1].model).to_equal(name + " " + back[0].model);
+			expect(name + "\n" + diff::describe_pads(back[1], {})).to_equal(name + "\n" + diff::describe_pads(back[0], {}));
+			expect(name + "\n" + back[1].oled).to_equal(name + "\n" + back[0].oled);
+			expect(back[0].model).to_contain("root=s anim=- ");
+		}
+		g_prepare = nullptr;
 		g_rig = nullptr;
 	});
 

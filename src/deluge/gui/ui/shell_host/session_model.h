@@ -46,6 +46,17 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 [[nodiscard]] std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
                                                                                        int32_t pressed_y);
 void shift_clip_colour(Clip& clip, int8_t offset);
+/// @brief @p clip held: the song's current clip, its knobs on the mod encoders; null, the hold over: the knobs back on
+///        the song, the current clip as it was.
+void focus_clip(Clip* clip);
+/// @brief RECORD + SESSION with the song stopped: the arrangement recorded from the arranger's scroll (its record
+///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). RECORD's
+///        press is used up.
+/// @return Whether recording began: not while playing, nor when placing the instances fails (its error shown).
+[[nodiscard]] bool record_arrangement();
+/// @brief The arrangement record ended where it has got to, the cloned clips resumed.
+/// @return Whether one was under way.
+bool end_arrangement_record();
 /// @brief @p output given the next hue of the grid's sequence (each an eighth of the wheel past the last), when it
 ///        has none: legacy's grid gives a track its hue as it first draws it.
 void give_track_a_hue(Output& output);

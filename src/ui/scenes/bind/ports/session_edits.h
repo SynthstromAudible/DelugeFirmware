@@ -74,6 +74,19 @@ public:
 	///        instance already there, with the arranger's scroll putting the output on @p pressed_y.
 	virtual std::expected<ArrangementPlacement, EditRefusal>
 	insert_into_arrangement(project::ClipAddress clip, int32_t pressed_x, int32_t pressed_y) = 0;
+	/// @brief @p clip held: the song's current clip, its knobs on the mod encoders (`beginHoldingClipPress`); none,
+	///        the hold over: the knobs back on the song (`clipPressEnded`), the current clip left as it is.
+	virtual void focus_clip(std::optional<project::ClipAddress> clip) = 0;
+	/// @brief RECORD held as SESSION goes down with the song stopped: the arrangement recorded from the arranger's
+	///        scroll, every active clip's first instance placed there and playback started
+	///        (`SessionView::buttonAction`'s SESSION arm). RECORD's press is used up either way.
+	/// @return Whether recording began; false when the song is already playing or the placement fails (its error
+	///         shown).
+	virtual bool record_arrangement() = 0;
+	/// @brief The arrangement record ended by SESSION's release: each active clip's instance ends where the record has
+	///        got to, the clips cloned for it resume.
+	/// @return Whether one was under way to end.
+	virtual bool end_arrangement_record() = 0;
 	/// @brief @p clip's colour moved @p offset steps.
 	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief @p clip moved one place along the session's order (@p direction +1 up, -1 down), as the rows layout's

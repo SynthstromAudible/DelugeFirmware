@@ -4,11 +4,16 @@
 /// @brief What a root scene asks of the other root views and of the menu: leaving the clip, and the menus a press
 ///        opens. The host performs each as the legacy view's arm does.
 
+#include "project/clip_address.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::bind {
+
+struct ArrangementPlacement; // session_edits.h
 
 /// @brief One main pad's colour in a clip's SHIFT shortcut overview, by channel.
 struct OverviewPad {
@@ -62,6 +67,25 @@ public:
 	virtual void open_song_loader() = 0;
 	/// @brief Open the clear-song menu, when it is available here (SHIFT with LOAD).
 	virtual void open_clear_song() = 0;
+	/// @brief Into @p clip's own view from the session, the host driving the pad transition
+	/// (`transitionToViewForClip`):
+	///        its row expanding in the rows layout, its pad exploding in the grid; the keyboard or automation view
+	///        when the clip was last shown there; an audio clip with no sample straight into its view. @p clip becomes
+	///        the song's current clip.
+	/// @param clip The clip, or none for the song's current clip (CLIP's arm); nothing happens when there is none or
+	///             it lives only in the arrangement.
+	virtual void to_clip_view(std::optional<project::ClipAddress> clip) = 0;
+	/// @brief From the session to the arranger (`goToArrangementEditor`): the clip view's zoom and scroll kept for the
+	///        way back.
+	virtual void to_arranger() = 0;
+	/// @brief From the session to the arranger with @p clip's instance, just placed at the arranger's column @p x and
+	///        row @p y (`SessionEdits::insert_into_arrangement`), held there as the arranger's pressed instance, so
+	///        dragging the finger moves it (`SessionView::buttonAction`'s SESSION arm with a clip held).
+	/// @param placed Where the insert landed.
+	virtual void to_arranger_holding(project::ClipAddress clip, uint8_t x, uint8_t y,
+	                                 const ArrangementPlacement& placed) = 0;
+	/// @brief From the session to the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
+	virtual void to_performance() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

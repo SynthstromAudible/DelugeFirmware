@@ -60,6 +60,7 @@ struct SessionScreen {
 	bool stem_export = false;            ///< a stem export is running (its own screen shows)
 	int32_t repeats_til_launch = 1;      ///< the session's repeats before a queued launch
 	bool recording = false;              ///< the transport records (a pending overdub, a linear recording)
+	bool recording_arrangement = false;  ///< the session's clips are recorded into the arrangement
 	std::string zoom;                    ///< the session's zoom as a note length a column ("16th-notes")
 	bool operator==(const SessionScreen&) const = default;
 };

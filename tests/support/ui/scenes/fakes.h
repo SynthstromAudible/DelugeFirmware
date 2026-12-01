@@ -660,9 +660,11 @@ struct RecordingViewActions final : ViewActions {
 
 /// @brief RootViews that records every request, and answers the two that answer as a spec sets them.
 struct RecordingRootViews final : RootViews {
-	std::vector<std::string> calls; ///< every request, in order: "session", "automation", "shortcut x y on|off",
-	                                ///< "output +n", "clip menu", "song saver", "song loader" and "clear song"
-	bool takes_shortcuts = false;   ///< what `menu_shortcut_pad` answers
+	std::vector<std::string>
+	    calls;                    ///< every request, in order: "session", "automation", "shortcut x y on|off",
+	                              ///< "output +n", "clip menu", "song saver", "song loader", "clear song",
+	                              ///< "clip view <id>|current", "arranger", "arranger holding <id> x y", "performance"
+	bool takes_shortcuts = false; ///< what `menu_shortcut_pad` answers
 	void to_session_or_arranger() override { calls.emplace_back("session"); }
 	void to_automation() override { calls.emplace_back("automation"); }
 	void to_instrument_clip() override { calls.emplace_back("instrument clip"); }
@@ -675,6 +677,15 @@ struct RecordingRootViews final : RootViews {
 	void open_song_saver() override { calls.emplace_back("song saver"); }
 	void open_song_loader() override { calls.emplace_back("song loader"); }
 	void open_clear_song() override { calls.emplace_back("clear song"); }
+	void to_clip_view(std::optional<deluge::project::ClipAddress> clip) override {
+		calls.push_back(clip ? std::format("clip view {}", clip->clip_id) : std::string{"clip view current"});
+	}
+	void to_arranger() override { calls.emplace_back("arranger"); }
+	void to_arranger_holding(deluge::project::ClipAddress clip, uint8_t x, uint8_t y,
+	                         const deluge::ui::scenes::bind::ArrangementPlacement& /*placed*/) override {
+		calls.push_back(std::format("arranger holding {} {} {}", clip.clip_id, x, y));
+	}
+	void to_performance() override { calls.emplace_back("performance"); }
 	/// @brief What `clip_shortcut_overview` answers: pad (x, y) is (x * 16, y * 32, 7), so every pad differs.
 	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {
 		for (size_t y = 0; y < pads.size(); ++y) {

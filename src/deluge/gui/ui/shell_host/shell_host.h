@@ -21,6 +21,7 @@ struct DocumentJob;
 
 class AudioClip;
 class Clip;
+class Output;
 class Instrument;
 class InstrumentClip;
 class NoteRow;
@@ -162,6 +163,14 @@ void forgetPendingSongActions();
 
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
+
+/// @brief The session's way to the arranger (`goToArrangementEditor`): the clip view's zoom and scroll kept for the way
+///        back, the arranger the root.
+void sessionToArranger();
+/// @brief The session's way to the arranger with @p output's instance just placed (`insert_into_arrangement`) held as
+///        the arranger's pressed instance at its column @p x, row @p y, ready to be dragged.
+void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
+                              uint8_t y);
 
 /// @brief Open the view or UI a root scene's press asked for during the shell's tick (SESSION, CLIP, SELECT, SAVE,
 ///        LOAD), now that the tick has drawn and sent its frame: opened inside it, the new root or UI would be drawn

@@ -249,38 +249,13 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 		if (on) {
 			sessionButtonUsed = false;
 
-			// If holding record button...
+			// If holding record button, and not already playing: the arrangement recorded.
 			if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-				Buttons::recordButtonPressUsedUp = true;
-
-				// Make sure we weren't already playing...
-				if (!playbackHandler.playbackState) {
-
-					Action* action =
-					    actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
-
-					arrangerView.xScrollWhenPlaybackStarted =
-					    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-
-					currentSong->clearArrangementBeyondPos(
-					    arrangerView.xScrollWhenPlaybackStarted,
-					    action); // Want to do this before setting up playback or place new instances
-					Error error =
-					    currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted);
-
-					if (error != Error::NONE) {
-						display->displayError(error);
-						return ActionResult::DEALT_WITH;
-					}
-					playbackHandler.recording = RecordingMode::ARRANGEMENT;
-					playbackHandler.setupPlaybackUsingInternalClock();
-
-					arrangement.playbackStartedAtPos =
-					    arrangerView.xScrollWhenPlaybackStarted; // Have to do this after setting up playback
-
-					indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-					indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
+				if (deluge::gui::session_model::record_arrangement()) {
 					sessionButtonUsed = true;
+				}
+				else if (playbackHandler.playbackState == 0) {
+					return ActionResult::DEALT_WITH; // its error is up
 				}
 			}
 
@@ -303,40 +278,15 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 				if (!placed) {
 					return ActionResult::DEALT_WITH;
 				}
-				Output* output = clip->output;
-
-				arrangerView.xPressed = selectedClipPressXDisplay;
-				arrangerView.yPressedEffective = selectedClipPressYDisplay;
-				arrangerView.yPressedActual = selectedClipPressYDisplay;
-				arrangerView.actionOnDepress = false;
-				arrangerView.desiredLength = placed->length;
-				arrangerView.originallyPressedClipActualLength = placed->length;
-				arrangerView.press_instance(*output, static_cast<deluge::project::InstanceId>(placed->instance_id));
-				arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
-				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + placed->later_by;
-				arrangerView.pressedClipInstanceOutput = output;
-				arrangerView.pressedClipInstanceIsInValidPosition = true;
-
-				currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW;
-
-				arrangerView.repopulateOutputsOnScreen(false);
-				arrangerView.putDraggedClipInstanceInNewPosition(output);
 				sessionButtonActive = false;
-				goToArrangementEditor();
+				deluge::gui::shell_host::sessionToArrangerHolding(*clip->output, *placed, selectedClipPressXDisplay,
+				                                                  selectedClipPressYDisplay);
 			}
 		}
 		// Release without special mode
 		else if (!on && currentUIMode == UI_MODE_NONE) {
 			if (lastSessionButtonActiveState && !sessionButtonActive && !sessionButtonUsed && !gridFirstPadActive()) {
-				if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-					currentSong->endInstancesOfActiveClips(playbackHandler.getActualArrangementRecordPos());
-					// Must call before calling getArrangementRecordPos(), cos that detaches the cloned Clip
-					currentSong->resumeClipsClonedForArrangementRecording();
-					playbackHandler.recording = RecordingMode::OFF;
-					view.setModLedStates();
-					playbackHandler.setLedStates();
-				}
-				else {
+				if (!deluge::gui::session_model::end_arrangement_record()) {
 					goToArrangementEditor();
 				}
 
@@ -600,9 +550,7 @@ void SessionView::completeChangeOutputType(OutputType newOutputType, Instrument*
 }
 
 void SessionView::goToArrangementEditor() {
-	currentSong->persistentView.xZoomForReturnToSongView = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-	currentSong->persistentView.xScrollForReturnToSongView = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	changeRootUI(&arrangerView);
+	deluge::gui::shell_host::sessionToArranger();
 }
 
 void SessionView::beginEditingSectionRepeatsNum() {
@@ -965,7 +913,7 @@ void SessionView::clipPressEnded() {
 	gridResetPresses();
 
 	currentUIMode = UI_MODE_NONE;
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::session_model::focus_clip(nullptr);
 	renderUIsForOled();
 	// check UI in case this code is called from performance view
 	if (getCurrentUI() == &sessionView) {
@@ -1355,13 +1303,12 @@ Clip* SessionView::createNewAudioClip(int32_t yDisplay) {
 
 void SessionView::beginHoldingClipPress(Clip* clip, int32_t xDisplay, int32_t yDisplay) {
 	selectedClipPressYDisplay = yDisplay;
-	// we've either created or selected a clip, so set it to be current
-	currentSong->setCurrentClip(clip);
+	// we've either created or selected a clip, so set it to be current, its knobs on the encoders
+	deluge::gui::session_model::focus_clip(clip);
 	currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 	selectedClipPressXDisplay = xDisplay;
 	performActionOnPadRelease = true;
 	selectedClipTimePressed = AudioEngine::audioSampleTimer;
-	view.setActiveModControllableTimelineCounter(clip);
 	view.displayOutputName(clip->output, true, clip);
 }
 

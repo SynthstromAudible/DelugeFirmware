@@ -97,8 +97,38 @@ services::ClipLaunch::Around SessionScene::around() const {
 	return services::ClipLaunch::Around{.clip_held = held_.has_value()};
 }
 
+void SessionScene::hold(const HeldClip& held) {
+	held_ = held;
+	if (edits() != nullptr) {
+		edits()->focus_clip(held.clip);
+	}
+}
+
 void SessionScene::end_held_clip() {
+	if (held_ && edits() != nullptr) {
+		edits()->focus_clip(std::nullopt);
+	}
 	held_.reset();
+}
+
+bool SessionScene::idle() const {
+	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_;
+}
+
+void SessionScene::enter_held_clip() {
+	const project::ClipAddress clip = held_->clip;
+	// The hold becomes the way in: the knobs stay on the clip (legacy's release leaves `clipPressEnded` unrun).
+	held_.reset();
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->screen().recording_arrangement) {
+		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+		if (edits() != nullptr) {
+			edits()->focus_clip(std::nullopt);
+		}
+		return;
+	}
+	if (bind::RootViews* views = root_views(); views != nullptr) {
+		views->to_clip_view(clip);
+	}
 }
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -197,14 +227,14 @@ Result SessionScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 					(void)e->remove_clip(clip->clip);
 					return repaint();
 				}
-				held_ = HeldClip{.clip = clip->clip, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift};
+				hold(HeldClip{.clip = clip->clip, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift});
 				return repaint();
 			}
 			// An empty row: a new clip of the kind the settings choose.
 			const project::TrackKind kind = f->new_clip_kind(last_created_);
 			if (const auto made = e->create_clip(kind, bind::ClipPlace{.row = y + f->rows_scroll()}); made) {
 				last_created_ = kind;
-				held_ = HeldClip{.clip = *made, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift};
+				hold(HeldClip{.clip = *made, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift});
 			}
 			return repaint();
 		}
@@ -213,6 +243,12 @@ Result SessionScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 			(void)e->clone_clip(held_->clip, bind::ClipPlace{.row = y + f->rows_scroll()});
 			end_held_clip();
 		}
+		return repaint();
+	}
+	// A tap on the held clip's column enters it (legacy reads only the column); the press's own pad let go later ends
+	// the hold.
+	if (held_ && x == held_->x && held_->release_acts && ctx.now_ms - held_->since_ms < kShortPressMs) {
+		enter_held_clip();
 		return repaint();
 	}
 	if (held_ && x == held_->x && y == held_->y) {
@@ -230,13 +266,19 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 		if (ctx.shift) {
 			return Result::unhandled();
 		}
-		session_held_ = on;
-		if (on) {
-			session_used_ = false;
-			// A clip held in the grid cannot go to the arrangement: its rows do not line up with the arranger's.
-			if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout() && held_) {
-				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_IMPOSSIBLE_FROM_GRID));
-			}
+		return session_button(on, ctx);
+	case ButtonId::Clip:
+		// The clip view of the current clip, from no mode, or from the grid with a clip held; not while the
+		// arrangement records.
+		if (on && root_views() != nullptr && facts() != nullptr && !facts()->screen().recording_arrangement
+		    && (idle() || (held_ && facts()->grid_layout() && !launch_.status_held() && !launch_.held_section()))) {
+			held_.reset();
+			root_views()->to_clip_view(std::nullopt);
+		}
+		return handled();
+	case ButtonId::Keyboard:
+		if (on && idle() && root_views() != nullptr) {
+			root_views()->to_performance();
 		}
 		return handled();
 	case ButtonId::XEnc: {
@@ -289,6 +331,57 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 		return repaint();
 	}
 	return Result::unhandled();
+}
+
+Result SessionScene::session_button(bool on, const UiContext& ctx) {
+	const bool was_held = session_held_;
+	session_held_ = on;
+	bind::SessionEdits* const e = edits();
+	const bind::SessionFacts* const f = facts();
+	if (e == nullptr || f == nullptr) {
+		return handled();
+	}
+	if (on) {
+		session_used_ = false;
+		// RECORD held: the arrangement recorded, from stopped (playing, nothing happens, and the release still goes to
+		// the arranger).
+		if (ctx.held.has(ButtonId::Record)) {
+			if (e->record_arrangement()) {
+				session_used_ = true;
+			}
+			return repaint();
+		}
+		if (!held_ || launch_.status_held() || launch_.held_section()) {
+			return handled();
+		}
+		if (f->screen().recording_arrangement) {
+			base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+			return handled();
+		}
+		// A clip held in the grid cannot go to the arrangement: its rows do not line up with the arranger's.
+		if (f->grid_layout()) {
+			base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_IMPOSSIBLE_FROM_GRID));
+			return handled();
+		}
+		// A clip held in the rows: its instance placed where the finger is, held there in the arranger.
+		const HeldClip held = *held_;
+		if (const auto placed = e->insert_into_arrangement(held.clip, held.x, held.y); placed) {
+			held_.reset(); // the arranger holds it now, the knobs still on it
+			session_held_ = false;
+			if (root_views() != nullptr) {
+				root_views()->to_arranger_holding(held.clip, held.x, held.y, *placed);
+			}
+		}
+		return repaint();
+	}
+	// The release, nothing held and the press used for nothing: the arrangement record ends, or the arranger opens.
+	if (was_held && !session_used_ && idle() && !grid_first_) {
+		if (!e->end_arrangement_record() && root_views() != nullptr) {
+			root_views()->to_arranger();
+		}
+		return repaint();
+	}
+	return handled();
 }
 
 Result SessionScene::select_press(const UiContext& /*ctx*/) {

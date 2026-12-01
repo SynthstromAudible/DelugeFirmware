@@ -109,11 +109,11 @@ void SessionScene::restart_pulse(project::ClipAddress clip) {
 void SessionScene::grid_select(project::ClipAddress clip, const UiContext& ctx) {
 	restart_pulse(clip);
 	pulse_due_ms_ = ctx.now_ms + kPulseMs;
-	held_ = HeldClip{.clip = clip,
-	                 .x = grid_first_ ? grid_first_->x : uint8_t{0},
-	                 .y = grid_first_ ? grid_first_->y : uint8_t{0},
-	                 .since_ms = ctx.now_ms,
-	                 .with_shift = ctx.shift};
+	hold(HeldClip{.clip = clip,
+	              .x = grid_first_ ? grid_first_->x : uint8_t{0},
+	              .y = grid_first_ ? grid_first_->y : uint8_t{0},
+	              .since_ms = ctx.now_ms,
+	              .with_shift = ctx.shift});
 }
 
 void SessionScene::grid_toggle_arming(project::ClipAddress clip, bool immediate, const UiContext& ctx) {
@@ -344,6 +344,13 @@ Result SessionScene::grid_edit_pad(uint8_t x, uint8_t y, bool on, const UiContex
 		return repaint();
 	}
 	if (grid_first_ && grid_first_->x == x && grid_first_->y == y) {
+		// A tap on a clip, nothing pressed beside it: into the clip.
+		if (held_ && held_->release_acts && ctx.now_ms - held_->since_ms < kShortPressMs) {
+			grid_first_.reset();
+			grid_second_.reset();
+			enter_held_clip();
+			return repaint();
+		}
 		grid_end_press();
 		return repaint();
 	}

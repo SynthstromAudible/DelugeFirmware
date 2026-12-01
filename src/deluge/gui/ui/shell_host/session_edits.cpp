@@ -12,6 +12,8 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
+#include "gui/views/view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_follow.h"
@@ -462,6 +464,50 @@ void shift_clip_colour(Clip& clip, int8_t offset) {
 	edits::apply(ctx, edit);
 }
 
+void focus_clip(Clip* clip) {
+	if (clip != nullptr) {
+		currentSong->setCurrentClip(clip);
+		view.setActiveModControllableTimelineCounter(clip);
+		return;
+	}
+	view.setActiveModControllableTimelineCounter(currentSong);
+}
+
+bool record_arrangement() {
+	Buttons::recordButtonPressUsedUp = true;
+	if (playbackHandler.playbackState != 0) {
+		return false;
+	}
+	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
+	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	// Cleared before playback is set up or the new instances are placed.
+	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
+	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted);
+	    error != Error::NONE) {
+		display->displayError(error);
+		return false;
+	}
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	playbackHandler.setupPlaybackUsingInternalClock();
+	arrangement.playbackStartedAtPos = arrangerView.xScrollWhenPlaybackStarted; // after playback is set up
+	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
+	return true;
+}
+
+bool end_arrangement_record() {
+	if (playbackHandler.recording != RecordingMode::ARRANGEMENT) {
+		return false;
+	}
+	currentSong->endInstancesOfActiveClips(playbackHandler.getActualArrangementRecordPos());
+	// Before getArrangementRecordPos(), which detaches the cloned clip.
+	currentSong->resumeClipsClonedForArrangementRecording();
+	playbackHandler.recording = RecordingMode::OFF;
+	view.setModLedStates();
+	playbackHandler.setLedStates();
+	return true;
+}
+
 void give_track_a_hue(Output& output) {
 	static constexpr float kHueStep = 22.5882352941f;
 	static float last = 192 - kHueStep + 1;
@@ -757,6 +803,19 @@ public:
 			sm::shift_clip_colour(*clip, offset);
 		}
 	}
+
+	void focus_clip(std::optional<project::ClipAddress> address) override {
+		if (!address) {
+			sm::focus_clip(nullptr);
+		}
+		else if (::Clip* clip = clip_for(*address)) {
+			sm::focus_clip(clip);
+		}
+	}
+
+	bool record_arrangement() override { return sm::record_arrangement(); }
+
+	bool end_arrangement_record() override { return sm::end_arrangement_record(); }
 
 	void set_rows_scroll(int32_t scroll) override { currentSong->persistentView.songViewYScroll = scroll; }
 
