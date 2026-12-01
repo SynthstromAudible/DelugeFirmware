@@ -4083,10 +4083,10 @@ void Song::syncSerialIdCountersFromLoaded() {
 		advancePast(outputIdCounter_, output->id());
 	}
 	for (Clip* clip : live.clips.session_clips) {
-		advancePast(clipIdCounter_, clip->id());
+		project.topology.note_clip_id(deluge::project::ClipId{clip->id()});
 	}
 	for (Clip* clip : live.clips.arrangement_only_clips) {
-		advancePast(clipIdCounter_, clip->id());
+		project.topology.note_clip_id(deluge::project::ClipId{clip->id()});
 	}
 	for (Output* output = live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type == OutputType::KIT) {
