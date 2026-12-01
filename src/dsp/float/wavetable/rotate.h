@@ -132,8 +132,8 @@ template <class V>
 	return any(U32Of<V>{uint32_t{0}} < mask);
 }
 
-/// @brief The fraction of a wrapping step from @p prev to @p now that falls after the wrap, in (0, 1]: the distance
-/// past the boundary over the step's length.
+/// @brief The fraction of a wrapping step from @p prev to @p now that falls after the wrap, in [0, 1] (0 when it lands
+/// exactly on the boundary): the distance past the boundary over the step's length.
 [[nodiscard]] inline f32 wrap_tau(uint32_t prev, uint32_t now) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const auto step = static_cast<int32_t>(now - prev);

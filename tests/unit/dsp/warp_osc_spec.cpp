@@ -928,6 +928,8 @@ describe warp_osc_spec_body("warped oscillator", ${
 					ref[i - 1] += -kScale * static_cast<double>(this_blep(tau));
 				}
 			}
+			// 1e-4: the table's frames are int16 (rounding alone is about 1.4e-5 a frame, 0.9·32767/32768 the scale), and
+			// the reference is the analytic saw, not the table's read.
 			for (std::size_t k = 1; k < y.size(); ++k) {
 				expect(static_cast<double>(y[k])).to_be_within(1e-4).of(ref[k - 1]);
 			}
@@ -993,6 +995,111 @@ describe warp_osc_spec_body("warped oscillator", ${
 					for (std::size_t i = 0; i < 64; ++i) { expect(out[i].get(l)).to_equal(m[i]); }
 				}
 			}
+		});
+		it("mirrors a steep read at an edge without a step", _ {
+			// Position 0.95 at 60°: y passes 1 and reflects. Away from the wraps, the largest sample-to-sample change is
+			// the unmirrored reference's (a reflection is a slope corner, never a step).
+			const Setup s = w2(60.f, 0.95f, 0.013f);
+			const warp::OscBlockT<f32> b = block_of(s);
+			const std::vector<f32> y = render(s, 512);
+			double got = 0.0;
+			double want = 0.0;
+			for (std::size_t k = 2; k < y.size(); ++k) {
+				if (near_wrap(b.inc, k) || near_wrap(b.inc, k - 1)) { continue; }
+				got = std::max(got, std::abs(static_cast<double>(y[k] - y[k - 1])));
+				const f32 r1 = rotated(t, b, static_cast<uint32_t>(k) * b.inc, 0.95f);
+				const f32 r0 = rotated(t, b, static_cast<uint32_t>(k - 1) * b.inc, 0.95f);
+				want = std::max(want, std::abs(static_cast<double>(r1 - r0)));
+			}
+			expect(got).to_be_less_than(want + 1e-6);
+		});
+		it("corrects the first 16 wraps of each 64-sample span and leaves the rest", _ {
+			static const wavetable_tables::Table ramp = wavetable_tables::ramp_frames(64);
+			Setup s = w2(90.f, 0.5f, 0.45f); // about 29 wraps a span
+			s.table = &ramp.view;
+			const warp::OscBlockT<f32> b = block_of(s);
+			const std::vector<f32> y = render(s, 256);
+			constexpr double kScale = 0.9 * 32767.0 / 32768.0;
+			std::vector<double> ref(256);
+			for (std::size_t i = 0; i < ref.size(); ++i) {
+				ref[i] = kScale * static_cast<double>(to_unit(static_cast<uint32_t>(i + 1) * b.inc));
+			}
+			std::array<std::size_t, 4> kept{};
+			for (std::size_t i = 1; i < ref.size(); ++i) {
+				const uint32_t prev = static_cast<uint32_t>(i) * b.inc;
+				const uint32_t now = static_cast<uint32_t>(i + 1) * b.inc;
+				if (wavetable::wrap_kind(prev, now) != 0 && kept[i / 64]++ < 16) {
+					const f32 tau = wavetable::wrap_tau(prev, now);
+					ref[i] += -kScale * static_cast<double>(next_blep(tau));
+					ref[i - 1] += -kScale * static_cast<double>(this_blep(tau));
+				}
+			}
+			expect(kept[1]).to_be_greater_than(std::size_t{16});
+			for (std::size_t k = 1; k < y.size(); ++k) {
+				expect(static_cast<double>(y[k])).to_be_within(1e-4).of(ref[k - 1]);
+			}
+		});
+		it("forgets a dry read's last phase not while it is unheard", _ {
+			// FM linear at wet 0.5, then 1 for a block (no dry read), then 0.5: the third block equals that of an
+			// oscillator at 0.5 throughout from its second sample, the third block's first read (its first sample is
+			// the second block's last, which differs).
+			const std::vector<f32> signal = sine(0.0031, 64);
+			const auto run = [&](f32 middle_wet) {
+				warp::Osc<f32> osc;
+				osc.set_shape(warp::Shape::WAVETABLE_2D);
+				osc.set_slot(0, warp::Mode::FM_LINEAR);
+				osc.set_table(&t);
+				std::vector<f32> y(64);
+				std::vector<uint32_t> phase(64);
+				std::vector<uint32_t> dry(64);
+				warp::Inputs<f32> in;
+				in.signal = {signal, signal};
+				for (int block = 0; block < 3; ++block) {
+					const f32 wet = block == 1 ? middle_wet : 0.5f;
+					// Depth 0: the dry phasor is (i + 1)·inc, and at 0.078 the step from the first block's last dry
+					// phase to the third block's first crosses the boundary, a wrap a stale phase would invent.
+					osc.configure(0, {.frequency = 0.078f, .position = 0.4f, .angle = 45.f},
+					              {warp::SlotSettings{.depth = 0.f, .wet = wet}, warp::SlotSettings{}});
+					if (block == 0) { osc.reset(); }
+					osc.render(y, phase, in, dry);
+				}
+				return y;
+			};
+			const std::vector<f32> a = run(0.5f);
+			const std::vector<f32> b = run(1.f);
+			for (std::size_t k = 1; k < 64; ++k) { expect(b[k]).to_equal(a[k]); }
+		});
+		it("starts a switched-in 2D read from the running phase", _ {
+			// Flat for one block, then 2D, against 2D throughout; a wrap falls on the second block's first sample.
+			const f32 f = 1.f / 64.5f;
+			const auto run = [&](bool switched) {
+				warp::Osc<f32> osc;
+				osc.set_shape(switched ? warp::Shape::WAVETABLE : warp::Shape::WAVETABLE_2D);
+				osc.set_table(&t);
+				osc.configure(0, {.frequency = f, .position = 0.4f, .angle = 45.f}, {});
+				osc.reset();
+				std::vector<f32> y(64);
+				std::vector<uint32_t> phase(64);
+				osc.render(y, phase, {});
+				osc.set_shape(warp::Shape::WAVETABLE_2D);
+				osc.configure(0, {.frequency = f, .position = 0.4f, .angle = 45.f}, {});
+				osc.render(y, phase, {});
+				return y;
+			};
+			const std::vector<f32> a = run(false);
+			const std::vector<f32> b = run(true);
+			for (std::size_t k = 2; k < 64; ++k) { expect(b[k]).to_equal(a[k]); }
+		});
+		it("renders silence for SUPER beside a 2D wavetable, which the oscillator refuses", _ {
+			const warp::OscModes m{.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF},
+			                       .table = &t};
+			const warp::OscBlockT<f32> b = warp::osc_block(m, {.frequency = 0.01f, .position = 0.5f}, {});
+			warp::OscStateT<f32> st{};
+			std::vector<f32> y(64, 1.f);
+			std::vector<uint32_t> phase(64);
+			std::vector<uint32_t> dry(64);
+			warp::render_osc(m, b, st, std::span<f32>{y}, std::span<uint32_t>{phase}, {}, std::span<uint32_t>{dry});
+			for (const f32 v : y) { expect(v).to_equal(0.f); }
 		});
 		it("renders silence without a table, and refuses SUPER", _ {
 			Setup s = w2(45.f, 0.5f);

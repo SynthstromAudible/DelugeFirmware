@@ -612,8 +612,10 @@ struct OscRender {
 		case Shape::PULSE:
 			return read_shape<Shape::PULSE>(c, p);
 		case Shape::WAVETABLE:
-		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated
 			return read_wavetable(m, c, p, y);
+		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated, never here
+			assert(false);
+			return V{0.f};
 		}
 		return V{0.f};
 	}
@@ -640,7 +642,10 @@ struct OscRender {
 		case Shape::PULSE:
 			read_each<Shape::PULSE>(c, out, phase);
 			break;
-		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated
+		case Shape::WAVETABLE_2D: // the rotated read goes through render_rotated, never here
+			assert(false);
+			std::ranges::fill(out, V{0.f});
+			break;
 		case Shape::WAVETABLE: {
 			const WavetableReader r = wavetable_reader(m, c);
 			if (!any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
@@ -1049,6 +1054,8 @@ struct OscRender {
 		const WavetableReader r = wavetable_reader(m, c);
 		const bool dry = any(phasor_wet < V{1.f});
 		const bool fused = m.feedback_slot >= 0;
+		assert(!dry || dry_phase.size() >= out.size());
+		assert(out.size() <= 65536); // WrapEvent::index
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		const V wet_weight = dry ? phasor_wet : V{1.f};
 		const V dry_weight = V{1.f} - phasor_wet;
@@ -1085,6 +1092,9 @@ struct OscRender {
 			}
 			fix_up(wet_events, r, c, out, st.rot_held);
 			fix_up(dry_events, r, c, out, st.rot_held);
+		}
+		if (!dry) {
+			st.rot_prev_dry = st.dry_phase; // unheard, but current, for when a blend starts
 		}
 		V carry = st.rot_held;
 		for (V& o : out) {
@@ -1308,8 +1318,10 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		dry_phase = dry_phase.first(out.size());
 	}
 	const bool table = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
-	if (table && modes.table == nullptr) {
-		std::ranges::fill(out, V{0.f}); // no table: silence, and nothing reads through the null view
+	if (table && (modes.table == nullptr || super_slot(modes) >= 0)) {
+		// No table: silence, and nothing reads through the null view. SUPER beside a wavetable is refused
+		// (modes_allowed); should it arrive, it is silent too, not an unwritten block.
+		std::ranges::fill(out, V{0.f});
 		return;
 	}
 	PositionRamp<V> ramp{};
@@ -1405,8 +1417,17 @@ public:
 	using P = U32Of<V>;                      ///< The phase type.
 	static constexpr std::size_t kSlots = 2; ///< Warp slots.
 
-	/// @brief Sets the wave. Configure the lanes after.
-	void set_shape(Shape shape) { modes_.shape = shape; }
+	/// @brief Sets the wave. Configure the lanes after. A change starts the 2D read's wrap detection from the running
+	/// phasors (and its delayed sample at 0), so a shape switched in mid-note sees no wrap that was not one.
+	void set_shape(Shape shape) {
+		if (shape != modes_.shape) {
+			state_.rot_prev = state_.phase;
+			state_.rot_prev_dry = state_.dry_phase;
+			state_.rot_held = V{0.f};
+		}
+		modes_.shape = shape;
+		assert(modes_allowed(modes_));
+	}
 	/// @brief Sets the render rate. Configure the lanes after.
 	void set_rate(Rate rate) { modes_.rate = rate; }
 	/// @brief Sets WAVETABLE's table (shared by every lane; it must outlive the oscillator's use of it, and null

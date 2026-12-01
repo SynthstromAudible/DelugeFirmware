@@ -1445,14 +1445,25 @@ with the PMU per voice-sample:
 | `fp_warp_wt2d_a45_mono` | 184.9 | 164.3 | 4.1 | 0.8 |
 | T0's probe rotated loop, lane loads, 45°, F = 256 | 55.4 | 24.4 | 22.3 | |
 
-**Over the design's budget** (WAVETABLE_2D ≤ 60 at 45°, F = 256, §4) by 46 cycles; recorded, not optimised (T3). The
-signature is T2's before T2b: about 33 more instructions per voice-sample than the probe's loop, only 6 of them NEON.
-The rotated read reaches the angle (`OscBlockT::rot_*`) and writes the wrap detector's previous phase
-(`OscStateT::rot_prev`) through references the output's stores may alias, every sample; the span loop also tests the
-fused (feedback) case per sample and the one-sample delay is a second pass over the block. T2b's remedy (block values
-and state in locals for the loop) is the expected first step. The D-cache stall at 256 frames (12.6 at 45°, 20.7 at
-90°) is the table: a steep read crosses more of it per cycle, as the probe found. The same build moved the flat cases
-from 36.3 to 38.5 and the saw through the engine from 28.2 to 29.6 (the dispatch's extra shape test).
+**Over the design's budget** (WAVETABLE_2D ≤ 60 at 45°, F = 256, §4) by 46 cycles at T3. T3b (2026-12-01, three rounds
+within 0.3 %, bit-identical throughout), one step at a time at 45°, F = 256:
+
+| step | cycles | instructions |
+|---|---:|---:|
+| T3 | 106.3 | 57.3 |
+| the feedback span apart; the previous read phase and the rotation in locals (they were reached through the block and state, which the output's stores may alias, every sample); the event lists no longer zeroed each call | 94.6 | 44.0 |
+| wraps tested once per 8 samples, a group with one replayed (the per-sample test moved a NEON mask to a core register, which stalls the A9); `phase_of` unclamped where a rotation cannot reach the clamp | 92.3 | 43.1 |
+| no slots: the read steps the phasor itself (no phasor pass, no phase buffer); a held position one value for the span | 81.6 | 34.5 |
+| the span split into functions for clang-tidy's complexity bound (as committed) | 84.7 | 36.4 |
+
+As committed: `fp_warp_wt2d_a45_f256_poly4` 84.7, `_a45_f64_poly4` 74.2, `_a90_f256_poly4` 93.2, `_a45_mono` 156.9; the
+flat cases 36.7 and the saw through the engine 27.6 (T3's 2-cycle rise was placement). **Still over the budget by 25.**
+The read loop itself is now about the probe's (105 instructions a Pack4 sample, 26 a voice-sample, against the probe's
+24.4); what remains is stalls (issue-empty about 50 a voice-sample, the probe's 32): the loop holds more live values
+than the 16 q registers (the rotation, the band, the gain, the ramp, the wrap mask) and reloads five a sample from the
+stack, and the D-cache stall at 256 frames (11 at 45°, 20 at 90°) the probe paid too. Further steps would be
+structural: the rotation's x and y stepped incrementally (both are affine in the phase within a cycle) instead of
+recomputed from it, or the frame offset carried in integers.
 
 ### The table build
 

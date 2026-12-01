@@ -40,6 +40,10 @@ describe float_wavetable_table_spec_body("float wavetable table", ${
 		                                                       34960, 37024};
 		constexpr std::array<std::size_t, kSawBands> kOffsets256{0, 1049088, 2098176, 2622976, 3147776, 3410432,
 		                                                         3673088, 3935744, 4198400, 4461056, 4723712};
+		constexpr std::array<std::size_t, kSawBands> kOffsets6{0, 24592, 49184, 61488, 73792, 79952, 86112, 92272, 98432,
+		                                                       104592, 110752}; // not a power of two
+		expect(2 * wavetable::table_samples(6)).to_equal(std::size_t{116912});
+		for (std::size_t b = 0; b < kSawBands; ++b) { expect(2 * wavetable::band_offset(6, b)).to_equal(kOffsets6[b]); }
 		expect(2 * wavetable::table_samples(1)).to_equal(std::size_t{39088});
 		expect(2 * wavetable::table_samples(64)).to_equal(std::size_t{1246592});
 		expect(2 * wavetable::table_samples(256)).to_equal(std::size_t{4986368});
