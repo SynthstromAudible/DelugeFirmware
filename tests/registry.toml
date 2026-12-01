@@ -2392,7 +2392,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 

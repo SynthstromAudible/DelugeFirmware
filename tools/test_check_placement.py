@@ -5,7 +5,8 @@ Gate placement-selftest:
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached and late-statics loads, reads a vtable's entries with or without the Thumb
     bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
-    its rule and reports a known entry that covers nothing as stale
+    its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
+    the frame limit
 """
 
 import unittest
@@ -143,6 +144,41 @@ class LateLoadTests(unittest.TestCase):
             cp.late_loads(fns["boot_root"], 0x20100000, 0x20100050), [0x20100040]
         )
         self.assertEqual(cp.late_loads(fns["helper"], 0x20100000, 0x20100050), [])
+
+
+class FrameTests(unittest.TestCase):
+    TEXT = """
+20101090 <remount>:
+20101090:      \tpush\t{r4, r5, r6, r7, lr}
+20101094:      \tpush.w\t{r8, r9, r10, r11}
+20101098:      \tsub.w\tsp, sp, #0xb000
+2010109c:      \tsub\tsp, #0x14
+201010a0:      \tbx\tlr
+
+201010b0 <mount>:
+201010b0:      \tsubw\tsp, sp, #0x9a8
+201010b4:      \tbx\tlr
+
+201010c0 <throw_fmt>:
+201010c0:      \tsub.w\tsp, sp, r5
+201010c4:      \tsub\tsp, sp, #8
+201010c8:      \tbx\tlr
+"""
+
+    def setUp(self):
+        self.fns = cp.parse_functions(self.TEXT)
+
+    def test_sums_every_immediate_stack_reservation(self):
+        self.assertEqual(cp.frame_bytes(self.fns["remount"]), 0xB000 + 0x14)
+        self.assertEqual(cp.frame_bytes(self.fns["mount"]), 0x9A8)
+
+    def test_a_dynamic_reservation_is_not_counted(self):
+        self.assertEqual(cp.frame_bytes(self.fns["throw_fmt"]), 8)
+
+    def test_a_frame_over_the_limit_is_a_finding(self):
+        found = cp.oversized_frames(self.fns, 8192)
+        self.assertEqual([(v.rule, v.function) for v in found], [("frame", "remount")])
+        self.assertEqual(found[0].chain, ["reserves 45076 B of stack (limit 8192 B)"])
 
 
 class VtableTests(unittest.TestCase):
