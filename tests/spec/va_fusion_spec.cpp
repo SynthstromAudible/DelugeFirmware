@@ -1,4 +1,5 @@
 #include "dsp/fixed/osc/analog/part.h"
+#include "dsp/fixed/osc/analog/rows.h"
 
 #include "cppspec.hpp"
 
@@ -6,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <random>
 #include <vector>
 
 // The virtual analog engine renders a warper inside its target's own pass where it can (fused: FM's sine straight into
@@ -174,6 +176,40 @@ double ring_level(float depth) {
 
 /// A saw synced by warper 1 at @p ratio, its oscillator at a period of 64 samples: the most any sample differs from the
 /// one a period later, over its largest value (0 if it repeats at the oscillator's pitch)
+/// The most core @p C's own edge sizes (C::edge_size()) differ from the driver's measurement by evaluating the core
+/// around each edge, over random settings, in what band limiting uses: a jump's jump, and a corner's slope change
+/// (relative to its size; the measurement takes slopes over 1/256 of a cycle, so a jump's measured slope change is
+/// only the wave's curvature either side, unused). They must agree, or band limiting goes wrong with no
+/// fused-versus-stored check noticing (both paths use the same sizes)
+template <class C>
+double edge_size_error() {
+	std::mt19937 rng(7);
+	std::uniform_real_distribution<float> u(-1.f, 1.f);
+	double worst = 0;
+	for (int trial = 0; trial < 2000; trial++) {
+		auto pick = [&] { return trial % 5 == 0 ? 0.f : u(rng); };
+		const float timbre = pick();
+		const float colour = pick();
+		const float shape = std::abs(pick());
+		const BlockParams params{.timbre = {timbre, timbre}, .colour = {colour, colour}, .shape = {shape, shape}};
+		const typename C::Coeffs coeffs = C::coeffs(params);
+		const analog::ParamRamps ramps{params, 1.f / 64.f};
+		for (const analog::Edge& edge : C::edges(coeffs)) {
+			const analog::EdgeSize own = C::edge_size(coeffs, edge);
+			const analog::EdgeSize measured =
+			    analog::driver_internal::edge_size<C>(coeffs, ramps.lanes_at(Argon<uint32_t>{0u}, -1), edge.phase);
+			if (edge.kind == analog::Edge::Kind::JUMP) {
+				worst = std::max(worst, std::abs(static_cast<double>(own.jump - measured.jump)));
+			}
+			else {
+				const double turn = std::max(std::abs(static_cast<double>(own.slope_change)), 1.0);
+				worst = std::max(worst, std::abs(static_cast<double>(own.slope_change - measured.slope_change)) / turn);
+			}
+		}
+	}
+	return worst;
+}
+
 double synced_period_error(float ratio) {
 	static analog::Scratch scratch;
 	UnitState osc = UnitState::starting_at(0);
@@ -303,6 +339,13 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		it("moves on and off as a second warper shares the slave, within rounding", _ {
 			expect(worst_difference({.model = Model::SAW, .shared_target = true, .sync = true}))
 			    .to_be_less_than(kRounding);
+		});
+	});
+
+	context("edge sizes", _ {
+		it("are a core's own exactly as measured by evaluating it", _ {
+			expect(edge_size_error<analog::SawCore>()).to_be_less_than(1e-5);
+			expect(edge_size_error<analog::SquareCore>()).to_be_less_than(1e-5);
 		});
 	});
 

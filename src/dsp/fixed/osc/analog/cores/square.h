@@ -112,6 +112,13 @@ struct SquareCore {
 		edges.add({.phase = coeffs.width, .kind = Edge::Kind::JUMP});
 		return edges;
 	}
+
+	/// An edge's size (edges()): the pulse's step between its levels, up at 0 and down at the width (the bump's smooth
+	/// through both)
+	static EdgeSize edge_size(const Coeffs& coeffs, const Edge& edge) {
+		const float up = coeffs.rows[0] - coeffs.rows[1];
+		return {.jump = edge.phase == 0 ? up : -up, .slope_change = 0.f};
+	}
 };
 static_assert(OscillatorCore<SquareCore>);
 
