@@ -1402,7 +1402,8 @@ The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `sr
 cases: `BENCH-INFO` lines, PMU cycles, caches as the previous build left them, the transforms built first. The source
 is 2048-sample cycles of a sine morphing to a naive saw; since T1c it is mixed from two precomputed cycles, so the
 figures are the build from samples in memory (a file's read is the loader's). T1 is the first build (996b8514e); T1b
-factors the frame map and blocks it; T1c synthesises each band twice in L1 instead of through an SDRAM band buffer.
+factors the frame map and blocks it; T1c synthesises each band twice in L1 instead of through an SDRAM band buffer, and
+makes the bench's source cheap.
 Three rounds each, 2026-11-30/12-01, within 0.1 % of each other:
 
 | build or part | T1 | T1b | T1c | T1c at 400 MHz |
@@ -1415,8 +1416,9 @@ Three rounds each, 2026-11-30/12-01, within 0.1 % of each other:
 | 256 forward transforms, 2048 points | 24.3 M | 24.3 M | 24.3 M | 0.061 s |
 | 256 inverse transforms, 2048 points | 23.7 M | 23.7 M | 23.7 M | 0.059 s |
 
-T1b and T1c's source differ: T1b's figures include about 55 M of per-sample `sine_unit` source generation that T1c's
-do not.
+T1b and T1c's sources differ: T1b's figures include about 56 M of per-sample `sine_unit` source generation that T1c's
+do not. Like for like, T1b's builds are about 334 M (plain) and 547 M (rotating), so T1c's synthesis is about 17 M
+(5 %) slower, not faster: every T1b → T1c gain in the table is the bench's source.
 
 - **The FFT is not the cost.** A 2048-point float transform (the Ne10-derived port) takes about 93,000 cycles, 45 per
   sample, either way.
@@ -1429,10 +1431,14 @@ do not.
   D-cache stall, 127 M issue-empty). Tried and dropped: a 32-float block (218.8 M); multiplying by lane, four weights a
   load (246 M — LLVM expands the A9's `vmla` into `vmul` + `vadd`, so the lane form only reorders the loop); the two
   stages run apart so each factor stays in L2 alone (195.6 M, 2 %, not worth a 2 MiB scratch).
-- **The synthesis.** T1b held each band's frames in a 2 MiB f32 buffer to save the second inverse pass; the profile
-  (temporary split lines, `.superpowers/estate/bench/wavetable-t1b-profile/`) showed reading it back to quantise cost
-  140 M, 116 M of it D-cache stall, more than the pass it saved. T1c synthesises twice into one L1 frame (peak, then
-  quantise) and zeroes the bins once per band.
+- **The synthesis.** T1b held each band's frames in a 2 MiB f32 buffer to save the second inverse pass. The profile
+  (temporary split lines, `.superpowers/estate/bench/wavetable-t1b-profile/`; plain 256: add phase 95 M of which the
+  source 61 M, finish 295 M: synthesis into the buffer 140 M, the same into L1 94.6 M, peak and quantise 140 M with
+  116 M D-cache stall) timed the buffer's read-back together with the table's SDRAM writes, and the plan credited it
+  all to the read. T1c synthesises twice into one L1 frame (peak, then quantise) and zeroes the bins once per band:
+  about 17 M slower than the buffer, since the table writes remain and the second inverse costs more than the read
+  it saves. It is kept for the 2 MiB of SDRAM it frees; a profile line that mixes reads and writes cannot be credited
+  to the read alone.
 - **Against the budget** (a 256-frame rotating table under 1 s, the wavetable design §3.4): 1.41 s. The design now
   caches built tables on the card, so the build is a once-per-file cost (§3.4).
 - **Long sources:** 300 frames resample through rank-256 factors (291 M multiply-adds) in 2.96 s. Larger sources are
