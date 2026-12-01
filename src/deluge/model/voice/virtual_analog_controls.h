@@ -17,7 +17,9 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -28,8 +30,9 @@ enum class AnalogWarpType : uint8_t {
 	OFF,
 	FM,   ///< Phase modulates its target, while its level is up
 	SYNC, ///< Restarts its target's phase every cycle
+	RING, ///< Multiplies its target's output, while its level is up
 };
-inline constexpr int32_t kNumAnalogWarpTypes = 3;
+inline constexpr int32_t kNumAnalogWarpTypes = 4;
 
 constexpr char const* warpTypeToString(AnalogWarpType type) {
 	switch (type) {
@@ -39,6 +42,8 @@ constexpr char const* warpTypeToString(AnalogWarpType type) {
 		return "fm";
 	case AnalogWarpType::SYNC:
 		return "sync";
+	case AnalogWarpType::RING:
+		return "ring";
 	}
 	return "fm";
 }
@@ -50,7 +55,24 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	if (!strcmp(string, "sync")) {
 		return AnalogWarpType::SYNC;
 	}
+	if (!strcmp(string, "ring")) {
+		return AnalogWarpType::RING;
+	}
 	return AnalogWarpType::FM;
+}
+
+/// The most a modulator's ratio goes to, in hundredths
+inline constexpr int32_t kMaxWarpRatio = 3200;
+
+/// A modulator's pitch as a ratio of its target's, in hundredths: @p stored (Sound::analogWarpRatios) once it's set,
+/// before that its transpose (@p transpose semitones and @p cents) as a ratio, to the nearest hundredth
+inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t cents) {
+	if (stored > 0) {
+		return stored;
+	}
+	const float semitones = static_cast<float>(transpose) + (static_cast<float>(cents) * 0.01f);
+	const auto ratio = static_cast<int32_t>(std::lround(100.f * std::exp2(semitones * (1.f / 12.f))));
+	return std::clamp<int32_t>(ratio, 1, kMaxWarpRatio);
 }
 
 /// What the virtual analog engine reads from a voice's params for a block (see voice_virtual_analog.cpp). A voice keeps
@@ -76,10 +98,9 @@ struct VirtualAnalogControls {
 /// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
 /// (Sound::render), rather than by each voice
 struct VirtualAnalogBlock {
-	std::array<uint8_t, kNumSources> models;     ///< Each oscillator's core (analog::Model, as its value)
-	std::array<float, kNumSources> untransposed; ///< For sync: each oscillator's pitch before its transpose, a factor
-	uint32_t bandLimitAbove;                     ///< Band limit an oscillator whose increment is above this
-	bool anySync;                                ///< Whether either warper is set to sync
+	std::array<uint8_t, kNumSources> models;  ///< Each oscillator's core (analog::Model, as its value)
+	std::array<float, kNumModulators> ratios; ///< Each warper's pitch as a ratio of its target's
+	uint32_t bandLimitAbove;                  ///< Band limit an oscillator whose increment is above this
 };
 
 /// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)

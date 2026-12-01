@@ -18,11 +18,14 @@
 #include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
+#include "gui/menu_item/value_scaling.h"
+#include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc::source {
-/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour
+/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour: bipolar like a pan (as osc::PulseWidth's timbre), 0 in
+/// the middle, which is where a wave index of 0 lands
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
@@ -34,6 +37,26 @@ public:
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
 		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
+
+	int32_t getFinalValue() override {
+		return editingAnalogSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
+	}
+
+	void readCurrentValue() override {
+		if (!editingAnalogSound()) {
+			PatchedParam::readCurrentValue();
+			return;
+		}
+		this->setValue(
+		    computeCurrentValueForPan(soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP())));
+	}
+
+	[[nodiscard]] int32_t getMinValue() const override {
+		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+	}
+	[[nodiscard]] int32_t getMaxValue() const override {
+		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
@@ -50,7 +73,7 @@ public:
 		       || (source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded());
 	}
 
-	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return SLIDER; }
+	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return editingAnalogSound() ? PAN : SLIDER; }
 
 private:
 	FormattedTitle analog_title_;

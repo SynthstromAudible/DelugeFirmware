@@ -41,8 +41,7 @@ enum class Target : uint8_t {
 /// field (designated initialisers make that easy)
 struct OscillatorSetup {
 	Model model;
-	uint32_t increment;      ///< Its phase increment, UQ32
-	uint32_t base_increment; ///< The same before its own transpose: the note's pitch (what a sync warper follows)
+	uint32_t increment; ///< Its phase increment, UQ32
 	BlockParams params;
 	BlockParams::Ramp feedback; ///< Its output fed back into its phase, in cycles per unit of output (as render_unit)
 	/// Its level in the output, ramped across the block: the output gets its wave (full scale ±1) times this, in Q31
@@ -74,11 +73,12 @@ enum class Output : uint8_t {
 struct Scratch {
 	/// A unit's working block: its held sample, then the block (see render_unit)
 	using Work = std::array<float, kMaxBlock + 4>;
-	alignas(16) std::array<Work, 2> warpers;                            ///< Each warper's rendered block
-	alignas(16) std::array<Work, 2> oscillators;                        ///< Each oscillator's block, before the mix
-	alignas(16) std::array<uint32_t, kMaxBlock> phases;                 ///< A warped unit's read phases
-	alignas(16) std::array<std::array<uint32_t, kMaxBlock>, 3> offsets; ///< Phase offsets, per Target
-	std::array<std::array<Reset, kMaxResets>, 3> resets;                ///< Syncs' restarts, per Target
+	alignas(16) std::array<Work, 2> warpers;                             ///< Each warper's rendered block
+	alignas(16) std::array<Work, 2> oscillators;                         ///< Each oscillator's block, before the mix
+	alignas(16) std::array<uint32_t, kMaxBlock> phases;                  ///< A warped unit's read phases
+	alignas(16) std::array<std::array<uint32_t, kMaxBlock>, 3> offsets;  ///< Phase offsets, per Target
+	std::array<std::array<Reset, kMaxResets>, 3> resets;                 ///< Syncs' restarts, per Target
+	alignas(16) std::array<std::array<float, kMaxBlock>, 3> multipliers; ///< Rings' output multipliers, per Target
 };
 
 namespace testing {
