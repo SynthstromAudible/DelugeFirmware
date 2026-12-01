@@ -974,29 +974,31 @@ struct OscRender {
 		ramp = local;
 	}
 
-	/// Sample @p i's read phase: the phasor stepped from @p before (kInline: no slot, no pass wrote `phase`), or the
-	/// phasor pass's.
+	/// Sample @p i's read phase: the phasor @p phasor stepped once (kInline: no slot, so the read phase is the phasor
+	/// and no pass wrote `phase`), or the phasor pass's.
 	template <bool kInline>
-	[[nodiscard]] [[gnu::always_inline]] static P span_phase(std::span<const P> phase, std::size_t i, P before, P inc) {
+	[[nodiscard]] [[gnu::always_inline]] static P span_phase(std::span<const P> phase, std::size_t i, P phasor, P inc) {
 		if constexpr (kInline) {
-			return before + inc;
+			return phasor + inc;
 		}
 		else {
 			return phase[i];
 		}
 	}
 
-	/// Records the wraps of samples [@p g, @p ge), replaying their phases from @p before and their positions from
-	/// @p ramp exactly as the read loop stepped them.
+	/// Records the wraps of samples [@p g, @p ge), replaying their phases (the phasor from @p phasor, or `phase`)
+	/// against
+	/// @p before and their positions from @p ramp exactly as the read loop stepped them.
 	template <bool kInline, bool kHeld>
-	[[gnu::noinline]] static void replay_wraps(std::span<const P> phase, std::size_t g, std::size_t ge, P before, P inc,
-	                                           PositionRamp<V> ramp, wavetable::WrapEvents<kLanesOf<V>>& events,
-	                                           V weight) {
+	[[gnu::noinline]] static void replay_wraps(std::span<const P> phase, std::size_t g, std::size_t ge, P before,
+	                                           P phasor, P inc, PositionRamp<V> ramp,
+	                                           wavetable::WrapEvents<kLanesOf<V>>& events, V weight) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V held = ramp.value;
 		for (std::size_t i = g; i < ge; ++i) {
 			const V position = kHeld ? held : ramp_next(ramp.value, ramp.step);
-			const P p = span_phase<kInline>(phase, i, before, inc);
+			const P p = span_phase<kInline>(phase, i, phasor, inc);
+			phasor = p;
 			if (wavetable::any_wrap<V>(before, p)) {
 				record_wraps(events, before, p, i, position, weight);
 			}
@@ -1006,9 +1008,10 @@ struct OscRender {
 
 	/// One span of WAVETABLE_2D's wet read, [@p s0, @p s1), with no feedback. Wraps are tested once per group of eight
 	/// samples (a NEON-to-core move stalls the A9 each time); a group with one replays to record it, as a per-sample
-	/// test would. With no slots (kInline) the phasor steps here; a held position (kHeld) is one value for the span.
+	/// test would. With no slots (kInline) the phasor steps here, from `st.phase`, and its phase is written to @p phase
+	/// as the phasor pass would (a hard sync's master reads it); a held position (kHeld) is one value for the span.
 	template <bool kInline, bool kHeld>
-	static void rotated_span(const C& c, S& st, const WavetableReader& r, std::span<V> out, std::span<const P> phase,
+	static void rotated_span(const C& c, S& st, const WavetableReader& r, std::span<V> out, std::span<P> phase,
 	                         PositionRamp<V>& ramp, wavetable::WrapEvents<kLanesOf<V>>& events, V weight,
 	                         std::size_t s0, std::size_t s1) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -1020,33 +1023,58 @@ struct OscRender {
 		PositionRamp<V> local = ramp;
 		const V held = local.value;
 		P prev = st.rot_prev;
+		P phasor = st.phase;
 		for (std::size_t g = s0; g < s1; g += kWrapGroup) {
 			const std::size_t ge = std::min(s1, g + kWrapGroup);
 			const PositionRamp<V> group_ramp = local;
 			const P group_prev = prev;
+			const P group_phasor = phasor;
 			P wrapped{uint32_t{0}};
 			for (std::size_t i = g; i < ge; ++i) {
 				const V position = kHeld ? held : ramp_next(local.value, local.step);
-				const P p = span_phase<kInline>(phase, i, prev, inc);
+				const P p = span_phase<kInline>(phase, i, phasor, inc);
+				if constexpr (kInline) {
+					phasor = p;
+					phase[i] = p;
+				}
 				wrapped = wrapped | wavetable::wrap_mask<V>(prev, p);
 				prev = p;
 				out[i] = reader(wavetable::rotated_x<V>(p, cos_minus_1), wavetable::rotated_y<V>(p, position, sin));
 			}
 			if (wavetable::any_set<V>(wrapped)) [[unlikely]] {
-				replay_wraps<kInline, kHeld>(phase, g, ge, group_prev, inc, group_ramp, events, weight);
+				replay_wraps<kInline, kHeld>(phase, g, ge, group_prev, group_phasor, inc, group_ramp, events, weight);
 			}
 		}
 		if constexpr (kInline) {
-			st.phase = prev; // with no slots the read phase is the phasor
+			st.phase = phasor;
 		}
 		st.rot_prev = prev;
 		ramp = local;
 	}
 
+	/// A phasor warp's dry read over [@p s0, @p s1), blended into @p out at @p phasor_wet, its wraps recorded at
+	/// @p weight.
+	static void rotated_dry_span(const C& c, S& st, const WavetableReader& r, std::span<V> out,
+	                             std::span<const P> dry_phase, PositionRamp<V>& ramp,
+	                             wavetable::WrapEvents<kLanesOf<V>>& events, V weight, V phasor_wet, std::size_t s0,
+	                             std::size_t s1) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t i = s0; i < s1; ++i) {
+			const V position = ramp_next(ramp.value, ramp.step);
+			const P p = dry_phase[i];
+			if (wavetable::any_wrap<V>(st.rot_prev_dry, p)) [[unlikely]] {
+				record_wraps(events, st.rot_prev_dry, p, i, position, weight);
+			}
+			st.rot_prev_dry = p;
+			const V d = rotated_read(r, c, p, position);
+			out[i] = d + ((out[i] - d) * phasor_wet);
+		}
+	}
+
 	/// WAVETABLE_2D's read, after the phasor pass (and the read warps, unless a feedback slot fuses them): in spans of
 	/// 64, the read recording each lane's wraps, a phasor warp's dry blend with its own, the fix-up; then the whole
 	/// call one sample late through the state's held sample (B1), so a fix-up never reaches a sample handed on.
-	static void render_rotated(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
+	static void render_rotated(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase,
 	                           std::span<const P> dry_phase, const Inputs<V>& in, PositionRamp<V> ramp, V phasor_wet,
 	                           bool inline_phase = false) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -1079,16 +1107,7 @@ struct OscRender {
 				                                                                wet_weight, s0, s1);
 			}
 			if (dry) {
-				for (std::size_t i = s0; i < s1; ++i) {
-					const V position = ramp_next(dry_ramp.value, dry_ramp.step);
-					const P p = dry_phase[i];
-					if (wavetable::any_wrap<V>(st.rot_prev_dry, p)) [[unlikely]] {
-						record_wraps(dry_events, st.rot_prev_dry, p, i, position, dry_weight);
-					}
-					st.rot_prev_dry = p;
-					const V d = rotated_read(r, c, p, position);
-					out[i] = d + ((out[i] - d) * phasor_wet);
-				}
+				rotated_dry_span(c, st, r, out, dry_phase, dry_ramp, dry_events, dry_weight, phasor_wet, s0, s1);
 			}
 			fix_up(wet_events, r, c, out, st.rot_held);
 			fix_up(dry_events, r, c, out, st.rot_held);
@@ -1335,7 +1354,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		R::render_super(modes, block, state, out, phase, in, dry_phase);
 	}
 	else {
-		const bool slotless = modes.slot[0] == Mode::OFF && modes.slot[1] == Mode::OFF;
+		const bool slotless = modes.slot[0] == Mode::OFF && modes.slot[1] == Mode::OFF && modes.feedback_slot < 0;
 		if (modes.shape == Shape::WAVETABLE_2D && slotless) {
 			// No slot: the rotated read steps the phasor itself, as the advance pass would with nothing to do.
 			R::render_rotated(modes, block, state, out, phase, dry_phase, in, ramp, V{1.f}, true);
@@ -1417,8 +1436,11 @@ public:
 	using P = U32Of<V>;                      ///< The phase type.
 	static constexpr std::size_t kSlots = 2; ///< Warp slots.
 
-	/// @brief Sets the wave. Configure the lanes after. A change starts the 2D read's wrap detection from the running
-	/// phasors (and its delayed sample at 0), so a shape switched in mid-note sees no wrap that was not one.
+	/// @brief Sets the wave. Configure the lanes after. Call it before set_slot when both change: the modes must be
+	/// allowed after each call. A change starts the 2D read's wrap detection from the running phasor and its delayed
+	/// sample at 0. Under a read warp the read phase is not the phasor, so the first rotated sample after a switch may
+	/// still gain or lose one wrap's correction, and the switch itself emits that one zero sample (or, out of 2D,
+	/// drops the held one): a switch mid-note is a discontinuity either way.
 	void set_shape(Shape shape) {
 		if (shape != modes_.shape) {
 			state_.rot_prev = state_.phase;

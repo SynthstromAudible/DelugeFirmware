@@ -996,23 +996,6 @@ describe warp_osc_spec_body("warped oscillator", ${
 				}
 			}
 		});
-		it("mirrors a steep read at an edge without a step", _ {
-			// Position 0.95 at 60°: y passes 1 and reflects. Away from the wraps, the largest sample-to-sample change is
-			// the unmirrored reference's (a reflection is a slope corner, never a step).
-			const Setup s = w2(60.f, 0.95f, 0.013f);
-			const warp::OscBlockT<f32> b = block_of(s);
-			const std::vector<f32> y = render(s, 512);
-			double got = 0.0;
-			double want = 0.0;
-			for (std::size_t k = 2; k < y.size(); ++k) {
-				if (near_wrap(b.inc, k) || near_wrap(b.inc, k - 1)) { continue; }
-				got = std::max(got, std::abs(static_cast<double>(y[k] - y[k - 1])));
-				const f32 r1 = rotated(t, b, static_cast<uint32_t>(k) * b.inc, 0.95f);
-				const f32 r0 = rotated(t, b, static_cast<uint32_t>(k - 1) * b.inc, 0.95f);
-				want = std::max(want, std::abs(static_cast<double>(r1 - r0)));
-			}
-			expect(got).to_be_less_than(want + 1e-6);
-		});
 		it("corrects the first 16 wraps of each 64-sample span and leaves the rest", _ {
 			static const wavetable_tables::Table ramp = wavetable_tables::ramp_frames(64);
 			Setup s = w2(90.f, 0.5f, 0.45f); // about 29 wraps a span
@@ -1088,7 +1071,53 @@ describe warp_osc_spec_body("warped oscillator", ${
 			};
 			const std::vector<f32> a = run(false);
 			const std::vector<f32> b = run(true);
-			for (std::size_t k = 2; k < 64; ++k) { expect(b[k]).to_equal(a[k]); }
+			// From the second block's first read (its first sample is the held one, which differs).
+			for (std::size_t k = 1; k < 64; ++k) { expect(b[k]).to_equal(a[k]); }
+		});
+		it("continues the phasor, and writes it, when a slot turns off", _ {
+			// A block under PM (its read phase is not the phasor), then slotless: the phase written is the phasor
+			// stepping on from where the first block left it, as the phasor pass would write it (a master's sync source).
+			warp::Osc<f32> osc;
+			osc.set_shape(warp::Shape::WAVETABLE_2D);
+			osc.set_slot(0, warp::Mode::FM_PHASE);
+			osc.set_table(&t);
+			const std::array<warp::SlotSettings, 2> pm{warp::SlotSettings{.depth = 0.6f}, warp::SlotSettings{}};
+			osc.configure(0, {.frequency = 0.013f, .position = 0.4f, .angle = 45.f}, pm);
+			osc.reset();
+			const std::vector<f32> signal = sine(0.0031, 64);
+			warp::Inputs<f32> in;
+			in.signal = {signal, signal};
+			std::vector<f32> y(64);
+			std::vector<uint32_t> phase(64, 0xDEADBEEFU);
+			osc.render(y, phase, in);
+			osc.set_slot(0, warp::Mode::OFF);
+			osc.configure(0, {.frequency = 0.013f, .position = 0.4f, .angle = 45.f}, {});
+			std::ranges::fill(phase, 0xDEADBEEFU);
+			osc.render(y, phase, {});
+			const uint32_t inc = block_of(w2(45.f, 0.4f, 0.013f)).inc;
+			for (std::size_t i = 0; i < 64; ++i) { expect(phase[i]).to_equal(static_cast<uint32_t>(65 + i) * inc); }
+		});
+		it("mirrors a steep read at an edge", _ {
+			// Position 0.95 at 60°: y passes 1 on part of each cycle. Away from the wraps each sample equals the read at
+			// y reflected by a mirror written out here (2 − y above 1), so a clamp in its place would fail.
+			const Setup s = w2(60.f, 0.95f, 0.013f);
+			const warp::OscBlockT<f32> b = block_of(s);
+			const std::vector<f32> y = render(s, 512);
+			const auto* base = reinterpret_cast<const std::byte*>(t.samples);
+			std::size_t reflected = 0;
+			for (std::size_t k = 1; k < y.size(); ++k) {
+				if (near_wrap(b.inc, k)) { continue; }
+				const uint32_t p = static_cast<uint32_t>(k) * b.inc;
+				const f32 raw = 0.95f + ((to_unit(p) - 0.5f) * b.rot_sin);
+				const f32 mirrored = raw > 1.f ? 2.f - raw : raw;
+				reflected += raw > 1.f ? 1 : 0;
+				const f32 want = wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+				                                           wavetable::stored_frames(t.frames),
+				                                           wavetable::rotated_x<f32>(p, b.rot_cos_minus_1), mirrored)
+				                 * b.wt_gain;
+				expect(y[k]).to_equal(want);
+			}
+			expect(reflected).to_be_greater_than(std::size_t{50});
 		});
 		it("renders silence for SUPER beside a 2D wavetable, which the oscillator refuses", _ {
 			const warp::OscModes m{.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF},

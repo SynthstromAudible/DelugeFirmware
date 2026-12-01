@@ -1445,8 +1445,9 @@ with the PMU per voice-sample:
 | `fp_warp_wt2d_a45_mono` | 184.9 | 164.3 | 4.1 | 0.8 |
 | T0's probe rotated loop, lane loads, 45°, F = 256 | 55.4 | 24.4 | 22.3 | |
 
-**Over the design's budget** (WAVETABLE_2D ≤ 60 at 45°, F = 256, §4) by 46 cycles at T3. T3b (2026-12-01, three rounds
-within 0.3 %, bit-identical throughout), one step at a time at 45°, F = 256:
+**Over the design's budget** (WAVETABLE_2D ≤ 60 at 45°, F = 256, §4) by 46 cycles at T3. T3b (2026-12-01), one step at
+a time at 45°, F = 256, each bit-identical to T3 from rest (the intermediate rows one round each, their captures not
+kept; the last two rows three rounds each, within 0.4 %):
 
 | step | cycles | instructions |
 |---|---:|---:|
@@ -1454,14 +1455,16 @@ within 0.3 %, bit-identical throughout), one step at a time at 45°, F = 256:
 | the feedback span apart; the previous read phase and the rotation in locals (they were reached through the block and state, which the output's stores may alias, every sample); the event lists no longer zeroed each call | 94.6 | 44.0 |
 | wraps tested once per 8 samples, a group with one replayed (the per-sample test moved a NEON mask to a core register, which stalls the A9); `phase_of` unclamped where a rotation cannot reach the clamp | 92.3 | 43.1 |
 | no slots: the read steps the phasor itself (no phasor pass, no phase buffer); a held position one value for the span | 81.6 | 34.5 |
-| the span split into functions for clang-tidy's complexity bound (as committed) | 84.7 | 36.4 |
+| the span split into functions for clang-tidy's complexity bound (65d017c84) | 84.7 | 36.4 |
+| the slotless read steps the phasor from the phasor, not the last read phase, and writes it to the phase buffer (a sync master's source; T3b's review) | 84.2 | 36.7 |
 
-As committed: `fp_warp_wt2d_a45_f256_poly4` 84.7, `_a45_f64_poly4` 74.2, `_a90_f256_poly4` 93.2, `_a45_mono` 156.9; the
-flat cases 36.7 and the saw through the engine 27.6 (T3's 2-cycle rise was placement). **Still over the budget by 25.**
+As committed (captures `.superpowers/estate/bench/wavetable-t3b-fix/`, rounds within 0.2 %): `fp_warp_wt2d_a45_f256_poly4`
+84.2, `_a45_f64_poly4` 72.3, `_a90_f256_poly4` 92.7, `_a45_mono` 154.3; the flat cases 36.7 and the saw through the
+engine 27.5 (T3's 2-cycle rise was placement). **Still over the budget by 24.**
 The read loop itself is now about the probe's (105 instructions a Pack4 sample, 26 a voice-sample, against the probe's
-24.4); what remains is stalls (issue-empty about 50 a voice-sample, the probe's 32): the loop holds more live values
+24.4); what remains is stalls (issue-empty 51 a voice-sample, the probe's 32): the loop holds more live values
 than the 16 q registers (the rotation, the band, the gain, the ramp, the wrap mask) and reloads five a sample from the
-stack, and the D-cache stall at 256 frames (11 at 45°, 20 at 90°) the probe paid too. Further steps would be
+stack, and the D-cache stall at 256 frames (14 at 45°, 22 at 90°) the probe paid too. Further steps would be
 structural: the rotation's x and y stepped incrementally (both are affine in the phase within a cycle) instead of
 recomputed from it, or the frame offset carried in integers.
 
