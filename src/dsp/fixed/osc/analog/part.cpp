@@ -325,7 +325,8 @@ template <OscillatorCore C, bool kAdd>
 		if constexpr (Fusable<W>) {
 			// Where the target reads each sample, to band limit it from: only for a core with edges this block, when
 			// it's band limited
-			const bool edged = !kSmoothCore<C> && setup.band_limit && C::edges(C::coeffs(setup.params)).count > 0;
+			const typename C::Coeffs coeffs = C::coeffs(setup.params); // once, for this test and the render
+			const bool edged = !kSmoothCore<C> && setup.band_limit && C::edges(coeffs).count > 0;
 			auto source = W::fuse({.params = fused.params,
 			                       .increment = fused_increment,
 			                       .state = *fused.state,
@@ -334,8 +335,8 @@ template <OscillatorCore C, bool kAdd>
 			                       .per_n = per_n,
 			                       .n = n,
 			                       .record = edged ? record : nullptr});
-			render_unit_into<C, kAdd>(out, n, setup.increment, setup.params, per_n, level, setup.band_limit, source,
-			                          *setup.state);
+			render_unit_into<C, kAdd>(coeffs, out, n, setup.increment, setup.params, per_n, level, setup.band_limit,
+			                          source, *setup.state);
 			source.finish(n, *fused.state);
 		}
 	});

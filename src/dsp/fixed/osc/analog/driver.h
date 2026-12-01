@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 /// @file
 /// @brief The driver: renders any oscillator core under any effects, band limited.
@@ -82,9 +83,10 @@ template <OscillatorCore C>
 	return {.jump = after - before, .slope_change = ((right - after) - (before - left)) * kPerCycle};
 }
 
-/// An edge's size across a block, measured by evaluating the core around it, once: a core reads only its Coeffs, the
-/// block's params taken once, so the size is the same all block. (Kept as a start and a per-sample change, which is 0,
-/// for a core that one day ramps an edge within a block)
+/// An edge's size across a block: the core's own `edge_size(coeffs, edge)` if it has one (its sizes worked out from
+/// its Coeffs), else measured by evaluating the core around it. Once either way, and only for an edge the block
+/// crosses: a core reads only its Coeffs, the block's params taken once, so the size is the same all block. (Kept as a
+/// start and a per-sample change, which is 0, for a core that one day ramps an edge within a block)
 struct BlockEdgeSize {
 	EdgeSize start;
 	EdgeSize per_sample; ///< The change from one sample to the next
@@ -92,6 +94,9 @@ struct BlockEdgeSize {
 	template <OscillatorCore C>
 	static BlockEdgeSize measure(const typename C::Coeffs& coeffs, const ParamRamps& params, int32_t /*n*/,
 	                             const Edge& edge) {
+		if constexpr (requires { C::edge_size(coeffs, edge); }) {
+			return {.start = C::edge_size(coeffs, edge), .per_sample = {.jump = 0.f, .slope_change = 0.f}};
+		}
 		return {.start = edge_size<C>(coeffs, params.lanes_at(Argon<uint32_t>{0u}, -1), edge.phase),
 		        .per_sample = {.jump = 0.f, .slope_change = 0.f}};
 	}
@@ -1046,10 +1051,12 @@ template <OscillatorCore C, class Source, class Consume>
 /// @param out Room for n rounded up to 4: the block's last vector is written whole, past n with whatever's there
 /// Inlined into its caller, always: the phase source is passed by reference, and out of line its state (a fused
 /// warper's whole unit) would live in memory, loaded and stored every pass
+/// @param coeffs C::coeffs(params), from a caller that has them already (the overload below works them out)
 template <OscillatorCore C, bool kAdd, class Source>
-[[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
-                                                    const BlockParams& params, float per_n, OutputGain gain,
-                                                    bool band_limit, Source&& source, UnitState& state) {
+[[gnu::always_inline]] inline void render_unit_into(const typename C::Coeffs& coeffs, int32_t* out, int32_t n,
+                                                    uint32_t increment, const BlockParams& params, float per_n,
+                                                    OutputGain gain, bool band_limit, Source&& source,
+                                                    UnitState& state) {
 	using S = std::remove_cvref_t<Source>;
 	using namespace driver_internal;
 	if (n == 0) {
@@ -1057,7 +1064,6 @@ template <OscillatorCore C, bool kAdd, class Source>
 	}
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
-	const typename C::Coeffs coeffs = C::coeffs(params); // once, for the render and the band limiting
 	Argon<float> scale = gain.lanes();
 	const float step = gain.per_sample * 4.f;
 	const Argon<float> scale_step{step};
@@ -1110,6 +1116,15 @@ template <OscillatorCore C, bool kAdd, class Source>
 		}
 	}
 	state.held = held;
+}
+
+/// render_unit_into(), working out the core's Coeffs itself
+template <OscillatorCore C, bool kAdd, class Source>
+[[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
+                                                    const BlockParams& params, float per_n, OutputGain gain,
+                                                    bool band_limit, Source&& source, UnitState& state) {
+	render_unit_into<C, kAdd>(C::coeffs(params), out, n, increment, params, per_n, gain, band_limit,
+	                          std::forward<Source>(source), state);
 }
 
 } // namespace deluge::dsp::fixed::analog
