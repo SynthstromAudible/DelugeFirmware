@@ -129,12 +129,15 @@ pub async fn mount() -> Result<(), DelugeStatus> {
 /// Empties the four handle tables ([`HANDLES`], [`TASK_FILES`], [`DIR_HANDLES`],
 /// [`STREAM_WRITE_CTX`]) and the [`MAP_HANDOFF`], whose contexts and maps are stale once the
 /// [`Fs`] they came from is dropped.
+///
+/// Each is cleared in place under its lock, as on the device, where a freshly built table assigned
+/// over the static put the 22.5 KB read table on the program stack.
 async fn reset_all_handle_tables() {
-    *HANDLES.lock().await = HandleTable::new();
-    *MAP_HANDOFF.lock().await = portable::MapHandoff::new();
-    *TASK_FILES.lock().await = TaskFileTable::new();
-    *DIR_HANDLES.lock().await = DirHandleTable::new();
-    *STREAM_WRITE_CTX.lock().await = HandleTable::new();
+    HANDLES.lock().await.clear();
+    MAP_HANDOFF.lock().await.clear();
+    TASK_FILES.lock().await.clear();
+    DIR_HANDLES.lock().await.clear();
+    STREAM_WRITE_CTX.lock().await.clear();
 }
 
 /// Drops the filesystem and leaves it unmounted, invalidating every handle.

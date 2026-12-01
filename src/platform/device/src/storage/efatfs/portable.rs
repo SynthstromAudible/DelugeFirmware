@@ -361,6 +361,17 @@ impl<const N: usize> HandleTable<N> {
         }
     }
 
+    /// Frees every slot as [`Self::remove`] does, in place: a write-back captured before the
+    /// clear is stale, as it would not be against a fresh table, whose generations restart at 0.
+    ///
+    /// In place because the read table is 22.5 KB on the device: assigning a [`Self::new`] over
+    /// the static built the table on the caller's stack.
+    pub fn clear(&mut self) {
+        for i in 0..N {
+            self.remove(i as u32);
+        }
+    }
+
     /// How to read `len` bytes at `byte_offset` of the file behind `handle`: straight from the
     /// card where its map covers them, after mapping further where it could, and otherwise
     /// through the filesystem.
@@ -520,6 +531,14 @@ impl<const N: usize> MapHandoff<N> {
             }
         }
         MapState::Unmapped
+    }
+
+    /// Drops every kept map, in place (see [`HandleTable::clear`]).
+    pub fn clear(&mut self) {
+        for entry in &mut self.entries {
+            *entry = None;
+        }
+        self.next = 0;
     }
 }
 
@@ -1019,7 +1038,9 @@ pub struct DirEntryInfo {
     pub attrs: u8,
 }
 
-/// An owned directory snapshot from [`readdir_open`], plus the walk position.
+/// An owned directory snapshot from [`readdir_open`], plus the walk position. The default is an
+/// empty directory's.
+#[derive(Default)]
 pub struct DirCursor {
     entries: Vec<DirEntryInfo>,
     idx: usize,
@@ -1224,6 +1245,13 @@ impl TaskFileTable {
             slot.generation = slot.generation.wrapping_add(1);
         }
     }
+
+    /// Frees every slot as [`Self::remove`] does, in place (see [`HandleTable::clear`]).
+    pub fn clear(&mut self) {
+        for i in 0..MAX_TASK_FILES {
+            self.remove(i as u32);
+        }
+    }
 }
 
 /// Capacity of the directory handle table: one folder browsed at a time, plus headroom for
@@ -1276,6 +1304,13 @@ impl DirHandleTable {
     /// Frees `handle`'s slot. No-op for an out-of-range handle.
     pub fn remove(&mut self, handle: u32) {
         if let Some(slot) = self.slots.get_mut(handle as usize) {
+            slot.cursor = None;
+        }
+    }
+
+    /// Frees every slot, in place (see [`HandleTable::clear`]).
+    pub fn clear(&mut self) {
+        for slot in &mut self.slots {
             slot.cursor = None;
         }
     }
