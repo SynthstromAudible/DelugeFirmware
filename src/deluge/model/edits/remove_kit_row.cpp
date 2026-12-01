@@ -1,4 +1,5 @@
 #include "model/edits/remove_kit_row.h"
+#include "model/song/song.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"

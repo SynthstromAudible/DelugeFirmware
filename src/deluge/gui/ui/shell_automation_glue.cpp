@@ -20,7 +20,6 @@
 
 #include "gui/ui/shell_automation_glue.h"
 
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
@@ -29,6 +28,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -202,7 +202,7 @@ void keyboardFromAutomationView(Clip& clip) {
 	automationView.resetPadSelectionShortcutBlinking();
 	instrumentClipView.resetSelectedNoteRowBlinking();
 	swapOutRootUILowLevel(&keyboardScreen);
-	keyboardScreen.openedInBackground();
+	keyboardOpenedInBackground();
 	PadLEDs::reassessGreyout();
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, getRootUI() == &keyboardScreen);
 }
@@ -275,7 +275,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 				}
 				else if (root == &instrumentClipView) {
 					swapOutRootUILowLevel(&keyboardScreen);
-					keyboardScreen.openedInBackground();
+					keyboardOpenedInBackground();
 				}
 				PadLEDs::reassessGreyout();
 				indicator_leds::setLedState(IndicatorLED::KEYBOARD, getRootUI() == &keyboardScreen);

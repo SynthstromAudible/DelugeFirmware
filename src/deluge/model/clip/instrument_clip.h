@@ -21,11 +21,16 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/keyboard/state_data.h"
 #include "gui/views/instrument_clip_view.h"
+#include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
+#include "model/scale/musical_key.h"
+#include "model/scale/note_set.h"
+#include "model/scale/scale_change.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/staged_repeat.h"
+#include "music/accidentals.h"
+#include "project/keyboard_state.h"
 #include "project/note_probability.h"
 #include <atomic>
 #include <string>
@@ -144,7 +149,7 @@ public:
 	int32_t yScroll;
 
 	// TODO: Unscope this once namespacing is done
-	deluge::gui::ui::keyboard::KeyboardState keyboardState;
+	deluge::project::KeyboardState keyboardState;
 
 	int32_t ticksTilNextNoteRowEvent{};
 	int32_t noteRowsNumTicksBehindClip{};

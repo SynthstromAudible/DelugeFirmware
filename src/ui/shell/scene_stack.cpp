@@ -36,6 +36,9 @@ bool SceneStack::push(SceneId id) {
 		return false;
 	}
 	changed_ = true;
+	if (n_ == 0) {
+		++root_generation_;
+	}
 	// Installed before `on_enter` runs, so a scene can see itself as the top from inside it.
 	stack_[n_] = scene;
 	ids_[n_] = id;
@@ -79,6 +82,9 @@ void SceneStack::pop(SceneKind to) {
 	}
 
 	changed_ = true;
+	if (target == 0) {
+		++root_generation_;
+	}
 	Scene* const before = &input_top();
 	while (n_ > target) {
 		n_--;
@@ -106,6 +112,9 @@ bool SceneStack::remove(SceneKind kind) {
 	const size_t idx = i - 1;
 
 	changed_ = true;
+	if (idx == 0) {
+		++root_generation_;
+	}
 	Scene* const before = &input_top();
 	Scene* scene = stack_[idx];
 	save_slot(*scene);
@@ -163,6 +172,50 @@ bool SceneStack::replace_root(SceneId id) {
 	return true;
 }
 
+bool SceneStack::insert_root(SceneId id) {
+	Scene* scene = reg_.find(id.kind);
+	const bool replacing = n_ > 0 && stack_[0]->is_root();
+	if (scene == nullptr || (!replacing && n_ == kStackDepth)) {
+		return false; // untouched stack, unflagged -- see `push`'s note on the refusal path
+	}
+	if (n_ == 0) {
+		if (!push(id)) {
+			return false;
+		}
+	}
+	else {
+		// The new root enters before the old one leaves, so a refusal leaves everything standing.
+		Scene* const old_root = replacing ? stack_[0] : nullptr;
+		if (old_root == scene) {
+			return true; // already the root: nothing leaves and nothing enters
+		}
+		if (!scene->on_enter(id)) {
+			return false;
+		}
+		changed_ = true;
+		++root_generation_;
+		if (old_root != nullptr) {
+			save_slot(*old_root);
+			old_root->on_exit();
+		}
+		else {
+			for (size_t j = n_; j > 0; j--) {
+				stack_[j] = stack_[j - 1];
+				ids_[j] = ids_[j - 1];
+			}
+			n_++;
+		}
+		stack_[0] = scene;
+		ids_[0] = id;
+	}
+	const size_t k = static_cast<size_t>(id.kind);
+	if (k < kMaxSceneKinds && slot_valid_[k]) {
+		// After `on_enter`, as `replace_root` restores one.
+		stack_[0]->restore_state(state_slots_[k]);
+	}
+	return true;
+}
+
 bool SceneStack::replace_top(SceneId id) {
 	Scene* scene = reg_.find(id.kind);
 	if (scene == nullptr) {
@@ -199,6 +252,9 @@ bool SceneStack::replace_top(SceneId id) {
 
 void SceneStack::reset() {
 	changed_ = true;
+	if (n_ > 0) {
+		++root_generation_;
+	}
 	while (n_ > 0) {
 		n_--;
 		Scene* scene = stack_[n_];

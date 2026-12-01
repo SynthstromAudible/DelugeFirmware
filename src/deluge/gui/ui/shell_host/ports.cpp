@@ -5,6 +5,7 @@
 #include "model/edits/edit.h"
 #include "model/song/song.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -52,6 +53,11 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .lister = &gui::shell_host::lister(),
 	    .card_actions = &gui::shell_host::card_actions(),
 	    .favourites = &gui::shell_host::favourites(),
+	    .clip_notes = &gui::shell_host::clip_notes(),
+	    .clip_edits = &gui::shell_host::clip_edits(),
+	    .keyboard = &gui::shell_host::keyboard_facts(),
+	    .clip_screen = &gui::shell_host::clip_screen(),
+	    .keyboard_columns = &gui::shell_host::keyboard_columns(),
 	};
 	return ports;
 }
@@ -63,6 +69,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_ports(&ports);
 	deluge::ui::scenes::performance::performance_scene().set_ports(&ports);
+	deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

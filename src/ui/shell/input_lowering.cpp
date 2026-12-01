@@ -416,6 +416,13 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	emit(e);
 }
 
+void InputLowering::note_live_pad(uint8_t x, uint8_t y, uint8_t velocity) {
+	if (velocity != 0) {
+		consider_shift_release_for_sticky_ = false;
+	}
+	held_pads_.set(x, y, velocity != 0);
+}
+
 void InputLowering::on_matrix(uint8_t x, uint8_t y, bool on, uint32_t now_ms) {
 	if (x >= profile_.button_cols || y >= profile_.button_rows) {
 		return;

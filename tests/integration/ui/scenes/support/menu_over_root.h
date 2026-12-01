@@ -10,7 +10,9 @@
 
 #include "gui/ui/ui.h" // setRootUILowLevel
 #include "gui/views/automation_view.h"
+#include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "util/menu_entry.h" // openMenuAtShortcut
@@ -47,6 +49,10 @@ struct ShiftHeld {
 inline bool open_shortcut_over(RootUI* root, InstrumentClip* clip, int32_t x, int32_t y) {
 	(void)menu::assign_node_ids(menu::nodes::kAllRoots);
 	setRootUILowLevel(root);
+	// A hosted root's scene opens with the view, as `changeRootUI` opens it: the menu's input goes to it beneath.
+	if (root == static_cast<RootUI*>(&keyboardScreen)) {
+		(void)keyboardScreen.opened();
+	}
 	return deluge::gui::ui::openMenuAtShortcut(clip, x, y, false, false, false, false);
 }
 

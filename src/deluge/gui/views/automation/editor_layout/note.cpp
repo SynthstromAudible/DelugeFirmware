@@ -21,6 +21,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/song/note_spelling.h"
+#include "model/song/song.h"
 #include "util/etl_string.h"
 
 // namespace deluge::gui::views::automation::editor_layout {

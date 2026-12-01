@@ -6,8 +6,13 @@
 /// The instance here is the spec's own, over `AudioClipScene`, beside the firmware's `audioClipView`
 /// (`gui/views/audio_clip_root.h`).
 
+// Before the audio clip rig, which brings in cppspec and its `context` macro.
+#include "gui/ui/load/instrument_load.h"
+#include "support/keyboard_rig.h"
+
 #include "support/audio_clip_rig.h"
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -16,15 +21,19 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
+#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/slicing/slicer_scene.h"
 
 #include "support/menu_context.h"
+#include "support/slicer_host_open.h"
 #include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
@@ -452,6 +461,303 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		expect(performance_scene().state().press[0].latched).to_be_true();
 	});
 });
+/// @brief A synth clip current and the keyboard scene's root view open on it as legacy's root.
+bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
+	r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
+	deluge::gui::ui::wireShellGuestServices();
+	deluge::ui::scenes::keyboard::keyboard_scene().reset();
+	setRootUILowLevel(&keyboardScreen);
+	const bool opened = keyboardScreen.opened();
+	(void)keyboardScreen.timerCallback(); // the first frame, as the firmware's timer draws it
+	return opened;
+}
+
+/// @brief A button on the keyboard root as the board sends it: the hardware state first, then the view's handler.
+void keyboard_button(deluge::ui::shell::ButtonId b, bool on) {
+	namespace kb = deluge::ui::test::keyboard;
+	kb::legacy_hold(b, on);
+	(void)keyboardScreen.buttonAction(kb::legacy_button(b), on);
+	(void)keyboardScreen.timerCallback();
+}
+
+/// @brief Ten pads on the keyboard root, along rows 2 and 3, pressed (@p on) or let go.
+void ten_pads(bool on) {
+	for (int32_t i = 0; i < 10; ++i) {
+		(void)keyboardScreen.padAction(i % 5, 2 + (i / 5), on ? 64 : 0);
+	}
+	(void)keyboardScreen.timerCallback();
+}
+
+/// @brief The song's menu over the keyboard's root view, as legacy's `openUI` opens it.
+bool open_menu_over_keyboard(deluge::ui::test::keyboard::Rig& r) {
+	static const menu::Node* const roots[] = {&menu::nodes::root_song};
+	(void)menu::assign_node_ids(roots);
+	deluge::ui::scenes::menu_scene().open(
+	    menu::nodes::root_song,
+	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
+	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
+	return openUI(&shellHostUI);
+}
+
+describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scene", $ {
+	using deluge::ui::scenes::keyboard::keyboard_scene;
+	using deluge::ui::scenes::keyboard::kKeyboardSceneKind;
+
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kKeyboardSceneKind);
+		expect(shellRuntime().rootHost() == &keyboardScreen).to_equal(true);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kKeyboardSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(getCurrentUI() == &keyboardScreen).to_equal(true);
+	});
+
+	it("plays a pad at once, and plays a pad the menu over it hands on with the menu staying on top", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		(void)keyboardScreen.padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		// A pad the menu hands on (`SoundEditor::padAction`'s keyboard arm): the root scene plays it under the menu.
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		(void)keyboardScreen.padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		shellHostUI.closeNow();
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
+	});
+
+	it("answers the keyboard view's own traits: a clip screen with the clip's knobs, an instrument clip's context", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(keyboardScreen.getUIModControllableContext() == UIModControllableContext::CLIP).to_equal(true);
+		expect(keyboardScreen.toClipMinder() != nullptr).to_equal(true);
+		expect(keyboardScreen.getUIType() == UIType::KEYBOARD_SCREEN).to_equal(true);
+		expect(keyboardScreen.getUIContextType() == UIType::INSTRUMENT_CLIP).to_equal(true);
+		expect(r.f.clip->onKeyboardScreen).to_be_true();
+	});
+
+	it("lets go of a button released while another view was the root, when it opens again", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, true);
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SHIFT, true);
+		(void)keyboardScreen.timerCallback();
+		expect(shellRuntime().shell().lowering().shift()).to_be_true();
+		// SHIFT goes up under the clip view, which feeds the shell nothing.
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, false);
+		setRootUILowLevel(&keyboardScreen);
+		expect(keyboardScreen.opened()).to_be_true();
+		(void)keyboardScreen.timerCallback();
+		expect(shellRuntime().shell().lowering().shift()).to_be_false();
+	});
+
+	it("shows the menu's SHIFT overlay over the keyboard while SHIFT is held, and the keyboard once it is let go", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		// SELECT on the keyboard: the clip's own menu.
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		(void)keyboardScreen.timerCallback();
+		(void)keyboardScreen.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		(void)keyboardScreen.timerCallback();
+		expect(isUIOpen(&shellHostUI)).to_be_true();
+		(void)shellHostUI.timerCallback();
+		// What the pads show under the menu: the menu owns none, so the root view's copy of the shell's grid.
+		RGB before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)keyboardScreen.renderMainPads(0xFF, before, occupancy, true);
+		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
+		(void)shellHostUI.timerCallback();
+		RGB shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)shellHostUI.renderMainPads(0xFF, shifted, occupancy, true);
+		int32_t changed = 0;
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				changed += shifted[y][x] == before[y][x] ? 0 : 1;
+			}
+		}
+		expect(changed).to_be_greater_than(0);
+		// Let go: the menu hands the pads back, and the keyboard is what they show again.
+		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		(void)shellHostUI.timerCallback();
+		(void)shellHostUI.timerCallback();
+		RGB after[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)keyboardScreen.renderMainPads(0xFF, after, occupancy, true);
+		int32_t still = 0;
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				still += after[y][x] == before[y][x] ? 0 : 1;
+			}
+		}
+		expect(still).to_equal(0);
+		shellHostUI.closeNow();
+	});
+
+	it("ends a held note when the code outside asks, and does nothing while another view is the root", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		setRootUILowLevel(&instrumentClipView);
+		keyboardExitAuditionMode();
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		setRootUILowLevel(&keyboardScreen);
+		keyboardExitAuditionMode();
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
+	it("ends a note played before the menu opened when its pad is let go under the menu, leaving no live mark", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		(void)getCurrentUI()->padAction(3, 3, 0);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(shellRuntime().shell().live_pad_open(3, 3, false)).to_equal(false);
+	});
+
+	it("ends a note played before a screen taking every pad opened, and that screen never sees the release", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		auto* sample = new (deluge::memory::alloc_fast(sizeof(Sample))) Sample();
+		sample->byteDepth = 2;
+		sample->numChannels = 1;
+		sample->sampleRate = 44100;
+		sample->lengthInSamples = 16000;
+		{
+			const deluge::ui::scenes::spec::SliceHeld held{sample, "SAMPLES/KEYS.WAV"};
+			held.open();
+			// The guest over the keyboard, its input top a scene that takes every pad.
+			expect(open_menu_over_keyboard(r)).to_be_true();
+			expect(shellRuntime().shell().stack().push(SceneId{deluge::ui::scenes::slicing::kSlicerSceneKind, 0}))
+			    .to_be_true();
+			expect(getCurrentUI() == &shellHostUI).to_equal(true);
+			// Region mode: every pad but the audition column, so (3, 3) is the slicer's.
+			expect(shellRuntime().shell().stack().input_top().grid_pad_claim()
+			       == deluge::ui::shell::GridPadClaim::AllButAudition)
+			    .to_equal(true);
+			(void)getCurrentUI()->padAction(3, 3, 0);
+			expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+			expect(shellRuntime().shell().lowering().held_pads().test(3, 3)).to_equal(false);
+			nullifyUIs();
+		}
+		sample->~Sample();
+		deluge::memory::dealloc(sample);
+	});
+
+	it("redraws for an incoming note's highlight only while the keyboard is the root", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		setRootUILowLevel(&instrumentClipView);
+		(void)deluge::base::notify::dirty().drain();
+		deluge::gui::shell_host::highlight_incoming_note(60, 100);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
+		setRootUILowLevel(&keyboardScreen);
+		deluge::gui::shell_host::highlight_incoming_note(60, 0);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
+	});
+
+	it("keeps the clip it was opened on when the shell enters it, so a focus coming back does not open it again", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		const std::optional<deluge::project::ClipAddress> opened_on = keyboard_scene().clip();
+		expect(opened_on.has_value()).to_be_true();
+		(void)keyboard_scene().on_enter(SceneId{kKeyboardSceneKind, 0});
+		expect(keyboard_scene().clip() == opened_on).to_equal(true);
+	});
+
+	it("ends its held notes on the clip they were played on when the current clip is no longer one it can show", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)keyboardScreen.padAction(3, 3, 64);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
+		Clip* const played_on = currentSong->getCurrentClip();
+		currentSong->setCurrentClip(nullptr);
+		keyboardExitAuditionMode();
+		currentSong->setCurrentClip(played_on);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+	});
+
+	it("leaves nothing sounding after ten held pads see the layout change and are let go", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		ten_pads(true);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(10);
+		auto* const clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const auto layout_before = clip->keyboardState.layout;
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		keyboardScreen.selectEncoderAction(1);
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		expect(clip->keyboardState.layout != layout_before).to_equal(true);
+		(void)keyboardScreen.padAction(0, 2, 0);
+		ten_pads(false);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(deluge::ui::test::keyboard::sounding()).to_equal(std::string{"sounding="});
+	});
+
+	it("refuses a preset step while ten pads are held, as legacy's audition mode does, and leaves nothing sounding", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		ten_pads(true);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(10);
+		auto* const before = static_cast<MelodicInstrument*>(currentSong->getCurrentClip()->output);
+		keyboardScreen.selectEncoderAction(1);
+		(void)keyboardScreen.timerCallback(); // the shell's tick routes the turn to the scene
+		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
+			deluge::gui::instrumentLoad.routine();
+		}
+		(void)keyboardScreen.timerCallback();
+		// `View::navigateThroughPresetsForInstrumentClip` takes no step outside UI_MODE_NONE: the instrument stays.
+		expect(currentSong->getCurrentClip()->output == before).to_equal(true);
+		ten_pads(false);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		expect(deluge::ui::test::keyboard::sounding()).to_equal(std::string{"sounding="});
+	});
+
+	it("draws its screen without asking for another draw, so an idle keyboard leaves the main loop idle", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		(void)deluge::base::notify::dirty().drain();
+		keyboardScreen.renderOLED(deluge::hid::display::OLED::main);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::Oled)).to_be_false();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance)
+DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard)

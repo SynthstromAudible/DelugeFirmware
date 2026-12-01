@@ -1,0 +1,133 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief The keyboard view's instance, the half of its focus the scene cannot take, and the calls the code outside
+///        the view makes.
+
+#include "gui/views/keyboard_root.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
+
+#include "base/notify/dirty_set.h"
+#include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "gui/views/view.h"
+#include "hid/led/pad_leds.h"
+#include "io/midi/midi_transpose.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
+#include "model/song/song.h"
+#include "processing/sound/sound_instrument.h"
+
+namespace {
+
+using deluge::ui::scenes::keyboard::keyboard_scene;
+
+/// @brief `InstrumentClipMinder::focusRegained`'s statements on the shared legacy state: the shared `View` takes its
+///        focus with the knobs on the clip, and a MIDI-transpose clip leaves scale mode. The KEYBOARD and minder LEDs,
+///        and the layout made valid for the clip, are the scene's.
+void keyboardFocusRegained() {
+	view.focusRegained();
+	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
+	MIDITranspose::exitScaleModeForMIDITransposeClips();
+}
+
+/// @brief The keyboard is an instrument clip's view: the menus and knobs take it as the instrument clip view.
+UIType keyboardContext() {
+	return UIType::INSTRUMENT_CLIP;
+}
+
+/// @brief The keyboard redrawn, if it is the root.
+void redraw_if_root() {
+	if (getRootUI() != &keyboardScreen) {
+		return;
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
+}
+
+/// @brief @p change run on the scene, and the scene redrawn, if the keyboard is the root.
+template <typename F>
+void on_root(F change) {
+	if (getRootUI() != &keyboardScreen) {
+		return;
+	}
+	change(keyboard_scene());
+	redraw_if_root();
+}
+
+} // namespace
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen{
+    &keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
+    deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
+                                    .knobs = UIModControllableContext::CLIP,
+                                    .clip_minder = true,
+                                    .triplets = true,
+                                    .context_type = &keyboardContext},
+    &keyboardFocusRegained};
+
+void keyboardExitAuditionMode() {
+	on_root([](auto& scene) { scene.exit_audition(); });
+}
+
+void keyboardScaleChanged() {
+	on_root([](auto& scene) { scene.scale_changed(); });
+}
+
+void keyboardLayoutRefresh() {
+	// The current clip's layout, whichever view is the root: legacy's `selectLayout(0)` ran from the clip's change.
+	keyboard_scene().refresh_layout();
+	redraw_if_root();
+}
+
+void keyboardInstrumentChanged(Instrument* instrument) {
+	if (instrument == nullptr) {
+		return;
+	}
+	const bool synth = instrument->type == OutputType::SYNTH;
+	const bool dx = synth && static_cast<SoundInstrument*>(instrument)->getSynthMode() == SynthMode::DX7;
+	// The current clip's columns, whichever view is the root, as legacy's `checkNewInstrument` ran.
+	keyboard_scene().instrument_changed(synth, dx);
+	redraw_if_root();
+}
+
+void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+                            uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar) {
+	const deluge::ui::views::grid::NoteKeyboardPads pads = keyboard_scene().transition_pads();
+	const int32_t columns = sidebar ? kDisplayWidth + kSideBarWidth : kDisplayWidth;
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		for (int32_t x = 0; x < columns; ++x) {
+			image[y][x] = pads.colour[x][y];
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[y][x] = 64;
+		}
+		if (sidebar) {
+			PadLEDs::refreshSidebarOccupancy(image[y], occupancy[y]);
+		}
+	}
+}
+
+void keyboardOpenedInBackground() {
+	// Swapped in as the root under a UI open over it: the scene goes to the shell's root, beneath that UI.
+	if (getRootUI() == &keyboardScreen) {
+		keyboardScreen.openedInBackground();
+	}
+}

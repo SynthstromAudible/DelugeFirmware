@@ -1,7 +1,7 @@
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 
@@ -26,7 +26,7 @@ public:
 			break;
 		case AuditionEnd::KeyboardWhenAuditioning:
 			if (getRootUI() == &keyboardScreen && currentUIMode == UI_MODE_AUDITIONING) {
-				keyboardScreen.exitAuditionMode();
+				keyboardExitAuditionMode();
 			}
 			break;
 		}

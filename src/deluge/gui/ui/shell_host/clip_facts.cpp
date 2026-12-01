@@ -1,6 +1,6 @@
-#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -58,12 +58,12 @@ public:
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::IsomorphicKeyboard> isomorphic_keyboard() const override {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		if (getRootUI() != &keyboardScreen || clip == nullptr
-		    || clip->keyboardState.currentLayout != KeyboardLayoutType::KeyboardLayoutTypeIsomorphic) {
+		    || clip->keyboardState.layout != deluge::project::KeyboardLayout::Isomorphic) {
 			return std::nullopt;
 		}
-		return deluge::ui::scenes::bind::IsomorphicKeyboard{.scroll_offset =
-		                                                        clip->keyboardState.isomorphic.scrollOffset,
-		                                                    .row_interval = clip->keyboardState.isomorphic.rowInterval};
+		return deluge::ui::scenes::bind::IsomorphicKeyboard{
+		    .scroll_offset = clip->keyboardState.isomorphic.scroll_offset,
+		    .row_interval = clip->keyboardState.isomorphic.row_interval};
 	}
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipNavigation> clip_navigation() const override {
 		if (currentSong == nullptr) {

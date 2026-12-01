@@ -1,0 +1,57 @@
+# Scale mode from the keyboard view: SCALE out of and back into scale mode, SHIFT + SCALE opening the scale list and a
+# scale picked from it, SCALE held with SELECT changing the root note, a held pad + SCALE setting the root note, a
+# layout needing scale mode cycled to, and SCALE refused on a kit.
+# card: content/bare.img
+100   button Keyboard down
+220   button Keyboard up
+800   snapshot opened
+1800  button Scale down
+1920  button Scale up
+2500  snapshot toggled1
+3500  button Scale down
+3620  button Scale up
+4200  snapshot toggled2
+5200  button Shift down
+5450  button Scale down
+5570  button Scale up
+5700  button Shift up
+6400  snapshot scale_list
+7400  encoder Select +1
+8100  snapshot scale_turned
+9100  button SelectEnc down
+9220  button SelectEnc up
+9800  snapshot scale_picked
+10800 button Back down
+10920 button Back up
+11500 snapshot scale_list_closed
+12500 button Scale down
+12750 encoder Select +2
+13000 button Scale up
+13700 snapshot root_turned
+14700 pad 3 3 down
+14950 button Scale down
+15070 button Scale up
+15200 pad 3 3 up
+15900 snapshot root_from_pad
+16900 button Keyboard down
+17150 encoder Select +1
+17400 button Keyboard up
+18100 snapshot layout0
+19100 button Keyboard down
+19350 encoder Select +1
+19600 button Keyboard up
+20300 snapshot layout1
+21300 button Keyboard down
+21550 encoder Select +1
+21800 button Keyboard up
+22500 snapshot layout2
+23500 button Keyboard down
+23620 button Keyboard up
+23750 button Kit down
+23870 button Kit up
+24000 button Keyboard down
+24120 button Keyboard up
+24250 button Scale down
+24370 button Scale up
+24950 snapshot kit_refused
+25950 quit

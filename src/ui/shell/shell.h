@@ -376,6 +376,27 @@ public:
 	/// @param event The event. @param now_ms The wall clock, for the `UiContext` and the screensaver.
 	/// @return True if the root scene reported `handled`; false with no root scene stacked.
 	bool route_to_root(const UiEvent& event, uint32_t now_ms);
+	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
+	///
+	/// A press may when the root takes the input (no scene over it), claims the pad (`Scene::claims_live_pad`), and
+	/// nothing waits ahead of it: no event in this tick's window, no card routine holding input, input not locked.
+	/// Otherwise it goes through the lowering as any pad does, so the order of input holds. A release may whenever its
+	/// press went live, so a press and its release never split between the two paths and the note it started always
+	/// ends.
+	/// @param on True for a press, false for a release.
+	bool live_pad_open(uint8_t x, uint8_t y, bool on);
+	/// @brief Hand a pad to the root scene at once, outside the lowering and its tick window, applying its result.
+	///        The lowering still records the pad's level (held for the `UiContext` and the scenes after) and the
+	///        sticky-shift rule a pad press applies; it queues no event. Call only when `live_pad_open` said so.
+	/// @param velocity The press's velocity, 0 for a release. @param now_ms The wall clock.
+	/// @return True if the root scene reported `handled`.
+	bool route_live_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms);
+	/// @brief Hand the release of the pad at (@p x, @p y) to the root scene through `route_live_pad` when its press
+	///        went live, whatever now takes the input: a screen opened over the root after the press never sees the
+	///        release, and the note the root started ends.
+	/// @param now_ms The wall clock.
+	/// @return True when the release went to the root; false, doing nothing, when the press did not go live.
+	bool release_live_pad(uint8_t x, uint8_t y, uint32_t now_ms);
 	/// @}
 
 	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.
@@ -683,6 +704,10 @@ private:
 	bool had_input_ = false;
 	/// Whether the lowering's tick window is open; see the class note on the tick window.
 	bool tick_open_ = false;
+	/// The pads whose press went to the root through `route_live_pad`, so their release goes the same way.
+	widgets::core::PadMask live_pads_{};
+	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.
+	uint32_t live_root_generation_ = 0;
 	/// The host's own hold on the SD-routine lock (`set_sd_busy`); a scene's is asked each tick.
 	bool host_sd_busy_ = false;
 	/// @brief Hold the SD-routine lock while the host or a stacked scene asks for it; release it only when @p
