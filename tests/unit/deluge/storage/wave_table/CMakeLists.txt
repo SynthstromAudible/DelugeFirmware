@@ -5,6 +5,7 @@ set(_app ${DELUGE_REPO_ROOT}/src/deluge)
 deluge_specs_driver(float_wave_table_specs TREES host
   SOURCES
     ${_app}/storage/wave_table/float_table_cache.cpp
+    ${_app}/storage/wave_table/float_table.cpp
   LIBRARIES deluge_dsp_float
   INCLUDES
     ${DELUGE_REPO_ROOT}/include
