@@ -28,6 +28,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -492,7 +493,7 @@ moveAfterClipInstance:
 					beginEditingSectionRepeatsNum();
 				}
 				else {
-					currentSong->project.arrangement.sections[sectionPressed].num_repetitions = 0;
+					deluge::gui::shell_host::launch_actions().set_section_repeats(sectionPressed, 0);
 					drawSectionRepeatNumber();
 				}
 			}
@@ -520,9 +521,7 @@ moveAfterClipInstance:
 			else if (currentUIMode == UI_MODE_NONE) {
 				if (session.hasPlaybackActive()) {
 					if (session.launchEventAtSwungTickCount) {
-						session.cancelAllArming();
-						session.cancelAllLaunchScheduling();
-						session.lastSectionArmed = 255;
+						deluge::gui::shell_host::launch_actions().cancel_arming();
 						renderUIsForOled();
 						requestRendering(this, 0, 0xFFFFFFFF);
 					}
@@ -1035,7 +1034,7 @@ justEndClipPress:
 
 		if (playbackHandler.playbackState && currentPlaybackMode == &arrangement) {
 			if (currentUIMode == UI_MODE_NONE) {
-				playbackHandler.switchToSession();
+				deluge::gui::shell_host::launch_actions().switch_to_session();
 			}
 		}
 
@@ -1137,47 +1136,8 @@ void SessionView::sectionPadAction(uint8_t y, bool on) {
 		if (isNoUIModeActive()) {
 			// If user wanting to change Clip's section
 			if (Buttons::isShiftButtonPressed()) {
-
-				// Not allowed if recording arrangement
-				if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-					return;
-				}
-
-				actionLogger.deleteAllLogs();
-
-				uint8_t oldSection = clip->section();
-
-				clip->setSection(255);
-
-				bool sectionUsed[kMaxNumSections];
-				memset(sectionUsed, 0, sizeof(sectionUsed));
-
-				for (int32_t c = 0; c < std::ssize(currentSong->live.clips.session_clips); c++) {
-					Clip* thisClip = currentSong->live.clips.session_clips[c];
-
-					if (thisClip->section() < kMaxNumSections) {
-						sectionUsed[thisClip->section()] = true;
-					}
-				}
-
-				// Mark first unused section as available
-				for (int32_t i = 0; i < kMaxNumSections; i++) {
-					if (!sectionUsed[i]) {
-						sectionUsed[i] = true;
-						break;
-					}
-				}
-
-				do {
-					oldSection = (oldSection + 1) % kMaxNumSections;
-				} while (!sectionUsed[oldSection]);
-
-				// Persistent section write (the view keeps the next-available-section computation above).
-				deluge::edits::Context sectionCtx{*currentSong, currentSong->project};
-				deluge::edits::SetClipSection sectionEdit{clip, oldSection};
-				deluge::edits::apply(sectionCtx, sectionEdit);
-
+				deluge::gui::shell_host::launch_actions().cycle_clip_section(
+				    deluge::project::ClipAddress{.clip_id = clip->id()});
 				// use root UI in case this is called from performanceView
 				requestRendering(getRootUI(), 0, 1 << y);
 			}
@@ -1196,7 +1156,7 @@ void SessionView::sectionPadAction(uint8_t y, bool on) {
 
 		if (isUIModeActive(UI_MODE_HOLDING_SECTION_PAD)) {
 			if (!Buttons::isShiftButtonPressed() && performActionOnSectionPadRelease) {
-				session.armSection(sectionPressed, kInternalButtonPressLatency);
+				deluge::gui::shell_host::launch_actions().arm_section(sectionPressed);
 			}
 			exitUIMode(UI_MODE_HOLDING_SECTION_PAD);
 			deluge::hid::display::OLED::removePopup();
@@ -1204,7 +1164,7 @@ void SessionView::sectionPadAction(uint8_t y, bool on) {
 		}
 
 		else if (isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)) {
-			session.armSection(clip->section(), kInternalButtonPressLatency);
+			deluge::gui::shell_host::launch_actions().arm_section(clip->section());
 		}
 	}
 }
@@ -1274,14 +1234,8 @@ void SessionView::commandChangeSectionRepeats(int8_t offset) {
 		beginEditingSectionRepeatsNum();
 	}
 	else {
-		int16_t* numRepetitions = &currentSong->project.arrangement.sections[sectionPressed].num_repetitions;
-		*numRepetitions += offset;
-		if (*numRepetitions > 9999) {
-			*numRepetitions = 9999;
-		}
-		else if (*numRepetitions < -2) {
-			*numRepetitions = -2;
-		}
+		deluge::gui::shell_host::launch_actions().set_section_repeats(
+		    sectionPressed, currentSong->project.arrangement.sections[sectionPressed].num_repetitions + offset);
 		drawSectionRepeatNumber();
 	}
 }
@@ -1352,13 +1306,11 @@ void SessionView::completeNavigate(int32_t offset, Output* oldOutput, const delu
 }
 
 void SessionView::commandChangeCurrentSectionRepeats(int8_t offset) {
-	if (session.hasPlaybackActive()) {
-		if (session.launchEventAtSwungTickCount) {
-			editNumRepeatsTilLaunch(offset);
-		}
-		else if (offset > 0) {
-			session.userWantsToArmNextSection(1);
-		}
+	if (session.hasPlaybackActive() && session.launchEventAtSwungTickCount) {
+		editNumRepeatsTilLaunch(offset);
+	}
+	else {
+		deluge::gui::shell_host::launch_actions().next_section_command(offset);
 	}
 }
 
@@ -1387,14 +1339,10 @@ void SessionView::selectEncoderAction(int8_t offset) {
 }
 
 void SessionView::editNumRepeatsTilLaunch(int32_t offset) {
-	session.numRepeatsTilLaunch += offset;
-	if (session.numRepeatsTilLaunch < 1) {
-		session.numRepeatsTilLaunch = 1;
-	}
-	else if (session.numRepeatsTilLaunch > 9999) {
-		session.numRepeatsTilLaunch = 9999;
-	}
-	else {
+	// Legacy redraws the screen only when the count stays inside its range; the clamp is the host's.
+	const int32_t wanted = session.numRepeatsTilLaunch + offset;
+	deluge::gui::shell_host::launch_actions().next_section_command(static_cast<int8_t>(offset));
+	if (wanted >= 1 && wanted <= 9999) {
 		renderUIsForOled();
 	}
 }
@@ -4055,31 +4003,11 @@ void SessionView::gridNewTrackClipSelected(Clip* clip, bool padStillPressed) {
 }
 
 void SessionView::gridStartSection(uint32_t section, bool instant) {
-	if (instant) {
-		currentSong->turnSoloingIntoJustPlaying(currentSong->project.arrangement.sections[section].num_repetitions
-		                                        > -1);
-
-		for (int32_t idxClip = 0; idxClip < std::ssize(currentSong->live.clips.session_clips); ++idxClip) {
-			Clip* clip = currentSong->live.clips.session_clips[idxClip];
-
-			if ((clip->section() == section && !clip->activeIfNoSolo)
-			    || (clip->section() != section && clip->activeIfNoSolo)) {
-				gridToggleClipPlay(clip, instant);
-			}
-			else {
-				clip->armState = ArmState::OFF;
-			}
-		}
-
-		session.launchSchedulingMightNeedCancelling();
-	}
-	else {
-		session.armSection(section, kInternalButtonPressLatency);
-	}
+	deluge::gui::shell_host::launch_actions().start_section(static_cast<uint8_t>(section), instant);
 }
 
 void SessionView::gridToggleClipPlay(Clip* clip, bool instant) {
-	session.toggleClipStatus(clip, nullptr, instant, kInternalButtonPressLatency);
+	deluge::gui::shell_host::launch_actions().toggle(deluge::project::ClipAddress{.clip_id = clip->id()}, instant);
 }
 
 ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
@@ -4336,7 +4264,7 @@ void SessionView::exitTrackCreation() {
 ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on, Clip* clip) {
 	if (on && playbackHandler.playbackState && currentPlaybackMode == &arrangement) {
 		if (currentUIMode == UI_MODE_NONE) {
-			playbackHandler.switchToSession();
+			deluge::gui::shell_host::launch_actions().switch_to_session();
 		}
 
 		return ActionResult::ACTIONED_AND_CAUSED_CHANGE;
@@ -4377,7 +4305,7 @@ ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on,
 			if (isUIModeActive(UI_MODE_HOLDING_SECTION_PAD)) {
 				// A short press (timer not yet fired) arms the section; a hold just edits repeats
 				if (performActionOnSectionPadRelease) {
-					session.armSection(sectionPressed, kInternalButtonPressLatency);
+					deluge::gui::shell_host::launch_actions().arm_section(sectionPressed);
 				}
 				exitUIMode(UI_MODE_HOLDING_SECTION_PAD);
 				deluge::hid::display::OLED::removePopup();
@@ -4560,7 +4488,8 @@ ActionResult SessionView::gridHandlePadsLaunchWithSelection(int32_t x, int32_t y
 void SessionView::gridHandlePadsLaunchToggleArming(Clip* clip, bool immediate) {
 	if (immediate) {
 		if (horizontalEncoderPressed) {
-			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
+			deluge::gui::shell_host::launch_actions().solo(deluge::project::ClipAddress{.clip_id = clip->id()},
+			                                               immediate);
 		}
 		else {
 			gridToggleClipPlay(clip, true);
@@ -4568,15 +4497,18 @@ void SessionView::gridHandlePadsLaunchToggleArming(Clip* clip, bool immediate) {
 	}
 	else {
 		if (horizontalEncoderPressed) {
-			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
+			deluge::gui::shell_host::launch_actions().solo(deluge::project::ClipAddress{.clip_id = clip->id()},
+			                                               immediate);
 		}
 		else if (viewingRecordArmingActive) {
 			// Here I removed the overdubbing settings
-			clip->armedForRecording = !clip->armedForRecording;
+			deluge::gui::shell_host::launch_actions().toggle_record_arm(
+			    deluge::project::ClipAddress{.clip_id = clip->id()});
 			PadLEDs::reassessGreyout(true);
 		}
 		else if (currentUIMode == UI_MODE_NONE && Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-			clip->armedForRecording = !clip->armedForRecording;
+			deluge::gui::shell_host::launch_actions().toggle_record_arm(
+			    deluge::project::ClipAddress{.clip_id = clip->id()});
 			sessionView.timerCallback();
 		}
 		else if ((currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW

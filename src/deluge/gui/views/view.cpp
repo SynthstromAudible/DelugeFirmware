@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/view.h"
+
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "deluge/model/settings/runtime_feature_settings.h"
@@ -27,6 +28,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -2459,6 +2461,9 @@ RGB View::getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlas
 }
 
 ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfInSessionView) {
+	// The model's side of every press is the launch host's, which the session scene's pads reach too.
+	deluge::ui::scenes::bind::LaunchActions& launch = deluge::gui::shell_host::launch_actions();
+	const deluge::project::ClipAddress address{.clip_id = clip->id()};
 
 	switch (currentUIMode) {
 	case UI_MODE_MIDI_LEARN:
@@ -2472,26 +2477,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 		break;
 
 	case UI_MODE_VIEWING_RECORD_ARMING:
-		if (on) {
-			if (!clip->armedForRecording) {
-				clip->armedForRecording = true;
-				if (clip->type == ClipType::AUDIO) {
-					deluge::edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-					                                   deluge::serialization::Value::makeNumber(0));
-					currentSong->defaultAudioClipOverdubOutputCloning = 0;
-				}
-			}
-			else {
-				if (clip->type == ClipType::AUDIO && !((AudioClip*)clip)->overdubsShouldCloneOutput) {
-					deluge::edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-					                                   deluge::serialization::Value::makeNumber(1));
-					currentSong->defaultAudioClipOverdubOutputCloning = 1;
-					break; // No need to reassess greyout
-				}
-				else {
-					clip->armedForRecording = false;
-				}
-			}
+		if (on && launch.arming_view_press(address)) {
 			PadLEDs::reassessGreyout(true);
 		}
 		break;
@@ -2500,7 +2486,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 		// If the user was just quick and is actually holding the record button but the submode just hasn't changed
 		// yet...
 		if (on && Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-			clip->armedForRecording = !clip->armedForRecording;
+			launch.toggle_record_arm(address);
 			sessionView.timerCallback(); // Get into UI_MODE_VIEWING_RECORD_ARMING. TODO: this needs doing properly -
 			                             // what if we're in a Clip view?
 			break;
@@ -2511,7 +2497,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 			enterUIMode(UI_MODE_HOLDING_STATUS_PAD);
 			context_menu::clip_settings::clipSettings.clip = clip;
 			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kInternalButtonPressLatency);
+			launch.toggle(address, Buttons::isShiftButtonPressed());
 		}
 		else {
 			exitUIMode(UI_MODE_HOLDING_STATUS_PAD);
@@ -2527,7 +2513,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 		// this is because it gets stuck in the stuttering UI mode and can't get out
 		if (on) {
 			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kInternalButtonPressLatency);
+			launch.toggle(address, Buttons::isShiftButtonPressed());
 		}
 		break;
 
@@ -2538,7 +2524,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 #endif
 		if (on) {
 			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			session.soloClipAction(clip, Buttons::isShiftButtonPressed(), kInternalButtonPressLatency);
+			launch.solo(address, Buttons::isShiftButtonPressed());
 		}
 		break;
 	}
