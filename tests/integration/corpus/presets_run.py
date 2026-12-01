@@ -6,8 +6,8 @@ For every synth and kit preset, run the `preset_roundtrip` driver:
     gen1 = save(load(original))
     gen2 = save(load(gen1))
 
-The driver asserts gen1 == gen2 (the canonical fixed point) and emits gen1. We hash gen1 (SHA-256) and compare against
-tests/golden/presets/fixtures.json. A hash change means what a preset saves as changed: justify it and re-record it
+The driver asserts gen1 == gen2 (the canonical fixed point) and emits gen1. We hash gen1 (SHA-256, its firmware version
+emptied: `driver.save_digest`) and compare against tests/golden/presets/fixtures.json. A hash change means what a preset saves as changed: justify it and re-record it
 (`./dbt test --update preset-roundtrip`).
 
 The presets are the SYNTHS and KITS folders beside the song corpus ($DELUGE_SONG_CORPUS or --corpus; see
@@ -28,7 +28,6 @@ Gate preset-roundtrip:
 """
 
 import argparse
-import hashlib
 import json
 import os
 import shlex
@@ -60,7 +59,7 @@ def run_driver(cmd_prefix, binary, preset, kind, timeout, dump_path=None):
         if r.returncode == EXIT_SETTLED:
             with open(out_path, "rb") as fh:
                 saved = fh.read()
-            digest = hashlib.sha256(saved).hexdigest()
+            digest = driver.save_digest(saved)
             if dump_path:
                 with open(dump_path, "wb") as fh:
                     fh.write(saved)

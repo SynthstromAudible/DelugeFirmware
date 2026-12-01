@@ -2311,6 +2311,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_dx7_presets"]
 
 [[harness]]
+name = "corpus-digest-selftest"
+template = "unittest"
+path = "tests/integration/corpus"
+gates = "a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_save_digest"]
+
+[[harness]]
 name = "layers-selftest"
 template = "unittest"
 path = "scripts"

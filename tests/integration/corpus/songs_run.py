@@ -7,9 +7,9 @@ For every song, run the `song_roundtrip` driver:
     gen2 = save(load(gen1))
 
 The driver asserts gen1 == gen2 (the canonical fixed point) and emits gen1. We
-hash gen1 (SHA-256) and compare against tests/golden/songs/fixtures.json. A hash change means
-the serialized project model changed — a refactor in the extraction must justify
-and re-record it (`./dbt test --update song-roundtrip`). Mirrors the audio golden harness conventions.
+hash gen1 (SHA-256, its firmware version emptied: `driver.save_digest`) and compare against
+tests/golden/songs/fixtures.json. A hash change means the serialized project model changed — a refactor in the
+extraction must justify and re-record it (`./dbt test --update song-roundtrip`). Mirrors the audio golden harness conventions.
 
 The driver is the song_roundtrip scenario of golden_vt_render (driver.py), and `./dbt test song-roundtrip` runs
 this runner as a corpus gate (scripts/tasks/corpus_gate.py).
@@ -46,7 +46,6 @@ Gate drum-rebuild:
 """
 
 import argparse
-import hashlib
 import json
 import os
 import shlex
@@ -85,7 +84,7 @@ def run_driver(cmd_prefix, binary, song, timeout, dump_stem=None):
         if r.returncode == EXIT_SETTLED:
             with open(out_path, "rb") as fh:
                 saved = fh.read()
-            digest = hashlib.sha256(saved).hexdigest()
+            digest = driver.save_digest(saved)
             if dump_stem:
                 extension = ".json" if saved.lstrip().startswith(b"{") else ".XML"
                 with open(dump_stem + extension, "wb") as fh:

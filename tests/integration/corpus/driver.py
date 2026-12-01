@@ -17,6 +17,7 @@ re-recording by hand -- the runner builds golden_vt_render first.
 """
 
 import concurrent.futures
+import hashlib
 import os
 import re
 import shlex
@@ -332,3 +333,16 @@ def self_checking_sweep(scenario: str, argv=None, description: str = "") -> int:
         print("FAIL: no song in the corpus loaded, so nothing was checked")
         return 1
     return 1 if fail else 0
+
+
+# The firmware version a save records, in either of its forms: the JSON key and the XML attribute.
+_FIRMWARE_VERSION = re.compile(
+    rb'("firmwareVersion"\s*:\s*"|\bfirmwareVersion=")[^"]*"'
+)
+
+
+def save_digest(saved: bytes) -> str:
+    """The sha256 a round-trip fixture records for a save: the save's bytes with the firmware version it records
+    emptied, since that names the firmware that wrote the file, not what the file holds -- a version bump changes no
+    fixture."""
+    return hashlib.sha256(_FIRMWARE_VERSION.sub(rb'\1"', saved)).hexdigest()
