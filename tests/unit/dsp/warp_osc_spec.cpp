@@ -285,6 +285,19 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	const warp::OscSettings wt90{.frequency = 0.013f, .position = 0.35f, .angle = 90.f};
 	add("wavetable2d_a45", {.shape = warp::Shape::WAVETABLE_2D, .osc = wt45, .slots = slots, .table = &table64()});
 	add("wavetable2d_a90", {.shape = warp::Shape::WAVETABLE_2D, .osc = wt90, .slots = slots, .table = &table64()});
+	const std::array<warp::SlotSettings, 2> half{warp::SlotSettings{.depth = 0.6f, .ratio = 3.f, .wet = 0.5f},
+	                                             warp::SlotSettings{.depth = 0.6f, .ratio = 3.f}};
+	add("wavetable2d_fmlin_wet", {.shape = warp::Shape::WAVETABLE_2D,
+	                              .modes = {warp::Mode::FM_LINEAR, warp::Mode::OFF},
+	                              .osc = wt45,
+	                              .slots = half,
+	                              .table = &table64()});
+	add("wavetable2d_feedback", {.shape = warp::Shape::WAVETABLE_2D,
+	                             .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
+	                             .feedback = true,
+	                             .osc = wt45,
+	                             .slots = slots,
+	                             .table = &table64()});
 	add("wavetable2d_pm", {.shape = warp::Shape::WAVETABLE_2D,
 	                       .rate = warp::Rate::X2,
 	                       .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
@@ -862,6 +875,24 @@ describe warp_osc_spec_body("warped oscillator", ${
 				}
 				expect(rot[0]).to_equal(0.f);
 				for (std::size_t k = 1; k < 128; ++k) { expect(rot[k]).to_equal(flat[k - 1]); }
+			}
+		});
+		it("reads the flat wavetable at θ = 0 under a dry blend and under feedback, one sample late", _ {
+			const std::vector<f32> signal = sine(0.0031, 256);
+			for (const bool feedback : {false, true}) {
+				Setup flat{.shape = warp::Shape::WAVETABLE,
+				           .modes = {feedback ? warp::Mode::FM_PHASE : warp::Mode::FM_LINEAR, warp::Mode::OFF},
+				           .feedback = feedback,
+				           .osc = {.frequency = 0.031f, .position = 0.4f},
+				           .slots = {warp::SlotSettings{.depth = 0.6f, .wet = feedback ? 1.f : 0.5f},
+				                     warp::SlotSettings{}},
+				           .table = &t};
+				Setup rot = flat;
+				rot.shape = warp::Shape::WAVETABLE_2D;
+				const std::vector<f32> a = render(flat, 256, signal);
+				const std::vector<f32> b = render(rot, 256, signal);
+				expect(b[0]).to_equal(0.f);
+				for (std::size_t k = 1; k < 256; ++k) { expect(b[k]).to_equal(a[k - 1]); }
 			}
 		});
 		it("reads the rotated line away from the wrap", _ {
