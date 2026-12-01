@@ -151,20 +151,15 @@ bool published_tracks_name(const Drum* drum) noexcept {
 }
 
 std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch) {
-	// The table's rows, when they are the whole kit: a drum the records do not name (one with no id) is only listed
+	// The table's rows, when they are the whole kit: a kit the table does not hold yet, or holds behind its pool, reads
+	// its own rows and pool
 	if (const TrackTable* table = tracks_table_of(song)) {
-		if (const TrackEntry* track = table->find(kit); track != nullptr) {
-			std::size_t listed = 0;
-			for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
-				++listed;
-			}
-			if (listed == track->rows.size()) {
-				return track->rows;
-			}
+		if (const TrackEntry* track = table->find(kit); track != nullptr && track->rows.size() == kit.pool().size()) {
+			return track->rows;
 		}
 	}
 	scratch.clear();
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		scratch.push_back(drum);
 	}
 	return scratch;

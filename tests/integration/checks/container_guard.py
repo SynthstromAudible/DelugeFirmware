@@ -109,7 +109,8 @@ kinds=<kind=n,...>`:
     CG-STEAL                 a note's automation stolen from one quarter and inserted over the next
     CG-NODES leg=<LEG> lone= inserts and erases at an index on automation node vectors the interaction tier made
                              outside a compound edit during the leg; required 0 for the automation legs
-    CG-CHOKE                 two choke-mode drums sounded in turn, each choking the other, over 400 blocks
+    CG-CHOKE                 two choke-mode drums sounded in turn, each choking the other, over 400 blocks; then the
+                             first sounded and the second choking it (CG-CHOKE firstBefore=1 firstAfter=0 required)
     CG-BIGROW                a note row inserted below 128 others, moving them all; CG-MASK reports the edit's host
                              wall time (maskMicros=), an upper bound on the section it holds (a block is ~2900 us)
 
@@ -311,6 +312,10 @@ def _check(gate, result) -> None:
         (
             "CG-DRUMDEL stores=0",
             "a deleted kit row's drum must leave no store in the song's backed params",
+        ),
+        (
+            "CG-CHOKE firstBefore=1 firstAfter=0",
+            "a choke-mode drum sounding must silence the kit's other choke-mode drum",
         ),
         (
             "CG-DELAYOOM injected=1 passthrough=1 recovered=1 noted=1",

@@ -836,6 +836,10 @@ bool setupLeg() {
 		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::CHOKE)));
 		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "polyphonic", choke);
 		deluge::edits::settingFor(*second, "polyphonic", choke);
+		// Saws, which sound until something ends them: a choke is what ends one
+		const deluge::serialization::Value saw = deluge::serialization::Value::makeScalar("saw");
+		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "osc1/type", saw);
+		deluge::edits::settingFor(*second, "osc1/type", saw);
 		g_drum = second;
 		return true;
 	}
@@ -1319,6 +1323,21 @@ void editLeg() {
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 			renderBlocks(10);
 		}
+		// Then the first sounds (a saw sustains), and the second's note-on chokes it: the first falls silent within a
+		// block
+		auto sound = [&](SoundDrum* drum) {
+			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
+			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			drum->noteOn(ms, kVelocity, zeroMPEValues);
+		};
+		sound(first);
+		renderBlocks(5);
+		const size_t before = first->numActiveVoices();
+		sound(g_drum);
+		renderBlocks(1);
+		printf("CG-CHOKE firstBefore=%d firstAfter=%zu\n", before != 0 ? 1 : 0, first->numActiveVoices());
+		fflush(stdout);
 		break;
 	}
 	case Leg::VoicePoly: {
