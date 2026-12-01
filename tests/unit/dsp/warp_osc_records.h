@@ -86,6 +86,8 @@ inline constexpr std::array kOscDigests{
     Record{"wavetable2d_a90", 0xed646b13U},
     Record{"wavetable2d_fmlin_wet", 0x1dff357cU},
     Record{"wavetable2d_feedback", 0xcc8d60daU},
+    Record{"wavetable_scan", 0x94ea7dc5U},
+    Record{"wavetable2d_scan", 0x93c5506dU},
     Record{"wavetable2d_pm", 0x6833a1cdU},
 };
 

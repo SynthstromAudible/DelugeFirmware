@@ -85,6 +85,7 @@ enum class Mode : uint8_t {
 	FOLD,        ///< Output: a triangle wavefolder.
 	DRIVE,       ///< Output: a cubic soft clip.
 	SUPER, ///< Phasor: up to kSuperCopies detuned copies of the phasor, each read and summed (one per oscillator).
+	SCAN, ///< Wavetable frame position: signal · depth · ½ added to the position each sample (a no-op on other shapes).
 };
 
 /// @brief Whether @p m changes the running phasor (it acts in the phasor pass).
@@ -94,6 +95,11 @@ enum class Mode : uint8_t {
 /// @brief Whether @p m rewrites the phase the wave is read at.
 [[nodiscard]] constexpr bool is_read_warp(Mode m) {
 	return m == Mode::FM_PHASE || m == Mode::PW_SQUEEZE || m == Mode::PW_ASYM || m == Mode::PW_HARMONIC;
+}
+/// @brief Whether @p m moves a wavetable's frame position (none of the other domains: it acts in the read loops, after
+/// the read warps whatever its slot).
+[[nodiscard]] constexpr bool is_scan_warp(Mode m) {
+	return m == Mode::SCAN;
 }
 /// @brief Whether @p m processes the rendered samples.
 [[nodiscard]] constexpr bool is_output_warp(Mode m) {
@@ -245,6 +251,10 @@ struct SlotValues {
 		break;
 	case Mode::DRIVE:
 		v.depth = 1.f + (kDriveRange * d);
+		break;
+	case Mode::SCAN:
+		v.depth = d;
+		v.rate_factor = 1.f + v.depth; // a heuristic, as FM phase's: the alias gate checks it
 		break;
 	case Mode::OFF:
 	case Mode::SYNC_HARD:
@@ -404,6 +414,13 @@ template <class V>
 		b.slot[s].k_whole = v.k_whole;
 		b.slot[s].ratio_inc = v.ratio_inc;
 		b.slot[s].wet = std::clamp(slots[s].wet, 0.f, 1.f);
+		if (is_scan_warp(modes.slot[s])) {
+			// SCAN moves a wavetable's frame position by signal · a; on any other shape it does nothing at all.
+			const bool table_shape = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
+			b.slot[s].a = table_shape ? v.depth * 0.5f * b.slot[s].wet : 0.f;
+			effective = table_shape ? effective * v.rate_factor : effective;
+			continue;
+		}
 		effective = effective * v.rate_factor;
 	}
 	if (const int s = super_slot(modes); s >= 0) {
@@ -560,6 +577,32 @@ struct OscRender {
 		}
 	}
 
+	/// Whether a slot is SCAN.
+	[[nodiscard]] static bool has_scan(const M& m) { return is_scan_warp(m.slot[0]) || is_scan_warp(m.slot[1]); }
+
+	/// SCAN's frame offset at sample @p i: each SCAN slot's signal times its depth · ½ · wet (block `a`).
+	[[nodiscard]] [[gnu::always_inline]] static V scan_offset(const M& m, const C& c, const Inputs<V>& in,
+	                                                          std::size_t i) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		V offset{0.f};
+		for (std::size_t s = 0; s < kSlots; ++s) {
+			if (is_scan_warp(m.slot[s])) {
+				offset = offset + (signal_at(in, s, i) * c.slot[s].a);
+			}
+		}
+		return offset;
+	}
+
+	/// The flat read's frame position under SCAN: @p position plus @p offset, clamped to [0, 1].
+	[[nodiscard]] [[gnu::always_inline]] static V clamp_unit(V y) {
+		if constexpr (std::same_as<V, f32>) {
+			return std::clamp(y, 0.f, 1.f);
+		}
+		else {
+			return min(max(y, V{0.f}), V{1.f});
+		}
+	}
+
 	/// The wavetable read at phase @p p and frame position @p y.
 	[[nodiscard]] [[gnu::always_inline]] static V read_wavetable(const M& m, const C& c, P p, V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -628,7 +671,8 @@ struct OscRender {
 	}
 
 	/// The read pass, the shape dispatched once; WAVETABLE ramps its position from @p ramp.
-	static void read_all(const M& m, const C& c, std::span<V> out, std::span<const P> phase, PositionRamp<V> ramp) {
+	static void read_all(const M& m, const C& c, std::span<V> out, std::span<const P> phase, PositionRamp<V> ramp,
+	                     const Inputs<V>& in) {
 		switch (m.shape) {
 		case Shape::SAW:
 			read_each<Shape::SAW>(c, out, phase);
@@ -648,6 +692,13 @@ struct OscRender {
 			break;
 		case Shape::WAVETABLE: {
 			const WavetableReader r = wavetable_reader(m, c);
+			if (has_scan(m)) {
+				for (std::size_t i = 0; i < out.size(); ++i) {
+					const V position = ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i);
+					out[i] = r(phase[i], clamp_unit(position));
+				}
+				break;
+			}
 			if (!any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f})) {
 				// The position holds in every lane: its frame and fraction are the block's, resolved once.
 				const wavetable::Frame<V> frame = wavetable::frame_at<V>(r.row_bytes, r.stored, ramp.value);
@@ -959,7 +1010,7 @@ struct OscRender {
 		PositionRamp<V> local = ramp;
 		P prev = st.rot_prev;
 		for (std::size_t i = s0; i < s1; ++i) {
-			const V position = ramp_next(local.value, local.step);
+			const V position = ramp_next(local.value, local.step) + scan_offset(m, c, in, i);
 			const P p = warp_fused(m, c, st, phase[i], in, i, partial);
 			if (wavetable::any_wrap<V>(prev, p)) [[unlikely]] {
 				record_wraps(events, prev, p, i, position, weight);
@@ -990,13 +1041,18 @@ struct OscRender {
 	/// against
 	/// @p before and their positions from @p ramp exactly as the read loop stepped them.
 	template <bool kInline, bool kHeld>
-	[[gnu::noinline]] static void replay_wraps(std::span<const P> phase, std::size_t g, std::size_t ge, P before,
-	                                           P phasor, P inc, PositionRamp<V> ramp,
-	                                           wavetable::WrapEvents<kLanesOf<V>>& events, V weight) {
+	[[gnu::noinline]] static void replay_wraps(const M& m, const C& c, const Inputs<V>& in, std::span<const P> phase,
+	                                           std::size_t g, std::size_t ge, P before, P phasor, P inc,
+	                                           PositionRamp<V> ramp, wavetable::WrapEvents<kLanesOf<V>>& events,
+	                                           V weight) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V held = ramp.value;
+		const bool scan = has_scan(m);
 		for (std::size_t i = g; i < ge; ++i) {
-			const V position = kHeld ? held : ramp_next(ramp.value, ramp.step);
+			V position = kHeld ? held : ramp_next(ramp.value, ramp.step);
+			if (scan) {
+				position = position + scan_offset(m, c, in, i);
+			}
 			const P p = span_phase<kInline>(phase, i, phasor, inc);
 			phasor = p;
 			if (wavetable::any_wrap<V>(before, p)) {
@@ -1011,9 +1067,9 @@ struct OscRender {
 	/// test would. With no slots (kInline) the phasor steps here, from `st.phase`, and its phase is written to @p phase
 	/// as the phasor pass would (a hard sync's master reads it); a held position (kHeld) is one value for the span.
 	template <bool kInline, bool kHeld>
-	static void rotated_span(const C& c, S& st, const WavetableReader& r, std::span<V> out, std::span<P> phase,
-	                         PositionRamp<V>& ramp, wavetable::WrapEvents<kLanesOf<V>>& events, V weight,
-	                         std::size_t s0, std::size_t s1) {
+	static void rotated_span(const M& m, const C& c, const Inputs<V>& in, S& st, const WavetableReader& r,
+	                         std::span<V> out, std::span<P> phase, PositionRamp<V>& ramp,
+	                         wavetable::WrapEvents<kLanesOf<V>>& events, V weight, std::size_t s0, std::size_t s1) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr std::size_t kWrapGroup = 8;
 		const WavetableReader reader = r;
@@ -1031,7 +1087,11 @@ struct OscRender {
 			const P group_phasor = phasor;
 			P wrapped{uint32_t{0}};
 			for (std::size_t i = g; i < ge; ++i) {
-				const V position = kHeld ? held : ramp_next(local.value, local.step);
+				V position = kHeld ? held : ramp_next(local.value, local.step);
+				if constexpr (!kHeld && !kInline) {
+					position =
+					    position + scan_offset(m, c, in, i); // 0 without a SCAN slot (held or slotless otherwise)
+				}
 				const P p = span_phase<kInline>(phase, i, phasor, inc);
 				if constexpr (kInline) {
 					phasor = p;
@@ -1042,7 +1102,8 @@ struct OscRender {
 				out[i] = reader(wavetable::rotated_x<V>(p, cos_minus_1), wavetable::rotated_y<V>(p, position, sin));
 			}
 			if (wavetable::any_set<V>(wrapped)) [[unlikely]] {
-				replay_wraps<kInline, kHeld>(phase, g, ge, group_prev, group_phasor, inc, group_ramp, events, weight);
+				replay_wraps<kInline, kHeld>(m, c, in, phase, g, ge, group_prev, group_phasor, inc, group_ramp, events,
+				                             weight);
 			}
 		}
 		if constexpr (kInline) {
@@ -1054,13 +1115,13 @@ struct OscRender {
 
 	/// A phasor warp's dry read over [@p s0, @p s1), blended into @p out at @p phasor_wet, its wraps recorded at
 	/// @p weight.
-	static void rotated_dry_span(const C& c, S& st, const WavetableReader& r, std::span<V> out,
-	                             std::span<const P> dry_phase, PositionRamp<V>& ramp,
+	static void rotated_dry_span(const M& m, const C& c, const Inputs<V>& in, S& st, const WavetableReader& r,
+	                             std::span<V> out, std::span<const P> dry_phase, PositionRamp<V>& ramp,
 	                             wavetable::WrapEvents<kLanesOf<V>>& events, V weight, V phasor_wet, std::size_t s0,
 	                             std::size_t s1) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		for (std::size_t i = s0; i < s1; ++i) {
-			const V position = ramp_next(ramp.value, ramp.step);
+			const V position = ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i);
 			const P p = dry_phase[i];
 			if (wavetable::any_wrap<V>(st.rot_prev_dry, p)) [[unlikely]] {
 				record_wraps(events, st.rot_prev_dry, p, i, position, weight);
@@ -1094,20 +1155,20 @@ struct OscRender {
 			const std::size_t s1 = std::min(out.size(), s0 + kRotatedSpan);
 			wet_events.clear();
 			dry_events.clear();
-			const bool held = !any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f});
+			const bool held = !has_scan(m) && !any(ramp.step < V{0.f}) && !any(ramp.step > V{0.f});
 			if (fused) {
 				rotated_fused_span(m, c, st, r, out, phase, in, partial, ramp, wet_events, wet_weight, s0, s1);
 			}
 			else if (inline_phase) {
-				(held ? rotated_span<true, true> : rotated_span<true, false>)(c, st, r, out, phase, ramp, wet_events,
-				                                                              wet_weight, s0, s1);
+				(held ? rotated_span<true, true> : rotated_span<true, false>)(m, c, in, st, r, out, phase, ramp,
+				                                                              wet_events, wet_weight, s0, s1);
 			}
 			else {
-				(held ? rotated_span<false, true> : rotated_span<false, false>)(c, st, r, out, phase, ramp, wet_events,
-				                                                                wet_weight, s0, s1);
+				(held ? rotated_span<false, true> : rotated_span<false, false>)(m, c, in, st, r, out, phase, ramp,
+				                                                                wet_events, wet_weight, s0, s1);
 			}
 			if (dry) {
-				rotated_dry_span(c, st, r, out, dry_phase, dry_ramp, dry_events, dry_weight, phasor_wet, s0, s1);
+				rotated_dry_span(m, c, in, st, r, out, dry_phase, dry_ramp, dry_events, dry_weight, phasor_wet, s0, s1);
 			}
 			fix_up(wet_events, r, c, out, st.rot_held);
 			fix_up(dry_events, r, c, out, st.rot_held);
@@ -1130,7 +1191,7 @@ struct OscRender {
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
 		const bool table = m.shape == Shape::WAVETABLE;
 		for (std::size_t i = 0; i < out.size(); ++i) {
-			const V position = table ? ramp_next(ramp.value, ramp.step) : V{0.f};
+			const V position = table ? clamp_unit(ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i)) : V{0.f};
 			const V y = read(m, c, warp_fused(m, c, st, phase[i], in, i, partial), position);
 			st.feedback2 = st.feedback1;
 			st.feedback1 = y;
@@ -1390,7 +1451,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 					}
 				}
 			}
-			R::read_all(modes, block, out, phase, ramp);
+			R::read_all(modes, block, out, phase, ramp, in);
 		}
 		// The phasor warps compose into one phasor: they blend, together, against the dry phasor's read
 		V phasor_wet{1.f};
@@ -1405,7 +1466,8 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 				const typename R::WavetableReader r = R::wavetable_reader(modes, block);
 				PositionRamp<V> dry = ramp;
 				for (std::size_t i = 0; i < out.size(); ++i) {
-					const V d = r(dry_phase[i], ramp_next(dry.value, dry.step));
+					const V position = ramp_next(dry.value, dry.step) + R::scan_offset(modes, block, in, i);
+					const V d = r(dry_phase[i], R::clamp_unit(position));
 					out[i] = d + ((out[i] - d) * phasor_wet);
 				}
 			}

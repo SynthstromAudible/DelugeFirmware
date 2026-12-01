@@ -298,6 +298,19 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	                             .osc = wt45,
 	                             .slots = slots,
 	                             .table = &table64()});
+	const std::array<warp::SlotSettings, 2> scan{warp::SlotSettings{.depth = 0.6f}, warp::SlotSettings{}};
+	add("wavetable_scan", {.shape = warp::Shape::WAVETABLE,
+	                       .rate = warp::Rate::X2,
+	                       .modes = {warp::Mode::SCAN, warp::Mode::OFF},
+	                       .osc = wt,
+	                       .slots = scan,
+	                       .table = &table64()});
+	add("wavetable2d_scan", {.shape = warp::Shape::WAVETABLE_2D,
+	                         .rate = warp::Rate::X2,
+	                         .modes = {warp::Mode::SCAN, warp::Mode::OFF},
+	                         .osc = wt45,
+	                         .slots = scan,
+	                         .table = &table64()});
 	add("wavetable2d_pm", {.shape = warp::Shape::WAVETABLE_2D,
 	                       .rate = warp::Rate::X2,
 	                       .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
@@ -1136,6 +1149,174 @@ describe warp_osc_spec_body("warped oscillator", ${
 			for (const f32 v : render(s, 64)) { expect(v).to_equal(0.f); }
 			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF}}))
 			    .to_be_false();
+		});
+	});
+	context("scan", _ {
+		const wavetable::View& t = table64();
+		const auto* base = reinterpret_cast<const std::byte*>(t.samples);
+		const std::vector<f32> signal = sine(0.0031, 512);
+		const auto with_scan = [&](warp::Shape shape, f32 position, f32 depth, f32 wet = 1.f, f32 angle = 0.f) {
+			return Setup{.shape = shape,
+			             .modes = {warp::Mode::SCAN, warp::Mode::OFF},
+			             .osc = {.frequency = 0.013f, .position = position, .angle = angle},
+			             .slots = {warp::SlotSettings{.depth = depth, .wet = wet}, warp::SlotSettings{}},
+			             .table = &t};
+		};
+		const auto block_of = [](const Setup& s) {
+			const warp::OscModes m{.shape = s.shape, .rate = s.rate, .slot = s.modes, .table = s.table};
+			return warp::osc_block(m, s.osc, s.slots);
+		};
+		const auto near_wrap = [](uint32_t inc, std::size_t k) {
+			const auto phase = [&](std::size_t i) { return static_cast<uint32_t>(i + 1) * inc; };
+			const auto wrapped = [&](std::size_t i) { return wavetable::wrap_kind(i == 0 ? 0U : phase(i - 1), phase(i)) != 0; };
+			return (k >= 1 && wrapped(k - 1)) || wrapped(k);
+		};
+		it("scans at depth 0 as no scan", _ {
+			for (const warp::Shape sh : {warp::Shape::WAVETABLE, warp::Shape::WAVETABLE_2D}) {
+				Setup a = with_scan(sh, 0.4f, 0.f, 1.f, 45.f);
+				Setup b = a;
+				b.modes = {warp::Mode::OFF, warp::Mode::OFF};
+				const std::vector<f32> ya = render(a, 256, signal);
+				const std::vector<f32> yb = render(b, 256, signal);
+				for (std::size_t k = 0; k < 256; ++k) { expect(ya[k]).to_equal(yb[k]); }
+				expect(block_of(a).band_bits).to_equal(block_of(b).band_bits);
+			}
+		});
+		it("offsets the frame position by signal · depth · ½ · wet", _ {
+			for (const f32 wet : {1.f, 0.5f}) {
+				const Setup s = with_scan(warp::Shape::WAVETABLE, 0.5f, 0.6f, wet);
+				const warp::OscBlockT<f32> b = block_of(s);
+				const std::vector<f32> y = render(s, 256, signal);
+				for (std::size_t i = 0; i < y.size(); ++i) {
+					const f32 pos = std::clamp(0.5f + (signal[i] * (0.6f * 0.5f * wet)), 0.f, 1.f);
+					const f32 want = wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+					                                           wavetable::stored_frames(t.frames),
+					                                           static_cast<uint32_t>(i + 1) * b.inc, pos)
+					                 * b.wt_gain;
+					expect(y[i]).to_equal(want);
+				}
+			}
+		});
+		it("clamps a flat scan and mirrors a 2D one at the edge", _ {
+			{
+				const Setup s = with_scan(warp::Shape::WAVETABLE, 0.95f, 1.f);
+				const warp::OscBlockT<f32> b = block_of(s);
+				const std::vector<f32> y = render(s, 256, signal);
+				for (std::size_t i = 0; i < y.size(); ++i) {
+					const f32 pos = std::clamp(0.95f + (signal[i] * (1.f * 0.5f * 1.f)), 0.f, 1.f);
+					const f32 want = wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+					                                           wavetable::stored_frames(t.frames),
+					                                           static_cast<uint32_t>(i + 1) * b.inc, pos)
+					                 * b.wt_gain;
+					expect(y[i]).to_equal(want);
+				}
+			}
+			const Setup s = with_scan(warp::Shape::WAVETABLE_2D, 0.95f, 1.f, 1.f, 30.f);
+			const warp::OscBlockT<f32> b = block_of(s);
+			const std::vector<f32> y = render(s, 256, signal);
+			for (std::size_t k = 1; k < y.size(); ++k) {
+				if (near_wrap(b.inc, k)) { continue; }
+				const uint32_t p = static_cast<uint32_t>(k) * b.inc;
+				const f32 offset = signal[k - 1] * (1.f * 0.5f * 1.f);
+				const f32 raw = (0.95f + offset) + ((to_unit(p) - 0.5f) * b.rot_sin);
+				const f32 a = std::fabs(raw);
+				const f32 mirrored = a > 1.f ? 2.f - a : a;
+				const f32 want = wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+				                                           wavetable::stored_frames(t.frames),
+				                                           wavetable::rotated_x<f32>(p, b.rot_cos_minus_1), mirrored)
+				                 * b.wt_gain;
+				expect(y[k]).to_equal(want);
+			}
+		});
+		it("reads the flat scan at θ = 0, one sample late, beside each slot kind", _ {
+			struct Beside {
+				warp::Mode mode;
+				bool feedback;
+				f32 wet;
+			};
+			for (const Beside other : {Beside{warp::Mode::OFF, false, 1.f}, Beside{warp::Mode::FM_LINEAR, false, 0.5f},
+			                           Beside{warp::Mode::FM_PHASE, true, 1.f}, Beside{warp::Mode::PW_SQUEEZE, false, 1.f}}) {
+				Setup flat = with_scan(warp::Shape::WAVETABLE, 0.5f, 0.8f);
+				flat.modes[1] = other.mode;
+				flat.feedback1 = other.feedback;
+				flat.slots[1] = warp::SlotSettings{.depth = 0.3f, .wet = other.wet};
+				Setup rot = flat;
+				rot.shape = warp::Shape::WAVETABLE_2D;
+				const std::vector<f32> a = render(flat, 256, signal);
+				const std::vector<f32> b = render(rot, 256, signal);
+				expect(b[0]).to_equal(0.f);
+				for (std::size_t k = 1; k < 256; ++k) { expect(b[k]).to_equal(a[k - 1]); }
+			}
+		});
+		it("scans the same whatever its slot", _ {
+			for (const warp::Shape sh : {warp::Shape::WAVETABLE, warp::Shape::WAVETABLE_2D}) {
+				Setup a = with_scan(sh, 0.4f, 0.6f, 1.f, 45.f);
+				a.modes = {warp::Mode::SCAN, warp::Mode::FM_PHASE};
+				a.slots = {warp::SlotSettings{.depth = 0.6f}, warp::SlotSettings{.depth = 0.4f}};
+				Setup b = a;
+				b.modes = {warp::Mode::FM_PHASE, warp::Mode::SCAN};
+				b.slots = {warp::SlotSettings{.depth = 0.4f}, warp::SlotSettings{.depth = 0.6f}};
+				const std::vector<f32> ya = render(a, 256, signal);
+				const std::vector<f32> yb = render(b, 256, signal);
+				for (std::size_t k = 0; k < 256; ++k) { expect(ya[k]).to_equal(yb[k]); }
+			}
+		});
+		it("leaves other shapes alone", _ {
+			for (const warp::Shape sh : {warp::Shape::SAW, warp::Shape::PULSE}) {
+				Setup a{.shape = sh, .modes = {warp::Mode::SCAN, warp::Mode::OFF}, .osc = {.frequency = 0.013f},
+				        .slots = {warp::SlotSettings{.depth = 0.9f}, warp::SlotSettings{}}};
+				Setup b = a;
+				b.modes = {warp::Mode::OFF, warp::Mode::OFF};
+				const std::vector<f32> ya = render(a, 256, signal);
+				const std::vector<f32> yb = render(b, 256, signal);
+				for (std::size_t k = 0; k < 256; ++k) { expect(ya[k]).to_equal(yb[k]); }
+			}
+		});
+		it("widens the wavetable band by 1 + depth", _ {
+			Setup s = with_scan(warp::Shape::WAVETABLE, 0.5f, 0.7f);
+			s.osc.frequency = 0.05f;
+			expect(block_of(s).band_bits).to_equal(band_bits(saw_band_for(0.05f * 1.7f)));
+		});
+		it("scans each lane as one voice", _ {
+			constexpr std::array<f32, 4> kDepth{0.f, 0.3f, 0.6f, 1.f};
+			constexpr std::array<f32, 4> kWet{1.f, 0.5f, 1.f, 0.25f};
+			constexpr std::array<f32, 4> kPos{0.1f, 0.5f, 0.8f, 1.f};
+			constexpr std::array<f32, 4> kAngle{0.f, 20.f, -45.f, 90.f};
+			const std::vector<f32> sig = sine(0.0031, 64);
+			for (const warp::Shape sh : {warp::Shape::WAVETABLE, warp::Shape::WAVETABLE_2D}) {
+				warp::Osc<Pack<f32, 4>> packed;
+				packed.set_shape(sh);
+				packed.set_slot(0, warp::Mode::SCAN);
+				packed.set_table(&t);
+				std::array<warp::Osc<f32>, 4> mono{};
+				for (auto& o : mono) { o.set_shape(sh); o.set_slot(0, warp::Mode::SCAN); o.set_table(&t); }
+				std::vector<Pack<f32, 4>> sigp(64);
+				for (std::size_t i = 0; i < 64; ++i) { sigp[i] = Pack<f32, 4>{sig[i]}; }
+				std::vector<Pack<f32, 4>> out(64);
+				std::vector<U32Pack<4>> phase(64);
+				std::vector<f32> m(64);
+				std::vector<uint32_t> mphase(64);
+				warp::Inputs<Pack<f32, 4>> inp;
+				inp.signal = {std::span<const Pack<f32, 4>>{sigp}, std::span<const Pack<f32, 4>>{sigp}};
+				warp::Inputs<f32> inm;
+				inm.signal = {std::span<const f32>{sig}, std::span<const f32>{sig}};
+				for (int block = 0; block < 2; ++block) {
+					for (std::size_t l = 0; l < 4; ++l) {
+						const warp::OscSettings o{.frequency = 0.013f * static_cast<f32>(l + 1),
+						                          .position = block == 0 ? kPos[l] : kPos[3 - l], .angle = kAngle[l]};
+						const std::array<warp::SlotSettings, 2> sl{warp::SlotSettings{.depth = kDepth[l], .wet = kWet[l]},
+						                                            warp::SlotSettings{}};
+						packed.configure(l, o, sl);
+						mono[l].configure(0, o, sl);
+					}
+					if (block == 0) { packed.reset(); for (auto& o : mono) { o.reset(); } }
+					packed.render(out, phase, inp);
+					for (std::size_t l = 0; l < 4; ++l) {
+						mono[l].render(m, mphase, inm);
+						for (std::size_t i = 0; i < 64; ++i) { expect(out[i].get(l)).to_equal(m[i]); }
+					}
+				}
+			}
 		});
 	});
 });

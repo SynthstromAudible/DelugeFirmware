@@ -85,7 +85,7 @@ namespace detail {
 /// Whether a slot in @p mode reads its modulator's signal.
 [[nodiscard]] constexpr bool reads_signal(warp::Mode mode) {
 	return mode == warp::Mode::FM_LINEAR || mode == warp::Mode::FM_PHASE || mode == warp::Mode::SYNC_HARD
-	       || mode == warp::Mode::RING || mode == warp::Mode::AM;
+	       || mode == warp::Mode::RING || mode == warp::Mode::AM || mode == warp::Mode::SCAN;
 }
 /// @p modes with every slot off.
 [[nodiscard]] constexpr warp::OscModes without_slots(warp::OscModes modes) {
