@@ -13,6 +13,9 @@
 
 #include "support/song_fixture.h"
 
+#include "support/printers/kit_rows_printer.h"
+#include "support/printers/optional_printer.h"
+
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
@@ -45,12 +48,12 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* b = spec::add_drum<GateDrum>(f);
 		GateDrum* c = spec::add_drum<GateDrum>(f);
 		expect(kit->pool().size()).to_equal(std::size_t{3});
-		expect(kit->drum(row_of(b)) == b).to_equal(true);
-		expect(kit->drum(deluge::project::KitRowId{0xFFFFFF}) == nullptr).to_equal(true);
-		expect(walked(*kit) == std::vector<Drum*>{a, b, c}).to_equal(true);
-		expect(kit->drum_at(1) == b).to_equal(true);
-		expect(kit->drum_at(3) == nullptr).to_equal(true);
-		expect(kit->index_of(c) == std::optional<int32_t>{2}).to_equal(true);
+		expect(kit->drum(row_of(b))).to_equal(static_cast<Drum*>(b));
+		expect(kit->drum(deluge::project::KitRowId{0xFFFFFF})).to_be_null();
+		expect(walked(*kit)).to_equal(std::vector<Drum*>{a, b, c});
+		expect(kit->drum_at(1)).to_equal(static_cast<Drum*>(b));
+		expect(kit->drum_at(3)).to_be_null();
+		expect(kit->index_of(c)).to_equal(std::optional<int32_t>{2});
 	});
 
 	it("follows the rows when they are reordered, and drops a drum whose row goes", _ {
@@ -61,11 +64,11 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* c = spec::add_drum<GateDrum>(f);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::writes::move_kit_row(ctx, *kit, row_of(c), 0);
-		expect(walked(*kit) == std::vector<Drum*>{c, a, b}).to_equal(true);
-		expect(kit->index_of(a) == std::optional<int32_t>{1}).to_equal(true);
+		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a, b});
+		expect(kit->index_of(a)).to_equal(std::optional<int32_t>{1});
 		kit->removeDrum(b);
-		expect(kit->drum(row_of(b)) == nullptr).to_equal(true);
-		expect(walked(*kit) == std::vector<Drum*>{c, a}).to_equal(true);
+		expect(kit->drum(row_of(b))).to_be_null();
+		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a});
 	});
 
 	it("walks every drum even when each step's write replaces the records", _ {
@@ -79,7 +82,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 			seen.push_back(drum);
 			deluge::bridge::refresh_topology(*f.song); // a write's end: the track records are replaced
 		}
-		expect(seen == std::vector<Drum*>{a, b, c}).to_equal(true);
+		expect(seen).to_equal(std::vector<Drum*>{a, b, c});
 	});
 
 	it("skips a row whose drum is not built yet, and answers which drums it holds", _ {
@@ -94,8 +97,8 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 			    ctx, *kit, 1, deluge::project::DocDrum{.drum_type = DrumType::GATE});
 			expect(added.has_value()).to_be_true();
 			expect(kit->row_count()).to_equal(3);
-			expect(kit->drum_at(1) == nullptr).to_equal(true);
-			expect(walked(*kit) == std::vector<Drum*>{a, b}).to_equal(true);
+			expect(kit->drum_at(1)).to_be_null();
+			expect(walked(*kit)).to_equal(std::vector<Drum*>{a, b});
 		}
 		expect(walked(*kit).size()).to_equal(std::size_t{3});
 		expect(kit->holds(a)).to_be_true();
@@ -116,9 +119,9 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		auto* b = new (deluge::memory::alloc_fast(sizeof(GateDrum))) GateDrum();
 		loose->addDrum(a);
 		loose->addDrum(b);
-		expect(deluge::model::kit_record(*f.song, *loose) == nullptr).to_equal(true);
-		expect(loose->rows_view() == loose->own_rows()).to_equal(true);
-		expect(walked(*loose) == std::vector<Drum*>{a, b}).to_equal(true);
+		expect(deluge::model::kit_record(*f.song, *loose)).to_be_null();
+		expect(loose->rows_view()).to_equal(loose->own_rows());
+		expect(walked(*loose)).to_equal(std::vector<Drum*>{a, b});
 		void* memory = dynamic_cast<void*>(loose);
 		loose->~Kit(); // it frees its drums
 		deluge::memory::dealloc(memory);
