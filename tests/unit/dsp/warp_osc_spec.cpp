@@ -319,6 +319,11 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	                        .osc = wt,
 	                        .slots = slots,
 	                        .table = &table64()});
+	add("super_wavetable2d", {.shape = warp::Shape::WAVETABLE_2D,
+	                          .modes = {warp::Mode::SUPER, warp::Mode::OFF},
+	                          .osc = wt45,
+	                          .slots = slots,
+	                          .table = &table64()});
 	add("wavetable2d_pm", {.shape = warp::Shape::WAVETABLE_2D,
 	                       .rate = warp::Rate::X2,
 	                       .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
@@ -1140,8 +1145,10 @@ describe warp_osc_spec_body("warped oscillator", ${
 			}
 			expect(reflected).to_be_greater_than(std::size_t{50});
 		});
-		it("renders silence for SUPER beside a 2D wavetable, which the oscillator refuses", _ {
-			const warp::OscModes m{.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF},
+		it("renders silence for SUPER beside feedback on a 2D wavetable, which the oscillator refuses", _ {
+			const warp::OscModes m{.shape = warp::Shape::WAVETABLE_2D,
+			                       .slot = {warp::Mode::SUPER, warp::Mode::FM_PHASE},
+			                       .feedback_slot = 1,
 			                       .table = &t};
 			const warp::OscBlockT<f32> b = warp::osc_block(m, {.frequency = 0.01f, .position = 0.5f}, {});
 			warp::OscStateT<f32> st{};
@@ -1155,8 +1162,12 @@ describe warp_osc_spec_body("warped oscillator", ${
 			Setup s = w2(45.f, 0.5f);
 			s.table = nullptr;
 			for (const f32 v : render(s, 64)) { expect(v).to_equal(0.f); }
-			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF}}))
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE_2D,
+			                            .slot = {warp::Mode::SUPER, warp::Mode::FM_PHASE},
+			                            .feedback_slot = 1}))
 			    .to_be_false();
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE_2D, .slot = {warp::Mode::SUPER, warp::Mode::OFF}}))
+			    .to_be_true();
 		});
 	});
 	context("scan", _ {
@@ -1434,6 +1445,86 @@ describe warp_osc_spec_body("warped oscillator", ${
 			    .to_be_false();
 			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::SUPER, warp::Mode::FM_PHASE}}))
 			    .to_be_true();
+		});
+	});
+	context("super wavetable 2d", _ {
+		const wavetable::View& t = table64();
+		const std::vector<f32> signal = sine(0.0031, 256);
+		const std::vector<uint32_t> master = master_phasor(256);
+		const auto sup = [&](warp::Mode beside, f32 beside_wet = 1.f, std::size_t count = warp::kSuperCopies) {
+			return Setup{.shape = warp::Shape::WAVETABLE_2D,
+			             .modes = {warp::Mode::SUPER, beside},
+			             .super_count = count,
+			             .osc = {.frequency = 0.013f, .position = 0.35f, .angle = 45.f},
+			             .slots = {warp::SlotSettings{.depth = 0.6f}, warp::SlotSettings{.depth = 0.5f, .wet = beside_wet}},
+			             .table = &t};
+		};
+		it("renders SUPER on a 2D wavetable at one copy as the plain 2D shape", _ {
+			const Setup one = sup(warp::Mode::OFF, 1.f, 1);
+			const std::vector<f32> plain = render(plain_of(one), 256, signal, master);
+			const std::vector<f32> y = render(one, 256, signal, master);
+			for (std::size_t k = 0; k < 256; ++k) { expect(y[k]).to_equal(plain[k]); }
+		});
+		it("renders SUPER on a 2D wavetable as its copies alone, summed", _ {
+			for (const Setup& s : {sup(warp::Mode::OFF), sup(warp::Mode::SCAN), sup(warp::Mode::FM_LINEAR, 0.5f)}) {
+				const std::vector<f32> ref = super_reference(s, 256, signal, master);
+				for (const std::size_t chunk : {std::size_t{256}, std::size_t{1}, std::size_t{7}}) {
+					warp::Osc<f32> osc;
+					osc.set_shape(s.shape);
+					osc.set_slot(0, s.modes[0]);
+					osc.set_slot(1, s.modes[1]);
+					osc.set_table(s.table);
+					osc.configure(0, s.osc, s.slots);
+					osc.reset();
+					std::vector<f32> y(256);
+					std::vector<uint32_t> phase(256);
+					std::vector<uint32_t> dry(256);
+					for (std::size_t at = 0; at < 256; at += chunk) {
+						const std::size_t n = std::min(chunk, std::size_t{256} - at);
+						warp::Inputs<f32> in;
+						in.signal = {std::span<const f32>{signal}.subspan(at, n), std::span<const f32>{signal}.subspan(at, n)};
+						in.master = {std::span<const uint32_t>{master}.subspan(at, n),
+						             std::span<const uint32_t>{master}.subspan(at, n)};
+						osc.render(std::span{y}.subspan(at, n), std::span{phase}.first(n), in, std::span{dry}.first(n));
+					}
+					for (std::size_t k = 0; k < 256; ++k) {
+						expect(static_cast<double>(y[k])).to_be_within(1e-6).of(static_cast<double>(ref[k]));
+					}
+				}
+			}
+		});
+		it("weights each copy's wrap by its gain", _ {
+			static const wavetable_tables::Table ramp = wavetable_tables::ramp_frames(64);
+			Setup s = sup(warp::Mode::OFF, 1.f, 3);
+			s.table = &ramp.view;
+			s.osc = {.frequency = 0.013f, .position = 0.5f, .angle = 90.f};
+			const warp::OscModes m{.shape = s.shape, .slot = s.modes, .super_count = 3, .table = s.table};
+			const warp::OscBlockT<f32> b = warp::osc_block(m, s.osc, s.slots);
+			const std::vector<f32> y = render(s, 512, signal, master);
+			constexpr double kScale = 0.9 * 32767.0 / 32768.0;
+			std::vector<double> ref(512, 0.0);
+			for (std::size_t k = 0; k < 3; ++k) {
+				const uint32_t inc = warp::super_increment(b, k);
+				const uint32_t start = k == 0 ? 0U : supersaw::side_phase(0, k - 1);
+				const double g = warp::super_gain(b, k);
+				std::vector<double> saw(512);
+				for (std::size_t i = 0; i < 512; ++i) {
+					saw[i] = kScale * static_cast<double>(to_unit(start + (static_cast<uint32_t>(i + 1) * inc)));
+				}
+				for (std::size_t i = 0; i < 512; ++i) {
+					const uint32_t prev = start + (static_cast<uint32_t>(i) * inc);
+					const uint32_t now = start + (static_cast<uint32_t>(i + 1) * inc);
+					if (wavetable::wrap_kind(prev, now) != 0) {
+						const f32 tau = wavetable::wrap_tau(prev, now);
+						saw[i] += -kScale * static_cast<double>(next_blep(tau));
+						if (i > 0) { saw[i - 1] += -kScale * static_cast<double>(this_blep(tau)); }
+					}
+				}
+				for (std::size_t i = 0; i < 512; ++i) { ref[i] += g * saw[i]; }
+			}
+			for (std::size_t q = 2; q < y.size(); ++q) {
+				expect(static_cast<double>(y[q])).to_be_within(1e-4).of(ref[q - 1]);
+			}
 		});
 	});
 });

@@ -309,10 +309,9 @@ struct OscModes {
 	const bool no_ratio = m.slot[0] != Mode::SYNC_RATIO && m.slot[1] != Mode::SYNC_RATIO;
 	const bool super_alone = super_slot(m) < 0 || no_ratio; // no SUPER beside a ratio phasor
 	const bool count = m.super_count >= 1 && m.super_count <= kSuperCopies;
-	// SUPER on a wavetable: copy-major, not beside a feedback slot (the fused SUPER loop has no wavetable read); not
-	// yet on the 2D shape.
+	// SUPER on a wavetable: copy-major, not beside a feedback slot (the fused SUPER loop has no wavetable read).
 	const bool super_table =
-	    super_slot(m) < 0 || (m.shape != Shape::WAVETABLE_2D && (m.shape != Shape::WAVETABLE || m.feedback_slot < 0));
+	    super_slot(m) < 0 || m.feedback_slot < 0 || (m.shape != Shape::WAVETABLE && m.shape != Shape::WAVETABLE_2D);
 	return one_ratio && one_super && super_alone && count && super_table;
 }
 
@@ -380,15 +379,20 @@ struct OscStateT {
 	std::array<U32Of<V>, kSuperCopies - 1> super_dry_phase = side_phases<V>(); ///< SUPER: their dry phasors.
 	V position{-1.f};     ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
 	V position_step{0.f}; ///< WAVETABLE: the block's per-sample step, for a call inside the block (RampWindow).
+	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev{};     ///< WAVETABLE_2D + SUPER: each side copy's last read.
+	std::array<U32Of<V>, kSuperCopies - 1> super_rot_prev_dry{}; ///< WAVETABLE_2D + SUPER: each side copy's last dry.
 	U32Of<V> rot_prev{uint32_t{0}};     ///< WAVETABLE_2D: the last read phase, for a wrap on a call's first sample.
 	U32Of<V> rot_prev_dry{uint32_t{0}}; ///< WAVETABLE_2D: the last dry read phase.
 	V rot_held{0.f};                    ///< WAVETABLE_2D: the last sample, emitted at the start of the next call.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-	static constexpr auto fields = std::tuple{
-	    &OscStateT::phase,           &OscStateT::ratio_phase,  &OscStateT::master_previous, &OscStateT::signal_previous,
-	    &OscStateT::feedback1,       &OscStateT::feedback2,    &OscStateT::dry_phase,       &OscStateT::super_phase,
-	    &OscStateT::super_dry_phase, &OscStateT::position,     &OscStateT::rot_prev,        &OscStateT::rot_prev_dry,
-	    &OscStateT::rot_held,        &OscStateT::position_step};
+	static constexpr auto fields = std::tuple{&OscStateT::phase,           &OscStateT::ratio_phase,
+	                                          &OscStateT::master_previous, &OscStateT::signal_previous,
+	                                          &OscStateT::feedback1,       &OscStateT::feedback2,
+	                                          &OscStateT::dry_phase,       &OscStateT::super_phase,
+	                                          &OscStateT::super_dry_phase, &OscStateT::position,
+	                                          &OscStateT::rot_prev,        &OscStateT::rot_prev_dry,
+	                                          &OscStateT::rot_held,        &OscStateT::position_step,
+	                                          &OscStateT::super_rot_prev,  &OscStateT::super_rot_prev_dry};
 };
 
 /// @brief SUPER copy @p k's increment under @p c: the centre's exactly; each side copy's `inc · (1 + offset · detune)`,
@@ -807,6 +811,51 @@ struct OscRender {
 		}
 	}
 
+	/// SUPER on WAVETABLE_2D: copy @p k's rotated read added into @p out at @p gain, each sample's wet read blended
+	/// with its dry one at @p phasor_wet, at the block's frame position (the SCAN offset added, bounded); its wraps
+	/// recorded per 64-sample span at gain × the read's weight, and each span's fix-up added into the sum (the call's
+	/// first sample's previous half into the held sample). The sum is delayed once, by the caller.
+	static void super_add_rotated(const M& m, const C& c, S& st, std::size_t k, std::span<V> out,
+	                              std::span<const P> phase, std::span<const P> dry_phase, V phasor_wet, V gain,
+	                              bool first, PositionRamp<V> ramp, const Inputs<V>& in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		constexpr std::size_t kSpan = 64;
+		const WavetableReader r = wavetable_reader(m, c);
+		const bool dry = !dry_phase.empty();
+		P& prev = k == 0 ? st.rot_prev : st.super_rot_prev[k - 1];
+		P& prev_dry = k == 0 ? st.rot_prev_dry : st.super_rot_prev_dry[k - 1];
+		const V wet_weight = gain * (dry ? phasor_wet : V{1.f});
+		const V dry_weight = gain * (V{1.f} - phasor_wet);
+		wavetable::WrapEvents<kLanesOf<V>> wet_events;
+		wavetable::WrapEvents<kLanesOf<V>> dry_events;
+		for (std::size_t s0 = 0; s0 < out.size(); s0 += kSpan) {
+			const std::size_t s1 = std::min(out.size(), s0 + kSpan);
+			wet_events.clear();
+			dry_events.clear();
+			for (std::size_t i = s0; i < s1; ++i) {
+				const V position = scan_bound(ramp_next(ramp.value, ramp.step) + scan_offset(m, c, in, i));
+				const P p = phase[i];
+				if (wavetable::any_wrap<V>(prev, p)) [[unlikely]] {
+					record_wraps(wet_events, prev, p, i, position, wet_weight);
+				}
+				prev = p;
+				V y = rotated_read(r, c, p, position);
+				if (dry) {
+					const P q = dry_phase[i];
+					if (wavetable::any_wrap<V>(prev_dry, q)) [[unlikely]] {
+						record_wraps(dry_events, prev_dry, q, i, position, dry_weight);
+					}
+					prev_dry = q;
+					const V d = rotated_read(r, c, q, position);
+					y = d + ((y - d) * phasor_wet);
+				}
+				out[i] = first ? gain * y : out[i] + (gain * y);
+			}
+			fix_up(wet_events, r, c, out, st.rot_held);
+			fix_up(dry_events, r, c, out, st.rot_held);
+		}
+	}
+
 	/// SUPER on WAVETABLE: one copy's read at the block's frame position (each copy restarts the block's ramp, so every
 	/// copy reads the same positions, the SCAN offset added), its dry blend at the same position, added at @p gain.
 	static void super_add_wavetable(const M& m, const C& c, std::span<V> out, std::span<const P> phase,
@@ -891,7 +940,7 @@ struct OscRender {
 	static void render_super(const M& m, const C& c, S& st, std::span<V> out, std::span<P> phase, const Inputs<V>& in,
 	                         std::span<P> dry_phase, PositionRamp<V> ramp = {}) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const bool wavetable = m.shape == Shape::WAVETABLE;
+		const bool wavetable = m.shape == Shape::WAVETABLE || m.shape == Shape::WAVETABLE_2D;
 		if constexpr (std::same_as<V, f32>) {
 			// One voice's copies in lanes win where each copy does work beside its read (a read warp, feedback): the
 			// copies' arithmetic shares the vector instructions. SUPER alone, or beside a phasor or output warp, keeps
@@ -921,7 +970,10 @@ struct OscRender {
 		for (std::size_t k = 0; k < count; ++k) {
 			super_advance(m, c, st, k, phase, dry, other_phasor, in);
 			read_warps(m, c, phase, in);
-			if (wavetable) {
+			if (m.shape == Shape::WAVETABLE_2D) {
+				super_add_rotated(m, c, st, k, out, phase, dry, phasor_wet, super_gain(c, k), k == 0, ramp, in);
+			}
+			else if (wavetable) {
 				super_add_wavetable(m, c, out, phase, dry, phasor_wet, super_gain(c, k), k == 0, ramp, in);
 			}
 			else {
@@ -929,6 +981,14 @@ struct OscRender {
 			}
 		}
 		super_carry_sync(m, st, in, out.size());
+		if (m.shape == Shape::WAVETABLE_2D) {
+			// The copies' sum, one sample late (B1), so each copy's fix-up landed in samples this call owns.
+			V carry = st.rot_held;
+			for (V& o : out) {
+				std::swap(o, carry);
+			}
+			st.rot_held = carry;
+		}
 	}
 
 	/// The read-domain warps of @p q at sample @p i in slot order, a feedback slot's from the last two outputs.
@@ -1584,6 +1644,8 @@ public:
 		if (shape != modes_.shape) {
 			state_.rot_prev = state_.phase;
 			state_.rot_prev_dry = state_.dry_phase;
+			state_.super_rot_prev = state_.super_phase;
+			state_.super_rot_prev_dry = state_.super_dry_phase;
 			state_.rot_held = V{0.f};
 		}
 		modes_.shape = shape;
