@@ -58,6 +58,9 @@
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #endif
+#if DELUGE_WAVETABLE_LOAD_BENCH
+#include "bench/wavetable_load_bench.h"
+#endif
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -552,6 +555,8 @@ void registerJobs() {
 #if DELUGE_STREAM_BENCH
 	// The benchmark zeroes and reads the job stats itself, per phase.
 	deluge::bench::registerStreamBench();
+#elif DELUGE_WAVETABLE_LOAD_BENCH
+	deluge::bench::registerWavetableLoadBench();
 #elif ENABLE_TEXT_OUTPUT
 	appLoop.add("job stats", &reportJobStats, us(10.0), 0);
 #endif

@@ -218,6 +218,13 @@ and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), e
 (`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
 `docs/dev/a9_dsp_performance.md`.
 
+**The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
+builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
+twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files;
+`DELUGE_PROBE_HOST=pi@pi-top tools/deluge_jlink.py X.elf --select IP=pi-top --until WT-LOAD-DONE --json` collects its
+`WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
+takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
+
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
 and `DELUGE_DSP_BENCH_SKIP` (a comma-separated list) drops those whose names contain any of its entries (the

@@ -1533,6 +1533,29 @@ Three rounds each, 2026-11-30/12-01, within 0.1 % of each other:
 | 256 forward transforms, 2048 points | 24.3 M | 24.3 M | 24.3 M | 0.061 s |
 | 256 inverse transforms, 2048 points | 23.7 M | 23.7 M | 23.7 M | 0.059 s |
 
+### The cached load (T6a)
+
+A float wavetable loads through the audio file manager (`storage::FloatWaveTable`, `AudioFileType::FLOAT_WAVETABLE`
+and `_2D`). It hashes the source's audio data, adopts the card's record (`DELUGE/WTCACHE/<hash>.WTP|.WTR`) when it is
+that source's, and otherwise builds from the source and writes the record. The `DELUGE_WAVETABLE_LOAD_BENCH` image
+(`src/deluge/bench/wavetable_load_bench.h`) writes a 256-cycle, 2048-sample, 16-bit WAV (1 MiB of audio), then loads it
+as each kind twice, the first evicted before the second. Three rounds, 2026-12-01, the rig's card; the second round's
+figures, the others within 2 %:
+
+| load | total | hash the source | read the record | build | write the record |
+|---|---:|---:|---:|---:|---:|
+| plain, first (built) | 3.86 s | 0.25 s | — | 1.16 s | 2.43 s |
+| plain, cached | 0.995 s | 0.25 s | 0.74 s | — | — |
+| rotating, first (built) | 4.39 s | 0.25 s | — | 1.78 s | 2.35 s |
+| rotating, cached | 0.974 s | 0.25 s | 0.72 s | — | — |
+
+- The cached load meets §3.4's 1 s budget, with little to spare (0.97 to 0.995 s over the rounds): about 0.25 s hashing the 1 MiB source (about 4 MB/s
+  through the header parse's `FileByteSource` in 1 KiB pieces) and 0.72 s reading the 4.8 MB record (about 6.7 MB/s in
+  32 KiB pieces). Larger reads for the hash are the first lever.
+- A build here includes reading and converting the source's cycles through `WaveTableCycleReader` (the rotating
+  build 1.78 s against the in-memory 1.41 s above), and writing the record about 2 MB/s.
+- A first load costs about 4 s for 256 frames; every later load of that file is the cached load.
+
 T1b and T1c's sources differ: T1b's figures include about 56 M of per-sample `sine_unit` source generation that T1c's
 do not. Like for like, T1b's builds are about 334 M (plain) and 547 M (rotating), so T1c's synthesis is about 17 M
 (5 %) slower, not faster: every T1b → T1c gain in the table is the bench's source.

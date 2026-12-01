@@ -22,6 +22,12 @@ if(DELUGE_STREAM_BENCH AND NOT DELUGE_HOST)
   set(_stream_bench_on TRUE)
   list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/stream_bench.cpp)
 endif()
+# The float wavetable load check (bench/wavetable_load_bench.h): a device build with DELUGE_WAVETABLE_LOAD_BENCH.
+set(_wavetable_load_bench_on FALSE)
+if(DELUGE_WAVETABLE_LOAD_BENCH AND NOT DELUGE_HOST)
+  set(_wavetable_load_bench_on TRUE)
+  list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/wavetable_load_bench.cpp)
+endif()
 set(_dsp_bench_on FALSE)
 if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
   set(_dsp_bench_on TRUE)
@@ -229,6 +235,10 @@ if(_stream_bench_on)
     target_compile_definitions(deluge_app PRIVATE DELUGE_STREAM_BENCH=1
         DELUGE_STREAM_BENCH_SONG_A="${DELUGE_STREAM_BENCH_SONG_A}"
         DELUGE_STREAM_BENCH_SONG_B="${DELUGE_STREAM_BENCH_SONG_B}")
+endif()
+if(_wavetable_load_bench_on)
+    message(STATUS "Float wavetable load check runs after boot (DELUGE_WAVETABLE_LOAD_BENCH)")
+    target_compile_definitions(deluge_app PRIVATE DELUGE_WAVETABLE_LOAD_BENCH=1)
 endif()
 
 if(ENABLE_MATRIX_DEBUG)

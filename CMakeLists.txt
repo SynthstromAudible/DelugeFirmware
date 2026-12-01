@@ -344,6 +344,11 @@ option(DELUGE_STREAM_BENCH "Run the streaming benchmark after boot (device build
 set(DELUGE_STREAM_BENCH_SONG_A "SONGS/SONG001.XML" CACHE STRING "The streaming benchmark's first song, played on its own")
 set(DELUGE_STREAM_BENCH_SONG_B "SONGS/SONG002.XML" CACHE STRING "The streaming benchmark's second song, loaded while the first plays")
 
+# The float wavetable load check (src/deluge/bench/wavetable_load_bench.h). Off by default. A device image built with it
+# writes a wavetable WAV under DELUGE/WTCACHE after boot, loads it as each float kind twice (built, then from the card
+# cache), prints WT-LOAD lines over RTT, and deletes its files; `deluge_jlink.py --until WT-LOAD-DONE` collects them.
+option(DELUGE_WAVETABLE_LOAD_BENCH "Run the float wavetable load check after boot (device builds)" OFF)
+
 # GCC static analyzer (-fanalyzer). Off by default; enable with -DDELUGE_ANALYZER=ON. This is a compile-time (not
 # runtime) pass: it walks each function's paths looking for leaks, use-after-free, double-free, mismatched alloc/dealloc
 # and similar. Thanks to the [[gnu::malloc(delugeDealloc, 1)]] annotation on delugeAlloc it follows ownership through

@@ -61,6 +61,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
+#include "storage/wave_table/float_wave_table.h"
 #include "storage/wave_table/wave_table.h"
 #include "sync/sd_access.h"
 #include "util/boot.h"
@@ -1568,14 +1569,17 @@ AudioFile* AudioFileManager::buildAudioFileFromCard(const std::string& filePath,
 		return finishSampleFromCard(sampleFile, sizeBytes, error);
 	}
 	else {
-		const int32_t memorySizeNeeded = sizeof(WaveTable);
+		const std::optional<deluge::dsp::fp::wavetable::Kind> floatKind = deluge::storage::float_kind_of(type);
+		const int32_t memorySizeNeeded = floatKind ? sizeof(deluge::storage::FloatWaveTable) : sizeof(WaveTable);
 		void* audioFileMemory = deluge::memory::alloc_external(memorySizeNeeded, 16);
 		if (audioFileMemory == nullptr) {
 			*error = Error::INSUFFICIENT_RAM;
 			return nullptr;
 		}
 
-		AudioFile* audioFile = new (audioFileMemory) WaveTable;
+		AudioFile* audioFile =
+		    floatKind ? static_cast<AudioFile*>(new (audioFileMemory) deluge::storage::FloatWaveTable(*floatKind))
+		              : static_cast<AudioFile*>(new (audioFileMemory) WaveTable);
 		adoptAudioFileObject(audioFile); // resource-manager evictable object (before addReason)
 		audioFile->addReason();          // So it's protected while setting up.
 
