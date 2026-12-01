@@ -222,9 +222,9 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
 		const diff::Frame toggled = legacy.frame(diff::kFirstFrameMs + 2);
 		// The pad's row is the eight-clip song's last clip, its audio clip.
-		expect(stopped.model.find(" 7aA----/0/0 ") != std::string::npos).to_equal(true);
-		expect(toggled.model.find(" 7a-----/0/0 ") != std::string::npos).to_equal(true);
-		expect(toggled.pads != stopped.pads).to_equal(true);
+		expect(stopped.model).to_contain(" 7aA----/0/0 ");
+		expect(toggled.model).to_contain(" 7a-----/0/0 ");
+		expect(diff::describe_pads(toggled, {})).not_().to_equal(diff::describe_pads(stopped, {}));
 
 		g_playing = true;
 		legacy.enter();
@@ -232,8 +232,8 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
 		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
 		const diff::Frame armed = legacy.frame(diff::kFirstFrameMs + 2);
-		expect(armed.model.find(" 7aAo---/0/0 ") != std::string::npos).to_equal(true);
-		expect(armed.model.find("queued=0 ") == std::string::npos).to_equal(true);
+		expect(armed.model).to_contain(" 7aAo---/0/0 ");
+		expect(armed.model).not_().to_contain("queued=0 ");
 		g_playing = false;
 		g_rig = nullptr;
 	});
