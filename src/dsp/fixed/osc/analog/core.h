@@ -343,6 +343,16 @@ inline constexpr bool kEightWide =
 template <class C>
 inline constexpr bool kSmoothCore = requires { requires C::kSmooth; };
 
+/// Whether core @p C names a cheaper core it equals in some blocks: `using Plain = ...` (another OscillatorCore) and
+/// `static bool plain(const BlockParams&)`, true for a block whose params leave it rendering just what Plain does
+/// (SineCore with timbre and colour 0 is PureSineCore). The driver renders Plain in those blocks, so a core's extra
+/// controls cost nothing while they're at 0: the compiler won't take a per-block test out of a render loop itself
+template <class C>
+inline constexpr bool kHasPlain = requires(const BlockParams& params) {
+	requires OscillatorCore<typename C::Plain>;
+	{ C::plain(params) } -> std::same_as<bool>;
+};
+
 /// A phase as a float in [0, 1), from UQ32, for a core's arithmetic. For either width
 template <class U>
 [[gnu::always_inline]] inline auto unit_phase(U phase) {

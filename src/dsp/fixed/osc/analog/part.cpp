@@ -127,10 +127,25 @@ namespace part_internal {
 /// What a unit gets when no warper is on
 constexpr Effects kNoEffects{};
 
-/// Whether @p model is a smooth core (kSmoothCore): no edges, so nothing to band limit under FM
-[[gnu::always_inline]] inline bool smooth(Model model) {
+/// Call @p f.template operator()<C>() with the core oscillator @p setup renders as this block: its row's, or the
+/// cheaper core that row names (kHasPlain) when its controls leave it plain
+template <class F>
+[[gnu::always_inline]] inline void with_core(const OscillatorSetup& setup, F&& f) {
+	with_row<CoreRows>(setup.model, [&]<class C>() {
+		if constexpr (kHasPlain<C>) {
+			if (C::plain(setup.params)) {
+				f.template operator()<typename C::Plain>();
+				return;
+			}
+		}
+		f.template operator()<C>();
+	});
+}
+
+/// Whether @p setup renders as a smooth core this block (kSmoothCore): no edges, so nothing to band limit under FM
+[[gnu::always_inline]] inline bool smooth(const OscillatorSetup& setup) {
 	bool is = false;
-	with_row<CoreRows>(model, [&]<class C>() { is = kSmoothCore<C>; });
+	with_core(setup, [&]<class C>() { is = kSmoothCore<C>; });
 	return is;
 }
 
@@ -138,7 +153,7 @@ constexpr Effects kNoEffects{};
 /// and no sync, and if it's FM'd, either nothing to band limit or no need to
 [[gnu::always_inline]] inline bool plain(const OscillatorSetup& setup, const Effects& own) {
 	return setup.feedback.is_zero() && own.resets.empty() && own.output_multiply.empty()
-	       && (own.phase_offset.empty() || !setup.band_limit || smooth(setup.model));
+	       && (own.phase_offset.empty() || !setup.band_limit || smooth(setup));
 }
 
 /// What the warpers leave the oscillators
@@ -171,7 +186,7 @@ struct Warped {
 	if (!sounds[o] || !target->feedback.is_zero()) {
 		return false; // its target doesn't go straight to the output (plain())
 	}
-	const bool band_limited = target->band_limit && !smooth(target->model);
+	const bool band_limited = target->band_limit && !smooth(*target);
 	bool fusable = false;
 	with_row<WarpRows>(setup.type, [&]<class W>() {
 		if constexpr (Fusable<W>) {
@@ -303,7 +318,7 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 		if (!sounding(setup) || plain(*setup, effects)) {
 			continue;
 		}
-		with_row<CoreRows>(setup->model, [&]<class C>() {
+		with_core(*setup, [&]<class C>() {
 			rendered[o] =
 			    render_unit<C>(scratch.oscillators[o], n, setup->increment, setup->params, setup->feedback,
 			                   FeedbackPath::LAGGED, effects, setup->band_limit, *setup->state, scratch.phases, per_n)
@@ -367,7 +382,7 @@ template <OscillatorCore C, bool kAdd>
 		const OutputGain level = OutputGain::from(setup.gain, per_n);
 		const WarperSetup* fused = warped != nullptr ? warped->fused[o] : nullptr;
 		const std::span<const uint32_t> offsets = effects(o).phase_offset;
-		with_row<CoreRows>(setup.model, [&]<class C>() {
+		with_core(setup, [&]<class C>() {
 			const auto into = [&]<bool kAdd>() {
 				const auto length = static_cast<int32_t>(n);
 				if (fused != nullptr) {
