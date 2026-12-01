@@ -372,7 +372,8 @@ private:
 			const WarpSlotSound& slot = sound.osc[k].slots[s];
 			const warp::Mode mode = detail::resolved_mode(sound.osc[k], slot);
 			modes.slot[s] = mode;
-			shared.modulator[k][s] = slot.modulator;
+			// A slot that reads no signal takes none: SELF's input does no work (no sine rendered for it).
+			shared.modulator[k][s] = detail::reads_signal(mode) ? slot.modulator : Modulator::SELF;
 			has_slots[k] = has_slots[k] || mode != warp::Mode::OFF;
 			if (slot.modulator == Modulator::SELF && mode == warp::Mode::FM_PHASE) {
 				modes.feedback_slot = static_cast<int8_t>(s);

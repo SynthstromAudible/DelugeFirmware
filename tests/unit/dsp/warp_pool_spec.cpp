@@ -105,7 +105,21 @@ const WarpStage::Shared kSuperShared = warp_shared_for(super_sound());
 	s.osc[0].slots[0].mode = warp::Mode::SCAN;
 	return s;
 }
+/// sound() with osc 1 the flat shape on table64 (FM phase from osc 2, a fold): at 2x.
+[[nodiscard]] WarpSound flat_sound() {
+	WarpSound s = wavetable2d_sound();
+	s.osc[0].shape = warp::Shape::WAVETABLE;
+	return s;
+}
+/// Osc 1 the flat shape on table64 with SUPER (five copies) alone: at 1x.
+[[nodiscard]] WarpSound super_flat_sound() {
+	WarpSound s = super_wavetable_sound();
+	s.osc[0].shape = warp::Shape::WAVETABLE;
+	return s;
+}
 const WarpStage::Shared kWavetable2dShared = warp_shared_for(wavetable2d_sound());
+const WarpStage::Shared kFlatShared = warp_shared_for(flat_sound());
+const WarpStage::Shared kSuperFlatShared = warp_shared_for(super_flat_sound());
 const WarpStage::Shared kSuperWavetableShared = warp_shared_for(super_wavetable_sound());
 const WarpStage::Shared kScanShared = warp_shared_for(scan_sound());
 
@@ -203,6 +217,45 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 			grow_and_steal(h);
 			expect(h.compared).to_be_greater_than(std::size_t{0});
 			expect(h.mismatches).to_equal(std::size_t{0});
+		}
+		{
+			DryHarness<kFlatShared> h;
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		}
+		{
+			DryHarness<kSuperFlatShared> h;
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		}
+	});
+	it("plays wavetable sounds within 2^-16 of each part's peak, with the envelope", _ {
+		const auto bounded = [&]<class H>(H& h) {
+			grow_and_steal(h);
+			expect(h.compared).to_be_greater_than(std::size_t{0});
+			expect(h.worst).to_be_less_than(kRelativeBound * h.peak);
+		};
+		{
+			VoiceHarness<kFlatShared> h;
+			bounded(h);
+		}
+		{
+			VoiceHarness<kWavetable2dShared> h;
+			bounded(h);
+		}
+		{
+			VoiceHarness<kScanShared> h;
+			bounded(h);
+		}
+		{
+			VoiceHarness<kSuperWavetableShared> h;
+			bounded(h);
+		}
+		{
+			VoiceHarness<kSuperFlatShared> h;
+			bounded(h);
 		}
 	});
 	it("orders its measured bank costs as lanes should", _ {

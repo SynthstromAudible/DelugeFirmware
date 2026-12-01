@@ -372,6 +372,10 @@ describe warp_voice_spec_body("warp stage", ${
 			expect(static_cast<int>(warp_shared_for(va_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
 			expect(static_cast<int>(warp_shared_for(self_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
 			expect(warp_shared_for(va_scan).own_is_dry[1]).to_be_false();
+			// A slot that reads no signal does no modulator work: a SINE beside a resolved-off SCAN is not rendered.
+			WarpSound va_sine = sound_with({warp::Mode::SCAN, warp::Mode::FOLD}, Modulator::SINE);
+			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][0])).to_equal(static_cast<int>(Modulator::SELF));
+			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][1])).to_equal(static_cast<int>(Modulator::SELF));
 			const std::vector<f32> a = stage(va_scan, c, 2);
 			const std::vector<f32> b = stage(sound_with({warp::Mode::OFF, warp::Mode::OFF}), c, 2);
 			for (std::size_t i = 0; i < a.size(); ++i) { expect(a[i]).to_equal(b[i]); }
