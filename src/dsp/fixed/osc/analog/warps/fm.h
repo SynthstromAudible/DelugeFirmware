@@ -62,11 +62,8 @@ struct FmWarp {
 	/// never stored (part.cpp streams it into its target's offsets, or straight into its target's own render): hand
 	/// it each vector of the sine's samples in turn. @p per_n is 1 / the block's length
 	static auto modulation(const BlockParams& params, float per_n) {
-		return [depth = Depth{params, per_n}](Argon<float> samples) mutable {
-			const Argon<uint32_t> offset = phase_of(samples * depth.lanes);
-			depth.advance();
-			return offset;
-		};
+		return
+		    [depth = Depth{params, per_n}]<class V>(V samples) mutable { return phase_of(samples * depth.next<V>()); };
 	}
 
 	/// Adds the sine times the depth to the target's phase offsets
@@ -89,7 +86,6 @@ struct FmWarp {
 		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
 		    .unit = UnitStream<Core, true>{fusing.increment, fusing.params, fusing.per_n, fusing.state},
 		    .modulate = modulation(fusing.params, fusing.per_n),
-		    .latest = Argon<uint32_t>{0u},
 		};
 	}
 
@@ -106,8 +102,21 @@ private:
 			lanes = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
 			step = per_sample * 4.f;
 		}
-		/// (step broadcast where it's used, splat_here(): this runs in the fused FM loop, short of registers)
-		void advance() { lanes = lanes + splat_here(step); }
+		/// The depth for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
+		/// splat_here(): this runs in the fused FM loop, short of registers)
+		template <class V>
+		[[gnu::always_inline]] V next() {
+			if constexpr (std::is_same_v<V, Argon<float>>) {
+				const V now = lanes;
+				lanes = lanes + splat_here(step);
+				return now;
+			}
+			else {
+				const V now{lanes, lanes + splat_here(step)};
+				lanes = now.b + splat_here(step);
+				return now;
+			}
+		}
 		Argon<float> lanes;
 		float step;
 	};
@@ -115,9 +124,10 @@ private:
 	/// A phase offset of @p cycles, UQ32: whole cycles wrap away. |cycles| below 64 (kMaxCycles): converted with 25
 	/// fractional bits so it can't saturate, then shifted up to 32, the whole cycles falling off the top. 2^-25 of a
 	/// cycle is finer than a float near 64 holds anyway
-	[[gnu::always_inline]] static Argon<uint32_t> phase_of(Argon<float> cycles) {
+	template <class V>
+	[[gnu::always_inline]] static UintOf<V> phase_of(V cycles) {
 		static_assert(kMaxCycles < 64.f, "phase_of converts with 25 fractional bits: ±64 cycles at most");
-		return cycles.ConvertTo<int32_t, 25>().As<uint32_t>().ShiftLeft<7>();
+		return cycles.template ConvertTo<int32_t, 25>().template As<uint32_t>().template ShiftLeft<7>();
 	}
 };
 static_assert(Warp<FmWarp>);

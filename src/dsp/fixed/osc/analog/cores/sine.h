@@ -30,23 +30,23 @@ struct SineCore {
 
 	static Coeffs coeffs(const BlockParams& /*params*/) { return {}; }
 
-	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& /*coeffs*/, const Lanes& x) {
-		// The phase read as signed is the same angle, in [−½, ½) of a cycle
-		const Argon<float> turns = x.phase.As<int32_t>().ConvertTo<float, 32>();
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& /*coeffs*/, const Lanes<V>& x) {
+		const V turns = signed_turns(x.phase);
 		// Folded into [−¼, ¼], where the series converges fast: sin(2π(½ − a)) = sin(2πa). turns' sign put back onto
 		// the folded magnitude with one bitwise select, not a compare, a negate and a select
-		const Argon<float> magnitude = turns.Absolute();
-		const Argon<float> folded = magnitude.Min(Argon<float>{0.5f} - magnitude);
-		const Argon<float> y = Argon<uint32_t>{0x80000000u}.BitwiseSelect(turns, folded);
+		const V magnitude = turns.Absolute();
+		const V folded = magnitude.Min(V{0.5f} - magnitude);
+		const V y = UintOf<V>{0x80000000u}.BitwiseSelect(turns, folded);
 		// An odd polynomial to y⁷, in Horner form in y²: within 8e-7 over a quarter cycle (in float), closer than the
 		// Taylor series to y⁹ and a multiply-add shorter. Its coefficients loaded here as one vector, each broadcast
 		// or multiplied by from its lane: one register for a moment, where four broadcast constants would take four
 		// all through a loop, and the fused FM loop (part.cpp) renders two sines and needs all 16 it has
 		Argon<float> k = load_here(kPolynomial.data());
-		const Argon<float> y2 = y * y;
-		Argon<float> series = Argon<float>{k.GetLane<2>()}.MultiplyAdd(y2, k.GetLane<3>());
-		series = Argon<float>{k.GetLane<1>()}.MultiplyAdd(y2, series);
-		series = Argon<float>{k.GetLane<0>()}.MultiplyAdd(y2, series);
+		const V y2 = y * y;
+		V series = V{k.GetLane<2>()}.MultiplyAdd(y2, k.GetLane<3>());
+		series = V{k.GetLane<1>()}.MultiplyAdd(y2, series);
+		series = V{k.GetLane<0>()}.MultiplyAdd(y2, series);
 		return y * series;
 	}
 

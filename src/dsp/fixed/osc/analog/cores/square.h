@@ -45,10 +45,11 @@ struct SquareCore {
 		return {.width = static_cast<uint32_t>(width * 0x1p32f), .dc = (2.f * width) - 1.f};
 	}
 
-	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& coeffs, const Lanes& x) {
-		const Argon<float> high{1.f - coeffs.dc};
-		const Argon<float> low{-1.f - coeffs.dc};
-		return (x.phase < Argon<uint32_t>{coeffs.width}).Select(high, low);
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
+		const V high{1.f - coeffs.dc};
+		const V low{-1.f - coeffs.dc};
+		return (x.phase < UintOf<V>{coeffs.width}).Select(high, low);
 	}
 
 	static EdgeList edges(const Coeffs& coeffs) {

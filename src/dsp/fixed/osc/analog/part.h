@@ -81,6 +81,12 @@ struct Scratch {
 	std::array<std::array<Reset, kMaxResets>, 3> resets;                ///< Syncs' restarts, per Target
 };
 
+namespace testing {
+/// Whether render_part() renders a warper in its target's own pass where it can (fused, part.cpp). Only a test turns it
+/// off, to check the fused paths against the ones they stand in for (tests/spec/va_fusion_spec.cpp)
+inline bool fuse_warpers = true;
+} // namespace testing
+
 /// Render one unison part's block: both oscillators at their gains, summed into @p out
 /// @param oscillators Each oscillator, null if it's silent this block
 /// @param band_limit Whether to band limit the warpers (each oscillator says for itself)

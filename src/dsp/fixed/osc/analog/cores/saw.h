@@ -73,16 +73,17 @@ struct SawCore {
 		        .shift = static_cast<uint32_t>((1.f - second) * 0x1p32f)};
 	}
 
-	[[gnu::always_inline]] static Argon<float> evaluate(const Coeffs& coeffs, const Lanes& x) {
-		const Argon<float> minus_one{-1.f};
-		const Argon<float> two{2.f};
-		const Argon<float> saw = minus_one.MultiplyAdd(unit_phase(x.phase), two); // 2φ − 1
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
+		const V minus_one{-1.f};
+		const V two{2.f};
+		const V saw = minus_one.MultiplyAdd(unit_phase(x.phase), two); // 2φ − 1
 		if (coeffs.plain) { // the same every sample of a block, so the compiler takes it out of the loop
 			return saw;
 		}
 		// The copy, read `shift` ahead (the phase wraps by itself)
-		const Argon<float> copy = minus_one.MultiplyAdd(unit_phase(x.phase + Argon<uint32_t>{coeffs.shift}), two);
-		return saw.MultiplyAdd(copy, Argon<float>{coeffs.copy}) * coeffs.scale;
+		const V copy = minus_one.MultiplyAdd(unit_phase(x.phase + UintOf<V>{coeffs.shift}), two);
+		return saw.MultiplyAdd(copy, V{coeffs.copy}) * coeffs.scale;
 	}
 
 	static EdgeList edges(const Coeffs& coeffs) {
