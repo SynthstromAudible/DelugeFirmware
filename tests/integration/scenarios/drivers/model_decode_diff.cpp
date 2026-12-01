@@ -611,7 +611,7 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	ids.outputs.emplace(*instrument->id(), entry.id);
 	std::vector<uint32_t> engineDrums;
 	if (type == OutputType::KIT) {
-		for (Drum* drum = static_cast<Kit*>(instrument)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(instrument)->drums()) {
 			engineDrums.push_back(*drum->id());
 		}
 	}

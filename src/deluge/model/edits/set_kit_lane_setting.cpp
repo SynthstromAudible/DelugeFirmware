@@ -61,7 +61,7 @@ Error SetKitLaneSetting::apply(Context& ctx) {
 	if (kit == nullptr || row == nullptr) {
 		return Error::UNSPECIFIED;
 	}
-	for (::Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next) {
+	for (::Drum* drum : kit->drums()) {
 		if (!drum->id() || drum->docDrum_ == nullptr) {
 			continue;
 		}

@@ -169,7 +169,7 @@ void refreshControls(::Song& song) {
 		case OutputType::KIT: {
 			Kit* kit = static_cast<Kit*>(output);
 			output->docOutput_->controls.clear();
-			for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : kit->drums()) {
 				if (drum->type != DrumType::SOUND || !drum->id()) {
 					continue;
 				}
@@ -272,7 +272,7 @@ std::optional<deluge::project::ControlsAddress> controlsAddressOf(const deluge::
 			return true;
 		}
 		if (output.type == OutputType::KIT) {
-			for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit&>(output).drums()) {
 				if (drum->type == DrumType::SOUND && deluge::model::owner_of(*drum) == owner) {
 					found = controlsAddressOf(*static_cast<SoundDrum*>(drum));
 					return true;

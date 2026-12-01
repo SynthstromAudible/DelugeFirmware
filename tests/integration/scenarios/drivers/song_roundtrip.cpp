@@ -49,14 +49,15 @@ std::string kit_after_save_incoherence(Song& song) {
 		}
 		auto& kit = *static_cast<Kit*>(output);
 		if (kit.getActiveClip() != nullptr) {
-			for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : kit.drums()) {
 				if (song.findNoteRowForDrum(&kit, drum) == nullptr) {
 					return "kit " + kit.name + " keeps a drum no row plays";
 				}
 			}
 		}
 		if (Clip* first = song.getClipWithOutput(&kit, false, nullptr)) {
-			const Drum* listed = kit.firstDrum;
+			int32_t place = 0;
+			const Drum* listed = kit.drum_at(place);
 			std::vector<const Drum*> seen;
 			for (const NoteRow& row : static_cast<InstrumentClip*>(first)->noteRows) {
 				if (row.drum == nullptr || std::ranges::contains(seen, row.drum)) {
@@ -66,7 +67,7 @@ std::string kit_after_save_incoherence(Song& song) {
 				if (listed != row.drum) {
 					return "kit " + kit.name + "'s drums are not in its first clip's rows' order";
 				}
-				listed = listed->next;
+				listed = kit.drum_at(++place);
 			}
 		}
 	}

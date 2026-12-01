@@ -422,7 +422,7 @@ bool buildSong() {
 		return setupFailed("no kit clip could be created from the song kit preset");
 	}
 	AudioFileHolder* kitHolder = nullptr;
-	for (Drum* drum = static_cast<Kit*>(kitClipBase->output)->firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : static_cast<Kit*>(kitClipBase->output)->drums()) {
 		if (drum->type == DrumType::SOUND && static_cast<SoundDrum*>(drum)->name() == kKitDrumName) {
 			kitHolder = firstHolder(*static_cast<SoundDrum*>(drum), 0);
 		}
@@ -460,7 +460,7 @@ void releaseSongFiles() {
 			}
 		}
 		else if (output->type == OutputType::KIT) {
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->type != DrumType::SOUND) {
 					continue;
 				}
@@ -672,7 +672,7 @@ void checkSong() {
 			reportHolder("song", "synth-wavetable", firstHolder(*synth, 1), kWaveTable, true, waveAlt.c_str());
 		}
 		else if (output->type == OutputType::KIT) {
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->type != DrumType::SOUND) {
 					continue;
 				}
@@ -743,7 +743,8 @@ void loadKitPreset() {
 		return;
 	}
 	int32_t index = 0;
-	for (Drum* drum = static_cast<Kit*>(instrument)->firstDrum; drum != nullptr; drum = drum->next, index++) {
+	for (Drum* drum = static_cast<Kit*>(instrument)->drum_at(index); drum != nullptr;
+	     drum = static_cast<Kit*>(instrument)->drum_at(++index)) {
 		if (drum->type != DrumType::SOUND) {
 			continue;
 		}
@@ -795,7 +796,7 @@ void forEachSongHolder(Song& song, Visit visit) {
 			}
 		}
 		else if (output->type == OutputType::KIT) {
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->type != DrumType::SOUND) {
 					continue;
 				}
@@ -845,7 +846,7 @@ bool buildCrucialSong() {
 	ModelStackWithTimelineCounter* modelStack =
 	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, kitClip);
 	int32_t drums = 0;
-	for (Drum* drum = static_cast<Kit*>(kitClip->output)->firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : static_cast<Kit*>(kitClip->output)->drums()) {
 		if (drum->type != DrumType::SOUND) {
 			continue;
 		}

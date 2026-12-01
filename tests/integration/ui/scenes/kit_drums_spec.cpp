@@ -5,6 +5,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 
 #include "support/song_fixture.h"
@@ -62,6 +63,20 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		kit->removeDrum(b);
 		expect(kit->drum(row_of(b)) == nullptr).to_equal(true);
 		expect(walked(*kit) == std::vector<Drum*>{c, a}).to_equal(true);
+	});
+
+	it("walks every drum even when each step's write replaces the records", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		GateDrum* b = spec::add_drum<GateDrum>(f);
+		GateDrum* c = spec::add_drum<GateDrum>(f);
+		std::vector<Drum*> seen;
+		for (Drum* drum : kit->drums()) {
+			seen.push_back(drum);
+			deluge::bridge::refresh_topology(*f.song); // a write's end: the track records are replaced
+		}
+		expect(seen == std::vector<Drum*>{a, b, c}).to_equal(true);
 	});
 });
 

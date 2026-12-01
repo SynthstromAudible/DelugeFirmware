@@ -401,9 +401,7 @@ std::vector<Hit> tableKnobs(Song& song, ControlsAddress owner, MIDICable& cable,
 				awake = o->id() == owner.id;
 			}
 			else if (o->type == OutputType::KIT) {
-				for (Drum* d = static_cast<Kit*>(o)->firstDrum; d != nullptr && !awake; d = d->next) {
-					awake = d->id() == owner.id;
-				}
+				awake = static_cast<Kit*>(o)->drum(deluge::project::KitRowId{owner.id}) != nullptr;
 			}
 		}
 		if (!awake) {
@@ -433,7 +431,7 @@ std::vector<Hit> engineLanes(Song& song, uint32_t kitId, MIDICable& cable, int32
 		return hits;
 	}
 	uint32_t ordinal = 0;
-	for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next, ordinal++) {
+	for (Drum* drum = kit->drum_at(ordinal); drum != nullptr; drum = kit->drum_at(++ordinal)) {
 		const MappingTarget input = deluge::project::LaneInputTarget{*drum->id()};
 		const MappingTarget mute = deluge::project::DrumMuteTarget{*drum->id()};
 		if (drum->midiInput.equalsNoteOrCCAllowMPE(&cable, channel, note)) {
@@ -651,7 +649,7 @@ std::string lateDeviceLeg(Stage& s) {
 	const Mapping section{.source = {.channel_or_zone = 4, .note_or_cc = 60, .device = kLateToSection.ref()},
 	                      .target = deluge::project::SectionLaunchTarget{3}};
 	const Mapping rowInput{.source = {.channel_or_zone = 5, .note_or_cc = 61, .device = kLate.ref()},
-	                       .target = deluge::project::LaneInputTarget{*s.kit.firstDrum->id()}};
+	                       .target = deluge::project::LaneInputTarget{*s.kit.drum_at(0)->id()}};
 	const Mapping trackInput{.source = {.channel_or_zone = 6, .note_or_cc = 62, .device = kLate.ref()},
 	                         .target = deluge::project::TrackInputTarget{*s.synth.id()}};
 	for (const Mapping& mapping : {section, rowInput, trackInput}) {
@@ -792,7 +790,7 @@ std::string hibernationLeg(Stage& s) {
 	const ControlsAddress knobs{ControlsAddress::Kind::OUTPUT, kitId};
 	const Mapping rowInput{
 	    .source = {.channel_or_zone = 10, .note_or_cc = 65, .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
-	    .target = deluge::project::LaneInputTarget{*static_cast<Kit*>(kit)->firstDrum->id()}};
+	    .target = deluge::project::LaneInputTarget{*static_cast<Kit*>(kit)->drum_at(0)->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 11, .note_or_cc = 20},
 	                   .target = deluge::project::OwnerParamTarget{
 	                       knobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)}};
@@ -1315,7 +1313,7 @@ std::string sectionArmLeg(Stage& s) {
 
 /// The kit clip's row for the kit's first row.
 NoteRow* firstRowOf(Stage& s, Clip& kitClip) {
-	return static_cast<InstrumentClip&>(kitClip).getNoteRowForDrum(s.kit.firstDrum);
+	return static_cast<InstrumentClip&>(kitClip).getNoteRowForDrum(s.kit.drum_at(0));
 }
 
 /// A note learned to a kit row's mute mutes the row in the kit's clip, and unmutes it again.
@@ -1329,7 +1327,7 @@ std::string rowMuteLeg(Stage& s) {
 		return "the kit clip has no unmuted row for the kit's first row";
 	}
 	if (!learn(s.song, {.source = {.channel_or_zone = 0, .note_or_cc = 74},
-	                    .target = deluge::project::DrumMuteTarget{*s.kit.firstDrum->id()}})) {
+	                    .target = deluge::project::DrumMuteTarget{*s.kit.drum_at(0)->id()}})) {
 		return "a learn was refused";
 	}
 	send(*s.cables[0], kNoteOn, 0, 74, 100);
@@ -1349,7 +1347,7 @@ std::string rowMuteLeg(Stage& s) {
 
 /// A note learned to a kit row's input sounds the row, and its note-off stops it.
 std::string rowSoundLeg(Stage& s) {
-	Drum* drum = s.kit.firstDrum;
+	Drum* drum = s.kit.drum_at(0);
 	if (!learn(s.song, {.source = {.channel_or_zone = 0,
 	                               .note_or_cc = 75,
 	                               .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
@@ -1466,11 +1464,11 @@ std::string drumKnobLeg(Stage& s) {
 		return "the song's session is not the fixture's";
 	}
 	NoteRow* row = firstRowOf(s, *c->kit);
-	if (row == nullptr || s.kit.firstDrum->type != DrumType::SOUND) {
+	if (row == nullptr || s.kit.drum_at(0)->type != DrumType::SOUND) {
 		return "the kit's first row is not a sound row of the kit clip";
 	}
 	return ccMovesParam(s,
-	                    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.firstDrum->id()},
+	                    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
 	                                                      knobParam(params::LOCAL_LPF_FREQ)},
 	                    30, [&] { return row->paramManager.getPatchedParamSet()->getValue(params::LOCAL_LPF_FREQ); });
 }
@@ -1811,7 +1809,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 				continue;
 			}
 			f.kitIds.push_back(*o->id());
-			for (Drum* d = static_cast<Kit*>(o)->firstDrum; d != nullptr; d = d->next) {
+			for (Drum* d : static_cast<Kit*>(o)->drums()) {
 				f.drumIds.push_back(*d->id());
 				if (d->type == DrumType::SOUND) {
 					f.owners.push_back({ControlsAddress::Kind::DRUM, *d->id()});

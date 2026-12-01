@@ -1726,7 +1726,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	GateDrum drum;
 	{
 		AudioExcludedSection section;
-		drum.next = kit.firstDrum;
+		drum.next = kit.drum_at(0);
 		kit.firstDrum = &drum;
 		deluge::bridge::mark_topology_dirty();
 	}

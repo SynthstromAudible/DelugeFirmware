@@ -295,7 +295,7 @@ bool anySoundRegistered(Output const* first) {
 			}
 		}
 		else if (output->type == OutputType::KIT) {
-			for (Drum const* d = static_cast<Kit const*>(output)->firstDrum; d != nullptr; d = d->next) {
+			for (Drum const* d : static_cast<Kit const*>(output)->drums()) {
 				if (d->type == DrumType::SOUND && soundRegistered(static_cast<SoundDrum const*>(d))) {
 					return true;
 				}
@@ -1313,7 +1313,8 @@ void Song::assignMissingIds() {
 		// again.
 		adoptOutput(o);
 		if (o->type == OutputType::KIT) {
-			for (Drum* d = static_cast<Kit*>(o)->firstDrum; d != nullptr; d = d->next) {
+			std::vector<Drum*> listed; // the list: a drum with no id is in no row yet
+			for (Drum* d : static_cast<Kit*>(o)->list_of(listed)) {
 				if (!d->id()) {
 					d->setId(generateNewDrumId());
 				}
@@ -1502,7 +1503,7 @@ void Song::removeDocOutput(Output* output) {
 		project.output_structure.remove(*output->id());
 		deluge::bridge::forgetOutputMappings(*this, *output->id());
 		if (output->type == OutputType::KIT) { // a kit's rows go with it, their records too
-			for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 				if (drum->docDrum_ != nullptr) {
 					removeDocDrum(drum);
 					drum->docDrum_ = nullptr;
@@ -3121,7 +3122,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 		else if (output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)output;
 
-			for (Drum* drum = kit->firstDrum; drum; drum = drum->next) {
+			for (Drum* drum : kit->drums()) {
 				if (drum->type == DrumType::SOUND && drum->midiInput.containsSomething()
 				    && drum->midiInput.cable == &cable) {
 
@@ -4083,7 +4084,7 @@ void Song::syncSerialIdCountersFromLoaded() {
 	}
 	for (Output* output = live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type == OutputType::KIT) {
-			for (Drum* drum = ((Kit*)output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (Drum* drum : ((Kit*)output)->drums()) {
 				advancePast(drumIdCounter_, drum->id());
 			}
 		}
@@ -4118,7 +4119,7 @@ Drum* Song::drumForId(uint32_t id) {
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		for (Drum* drum = ((Kit*)output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : ((Kit*)output)->drums()) {
 			if (drum->id() == id) {
 				return drum;
 			}
@@ -4532,7 +4533,7 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 		// For Kits, ensure that every audio Drum has a ParamManager somewhere
 		if (output->type == OutputType::KIT) {
 			Kit* kit = (Kit*)output;
-			for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 					if (!live.param_backup.getPreferablyWithClip(soundDrum,

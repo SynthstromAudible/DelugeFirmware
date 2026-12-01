@@ -482,7 +482,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		nullifyUIs();
 		entry::discardShellDrumCreatorBeforeClose();
 		bool held = false;
-		for (const Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+		for (const Drum* d : kit->drums()) {
 			held = held || d == drum;
 		}
 		expect(held).to_be_true();

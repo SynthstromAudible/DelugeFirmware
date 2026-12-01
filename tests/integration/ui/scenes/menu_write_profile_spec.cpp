@@ -123,7 +123,7 @@ void write_phased(Phases& phases, Song& song, Kit& kit, std::string_view path, i
 	const auto* partner_row =
 	    partner.empty() ? nullptr : deluge::plugin::find_setting(deluge::instruments::classic::kSettings, partner);
 	const Target target{.kind = Target::Kind::SOUND, .path = path};
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		if (drum->type != DrumType::SOUND) {
 			continue;
 		}

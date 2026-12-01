@@ -66,8 +66,6 @@ public:
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	Drum* getFirstUnassignedDrum(InstrumentClip* clip);
 	~Kit() override;
-	int32_t getDrumIndex(Drum* drum);
-	Drum* getDrumFromIndex(int32_t index);
 	/// @brief The row whose id is @p id.
 	/// @param id A row's id.
 	/// @return The row, or nullptr when the kit has none with that id.
@@ -168,20 +166,27 @@ public:
 	[[nodiscard]] Drum* drum(deluge::project::KitRowId id) const noexcept { return pool_.find(id); }
 	/// @brief The kit's drums, by id and in no order (a walk that needs none: let-go, teardown).
 	[[nodiscard]] const deluge::model::DrumPool& pool() const noexcept { return pool_; }
+	/// @brief The kit's rows as they stand, created nowhere (a reader on a hot path or the render): its song's track's
+	///        record when one holds them, else the kit's own.
+	[[nodiscard]] const deluge::project::Kit& rows_view() const;
+	/// @brief The kit's drums in its rows' order (rows_view()), each from the pool.
+	[[nodiscard]] deluge::model::RowDrums drums() const { return deluge::model::RowDrums{*this}; }
+	/// @brief How many rows the kit has (rows_view()).
+	[[nodiscard]] int32_t row_count() const;
 	/// @brief [interaction] Calls @p fn(Drum&) for each row's drum, in row order (a row whose drum is not built yet
 	///        skipped).
 	template <class Fn>
 	void for_each_drum(Fn&& fn) {
-		for (const deluge::project::KitRow& row : rows().rows) {
-			if (Drum* found = pool_.find(row.id)) {
-				fn(*found);
-			}
+		for (Drum* drum : drums()) {
+			fn(*drum);
 		}
 	}
 	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
-	[[nodiscard]] Drum* drum_at(int32_t index);
+	[[nodiscard]] Drum* drum_at(int32_t index) const;
+	/// @brief Whether @p drum is one of the kit's.
+	[[nodiscard]] bool holds(const Drum* drum) const noexcept;
 	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
-	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum);
+	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;
 	/// @brief The kit's list as it stands, gathered into @p scratch (a reader with no song to ask the table of).
 	[[nodiscard]] std::span<Drum* const> list_of(std::vector<Drum*>& scratch) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).

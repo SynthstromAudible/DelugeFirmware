@@ -114,7 +114,7 @@ void forEachSettingAddress(
 			visitGroup({SettingGroupId::SOUND_ROUTING, *track}, track->output_id, nullptr);
 		}
 		if (output.type == OutputType::KIT) {
-			for (::Drum* drum = static_cast<::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit&>(output).drums()) {
 				if (const auto lane = deluge::bridge::laneAddressOf(*drum, song)) {
 					visitGroup({SettingGroupId::LANE, *lane}, lane->drum_id, nullptr);
 					if (drum->type == DrumType::SOUND) {
@@ -337,7 +337,7 @@ std::string outputMappingIncoherence(::Song& song, ::Output& output) {
 	if (output.type != OutputType::KIT) {
 		return {};
 	}
-	for (::Drum* drum = static_cast<::Kit&>(output).firstDrum; drum != nullptr; drum = drum->next) {
+	for (::Drum* drum : static_cast<::Kit&>(output).drums()) {
 		if (!drum->id()) {
 			continue;
 		}
@@ -399,7 +399,7 @@ std::string knobIndexIncoherence(::Song& song) {
 		}
 		awake.push_back({ControlsAddress::Kind::OUTPUT, *output->id()});
 		if (output->type == OutputType::KIT) {
-			for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
 				if (drum->id()) {
 					awake.push_back({ControlsAddress::Kind::DRUM, *drum->id()});
 				}

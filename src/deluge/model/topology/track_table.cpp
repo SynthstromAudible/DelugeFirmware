@@ -239,7 +239,8 @@ namespace {
 	if (record != nullptr && record->device.kit) {
 		const auto& rows = record->device.kit->rows;
 		std::size_t row = 0;
-		for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		std::vector<Drum*> listed;
+		for (const Drum* drum : kit.list_of(listed)) {
 			if (!drum->id()) {
 				continue;
 			}
@@ -273,7 +274,8 @@ namespace {
 [[nodiscard]] bool own_rows_agree(const ::Kit& kit) {
 	const auto& rows = kit.own_rows().rows;
 	std::size_t at = 0;
-	for (const Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	std::vector<Drum*> listed;
+	for (const Drum* drum : kit.list_of(listed)) {
 		if (!drum->id()) {
 			continue;
 		}

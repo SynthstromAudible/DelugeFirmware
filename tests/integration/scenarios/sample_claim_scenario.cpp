@@ -791,8 +791,9 @@ void checkPreviewPlays() {
 /// Remember every randomizer row's path, so a row the gesture must leave alone can be shown to still hold it.
 void recordRandomizeRows() {
 	int32_t index = 0;
-	for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum; drum != nullptr && index < kRandomizeDrumCount;
-	     drum = drum->next, index++) {
+	for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(index);
+	     drum != nullptr && index < kRandomizeDrumCount;
+	     drum = static_cast<Kit*>(g_kitClip->output)->drum_at(++index)) {
 		AudioFileHolder* holder = firstHolder(*static_cast<SoundDrum*>(drum), 0);
 		g_randomizeRowPaths[index] = (holder != nullptr) ? holder->filePath : "";
 	}
@@ -802,7 +803,7 @@ SoundDrum* kitDrum() {
 	if (g_kitClip == nullptr || g_kitClip->output == nullptr || g_kitClip->output->type != OutputType::KIT) {
 		return nullptr;
 	}
-	Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum;
+	Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(0);
 	return (drum != nullptr && drum->type == DrumType::SOUND) ? static_cast<SoundDrum*>(drum) : nullptr;
 }
 
@@ -927,7 +928,7 @@ void checkWaveTableKnobs(std::string_view lower, std::string_view upper, int32_t
 void checkSampleRows(Kit& kit) {
 	int32_t rows = 0;
 	int32_t pinned = 0;
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		if (drum->type != DrumType::SOUND) {
 			continue;
 		}
@@ -1037,8 +1038,9 @@ void prepareLeg() {
 			    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, kitClip);
 			int32_t drumIndex = 0;
 			int32_t rowsWithNotes = 0;
-			for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum;
-			     drum != nullptr && drumIndex < kRandomizeDrumCount; drum = drum->next, drumIndex++) {
+			for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(drumIndex);
+			     drum != nullptr && drumIndex < kRandomizeDrumCount;
+			     drum = static_cast<Kit*>(g_kitClip->output)->drum_at(++drumIndex)) {
 				ModelStackWithNoteRow* rowStack = kitClip->getNoteRowForDrum(modelStack, drum);
 				NoteRow* row = (rowStack != nullptr) ? rowStack->getNoteRowAllowNull() : nullptr;
 				if (row == nullptr) {
@@ -1098,9 +1100,9 @@ void prepareLeg() {
 				setupFailed("randomize-stall", "the randomizer kit clip is missing");
 				return;
 			}
-			Drum* first = static_cast<Kit*>(g_kitClip->output)->firstDrum;
-			Drum* second = (first != nullptr) ? first->next : nullptr;
-			Drum* third = (second != nullptr) ? second->next : nullptr;
+			Drum* first = static_cast<Kit*>(g_kitClip->output)->drum_at(0);
+			Drum* second = static_cast<Kit*>(g_kitClip->output)->drum_at(1);
+			Drum* third = static_cast<Kit*>(g_kitClip->output)->drum_at(2);
 			AudioFileHolder* kept = (first != nullptr) ? firstHolder(*static_cast<SoundDrum*>(first), 0) : nullptr;
 			AudioFileHolder* held = (second != nullptr) ? firstHolder(*static_cast<SoundDrum*>(second), 0) : nullptr;
 			AudioFileHolder* after = (third != nullptr) ? firstHolder(*static_cast<SoundDrum*>(third), 0) : nullptr;
@@ -1292,7 +1294,7 @@ bool openLeg() {
 		    || g_importKitClip->output->type != OutputType::KIT) {
 			return setupFailed("import-kit", "no kit clip could be created from the import preset");
 		}
-		Drum* drum = static_cast<Kit*>(g_importKitClip->output)->firstDrum;
+		Drum* drum = static_cast<Kit*>(g_importKitClip->output)->drum_at(0);
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-kit", "the import kit has no sound drum");
 		}
@@ -1303,7 +1305,7 @@ bool openLeg() {
 		    || g_importGateClip->output->type != OutputType::KIT) {
 			return setupFailed("import-gate", "no kit clip could be created from the import gate preset");
 		}
-		Drum* drum = static_cast<Kit*>(g_importGateClip->output)->firstDrum;
+		Drum* drum = static_cast<Kit*>(g_importGateClip->output)->drum_at(0);
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-gate", "the import gate kit has no sound drum");
 		}
@@ -1314,7 +1316,7 @@ bool openLeg() {
 		    || g_importEmptyClip->output->type != OutputType::KIT) {
 			return setupFailed("import-empty", "no kit clip could be created from the empty import preset");
 		}
-		Drum* drum = static_cast<Kit*>(g_importEmptyClip->output)->firstDrum;
+		Drum* drum = static_cast<Kit*>(g_importEmptyClip->output)->drum_at(0);
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-empty", "the empty import kit has no sound drum");
 		}
@@ -1588,7 +1590,7 @@ void actShellSlice() {
 	scene.open(std::nullopt);
 	if (g_leg == Leg::ShellSliceBack) {
 		// A first drum that holds no file, as a brand-new kit's has: main dereferences its missing sample here.
-		auto* drum = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->firstDrum);
+		auto* drum = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->drum_at(0));
 		auto* range = static_cast<MultisampleRange*>(drum->getOrCreateFirstRange(0));
 		range->sampleHolder.setAudioFile(nullptr);
 		const uint64_t start = range->sampleHolder.startPos;
@@ -1915,8 +1917,7 @@ void actLeg() {
 /// The file the randomizer's stall leg's second row was given, whose load the loader holds: any file of its folder,
 /// as the randomizer picks one at random.
 std::string randomizeStallHeldPath() {
-	Drum* first = static_cast<Kit*>(g_kitClip->output)->firstDrum;
-	Drum* second = (first != nullptr) ? first->next : nullptr;
+	Drum* second = static_cast<Kit*>(g_kitClip->output)->drum_at(1);
 	AudioFileHolder* holder = (second != nullptr) ? firstHolder(*static_cast<SoundDrum*>(second), 0) : nullptr;
 	return (holder != nullptr) ? holder->filePath : std::string{kRandomizeStallSample};
 }
@@ -1976,7 +1977,7 @@ bool legEnded() {
 void checkRegionSlice(const char* stage) {
 	int32_t drums = 0;
 	int32_t boundToSlice = 0;
-	for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : static_cast<Kit*>(g_kitClip->output)->drums()) {
 		drums++;
 		if (drum->type != DrumType::SOUND) {
 			continue;
@@ -2005,13 +2006,13 @@ void checkRegionSlice(const char* stage) {
 void checkManualSlice(const char* stage) {
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
 	int32_t drums = 0;
-	for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit->drums()) {
 		drums++;
 	}
 	int32_t boundToSlice = 0;
 	int32_t painted = 0;
 	for (int32_t i = 0; i < kManualSliceCount && i < drums; i++) {
-		Drum* drum = kit->getDrumFromIndex(i);
+		Drum* drum = kit->drum_at(i);
 		if (drum->type != DrumType::SOUND) {
 			continue;
 		}
@@ -2352,7 +2353,7 @@ void checkLeg() {
 	case Leg::ShellSliceFail: {
 		deluge_audio_load_set_latency_ms(0);
 		int32_t drums = 0;
-		for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(g_kitClip->output)->drums()) {
 			drums++;
 		}
 		const bool ended = g_shellEnded && !deluge::gui::ui::shellSlicerBusy();
@@ -2368,7 +2369,7 @@ void checkLeg() {
 		deluge_audio_load_set_latency_ms(0);
 		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		int32_t drums = 0;
-		for (Drum* drum = static_cast<Kit*>(g_importGateClip->output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(g_importGateClip->output)->drums()) {
 			drums++;
 		}
 		const bool completed = drums == kImportGateCount && !browserOnTop();
@@ -2391,7 +2392,7 @@ void checkLeg() {
 		// its one drum, the browser closes onto the clip view, and no error shows. Its sort area of no samples must not
 		// be a zero-byte allocation, which our allocator answers with null (INSUFFICIENT_RAM).
 		int32_t drums = 0;
-		for (Drum* drum = static_cast<Kit*>(g_importEmptyClip->output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(g_importEmptyClip->output)->drums()) {
 			drums++;
 		}
 		const bool browserClosed = !browserOnTop();
@@ -2454,7 +2455,7 @@ void checkLeg() {
 			auto* kit = static_cast<Kit*>(g_importKitClip->output);
 			int32_t drums = 0;
 			int32_t matched = 0;
-			for (Drum* drum = kit->firstDrum; drum != nullptr; drum = drum->next, drums++) {
+			for (Drum* drum = kit->drum_at(drums); drum != nullptr; drum = kit->drum_at(++drums)) {
 				if (drum->type != DrumType::SOUND) {
 					continue;
 				}
@@ -2558,9 +2559,9 @@ void checkLeg() {
 	}
 	case Leg::RandomizeStall: {
 		deluge_audio_load_set_latency_ms(0);
-		auto* first = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->firstDrum);
-		auto* second = static_cast<SoundDrum*>(first->next);
-		auto* third = static_cast<SoundDrum*>(second->next);
+		auto* first = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->drum_at(0));
+		auto* second = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->drum_at(1));
+		auto* third = static_cast<SoundDrum*>(static_cast<Kit*>(g_kitClip->output)->drum_at(2));
 		AudioFileHolder* kept = firstHolder(*first, 0);
 		AudioFileHolder* held = firstHolder(*second, 0);
 		const bool keptFirst = kept != nullptr && kept->audioFile != nullptr && kept->filePath == kRandomizeStallKept
@@ -2638,8 +2639,9 @@ void checkLeg() {
 		int32_t randomized = 0;
 		int32_t untouched = 0;
 		int32_t index = 0;
-		for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->firstDrum;
-		     drum != nullptr && index < kRandomizeDrumCount; drum = drum->next, index++) {
+		for (Drum* drum = static_cast<Kit*>(g_kitClip->output)->drum_at(index);
+		     drum != nullptr && index < kRandomizeDrumCount;
+		     drum = static_cast<Kit*>(g_kitClip->output)->drum_at(++index)) {
 			AudioFileHolder* holder = firstHolder(*static_cast<SoundDrum*>(drum), 0);
 			const bool eligible = (g_leg == Leg::RandomizeAll) ? (index < kRandomizeEligible) : (index == 0);
 			const bool inFolder =

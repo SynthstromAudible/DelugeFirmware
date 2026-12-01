@@ -2279,7 +2279,7 @@ void pasteTarget(Song* song) {
 
 int32_t drumCount(Kit* kit) {
 	int32_t n = 0;
-	for (Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+	for (Drum* d : kit->drums()) {
 		n++;
 	}
 	return n;
@@ -2503,12 +2503,12 @@ void kitRowEditsTarget(Song* song) {
 	// Moved to the front first, so its place is one an undo must restore
 	deluge::edits::writes::move_kit_row(ctx, *kit, kitRow, 0);
 	std::vector<const Drum*> order;
-	for (const Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+	for (const Drum* d : kit->drums()) {
 		order.push_back(d);
 	}
 	const auto kit_order = [&] {
 		std::vector<const Drum*> now;
-		for (const Drum* d = kit->firstDrum; d != nullptr; d = d->next) {
+		for (const Drum* d : kit->drums()) {
 			now.push_back(d);
 		}
 		return now;
@@ -2558,7 +2558,7 @@ void kitRowWritesTarget(Song* song) {
 
 	deluge::edits::writes::move_kit_row(ctx, *kit, *added, 0);
 	check_topology("kit-row-writes move");
-	check(kit->firstDrum == drum, "kit-row-writes: the drum is first, as its row");
+	check(kit->drum_at(0) == drum, "kit-row-writes: the drum is first, as its row");
 
 	NoteRow& row = clip->noteRows[0];
 	const std::optional<deluge::project::KitRowId> was = row.doc_kit_row();
@@ -2660,7 +2660,7 @@ void kitSaveTarget(Song* song) {
 	deluge::edits::Context ctx{*song, song->project};
 	const auto added = deluge::edits::writes::add_kit_row(
 	    ctx, *kit, 0, deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "UNUSED"});
-	check(added.has_value() && kit->firstDrum != nullptr && kit->firstDrum->id() == std::to_underlying(*added),
+	check(added.has_value() && kit->drum_at(0) != nullptr && kit->drum_at(0)->id() == std::to_underlying(*added),
 	      "kit-save: an unplayed row leads the kit");
 	if (!added) {
 		return;
@@ -2673,7 +2673,8 @@ void kitSaveTarget(Song* song) {
 	check(kit->drumWithId(std::to_underlying(*added)) == nullptr, "kit-save: the unplayed row's drum is dropped");
 	check(!song->live.drum_hibernation.holds(*added), "kit-save: and let go of");
 	check(song->project.drum_structure.find(std::to_underlying(*added)) == nullptr, "kit-save: its record goes");
-	const Drum* listed = kit->firstDrum;
+	int32_t place = 0;
+	const Drum* listed = kit->drum_at(place);
 	std::vector<const Drum*> seen;
 	bool ordered = true;
 	for (const NoteRow& row : static_cast<InstrumentClip*>(song->getClipWithOutput(kit, false, nullptr))->noteRows) {
@@ -2682,7 +2683,7 @@ void kitSaveTarget(Song* song) {
 		}
 		seen.push_back(row.drum);
 		ordered = ordered && listed == row.drum;
-		listed = listed != nullptr ? listed->next : nullptr;
+		listed = kit->drum_at(++place);
 	}
 	check(ordered, "kit-save: the kit's drums are its first clip's rows' order");
 }
@@ -2962,7 +2963,7 @@ void exactAddressTarget(Song* song) {
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
 			if (drum->type != DrumType::SOUND) {
 				continue;
 			}

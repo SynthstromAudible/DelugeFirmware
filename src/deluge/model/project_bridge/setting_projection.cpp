@@ -66,12 +66,7 @@ using serialization::Value;
 	if (output == nullptr || output->type != OutputType::KIT) {
 		return nullptr;
 	}
-	for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
-		if (drum->id() == drum_id) {
-			return drum;
-		}
-	}
-	return nullptr;
+	return static_cast<::Kit*>(output)->drum(project::KitRowId{drum_id});
 }
 
 /// @brief The song's clip with durable id @p id and type @p type.

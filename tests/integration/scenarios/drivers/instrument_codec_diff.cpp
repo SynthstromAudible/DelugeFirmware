@@ -153,7 +153,8 @@ void collect(Output& output, Song& song, const std::string& label, const Value* 
 	auto readChildren = readSources != nullptr ? deluge::serialization::children(*readSources) : decltype(children){};
 	size_t index = 0;
 	int32_t drumIndex = 0;
-	for (Drum* drum = static_cast<Kit&>(output).firstDrum; drum != nullptr; drum = drum->next, drumIndex++) {
+	for (Drum* drum = static_cast<Kit&>(output).drum_at(drumIndex); drum != nullptr;
+	     drum = static_cast<Kit&>(output).drum_at(++drumIndex)) {
 		if (index >= children.size()) {
 			break;
 		}

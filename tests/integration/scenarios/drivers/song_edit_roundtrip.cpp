@@ -243,7 +243,7 @@ void forEachBoundSound(Song& song, F&& f) {
 				f(*sound);
 			}
 			else if (o->type == OutputType::KIT) {
-				for (Drum* d = static_cast<Kit*>(o)->firstDrum; d != nullptr; d = d->next) {
+				for (Drum* d : static_cast<Kit*>(o)->drums()) {
 					if (d->type == DrumType::SOUND) {
 						Sound* sound = static_cast<SoundDrum*>(d);
 						f(*sound);

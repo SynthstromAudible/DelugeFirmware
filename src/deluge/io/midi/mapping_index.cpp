@@ -115,11 +115,9 @@ void MappingSnapshot::copyOwners(::Song& song) {
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
-		uint32_t ordinal = 0;
-		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next, ordinal++) {
-			if (drum->id()) {
-				rows.push_back({*drum->id(), *output->id(), ordinal});
-			}
+		uint32_t ordinal = 0; // a row's place in its kit's rows
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+			rows.push_back({*drum->id(), *output->id(), ordinal++});
 		}
 	}
 	for (int32_t c = 0; c < std::ssize(song.live.clips.session_clips); c++) {

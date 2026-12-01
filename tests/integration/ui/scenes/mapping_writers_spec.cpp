@@ -175,7 +175,7 @@ Kit* makeKitWithRows(spec::SongFixture& f, int rows, std::vector<MIDIDrum*>* dru
 
 /// @brief Whether every row of @p kit plays what the table holds for it.
 bool rowsMatch(::Song& song, Kit& kit) {
-	for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+	for (Drum* drum : kit.drums()) {
 		if (!drum->id() || !fieldMatches(song, DrumMuteTarget{*drum->id()}, drum->muteMIDICommand)
 		    || !fieldMatches(song, LaneInputTarget{*drum->id()}, drum->midiInput)) {
 			return false;
@@ -450,7 +450,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		f.song->replaceInstrument(oldKit, newKit);
 		expect(rowsMatch(*f.song, *oldKit)).to_be_true();
 		expect(rowsMatch(*f.song, *newKit)).to_be_true();
-		expect(newKit->firstDrum->muteMIDICommand.containsSomething()).to_be_true();
+		expect(newKit->drum_at(0)->muteMIDICommand.containsSomething()).to_be_true();
 	});
 
 	it("keeps each row's entry and field the same through a kit, a synth and a kit again", _ {
@@ -465,7 +465,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		scrollToFirstRow(f);
 		Kit* newKit = makeKitWithRows(f, 1);
 		f.song->replaceInstrument(synth, newKit);
-		expect(newKit->firstDrum->muteMIDICommand.equalsNoteOrCC(nullptr, 1, 36)).to_be_true();
+		expect(newKit->drum_at(0)->muteMIDICommand.equalsNoteOrCC(nullptr, 1, 36)).to_be_true();
 		expect(rowsMatch(*f.song, *newKit)).to_be_true();
 	});
 
@@ -483,7 +483,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const Error error = f.clip->changeInstrument(setupModelStackWithTimelineCounter(memory, f.song, f.clip), other,
 		                                             nullptr, InstrumentRemoval::NONE);
 		expect(static_cast<int>(error)).to_equal(static_cast<int>(Error::NONE));
-		expect(other->firstDrum->muteMIDICommand.equalsNoteOrCC(nullptr, 1, 36)).to_be_true();
+		expect(other->drum_at(0)->muteMIDICommand.equalsNoteOrCC(nullptr, 1, 36)).to_be_true();
 		expect(rowsMatch(*f.song, *other)).to_be_true();
 	});
 

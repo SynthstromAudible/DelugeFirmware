@@ -28,7 +28,7 @@ LIST_FUNCTIONS = {
     "sync_pool",
 }
 # The reads of a kit's firstDrum outside its list functions. Never raise it.
-KIT_DRUM_LIST_READS = 166
+KIT_DRUM_LIST_READS = 8
 
 
 def _strip_comments(text: str) -> str:

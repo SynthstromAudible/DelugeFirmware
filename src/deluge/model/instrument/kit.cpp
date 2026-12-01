@@ -106,16 +106,48 @@ void Kit::resolve_selected_drum() {
 	}
 }
 
-Drum* Kit::drum_at(int32_t index) {
-	const auto& rows = this->rows().rows;
+const deluge::project::Kit& Kit::rows_view() const {
+	if (rows_song_ != nullptr && id()) {
+		const deluge::project::Track* track = rows_song_->project.topology.track(deluge::project::TrackId{*id()});
+		if (track != nullptr && track->device.kit) {
+			return *track->device.kit;
+		}
+	}
+	return own_rows_;
+}
+
+int32_t Kit::row_count() const {
+	return static_cast<int32_t>(std::ssize(rows_view().rows));
+}
+
+Drum* deluge::model::RowDrums::iterator::operator*() const {
+	return kit_->drum_at(at_);
+}
+
+bool deluge::model::RowDrums::iterator::done() const {
+	return at_ < 0 || at_ >= kit_->row_count();
+}
+
+void deluge::model::RowDrums::iterator::skip() {
+	while (!done() && kit_->drum_at(at_) == nullptr) {
+		++at_;
+	}
+}
+
+bool Kit::holds(const Drum* drum) const noexcept {
+	return drum != nullptr && drum->id() && pool_.find(deluge::project::KitRowId{*drum->id()}) == drum;
+}
+
+Drum* Kit::drum_at(int32_t index) const {
+	const auto& rows = rows_view().rows;
 	return index >= 0 && index < std::ssize(rows) ? pool_.find(rows[index].id) : nullptr;
 }
 
-std::optional<int32_t> Kit::index_of(const Drum* drum) {
+std::optional<int32_t> Kit::index_of(const Drum* drum) const {
 	if (drum == nullptr || !drum->id()) {
 		return std::nullopt;
 	}
-	const auto& rows = this->rows().rows;
+	const auto& rows = rows_view().rows;
 	const auto at = std::ranges::find(rows, deluge::project::KitRowId{*drum->id()}, &deluge::project::KitRow::id);
 	return at != rows.end() ? std::optional{static_cast<int32_t>(at - rows.begin())} : std::nullopt;
 }
@@ -197,7 +229,7 @@ Kit::~Kit() {
 	// A kit destroyed in a song takes its rows' records with it (each sound row takes its state back first), as their
 	// removal one by one does. Guarded as drumRemoved is: whole-song teardown drops the project wholesale.
 	if (currentSong != nullptr) {
-		for (Drum* drum = firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : pool_.unordered()) {
 			if (drum->docDrum_ != nullptr) {
 				currentSong->removeDocDrum(drum);
 				drum->docDrum_ = nullptr;
@@ -280,7 +312,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 		}
 	}
 	const std::size_t fromRows = order.size();
-	for (Drum* thisDrum = firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (std::ranges::contains(order, thisDrum)) {
 			continue;
 		}
@@ -467,7 +499,9 @@ doReadDrum:
 	}
 
 	if (selectedDrumIndex != -1) {
-		select_drum(getDrumFromIndex(selectedDrumIndex));
+		// An index past the drums selects the first, as the file's position form always has
+		Drum* selected = drum_at(selectedDrumIndex);
+		select_drum(selected != nullptr ? selected : drum_at(0));
 	}
 	deluge::model::readEffectsFromElement(*effectsOwner(), *element, song->getInputTickMagnitude());
 
@@ -522,7 +556,7 @@ deluge::storage::Walk Kit::walkSampleDemands(deluge::storage::SampleLoadVisitor&
 	visitor.beginInstrumentScope(dirPath, name, ThingType::KIT, deluge::storage::ScopeRule::WhenReading);
 	AudioEngine::logAction("Kit::loadAllSamples");
 	deluge::storage::Walk walk = deluge::storage::Walk::Continue;
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (visitor.drumCheckpoint() == deluge::storage::Walk::Stop
 		    || thisDrum->walkSampleDemands(visitor) == deluge::storage::Walk::Stop) {
 			walk = deluge::storage::Walk::Stop;
@@ -673,7 +707,7 @@ void Kit::drumRemoved(Drum* drum) {
 }
 
 Drum* Kit::getFirstUnassignedDrum(InstrumentClip* clip) {
-	for (Drum* thisDrum = firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (!clip->getNoteRowForDrum(thisDrum)) {
 			return thisDrum;
 		}
@@ -682,33 +716,12 @@ Drum* Kit::getFirstUnassignedDrum(InstrumentClip* clip) {
 	return nullptr;
 }
 
-int32_t Kit::getDrumIndex(Drum* drum) {
-	int32_t index = 0;
-	Drum* thisDrum;
-	for (thisDrum = firstDrum; thisDrum && thisDrum != drum; thisDrum = thisDrum->next) {
-		index++;
-	}
-	return thisDrum ? index : -1;
-}
-
-Drum* Kit::getDrumFromIndex(int32_t index) {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
-		if (index == 0) {
-			return thisDrum;
-		}
-		index--;
-	}
-
-	// Drum not found. Just return the first one
-	return firstDrum;
-}
-
 Drum* Kit::drumWithId(uint32_t id) const {
 	return pool_.find(deluge::project::KitRowId{id});
 }
 
 Drum* Kit::getDrumFromName(std::string_view name, bool onlyIfNoNoteRow) {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 
 		if (onlyIfNoNoteRow && thisDrum->noteRowAssignedTemp) {
 			continue;
@@ -723,7 +736,7 @@ Drum* Kit::getDrumFromName(std::string_view name, bool onlyIfNoNoteRow) {
 }
 
 void Kit::cutAllSound() {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		thisDrum->killAllVoices();
 	}
 }
@@ -1076,13 +1089,13 @@ void Kit::beenEdited(bool shouldMoveToEmptySlot) {
 }
 
 void Kit::choke() {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		thisDrum->choke(nullptr);
 	}
 }
 
 void Kit::resyncLFOs(bool reset_state) {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum && thisDrum->type == DrumType::SOUND) {
 			((SoundDrum*)thisDrum)->resyncGlobalLFOs(reset_state);
 		}
@@ -1113,7 +1126,7 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 
 	setupPatching(modelStackWithTimelineCounter);
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum->type == DrumType::SOUND) {
 
 			SoundDrum* soundDrum = (SoundDrum*)thisDrum;
@@ -1160,7 +1173,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 	}
 
 	else {
-		for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+		for (Drum* thisDrum : drums()) {
 			if (thisDrum->type == DrumType::SOUND) {
 
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
@@ -1214,7 +1227,7 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 				}
 			}
 		}
-		for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+		for (Drum* thisDrum : drums()) {
 			if (!thisDrum->noteRowAssignedTemp) {
 				thisDrum->drumWontBeRenderedForAWhile();
 			}
@@ -1228,7 +1241,7 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 void Kit::prepareForHibernationOrDeletion() {
 	deluge::model::chainWontRender(*effectsOwner());
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		thisDrum->prepareForHibernation();
 	}
 }
@@ -1242,7 +1255,7 @@ void Kit::deleteBackedUpParamManagers(Song* song) {
 		song->project.backed_params.removeOwner(deluge::project::OwnerId::instrument(*ownId));
 	}
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum->type == DrumType::SOUND) {
 			song->live.param_backup.deleteFor(*thisDrum);
 			if (std::optional<uint32_t> drumId = thisDrum->id()) {
@@ -1522,7 +1535,7 @@ GateDrum* Kit::getGateDrumForChannel(int32_t gateChannel) {
 }
 
 void Kit::resetDrumTempValues() {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		thisDrum->noteRowAssignedTemp = 0;
 	}
 }
@@ -1692,7 +1705,7 @@ void Kit::offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTi
 		return;
 	}
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		MIDIMatchType match = thisDrum->midiInput.checkMatch(&cable, channel);
 		receivedPitchBendForDrum(modelStackWithTimelineCounter, thisDrum, data1, data2, match, channel, doingMidiThru);
 	}
@@ -1741,7 +1754,7 @@ void Kit::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineC
 		return;
 	}
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		MIDIMatchType match = thisDrum->midiInput.checkMatch(&cable, channel);
 		if (match == MIDIMatchType::MPE_MASTER || match == MIDIMatchType::MPE_MEMBER) {
 			// this will make sure that the channel matches the drums last received one
@@ -1806,7 +1819,7 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 	}
 
 	// clip can be null (no active Clip); this Kit is its output anyway
-	for (Drum* thisDrum = getDrumFromIndex(0); thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		receivedMPEYForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
 	}
 }
@@ -1816,9 +1829,7 @@ void Kit::receivedAftertouchForKit(ModelStackWithTimelineCounter* modelStackWith
                                    bool* doingMidiThru) {
 	// Channel pressure message...
 	if (noteCode == -1) {
-		Drum* firstDrum = getDrumFromIndex(0);
-		for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
-			int32_t level = BEND_RANGE_FINGER_LEVEL;
+		for (Drum* thisDrum : drums()) {
 			receivedAftertouchForDrum(modelStackWithTimelineCounter, thisDrum, match, channel, value);
 		}
 	}
@@ -1866,7 +1877,7 @@ void Kit::offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithT
 		return;
 	}
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		int32_t level = BEND_RANGE_FINGER_LEVEL;
 		if (noteCode == -1) { // Channel pressure message...
 			MIDIMatchType match = thisDrum->midiInput.checkMatch(&cable, channel);
@@ -1895,7 +1906,7 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 	// TODO: Hmm, for non-MPE instruments we'd want to use this kind of bend range update and just paste it into
 	// BEND_RANGE_FINGER_LEVEL though...
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum->midiInput.equalsChannelOrZone(&cable, channelOrZone)) {
 
 			if (activeClip) {
@@ -1926,7 +1937,7 @@ void Kit::stopAnyAuditioning(ModelStack* modelStack) {
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(activeClip);
 
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum->auditioned) {
 			ModelStackWithNoteRow* modelStackWithNoteRow =
 			    activeClip ? ((InstrumentClip*)activeClip)->getNoteRowForDrum(modelStackWithTimelineCounter, thisDrum)
@@ -1938,7 +1949,7 @@ void Kit::stopAnyAuditioning(ModelStack* modelStack) {
 }
 
 bool Kit::isAnyAuditioningHappening() {
-	for (Drum* thisDrum = firstDrum; thisDrum; thisDrum = thisDrum->next) {
+	for (Drum* thisDrum : drums()) {
 		if (thisDrum->auditioned) {
 			return true;
 		}
@@ -2032,8 +2043,6 @@ gotParamManager:
 		activeClip->expectEvent(); // Because the absence of auditioning here means sequenced notes may play
 	}
 }
-
-// for (Drum* drum = firstDrum; drum; drum = drum->next) {
 
 /// for a kit we have two types of automation: with Affect Entire and without Affect Entire
 ModelStackWithAutoParam* Kit::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,

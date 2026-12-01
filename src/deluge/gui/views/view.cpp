@@ -2158,7 +2158,7 @@ getOut:
 #if ALPHA_OR_BETA_VERSION
 		if (newInstrument->type == OutputType::KIT) {
 			Kit* kit = (Kit*)newInstrument;
-			for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 					if (!modelStack->song->live.param_backup.getPreferablyWithClip(

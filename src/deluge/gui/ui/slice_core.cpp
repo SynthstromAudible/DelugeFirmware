@@ -93,13 +93,13 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 		audition_load_.cancel();
 		// A press may have pointed the row at the slicer's file for a load this release drops: its record and slot say
 		// what it holds.
-		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->firstDrum), 0);
+		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->drum_at(0)), 0);
 		sound_audition(target);
 		return;
 	}
 
 	Kit* kit = getCurrentKit();
-	SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 	MultisampleRange* range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
 	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar("1"));
 	deluge::edits::settingFor(*drum, "osc1/loopMode",
@@ -129,7 +129,7 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 
 void SliceCore::sound_audition(const AuditionTarget& target) {
 	if (target.on) {
-		SoundDrum* drum = (SoundDrum*)getCurrentKit()->firstDrum;
+		SoundDrum* drum = (SoundDrum*)getCurrentKit()->drum_at(0);
 		(void)drum->getOrCreateFirstRange(0);
 		(void)deluge::edits::editRange(*drum, 0, 0, [&](synth::SourceRange& range) {
 			range.zone.start = target.startPoint;
@@ -165,19 +165,19 @@ void SliceCore::tick_audition() {
 			display->displayError(Error::SD_CARD);
 		}
 		// The press pointed the first drum at the file: its record says so, landed or not.
-		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->firstDrum), 0);
+		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->drum_at(0)), 0);
 		return;
 	}
 	// Bound, or Empty: a holder the lookup left empty sounds nothing, as it always has, with no error. The press
 	// pointed the first drum at the file and the load gave it the file's length: its record says so before the
 	// audition's zone is set on it.
-	deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->firstDrum), 0);
+	deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->drum_at(0)), 0);
 	sound_audition(outcome->payload);
 }
 
 void SliceCore::unbind_first_drum() {
 	Kit* kit = getCurrentKit();
-	SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 	drum->killAllVoices();
 	if (std::ssize(drum->sourceResources[0].ranges)) {
 		MultisampleRange* range = (MultisampleRange*)drum->sourceResources[0].ranges.getElement(0);
@@ -188,12 +188,12 @@ void SliceCore::unbind_first_drum() {
 }
 
 void SliceCore::kill_voices() {
-	getCurrentKit()->firstDrum->killAllVoices();
+	getCurrentKit()->drum_at(0)->killAllVoices();
 }
 
 bool SliceCore::restore_full_range() {
 	kill_voices();
-	SoundDrum* soundDrum = static_cast<SoundDrum*>(getCurrentKit()->firstDrum);
+	SoundDrum* soundDrum = static_cast<SoundDrum*>(getCurrentKit()->drum_at(0));
 	MultisampleRange* range = static_cast<MultisampleRange*>(soundDrum->getOrCreateFirstRange(0));
 	const Sample* sample = static_cast<const Sample*>(range->sampleHolder.audioFile);
 	// A first drum that never held a file (manual mode left with nothing auditioned on a fresh kit) has no whole
@@ -215,7 +215,7 @@ std::optional<int32_t> SliceCore::play_position() {
 
 	MultisampleRange* range;
 	Kit* kit = getCurrentKit();
-	SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 
 	if (getCurrentClip()->type == ClipType::INSTRUMENT && drum->hasActiveVoices()) {
 		range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
@@ -295,10 +295,10 @@ std::optional<SliceCore::SliceEnd> SliceCore::tick_slice() {
 			// The drums do_slice() made, in order: the loop indexes them, so it runs only once they all exist.
 			Kit* kit = getCurrentKit();
 			const auto* first =
-			    static_cast<MultisampleRange*>(static_cast<SoundDrum*>(kit->firstDrum)->getOrCreateFirstRange(0));
+			    static_cast<MultisampleRange*>(static_cast<SoundDrum*>(kit->drum_at(0))->getOrCreateFirstRange(0));
 			const uint32_t length = static_cast<const Sample*>(first->sampleHolder.audioFile)->lengthInSamples;
 			for (int32_t i = 0; i < pending_.sliceCount; i++) {
-				SoundDrum* soundDrum = static_cast<SoundDrum*>(kit->getDrumFromIndex(i));
+				SoundDrum* soundDrum = static_cast<SoundDrum*>(kit->drum_at(i));
 				(void)soundDrum->getOrCreateFirstRange(0);
 				(void)deluge::edits::editRange(*soundDrum, 0, 0, [&](synth::SourceRange& range) {
 					range.zone.start = pending_.manualPoints[i].startPos;
@@ -309,9 +309,8 @@ std::optional<SliceCore::SliceEnd> SliceCore::tick_slice() {
 		}
 		return SliceEnd{.landed = true, .error = Error::NONE};
 	}
-	// No drums were made, so nothing is painted: Kit::getDrumFromIndex() answers the first drum for an index past the
-	// end, so a paint loop here would write every slice's points onto that one drum. The first drum names the file,
-	// landed or not, and its record says so.
+	// No drums were made, so nothing is painted: the paint loop indexes the slices' drums, which do not exist. The
+	// first drum names the file, landed or not, and its record says so.
 	deluge::edits::recordRanges(*target_.sound, target_.sourceIndex);
 	return SliceEnd{.landed = false, .error = (outcome->result == Result::Empty) ? outcome->error : Error::SD_CARD};
 }

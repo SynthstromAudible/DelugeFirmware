@@ -20,10 +20,12 @@
 #include "project/topology/ids.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 class Drum;
+class Kit;
 
 namespace deluge::model {
 
@@ -46,6 +48,52 @@ public:
 
 private:
 	std::vector<Drum*> drums_; ///< Sorted by id: a kit holds at most a few hundred drums.
+};
+
+/// @brief A kit's drums in its rows' order: each row's drum from the pool, a row whose drum is not built skipped. It
+///        reads the kit's rows afresh at every step, so a walk whose steps write the records (a refresh replaces them)
+///        goes on by place, as an index walk would; and it allocates nothing, so a hot path or the render can use it.
+class RowDrums {
+public:
+	/// @brief Forward iterator over the rows' drums.
+	class iterator {
+	public:
+		using value_type = Drum*;
+		using difference_type = std::ptrdiff_t;
+		iterator() = default;
+		/// @param kit The kit; @p at its first row to look at (or -1 for the end).
+		iterator(const ::Kit* kit, int32_t at) : kit_(kit), at_(at) { skip(); }
+		[[nodiscard]] Drum* operator*() const;
+		iterator& operator++() {
+			++at_;
+			skip();
+			return *this;
+		}
+		iterator operator++(int) {
+			iterator was = *this;
+			++*this;
+			return was;
+		}
+		[[nodiscard]] bool operator==(const iterator& other) const {
+			return done() ? other.done() : !other.done() && at_ == other.at_;
+		}
+
+	private:
+		[[nodiscard]] bool done() const;
+		void skip();
+		const ::Kit* kit_{nullptr};
+		int32_t at_{-1};
+	};
+
+	/// @param kit The kit whose drums to walk.
+	explicit RowDrums(const ::Kit& kit) : kit_(&kit) {}
+	[[nodiscard]] iterator begin() const { return {kit_, 0}; }
+	[[nodiscard]] iterator end() const { return {kit_, -1}; }
+	/// @brief Whether no row has a drum.
+	[[nodiscard]] bool empty() const { return begin() == end(); }
+
+private:
+	const ::Kit* kit_;
 };
 
 } // namespace deluge::model

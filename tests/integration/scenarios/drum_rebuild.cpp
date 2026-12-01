@@ -128,7 +128,7 @@ DrumRebuildCounts rebuild_every_drum(::Song& song) {
 		}
 		auto& kit = static_cast<Kit&>(*output);
 		std::vector<Drum*> drums;
-		for (Drum* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+		for (Drum* drum : kit.drums()) {
 			if (drum->id()) {
 				drums.push_back(drum);
 			}

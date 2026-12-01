@@ -5200,20 +5200,13 @@ Drum* InstrumentClipView::flipThroughAvailableDrums(int32_t newOffset, Drum* dru
 }
 
 Drum* InstrumentClipView::getNextDrum(Drum* oldDrum, bool mayBeNone) {
+	// The drum after @p oldDrum in the kit's rows, the first after none, none after the last
+	Kit* kit = getCurrentKit();
 	if (oldDrum == nullptr) {
-		Drum* newDrum = getCurrentKit()->firstDrum;
-		/*
-		if (newDrum == NULL) {
-		    newDrum = (Drum*)0xFFFFFFFF;
-		}
-		*/
-		return newDrum;
+		return kit->drum_at(0);
 	}
-	// if (oldDrum == (Drum*)0xFFFFFFFF) return NULL;
-
-	Drum* nextDrum = ((SoundDrum*)oldDrum)->next;
-	// if (!nextDrum) nextDrum = (Drum*)0xFFFFFFFF;
-	return nextDrum;
+	const std::optional<int32_t> at = kit->index_of(oldDrum);
+	return at ? kit->drum_at(*at + 1) : nullptr;
 }
 
 int32_t InstrumentClipView::getYVisualFromYDisplay(int32_t yDisplay) {

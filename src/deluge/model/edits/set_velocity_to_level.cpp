@@ -24,7 +24,7 @@ Error SetVelocityToLevelEverywhere::apply(Context& ctx) {
 			}
 		}
 		else if (output->type == OutputType::KIT) {
-			for (::Drum* drum = static_cast<::Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
 				if (drum->type == DrumType::SOUND && drum->id() && drum->midiInput.containsSomething()
 				    && drum->midiInput.cable == &cable_
 				    && static_cast<::InstrumentClip*>(clip)->getNoteRowForDrum(drum) != nullptr) {
