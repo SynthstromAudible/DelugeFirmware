@@ -17,18 +17,15 @@
 
 #include "dsp/float/wavetable/frame_map.h"
 
+#include <algorithm>
 #include <argon.hpp>
-#include <array>
 #include <cassert>
 #include <cmath>
-#include <cstdlib>
 #include <numbers>
 
 namespace deluge::dsp::fp::wavetable {
 
 namespace {
-
-constexpr uint32_t kMaxSquare = 256; // the largest in = out map: a table's frames
 
 /// @brief g(k) · c_k for DCT-I index @p k of @p in frames under @p cutoff.
 [[nodiscard]] double gain(uint32_t k, uint32_t in, double cutoff) {
@@ -46,60 +43,60 @@ constexpr uint32_t kMaxSquare = 256; // the largest in = out map: a table's fram
 	return c_k * 0.5 * (1.0 + std::cos(std::numbers::pi * (f - (0.75 * cutoff)) / (0.25 * cutoff)));
 }
 
-/// @brief Σ_k gain(k) · cos(πk·a) · cos(πk·b) over k < @p in, by two Chebyshev recurrences.
-[[nodiscard]] double kernel_pair(uint32_t in, double cutoff, double a, double b) {
-	const double ca = std::cos(std::numbers::pi * a);
-	const double cb = std::cos(std::numbers::pi * b);
-	double a0 = 1.0;
-	double a1 = ca;
-	double b0 = 1.0;
-	double b1 = cb;
-	double sum = gain(0, in, cutoff);
-	for (uint32_t k = 1; k < in; ++k) {
-		sum += gain(k, in, cutoff) * a1 * b1;
-		const double a2 = (2.0 * ca * a1) - a0;
-		const double b2 = (2.0 * cb * b1) - b0;
-		a0 = a1;
-		a1 = a2;
-		b0 = b1;
-		b1 = b2;
-	}
-	return sum;
+/// @brief cos(πkj/@p span), the angle reduced to (k·j) mod 2·span first.
+[[nodiscard]] double grid_cos(uint32_t k, uint32_t j, uint32_t span) {
+	const uint64_t m = (static_cast<uint64_t>(k) * j) % (2 * static_cast<uint64_t>(span));
+	return std::cos(std::numbers::pi * static_cast<double>(m) / static_cast<double>(span));
 }
 
 } // namespace
+
+uint32_t frame_rank(uint32_t in_frames, f32 cutoff_cycles) {
+	const auto cutoff = static_cast<double>(cutoff_cycles);
+	if (cutoff >= (in_frames - 1) / 2.0) {
+		return in_frames;
+	}
+	return std::min(in_frames, static_cast<uint32_t>(std::ceil(2.0 * cutoff)));
+}
+
+void frame_factors(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> analysis,
+                   std::span<f32> synthesis) {
+	assert(in_frames >= 2 && out_frames >= 2);
+	const uint32_t rank = frame_rank(in_frames, cutoff_cycles);
+	assert(analysis.size() >= static_cast<std::size_t>(rank) * in_frames);
+	assert(synthesis.size() >= static_cast<std::size_t>(out_frames) * rank);
+	const auto cutoff = static_cast<double>(cutoff_cycles);
+	const uint32_t span_in = in_frames - 1;
+	const uint32_t span_out = out_frames - 1;
+	for (uint32_t k = 0; k < rank; ++k) {
+		for (uint32_t j = 0; j < in_frames; ++j) {
+			const double w_j = (j == 0 || j == span_in) ? 0.5 : 1.0;
+			analysis[(static_cast<std::size_t>(k) * in_frames) + j] = static_cast<f32>(w_j * grid_cos(k, j, span_in));
+		}
+	}
+	for (uint32_t k = 0; k < rank; ++k) {
+		const double scale = (2.0 / span_in) * gain(k, in_frames, cutoff);
+		for (uint32_t r = 0; r < out_frames; ++r) {
+			synthesis[(static_cast<std::size_t>(r) * rank) + k] = static_cast<f32>(scale * grid_cos(k, r, span_out));
+		}
+	}
+}
 
 void frame_map(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> weights) {
 	assert(in_frames >= 2 && out_frames >= 2);
 	assert(weights.size() >= static_cast<std::size_t>(in_frames) * out_frames);
 	const auto cutoff = static_cast<double>(cutoff_cycles);
-	const double span_in = in_frames - 1.0;
-	const auto end_weight = [in_frames](uint32_t j) { return (j == 0 || j == in_frames - 1) ? 0.5 : 1.0; };
-	if (in_frames == out_frames) {
-		// On one grid, cos(πkj/n) cos(πkj′/n) = ½[cos(πk(j − j′)/n) + cos(πk(j + j′)/n)]: a kernel of the integer j ±
-		// j′.
-		assert(in_frames <= kMaxSquare);
-		std::array<double, (2 * kMaxSquare) - 1> kernel{};
-		const uint32_t points = (2 * in_frames) - 1;
-		for (uint32_t m = 0; m < points; ++m) {
-			kernel[m] = kernel_pair(in_frames, cutoff, m / span_in, 0.0);
-		}
-		for (uint32_t r = 0; r < out_frames; ++r) {
-			for (uint32_t j = 0; j < in_frames; ++j) {
-				const double k =
-				    0.5 * (kernel[std::abs(static_cast<int32_t>(j) - static_cast<int32_t>(r))] + kernel[j + r]);
-				weights[(static_cast<std::size_t>(r) * in_frames) + j] =
-				    static_cast<f32>((2.0 / span_in) * end_weight(j) * k);
-			}
-		}
-		return;
-	}
-	const double span_out = out_frames - 1.0;
+	const uint32_t rank = frame_rank(in_frames, cutoff_cycles);
+	const uint32_t span_in = in_frames - 1;
+	const uint32_t span_out = out_frames - 1;
 	for (uint32_t r = 0; r < out_frames; ++r) {
 		for (uint32_t j = 0; j < in_frames; ++j) {
-			const double k = kernel_pair(in_frames, cutoff, j / span_in, r / span_out);
-			weights[(static_cast<std::size_t>(r) * in_frames) + j] =
-			    static_cast<f32>((2.0 / span_in) * end_weight(j) * k);
+			double sum = 0.0;
+			for (uint32_t k = 0; k < rank; ++k) {
+				sum += gain(k, in_frames, cutoff) * grid_cos(k, r, span_out) * grid_cos(k, j, span_in);
+			}
+			const double w_j = (j == 0 || j == span_in) ? 0.5 : 1.0;
+			weights[(static_cast<std::size_t>(r) * in_frames) + j] = static_cast<f32>((2.0 / span_in) * w_j * sum);
 		}
 	}
 }

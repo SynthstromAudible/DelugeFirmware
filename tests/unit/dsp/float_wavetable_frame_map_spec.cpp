@@ -38,9 +38,58 @@ using namespace deluge::dsp::fp;
 
 namespace {
 
+/// The factors' product, `out × in`, multiplied in double.
+std::vector<double> dense(uint32_t in, uint32_t out, f32 cutoff) {
+	const uint32_t rank = wavetable::frame_rank(in, cutoff);
+	std::vector<f32> analysis(static_cast<std::size_t>(rank) * in);
+	std::vector<f32> synthesis(static_cast<std::size_t>(out) * rank);
+	wavetable::frame_factors(in, out, cutoff, analysis, synthesis);
+	std::vector<double> w(static_cast<std::size_t>(in) * out, 0.0);
+	for (uint32_t r = 0; r < out; ++r) {
+		for (uint32_t k = 0; k < rank; ++k) {
+			for (uint32_t j = 0; j < in; ++j) {
+				w[(r * in) + j] += static_cast<double>(synthesis[(r * rank) + k]) * analysis[(k * in) + j];
+			}
+		}
+	}
+	return w;
+}
+
+/// The dense map's weights as a float matrix (the shape the map's checks read).
 std::vector<f32> weights(uint32_t in, uint32_t out, f32 cutoff) {
-	std::vector<f32> w(static_cast<std::size_t>(in) * out);
-	wavetable::frame_map(in, out, cutoff, w);
+	const std::vector<double> w = dense(in, out, cutoff);
+	return {w.begin(), w.end()};
+}
+
+/// The T1 formula, a direct sum in double: W[r][j] = Σ_k g(k)·c_k·(2/(in−1))·w_j·cos(πkj/(in−1))·cos(πkr/(out−1)).
+std::vector<double> reference_weights(uint32_t in, uint32_t out, f32 cutoff_cycles) {
+	const auto cutoff = static_cast<double>(cutoff_cycles);
+	const double span_in = in - 1.0;
+	const double span_out = out - 1.0;
+	std::vector<double> w(static_cast<std::size_t>(in) * out, 0.0);
+	for (uint32_t k = 0; k < in; ++k) {
+		const double c_k = (k == 0 || k == in - 1) ? 0.5 : 1.0;
+		const double f = k / 2.0;
+		double g = 1.0;
+		if (cutoff < span_in / 2.0) {
+			if (f >= cutoff) {
+				g = 0.0;
+			}
+			else if (f > 0.75 * cutoff) {
+				g = 0.5 * (1.0 + std::cos(std::numbers::pi * (f - (0.75 * cutoff)) / (0.25 * cutoff)));
+			}
+		}
+		if (g == 0.0) {
+			continue;
+		}
+		for (uint32_t r = 0; r < out; ++r) {
+			const double cr = std::cos(std::numbers::pi * k * r / span_out);
+			for (uint32_t j = 0; j < in; ++j) {
+				const double w_j = (j == 0 || j == in - 1) ? 0.5 : 1.0;
+				w[(r * in) + j] += g * c_k * (2.0 / span_in) * w_j * std::cos(std::numbers::pi * k * j / span_in) * cr;
+			}
+		}
+	}
 	return w;
 }
 
@@ -109,12 +158,36 @@ describe float_wavetable_frame_map_spec_body("float wavetable frame map", ${
 		expect(cosine_residual(w, 256, 80, 0.0)).to_be_less_than(1e-4);
 		expect(cosine_residual(w, 256, 40, 1.0)).to_be_less_than(1e-4);
 	});
+	it("has the rank of its non-zero gains", _ {
+		expect(wavetable::frame_rank(256, 32.f)).to_equal(64U);
+		expect(wavetable::frame_rank(8, 4.f)).to_equal(8U); // no roll-off: every k
+		expect(wavetable::frame_rank(300, 128.f)).to_equal(256U);
+		expect(wavetable::frame_rank(64, 8.f)).to_equal(16U);
+	});
+	it("multiplies out to the dense map", _ {
+		struct Case {
+			uint32_t in;
+			uint32_t out;
+			f32 cutoff;
+		};
+		for (const Case c : {Case{.in = 256, .out = 256, .cutoff = 32.f}, Case{.in = 8, .out = 64, .cutoff = 4.f},
+		                     Case{.in = 300, .out = 256, .cutoff = 128.f}, Case{.in = 64, .out = 64, .cutoff = 4.f}}) {
+			const std::vector<double> got = dense(c.in, c.out, c.cutoff);
+			const std::vector<double> want = reference_weights(c.in, c.out, c.cutoff);
+			double worst = 0.0;
+			for (std::size_t i = 0; i < got.size(); ++i) {
+				worst = std::max(worst, std::abs(got[i] - want[i]));
+			}
+			expect(worst).to_be_less_than(1e-6);
+		}
+	});
 	it("applies the map across a strided spectrum", _ {
 		constexpr uint32_t kIn = 12;
 		constexpr uint32_t kOut = 64;
 		constexpr std::size_t kStride = 2048;
 		constexpr std::size_t kCount = 37;
-		const std::vector<f32> w = weights(kIn, kOut, 3.f);
+		std::vector<f32> w(static_cast<std::size_t>(kIn) * kOut);
+		wavetable::frame_map(kIn, kOut, 3.f, w);
 		std::mt19937 rng{5};
 		std::uniform_real_distribution<float> d{-1.f, 1.f};
 		std::vector<f32> in(kIn * kStride);

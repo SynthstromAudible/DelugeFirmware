@@ -32,9 +32,20 @@ namespace deluge::dsp::fp::wavetable {
 /// ½`, `c_0 = c_{in−1} = ½`, others 1. Index k is k/2 cycles per unit frame range. `g(k) = 1` when @p cutoff_cycles ≥
 /// (in − 1)/2 (band-limited interpolation); otherwise a raised cosine: 1 up to 0.75·cutoff, 0 from cutoff,
 /// ½(1 + cos(π(f − 0.75c)/(0.25c))) between, f = k/2. Built in double off the audio tier.
-/// @pre `in_frames, out_frames ≥ 2`; `weights.size() ≥ out_frames × in_frames`; `in_frames == out_frames` implies
-/// `in_frames ≤ 256`.
+/// It is frame_factors' product (frame_map multiplies them out in double).
+/// @pre `in_frames, out_frames ≥ 2`; `weights.size() ≥ out_frames × in_frames`.
 void frame_map(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> weights);
+
+/// @brief The number of DCT-I indices k < @p in_frames whose gain g(k) is not 0: @p in_frames when @p cutoff_cycles ≥
+/// (in − 1)/2, otherwise min(in, ⌈2·cutoff⌉) (index k is k/2 cycles, kept below the cutoff). The map's rank.
+[[nodiscard]] uint32_t frame_rank(uint32_t in_frames, f32 cutoff_cycles);
+
+/// @brief The map's factors, `W = B · A`: @p analysis `A` (row-major `rank × in`), `A[k][j] = w_j · cos(πkj/(in − 1))`,
+/// and @p synthesis `B` (row-major `out × rank`), `B[j′][k] = (2/(in − 1)) · g(k) · c_k · cos(πk·j′/(out − 1))`, rank =
+/// frame_rank(). Built in double off the audio tier, each angle reduced mod 2π first.
+/// @pre `in_frames, out_frames ≥ 2`; @p analysis holds `rank × in` floats and @p synthesis `out × rank`.
+void frame_factors(uint32_t in_frames, uint32_t out_frames, f32 cutoff_cycles, std::span<f32> analysis,
+                   std::span<f32> synthesis);
 
 /// @brief Applies @p weights to @p count floats per frame:
 /// `out[j′·out_stride + x] = Σ_j W[j′][j] · in[j·in_stride + x]`.
