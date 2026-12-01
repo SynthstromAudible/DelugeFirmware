@@ -616,8 +616,26 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 	}
 }
 
-void Kit::removeDrumFromKitArpeggiator(int32_t drumIndex) {
-	arpeggiator.removeDrumIndex(getArpSettings(), drumIndex);
+void Kit::rederive_arp() {
+	ArpeggiatorSettings* settings = getArpSettings();
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr || settings == nullptr) {
+		return;
+	}
+	const auto lane_at = [clip](int32_t code) -> std::optional<deluge::project::KitRowId> {
+		const NoteRow* row = code >= 0 && code < std::ssize(clip->noteRows) ? &clip->noteRows[code] : nullptr;
+		return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
+	};
+	const auto place_of = [clip](deluge::project::KitRowId lane) -> int32_t {
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			const Drum* drum = clip->noteRows[i].drum;
+			if (drum != nullptr && drum->lane() == lane) {
+				return i;
+			}
+		}
+		return -1;
+	};
+	(void)arpeggiator.rederive(settings, lane_at, place_of);
 }
 
 void Kit::removeDrum(Drum* drum) {
@@ -912,6 +930,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 	if (arpSettings == nullptr) {
 		return;
 	}
+	rederive_arp();
 	playKitArpValues(*arpSettings, *paramManager);
 
 	if (arpSettings->mode != ArpMode::OFF) {
@@ -1249,6 +1268,7 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
+	rederive_arp();
 	playKitArpValues(*arpSettings, *paramManager);
 
 	ArpReturnInstruction kitInstruction;
@@ -1409,6 +1429,7 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate, samplesLate);
 		return;
 	}
+	rederive_arp();
 	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
 	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
 		// Check if kit arp is bypassed
@@ -1431,6 +1452,9 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		// If kit arp not bypassed, execute instruction
 		kitInstruction.sampleSyncLengthOn = sampleSyncLength;
 		arpeggiator.noteOn(arpSettings, drumIndex, velocity, &kitInstruction, fromMIDIChannel, mpeValues);
+		if (const std::optional<deluge::project::KitRowId> lane = thisNoteRow->drum->lane()) {
+			arpeggiator.hold_lane(drumIndex, *lane);
+		}
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Set the invertReverse flag for the drum arpeggiator
 			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
@@ -1451,6 +1475,7 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 		drum->noteOff(modelStack, velocity);
 		return;
 	}
+	rederive_arp();
 	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
 	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
 		// Check if kit arp is bypassed

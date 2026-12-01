@@ -3548,9 +3548,6 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 
 	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 
-	Kit* kit = (Kit*)output;
-	kit->removeDrumFromKitArpeggiator(noteRowIndex);
-
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
 	noteRows.deleteNoteRowAtIndex(noteRowIndex);

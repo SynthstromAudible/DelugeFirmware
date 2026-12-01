@@ -5,6 +5,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
@@ -20,6 +21,7 @@
 #include <vector>
 
 using namespace deluge::ui::scenes;
+using deluge::serialization::Value;
 
 namespace {
 
@@ -28,8 +30,10 @@ struct OutputPeek : ::Output {
 	static Clip*& active_clip(Output& output) { return output.*(&OutputPeek::activeClip); }
 };
 
-/// The drums @p kit's arpeggiator will play for the notes it holds, in address order.
+/// The drums @p kit's arpeggiator will play for the notes it holds, in address order, once it has caught up with the
+/// clip's rows as its next use does.
 std::vector<Drum*> held_drums(Kit& kit, InstrumentClip& clip) {
+	kit.rederive_arp();
 	std::vector<Drum*> drums;
 	for (const ArpNote& note : kit.arpeggiator.notes) {
 		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
@@ -39,13 +43,17 @@ std::vector<Drum*> held_drums(Kit& kit, InstrumentClip& clip) {
 	return drums;
 }
 
-/// Holds a note on @p drum in @p kit's arpeggiator, at its row's place in @p clip.
-void hold(Kit& kit, InstrumentClip& clip, Drum* drum) {
-	int32_t index = 0;
-	(void)clip.getNoteRowForDrum(drum, &index);
-	ArpReturnInstruction instruction;
+/// Plays @p drum's lane through @p kit's arpeggiator, as a pad does, so the arpeggiator holds its note.
+void hold(Song& song, Kit& kit, InstrumentClip& clip, Drum* drum) {
 	const int16_t mpe[kNumExpressionDimensions]{};
-	kit.arpeggiator.noteOn(&clip.arpSettings, index, 64, &instruction, MIDI_CHANNEL_NONE, mpe);
+	kit.note_on_pre_arp(song, clip, *drum->lane(), 64, mpe);
+}
+
+/// A sound drum on @p f's kit that holds note tails, as a saw does, so the kit's arpeggiator takes its notes.
+SoundDrum* add_saw(spec::SongFixture& f) {
+	SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+	deluge::edits::settingFor(*drum, "osc1/type", Value::makeScalar("saw"));
+	return drum;
 }
 
 std::vector<Drum*> sorted(std::vector<Drum*> drums) {
@@ -63,28 +71,27 @@ deluge::project::NoteRowId row_of(InstrumentClip& clip, Drum* drum) {
 describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 	it("holds a note on each drum it is given", _ {
 		spec::SongFixture f = spec::make_kit_song();
-		SoundDrum* a = spec::add_drum<SoundDrum>(f);
-		SoundDrum* b = spec::add_drum<SoundDrum>(f);
+		SoundDrum* a = add_saw(f);
+		SoundDrum* b = add_saw(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
 		OutputPeek::active_clip(*kit) = &clip;
-		hold(*kit, clip, a);
-		hold(*kit, clip, b);
+		hold(*f.song, *kit, clip, a);
+		hold(*f.song, *kit, clip, b);
 		expect(held_drums(*kit, clip)).to_equal(sorted({a, b}));
 		OutputPeek::active_clip(*kit) = nullptr;
 	});
 
-#if 0 // Off while the kit arpeggiator holds its notes by row place: a row inserted or moved shifts them
 	it("keeps each held note on its drum as rows are inserted, moved, changed and removed", _ {
 		spec::SongFixture f = spec::make_kit_song();
-		SoundDrum* a = spec::add_drum<SoundDrum>(f);
-		SoundDrum* b = spec::add_drum<SoundDrum>(f);
-		SoundDrum* c = spec::add_drum<SoundDrum>(f);
+		SoundDrum* a = add_saw(f);
+		SoundDrum* b = add_saw(f);
+		SoundDrum* c = add_saw(f);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
 		OutputPeek::active_clip(*kit) = &clip;
-		hold(*kit, clip, a);
-		hold(*kit, clip, b);
+		hold(*f.song, *kit, clip, a);
+		hold(*f.song, *kit, clip, b);
 		expect(held_drums(*kit, clip)).to_equal(sorted({a, b}));
 
 		deluge::edits::Context ctx{*f.song, f.song->project};
@@ -107,7 +114,6 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		expect(held_drums(*kit, clip)).to_equal(std::vector<Drum*>{});
 		OutputPeek::active_clip(*kit) = nullptr;
 	});
-#endif
 });
 
 DELUGE_SPEC(kit_arp_rows_spec, kit_arp_rows)

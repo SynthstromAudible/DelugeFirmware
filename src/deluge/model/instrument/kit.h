@@ -123,7 +123,6 @@ public:
 	void beenEdited(bool shouldMoveToEmptySlot = true) override;
 	void choke();
 	void resyncLFOs(bool reset_state = false) override;
-	void removeDrumFromKitArpeggiator(int32_t drumIndex);
 	void removeDrum(Drum* drum);
 	Drum* getDrumFromName(std::string_view name, bool onlyIfNoNoteRow = false);
 	Error makeDrumNameUnique(std::string* name, int32_t startAtNumber);
@@ -226,6 +225,11 @@ public:
 	                     uint32_t sampleSyncLength = 0, int32_t ticksLate = 0, uint32_t samplesLate = 0);
 	/// @brief The engine's own note-off through the arpeggiator: a row's playback, which holds its stack.
 	void noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t velocity = kDefaultLiftValue);
+
+	/// @brief Brings the kit arpeggiator's held notes up to date with the active clip's rows
+	///        (ArpeggiatorForKit::rederive), reading the rows' own drums, as the render does. Every use of the
+	///        arpeggiator (a note-on or note-off, the render's and the tick's step) does this first.
+	void rederive_arp();
 
 private:
 	NoteRow* getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index);

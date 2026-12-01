@@ -313,7 +313,6 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
 	ModelStackWithNoteRow* row_stack = stack->addNoteRow(clip->getNoteRowId(&row, *index), &row);
 	row.stopCurrentlyPlayingNote(row_stack);
-	kit.removeDrumFromKitArpeggiator(*index);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
 	clip->unbindNoteRowStructure(*held);
