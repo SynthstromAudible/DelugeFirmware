@@ -104,6 +104,21 @@ struct Cell {
 	return {.s00 = q15x4(lo[0]), .s01 = q15x4(lo[1]), .s10 = q15x4(hi[0]), .s11 = q15x4(hi[1])};
 }
 
+/// @brief A pack of other than four voices' cells: each lane's four scalar loads (no lane-load form is tuned for them).
+template <std::size_t N>
+requires(N != 4)
+[[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, N>> load_cell(const std::byte* base, U32Pack<N> at,
+                                                                         U32Pack<N> row) {
+	Cell<Pack<f32, N>> c{};
+	for (std::size_t l = 0; l < N; ++l) {
+		const Cell<f32> one = load_cell(base, at.get(l), row.get(l));
+		c.s00.set(l, one.s00);
+		c.s01.set(l, one.s01);
+		c.s10.set(l, one.s10);
+		c.s11.set(l, one.s11);
+	}
+	return c;
+}
 } // namespace detail
 
 /// @brief The bilinear read at phase @p x and frame position @p y in [0, 1] of the band at @p band_byte_offset bytes

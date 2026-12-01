@@ -22,10 +22,12 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/supersaw_tuning.h"
+#include "dsp/float/math/param_ramp.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/read.h"
 
 #include <algorithm>
 #include <array>
@@ -36,12 +38,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "float_wavetable_tables.h"
 #include "warp_osc_records.h"
 #include "warp_spec_support.h"
 
@@ -65,6 +69,7 @@ struct Setup {
 	std::size_t super_count = warp::kSuperCopies; ///< SUPER's copies.
 	warp::OscSettings osc{};
 	std::array<warp::SlotSettings, 2> slots{};
+	const wavetable::View* table = nullptr; ///< WAVETABLE's table.
 };
 
 /// The scalar stage's output for @p s over @p n render-rate samples, both slots reading @p signal and @p master.
@@ -76,6 +81,7 @@ struct Setup {
 	osc.set_slot(0, s.modes[0], s.feedback);
 	osc.set_slot(1, s.modes[1], s.feedback1);
 	osc.set_super_count(s.super_count);
+	osc.set_table(s.table);
 	osc.configure(0, s.osc, s.slots);
 	osc.reset();
 	std::vector<f32> out(n);
@@ -101,6 +107,12 @@ constexpr std::array kAllModes{warp::Mode::FM_LINEAR,  warp::Mode::FM_PHASE, war
                                warp::Mode::SYNC_RATIO, warp::Mode::RING,     warp::Mode::AM,
                                warp::Mode::PW_SQUEEZE, warp::Mode::PW_ASYM,  warp::Mode::PW_HARMONIC,
                                warp::Mode::FOLD,       warp::Mode::DRIVE};
+
+/// The specs' 64-frame wavetable, built once.
+[[nodiscard]] const wavetable::View& table64() {
+	static const wavetable_tables::Table t = wavetable_tables::build(64, 41U);
+	return t.view;
+}
 
 /// FNV-1a over the samples' bits: the digest a record pins.
 [[nodiscard]] uint32_t digest(std::span<const f32> out) {
@@ -251,6 +263,21 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	                       .feedback1 = true,
 	                       .osc = osc,
 	                       .slots = slots});
+	const warp::OscSettings wt{.frequency = 0.013f, .position = 0.35f};
+	add("wavetable_x2",
+	    {.shape = warp::Shape::WAVETABLE, .rate = warp::Rate::X2, .osc = wt, .slots = slots, .table = &table64()});
+	add("wavetable_pm", {.shape = warp::Shape::WAVETABLE,
+	                     .rate = warp::Rate::X2,
+	                     .modes = {warp::Mode::FM_PHASE, warp::Mode::OFF},
+	                     .osc = wt,
+	                     .slots = slots,
+	                     .table = &table64()});
+	add("wavetable_sync", {.shape = warp::Shape::WAVETABLE,
+	                       .rate = warp::Rate::X2,
+	                       .modes = {warp::Mode::SYNC_HARD, warp::Mode::OFF},
+	                       .osc = wt,
+	                       .slots = slots,
+	                       .table = &table64()});
 	return out;
 }
 
@@ -600,6 +627,166 @@ describe warp_osc_spec_body("warped oscillator", ${
 			const std::vector<f32> scalar = render(setups[l], kN);
 			for (std::size_t i = 0; i < kN; ++i) { expect(out[i].get(l)).to_equal(scalar[i]); }
 		}
+	});
+	context("wavetable", _ {
+		const wavetable::View& t = table64();
+		const auto wt = [&](f32 position, f32 frequency = 0.01f) {
+			return Setup{.shape = warp::Shape::WAVETABLE, .osc = {.frequency = frequency, .position = position},
+			             .table = &t};
+		};
+		const auto band_of = [](const Setup& s) {
+			const warp::OscModes m{.shape = s.shape, .rate = s.rate, .slot = s.modes, .table = s.table};
+			return warp::osc_block(m, s.osc, s.slots);
+		};
+		const auto reference = [&](const Setup& s, uint32_t phase, f32 y) {
+			const warp::OscBlockT<f32> b = band_of(s);
+			const auto* base = reinterpret_cast<const std::byte*>(t.samples);
+			return wavetable::read_flat<f32>(base, b.band, b.band_bits, b.wt_row_bytes,
+			                                 wavetable::stored_frames(t.frames), phase, y) * b.wt_gain;
+		};
+		it("reads a wavetable at the phase and the position", _ {
+			const Setup s = wt(0.4f);
+			const std::vector<f32> y = render(s, 64);
+			const uint32_t inc = band_of(s).inc;
+			for (std::size_t i = 0; i < y.size(); ++i) {
+				expect(y[i]).to_equal(reference(s, static_cast<uint32_t>(i + 1) * inc, 0.4f));
+			}
+		});
+		it("ramps the position across the block", _ {
+			warp::Osc<f32> osc;
+			osc.set_shape(warp::Shape::WAVETABLE);
+			osc.set_table(&t);
+			osc.configure(0, {.frequency = 0.01f, .position = 0.2f}, {});
+			osc.reset();
+			std::vector<f32> a(64);
+			std::vector<f32> b(64);
+			std::vector<uint32_t> phase(64);
+			osc.render(a, phase, {});
+			const uint32_t inc = band_of(wt(0.2f)).inc;
+			for (std::size_t i = 0; i < 64; ++i) {
+				expect(a[i]).to_equal(reference(wt(0.2f), static_cast<uint32_t>(i + 1) * inc, 0.2f));
+			}
+			osc.configure(0, {.frequency = 0.01f, .position = 0.6f}, {});
+			osc.render(b, phase, {});
+			f32 value = 0.2f;
+			const f32 step = ramp_step(0.6f, 0.2f, ramp_inverse(64));
+			for (std::size_t i = 0; i < 64; ++i) {
+				const f32 y = ramp_next(value, step);
+				expect(b[i]).to_equal(reference(wt(0.2f), static_cast<uint32_t>(i + 65) * inc, y));
+			}
+		});
+		it("clamps the position", _ {
+			const std::vector<f32> one = render(wt(1.f), 64);
+			const std::vector<f32> zero = render(wt(0.f), 64);
+			const std::vector<f32> over = render(wt(1.7f), 64);
+			const std::vector<f32> under = render(wt(-0.3f), 64);
+			const std::vector<f32> nan = render(wt(std::numeric_limits<f32>::quiet_NaN()), 64);
+			for (std::size_t i = 0; i < 64; ++i) {
+				expect(over[i]).to_equal(one[i]);
+				expect(under[i]).to_equal(zero[i]);
+				expect(nan[i]).to_equal(zero[i]);
+			}
+		});
+		it("renders silence without a table", _ {
+			const std::vector<f32> signal = sine(0.0031, 64);
+			const std::vector<uint32_t> master = master_phasor(64);
+			const std::array<warp::SlotSettings, 2> half{warp::SlotSettings{.depth = 0.6f, .wet = 0.5f},
+			                                              warp::SlotSettings{.depth = 0.6f, .wet = 0.5f}};
+			for (const auto& [mode, feedback] : std::array<std::pair<warp::Mode, bool>, 5>{
+			         {{warp::Mode::OFF, false}, {warp::Mode::FM_PHASE, false}, {warp::Mode::FM_PHASE, true},
+			          {warp::Mode::SYNC_HARD, false}, {warp::Mode::FM_LINEAR, false}}}) {
+				Setup s = wt(0.5f);
+				s.table = nullptr;
+				s.modes = {mode, warp::Mode::OFF};
+				s.feedback = feedback;
+				s.slots = half;
+				for (const f32 v : render(s, 64, signal, master)) { expect(v).to_equal(0.f); }
+			}
+		});
+		it("chooses the saw's band", _ {
+			for (const f32 f : {0.01f, 0.05f, 0.2f}) {
+				for (const warp::Rate r : {warp::Rate::X1, warp::Rate::X2}) {
+					Setup w = wt(0.5f, f);
+					w.rate = r;
+					w.modes = {warp::Mode::FM_PHASE, warp::Mode::OFF};
+					w.slots = {warp::SlotSettings{.depth = 0.7f}, warp::SlotSettings{}};
+					Setup saw = w;
+					saw.shape = warp::Shape::SAW;
+					saw.table = nullptr;
+					expect(band_of(w).band_bits).to_equal(band_of(saw).band_bits);
+				}
+			}
+		});
+		it("reads the same position in the fused and dry reads", _ {
+			warp::Osc<f32> plain;
+			warp::Osc<f32> fused;
+			warp::Osc<f32> dry;
+			plain.set_shape(warp::Shape::WAVETABLE);
+			fused.set_shape(warp::Shape::WAVETABLE);
+			dry.set_shape(warp::Shape::WAVETABLE);
+			fused.set_slot(0, warp::Mode::FM_PHASE, true);
+			dry.set_slot(0, warp::Mode::FM_LINEAR);
+			for (warp::Osc<f32>* o : {&plain, &fused, &dry}) { o->set_table(&t); }
+			const std::array<warp::SlotSettings, 2> zero{warp::SlotSettings{.depth = 0.f, .wet = 0.f},
+			                                             warp::SlotSettings{}};
+			std::vector<f32> a(64);
+			std::vector<f32> b(64);
+			std::vector<f32> c(64);
+			std::vector<uint32_t> phase(64);
+			std::vector<uint32_t> dry_phase(64);
+			const std::vector<f32> signal = sine(0.0031, 64);
+			warp::Inputs<f32> in;
+			in.signal = {signal, signal};
+			for (const f32 pos : {0.1f, 0.9f, 0.3f}) {
+				for (warp::Osc<f32>* o : {&plain, &fused, &dry}) { o->configure(0, {.frequency = 0.01f, .position = pos}, zero); }
+				if (pos == 0.1f) { plain.reset(); fused.reset(); dry.reset(); }
+				plain.render(a, phase, in);
+				fused.render(b, phase, in);
+				dry.render(c, phase, in, dry_phase);
+				for (std::size_t i = 0; i < 64; ++i) {
+					expect(b[i]).to_equal(a[i]);
+					expect(c[i]).to_equal(a[i]);
+				}
+			}
+		});
+		it("renders each lane as one voice", _ {
+			constexpr std::array<f32, 4> kPos{0.f, 0.33f, 0.8f, 1.f};
+			constexpr std::array<f32, 4> kF{0.002f, 0.01f, 0.05f, 0.2f};
+			warp::Osc<Pack<f32, 4>> packed;
+			packed.set_shape(warp::Shape::WAVETABLE);
+			packed.set_table(&t);
+			std::array<warp::Osc<f32>, 4> mono{};
+			for (std::size_t l = 0; l < 4; ++l) {
+				mono[l].set_shape(warp::Shape::WAVETABLE);
+				mono[l].set_table(&t);
+			}
+			std::vector<Pack<f32, 4>> out(64);
+			std::vector<U32Pack<4>> phase(64);
+			std::vector<f32> m(64);
+			std::vector<uint32_t> mphase(64);
+			for (int block = 0; block < 2; ++block) {
+				for (std::size_t l = 0; l < 4; ++l) {
+					const f32 pos = block == 0 ? kPos[l] : kPos[3 - l];
+					packed.configure(l, {.frequency = kF[l], .position = pos}, {});
+					mono[l].configure(0, {.frequency = kF[l], .position = pos}, {});
+				}
+				if (block == 0) {
+					packed.reset();
+					for (auto& o : mono) { o.reset(); }
+				}
+				packed.render(out, phase, {});
+				for (std::size_t l = 0; l < 4; ++l) {
+					mono[l].render(m, mphase, {});
+					for (std::size_t i = 0; i < 64; ++i) { expect(out[i].get(l)).to_equal(m[i]); }
+				}
+			}
+		});
+		it("refuses SUPER beside a wavetable", _ {
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::SUPER, warp::Mode::OFF}}))
+			    .to_be_false();
+			expect(warp::modes_allowed({.shape = warp::Shape::WAVETABLE, .slot = {warp::Mode::FM_PHASE, warp::Mode::OFF}}))
+			    .to_be_true();
+		});
 	});
 });
 // clang-format on

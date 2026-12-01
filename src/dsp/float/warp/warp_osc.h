@@ -20,12 +20,15 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
+#include "dsp/float/math/param_ramp.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/phase_warps.h"
+#include "dsp/float/wavetable/read.h"
+#include "dsp/float/wavetable/table.h"
 
 #include <algorithm>
 #include <array>
@@ -55,10 +58,11 @@ namespace deluge::dsp::fp::warp {
 
 /// @brief The wave a slot-free oscillator reads.
 enum class Shape : uint8_t {
-	SAW,      ///< The saw bands.
-	TRIANGLE, ///< The triangle bands.
-	SINE,     ///< The saw set's last band, a sine, rescaled.
-	PULSE,    ///< Two saw reads a pulse width apart, subtracted: DC-free, peak to peak 2.
+	SAW,       ///< The saw bands.
+	TRIANGLE,  ///< The triangle bands.
+	SINE,      ///< The saw set's last band, a sine, rescaled.
+	PULSE,     ///< Two saw reads a pulse width apart, subtracted: DC-free, peak to peak 2.
+	WAVETABLE, ///< A user wavetable (OscModes::table) read bilinearly at the phase and the ramped frame position.
 };
 
 /// @brief A warp slot's type and mode.
@@ -119,6 +123,7 @@ void decimate(DecimatorStateT<V>& state, std::span<const V> in, std::span<V> out
 struct OscSettings {
 	f32 frequency = 0.01f;  ///< f0/fs at the output rate, clamped to [1e−6, 0.45].
 	f32 pulse_width = 0.5f; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99].
+	f32 position = 0.f;     ///< WAVETABLE only: the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
 };
 
 /// @brief A slot's per-lane settings.
@@ -260,6 +265,7 @@ struct OscModes {
 	std::array<Mode, 2> slot{Mode::OFF, Mode::OFF}; ///< Each slot's mode.
 	int8_t feedback_slot = -1;                      ///< The FM_PHASE slot fed its own output, or −1.
 	uint8_t super_count = kSuperCopies;             ///< SUPER: the copies read, 1 to kSuperCopies.
+	const wavetable::View* table = nullptr;         ///< WAVETABLE: the table every lane reads; none renders silence.
 	friend constexpr bool operator==(const OscModes&, const OscModes&) = default;
 };
 
@@ -274,14 +280,16 @@ struct OscModes {
 }
 
 /// @brief Whether @p m keeps the oscillator's rules: one SYNC_RATIO at most (one ratio phasor), one SUPER at most, no
-/// SUPER with SYNC_RATIO (a ratio phasor per copy is not built), and a copy count from 1 to kSuperCopies.
+/// SUPER with SYNC_RATIO (a ratio phasor per copy is not built), no SUPER on a wavetable (not built yet), and a copy
+/// count from 1 to kSuperCopies.
 [[nodiscard]] constexpr bool modes_allowed(const OscModes& m) {
 	const bool one_ratio = m.slot[0] != Mode::SYNC_RATIO || m.slot[1] != Mode::SYNC_RATIO;
 	const bool one_super = m.slot[0] != Mode::SUPER || m.slot[1] != Mode::SUPER;
 	const bool no_ratio = m.slot[0] != Mode::SYNC_RATIO && m.slot[1] != Mode::SYNC_RATIO;
 	const bool super_alone = super_slot(m) < 0 || no_ratio; // no SUPER beside a ratio phasor
 	const bool count = m.super_count >= 1 && m.super_count <= kSuperCopies;
-	return one_ratio && one_super && super_alone && count;
+	const bool super_table = m.shape != Shape::WAVETABLE || super_slot(m) < 0;
+	return one_ratio && one_super && super_alone && count && super_table;
 }
 
 /// @brief SUPER's side phasors at rest: golden-ratio steps from a centre at 0, in every lane.
@@ -315,16 +323,20 @@ template <class V>
 struct OscBlockT {
 	U32Of<V> inc{uint32_t{0}};           ///< At the render rate.
 	U32Of<V> pulse_width{uint32_t{0}};   ///< PULSE: the second read's offset.
-	U32Of<V> band{uint32_t{0}};          ///< The table band's offset.
+	U32Of<V> band{uint32_t{0}};          ///< The table band's offset (WAVETABLE: in bytes into the table).
 	U32Of<V> band_bits{uint32_t{11}};    ///< log2 of the band's size.
+	V position{0.f};                     ///< WAVETABLE: the block's target frame position.
+	V wt_row_bytes{0.f};                 ///< WAVETABLE: the band's row in bytes, as f32.
+	V wt_gain{0.f};                      ///< WAVETABLE: the band's gain.
 	std::array<SlotBlockT<V>, 2> slot{}; ///< Each slot's values.
 	V super_detune{0.f};                 ///< SUPER: as SuperValues::detune.
 	V super_centre{1.f};                 ///< SUPER: the centre copy's gain.
 	V super_side{0.f};                   ///< SUPER: each side copy's gain.
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields =
-	    std::tuple{&OscBlockT::inc,  &OscBlockT::pulse_width,  &OscBlockT::band,         &OscBlockT::band_bits,
-	               &OscBlockT::slot, &OscBlockT::super_detune, &OscBlockT::super_centre, &OscBlockT::super_side};
+	    std::tuple{&OscBlockT::inc,          &OscBlockT::pulse_width,  &OscBlockT::band,      &OscBlockT::band_bits,
+	               &OscBlockT::position,     &OscBlockT::wt_row_bytes, &OscBlockT::wt_gain,   &OscBlockT::slot,
+	               &OscBlockT::super_detune, &OscBlockT::super_centre, &OscBlockT::super_side};
 };
 
 /// @brief An oscillator's carried state over V. OscStateT{} is at rest.
@@ -339,11 +351,12 @@ struct OscStateT {
 	U32Of<V> dry_phase{uint32_t{0}};                  ///< The plain phasor, for a phasor warp's dry/wet.
 	std::array<U32Of<V>, kSuperCopies - 1> super_phase = side_phases<V>();     ///< SUPER: the side copies' phasors.
 	std::array<U32Of<V>, kSuperCopies - 1> super_dry_phase = side_phases<V>(); ///< SUPER: their dry phasors.
+	V position{-1.f}; ///< WAVETABLE: the frame position; negative at rest (the next block starts at its target).
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-	static constexpr auto fields =
-	    std::tuple{&OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous,
-	               &OscStateT::signal_previous, &OscStateT::feedback1,   &OscStateT::feedback2,
-	               &OscStateT::dry_phase,       &OscStateT::super_phase, &OscStateT::super_dry_phase};
+	static constexpr auto fields = std::tuple{
+	    &OscStateT::phase,           &OscStateT::ratio_phase, &OscStateT::master_previous, &OscStateT::signal_previous,
+	    &OscStateT::feedback1,       &OscStateT::feedback2,   &OscStateT::dry_phase,       &OscStateT::super_phase,
+	    &OscStateT::super_dry_phase, &OscStateT::position};
 };
 
 /// @brief SUPER copy @p k's increment under @p c: the centre's exactly; each side copy's `inc · (1 + offset · detune)`,
@@ -392,8 +405,23 @@ template <class V>
 	const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
 	b.band = static_cast<uint32_t>(band_offset(band));
 	b.band_bits = band_bits(band);
+	if (modes.shape == Shape::WAVETABLE) {
+		b.position = std::isnan(osc.position) ? 0.f : std::clamp(osc.position, 0.f, 1.f);
+		if (modes.table != nullptr) {
+			b.band = static_cast<uint32_t>(2 * wavetable::band_offset(modes.table->frames, band));
+			b.wt_row_bytes = static_cast<f32>(2 * wavetable::row_samples(band));
+			b.wt_gain = modes.table->gain[band];
+		}
+	}
 	return b;
 }
+
+/// @brief WAVETABLE's frame position over a block: the first sample's value, then its per-sample step (param_ramp.h).
+template <class V>
+struct PositionRamp {
+	V value{0.f}; ///< The next sample's position.
+	V step{0.f};  ///< Per sample.
+};
 
 namespace detail {
 template <class V>
@@ -508,7 +536,17 @@ struct OscRender {
 		}
 	}
 
-	[[nodiscard]] static V read(const M& m, const C& c, P p) {
+	/// The wavetable read at phase @p p and frame position @p y.
+	[[nodiscard]] [[gnu::always_inline]] static V read_wavetable(const M& m, const C& c, P p, V y) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const wavetable::View& t = *m.table;
+		return wavetable::read_flat<V>(reinterpret_cast<const std::byte*>(t.samples), c.band, c.band_bits,
+		                               c.wt_row_bytes, wavetable::stored_frames(t.frames), p, y)
+		       * c.wt_gain;
+	}
+
+	/// The read at @p p; @p y is WAVETABLE's frame position, which the other shapes ignore.
+	[[nodiscard]] static V read(const M& m, const C& c, P p, V y = V{0.f}) {
 		switch (m.shape) {
 		case Shape::SAW:
 			return read_shape<Shape::SAW>(c, p);
@@ -518,6 +556,8 @@ struct OscRender {
 			return read_shape<Shape::SINE>(c, p);
 		case Shape::PULSE:
 			return read_shape<Shape::PULSE>(c, p);
+		case Shape::WAVETABLE:
+			return read_wavetable(m, c, p, y);
 		}
 		return V{0.f};
 	}
@@ -529,8 +569,8 @@ struct OscRender {
 		}
 	}
 
-	/// The read pass, the shape dispatched once.
-	static void read_all(const M& m, const C& c, std::span<V> out, std::span<const P> phase) {
+	/// The read pass, the shape dispatched once; WAVETABLE ramps its position from @p ramp.
+	static void read_all(const M& m, const C& c, std::span<V> out, std::span<const P> phase, PositionRamp<V> ramp) {
 		switch (m.shape) {
 		case Shape::SAW:
 			read_each<Shape::SAW>(c, out, phase);
@@ -543,6 +583,11 @@ struct OscRender {
 			break;
 		case Shape::PULSE:
 			read_each<Shape::PULSE>(c, out, phase);
+			break;
+		case Shape::WAVETABLE:
+			for (std::size_t i = 0; i < out.size(); ++i) {
+				out[i] = read_wavetable(m, c, phase[i], ramp_next(ramp.value, ramp.step));
+			}
 			break;
 		}
 	}
@@ -625,6 +670,9 @@ struct OscRender {
 			break;
 		case Shape::PULSE:
 			super_add_each<Shape::PULSE>(c, out, phase, dry_phase, phasor_wet, gain, first);
+			break;
+		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
+			assert(false);
 			break;
 		}
 	}
@@ -743,11 +791,13 @@ struct OscRender {
 	/// The read-domain warps and the read as one per-sample loop, for a feedback slot. Feedback is the mean of the last
 	/// two outputs, which keeps it from hunting at high depth.
 	static void read_fused(const M& m, const C& c, S& st, std::span<V> out, std::span<const P> phase,
-	                       const Inputs<V>& in) {
+	                       const Inputs<V>& in, PositionRamp<V> ramp) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::array<bool, kSlots> partial{any(c.slot[0].wet < V{1.f}), any(c.slot[1].wet < V{1.f})};
+		const bool table = m.shape == Shape::WAVETABLE;
 		for (std::size_t i = 0; i < out.size(); ++i) {
-			const V y = read(m, c, warp_fused(m, c, st, phase[i], in, i, partial));
+			const V position = table ? ramp_next(ramp.value, ramp.step) : V{0.f};
+			const V y = read(m, c, warp_fused(m, c, st, phase[i], in, i, partial), position);
 			st.feedback2 = st.feedback1;
 			st.feedback1 = y;
 			out[i] = y;
@@ -831,6 +881,9 @@ struct SuperLanes {
 			break;
 		case Shape::PULSE:
 			render_shape<Shape::PULSE>(m, c4, st, p, u, out, in);
+			break;
+		case Shape::WAVETABLE: // refused beside SUPER (modes_allowed)
+			assert(false);
 			break;
 		}
 		st.phase = p.phase[0].get(0);
@@ -948,13 +1001,25 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		assert(dry_phase.size() >= out.size());
 		dry_phase = dry_phase.first(out.size());
 	}
+	const bool table = modes.shape == Shape::WAVETABLE;
+	if (table && modes.table == nullptr) {
+		std::ranges::fill(out, V{0.f}); // no table: silence, and nothing reads through the null view
+		return;
+	}
+	PositionRamp<V> ramp{};
+	if (table) {
+		// A resting position (negative) starts at its target, so a note does not sweep in from frame 0.
+		ramp.value = select(state.position < V{0.f}, block.position, state.position);
+		ramp.step = ramp_step(block.position, ramp.value, ramp_inverse(out.size()));
+		state.position = block.position;
+	}
 	if (super_slot(modes) >= 0) {
 		R::render_super(modes, block, state, out, phase, in, dry_phase);
 	}
 	else {
 		R::advance(modes, block, state, phase, in, dry_phase);
 		if (modes.feedback_slot >= 0) {
-			R::read_fused(modes, block, state, out, phase, in);
+			R::read_fused(modes, block, state, out, phase, in, ramp);
 		}
 		else {
 			for (std::size_t s = 0; s < R::kSlots; ++s) {
@@ -966,7 +1031,7 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 					}
 				}
 			}
-			R::read_all(modes, block, out, phase);
+			R::read_all(modes, block, out, phase, ramp);
 		}
 		// The phasor warps compose into one phasor: they blend, together, against the dry phasor's read
 		V phasor_wet{1.f};
@@ -977,8 +1042,10 @@ void render_osc(const OscModes& modes, const OscBlockT<V>& block, OscStateT<V>& 
 		}
 		if (any(phasor_wet < V{1.f})) {
 			assert(dry_phase.size() == out.size());
+			PositionRamp<V> dry = ramp;
 			for (std::size_t i = 0; i < out.size(); ++i) {
-				const V d = R::read(modes, block, dry_phase[i]);
+				const V position = table ? ramp_next(dry.value, dry.step) : V{0.f};
+				const V d = R::read(modes, block, dry_phase[i], position);
 				out[i] = d + ((out[i] - d) * phasor_wet);
 			}
 		}
@@ -1006,6 +1073,9 @@ public:
 	void set_shape(Shape shape) { modes_.shape = shape; }
 	/// @brief Sets the render rate. Configure the lanes after.
 	void set_rate(Rate rate) { modes_.rate = rate; }
+	/// @brief Sets WAVETABLE's table (shared by every lane; it must outlive the oscillator's use of it, and null
+	/// renders silence). Configure the lanes after.
+	void set_table(const wavetable::View* table) { modes_.table = table; }
 	/// @brief Sets slot @p slot's mode; @p feedback (FM_PHASE only, one slot at most) feeds it the output.
 	/// Configure the lanes after.
 	void set_slot(std::size_t slot, Mode mode, bool feedback = false) {
