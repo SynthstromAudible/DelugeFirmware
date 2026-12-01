@@ -21,6 +21,7 @@
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/wavetable/read.h"
 
 #include <algorithm>
 #include <array>
@@ -130,82 +131,13 @@ struct BandT {
 	        .row_bytes = static_cast<f32>(row_bytes(band))};
 }
 
-namespace detail {
-
-/// @brief @p x (non-negative, below 2^31) as u32, truncated.
-[[nodiscard]] [[gnu::always_inline]] inline uint32_t to_u32(f32 x) {
-	return static_cast<uint32_t>(static_cast<int32_t>(x));
-}
-template <std::size_t N>
-[[nodiscard]] [[gnu::always_inline]] inline U32Pack<N> to_u32(Pack<f32, N> x) {
-	const auto ints = __builtin_convertvector(x.v, dsp::detail::I32Lanes<N>);
-	return U32Pack<N>{std::bit_cast<dsp::detail::U32Lanes<N>>(ints)};
-}
-
-[[nodiscard]] [[gnu::always_inline]] inline f32 lower(f32 a, f32 b) {
-	return std::min(a, b);
-}
-template <std::size_t N>
-[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, N> lower(Pack<f32, N> a, Pack<f32, N> b) {
-	return min(a, b);
-}
-
-/// @brief A bilinear cell's four samples, as Q15 f32.
-template <class V>
-struct Cell {
-	V s00; ///< Frame j, sample n.
-	V s01; ///< Frame j, sample n + 1.
-	V s10; ///< Frame j + 1, sample n.
-	V s11; ///< Frame j + 1, sample n + 1.
-};
-
-/// @brief The int16 at @p p, which is 2-byte aligned (one ldrsh: a memcpy from a byte pointer would be two byte loads
-/// under the device's -mno-unaligned-access).
-[[nodiscard]] [[gnu::always_inline]] inline f32 load_q15(const std::byte* p) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	return static_cast<f32>(*static_cast<const int16_t*>(__builtin_assume_aligned(p, 2))) * 0x1p-15f;
-}
-
-/// @brief One voice's cell at byte @p at: four scalar loads (a voice has no lane form).
-[[nodiscard]] [[gnu::always_inline]] inline Cell<f32> load_cell(const std::byte* base, uint32_t at, uint32_t row) {
-	const std::byte* p = base + at;
-	return {.s00 = load_q15(p), .s01 = load_q15(p + 2), .s10 = load_q15(p + row), .s11 = load_q15(p + row + 2)};
-}
-
-/// @brief Four int16 lanes as Q15 f32: each zipped into the top half of an int32 lane (a lane move, not a widening
-/// arithmetic op), then the fixed-point convert with 31 fraction bits. s · 2^16 · 2^−31 = s · 2^−15, exactly.
-[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> q15x4(ArgonHalf<int16_t> v) {
-	const std::array<ArgonHalf<int16_t>, 2> z = ArgonHalf<int16_t>{int16_t{0}}.ZipWith(v);
-	const Argon<int32_t> top = Argon<int16_t>::Combine(z[0], z[1]).As<int32_t>();
-	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(top.ConvertTo<float, 31>().vec())};
-}
-
-/// @brief Four voices' cells at bytes @p at: per lane, two `vld2.16` to the lane (a sample and its neighbour each, in
-/// frame j's row and frame j + 1's). Argon's whole-vector gathers take offsets at the data's width (u16 for int16),
-/// too narrow for a table of megabytes, so each lane loads from its own pointer.
-[[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_cell(const std::byte* base, U32Pack<4> at,
-                                                                         U32Pack<4> row) {
-	using H = ArgonHalf<int16_t>;
-	std::array<H, 2> lo{H{int16_t{0}}, H{int16_t{0}}};
-	std::array<H, 2> hi{H{int16_t{0}}, H{int16_t{0}}};
-	[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
-		((lo = H::template LoadToLaneInterleaved<I, 2>(lo, reinterpret_cast<const int16_t*>(base + at.get(I))),
-		  hi = H::template LoadToLaneInterleaved<I, 2>(
-		      hi, reinterpret_cast<const int16_t*>(base + at.get(I) + row.get(I)))),
-		 ...);
-	}(std::make_index_sequence<4>{});
-	return {.s00 = q15x4(lo[0]), .s01 = q15x4(lo[1]), .s10 = q15x4(hi[0]), .s11 = q15x4(hi[1])};
-}
-
-} // namespace detail
-
 /// @brief @p y reflected into [0, 1], for y in [−1, 2]: min(|y|, 2 − |y|). Exact everywhere (2 − |y| by Sterbenz on
 /// [1, 2]), so y in [0, 1] comes back bit for bit and a rotated read at θ = 0 is the flat read.
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V mirror_unit(V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const V a = abs(y);
-	return detail::lower(a, V{2.f} - a);
+	return wavetable::detail::lower(a, V{2.f} - a);
 }
 
 /// @brief The bilinear read of @p t at phase @p x and frame position @p y in [0, 1].
@@ -214,19 +146,7 @@ template <class V>
 /// @tparam V f32 (scalar loads) or Pack<f32, 4> (lane loads).
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V read_bilinear(const View& t, const BandT<V>& band, U32Of<V> x, V y) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	using P = U32Of<V>;
-	const P n = x >> (P{uint32_t{32}} - band.bits);
-	const f32 top = static_cast<f32>(stored_frames(t.frames) - 1);
-	const V fy = y * V{top};
-	const V jf = detail::lower(trunc_nonnegative(fy), V{top - 1.f});
-	const P at = band.offset_bytes + detail::to_u32(jf * band.row_bytes) + (n << 1);
-	const detail::Cell<V> c = detail::load_cell(t.base, at, detail::to_u32(band.row_bytes));
-	const V tx = to_unit(x << band.bits);
-	const V ty = fy - jf;
-	const V a = mul_add(c.s00, tx, c.s01 - c.s00);
-	const V b = mul_add(c.s10, tx, c.s11 - c.s10);
-	return mul_add(a, ty, b - a);
+	return wavetable::read_flat<V>(t.base, band.offset_bytes, band.bits, band.row_bytes, stored_frames(t.frames), x, y);
 }
 
 /// @brief A render's block values over V: one pitch, band, position and angle per lane.
