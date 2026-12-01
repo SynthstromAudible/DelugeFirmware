@@ -63,24 +63,28 @@ private:
 	std::vector<std::pair<project::KitRowId, Drum*>> drums_;
 };
 
-/// @brief [interaction] The records' rows of @p kit (its track record's kit), made from the kit's list the first time
-///        the records see the kit; nullptr for a kit with no id (the records hold no track for it).
+/// @brief [interaction] The records' rows of @p kit (its track record's kit), taken from the kit's own rows the first
+///        time the records see the kit on its track; nullptr for a kit not on @p song's list or with no id.
 [[nodiscard]] project::Kit* kit_record(::Song& song, const ::Kit& kit);
 
-/// @brief [interaction] @p kit leaves its track (it hibernates, is taken off the song's list or is replaced): it holds
-///        its rows itself from now, and its track's record holds none (a kit put on the track brings its own).
+/// @brief [interaction] @p kit leaves its track (it hibernates, is taken off the song's list, is replaced or is
+///        deleted): it holds its rows itself from now, and its track's record holds none (a kit put on the track
+///        brings its own).
 void release_kit_rows(::Song& song, ::Kit& kit);
 
+/// @brief [interaction] A kit of @p song had its rows reordered: the topology is refreshed, and the MIDI mapping index
+///        (which offers a row's bindings at its place in its kit) is rebuilt.
+void kit_rows_reordered(const ::Song& song);
+
 /// @brief [interaction] Forget the rows the records hold for track @p track: a kit put on the track (an instrument
-///        replaced) brings its own, which the records take from its list as when they first see a kit.
+///        replaced) brings its own, which the records take from it as when they first see a kit.
 void forget_kit_rows(::Song& song, project::TrackId track);
 
-/// @brief [interaction] Makes @p kit's list follow its records: first a drum in the list whose row is gone is detached
-///        into the hibernation; then a row with no drum in the list takes the drum the hibernation keeps for it, else
+/// @brief [interaction] Makes @p kit's pool follow its records: first a drum of the pool whose row is gone is detached
+///        into the hibernation; then a row with no drum in the pool takes the drum the hibernation keeps for it, else
 ///        one built from its record (build_drum; a failed build leaves the row with no drum until the next record
-///        write); the list is put in the records' order; then a clip row whose link names a drum of the list it does
-///        not hold takes that drum (NoteRow::setDrum), and one playing a drum the list no longer holds plays none. A
-///        drum with no id stays in the list, after the rowed drums.
+///        write); the pool then holds exactly the rows' drums; then a clip row whose link names a drum of the pool it
+///        does not hold takes that drum (NoteRow::setDrum), and one playing a drum the pool no longer holds plays none.
 void reconcile_kit(::Song& song, ::Kit& kit);
 
 /// @brief [interaction] reconcile_kit for every kit of @p song; run at the end of the outermost record write.

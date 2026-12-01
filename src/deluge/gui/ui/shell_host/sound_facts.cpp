@@ -81,7 +81,7 @@ public:
 		const ::Drum* drum = currentSong->drumForId(slot.id);
 		const ::Kit* kit = static_cast<const ::Kit*>(clip->output);
 		return drum != nullptr && !rows.empty() && rows[0].drum == drum && kit->drum_at(0) == drum
-		       && kit->drum_at(1) == nullptr;
+		       && kit->pool().size() == 1;
 	}
 
 	[[nodiscard]] std::optional<uint16_t> default_range(project::SlotAddress slot, uint8_t source) const override {

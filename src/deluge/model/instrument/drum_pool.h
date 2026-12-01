@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <vector>
 
@@ -30,7 +31,7 @@ class Kit;
 namespace deluge::model {
 
 /// @brief A kit's runtime drums, by id. It holds no order: the kit's rows record is the order. Every write holds the
-///        render off (the kit's list edits do), so a render-tier read sees it whole.
+///        render off (noteDrumListEdit's section, or a RecordOperation), so a render-tier read sees it whole.
 class DrumPool {
 public:
 	/// @brief The drum with id @p id, or nullptr.
@@ -58,11 +59,16 @@ public:
 	/// @brief Forward iterator over the rows' drums.
 	class iterator {
 	public:
+		using iterator_category = std::forward_iterator_tag;
 		using value_type = Drum*;
 		using difference_type = std::ptrdiff_t;
+		using pointer = Drum**;
+		using reference = Drum*;
 		iterator() = default;
-		/// @param kit The kit; @p at its first row to look at (or -1 for the end).
+		/// @param kit The kit.
+		/// @param at  The first row to look at, or -1 for the end.
 		iterator(const ::Kit* kit, int32_t at) : kit_(kit), at_(at) { skip(); }
+		/// @return The drum of the row it is at.
 		[[nodiscard]] Drum* operator*() const;
 		iterator& operator++() {
 			++at_;
@@ -79,7 +85,9 @@ public:
 		}
 
 	private:
+		/// @return Whether it is past the kit's rows (or is the end).
 		[[nodiscard]] bool done() const;
+		/// @brief Move on past rows whose drum is not built, reading the rows once.
 		void skip();
 		const ::Kit* kit_{nullptr};
 		int32_t at_{-1};

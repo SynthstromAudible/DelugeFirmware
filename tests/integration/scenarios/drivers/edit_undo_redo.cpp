@@ -2369,12 +2369,12 @@ void kitRowsHomeTarget(Song* song) {
 	deluge::edits::Context ctx{*song, song->project};
 	const deluge::project::KitRowId last = deluge::model::kit_record(*song, *kit)->rows.back().id;
 	deluge::edits::writes::move_kit_row(ctx, *kit, last, 0);
-	const deluge::project::Kit before = kit->rows();
+	const deluge::project::Kit before = kit->rows_view();
 	(void)song->removeOutputFromMainList(kit);
-	check(kit->rows() == before && kit->own_rows() == before, "kit-rows-home: off the list, it holds its rows");
+	check(kit->own_rows() == before && kit->rows_view() == before, "kit-rows-home: off the list, it holds its rows");
 	song->addOutput(kit);
 	deluge::bridge::refresh_topology_if_dirty(*song); // the job end's refresh and publish
-	check(deluge::model::kit_record(*song, *kit) != nullptr && kit->rows() == before,
+	check(deluge::model::kit_record(*song, *kit) != nullptr && kit->rows_view() == before,
 	      "kit-rows-home: back on the list, its track holds them again");
 	check_topology("kit-rows-home");
 }
@@ -3557,7 +3557,6 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	tempo_join_target(song);
 	history_marks_target(song);
 	pasteTarget(song);
-	kitRowsHomeTarget(song);
 	kitRowEditsTarget(song);
 	kitRowByLinkTarget(song);
 	kitRowGesturesTarget(song);
@@ -3583,6 +3582,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
+	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));

@@ -295,9 +295,9 @@ public:
 	///
 	/// @param drum The drum to bind.
 	/// @param arrive Whether a drum added to a running song brings what its load made now (its files, its bindings);
-	///               false when it is not yet in its kit's list, to be followed by drum_arrived once it is.
+	///               false when it is not yet in its kit's pool, to be followed by drum_arrived once it is.
 	void adoptDrum(Drum* drum, bool arrive = true);
-	/// @brief What a drum added to a running song brings, once it is in its kit's list: what loading made of its files
+	/// @brief What a drum added to a running song brings, once it is in its kit's pool: what loading made of its files
 	///        reaches its record, and the bindings its preset read the song's table (as adoptDrum does when it
 	///        arrives).
 	void drum_arrived(Drum& drum);
@@ -387,6 +387,8 @@ public:
 	void setHibernatingMIDIInstrument(MIDIInstrument* newInstrument);
 	void deleteHibernatingMIDIInstrument();
 	MIDIInstrument* grabHibernatingMIDIInstrument(int32_t newSlot, int32_t newSubSlot);
+	/// @brief The first row of @p kit's clips playing @p drum now (InstrumentClip::row_playing): the one holding its
+	/// params.
 	NoteRow* findNoteRowForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
 
 	bool anyOutputsSoloingInArrangement;

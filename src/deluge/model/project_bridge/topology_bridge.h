@@ -36,9 +36,9 @@ namespace deluge::bridge {
 [[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
 
 /// @brief Rewrites @p song's topology records from its runtime lists: the output list's order (hibernating instruments
-///        are not tracks), each kit's drum list, the session and arrangement-only clip arrays, each clip's output, and
-///        each output's clip instances. An instance keeps the id its runtime instance carries; one without is given a
-///        new one, written back onto it.
+///        are not tracks), each kit's rows (the record's, else the kit's own), the session and arrangement-only clip
+///        arrays, each clip's output, and each output's clip instances. An instance keeps the id its runtime instance
+///        carries; one without is given a new one, written back onto it.
 /// @param song The song whose runtime is read and whose records are rewritten.
 void refresh_topology(::Song& song);
 

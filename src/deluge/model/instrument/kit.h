@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <optional>
 #include <span>
 
 #include "definitions_cxx.hpp"
@@ -154,9 +155,6 @@ public:
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
-	/// @brief [interaction] The kit's rows: its track's record while it is on a track of its song's records, else the
-	///        kit's own.
-	[[nodiscard]] deluge::project::Kit& rows();
 	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
 	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
 	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
@@ -236,8 +234,7 @@ private:
 	/// @brief Take @p drum out of the pool and the kit's own rows (a kit no track's record holds).
 	void remove_from_pool(Drum* drum);
 	void drumRemoved(Drum* drum);
-	/// @brief Make the kit's list exactly @p drums, in that order (the kit-row reconciler's alone: the records say
-	///        what the list holds).
+	/// @brief Make the kit's pool exactly @p drums (the kit-row reconciler's alone: the records say what it holds).
 	/// @param drums The drums, each with `kit` this kit.
 	/// @param song  The song the kit is part of.
 	void relink_drums(std::span<Drum* const> drums, const Song& song);

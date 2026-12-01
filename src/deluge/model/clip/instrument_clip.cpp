@@ -1202,6 +1202,12 @@ NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
 		}
 	}
 
+	return row_playing(drum, getIndex);
+}
+
+NoteRow* InstrumentClip::row_playing(Drum* drum, int32_t* getIndex) {
+	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
+
 	// A SoundDrum has at most one row in a clip, so if the row where it was last found still has it, it is the one: a
 	// kit looks up every sounding drum's row on every render (main #5385). Not for other drums: a song from before V2.0
 	// can have two rows on one gate channel's GateDrum, and many rows can have no drum at all; for those the first

@@ -2779,7 +2779,7 @@ traverseClips:
 			instrumentClip = (InstrumentClip*)clipInstance->clip;
 		}
 
-		NoteRow* noteRow = instrumentClip->getNoteRowForDrum(drum);
+		NoteRow* noteRow = instrumentClip->row_playing(drum); // the row holding the drum's params now
 		if (noteRow) {
 			return noteRow;
 		}
@@ -3873,6 +3873,7 @@ void Song::deleteOutput(Output* output) {
 	clearRecordingFromReferencesTo(output);
 	if (output->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));  // it outlives its song's records
 	}
 	for (int y = 0; y < 8; y++) {
 		auto& m = project.arrangement.session_macros[y];

@@ -86,8 +86,8 @@ void clear_published_tracks() noexcept;
 [[nodiscard]] bool published_tracks_name(const Drum* drum) noexcept;
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: the published table's when it is
-///        @p song's and its rows are the whole kit, else the kit's list (which holds a drum the records do not name).
-/// @param scratch Where the list's drums are gathered when the table does not hold the kit.
+///        @p song's and its rows are the whole kit, else the kit's own rows and pool (Kit::drums()).
+/// @param scratch Where the kit's drums are gathered when the table does not hold the kit.
 [[nodiscard]] std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch);
 
 /// @brief [interaction] A write to the records: holds the render off while it lives and, when the

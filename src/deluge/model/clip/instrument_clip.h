@@ -228,7 +228,12 @@ public:
 	NoteRow* getNoteRowForYNote(int32_t, int32_t* getIndex = nullptr);
 	ModelStackWithNoteRow* getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack);
 	ModelStackWithNoteRow* getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum);
+	/// @brief The row of @p drum: on the interaction tier the row whose link names it, else (the render, or a clip with
+	///        no records) the row playing it (row_playing).
 	NoteRow* getNoteRowForDrum(Drum* drum, int32_t* getIndex = nullptr);
+	/// @brief The row playing @p drum now, which holds its params: the rows' cached drums. A row whose link has moved
+	///        to the drum but that the reconciler has not given it yet does not play it.
+	NoteRow* row_playing(Drum* drum, int32_t* getIndex = nullptr);
 	/// @brief The row at @p yNote, made if there is none. Never changes the scale: a pitch outside a scale-mode clip's
 	///        scale gets a row of its own, an accidental.
 	ModelStackWithNoteRow* getOrCreateNoteRowForYNote(int32_t yNote, ModelStackWithTimelineCounter* modelStack);

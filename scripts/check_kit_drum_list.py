@@ -46,7 +46,7 @@ def findings(root: Path = ROOT) -> list[str]:
                 line = text.count("\n", 0, match.start()) + 1
                 found.append(f"{path.relative_to(root)}:{line} {what}")
     drum_h = _strip_comments(DRUM_H.read_text())
-    if re.search(r"\bDrum\*\s+next\s*;", drum_h):
+    if re.search(r"\bDrum\s*\*\s*next\b", drum_h):
         found.append(f"{DRUM_H.relative_to(root)} declares Drum::next")
     return found
 

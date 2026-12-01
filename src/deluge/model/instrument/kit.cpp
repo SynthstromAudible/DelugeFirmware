@@ -74,9 +74,9 @@
 namespace params = deluge::modulation::params;
 
 namespace {
-// Report a splice of a kit's drum list to the structural-edit probe (util/structural_edit_probe.h). Every splice runs
-// inside an AudioExcludedSection, so nothing the render reaches through the list sees it half-relinked. The MIDI
-// mapping index offers a row's bindings at its place in its kit, so a splice of a kit of the current song marks it
+// Report a write of a kit's drum pool to the structural-edit probe (util/structural_edit_probe.h). Every write runs
+// inside an AudioExcludedSection, so nothing the render reaches through the pool sees it half-written. The MIDI
+// mapping index offers a row's bindings at its place in its kit, so a write to a kit of the current song marks it
 // stale. @p song is the kit's song when the caller knows it, else nullptr (taken to be the current song's): another
 // song (one a load is building) is indexed once it is made current, which marks the index itself.
 void noteDrumListEdit(const Song* song) {
@@ -128,7 +128,11 @@ bool deluge::model::RowDrums::iterator::done() const {
 }
 
 void deluge::model::RowDrums::iterator::skip() {
-	while (!done() && kit_->drum_at(at_) == nullptr) {
+	if (at_ < 0) {
+		return;
+	}
+	const auto& rows = kit_->rows_view().rows;
+	while (at_ < std::ssize(rows) && kit_->drum(rows[at_].id) == nullptr) {
 		++at_;
 	}
 }
@@ -345,6 +349,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 				}
 			}
 		}
+		deluge::model::kit_rows_reordered(*song);
 		deluge::model::reconcile_kit(*song, *this);
 		for (const Drum* drum : pruned) {
 			if (const std::optional<uint32_t> drum_id = drum->id()) {
@@ -517,7 +522,7 @@ Error Kit::readDrumFromFile(Deserializer& reader, Song* song, Clip* clip, DrumTy
 		delugeDealloc(toDealloc);
 		return error;
 	}
-	addDrum(newDrum, song); // linked-list + kit assignment; the adoptDrum() inside is an idempotent no-op
+	addDrum(newDrum, song); // the kit takes the drum: its pool and its row; the adoptDrum() inside is a no-op
 
 	return Error::NONE;
 }
@@ -555,7 +560,12 @@ deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadV
 }
 
 void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
+	if (holds(newDrum)) {
+		return; // the kit's already: its row is, and nothing may keep it as a drum whose row went
+	}
 	newDrum->kit = this;
+	// The kit's song: the one a load threads through (`adoptSong`), else the current one. A
+	// load-while-another-song-plays passes its own, since the current song is still the previous one
 	Song* song = adoptSong != nullptr ? adoptSong : currentSong;
 	// A kit the records hold rows for gains the drum as a row: its record first, then the row, which the reconciler
 	// gives the drum (handed to it through the hibernation); what the drum brings arrives once it is in the list
@@ -576,17 +586,10 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 			return;
 		}
 	}
-	newDrum->kit = this;
-
-	// Bind the drum to its DOM structural record. Idempotent — during load the drum is (re)bound by
-	// assignMissingIds against the loading song, so this hook is for runtime-created drums. Bind into the song that
-	// owns this kit (`adoptSong`, threaded through by the load callers) rather than the ambient `currentSong`, which
-	// during a load-while-another-song-plays is still the *previous* song. Runtime callers pass nullptr and fall back
-	// to `currentSong` (correct at runtime). Guarded for null (early boot / whole-song teardown), mirroring the DOM
-	// binding's other call sites. It comes first: the binding gives the drum its id, which its row is.
-	Song* songForAdopt = (adoptSong != nullptr) ? adoptSong : currentSong;
-	if (songForAdopt != nullptr) {
-		songForAdopt->adoptDrum(newDrum);
+	// The drum's record first (adoptDrum is idempotent, and gives the drum its id, which its row is); with no song at
+	// all (early boot, whole-song teardown) there is none
+	if (song != nullptr) {
+		song->adoptDrum(newDrum);
 	}
 	{
 		AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
@@ -597,19 +600,19 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 #if ALPHA_OR_BETA_VERSION
 			FREEZE_WITH_ERROR("E477");
 #endif
+			// The kit cannot hold it, and its caller has let go of it: it goes, unbound and never rendered
+			if (song != nullptr && newDrum->docDrum_ != nullptr) {
+				song->removeDocDrum(newDrum);
+				newDrum->docDrum_ = nullptr;
+			}
+			newDrum->kit = nullptr;
+			void* toDealloc = dynamic_cast<void*>(newDrum);
+			newDrum->~Drum();
+			delugeDealloc(toDealloc);
 			return;
 		}
 		own_rows_.rows.push_back(deluge::project::KitRow{.id = deluge::project::KitRowId{*newDrum->id()}});
 	}
-}
-
-deluge::project::Kit& Kit::rows() {
-	if (rows_song_ != nullptr) {
-		if (deluge::project::Kit* record = deluge::model::kit_record(*rows_song_, *this)) {
-			return *record;
-		}
-	}
-	return own_rows_;
 }
 
 void Kit::removeDrumFromKitArpeggiator(int32_t drumIndex) {

@@ -1,12 +1,15 @@
 // A kit's drums are pooled by id and read in its rows' order: the pool finds a drum by its id, and the accessors walk
 // the rows record, which a reorder of the rows reorders.
 
+#include "io/midi/mapping_index_stale.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
+#include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
 
@@ -77,6 +80,59 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 			deluge::bridge::refresh_topology(*f.song); // a write's end: the track records are replaced
 		}
 		expect(seen == std::vector<Drum*>{a, b, c}).to_equal(true);
+	});
+
+	it("skips a row whose drum is not built yet, and answers which drums it holds", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		GateDrum* b = spec::add_drum<GateDrum>(f);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			deluge::model::RecordOperation operation{f.song}; // the reconciler builds the drum at its end
+			const auto added = deluge::edits::writes::add_kit_row(
+			    ctx, *kit, 1, deluge::project::DocDrum{.drum_type = DrumType::GATE});
+			expect(added.has_value()).to_be_true();
+			expect(kit->row_count()).to_equal(3);
+			expect(kit->drum_at(1) == nullptr).to_equal(true);
+			expect(walked(*kit) == std::vector<Drum*>{a, b}).to_equal(true);
+		}
+		expect(walked(*kit).size()).to_equal(std::size_t{3});
+		expect(kit->holds(a)).to_be_true();
+		kit->addDrum(a); // a drum the kit holds already: nothing changes, and nothing keeps it as a drum whose row went
+		expect(kit->holds(a)).to_be_true();
+		expect(kit->pool().size()).to_equal(std::size_t{3});
+		expect(f.song->live.drum_hibernation.holds(row_of(a))).to_be_false();
+		GateDrum other;
+		expect(kit->holds(&other)).to_be_false();
+		expect(kit->holds(nullptr)).to_be_false();
+	});
+
+	it("walks a kit no song's list holds through its own rows", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		ParamManagerForTimeline params;
+		auto* loose = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
+		auto* a = new (deluge::memory::alloc_fast(sizeof(GateDrum))) GateDrum();
+		auto* b = new (deluge::memory::alloc_fast(sizeof(GateDrum))) GateDrum();
+		loose->addDrum(a);
+		loose->addDrum(b);
+		expect(deluge::model::kit_record(*f.song, *loose) == nullptr).to_equal(true);
+		expect(loose->rows_view() == loose->own_rows()).to_equal(true);
+		expect(walked(*loose) == std::vector<Drum*>{a, b}).to_equal(true);
+		void* memory = dynamic_cast<void*>(loose);
+		loose->~Kit(); // it frees its drums
+		deluge::memory::dealloc(memory);
+	});
+
+	it("marks the MIDI mapping index stale when the rows are reordered", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		(void)spec::add_drum<GateDrum>(f);
+		GateDrum* b = spec::add_drum<GateDrum>(f);
+		deluge::mapping_index_detail::mapping_index_stale.store(false);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::writes::move_kit_row(ctx, *kit, row_of(b), 0);
+		expect(deluge::mapping_index_detail::mapping_index_stale.load()).to_be_true();
 	});
 });
 

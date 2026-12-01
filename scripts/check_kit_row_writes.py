@@ -1,6 +1,7 @@
 """A kit's drum pool follows its records: only the kit-row reconciler writes the pool of a kit on a track.
 
-Every write of a kit's drum pool goes through `noteDrumListEdit` (model/instrument/kit.cpp). The reconciler's own,
+Every write of a kit's drum pool but its teardown (~Kit) goes through `noteDrumListEdit` (model/instrument/kit.cpp), and
+no pool write (`pool_.add`, `assign`, `take`) is made outside a function that calls it. The reconciler's own,
 `Kit::relink_drums`, is the one for a kit whose rows a track's record holds; every other is a write to a kit that holds
 its rows itself (one being read, or a preset not yet on a track), which writes its own rows with it. Their number may
 only fall (KIT_ROW_SPLICES below).
@@ -34,7 +35,10 @@ def _strip_comments(text: str) -> str:
 def _function_spans(text: str) -> list[tuple[str, int, int]]:
     """(name, start, end) of each `Kit::name(...) {` body in @p text, by brace depth."""
     spans = []
-    for match in re.finditer(r"\bKit::(\w+)\s*\([^;{]*\)\s*(?:const\s*)?\{", text):
+    for match in re.finditer(
+        r"\bKit::(~?\w+)\s*\([^;{]*\)\s*(?:const\s*)?(?:noexcept\s*)?(?::[^{]*)?\{",
+        text,
+    ):
         depth, at = 1, match.end()
         while depth and at < len(text):
             depth += {"{": 1, "}": -1}.get(text[at], 0)
@@ -55,6 +59,20 @@ def main() -> int:
             line = text.count("\n", 0, call.start()) + 1
             splices.append(f"kit.cpp:{line} ({owner})")
     failed = False
+    # A pool write is made only where its write is noted (a function calling noteDrumListEdit), or in teardown
+    noting = {
+        name
+        for name, start, end in spans
+        if re.search(r"(?<!void )\bnoteDrumListEdit\s*\(", text[start:end])
+    } | {"~Kit"}
+    for write in re.finditer(r"\bpool_\.(?:add|assign|take)\s*\(", text):
+        owner = next(
+            (name for name, start, end in spans if start <= write.start() < end), None
+        )
+        if owner not in noting:
+            line = text.count("\n", 0, write.start()) + 1
+            print(f"kit-row-writes: kit.cpp:{line} ({owner}) writes the pool unnoted")
+            failed = True
     if len(splices) > KIT_ROW_SPLICES:
         print(
             f"kit-row-writes: {len(splices)} pool writes outside Kit::relink_drums, more than {KIT_ROW_SPLICES}:"

@@ -1510,7 +1510,7 @@ ramError:
 				break;
 			}
 			if (selectedDrumOnly) {
-				// Paste into the selected drum's NoteRow. Its index in the Kit's drum list is not a NoteRow index
+				// Paste into the selected drum's NoteRow. Its place in the Kit's rows is not a NoteRow index
 				// (the two orders differ, and it's -1 with no drum selected).
 				Drum* selectedDrum = getCurrentKit()->selected_drum();
 				if (!selectedDrum || !getCurrentInstrumentClip()->getNoteRowForDrum(selectedDrum, &noteRowId)) {

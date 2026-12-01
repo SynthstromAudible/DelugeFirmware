@@ -67,11 +67,7 @@ std::optional<uint32_t> refreshed_generation;
 }
 
 [[nodiscard]] Device device_of(Output& output) {
-	Device device{.kind = device_kind(output.type)};
-	if (output.type == OutputType::KIT) {
-		device.kit = static_cast<const ::Kit&>(output).own_rows(); // a kit the records first see brings its rows
-	}
-	return device;
+	return Device{.kind = device_kind(output.type)};
 }
 
 void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, Topology& topology) {
@@ -98,11 +94,14 @@ Topology read_topology(::Song& song, Topology& ids) {
 		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
 		// The instances are the records' own: every write changes them there, so the track keeps what it held; so are a
 		// kit's rows, once the records have seen the kit
-		if (const Track* held = ids.track(TrackId{*id})) {
+		const Track* held = ids.track(TrackId{*id});
+		if (held != nullptr) {
 			track.instances = held->instances;
-			if (held->device.kit && track.device.kit) {
-				track.device.kit = held->device.kit;
-			}
+		}
+		if (output->type == OutputType::KIT) {
+			// The track's record keeps the kit's rows once it holds them; a kit the records first see brings its own
+			track.device.kit =
+			    held != nullptr && held->device.kit ? *held->device.kit : static_cast<const ::Kit&>(*output).own_rows();
 		}
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
