@@ -194,16 +194,12 @@ modulation on one voice, SUPER (seven copies at 1×, a pulse, three copies, one 
 extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
 are in `docs/dev/a9_dsp_performance.md`.
 
-The `float_wavetable` list times the wavetable read the float warp engine's layout probe chose (T0 of
-`docs/superpowers/specs/2026-11-30-float-warp-wavetable-design.md`, `dsp::fp::wt_probe`): a synthetic int16 table stored
-frame-major and read bilinearly with Argon lane loads at 1×, over four voices (110 Hz · 1.5^lane) and one: the rotated
-loop (WAVETABLE_2D) at 0°, 20°, 45° and 90° at 256 frames and at 45° at 64, beside the table saw and the two controls.
-The flat read is timed in the engine instead (the `float_warp` list's `fp_warp_wt_*` cases: `Shape::WAVETABLE` over a
-table the build makes from the list's synthetic source, at 64 and 256 frames, one voice, and beside FM phase). The table (about 4.8 MiB) is one SDRAM static, rewritten at each
-case's setup. Cycles are per voice-sample. Before the cases the image prints the wavetable build's times as `BENCH-INFO`
-lines (plain and rotating at 256 frames, rotating at 8, plain at 300) and three of its parts (the 256-frame map, 256 transforms each
-way at 2048 points). The figures, and those of the layouts and gather forms the probe rejected,
-are in `docs/dev/a9_dsp_performance.md`, "Float wavetable".
+The `float_wavetable` list holds the table saw and the two controls; before them the image prints the float
+wavetable build's times as `BENCH-INFO` lines (plain and rotating at 256 frames, rotating at 8, plain at 300) and three
+of its parts (the 256-frame map, 256 transforms each way at 2048 points). The wavetable reads are timed in the engine:
+the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*` (`Shape::WAVETABLE_2D`, at 45° and
+90°) cases, over tables the build makes from the list's synthetic source. T0's layout probe that the list first held
+is retired; its figures stay in `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
 The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning

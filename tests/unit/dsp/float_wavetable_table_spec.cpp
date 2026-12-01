@@ -19,9 +19,9 @@
 // cutoffs per kind, and each band's harmonics.
 
 #include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/osc/wavetable_probe.h"
 #include "dsp/float/wavetable/table.h"
 
+#include <array>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -34,12 +34,18 @@ using wavetable::Kind;
 
 // clang-format off
 describe float_wavetable_table_spec_body("float wavetable table", ${
-	it("lays a table out as the probe does", _ {
-		for (uint32_t frames : {uint32_t{1}, uint32_t{6}, uint32_t{64}, uint32_t{256}}) {
-			expect(2 * wavetable::table_samples(frames)).to_equal(wt_probe::table_bytes(frames));
-			for (std::size_t b = 0; b < kSawBands; ++b) {
-				expect(2 * wavetable::band_offset(frames, b)).to_equal(wt_probe::band_offset_bytes(frames, b));
-			}
+	it("lays a table out as the T0 probe chose", _ {
+		// Bytes, from the retired probe's layout (frame-major rows of band_size + 1 int16, bands padded to 16).
+		constexpr std::array<std::size_t, kSawBands> kOffsets1{0, 8208, 16416, 20528, 24640, 26704, 28768, 30832, 32896,
+		                                                       34960, 37024};
+		constexpr std::array<std::size_t, kSawBands> kOffsets256{0, 1049088, 2098176, 2622976, 3147776, 3410432,
+		                                                         3673088, 3935744, 4198400, 4461056, 4723712};
+		expect(2 * wavetable::table_samples(1)).to_equal(std::size_t{39088});
+		expect(2 * wavetable::table_samples(64)).to_equal(std::size_t{1246592});
+		expect(2 * wavetable::table_samples(256)).to_equal(std::size_t{4986368});
+		for (std::size_t b = 0; b < kSawBands; ++b) {
+			expect(2 * wavetable::band_offset(1, b)).to_equal(kOffsets1[b]);
+			expect(2 * wavetable::band_offset(256, b)).to_equal(kOffsets256[b]);
 		}
 	});
 	it("counts frames per kind", _ {

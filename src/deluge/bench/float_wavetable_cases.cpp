@@ -36,13 +36,10 @@ namespace deluge::bench {
 namespace {
 
 /// The largest table the list writes: 256 frames.
-constexpr std::size_t kTableBytes = dsp::fp::wt_probe::table_bytes(256);
+constexpr std::size_t kTableBytes = 2 * dsp::fp::wavetable::table_samples(256);
 
 /// The table, in SDRAM as a loaded wavetable's bands would be (about 4.8 MiB).
 alignas(16) PLACE_SDRAM_BSS std::array<std::byte, kTableBytes> wavetable_table;
-
-alignas(16) std::array<dsp::f32, kMaxBlock> wavetable_out_mono{};
-alignas(16) std::array<dsp::Pack<dsp::f32, 4>, kMaxBlock> wavetable_out_poly4{};
 
 namespace fft = dsp::fp::fft;
 namespace wt = dsp::fp::wavetable;
@@ -75,6 +72,7 @@ std::array<std::optional<fft::RealFft>, kLastMagnitude + 1> wavetable_transforms
 
 /// The last build's table: its view over wavetable_table (frames 0 when none).
 dsp::fp::wavetable::View built_view{.samples = nullptr, .frames = 0, .gain = {}};
+dsp::fp::wavetable::Kind built_kind = dsp::fp::wavetable::Kind::PLAIN; ///< The last build's kind.
 
 /// The source's two ends, one 2048-sample cycle each: a sine and a naive saw, mixed per frame.
 alignas(16) std::array<dsp::f32, 2048> source_sine{};
@@ -148,16 +146,18 @@ bool build_float_wavetable(wt::Kind kind, uint32_t frames) {
 	}
 	built_view.samples = table.data();
 	built_view.frames = wt::frames_for(kind, frames);
+	built_kind = kind;
 	return true;
 }
 
-const dsp::fp::wavetable::View* float_wavetable_built(uint32_t frames) {
+const dsp::fp::wavetable::View* float_wavetable_built(uint32_t frames, wt::Kind kind) {
 	static bool prepared = false;
 	if (!prepared) {
 		prepare_float_wavetable_build();
 		prepared = true;
 	}
-	if (built_view.frames != frames && !build_float_wavetable(wt::Kind::PLAIN, frames)) {
+	if ((built_view.frames != wt::frames_for(kind, frames) || built_kind != kind)
+	    && !build_float_wavetable(kind, frames)) {
 		return nullptr;
 	}
 	return &built_view;
@@ -190,29 +190,6 @@ void float_wavetable_transforms(bool inverse, uint32_t count) {
 			transform.forward(samples, bins);
 		}
 	}
-}
-
-std::span<std::byte> float_wavetable_table() {
-	return wavetable_table;
-}
-
-dsp::f32 float_wavetable_lane_frequency(std::size_t lane) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	dsp::f32 f = 110.f / 44100.f;
-	for (std::size_t i = 0; i < lane; ++i) {
-		f = f * 1.5f;
-	}
-	return f;
-}
-
-template <>
-std::span<dsp::f32> float_wavetable_out<dsp::f32>() {
-	return wavetable_out_mono;
-}
-
-template <>
-std::span<dsp::Pack<dsp::f32, 4>> float_wavetable_out<dsp::Pack<dsp::f32, 4>>() {
-	return wavetable_out_poly4;
 }
 
 } // namespace deluge::bench

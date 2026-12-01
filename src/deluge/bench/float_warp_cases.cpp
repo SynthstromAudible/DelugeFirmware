@@ -100,11 +100,13 @@ void FloatWarpCase<N>::setup(std::size_t n) {
 	b.osc.set_slot(1, settings_.modes[1]);
 	b.osc.set_super_count(settings_.super_count);
 	if (settings_.table_frames > 0) {
-		b.osc.set_table(float_wavetable_built(settings_.table_frames));
+		const auto kind = settings_.shape == dsp::fp::warp::Shape::WAVETABLE_2D ? dsp::fp::wavetable::Kind::ROTATING
+		                                                                        : dsp::fp::wavetable::Kind::PLAIN;
+		b.osc.set_table(float_wavetable_built(settings_.table_frames, kind));
 	}
 	for (std::size_t lane = 0; lane < N; ++lane) {
 		const dsp::f32 position = 0.35f + (0.15f * static_cast<dsp::f32>(lane));
-		b.osc.configure(lane, {.frequency = lane_frequency(lane), .position = position},
+		b.osc.configure(lane, {.frequency = lane_frequency(lane), .position = position, .angle = settings_.angle},
 		                {{{.depth = settings_.depth, .ratio = 2.f}, {.depth = settings_.depth, .ratio = 2.f}}});
 	}
 	b.osc.reset();

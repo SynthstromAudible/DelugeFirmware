@@ -689,6 +689,10 @@ const std::vector<std::string_view> kFloatWarpCaseNames{
     "fp_warp_wt_flat_x1_poly4",
     "fp_warp_wt_flat_x1_f256_poly4",
     "fp_warp_wt_flat_x1_mono",
+    "fp_warp_wt2d_a45_f256_poly4",
+    "fp_warp_wt2d_a90_f256_poly4",
+    "fp_warp_wt2d_a45_f64_poly4",
+    "fp_warp_wt2d_a45_mono",
     "fp_warp_wt_pm_poly4",
     "fp_halfband_allpass_poly4",
     "fp_halfband_allpass_mono",
@@ -702,12 +706,6 @@ const std::vector<std::string_view> kFloatWarpCaseNames{
 const std::vector<std::string_view> kFloatWavetableCaseNames{
     "calibration_loop",
     "fp_table_saw_poly4",
-    "fp_wt_rot_a0_f256_poly4",
-    "fp_wt_rot_a20_f256_poly4",
-    "fp_wt_rot_a45_f256_poly4",
-    "fp_wt_rot_a90_f256_poly4",
-    "fp_wt_rot_a45_f64_poly4",
-    "fp_wt_rot_a45_f256_mono",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
 };

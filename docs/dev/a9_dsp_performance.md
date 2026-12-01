@@ -1431,6 +1431,29 @@ may alias, so the compiler reloaded and recomputed them every sample. T2b (three
   and under T0's bare loop (38.14). Both loops are bit-identical to T2's (the warp specs' digests unchanged).
 - The frame count does not matter (64 and 256 within 0.1 %): the read is not cache-bound at these pitches.
 
+### The WAVETABLE_2D shape in the engine (T3)
+
+`Shape::WAVETABLE_2D` (`float_warp` list: `fp_warp_wt2d_*`, a ROTATING table built from the list's synthetic source,
+lane l at position 0.35 + 0.15·l, 110 Hz · 1.5^l, 1×). Three rounds, 2026-12-01, within 0.3 %; per voice-sample, n = 64,
+with the PMU per voice-sample:
+
+| case | cycles | instructions | NEON | D-cache stall |
+|---|---:|---:|---:|---:|
+| `fp_warp_wt2d_a45_f256_poly4` | 106.3 | 57.3 | 28.0 | 12.6 |
+| `fp_warp_wt2d_a90_f256_poly4` | 114.5 | 57.3 | 28.0 | 20.7 |
+| `fp_warp_wt2d_a45_f64_poly4` | 96.6 | 57.3 | 28.0 | 3.1 |
+| `fp_warp_wt2d_a45_mono` | 184.9 | 164.3 | 4.1 | 0.8 |
+| T0's probe rotated loop, lane loads, 45°, F = 256 | 55.4 | 24.4 | 22.3 | |
+
+**Over the design's budget** (WAVETABLE_2D ≤ 60 at 45°, F = 256, §4) by 46 cycles; recorded, not optimised (T3). The
+signature is T2's before T2b: about 33 more instructions per voice-sample than the probe's loop, only 6 of them NEON.
+The rotated read reaches the angle (`OscBlockT::rot_*`) and writes the wrap detector's previous phase
+(`OscStateT::rot_prev`) through references the output's stores may alias, every sample; the span loop also tests the
+fused (feedback) case per sample and the one-sample delay is a second pass over the block. T2b's remedy (block values
+and state in locals for the loop) is the expected first step. The D-cache stall at 256 frames (12.6 at 45°, 20.7 at
+90°) is the table: a steep read crosses more of it per cycle, as the probe found. The same build moved the flat cases
+from 36.3 to 38.5 and the saw through the engine from 28.2 to 29.6 (the dispatch's extra shape test).
+
 ### The table build
 
 The `float_wavetable` image also times the build (`wavetable::TableBuilder`, `src/dsp/float/wavetable/`) before its

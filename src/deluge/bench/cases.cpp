@@ -1097,7 +1097,7 @@ std::span<const Case> float_voice_list() {
 std::span<const Case> float_warp_list() {
 	static const auto float_warp = [] {
 		using Pack4 = dsp::Pack<dsp::f32, 4>;
-		CaseArray<30> list;
+		CaseArray<34> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
 		DELUGE_BENCH_CASE(list, fp_warp_dry_x1_poly4, FloatWarpCase<4>{{.rate = dsp::fp::warp::Rate::X1}});
@@ -1152,6 +1152,22 @@ std::span<const Case> float_warp_list() {
 		DELUGE_BENCH_CASE(
 		    list, fp_warp_wt_flat_x1_mono,
 		    FloatWarpCase<1>{{.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE, .table_frames = 64}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt2d_a45_f256_poly4,
+		    FloatWarpCase<4>{
+		        {.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE_2D, .table_frames = 256, .angle = 45.f}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt2d_a90_f256_poly4,
+		    FloatWarpCase<4>{
+		        {.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE_2D, .table_frames = 256, .angle = 90.f}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt2d_a45_f64_poly4,
+		    FloatWarpCase<4>{
+		        {.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE_2D, .table_frames = 64, .angle = 45.f}});
+		DELUGE_BENCH_CASE(
+		    list, fp_warp_wt2d_a45_mono,
+		    FloatWarpCase<1>{
+		        {.rate = dsp::fp::warp::Rate::X1, .shape = Shape::WAVETABLE_2D, .table_frames = 256, .angle = 45.f}});
 		DELUGE_BENCH_CASE(list, fp_warp_wt_pm_poly4,
 		                  FloatWarpCase<4>{{.modes = {dsp::fp::warp::Mode::FM_PHASE, dsp::fp::warp::Mode::OFF},
 		                                    .shape = Shape::WAVETABLE,
@@ -1172,15 +1188,9 @@ std::span<const Case> float_warp_list() {
 /// @brief The float wavetable list: the read the layout probe chose.
 std::span<const Case> float_wavetable_list() {
 	static const auto float_wavetable = [] {
-		CaseArray<10> list;
+		CaseArray<4> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_table_saw_poly4, FloatSourcePolyCase<FloatTableSettings, 4>{});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a0_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 0.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a20_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 20.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a45_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 45.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a90_f256_poly4, FloatWavetableCase<true, 4>{{.frames = 256, .angle = 90.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a45_f64_poly4, FloatWavetableCase<true, 4>{{.frames = 64, .angle = 45.f}});
-		DELUGE_BENCH_CASE(list, fp_wt_rot_a45_f256_mono, FloatWavetableCase<true, 1>{{.frames = 256, .angle = 45.f}});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;
