@@ -6,6 +6,8 @@
 
 #include <cstdint>
 
+class Clip;
+
 namespace deluge::gui::ui {
 
 /// @brief A song context menu.
@@ -22,6 +24,10 @@ enum class SongMenu : uint8_t {
 ///        new guest over the view.
 /// @return Whether it is open.
 bool openSongMenu(SongMenu menu);
+
+/// @brief Open the session's CLIP SETTINGS on @p clip, as `openSongMenu` opens a song menu.
+/// @return Whether it is open.
+bool openClipSettings(const Clip& clip);
 
 /// @return Whether a context menu is what the user is looking at: a legacy one, or the context menu scene on top of the
 ///         open guest.

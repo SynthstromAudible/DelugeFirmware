@@ -11,6 +11,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/session_view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_follow.h"
@@ -702,7 +703,22 @@ public:
 	}
 };
 
+class HostSessionMenus final : public ::deluge::ui::scenes::bind::SessionMenus {
+public:
+	void convert_to_audio(project::ClipAddress address) override {
+		// The session view's own convert: the model's edit, then the new clip takes the knobs and its name shows.
+		if (::Clip* clip = clip_for(address)) {
+			sessionView.replaceInstrumentClipWithAudioClip(clip);
+		}
+	}
+};
+
 } // namespace
+
+::deluge::ui::scenes::bind::SessionMenus& session_menus() {
+	static constinit HostSessionMenus menus;
+	return menus;
+}
 
 ui::scenes::bind::SessionEdits& session_edits() {
 	static constinit HostSessionEdits edits;

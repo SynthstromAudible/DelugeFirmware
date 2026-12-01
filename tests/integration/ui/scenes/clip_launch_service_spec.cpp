@@ -49,6 +49,9 @@ struct RecordingLaunch final : bind::LaunchActions {
 	}
 	void next_section_command(int8_t offset) override { calls.push_back("next " + std::to_string(offset)); }
 	void cancel_arming() override { calls.push_back("cancel"); }
+	void set_launch_style(ClipAddress c, deluge::project::LaunchStyle s) override {
+		calls.push_back("style " + std::to_string(c.clip_id) + " " + std::to_string(static_cast<int>(s)));
+	}
 	void switch_to_session() override { calls.push_back("to_session"); }
 };
 

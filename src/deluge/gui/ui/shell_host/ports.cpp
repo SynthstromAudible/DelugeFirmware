@@ -62,6 +62,7 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .launch = &gui::shell_host::launch_actions(),
 	    .session_edits = &gui::shell_host::session_edits(),
 	    .track_edits = &gui::shell_host::track_edits(),
+	    .session_menus = &gui::shell_host::session_menus(),
 	};
 	return ports;
 }

@@ -1,3 +1,4 @@
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
@@ -29,6 +30,12 @@ public:
 				keyboardExitAuditionMode();
 			}
 			break;
+		}
+	}
+
+	void release_pad_beneath(uint8_t x, uint8_t y) override {
+		if (RootUI* root = getRootUI(); root != nullptr) {
+			(void)root->padAction(x, y, 0);
 		}
 	}
 };

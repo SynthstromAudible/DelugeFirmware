@@ -654,6 +654,8 @@ struct RecordingViewActions final : ViewActions {
 			order->push_back("audition");
 		}
 	}
+	std::vector<std::pair<uint8_t, uint8_t>> releases; ///< every pad release handed beneath, in order
+	void release_pad_beneath(uint8_t x, uint8_t y) override { releases.emplace_back(x, y); }
 };
 
 /// @brief RootViews that records every request, and answers the two that answer as a spec sets them.

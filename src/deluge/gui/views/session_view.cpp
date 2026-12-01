@@ -21,7 +21,6 @@
 #include "gui/colour/colour.h"
 #include "gui/colour/palette.h"
 #include "gui/context_menu/audio_input_selector.h"
-#include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/context_menu/clip_settings/new_clip_type.h"
 #include "gui/context_menu/context_menu.h"
 #include "gui/l10n/l10n.h"
@@ -452,8 +451,9 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 				}
 			}
 			else if (currentUIMode == UI_MODE_HOLDING_STATUS_PAD) {
-				context_menu::clip_settings::clipSettings.setupAndCheckAvailability();
-				openUI(&context_menu::clip_settings::clipSettings);
+				if (view.statusPadClip != nullptr) {
+					(void)deluge::gui::ui::openClipSettings(*view.statusPadClip);
+				}
 			}
 			else if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
 				actionLogger.deleteAllLogs();
@@ -463,9 +463,7 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 				if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
 					requestRendering(this, 0xFFFFFFFF, 0xFFFFFFFF);
 					if (clip != nullptr) {
-						context_menu::clip_settings::clipSettings.clip = clip;
-						context_menu::clip_settings::clipSettings.setupAndCheckAvailability();
-						openUI(&context_menu::clip_settings::clipSettings);
+						(void)deluge::gui::ui::openClipSettings(*clip);
 					}
 				}
 				else if (clip != nullptr) {

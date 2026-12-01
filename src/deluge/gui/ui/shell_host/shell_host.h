@@ -178,6 +178,8 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
+/// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).

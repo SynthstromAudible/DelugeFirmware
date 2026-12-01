@@ -5,6 +5,7 @@
 ///        sections and their repeats. Every launch carries the button press's latency, as legacy's pads do.
 
 #include "project/clip_address.h"
+#include "project/launch_style.h"
 
 #include <cstdint>
 
@@ -37,6 +38,8 @@ public:
 	virtual void next_section_command(int8_t offset) = 0;
 	/// @brief Cancel every arming and scheduled launch, as SELECT does while a launch is queued.
 	virtual void cancel_arming() = 0;
+	/// @brief Set @p clip's launch style (Clip Mode's cursor).
+	virtual void set_launch_style(project::ClipAddress clip, project::LaunchStyle style) = 0;
 	/// @brief Hand playback from the arrangement to the session, as a sidebar pad does while the arrangement plays.
 	virtual void switch_to_session() = 0;
 };

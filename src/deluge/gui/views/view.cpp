@@ -23,7 +23,6 @@
 #include "extern.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
-#include "gui/context_menu/clip_settings/clip_settings.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_knobs.h"
@@ -2495,7 +2494,7 @@ ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfIn
 	case UI_MODE_HOLDING_STATUS_PAD:
 		if (on) {
 			enterUIMode(UI_MODE_HOLDING_STATUS_PAD);
-			context_menu::clip_settings::clipSettings.clip = clip;
+			statusPadClip = clip;
 			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
 			launch.toggle(address, Buttons::isShiftButtonPressed());
 		}

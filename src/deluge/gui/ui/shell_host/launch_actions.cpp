@@ -11,6 +11,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
@@ -149,6 +150,14 @@ public:
 		session.cancelAllArming();
 		session.cancelAllLaunchScheduling();
 		session.lastSectionArmed = 255;
+	}
+
+	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
+		if (::Clip* clip = clip_for(address)) {
+			edits::Context ctx{*currentSong, currentSong->project};
+			edits::SetClipLaunchStyle edit{clip, style};
+			edits::apply(ctx, edit);
+		}
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }

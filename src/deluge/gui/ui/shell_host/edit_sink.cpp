@@ -133,8 +133,9 @@ void kit_arp_note_off(Kit* kit) {
 
 /// @brief Whether another of @p owner's siblings already has @p name: another clip of the clip's track, another audio
 ///        track, another drum of the lane's kit, as legacy's rename editors refuse a name (`RenameClipUI::trySetName`
-///        in `rename_clip_ui.cpp`, `RenameOutputUI::trySetName` in `rename_output_ui.cpp`, main's `RenameDrumUI`,
-///        `origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`). Letter case does not count.
+///        in `origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`, `RenameOutputUI::trySetName` in
+///        `rename_output_ui.cpp`, main's `RenameDrumUI`, `origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`).
+///        Letter case does not count.
 /// @param owner The owner the name is for.
 /// @param name  The name.
 /// @return True when a sibling has it.
