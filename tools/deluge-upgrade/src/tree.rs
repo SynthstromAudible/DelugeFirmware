@@ -229,6 +229,11 @@ impl Parser<'_> {
         }
     }
 
+    /// The 1-based line the byte at `pos` is on.
+    fn line_of(&self, pos: usize) -> usize {
+        1 + self.text[..pos].iter().filter(|&&c| c == b'\n').count()
+    }
+
     fn at_end(&self) -> bool {
         self.pos >= self.text.len()
     }
@@ -322,6 +327,7 @@ impl Parser<'_> {
     }
 
     fn element(&mut self) -> Result<(String, Node), UpgradeError> {
+        let opened = self.pos;
         if !self.consume("<") {
             return Err(UpgradeError::Malformed("expected an element"));
         }
@@ -354,13 +360,14 @@ impl Parser<'_> {
         if !self.consume(">") {
             return Err(UpgradeError::Malformed("stray '/' in a tag"));
         }
-        let body = self.content(&name, has_attributes, entries)?;
+        let body = self.content(&name, opened, has_attributes, entries)?;
         Ok((name, body))
     }
 
     fn content(
         &mut self,
         name: &str,
+        opened: usize,
         has_attributes: bool,
         mut entries: Vec<(String, Node)>,
     ) -> Result<Node, UpgradeError> {
@@ -368,14 +375,25 @@ impl Parser<'_> {
         let mut saw_child = false;
         loop {
             if self.at_end() {
-                return Err(UpgradeError::Malformed("unterminated element"));
+                return Err(UpgradeError::BadTags(format!(
+                    "<{name}>, opened on line {}, is never closed",
+                    self.line_of(opened)
+                )));
             }
             if self.starts_with("</") {
+                let closing = self.pos;
                 self.pos += 2;
                 let close = self.name()?;
                 self.skip_whitespace();
-                if close != name || !self.consume(">") {
-                    return Err(UpgradeError::Malformed("mismatched closing tag"));
+                if close != name {
+                    return Err(UpgradeError::BadTags(format!(
+                        "</{close}> on line {} closes <{name}>, opened on line {}",
+                        self.line_of(closing),
+                        self.line_of(opened)
+                    )));
+                }
+                if !self.consume(">") {
+                    return Err(UpgradeError::Malformed("unterminated end tag"));
                 }
                 break;
             }

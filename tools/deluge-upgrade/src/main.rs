@@ -114,6 +114,8 @@ fn main() -> ExitCode {
             let target = args.out.join(relative).with_extension("json");
             if let Err(why) = upgrade_file(&source, &target, args.card.as_deref(), &mut report) {
                 eprintln!("deluge-upgrade: {}: {why}", source.display());
+                // Kept with the findings, so a corpus run's report names every file it could not upgrade.
+                report.note(&source.display().to_string(), "document", why);
                 failed += 1;
             }
         }
