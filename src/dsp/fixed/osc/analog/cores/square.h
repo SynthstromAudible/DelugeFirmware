@@ -23,6 +23,41 @@
 
 namespace deluge::dsp::fixed::analog {
 
+/// The plain pulse, its width from timbre and its DC taken off: SquareCore with colour and shape 0, which the driver
+/// renders instead
+struct PulseCore {
+	/// How far timbre moves the width from ½, each way, at full scale: short of 0 and 1, where the pulse vanishes
+	static constexpr float kMaxSwing = 0.45f;
+
+	struct Coeffs {
+		uint32_t width; ///< Where it drops, UQ32
+		float dc;       ///< Its mean, taken off
+	};
+
+	/// The block's width (at its middle), as a share of the cycle
+	static float width_of(const BlockParams& params) {
+		return 0.5f + (std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f) * kMaxSwing);
+	}
+
+	static Coeffs coeffs(const BlockParams& params) {
+		const float width = width_of(params);
+		return {.width = static_cast<uint32_t>(width * 0x1p32f), .dc = (2.f * width) - 1.f};
+	}
+
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
+		return (x.phase < UintOf<V>{coeffs.width}).Select(V{1.f - coeffs.dc}, V{-1.f - coeffs.dc});
+	}
+
+	static EdgeList edges(const Coeffs& coeffs) {
+		EdgeList edges; // not `{}`, which zeroes its array
+		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
+		edges.add({.phase = coeffs.width, .kind = Edge::Kind::JUMP});
+		return edges;
+	}
+};
+static_assert(OscillatorCore<PulseCore>);
+
 /// A pulse: +1 from phase 0 to its width, −1 for the rest of the cycle; colour softens it toward a triangle, shape
 /// blends in a saw.
 ///
@@ -36,9 +71,11 @@ namespace deluge::dsp::fixed::analog {
 ///   the wave must jump or turn exactly where they say. A width moving at audio rate is a warp's job.
 /// - Its DC (2 · width − 1) is taken off, so narrowing it doesn't move the level; colour and shape are scaled back to
 ///   the pulse's loudness (RMS).
+///
+/// With colour and shape 0 it's PulseCore, which the driver renders instead (Plain).
 struct SquareCore {
-	/// How far timbre moves the width from ½, each way, at full scale: short of 0 and 1, where the pulse vanishes
-	static constexpr float kMaxSwing = 0.45f;
+	using Plain = PulseCore;
+	static constexpr float kMaxSwing = PulseCore::kMaxSwing;
 
 	struct Coeffs {
 		bool softened;   ///< Colour not 0
@@ -53,11 +90,14 @@ struct SquareCore {
 		float scale;     ///< What brings it back to the pulse's RMS
 	};
 
+	/// Whether this block's is the plain pulse (PulseCore): colour and shape 0 all block. (As bits, as
+	/// Ramp::is_zero(): a block that only comes to 0 in coeffs() is left to it, which renders it the same)
+	static bool plain(const BlockParams& params) { return params.colour.is_zero() && params.shape.is_zero(); }
+
 	static Coeffs coeffs(const BlockParams& params) {
 		const float colour = colour_of(params);
 		const float shape = shape_of(params);
-		const float width =
-		    0.5f + (std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f) * kMaxSwing);
+		const float width = PulseCore::width_of(params);
 		const float dc = (2.f * width) - 1.f;
 		Coeffs coeffs{.softened = colour != 0.f,
 		              .sawed = shape != 0.f,

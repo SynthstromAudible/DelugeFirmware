@@ -108,7 +108,11 @@ static_assert(OscillatorCore<PureSineCore>);
 ///   the fundamental, the wave's sides steepening and its top flattening.
 /// Each is scaled back to the plain sine's loudness (RMS), so the controls change the tone, not the level. The corners,
 /// a quarter and three quarters through the cycle, are listed as edges whenever timbre isn't 0.
+///
+/// With timbre and colour 0 it's PureSineCore, which the driver renders instead (Plain).
 struct SineCore {
+	using Plain = PureSineCore;
+
 	struct Coeffs {
 		bool triangle; ///< Timbre below 0
 		bool folds;    ///< Timbre above 0
@@ -121,6 +125,10 @@ struct SineCore {
 
 	/// How far full timbre folds: the triangle scaled up to this
 	static constexpr float kMaxFold = 4.f;
+
+	/// Whether this block's is the plain sine (PureSineCore): timbre and colour 0 all block. (As bits, as
+	/// Ramp::is_zero(): a block that only averages 0 is left to coeffs(), which renders it the same)
+	static bool plain(const BlockParams& params) { return params.timbre.is_zero() && params.colour.is_zero(); }
 
 	static Coeffs coeffs(const BlockParams& params) {
 		const float timbre = timbre_of(params);
