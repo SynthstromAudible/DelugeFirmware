@@ -188,6 +188,24 @@ describe float_table_cache_io("float table cache on the card", $ {
 		expect(samples_of(a)).to_equal(samples_of(plain));
 		expect(samples_of(b)).to_equal(samples_of(rotating));
 	});
+	it("hashes a file's byte range as SourceHash does, in pieces of any size", _ {
+		std::vector<std::byte> bytes(300000);
+		for (std::size_t i = 0; i < bytes.size(); ++i) { bytes[i] = static_cast<std::byte>((i * 31) ^ (i >> 7)); }
+		write_all("SAMPLES/H.WAV", bytes);
+		deluge::storage::SourceHash want;
+		want.update(std::span{bytes}.subspan(1234, 250000));
+		for (const std::size_t piece : {std::size_t{4096}, std::size_t{131072}, std::size_t{1 << 20}}) {
+			std::vector<std::byte> buffer(piece);
+			const auto got = deluge::storage::hash_file_range("SAMPLES/H.WAV", 1234, 250000, buffer);
+			expect(got.has_value()).to_equal(true);
+			expect(*got).to_equal(want.value);
+		}
+		std::vector<std::byte> buffer(4096);
+		expect(deluge::storage::hash_file_range("SAMPLES/H.WAV", 100000, 250000, buffer).error())
+		    .to_equal(Error::FILE_UNREADABLE); // past the end
+		expect(deluge::storage::hash_file_range("SAMPLES/NONE.WAV", 0, 10, buffer).error())
+		    .to_equal(Error::FILE_UNREADABLE);
+	});
 	it("misses when there is no cache", _ {
 		FloatTable t{wt::Kind::PLAIN, kMemory};
 		expect(deluge::storage::load_cached(kSource, key(wt::Kind::PLAIN), t).error()).to_equal(CacheMiss::NO_FILE);

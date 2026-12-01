@@ -28,7 +28,9 @@ namespace deluge::storage {
 
 namespace {
 
-constexpr std::size_t kPiece = 32 * 1024; ///< Bytes per card read or write.
+/// Bytes per card read or write: the record's samples go straight to and from the table's block, so a piece costs no
+/// buffer, and larger reads are faster (1 MiB in 166 ms at 32 KiB, 127 ms at 512 KiB, on the A9).
+constexpr std::size_t kPiece = 512 * 1024;
 
 [[nodiscard]] std::string tmp_path_of(const std::string& path) {
 	return path.substr(0, path.size() - 4) + ".TMP";
@@ -71,6 +73,25 @@ constexpr std::size_t kPiece = 32 * 1024; ///< Bytes per card read or write.
 }
 
 } // namespace
+
+std::expected<uint64_t, Error> hash_file_range(std::string_view path, uint32_t start, uint32_t length,
+                                               std::span<std::byte> buffer) {
+	auto file = io::File::open(path, DELUGE_FILE_READ);
+	if (!file || !file->seek(start)) {
+		return std::unexpected(Error::FILE_UNREADABLE);
+	}
+	SourceHash hash;
+	while (length > 0) {
+		const std::span<std::byte> part = buffer.first(std::min<std::size_t>(length, buffer.size()));
+		const auto got = file->read(part);
+		if (!got || got->size() != part.size()) {
+			return std::unexpected(Error::FILE_UNREADABLE);
+		}
+		hash.update(part);
+		length -= static_cast<uint32_t>(part.size());
+	}
+	return hash.value;
+}
 
 std::expected<void, CacheMiss> load_cached(std::string_view source_path, const CacheKey& want, FloatTable& table) {
 	auto file = io::File::open(cache_path(source_path, want.kind), DELUGE_FILE_READ);

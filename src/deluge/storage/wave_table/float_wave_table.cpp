@@ -56,21 +56,20 @@ private:
 	WaveTableCycleReader& reader_;
 };
 
-/// Hashes the @p length bytes at @p start of @p source.
-[[nodiscard]] std::expected<uint64_t, Error> hash_audio_data(FileByteSource& source, uint32_t start, uint32_t length) {
-	source.seekForwardTo(start);
-	SourceHash hash;
-	std::array<std::byte, 1024> piece{};
-	while (length > 0) {
-		const std::span<std::byte> part = std::span{piece}.first(std::min<std::size_t>(length, piece.size()));
-		if (const Error e = source.read(part); e != Error::NONE) {
-			return std::unexpected(e);
-		}
-		hash.update(part);
-		length -= static_cast<uint32_t>(part.size());
-	}
-	return hash.value;
-}
+/// Bytes per read of the source's hash pass: 1 MiB reads in 135 ms at 128 KiB against 235 ms through the header
+/// parse's byte source.
+constexpr std::size_t kHashPiece = 128 * 1024;
+
+/// A block of external memory, freed when this goes out of scope.
+struct ExternalBlock {
+	void* p;
+	explicit ExternalBlock(std::size_t bytes) : p{memory::alloc_external(bytes, 32)} {}
+	~ExternalBlock() { table_release(p); }
+	ExternalBlock(const ExternalBlock&) = delete;
+	ExternalBlock& operator=(const ExternalBlock&) = delete;
+	ExternalBlock(ExternalBlock&&) = delete;
+	ExternalBlock& operator=(ExternalBlock&&) = delete;
+};
 
 } // namespace
 
@@ -90,8 +89,17 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 	cycleSize = built_from->cycle_size;
 	const uint32_t cycles = built_from->cycles;
 
+	// The source's own file, read in large pieces for the hash and again, by cluster, for a build.
+	const std::string& path = loadedFromAlternatePath.empty() ? filePath : loadedFromAlternatePath;
 	runtime::Micros t = runtime::nowUs();
-	const std::expected<uint64_t, Error> hash = hash_audio_data(source, audioDataStartPosBytes, audioDataLengthBytes);
+	std::expected<uint64_t, Error> hash = std::unexpected(Error::INSUFFICIENT_RAM);
+	{
+		const ExternalBlock piece{kHashPiece};
+		if (piece.p != nullptr) {
+			hash = hash_file_range(path, audioDataStartPosBytes, audioDataLengthBytes,
+			                       std::span{static_cast<std::byte*>(piece.p), kHashPiece});
+		}
+	}
 	times_.hash_us = runtime::nowUs() - t;
 	if (!hash) {
 		return hash.error();
@@ -114,7 +122,6 @@ Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, u
 	// The source again, through a file of its own and a reader that reads the cluster each index names: the header
 	// parse's byte source reads only forward, and its deserializer reader reads blocks in sequence, so a source whose
 	// audio starts a cluster or more in would be skipped to the wrong bytes.
-	const std::string& path = loadedFromAlternatePath.empty() ? filePath : loadedFromAlternatePath;
 	auto file = io::File::open(path, DELUGE_FILE_READ);
 	if (!file) {
 		return Error::FILE_UNREADABLE;

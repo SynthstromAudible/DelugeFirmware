@@ -1560,6 +1560,23 @@ figures, the others within 2 %:
   2026-12-01, failures=0. The cached loads there: plain 0.995 to 1.008 s, rotating 0.986 to 0.998 s (hash 0.26 s, read
   0.71 to 0.74 s). That is at the 1 s budget, and over it by up to 8 ms for the plain kind: the hash's larger reads
   are needed before T6b adds any per-load work.
+- Larger reads (2026-12-01). A probe split the hash pass: 235 ms reading the 1 MiB through the header parse's byte
+  source in 1 KiB pieces, 24 ms in FNV-1a. Reading 1 MiB through an `io::File` took 166 ms in 32 KiB pieces, 145 ms
+  at 64 KiB, 135 ms at 128 KiB and 127 ms at 512 KiB. The hash now reads the source's own file in 128 KiB pieces
+  (`hash_file_range`), and the record is read and written in 512 KiB pieces straight to and from the table's block.
+  Three rounds, failures=0:
+
+  | load | total | hash | read the record | build | write the record |
+  |---|---:|---:|---:|---:|---:|
+  | plain, first (built) | 3.18 to 3.20 s | 0.21 s | — | 1.16 s | 1.80 to 1.82 s |
+  | plain, cached | 0.819 to 0.831 s | 0.21 to 0.22 s | 0.60 s | — | — |
+  | rotating, first (built) | 3.75 to 3.77 s | 0.21 to 0.22 s | — | 1.77 s | 1.75 to 1.78 s |
+  | rotating, cached | 0.823 to 0.828 s | 0.21 to 0.22 s | 0.60 s | — | — |
+
+  The cached load is now 0.83 s at most, under the 1 s budget with about 17 % to spare. What is left: the record's
+  0.60 s is the card's read rate (about 8 MB/s at 512 KiB); the hash spends about 50 ms more than its reads and FNV-1a
+  account for, which a probe has not split yet, and 24 ms in FNV-1a (a word-wide hash would cut it, at the price of a
+  record version bump).
 
 T1b and T1c's sources differ: T1b's figures include about 56 M of per-sample `sine_unit` source generation that T1c's
 do not. Like for like, T1b's builds are about 334 M (plain) and 547 M (rotating), so T1c's synthesis is about 17 M
