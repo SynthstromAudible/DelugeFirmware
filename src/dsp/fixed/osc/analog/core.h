@@ -299,6 +299,12 @@ inline Lanes<> ParamRamps::lanes_at(Argon<uint32_t> phase, int32_t k) const {
 }
 
 /// A point in a cycle where a core's wave isn't smooth, for the band limiting
+/// An edge's size, read forwards: the value's jump, and the slope's change per cycle
+struct EdgeSize {
+	float jump;
+	float slope_change;
+};
+
 struct Edge {
 	enum class Kind : uint8_t {
 		JUMP,   ///< The value jumps (a saw's drop): corrected with a polyBLEP
@@ -321,7 +327,7 @@ struct EdgeList {
 };
 
 /// An oscillator core:
-///  - `Coeffs`: what the core works out once per block from the block's params (its start values)
+///  - `Coeffs`: what the core works out once per block from the block's params
 ///  - `coeffs(params)`: works that out
 ///  - `evaluate(coeffs, lanes)`: the wave at each of Lanes' samples. Branch-free NEON: no per-sample branches.
 ///    Written once for both widths, as a template on the float vector V:
@@ -329,6 +335,8 @@ struct EdgeList {
 ///    phases as UintOf<V>, and unit_phase() / signed_turns() for the phase as a float. The driver then renders it 8
 ///    samples at a time where it can (see Pair: about twice as fast on the A9). One that only takes Lanes<> (4) still
 ///    works, evaluated twice for 8, without the gain
+///    It reads only the coeffs and the phase, so the wave (and its edges' sizes) are the same all block but for the
+///    phase: the driver measures an edge once a block
 ///  - `edges(coeffs)`: where in a cycle the wave jumps or bends, at the block's params
 template <class C>
 concept OscillatorCore = requires(const typename C::Coeffs& coeffs, const Lanes<>& lanes, const BlockParams& params) {
