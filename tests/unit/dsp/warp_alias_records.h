@@ -33,4 +33,11 @@ namespace records {
 /// SUPER (depth 0, seven copies) beside FM_PHASE, SYNC_HARD and FOLD (depth 0.7).
 inline constexpr std::array<double, 15> kWarpAliasCeilingDb{-54.2, -2.1, -15.0, -12.5, -88.0, -91.4, -29.2, -38.0,
                                                             -27.7, -7.4, -26.5, -27.5, -2.1,  -15.0, -7.6};
+/// warp_alias_spec's kWavetableCases, in order: the smooth table then the harsh, each at positions 0.35 then 1, each
+/// at bin 185 then 371, each slotless at 1x then FM phase (depth 0.7) at 2x. Measured 2026-12-01 (host and ARM agree to
+/// 0.01 dB) plus 3 dB, rounded up to 0.1 dB. The slotless reads sit at −73 to −91 dB (the 512-sample bands' floor and
+/// the harsh table's group jumps); FM phase on these broadband tables is nearly all alias even at 2x (−0.9 to −8.3 dB,
+/// as the saw's FM_PHASE row above), so its ceilings bound little and the gate's 2x-below-1x check carries it.
+inline constexpr std::array<double, 16> kWavetableAliasCeilingDb{-83.4, -5.3, -88.3, 1.5, -79.9, -2.1, -87.2, 1.6,
+                                                                 -69.6, 1.4,  -82.1, 1.8, -70.4, 2.0,  -79.2, 2.2};
 } // namespace records

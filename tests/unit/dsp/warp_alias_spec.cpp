@@ -26,6 +26,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
 
+#include "float_wavetable_tables.h"
 #include "warp_alias_records.h"
 
 #include <array>
@@ -124,6 +125,77 @@ constexpr std::array<Case, 15> kModes{
 	return {out.begin() + static_cast<std::ptrdiff_t>(kWarmup), out.end()};
 }
 
+/// The smooth table: 64 frames from a sine to a naive saw, linearly (the pins' morph, as the T1 bench's source).
+double smooth(uint32_t j, uint32_t frames, std::size_t n, uint32_t /*seed*/, std::size_t /*top*/) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const double t = static_cast<double>(j) / static_cast<double>(frames - 1);
+	const double phase = static_cast<double>(n) / 2048.0;
+	return ((1.0 - t) * std::sin(2.0 * std::numbers::pi * phase)) + (t * ((2.0 * phase) - 1.0));
+}
+
+/// The harsh table: 8 groups of 8 identical frames, each group its own seeded noise (abrupt jumps between groups).
+double harsh(uint32_t j, uint32_t frames, std::size_t n, uint32_t seed, std::size_t top) {
+	return wavetable_tables::seeded_series(j / 8, frames, n, seed, top);
+}
+
+/// One wavetable case: its table, frame position, fundamental bin, and FM phase at 2x (else slotless at 1x).
+struct WavetableCase {
+	bool harsh;
+	f32 position;
+	std::size_t bin;
+	bool pm;
+};
+
+/// Each table at two positions, at f0 and about an octave above (bin 371: odd, so coprime with 4096 as 185 is),
+/// slotless at 1x, then FM phase (depth 0.7) at 2x.
+constexpr std::array<WavetableCase, 16> kWavetableCases = [] {
+	std::array<WavetableCase, 16> a{};
+	std::size_t i = 0;
+	for (const bool h : {false, true}) {
+		for (const f32 p : {0.35f, 1.f}) {
+			for (const std::size_t b : {std::size_t{185}, std::size_t{371}}) {
+				for (const bool pm : {false, true}) {
+					a[i++] = {.harsh = h, .position = p, .bin = b, .pm = pm};
+				}
+			}
+		}
+	}
+	return a;
+}();
+
+/// The output-rate render of @p c over @p table at @p rate: kWarmup + kBins samples, the warm-up dropped.
+[[nodiscard]] std::vector<f32> render_wavetable(const WavetableCase& c, const wavetable::View& table, warp::Rate rate) {
+	const std::size_t factor = std::to_underlying(rate);
+	const std::size_t n = (kWarmup + kBins) * factor;
+	const f32 f0 = static_cast<f32>(c.bin) / static_cast<f32>(kBins);
+	std::vector<f32> signal(n);
+	for (std::size_t i = 0; i < n; ++i) {
+		signal[i] = static_cast<f32>(std::sin(2.0 * std::numbers::pi * 2.0 * static_cast<double>(f0)
+		                                      / static_cast<double>(factor) * static_cast<double>(i)));
+	}
+	warp::Osc<f32> osc;
+	osc.set_shape(warp::Shape::WAVETABLE);
+	osc.set_rate(rate);
+	osc.set_slot(0, c.pm ? warp::Mode::FM_PHASE : warp::Mode::OFF);
+	osc.set_table(&table);
+	osc.configure(0, {.frequency = f0, .position = c.position}, {{{.depth = 0.7f}, {}}});
+	osc.reset();
+	std::vector<f32> y(n);
+	std::vector<uint32_t> phase(n);
+	warp::Inputs<f32> in;
+	in.signal = {std::span<const f32>{signal}, std::span<const f32>{signal}};
+	osc.render(y, phase, in);
+	std::vector<f32> out(n / factor);
+	if (rate == warp::Rate::X2) {
+		warp::Decimator<f32> d;
+		d.decimate(y, out);
+	}
+	else {
+		out = y;
+	}
+	return {out.begin() + static_cast<std::ptrdiff_t>(kWarmup), out.end()};
+}
+
 } // namespace
 
 // clang-format off
@@ -139,6 +211,24 @@ describe warp_alias_spec_body("warp alias gate", ${
 			if (print) { std::printf("WARP-ALIAS mode=%zu x1=%.2f x2=%.2f\n", m, x1, x2); }
 			expect(x2).to_be_less_than(records::kWarpAliasCeilingDb[m]);
 			expect(x2).to_be_less_than(x1);
+		}
+	});
+	it("keeps a wavetable's alias share under its ceiling", _ {
+		static_assert(records::kWavetableAliasCeilingDb.size() == kWavetableCases.size());
+		const wavetable_tables::Table smooth_table = wavetable_tables::build(64, 0U, wavetable::Kind::PLAIN, 0, smooth);
+		const wavetable_tables::Table harsh_table = wavetable_tables::build(64, 3U, wavetable::Kind::PLAIN, 0, harsh);
+		for (std::size_t k = 0; k < kWavetableCases.size(); ++k) {
+			const WavetableCase& c = kWavetableCases[k];
+			const wavetable::View& t = c.harsh ? harsh_table.view : smooth_table.view;
+			const warp::Rate rate = c.pm ? warp::Rate::X2 : warp::Rate::X1;
+			const double share = warp_spec::alias_db(render_wavetable(c, t, rate), c.bin);
+			if (print) { std::printf("WARP-ALIAS wavetable=%zu %s=%.2f\n", k, c.pm ? "x2" : "x1", share); }
+			expect(share).to_be_less_than(records::kWavetableAliasCeilingDb[k]);
+			if (c.pm) {
+				const double x1 = warp_spec::alias_db(render_wavetable(c, t, warp::Rate::X1), c.bin);
+				if (print) { std::printf("WARP-ALIAS wavetable=%zu x1=%.2f\n", k, x1); }
+				expect(share).to_be_less_than(x1);
+			}
 		}
 	});
 });
