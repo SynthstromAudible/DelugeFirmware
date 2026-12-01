@@ -1555,6 +1555,11 @@ figures, the others within 2 %:
 - A build here includes reading and converting the source's cycles through `WaveTableCycleReader` (the rotating
   build 1.78 s against the in-memory 1.41 s above), and writing the record about 2 MB/s.
 - A first load costs about 4 s for 256 frames; every later load of that file is the cached load.
+- After the review's fixes (the rebuild reads through its own file, by cluster index), the check's WAV puts its audio
+  40000 bytes in, past the first cluster, and checks the built table's first frame is the source's sine; three rounds,
+  2026-12-01, failures=0. The cached loads there: plain 0.995 to 1.008 s, rotating 0.986 to 0.998 s (hash 0.26 s, read
+  0.71 to 0.74 s). That is at the 1 s budget, and over it by up to 8 ms for the plain kind: the hash's larger reads
+  are needed before T6b adds any per-load work.
 
 T1b and T1c's sources differ: T1b's figures include about 56 M of per-sample `sine_unit` source generation that T1c's
 do not. Like for like, T1b's builds are about 334 M (plain) and 547 M (rotating), so T1c's synthesis is about 17 M
