@@ -35,7 +35,7 @@ namespace deluge::dsp::fixed::analog {
 /// - Shape is the sine's own feedback, ramped: |shape| · kMaxFeedback cycles of its phase per unit of its output.
 ///   The driver hard clips the result to ±kFeedbackClip cycles, so the top of the range drives into the clip.
 struct FmWarp {
-	using Core = SineCore;
+	using Core = PureSineCore;
 
 	/// The phase swing at full depth, in cycles: ±2 cycles is a modulation index of about 12.6
 	static constexpr float kMaxDepth = 2.f;
