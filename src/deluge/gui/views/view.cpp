@@ -68,6 +68,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/timeline_counter.h"
@@ -1571,20 +1572,43 @@ bool View::knobsOnDrum(const Song& song, const Drum& drum) const {
 	       && drum.id() == sound->slot.id;
 }
 
-bool View::stepEditRegionHolds(const TimelineCounter& counter, std::optional<int32_t> noteRowId) const {
+bool View::stepEditRegionHolds(const TimelineCounter& counter) const {
 	// A region is a clip's step edit: the song's own params never take one.
 	if (knobFocus_.region.length == 0 || currentSong == nullptr || &counter == currentSong) {
 		return false;
 	}
 	const auto& clip = static_cast<const Clip&>(counter);
-	bool onClip = knobsOnClip(*currentSong, clip);
+	if (knobsOnClip(*currentSong, clip)) {
+		return true;
+	}
 	// A take the arrangement records holds the session clip's region: matched by identity, never dereferenced.
-	if (!onClip && clip.beingRecordedFromClip != nullptr && knobSong_ == currentSong) {
+	if (clip.beingRecordedFromClip != nullptr && knobSong_ == currentSong) {
 		if (const std::optional<uint32_t> session = knobsClipId()) {
-			onClip = clip.beingRecordedFromClip == currentSong->clipForId(*session);
+			return clip.beingRecordedFromClip == currentSong->clipForId(*session);
 		}
 	}
-	return onClip && (!noteRowId || *noteRowId == knobFocus_.region.note_row_id);
+	return false;
+}
+
+bool View::stepEditRegionHolds(const TimelineCounter& counter, const NoteRow& row) const {
+	const std::optional<deluge::project::NoteRowAddress>& held = knobFocus_.region.row;
+	if (!held || !stepEditRegionHolds(counter)) {
+		return false;
+	}
+	const auto& clip = static_cast<const InstrumentClip&>(counter);
+	if (deluge::bridge::address_of(clip, row) == held) {
+		return true;
+	}
+	// A take's rows are copies with ids of their own: the held row's place in the session clip names its copy.
+	if (clip.beingRecordedFromClip == nullptr) {
+		return false;
+	}
+	int32_t held_place = -1;
+	if (deluge::bridge::row_at(*currentSong, *held, &held_place) == nullptr) {
+		return false;
+	}
+	const NoteRow* copy = held_place < std::ssize(clip.noteRows) ? &clip.noteRows[held_place] : nullptr;
+	return copy == &row;
 }
 
 void View::releaseKnobsIfOn(const Clip& clip) {
@@ -1615,9 +1639,9 @@ void View::releaseKnobsIfOnSong(const Song& song) {
 	}
 }
 
-void View::setModRegion(uint32_t pos, uint32_t length, int32_t noteRowId) {
+void View::setModRegion(uint32_t pos, uint32_t length, std::optional<deluge::project::NoteRowAddress> row) {
 
-	knobFocus_.region = {.pos = pos, .length = length, .note_row_id = noteRowId};
+	knobFocus_.region = {.pos = pos, .length = length, .row = row};
 
 	// If holding down a note and not playing, permanently grab values from pos
 	if (length && !playbackHandler.isEitherClockActive() && currentSong != nullptr && knobSong_ == currentSong) {

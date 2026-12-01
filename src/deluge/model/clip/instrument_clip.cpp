@@ -3691,17 +3691,16 @@ std::optional<deluge::project::NoteRowId> InstrumentClip::row_id_at(int32_t stac
 	return std::nullopt;
 }
 
-bool InstrumentClip::follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id) {
-	if (!row_id) {
-		return true;
-	}
+NoteRow* InstrumentClip::find_row(deluge::project::NoteRowId row_id, int32_t* place) {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		if (noteRows[i].row_id() == row_id) {
-			stack_id = getNoteRowId(&noteRows[i], i);
-			return true;
+			if (place != nullptr) {
+				*place = i;
+			}
+			return &noteRows[i];
 		}
 	}
-	return false;
+	return nullptr;
 }
 
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {

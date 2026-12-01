@@ -50,7 +50,7 @@ struct Transport {
 struct HeldRegion {
 	HeldRegion(Clip& clip, uint32_t pos, uint32_t length) {
 		view.setActiveModControllableTimelineCounter(&clip, false);
-		view.setModRegion(pos, length, 0);
+		view.setModRegion(pos, length);
 	}
 	~HeldRegion() {
 		view.setModRegion();

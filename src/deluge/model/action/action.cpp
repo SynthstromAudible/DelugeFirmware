@@ -212,8 +212,7 @@ bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t no
 		if (thisCons->type == Consequence::NOTE_ARRAY_CHANGE) {
 			ConsequenceNoteArrayChange* thisNoteArrayChange = (ConsequenceNoteArrayChange*)thisCons;
 			// The same row: by its id where the record holds one, which stays true after the rows move
-			const bool sameRow = thisNoteArrayChange->rowId ? thisNoteArrayChange->rowId == clip->row_id_at(noteRowId)
-			                                                : thisNoteArrayChange->noteRowId == noteRowId;
+			const bool sameRow = thisNoteArrayChange->rowId && thisNoteArrayChange->rowId == clip->row_id_at(noteRowId);
 			if (thisNoteArrayChange->clip == clip && sameRow) {
 				if (moveToFrontIfFound) {
 					*prevPointer = thisCons->next;

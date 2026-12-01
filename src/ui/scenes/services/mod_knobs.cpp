@@ -134,8 +134,8 @@ void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) 
 	}
 }
 
-void ModKnobs::set_mod_region(uint32_t pos, uint32_t length, int32_t note_row_id) {
-	focus_->region = {.pos = pos, .length = length, .note_row_id = note_row_id}; // `View::setModRegion`
+void ModKnobs::set_mod_region(uint32_t pos, uint32_t length, std::optional<project::NoteRowAddress> row) {
+	focus_->region = {.pos = pos, .length = length, .row = row}; // `View::setModRegion`
 	if (focus_changed_) {
 		focus_changed_();
 	}

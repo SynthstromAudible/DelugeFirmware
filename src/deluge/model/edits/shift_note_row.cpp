@@ -20,7 +20,8 @@ Error ShiftNoteRow::apply(Context& /*ctx*/) {
 	auto* existing =
 	    matchingAction ? static_cast<ConsequenceNoteRowHorizontalShift*>(action->firstConsequence) : nullptr;
 
-	if (existing != nullptr && existing->noteRowId == engineStack_->noteRowId) {
+	const NoteRow* row = engineStack_->getNoteRowAllowNull();
+	if (existing != nullptr && existing->rowId && row != nullptr && existing->rowId == row->row_id()) {
 		existing->amount += shiftAmount_; // coalesce into the open shift
 		return Error::NONE;
 	}
