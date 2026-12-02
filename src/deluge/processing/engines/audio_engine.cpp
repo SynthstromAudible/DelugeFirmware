@@ -20,6 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/vca/pan.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_inputs.h"
 #include "model/project_bridge/param_reads.h"
@@ -235,6 +236,11 @@ void letGoOfClip(Clip* clip) {
 				if (other->beingRecordedFromClip == clip) {
 					other->beingRecordedFromClip = nullptr;
 				}
+			}
+		}
+		for (Clip* other : deluge::channel::pending_take_clips(*currentSong)) {
+			if (other->beingRecordedFromClip == clip) {
+				other->beingRecordedFromClip = nullptr;
 			}
 		}
 		if (clip->type == ClipType::INSTRUMENT) {

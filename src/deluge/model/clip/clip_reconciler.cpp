@@ -58,15 +58,16 @@ using project::Topology;
 	       || std::ranges::contains(topology.arrangement_only_clips, id);
 }
 
-/// Takes the clip kept for @p id back onto its output, stopped; nullptr when none is kept or it cannot go back.
+/// Takes the clip kept for @p id: one its removal detached goes back onto its output, stopped; a made clip comes as its
+/// maker left it (a take's plays on). nullptr when none is kept or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
-	::Clip* clip = song.live.clip_hibernation.take(id);
-	if (clip == nullptr) {
-		return nullptr;
+	const auto [clip, detached] = song.live.unlisted_clips.take(id);
+	if (clip == nullptr || !detached) {
+		return clip;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
-		song.live.clip_hibernation.keep(id, clip);
+		song.live.unlisted_clips.keep(id, clip);
 		return nullptr;
 	}
 	clip->activeIfNoSolo = false;
@@ -151,7 +152,6 @@ void reconcile_clips(::Song& song) {
 		return;
 	}
 	pending.lists_written = false;
-	clip_writes::adopt_unrecorded(song); // the render's takes since the last commit stay where they stand
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
@@ -213,11 +213,16 @@ void reconcile_clips(::Song& song) {
 			leave_session(song, *clip); // a deleted session clip its arrangement instances still play
 		}
 	}
-	set_list(song.live.clips.session_clips, session_list);
-	set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	{
+		// Both lists whole, at once: the render walks them, and a clip moving between them is in one (room made above,
+		// so nothing allocates here)
+		AudioExcludedSection section;
+		set_list(song.live.clips.session_clips, session_list);
+		set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	}
 	for (::Clip* clip : dropped) {
 		detach(song, *clip);
-		song.live.clip_hibernation.keep(ClipId{clip->id()}, clip);
+		song.live.unlisted_clips.keep(ClipId{clip->id()}, clip);
 	}
 
 	for (::Clip* clip : brought) {

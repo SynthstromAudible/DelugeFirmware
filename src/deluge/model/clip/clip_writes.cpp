@@ -114,34 +114,26 @@ void adopt_all(::Song& song) {
 	written(song, false);
 }
 
-void adopt_unrecorded(::Song& song) {
-	// The render adds its takes to these lists: it is held off while they are read. Only a clip found is recorded, so a
-	// commit with nothing new writes nothing and publishes nothing.
-	const std::vector<ClipId>& removed = song.live.clip_stage.removed;
-	std::vector<::Clip*> unrecorded;
-	{
-		AudioExcludedSection section;
-		for (const ClipArray* array : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
-			for (::Clip* clip : *array) {
-				const ClipId id{clip->id()};
-				if (!song.project.topology.clips.contains(id) && !std::ranges::contains(removed, id)) {
-					unrecorded.push_back(clip);
-				}
-			}
-		}
-	}
-	for (::Clip* clip : unrecorded) {
-		adopt(song, *clip);
-	}
-}
+namespace {
 
-void insert_session(::Song& song, ClipId clip, TrackId track, int32_t index) {
+/// An Edit's insert of @p clip, on @p track, into @p list at @p index.
+void insert(::Song& song, model_vector<ClipId> Topology::* list, ClipId clip, TrackId track, int32_t index) {
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	unlist(topology, clip);
 	std::erase(song.live.clip_stage.removed, clip); // re-added before the stage ran: it stays
-	place(topology, topology.session_clips, clip, track, index);
+	place(topology, topology.*list, clip, track, index);
 	written(song, true);
+}
+
+} // namespace
+
+void insert_session(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::session_clips, clip, track, index);
+}
+
+void insert_arrangement(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::arrangement_only_clips, clip, track, index);
 }
 
 void remove(::Song& song, ClipId clip) {

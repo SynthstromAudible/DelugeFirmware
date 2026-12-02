@@ -259,7 +259,9 @@ private:
 	                        int32_t xScroll);
 
 	friend class SongPreviewAcquireProbe;
-	friend class PresetAcquireProbe; // the preset-load gate's AQ legs drive the row audition's navigation
+	friend class PresetAcquireProbe;
+	friend class ArrangerClipsProbe; // the undo gate's legs press the arranger's clip gestures // the preset-load
+	                                 // gate's AQ legs drive the row audition's navigation
 };
 
 extern ArrangerView arrangerView;

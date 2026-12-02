@@ -318,8 +318,9 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
-	live.drum_hibernation.let_go_all(*this); // nothing can re-add their rows now
-	live.clip_hibernation.let_go_all(*this); // nor any clip under its id
+	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
+	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
+	deluge::channel::free_pending_take_clips(*this); // nor a take's clip the render made since the last commit
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -4113,6 +4114,11 @@ Clip* Song::clipForId(uint32_t id) {
 			return clip;
 		}
 	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+		if (clip->id() == id) {
+			return clip; // a take the render made since the last commit
+		}
+	}
 	return nullptr;
 }
 
@@ -4568,11 +4574,17 @@ getOut:
 
 // Can assume that no soloing when this is called, i.e. any Clips in here which say they're active actually are
 void Song::deactivateAnyArrangementOnlyClips() {
-	for (Clip* clip : AllClips::inArrangementOnly(this)) {
+	const auto deactivate = [&](Clip* clip) {
 		if (clip->activeIfNoSolo) {
 			clip->expectNoFurtherTicks(this);
 			clip->activeIfNoSolo = false;
 		}
+	};
+	for (Clip* clip : AllClips::inArrangementOnly(this)) {
+		deactivate(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+		deactivate(clip); // a take the render made since the last commit
 	}
 }
 
@@ -4838,36 +4850,13 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 // should be ok
 void Song::deletingClipInstanceForClip(Output* output, Clip* clip, Action* action, bool shouldPickNewActiveClip) {
 
-	// If clipInstance had a Clip, and it's a (white) arrangement-only Clip, then the whole Clip needs deleting.
+	// An arrangement-only clip leaves the model with its last instance; the clips stage keeps it unlisted for an undo,
+	// and its output picks another active clip
 	if (clip && clip->isArrangementOnlyClip()) {
-
-		void* memory = nullptr;
-
-		bool deletionDone = false;
-
-		if (action) {
-			deletionDone = action->recordClipExistenceChange(this, &live.clips.arrangement_only_clips, clip,
-			                                                 ExistenceChangeType::DELETE);
-			// That call will call pickAnActiveClipIfPossible() whether we like it or not...
-		}
-
-		if (!deletionDone) { // If not enough memory to create undo-history...
-			actionLogger.deleteAllLogs();
-			// Delete the actual Clip.
-			// Will not remove Instrument from Song.
-			int32_t index = live.clips.arrangement_only_clips.getIndexForClip(clip);
-			if (index != -1) {
-				live.clips.arrangement_only_clips.erase(live.clips.arrangement_only_clips.begin()
-				                                        + index); // Shouldn't actually ever not be found
-			}
-			deluge::model::clip_writes::adopt(*this, *clip);
-			deleteClipObject(clip, false, InstrumentRemoval::NONE);
-			if (shouldPickNewActiveClip) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
-
-				output->pickAnActiveClipIfPossible(modelStack, true);
-			}
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
+		if (deluge::edits::apply(ctx, remove, action) != Error::NONE || action == nullptr) {
+			actionLogger.note_record_failed(); // done, or half done, with no undo: older steps must not replay onto it
 		}
 	}
 }
@@ -5509,19 +5498,40 @@ gotAnInstrument:
 }
 
 void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically, bool undoable) {
-	// A gesture's delete of a clip whose track keeps another, that no arrangement instance plays and that is no pending
-	// overdub is a RemoveClip alone, one undo step, the clips stage hibernating the clip. A track's last clip takes its
-	// track with it, which waits for the track Edits; a clip with instances may need unique clones of them made. Such a
-	// gesture's delete, which records nothing, clears the history instead.
+	// A gesture's delete of a clip that is no pending overdub, whose track keeps a clip (another, or this one in the
+	// arrangement-only list when instances play it), is one undo step of Edits: the merge of an instance's back-to-back
+	// repeats, a unique clone handed in for each further instance, then the RemoveClip, which keeps the clip unlisted
+	// or moves it to the arrangement-only list. A track's last clip takes its track with it, which waits for the track
+	// Edits; such a gesture's delete, which records nothing, clears the history instead.
 	bool track_keeps_another = false;
 	for (Clip* other : AllClips::everywhere(this)) {
 		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
 	}
 	const bool by_edit =
-	    undoable && !clip->isPendingOverdub && !clip->output->clipHasInstance(*this, clip) && track_keeps_another;
+	    undoable && !clip->isPendingOverdub && (track_keeps_another || clip->output->clipHasInstance(*this, clip));
 	if (undoable && !by_edit) {
 		actionLogger.deleteAllLogs();
 	}
+	// The gesture's step: opened by its first Edit, then joined by the rest
+	const deluge::edits::StepOpening opening{
+	    .type = ActionType::CLIP_DELETE, .addition = ActionAddition::NOT_ALLOWED, .break_history_without_step = true};
+	Action* step = nullptr;
+	bool step_opened = false;
+	deluge::edits::Context ctx{*this, project};
+	// Part of a gesture done with no record of it: older steps must not replay onto it
+	const auto unrecorded = [&](Error error) {
+		if (error != Error::NONE || step == nullptr) {
+			actionLogger.note_record_failed();
+		}
+		return error;
+	};
+	const auto apply_in_step = [&](deluge::edits::ReversibleEdit& edit) {
+		if (!std::exchange(step_opened, true)) {
+			return unrecorded(deluge::edits::apply(ctx, edit, opening, &step));
+		}
+		return unrecorded(deluge::edits::apply(ctx, edit, step));
+	};
+	const deluge::project::TrackId track{clip->output->id().value_or(0)};
 
 	// If this is the current Clip for the ClipView...
 	if (runtimeView.currentClip == clip) {
@@ -5537,7 +5547,6 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	bool foundAtLeastOneInstanceInArranger = false;
 	Output* output = clip->output;
 
-	deluge::edits::Context ctx{*this, project};
 	// Each instance read again after every write: each write republishes the instances it is read from
 	for (int32_t i = 0; i < deluge::model::instances_of(*this, *output).size(); i++) {
 		const deluge::model::InstanceView clipInstance = deluge::model::instances_of(*this, *output)[i];
@@ -5556,27 +5565,50 @@ lookAtNextOne:
 				const deluge::model::InstanceView nextClipInstance = instances[i + 1];
 				if (nextClipInstance.clip == clip && startPos + lengthGotUpTo == nextClipInstance.pos) {
 
+					// Delete that later instance; one that stays ends the merge where it starts
+					if (by_edit) {
+						deluge::edits::RemoveInstance merged{track, nextClipInstance.id};
+						if (apply_in_step(merged) != Error::NONE) {
+							goto mergedAll;
+						}
+					}
+					else {
+						deluge::edits::writes::erase(ctx, *output, nextClipInstance.id);
+					}
 					lengthGotUpTo += nextClipInstance.length;
-
-					// Delete that later instance
 					arrangement.rowEdited(output, nextClipInstance.pos, nextClipInstance.pos + nextClipInstance.length,
 					                      clip, nullptr);
-					deluge::edits::writes::erase(ctx, *output, nextClipInstance.id);
 					deletedAnyElements = true;
 					goto lookAtNextOne;
 				}
 			}
 
+mergedAll:
 			// If we'd already found one, we'll have to create a clone for this one - and possibly extend it
 			if (foundAtLeastOneInstanceInArranger) {
-				arrangement.doUniqueCloneOnClipInstance(*output, clipInstance.id, lengthGotUpTo);
+				if (by_edit) {
+					(void)unrecorded(arrangement.doUniqueCloneOnClipInstance(
+					    *output, clipInstance.id, lengthGotUpTo, false, &step,
+					    std::exchange(step_opened, true) ? std::nullopt : std::optional{opening}));
+				}
+				else {
+					Action* no_step = nullptr; // the history was cleared above
+					(void)arrangement.doUniqueCloneOnClipInstance(*output, clipInstance.id, lengthGotUpTo, false,
+					                                              &no_step);
+				}
 			}
 
 			// Otherwise, just extend its length if needed
 			else {
 				if (deletedAnyElements) {
 					int32_t oldLength = clipInstance.length;
-					deluge::edits::writes::set(ctx, *output, clipInstance.id, lengthGotUpTo);
+					if (by_edit) {
+						deluge::edits::ResizeInstance lengthen{track, clipInstance.id, lengthGotUpTo};
+						(void)apply_in_step(lengthen);
+					}
+					else {
+						deluge::edits::writes::set(ctx, *output, clipInstance.id, lengthGotUpTo);
+					}
 					if (const std::optional<deluge::model::InstanceView> lengthened =
 					        deluge::model::instance_view(*this, *output, clipInstance.id)) {
 						arrangement.rowEdited(output, startPos + oldLength, startPos + lengthGotUpTo, nullptr,
@@ -5598,9 +5630,9 @@ lookAtNextOne:
 	int32_t amountOfStuffBelow = clipYDisplay - bottomYDisplay;
 
 	if (by_edit) {
-		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
-		(void)deluge::edits::apply(ctx, remove,
-		                           deluge::edits::StepOpening{ActionType::CLIP_DELETE, ActionAddition::NOT_ALLOWED});
+		// With instances it moves to the arrangement-only list, in no section
+		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}, 0, deluge::edits::RemoveClip::kNoSection};
+		(void)apply_in_step(remove);
 	}
 
 	// If there was at least one instance, don't properly delete the Clip - just put it in the arranger only. But do

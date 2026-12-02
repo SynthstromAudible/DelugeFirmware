@@ -17,6 +17,7 @@
 
 #include "modulation/params/staged_repeat.h"
 
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -378,42 +379,41 @@ void catchUpArrangementTakes(Song& song) {
 	if (!g_repeatsPending.exchange(false, std::memory_order_acquire)) {
 		return;
 	}
-	// By index, the size read again each time: the render inserts an audio take at the front at its loop end, which
-	// at worst visits a take twice
-	const ClipArray& takes = song.live.clips.arrangement_only_clips;
-	for (size_t i = 0; i < takes.size(); i++) {
-		if (takes[i]->type == ClipType::INSTRUMENT) {
-			auto& take = static_cast<InstrumentClip&>(*takes[i]);
+	const auto catch_up = [&](Clip* clip) {
+		if (clip->type == ClipType::INSTRUMENT) {
+			auto& take = static_cast<InstrumentClip&>(*clip);
 			if (take.repeats.source.load(std::memory_order_relaxed) != nullptr) {
 				catchUp(song, take);
 			}
 		}
+	};
+	for (Clip* clip : song.live.clips.arrangement_only_clips) {
+		catch_up(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+		catch_up(clip);
 	}
 }
 
 void forgetRepeatSource(Song& song, const InstrumentClip& clip) {
-	for (Clip* other : song.live.clips.arrangement_only_clips) {
+	const auto forget = [&](Clip* other) {
 		if (other->type == ClipType::INSTRUMENT) {
 			InstrumentClip* expected = const_cast<InstrumentClip*>(&clip);
 			(void)static_cast<InstrumentClip*>(other)->repeats.source.compare_exchange_strong(
 			    expected, nullptr, std::memory_order_relaxed);
 		}
+	};
+	for (Clip* other : song.live.clips.arrangement_only_clips) {
+		forget(other);
+	}
+	for (Clip* other : deluge::channel::pending_take_clips(song)) {
+		forget(other);
 	}
 }
 
 void restageArrangementTakes(Song& song) {
-	ClipArray& takes = song.live.clips.arrangement_only_clips;
-	// Room for every audio take's next take at once: their loop ends may fall in one block
-	int32_t audioTakes = 0;
-	for (size_t i = 0; i < takes.size(); i++) {
-		audioTakes += takes[i]->type == ClipType::AUDIO && recording(static_cast<AudioClip&>(*takes[i])) ? 1 : 0;
-	}
-	if (audioTakes != 0) {
-		(void)takes.reserveExtra(audioTakes);
-	}
-	// By index: the render inserts into this container at an audio take's loop end
-	for (size_t i = 0; i < takes.size(); i++) {
-		Clip* clip = takes[i];
+	// The takes the lists hold, then those the render made since the last commit
+	const auto restage = [&](Clip* clip) {
 		if (clip->type == ClipType::AUDIO) {
 			auto& take = static_cast<AudioClip&>(*clip);
 			if (recording(take)) {
@@ -422,10 +422,10 @@ void restageArrangementTakes(Song& song) {
 			else {
 				dropAudioSpare(song, take);
 			}
-			continue;
+			return;
 		}
 		if (clip->type != ClipType::INSTRUMENT) {
-			continue;
+			return;
 		}
 		auto& take = static_cast<InstrumentClip&>(*clip);
 		if (recording(take)) {
@@ -434,6 +434,12 @@ void restageArrangementTakes(Song& song) {
 		else if (take.repeats.anyStaged) {
 			drop(take);
 		}
+	};
+	for (Clip* clip : song.live.clips.arrangement_only_clips) {
+		restage(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+		restage(clip);
 	}
 }
 

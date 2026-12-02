@@ -17,9 +17,10 @@
 
 #include "model/edits/clip_edits.h"
 
-#include "model/clip/clip_hibernation.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
+#include "model/clip/unlisted_clips.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
@@ -69,10 +70,27 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 	}
 }
 
-/// Room in the runtime session list for one clip more, made before any record is written so a clip the stage adds
+/// Room in the runtime list @p list for one clip more, made before any record is written so a clip the stage adds
 /// always has a place.
-[[nodiscard]] bool room_in_session(Context& ctx) {
-	return ctx.song.live.clips.session_clips.reserveExtra(1).has_value();
+[[nodiscard]] bool room_in(Context& ctx, model::ClipList list) {
+	ClipArray& array = list == model::ClipList::SESSION ? ctx.song.live.clips.session_clips
+	                                                    : ctx.song.live.clips.arrangement_only_clips;
+	return array.reserveExtra(1).has_value();
+}
+
+/// Keeps @p made unlisted and applies the AddClip that lists it, through @p apply_add; lets go of it on failure.
+template <typename ApplyAdd>
+std::expected<ClipId, Error> hand_in_with(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                          ApplyAdd apply_add) {
+	const ClipId id{made.id()};
+	const project::TrackId track{made.output != nullptr ? made.output->id().value_or(0) : 0};
+	ctx.song.live.unlisted_clips.keep_made(id, &made);
+	AddClip add{track, list, index, std::nullopt, id};
+	if (const Error error = apply_add(add); error != Error::NONE) {
+		ctx.song.live.unlisted_clips.let_go(ctx.song, id);
+		return std::unexpected(error);
+	}
+	return id;
 }
 
 /// Whether an arrangement instance of any track plays @p clip.
@@ -85,19 +103,19 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 } // namespace
 
 AddClip::~AddClip() {
-	if (!applied_ && song_ != nullptr && id_ && song_->live.clip_hibernation.holds(*id_)) {
-		song_->live.clip_hibernation.let_go(*song_, *id_);
+	if (!applied_ && song_ != nullptr && id_ && song_->live.unlisted_clips.holds(*id_)) {
+		song_->live.unlisted_clips.let_go(*song_, *id_);
 	}
 }
 
 std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	Topology& topology = ctx.model.topology;
 	const bool clones = source_ && topology.clips.contains(*source_);
-	const bool takes_back = !source_ && id_ && ctx.song.live.clip_hibernation.holds(*id_);
+	const bool takes_back = !source_ && id_ && ctx.song.live.unlisted_clips.holds(*id_);
 	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!room_in_session(ctx)) {
+	if (!room_in(ctx, list_)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	const ClipId id = id_ ? *id_ : topology.mint_clip();
@@ -105,29 +123,46 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	if (clones) {
 		model::clone_source(ctx.song, id, *source_);
 	}
-	model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	if (list_ == model::ClipList::SESSION) {
+		model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	}
+	else {
+		model::clip_writes::insert_arrangement(ctx.song, id, track_, index_);
+	}
 	if (!topology.clips.contains(id)) {
 		return std::unexpected(
 		    Error::INSUFFICIENT_RAM); // the stage had nothing to make it from: the records dropped it
 	}
-	point_launch_macros(ctx.model, id, launch_macros_);
+	if (list_ == model::ClipList::SESSION) {
+		point_launch_macros(ctx.model, id, launch_macros_);
+	}
 	id_ = id;
 	applied_ = true;
 	return inverse;
 }
 
 std::size_t AddClip::memory_bytes() const noexcept {
-	const std::size_t hibernated =
-	    !applied_ && song_ != nullptr && id_ ? song_->live.clip_hibernation.memory_bytes(*id_) : 0;
-	return sizeof(*this) + hibernated;
+	const std::size_t unlisted =
+	    !applied_ && song_ != nullptr && id_ ? song_->live.unlisted_clips.memory_bytes(*id_) : 0;
+	return sizeof(*this) + unlisted;
 }
 
 std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
 	const std::optional<int32_t> at = place_in(topology.session_clips, clip_);
+	const std::optional<int32_t> arrangement_at = place_in(topology.arrangement_only_clips, clip_);
 	const std::optional<project::TrackId> track = topology.track_of(clip_);
-	if (!at || !track) {
+	if ((!at && !arrangement_at) || !track) {
 		return std::unexpected(Error::BUG);
+	}
+	if (!at) {
+		Inverse inverse = make_inverse<AddClip>(*track, model::ClipList::ARRANGEMENT_ONLY, *arrangement_at,
+		                                        std::nullopt, std::optional{clip_});
+		if (inverse) {
+			static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
+		}
+		model::clip_writes::remove(ctx.song, clip_);
+		return inverse;
 	}
 	const uint8_t launch_macros = launch_macros_of(ctx.model, clip_);
 	if (has_instances(topology, clip_)) {
@@ -140,12 +175,22 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
 		return inverse;
 	}
-	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_}, launch_macros);
+	Inverse inverse =
+	    make_inverse<AddClip>(*track, model::ClipList::SESSION, *at, std::nullopt, std::optional{clip_}, launch_macros);
 	if (inverse) {
-		static_cast<AddClip*>(inverse.get())->lets_go_of_hibernated(ctx.song);
+		static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
 	}
 	model::clip_writes::remove(ctx.song, clip_);
 	return inverse;
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index, Action* step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, step); });
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                     StepOpening opening, Action** step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, opening, step); });
 }
 
 std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
@@ -164,7 +209,7 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	if (!at || record == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!room_in_session(ctx)) {
+	if (!room_in(ctx, model::ClipList::SESSION)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);

@@ -121,6 +121,21 @@
 
 using deluge::project::Iterance;
 
+/// Presses the arranger's clip gestures through the methods its pad presses call (ArrangerView's friend).
+class ArrangerClipsProbe {
+public:
+	/// Shift and the pad at the start of the square at @p pos: the instance there gets a clip of its own.
+	static void make_unique(Output& output, int32_t pos) { arrangerView.cloneClipInstanceToWhite(&output, 0, 0, pos); }
+	/// The head of @p instance pressed and released: it is deleted.
+	static void delete_instance(Output& output, const deluge::model::InstanceView& instance) {
+		arrangerView.deleteClipInstance(&output, instance);
+	}
+	/// An instance with no clip entered: a new clip is made for it.
+	static void new_clip(Output& output, deluge::project::InstanceId id) {
+		arrangerView.createNewClipForClipInstance(&output, id);
+	}
+};
+
 namespace {
 /// Collections found publishing stale lanes.
 int32_t g_lanesStale = 0;
@@ -2158,7 +2173,8 @@ void instance_cascades_target(Song* song) {
 			check(merged && merged->pos == start && merged->length == length * 3,
 			      "cascades: the repeats merged into the instance before them");
 			if (merged && merged->pos == start && merged->clip != nullptr) {
-				check(arrangement.doUniqueCloneOnClipInstance(*output, merged->id) == Error::NONE,
+				Action* no_step = nullptr;
+				check(arrangement.doUniqueCloneOnClipInstance(*output, merged->id, -1, false, &no_step) == Error::NONE,
 				      "cascades: the clone is made");
 				check_after_cascade(song, "an instance given a unique clone of its clip");
 			}
@@ -2429,6 +2445,231 @@ void clipListsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	song->persistentView.songViewYScroll = 0;
 	song->persistentView.sessionLayout = layout;
+}
+
+/// The session view's delete of a clip arrangement instances play, as one undo step: its back-to-back repeat merged
+/// into the instance before it, a unique clone handed in for its further instance, and the clip moved to the
+/// arrangement-only list. Undone, the instances and the session clip are back and the clone is unlisted; redone, the
+/// same clone plays again.
+void sessionDeleteWithInstancesTarget(Song* song) {
+	ClipArray& session = song->live.clips.session_clips;
+	int32_t at = -1;
+	for (int32_t c = 0; c < std::min<int32_t>(std::ssize(session), kDisplayHeight - 1) && at < 0; c++) {
+		Clip* clip = session[c];
+		if (clip->type == ClipType::INSTRUMENT && clip->output != nullptr && clip->output->id()
+		    && !clip->getCurrentlyRecordingLinearly() && clip != song->getSyncScalingClip()
+		    && !clip->output->clipHasInstance(*song, clip)) {
+			at = c;
+		}
+	}
+	if (at < 0) {
+		std::fprintf(io.out, "# no-clip-for-session-delete-with-instances\n");
+		return;
+	}
+	std::fprintf(io.out, "# target session-delete-with-instances\n");
+	Clip* clip = session[at];
+	Output* output = clip->output;
+	const deluge::project::TrackId track{output->id().value_or(0)};
+	const int32_t length = clip->loopLength();
+	deluge::edits::Context ctx{*song, song->project};
+	int32_t free_pos = 0;
+	for (const deluge::model::InstanceView instance : arranged(*output)) {
+		free_pos = std::max(free_pos, instance.pos + instance.length);
+	}
+	// The clip at free_pos, its repeat right after, and again one length further on
+	std::vector<deluge::project::InstanceId> ids;
+	for (const int32_t pos : {free_pos, free_pos + length, free_pos + 3 * length}) {
+		deluge::edits::AddInstance add{track,
+		                               {.clip = deluge::project::ClipId{clip->id()}, .pos = pos, .length = length}};
+		(void)deluge::edits::apply(ctx, add, nullptr);
+		ids.push_back(add.added().value_or(deluge::project::InstanceId{0}));
+	}
+	const auto plays = [&](deluge::project::InstanceId id) -> Clip* {
+		const std::optional<int32_t> index = arranged(*output).index_of(id);
+		return index ? arranged(*output)[*index].clip : nullptr;
+	};
+	const auto length_of = [&](deluge::project::InstanceId id) {
+		const std::optional<int32_t> index = arranged(*output).index_of(id);
+		return index ? arranged(*output)[*index].length : -1;
+	};
+	const auto in_session = [&] { return session.getIndexForClip(clip); };
+	const auto arrangement_only = [&](Clip* c) {
+		return c != nullptr && song->live.clips.arrangement_only_clips.getIndexForClip(c) >= 0;
+	};
+	const auto only_edits = [] {
+		const Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr) {
+			return false;
+		}
+		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+			if (c->type != Consequence::CONSEQUENCE_EDIT) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const SessionLayoutType layout = song->persistentView.sessionLayout;
+	song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+	song->persistentView.songViewYScroll = 0;
+	actionLogger.deleteAllLogs();
+
+	sessionView.removeClip(clip, true);
+	Clip* clone = plays(ids[2]);
+	const auto deleted = [&] {
+		return in_session() < 0 && arrangement_only(clip) && plays(ids[0]) == clip && length_of(ids[0]) == 2 * length
+		       && !arranged(*output).index_of(ids[1]) && clone != nullptr && clone != clip && arrangement_only(clone)
+		       && plays(ids[2]) == clone;
+	};
+	check(deleted(),
+	      "delete-with-instances: the repeat merged, a clone for the further instance, the clip arrangement-only");
+	check(actionLogger.firstAction[BEFORE] != nullptr, "delete-with-instances: an undo step");
+	check(only_edits(), "delete-with-instances: the step holds Edit inverses only");
+	check_topology("delete-with-instances");
+	revert_checked(BEFORE, false, false);
+	check(in_session() == at && !arrangement_only(clip) && plays(ids[0]) == clip && length_of(ids[0]) == length
+	          && plays(ids[1]) == clip && plays(ids[2]) == clip && !arrangement_only(clone),
+	      "delete-with-instances: undone, the session clip and its three instances back, the clone unlisted");
+	revert_checked(AFTER, false, false);
+	check(deleted(), "delete-with-instances: redone, the same clone");
+	revert_checked(BEFORE, false, false);
+	for (const deluge::project::InstanceId id : ids) {
+		deluge::edits::RemoveInstance remove{track, id};
+		(void)deluge::edits::apply(ctx, remove, nullptr);
+	}
+	check_topology("delete-with-instances' end");
+	actionLogger.deleteAllLogs(); // lets go of the clone: the snapshot is withdrawn until the next publish
+	song->persistentView.songViewYScroll = 0;
+	song->persistentView.sessionLayout = layout;
+}
+
+/// The arranger's clip gestures as undo steps, each through the method its pad press calls: make unique (shift and an
+/// instance of a session clip), the last instance of an arrangement-only clip deleted, and a new clip for an instance
+/// with none. Each undone and redone, with the same clip object back each time, and no step holding anything but Edit
+/// inverses.
+void arrangerClipsTarget(Song* song) {
+	Output* output = nullptr;
+	Clip* source = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type == ClipType::INSTRUMENT && clip->output != nullptr && clip->output->id()
+		    && !clip->getCurrentlyRecordingLinearly() && clip != song->getSyncScalingClip()) {
+			output = clip->output;
+			source = clip;
+			break;
+		}
+	}
+	if (source == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-arranger-clips\n");
+		return;
+	}
+	std::fprintf(io.out, "# target arranger-clips\n");
+	const deluge::project::TrackId track{output->id().value_or(0)};
+	deluge::edits::Context ctx{*song, song->project};
+	int32_t free_pos = 0;
+	for (const deluge::model::InstanceView instance : arranged(*output)) {
+		free_pos = std::max(free_pos, instance.pos + instance.length);
+	}
+	const auto add_instance = [&](std::optional<deluge::project::ClipId> clip, int32_t length) {
+		deluge::edits::AddInstance add{track, {.clip = clip, .pos = free_pos, .length = length}};
+		(void)deluge::edits::apply(ctx, add, nullptr);
+		return add.added().value_or(deluge::project::InstanceId{0});
+	};
+	const auto plays = [&](deluge::project::InstanceId id) -> Clip* {
+		const std::optional<int32_t> at = arranged(*output).index_of(id);
+		return at ? arranged(*output)[*at].clip : nullptr;
+	};
+	const auto view_of = [&](deluge::project::InstanceId id) {
+		const std::optional<int32_t> at = arranged(*output).index_of(id);
+		return at ? std::optional{arranged(*output)[*at]} : std::nullopt;
+	};
+	const auto arrangement_only = [&](Clip* clip) {
+		return clip != nullptr && song->live.clips.arrangement_only_clips.getIndexForClip(clip) >= 0
+		       && std::ranges::contains(song->project.topology.arrangement_only_clips,
+		                                deluge::project::ClipId{clip->id()});
+	};
+	const auto only_edits = [] {
+		const Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr) {
+			return false;
+		}
+		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+			if (c->type != Consequence::CONSEQUENCE_EDIT) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const auto release = [] {
+		currentUIMode = UI_MODE_NONE;
+		arrangerView.release_pressed_instance();
+	};
+	actionLogger.deleteAllLogs();
+
+	// Make unique: the instance gets a clone of its own, an arrangement-only clip
+	const deluge::project::InstanceId instance =
+	    add_instance(deluge::project::ClipId{source->id()}, source->loopLength());
+	actionLogger.deleteAllLogs();
+	const int32_t notes = totalNotes(static_cast<InstrumentClip*>(source));
+	ArrangerClipsProbe::make_unique(*output, free_pos);
+	release();
+	Clip* clone = plays(instance);
+	check(clone != nullptr && clone != source && arrangement_only(clone), "make-unique: the instance plays a clone");
+	check(clone != nullptr && totalNotes(static_cast<InstrumentClip*>(clone)) == notes,
+	      "make-unique: the source's notes");
+	check(actionLogger.firstAction[BEFORE] != nullptr, "make-unique: an undo step");
+	check(only_edits(), "make-unique: the step holds Edit inverses only");
+	check_topology("make-unique");
+	revert_checked(BEFORE, false, false);
+	check(plays(instance) == source && !arrangement_only(clone), "make-unique: undone, the source plays again");
+	revert_checked(AFTER, false, false);
+	check(plays(instance) == clone && arrangement_only(clone), "make-unique: redone, the same clone");
+
+	// The last instance of the clone deleted: the clone goes with it
+	if (const std::optional<deluge::model::InstanceView> view = view_of(instance); view && clone != nullptr) {
+		const uint32_t clone_id = clone->id();
+		song->setCurrentClip(clone); // the press on the instance made its clip the current one
+		ArrangerClipsProbe::delete_instance(*output, *view);
+		release();
+		check(!view_of(instance) && song->clipForId(clone_id) == nullptr,
+		      "last-instance: the instance and its clip go");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "last-instance: an undo step");
+		check(only_edits(), "last-instance: the step holds Edit inverses only");
+		check_topology("last-instance");
+		revert_checked(BEFORE, false, false);
+		check(plays(instance) == clone && arrangement_only(clone), "last-instance: undone, the same clone plays");
+		revert_checked(AFTER, false, false);
+		check(!view_of(instance) && song->clipForId(clone_id) == nullptr, "last-instance: redone");
+		revert_checked(BEFORE, false, false);
+		revert_checked(BEFORE, false, false); // and the make-unique
+		check(plays(instance) == source, "arranger-clips: the source plays again");
+	}
+	{
+		deluge::edits::RemoveInstance remove{track, instance};
+		(void)deluge::edits::apply(ctx, remove, nullptr);
+	}
+	actionLogger.deleteAllLogs();
+
+	// A new clip for an instance with none
+	const deluge::project::InstanceId empty = add_instance(std::nullopt, source->loopLength());
+	actionLogger.deleteAllLogs();
+	ArrangerClipsProbe::new_clip(*output, empty);
+	release();
+	Clip* made = plays(empty);
+	check(made != nullptr && arrangement_only(made) && made->output == output,
+	      "new-clip: the instance plays a new clip");
+	check(actionLogger.firstAction[BEFORE] != nullptr, "new-clip: an undo step");
+	check(only_edits(), "new-clip: the step holds Edit inverses only");
+	check_topology("new-clip");
+	revert_checked(BEFORE, false, false);
+	check(plays(empty) == nullptr && !arrangement_only(made), "new-clip: undone, the instance has no clip");
+	revert_checked(AFTER, false, false);
+	check(plays(empty) == made && arrangement_only(made), "new-clip: redone, the same clip");
+	revert_checked(BEFORE, false, false);
+	{
+		deluge::edits::RemoveInstance remove{track, empty};
+		(void)deluge::edits::apply(ctx, remove, nullptr);
+	}
+	check_topology("the arranger clip gestures' end");
+	actionLogger.deleteAllLogs(); // lets go of the clips it kept: the snapshot is withdrawn until the next publish
 }
 
 /// A kit taken off the song's list holds its rows itself, in its track's order; put back, its track takes them again.
@@ -3665,6 +3906,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
 	clipListsTarget(song);
+	arrangerClipsTarget(song);
+	sessionDeleteWithInstancesTarget(song);
 	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);

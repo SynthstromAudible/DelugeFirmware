@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 
@@ -25,56 +26,61 @@
 #include <expected>
 #include <optional>
 
+class Action;
+class Clip;
 class Song;
 
 /// Edits of the song's clip lists, each naming its clips by id and its track by id. Each writes the records
 /// (model/clip/clip_writes.h) and returns its inverse, made from the ids and places it replaced; the clips stage makes
-/// the runtime follow, hibernating a removed clip whole so an undo takes the same clip back.
+/// the runtime follow, keeping a removed clip whole among the unlisted clips so an undo takes the same clip back.
 namespace deluge::edits {
 
-/// @brief Adds a clip to the session list: a clone of a clip of the song, or (an undo's) a removed clip taken back
-///        from the clip hibernation under its id.
+/// @brief Adds a clip to the session or the arrangement-only list: a clone of a clip of the song, or a clip the
+/// unlisted
+///        clips keep under its id (an undo's removed clip, or a made clip handed in).
 class AddClip final : public ReversibleEdit {
 public:
 	/// @param track  The clip's track.
-	/// @param index  Its place in the session list.
-	/// @param source A clip to clone; none re-adds the hibernated clip @p id.
-	/// @param id     The id to add it under (an undo's: the hibernated clip is taken back); none mints one.
-	/// @param launch_macros The session macro slots (a bit each) to point at the clip once added: an undo's, the slots
-	///                      that launched it before its removal.
-	AddClip(project::TrackId track, int32_t index, std::optional<project::ClipId> source = {},
+	/// @param list   The list it joins.
+	/// @param index  Its place in that list.
+	/// @param source A clip to clone; none adds the unlisted clip @p id.
+	/// @param id     The id to add it under (the unlisted clip kept for it is taken); none mints one.
+	/// @param launch_macros The session macro slots (a bit each) to point at a session clip once added: an undo's, the
+	///                      slots that launched it before its removal.
+	AddClip(project::TrackId track, model::ClipList list, int32_t index, std::optional<project::ClipId> source = {},
 	        std::optional<project::ClipId> id = {}, uint8_t launch_macros = 0)
-	    : track_(track), index_(index), source_(source), id_(id), launch_macros_(launch_macros) {}
+	    : track_(track), list_(list), index_(index), source_(source), id_(id), launch_macros_(launch_macros) {}
 	AddClip(const AddClip&) = delete;
 	AddClip& operator=(const AddClip&) = delete;
-	/// Lets go of the clip the hibernation keeps for its id when it was never applied and holds that right
-	/// (lets_go_of_hibernated): nothing can re-add the clip any more. Its song outlives it: the undo history is
+	/// Lets go of the unlisted clip kept for its id when it was never applied and holds that right
+	/// (lets_go_of_unlisted): nothing can re-add the clip any more. Its song outlives it: the undo history is
 	/// cleared before a song goes.
 	~AddClip() override;
 
-	/// @return A RemoveClip of it; Error::BUG when it names no source the model holds and no hibernated clip, and
+	/// @return A RemoveClip of it; Error::BUG when it names no source the model holds and no unlisted clip, and
 	///         Error::INSUFFICIENT_RAM when there is no room for the clip, each with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its bytes, and the hibernated clip's it may re-add.
+	/// @return Its bytes, and the unlisted clip's it may re-add.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return The id it added the clip under, once applied.
 	[[nodiscard]] std::optional<project::ClipId> id() const noexcept { return id_; }
 	/// @brief This is the undo of a clip's removal in @p song: dropped unapplied, it lets go of the clip the removal
-	///        hibernated.
-	void lets_go_of_hibernated(::Song& song) noexcept { song_ = &song; }
+	///        left unlisted.
+	void lets_go_of_unlisted(::Song& song) noexcept { song_ = &song; }
 
 private:
 	project::TrackId track_;
+	model::ClipList list_;
 	int32_t index_;
 	std::optional<project::ClipId> source_;
 	std::optional<project::ClipId> id_;
 	uint8_t launch_macros_;
 	bool applied_{false};
-	::Song* song_{nullptr}; ///< The song whose hibernated clip it lets go of when dropped unapplied; null for none.
+	::Song* song_{nullptr}; ///< The song whose unlisted clip it lets go of when dropped unapplied; null for none.
 };
 
-/// @brief Removes a session clip: one that arrangement instances play moves to the arrangement-only list, any other
-///        leaves the model and hibernates.
+/// @brief Removes a clip. A session clip that arrangement instances play moves to the arrangement-only list; any other
+///        clip, of either list, leaves the model and is kept unlisted.
 class RemoveClip final : public ReversibleEdit {
 public:
 	/// The section a session clip takes when it becomes arrangement-only: none.
@@ -85,9 +91,9 @@ public:
 	explicit RemoveClip(project::ClipId clip, int32_t arrangement_at = 0, uint8_t arrangement_section = kNoSection)
 	    : clip_(clip), arrangement_at_(arrangement_at), arrangement_section_(arrangement_section) {}
 
-	/// @return A ClipToSession of it at its place, for a clip with instances; else an AddClip of it under its id, at
-	///         its place on its track; either restoring the session macros that launched it. Error::BUG for a clip the
-	///         session list does not hold.
+	/// @return For a session clip with instances, a ClipToSession of it at its place; else an AddClip of it under its
+	///         id, at its place in its list on its track; for a session clip, restoring the session macros that
+	///         launched it. Error::BUG for a clip neither list holds.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -138,5 +144,18 @@ private:
 	uint8_t section_;
 	uint8_t launch_macros_;
 };
+
+/// @brief [interaction] Hands @p made, a clip built unlisted with its own recipe and on its output, to the model under
+///        its own id: kept among the song's unlisted clips, then added to @p list at @p index by an AddClip recorded
+///        into @p step (null: no undo). On failure the clip is let go of.
+/// @return The clip's id, or the AddClip's error.
+[[nodiscard]] std::expected<project::ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list,
+                                                            int32_t index, Action* step);
+
+/// @brief As hand_in(Context&, ::Clip&, model::ClipList, int32_t, Action*), opening the gesture's step for the AddClip.
+/// @param opening The step to open, or join.
+/// @param step    Set to the step the AddClip recorded into (null when none opened), for the gesture's later Edits.
+[[nodiscard]] std::expected<project::ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list,
+                                                            int32_t index, StepOpening opening, Action** step);
 
 } // namespace deluge::edits

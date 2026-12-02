@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "model/clip/clip_hibernation.h"
+#include "model/clip/unlisted_clips.h"
 
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -29,33 +29,35 @@
 
 namespace deluge::model {
 
-namespace {
-
-using Entry = std::pair<project::ClipId, ::Clip*>;
-
-} // namespace
-
-void ClipHibernation::keep(project::ClipId id, ::Clip* clip) {
-	clips_.emplace_back(id, clip);
+void UnlistedClips::keep(project::ClipId id, ::Clip* clip) {
+	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = true}});
 }
 
-::Clip* ClipHibernation::take(project::ClipId id) {
-	const auto at = std::ranges::find(clips_, id, &Entry::first);
+void UnlistedClips::keep_made(project::ClipId id, ::Clip* clip) {
+	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = false}});
+}
+
+UnlistedClip UnlistedClips::take(project::ClipId id) {
+	const auto at = std::ranges::find(clips_, id, &Entry::id);
 	if (at == clips_.end()) {
-		return nullptr;
+		return {};
 	}
-	::Clip* clip = at->second;
+	const UnlistedClip kept = at->kept;
 	clips_.erase(at);
-	return clip;
+	return kept;
 }
 
-bool ClipHibernation::holds(project::ClipId id) const {
-	return std::ranges::contains(clips_, id, &Entry::first);
+bool UnlistedClips::holds(project::ClipId id) const {
+	return std::ranges::contains(clips_, id, &Entry::id);
 }
 
-void ClipHibernation::let_go(::Song& song, project::ClipId id) {
-	::Clip* clip = take(id);
+void UnlistedClips::let_go(::Song& song, project::ClipId id) {
+	const auto [clip, detached] = take(id);
 	if (clip == nullptr) {
+		return;
+	}
+	if (!detached) {
+		song.deleteClipObject(clip, false, InstrumentRemoval::NONE); // still on its output: the whole teardown
 		return;
 	}
 	// An arrangement take's spare goes with it, as Song::deleteClipObject frees it
@@ -71,24 +73,24 @@ void ClipHibernation::let_go(::Song& song, project::ClipId id) {
 	AudioEngine::retire(clip);
 }
 
-void ClipHibernation::let_go_all(::Song& song) {
+void UnlistedClips::let_go_all(::Song& song) {
 	while (!clips_.empty()) {
-		::Clip* clip = clips_.back().second;
+		::Clip* clip = clips_.back().kept.clip;
 		clips_.pop_back();
 		song.deleteClipObject(clip, true, InstrumentRemoval::NONE);
 	}
 }
 
-std::size_t ClipHibernation::memory_bytes(project::ClipId id) const noexcept {
-	const auto at = std::ranges::find(clips_, id, &Entry::first);
+std::size_t UnlistedClips::memory_bytes(project::ClipId id) const noexcept {
+	const auto at = std::ranges::find(clips_, id, &Entry::id);
 	if (at == clips_.end()) {
 		return 0;
 	}
-	if (at->second->type == ClipType::AUDIO) {
+	if (at->kept.clip->type == ClipType::AUDIO) {
 		return sizeof(AudioClip);
 	}
 	// Its rows and their notes, the bulk of a sequenced clip; its params are counted with its output's
-	const auto& clip = static_cast<const InstrumentClip&>(*at->second);
+	const auto& clip = static_cast<const InstrumentClip&>(*at->kept.clip);
 	std::size_t bytes = sizeof(InstrumentClip);
 	for (const NoteRow& row : clip.noteRows) {
 		bytes += sizeof(NoteRow) + row.notes.size() * sizeof(Note);

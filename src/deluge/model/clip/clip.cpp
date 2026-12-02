@@ -24,6 +24,7 @@
 #include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
@@ -136,6 +137,11 @@ bool renderStillReferences(Clip* clip) {
 			if (other != clip && other->beingRecordedFromClip == clip) {
 				return true;
 			}
+		}
+	}
+	for (Clip const* other : deluge::channel::pending_take_clips(*currentSong)) {
+		if (other != clip && other->beingRecordedFromClip == clip) {
+			return true;
 		}
 	}
 	return clip->output != nullptr && outputIsInSong(*currentSong, clip->output)
@@ -1097,7 +1103,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 		else {
 
-			if (!modelStack->song->live.clips.arrangement_only_clips.reserveExtra(1)) {
+			if (!deluge::channel::has_take_clip_room()) {
 				return false;
 			}
 
@@ -1154,8 +1160,13 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 				take->repeats.source.store(static_cast<InstrumentClip*>(this), std::memory_order_release);
 			}
 
-			// Add to Song
-			(void)modelStack->song->live.clips.arrangement_only_clips.insertClipAt(newClip, 0); // Can't fail
+			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
+			// render may have taken the last of it since
+			if (!deluge::channel::note_take_clip(*newClip)) {
+				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
+				modelStack->setTimelineCounter(this);
+				return false;
+			}
 
 			// The clone takes over from here: where this clip has played to, the clip instance, the voice and the
 			// output's active clip change together, with the render held off.
@@ -1190,6 +1201,9 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			newClip->activeIfNoSolo = false; // And now, we want it to actually be false
 			newClip->beingRecordedFromClip = this;
 			output->setActiveClip(modelStack, PgmChangeSend::NEVER);
+		}
+		if (!deluge::memory::onRenderTier()) {
+			deluge::channel::hand_in_take_clips(*modelStack->song); // made by a gesture: the model has it at once
 		}
 
 		return true;
