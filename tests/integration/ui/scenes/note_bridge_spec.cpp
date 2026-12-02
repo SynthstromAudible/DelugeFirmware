@@ -14,7 +14,7 @@
 /// `InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible`
 /// -- and THAT dereferences `currentPlaybackMode`, a
 /// global only `deluge_boot()` sets, null under every `song_fixture.h`
-/// direct-construction fixture. `RealNoteSelectionGuard` below seeds it with the real `session`,
+/// direct-construction fixture. `RealNoteSelectionGuard` (`support/note_edit_rig.h`) seeds it with the real `session`,
 /// exactly the precedent `audio_clip_scene_spec.cpp` already sets, and seeds `display`
 /// with a local `OLED`, exactly `count_in_spec.cpp`'s precedent -- both restored on
 /// scope exit so no example leaks either global into the next.
@@ -82,6 +82,7 @@
 #include "playback/mode/session.h"
 
 #include "support/global_guest_menu.h"
+#include "support/note_edit_rig.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -94,64 +95,9 @@
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::ui::scenes::spec::open_note_mode_over_clip_view;
+using deluge::ui::test::note_edit::RealNoteSelectionGuard;
 
 namespace {
-
-/// @brief Seed the two legacy globals `InstrumentClipView::editPadAction`'s "regular
-///        create-or-select press" branch needs outside a booted UI, place and select one note
-///        through it, and undo all of it on scope exit -- see the file doc for the crash this
-///        works around and its precedents.
-///
-/// `instrumentClipView` is a process-wide singleton this suite is the first to press a pad
-/// through; `numEditPadPresses`/`editPadPresses[]`/`numEditPadPressesPerNoteRowOnScreen[]` are
-/// shared state a later example would otherwise inherit mid-press, changing which branch a later
-/// `editPadAction` call even takes. Releasing the press in the destructor (`state=false`, the same
-/// call a real pad-up would make) is what `endEditPadPress` decrements them back for.
-struct RealNoteSelectionGuard {
-	deluge::hid::display::OLED oled_display;
-	PlaybackMode* saved_playback_mode = currentPlaybackMode;
-	deluge::hid::Display* saved_display = display;
-	bool pressed = false;
-
-	RealNoteSelectionGuard() {
-		currentPlaybackMode = &session;
-		deluge::hid::display::OLED::removePopup(); // clean slate: no popup carried from an earlier example
-		display = &oled_display;
-	}
-
-	/// @brief Add one note to a fresh note row at `yDisplay` 0 on a non-kit clip, and select it the
-	///        way `InstrumentClipView::editPadAction` does on a regular create-or-select press.
-	void select_note(int32_t velocity) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-		ModelStackWithNoteRow* modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(modelStack, 0);
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-		(void)noteRow->attemptNoteAdd(
-		    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
-		    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
-		    std::to_underlying(deluge::project::FillMode::OFF), modelStackWithNoteRow, /*action=*/nullptr);
-
-		// `InstrumentClipView::editPadAction`'s own callers pass `currentSong->persistentView.xZoom[NAVIGATION_CLIP]`
-		// (`InstrumentClipView::handleNoteEditorEditPadAction` in `instrument_clip_view.cpp`); square 0 is where the
-		// note above was just placed.
-		instrumentClipView.editPadAction(/*state=*/true, /*yDisplay=*/0, /*xDisplay=*/0,
-		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
-		pressed = true;
-	}
-
-	~RealNoteSelectionGuard() {
-		if (pressed) {
-			instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
-			                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
-		}
-		currentPlaybackMode = saved_playback_mode;
-		display = saved_display;
-	}
-
-	RealNoteSelectionGuard(const RealNoteSelectionGuard&) = delete;
-	RealNoteSelectionGuard& operator=(const RealNoteSelectionGuard&) = delete;
-};
 
 /// @brief `instrumentClipView.lastAuditionedYDisplay` is real UI state a spec borrows and must give
 ///        back.

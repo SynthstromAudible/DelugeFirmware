@@ -1,0 +1,753 @@
+/// @file
+/// @brief The live instrument clip and automation views against their frozen frames, case by case through the
+///        differential driver.
+///
+/// Each case names its group (the four `n01-note-edit-*` parity scripts, the press buffer, the auditions, the
+/// held-audition row edits, the automation view's note editor, the transitions, a fixed quirk's driver, a seeded walk),
+/// the song it plays on and where it begins, and runs with the song stopped and again playing. The frozen frames
+/// (`tests/golden/ui/note_edit_oracle/`) carry each step's pads, OLED and popups, and as the model the song's notes
+/// and rows, the views' press and audition state and, for a transition case, the transition store's rows 0-9. A case
+/// with no file yet is recorded from the live views when `NOTE_EDIT_ORACLE_OUT` names a directory; with it unset the
+/// spec only compares.
+
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+#include "support/note_edit_rig.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace ne = deluge::ui::test::note_edit;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+/// @brief What a case covers.
+enum class Group : uint8_t {
+	NOTE_EDITOR,      ///< the menu's note editor over the clip view (`n01-note-edit-note`)
+	ROW_EDITOR,       ///< the menu's note-row editor (`n01-note-edit-row`)
+	ENTRY,            ///< the velocity-editor entry and CLIP (`n01-note-edit-entry`)
+	HOLDS,            ///< pads held across a root switch (`n01-note-edit-holds`)
+	EDIT_PADS,        ///< the press buffer
+	AUDITIONS,        ///< the audition state, the selected row and its blink
+	ROW_EDITS,        ///< the held-audition row edits
+	AUTOMATION_NOTES, ///< the automation view's note editor
+	TRANSITIONS,      ///< into and out of each clip kind
+	QN,               ///< a fixed quirk's driver case
+	WALK,             ///< a seeded walk over all of it
+};
+
+/// @brief A case, the song it plays on, where it begins, and whether its comparison is pending a later task.
+struct LedgerCase {
+	diff::Case c;
+	Group group;
+	ne::SongKind song = ne::SongKind::SYNTH;
+	ne::Start start = ne::Start::CLIP;
+	ne::ClipOpensIn opens_in = ne::ClipOpensIn::INSTRUMENT_CLIP;
+	void (*prepare)() = nullptr;
+	/// Pending: frozen with the rest, its comparison reported as pending until the task that changes what it pins.
+	bool pending = false;
+};
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) { return hold(b).release(b); }
+	Steps& hold(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		return *this;
+	}
+	Steps& release(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief The last step's frame read @p ms later: a hold's timer, a blink's phase, an animation's end.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
+	/// @brief A step that presses nothing (`ne::kIdle`), its frame read @p ms later: time passes with the frame of the
+	///        step before it kept as that step's own (a transition's first animation frame).
+	Steps& idle(uint16_t ms) {
+		s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(ms));
+		return *this;
+	}
+};
+
+/// @brief The audition column and the mute column.
+constexpr uint8_t kMute = 16;
+constexpr uint8_t kAudition = 17;
+
+/// @brief The quantize feature as the first case found it, which every case but QN4's runs with.
+uint32_t default_quantize() {
+	static const uint32_t setting = runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize);
+	return setting;
+}
+
+/// @brief A case's name for one run: stopped or playing.
+std::string run_name(std::string_view name, bool playing) {
+	return std::format("{} ({})", name, playing ? "playing" : "stopped");
+}
+
+/// @brief The rows a song's three note rows are on: the melodic clips' `kNoteRows`, the kit's drums from the bottom.
+struct Rows {
+	uint8_t r0;
+	uint8_t r1;
+	uint8_t r2;
+	uint8_t empty; ///< a row with no notes (a melodic clip's pitch with no row; the kit's row above its drums)
+};
+Rows rows_of(ne::SongKind song) {
+	if (song == ne::SongKind::KIT || song == ne::SongKind::KIT_AFFECT_ENTIRE) {
+		return {ne::kKitRows[0], ne::kKitRows[1], ne::kKitRows[2], 4};
+	}
+	return {ne::kNoteRows[0], ne::kNoteRows[1], ne::kNoteRows[2], 7};
+}
+
+/// @brief The velocity shortcut pad: the automation view's note editor, from an audition.
+constexpr uint8_t kShortcutX = 15;
+constexpr uint8_t kShortcutY = 1;
+/// @brief The automation overview's pad for the low-pass filter's frequency, a synth's param.
+constexpr uint8_t kLpfX = 8;
+constexpr uint8_t kLpfY = 7;
+
+/// @brief The quantize feature on for a case, as the community setting turns it on; `configure` puts it back.
+void quantize_on() {
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
+	                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
+}
+
+/// @brief SELECT tapped: the note editor with a note held, the note-row editor with an audition held.
+Steps& select(Steps& s) {
+	return s.tap(ButtonId::SelectEnc);
+}
+
+/// @brief SESSION, and the animation back let run out.
+Steps back(Steps s) {
+	return s.tap(ButtonId::Session).idle(600);
+}
+
+std::vector<LedgerCase> cases() {
+	using K = ne::SongKind;
+	using G = Group;
+	using S = ne::Start;
+	using O = ne::ClipOpensIn;
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, G group, K song, Steps steps, S start = S::CLIP) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+		               .group = group,
+		               .song = song,
+		               .start = start});
+	};
+	constexpr std::array kSongs{K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI};
+	auto song_name = [](K k) {
+		switch (k) {
+		case K::SYNTH:
+			return "synth";
+		case K::KIT:
+			return "kit";
+		case K::KIT_AFFECT_ENTIRE:
+			return "kit_affect_entire";
+		case K::MIDI:
+			return "midi";
+		}
+		return "";
+	};
+
+	for (const K k : kSongs) {
+		const Rows r = rows_of(k);
+		const std::string n = song_name(k);
+		const auto zoom_out = [](Steps& s) -> Steps& {
+			return s.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc);
+		};
+
+		// The menu's note editor over the clip view, as `n01-note-edit-note` plays it: SYNTH, KIT, MIDI and CV pick
+		// velocity, probability, iterance and fill; the pad's release leaves the editor on the remembered note.
+		add("note_editor_velocity " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(5, r.r1))
+		        .turn(EncoderRole::Select, 2)
+		        .turn(EncoderRole::Select, -3)
+		        .up(5, r.r1)
+		        .tap(ButtonId::Back));
+		add("note_editor_probability " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(5, r.r1))
+		        .tap(ButtonId::Kit)
+		        .turn(EncoderRole::Select, 2)
+		        .turn(EncoderRole::Select, 3)
+		        .up(5, r.r1)
+		        .tap(ButtonId::Back));
+		{
+			Steps s = select(Steps{}.down(5, r.r1)).tap(ButtonId::Midi).turn(EncoderRole::Select, 3);
+			for (int i = 0; i < 5; ++i) {
+				s.turn(EncoderRole::Select, 10);
+			}
+			for (int i = 0; i < 6; ++i) {
+				s.turn(EncoderRole::Select, -10);
+			}
+			add("note_editor_iterance " + n, G::NOTE_EDITOR, k, s.up(5, r.r1).tap(ButtonId::Back));
+		}
+		{
+			Steps s = select(Steps{}.down(5, r.r1)).tap(ButtonId::Midi);
+			for (int i = 0; i < 5; ++i) {
+				s.turn(EncoderRole::Select, 10);
+			}
+			add("note_editor_iterance_custom " + n, G::NOTE_EDITOR, k,
+			    select(s).turn(EncoderRole::Select, 1).tap(ButtonId::Back).up(5, r.r1).tap(ButtonId::Back));
+		}
+		add("note_editor_fill " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(5, r.r1))
+		        .tap(ButtonId::Cv)
+		        .turn(EncoderRole::Select, 1)
+		        .turn(EncoderRole::Select, 1)
+		        .up(5, r.r1)
+		        .tap(ButtonId::Back));
+		add("note_editor_remembered " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(5, r.r1))
+		        .turn(EncoderRole::Select, 2)
+		        .up(5, r.r1)
+		        .turn(EncoderRole::Select, 2)
+		        .tap(ButtonId::Back));
+		add("note_editor_two_notes " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(12, r.r1).down(5, r.r1))
+		        .turn(EncoderRole::Select, 2)
+		        .up(12, r.r1)
+		        .up(5, r.r1)
+		        .turn(EncoderRole::Select, -1)
+		        .tap(ButtonId::Back));
+		{
+			Steps s;
+			add("note_editor_blurred " + n, G::NOTE_EDITOR, k,
+			    select(zoom_out(s).down(1, r.r0)).turn(EncoderRole::Select, 2).up(1, r.r0).tap(ButtonId::Back));
+		}
+
+		// The menu's note-row editor, as `n01-note-edit-row` plays it, and the selected row's blink there.
+		add("row_editor_direction " + n, G::ROW_EDITOR, k,
+		    select(Steps{}.down(kAudition, r.r0))
+		        .turn(EncoderRole::Select, 1)
+		        .turn(EncoderRole::Select, 1)
+		        .up(kAudition, r.r0)
+		        .tap(ButtonId::Back));
+		add("row_editor_probability " + n, G::ROW_EDITOR, k,
+		    select(Steps{}.down(kAudition, r.r0))
+		        .tap(ButtonId::Kit)
+		        .turn(EncoderRole::Select, 2)
+		        .up(kAudition, r.r0)
+		        .turn(EncoderRole::Select, 1)
+		        .tap(ButtonId::Back));
+		{
+			Steps s = select(Steps{}.down(kAudition, r.r0)).tap(ButtonId::Midi).turn(EncoderRole::Select, 3);
+			for (int i = 0; i < 5; ++i) {
+				s.turn(EncoderRole::Select, 10);
+			}
+			add("row_editor_iterance " + n, G::ROW_EDITOR, k,
+			    select(s).turn(EncoderRole::Select, 1).tap(ButtonId::Back).up(kAudition, r.r0).tap(ButtonId::Back));
+		}
+		add("row_editor_fill " + n, G::ROW_EDITOR, k,
+		    select(Steps{}.down(kAudition, r.r0))
+		        .tap(ButtonId::Cv)
+		        .turn(EncoderRole::Select, 1)
+		        .up(kAudition, r.r0)
+		        .tap(ButtonId::Back));
+		add("row_editor_second_row " + n, G::ROW_EDITOR, k,
+		    select(Steps{}.down(kAudition, r.r0))
+		        .tap(ButtonId::Kit)
+		        .turn(EncoderRole::Select, 2)
+		        .up(kAudition, r.r0)
+		        .down(kAudition, r.r2)
+		        .turn(EncoderRole::Select, 1)
+		        .up(kAudition, r.r2)
+		        .tap(ButtonId::Back));
+		add("row_editor_blink " + n, G::AUDITIONS, k,
+		    select(Steps{}.down(kAudition, r.r1))
+		        .wait(100)
+		        .up(kAudition, r.r1)
+		        .wait(190)
+		        .turn(EncoderRole::Select, 1)
+		        .wait(190)
+		        .turn(EncoderRole::Select, -1)
+		        .wait(190)
+		        .tap(ButtonId::Back)
+		        .wait(190));
+
+		// The velocity-editor entry and CLIP, as `n01-note-edit-entry` plays them.
+		add("entry_velocity_shortcut " + n, G::ENTRY, k,
+		    Steps{}
+		        .down(kAudition, r.r1)
+		        .pad(kShortcutX, kShortcutY)
+		        .up(kAudition, r.r1)
+		        .tap(ButtonId::Clip)
+		        .tap(ButtonId::Clip));
+		add("entry_clip " + n, G::ENTRY, k, Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip).tap(ButtonId::Clip));
+
+		// The press buffer: a press that places a note and one that removes it, a tap that deletes on release, the
+		// hold time, a second press on the row for a tail, a blurred square, and presses ended by a scroll.
+		add("press_place_remove " + n, G::EDIT_PADS, k, Steps{}.pad(7, r.r0).pad(7, r.r0));
+		add("press_delete_on_release " + n, G::EDIT_PADS, k, Steps{}.pad(2, r.r0).pad(5, r.r1));
+		add("press_hold_time " + n, G::EDIT_PADS, k,
+		    Steps{}.down(2, r.r0).wait(600).up(2, r.r0).down(7, r.r2).wait(600).up(7, r.r2));
+		add("press_tail " + n, G::EDIT_PADS, k,
+		    Steps{}.down(5, r.r1).down(9, r.r1).up(9, r.r1).up(5, r.r1).down(9, r.r2).down(13, r.r2).up(9, r.r2).up(
+		        13, r.r2));
+		{
+			Steps s;
+			add("press_blurred " + n, G::EDIT_PADS, k,
+			    zoom_out(s).pad(1, r.r0).down(1, r.r0).wait(600).up(1, r.r0).pad(4, r.r1).pad(6, r.r2));
+		}
+		add("press_two_rows " + n, G::EDIT_PADS, k, Steps{}.down(2, r.r0).down(9, r.r2).up(2, r.r0).up(9, r.r2));
+		add("press_horizontal " + n, G::EDIT_PADS, k,
+		    Steps{}.down(5, r.r1).turn(EncoderRole::Horizontal, 1).turn(EncoderRole::Horizontal, -2).up(5, r.r1));
+		add("press_nudge " + n, G::EDIT_PADS, k,
+		    Steps{}
+		        .down(5, r.r1)
+		        .hold(ButtonId::XEnc)
+		        .turn(EncoderRole::Horizontal, 1)
+		        .release(ButtonId::XEnc)
+		        .up(5, r.r1));
+		add("press_vertical " + n, G::EDIT_PADS, k,
+		    Steps{}
+		        .down(9, r.r2)
+		        .turn(EncoderRole::Vertical, 1)
+		        .up(9, r.r2)
+		        .down(2, r.r0)
+		        .turn(EncoderRole::Vertical, -1)
+		        .up(2, r.r0));
+		add("press_new_then_scroll " + n, G::EDIT_PADS, k,
+		    Steps{}
+		        .down(7, r.r0)
+		        .turn(EncoderRole::Vertical, 1)
+		        .up(7, r.r0)
+		        .down(7, r.r1)
+		        .turn(EncoderRole::Horizontal, 1)
+		        .up(7, r.r1));
+		add("press_select_turn " + n, G::EDIT_PADS, k,
+		    Steps{}.down(5, r.r1).turn(EncoderRole::Select, 1).turn(EncoderRole::Select, 1).up(5, r.r1));
+		add("press_shift_vertical " + n, G::EDIT_PADS, k,
+		    Steps{}
+		        .down(9, r.r2)
+		        .hold(ButtonId::Shift)
+		        .turn(EncoderRole::Vertical, 1)
+		        .release(ButtonId::Shift)
+		        .up(9, r.r2));
+
+		// Auditions: hold, release, a silent one with an encoder button held, two rows, an empty row.
+		add("audition_hold " + n, G::AUDITIONS, k, Steps{}.down(kAudition, r.r0).wait(400).up(kAudition, r.r0));
+		add("audition_two_rows " + n, G::AUDITIONS, k,
+		    Steps{}.down(kAudition, r.r0).down(kAudition, r.r2).up(kAudition, r.r0).up(kAudition, r.r2));
+		add("audition_silent " + n, G::AUDITIONS, k,
+		    Steps{}
+		        .hold(ButtonId::YEnc)
+		        .down(kAudition, r.r1)
+		        .release(ButtonId::YEnc)
+		        .up(kAudition, r.r1)
+		        .hold(ButtonId::Shift)
+		        .down(kAudition, r.r2)
+		        .up(kAudition, r.r2)
+		        .release(ButtonId::Shift));
+		add("audition_empty_row " + n, G::AUDITIONS, k, Steps{}.down(kAudition, r.empty).up(kAudition, r.empty));
+		add("audition_with_note " + n, G::AUDITIONS, k,
+		    Steps{}.down(kAudition, r.r1).pad(7, r.r1).down(5, r.r1).up(kAudition, r.r1).up(5, r.r1));
+
+		// The held-audition row edits: length, rotate, the 250 ms guard between them, Euclidean, note repeat, the
+		// mute pad, and a kit row dragged.
+		add("row_length " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(kAudition, r.r0)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .turn(EncoderRole::Horizontal, 1)
+		        .up(kAudition, r.r0));
+		add("row_rotate " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(kAudition, r.r0)
+		        .hold(ButtonId::XEnc)
+		        .turn(EncoderRole::Horizontal, 1)
+		        .turn(EncoderRole::Horizontal, 2)
+		        .release(ButtonId::XEnc)
+		        .up(kAudition, r.r0));
+		add("row_rotate_then_length " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(kAudition, r.r0)
+		        .hold(ButtonId::XEnc)
+		        .turn(EncoderRole::Horizontal, 1)
+		        .release(ButtonId::XEnc)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .wait(300)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .up(kAudition, r.r0));
+		add("row_euclidean " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(kAudition, r.r2)
+		        .hold(ButtonId::YEnc)
+		        .turn(EncoderRole::Vertical, 1)
+		        .turn(EncoderRole::Vertical, 2)
+		        .turn(EncoderRole::Vertical, -1)
+		        .release(ButtonId::YEnc)
+		        .up(kAudition, r.r2));
+		add("row_note_repeat " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(5, r.r1)
+		        .hold(ButtonId::YEnc)
+		        .turn(EncoderRole::Vertical, 1)
+		        .turn(EncoderRole::Vertical, 1)
+		        .release(ButtonId::YEnc)
+		        .up(5, r.r1));
+		add("row_mute " + n, G::ROW_EDITS, k, Steps{}.pad(kMute, r.r0).pad(kMute, r.empty).pad(kMute, r.r0));
+		add("row_drag " + n, G::ROW_EDITS, k,
+		    Steps{}
+		        .down(kAudition, r.r0)
+		        .down(kMute, r.r0)
+		        .turn(EncoderRole::Vertical, 1)
+		        .turn(EncoderRole::Vertical, 1)
+		        .up(kMute, r.r0)
+		        .up(kAudition, r.r0));
+
+		// The automation view's note editor, entered through the velocity shortcut: a pad, a ramp, a velocity turn
+		// and the encoders with an audition held.
+		const auto into_velocity = [&](Steps s) {
+			return s.down(kAudition, r.r1).pad(kShortcutX, kShortcutY).up(kAudition, r.r1);
+		};
+		add("automation_note_pad " + n, G::AUTOMATION_NOTES, k,
+		    into_velocity(Steps{}).pad(5, 4).pad(12, 6).pad(5, 2).tap(ButtonId::Clip));
+		add("automation_note_ramp " + n, G::AUTOMATION_NOTES, k,
+		    into_velocity(Steps{}).down(5, 2).down(12, 6).up(12, 6).up(5, 2).tap(ButtonId::Clip));
+		add("automation_note_velocity_turn " + n, G::AUTOMATION_NOTES, k,
+		    into_velocity(Steps{})
+		        .down(5, 4)
+		        .turn(EncoderRole::GoldUpper, 2)
+		        .turn(EncoderRole::GoldLower, -1)
+		        .up(5, 4)
+		        .turn(EncoderRole::GoldUpper, 1)
+		        .tap(ButtonId::Clip));
+		add("automation_note_audition_encoders " + n, G::AUTOMATION_NOTES, k,
+		    into_velocity(Steps{})
+		        .down(kAudition, r.r2)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .hold(ButtonId::YEnc)
+		        .turn(EncoderRole::Vertical, 1)
+		        .release(ButtonId::YEnc)
+		        .up(kAudition, r.r2)
+		        .turn(EncoderRole::Vertical, 1)
+		        .tap(ButtonId::Clip));
+	}
+
+	// Pads held across a root switch, as `n01-note-edit-holds` plays them: the sound menu over the automation param
+	// editor with a pad held, an edit pad held through the velocity shortcut, an audition held through it and CLIP.
+	add("holds_menu_over_param", G::HOLDS, K::SYNTH,
+	    select(Steps{}.tap(ButtonId::Clip).pad(kLpfX, kLpfY))
+	        .down(5, 3)
+	        .turn(EncoderRole::Select, 2)
+	        .turn(EncoderRole::Horizontal, 1)
+	        .up(5, 3)
+	        .turn(EncoderRole::Select, 2)
+	        .tap(ButtonId::Back)
+	        .tap(ButtonId::Clip));
+	add("holds_edit_through_shortcut", G::HOLDS, K::SYNTH,
+	    Steps{}
+	        .down(5, 3)
+	        .down(kAudition, 3)
+	        .pad(kShortcutX, kShortcutY)
+	        .up(5, 3)
+	        .up(kAudition, 3)
+	        .tap(ButtonId::Clip));
+	add("holds_audition_through_clip", G::HOLDS, K::SYNTH,
+	    Steps{}.down(kAudition, 3).pad(kShortcutX, kShortcutY).tap(ButtonId::Clip).up(kAudition, 3));
+	add("holds_audition_through_clip kit", G::HOLDS, K::KIT,
+	    Steps{}.down(kAudition, 1).pad(kShortcutX, kShortcutY).tap(ButtonId::Clip).up(kAudition, 1));
+
+	// Into each clip kind and out again, from the session's rows and grid and from the arranger: the store rows are
+	// recorded at every frame (what a clip's transition frame is compared with), the animations run out across the
+	// waits.
+	for (const K k : {K::SYNTH, K::KIT}) {
+		for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD, O::AUTOMATION}) {
+			const std::string n = std::format("{} {}", song_name(k),
+			                                  o == O::KEYBOARD     ? "keyboard"
+			                                  : o == O::AUTOMATION ? "automation"
+			                                                       : "clip");
+			auto transition = [&](std::string name, S start, Steps steps) {
+				out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+				               .group = G::TRANSITIONS,
+				               .song = k,
+				               .start = start,
+				               .opens_in = o});
+			};
+			transition("transition_rows " + n, S::SESSION_ROWS, back(Steps{}.pad(3, 6).idle(600)));
+			transition("transition_grid " + n, S::SESSION_GRID, back(Steps{}.pad(17, 6).pad(0, 7).idle(600)));
+			transition("transition_arranger " + n, S::ARRANGER, back(Steps{}.pad(4, 0).idle(600)));
+		}
+	}
+	for (const S s : {S::SESSION_ROWS, S::SESSION_GRID}) {
+		out.push_back({.c = {.name = s == S::SESSION_ROWS ? "transition_rows audio" : "transition_grid audio",
+		                     .steps = s == S::SESSION_ROWS ? back(Steps{}.pad(3, 7).idle(600)).s
+		                                                   : back(Steps{}.pad(17, 6).pad(1, 7).idle(600)).s},
+		               .group = G::TRANSITIONS,
+		               .song = K::SYNTH,
+		               .start = s});
+	}
+
+	// QN2: an empty pitch's note-row editor opened, each leaf read, and left with BACK; the digest's row count says
+	// whether the read made the row.
+	add("qn2_empty_pitch_row_editor", G::QN, K::SYNTH,
+	    select(Steps{}.down(kAudition, 7))
+	        .tap(ButtonId::Kit)
+	        .tap(ButtonId::Midi)
+	        .tap(ButtonId::Cv)
+	        .tap(ButtonId::Synth)
+	        .up(kAudition, 7)
+	        .tap(ButtonId::Back));
+	// QN3: the sound menu over the automation param editor, a held note's velocity turned through the menu's shortcut.
+	out.push_back({.c = {.name = "qn3_menu_over_param_velocity",
+	                     .steps = select(Steps{}.tap(ButtonId::Clip).pad(kLpfX, kLpfY))
+	                                  .down(kAudition, 3)
+	                                  .pad(kShortcutX, kShortcutY)
+	                                  .down(5, 3)
+	                                  .turn(EncoderRole::Select, 2)
+	                                  .turn(EncoderRole::Horizontal, 1)
+	                                  .up(5, 3)
+	                                  .up(kAudition, 3)
+	                                  .tap(ButtonId::Back)
+	                                  .tap(ButtonId::Clip)
+	                                  .s},
+	               .group = G::QN,
+	               .song = K::SYNTH,
+	               .pending = true});
+	// QN4: the tempo encoder's quantize over an audition, the velocity shortcut into the automation view, and the
+	// audition released there.
+	out.push_back({.c = {.name = "qn4_quantize_audition_released_in_automation",
+	                     .steps = Steps{}
+	                                  .down(kAudition, 3)
+	                                  .turn(EncoderRole::Tempo, 1)
+	                                  .pad(kShortcutX, kShortcutY)
+	                                  .up(kAudition, 3)
+	                                  .tap(ButtonId::Clip)
+	                                  .s},
+	               .group = G::QN,
+	               .song = K::SYNTH,
+	               .prepare = quantize_on,
+	               .pending = true});
+	return out;
+}
+
+/// @brief A seeded walk over the clip view's note editing: edit and audition pads, the mute column, the three
+///        encoders with and without Y held, SELECT, BACK, CLIP (into the automation view and back), SHIFT, AFFECT
+///        ENTIRE and PLAY, and waits past the hold time. Zoom is left out: a Select turn on a blurred square holding
+///        its row's last notes indexes past the row's notes in `adjustVelocity`. Every pad and button pressed is let go
+///        later in the walk or at its end.
+std::vector<diff::Step> walk(uint32_t seed, size_t length, const Rows& rows) {
+	uint32_t state = seed * 2654435761u + 1;
+	auto next = [&](uint32_t n) {
+		state = state * 1664525u + 1013904223u;
+		return (state >> 8) % n;
+	};
+	constexpr std::array kButtons{ButtonId::Shift, ButtonId::YEnc, ButtonId::SelectEnc,   ButtonId::Back,
+	                              ButtonId::Clip,  ButtonId::Play, ButtonId::AffectEntire};
+	constexpr std::array kEncoders{EncoderRole::Select, EncoderRole::Horizontal, EncoderRole::Vertical,
+	                               EncoderRole::GoldUpper};
+	const std::array<uint8_t, 4> pad_rows{rows.r0, rows.r1, rows.r2, rows.empty};
+	std::vector<diff::Step> out;
+	std::vector<std::pair<uint8_t, uint8_t>> pads_down;
+	std::vector<ButtonId> buttons_down;
+	for (size_t i = 0; i < length; ++i) {
+		switch (next(6)) {
+		case 0:
+		case 1:
+		case 2: {
+			if (!pads_down.empty() && next(2) == 0) {
+				const size_t k = next(static_cast<uint32_t>(pads_down.size()));
+				out.push_back(diff::Step::pad(pads_down[k].first, pads_down[k].second, false));
+				pads_down.erase(pads_down.begin() + static_cast<std::ptrdiff_t>(k));
+				break;
+			}
+			const uint32_t column = next(10);
+			const auto x = static_cast<uint8_t>(column < 7 ? 2 + column : column == 7 ? kMute : kAudition);
+			const uint8_t y = pad_rows[next(pad_rows.size())];
+			if (std::ranges::find(pads_down, std::pair{x, y}) != pads_down.end()) {
+				break;
+			}
+			diff::Step step = diff::Step::pad(x, y, true);
+			if (next(4) == 0) {
+				step = step.then_wait(static_cast<uint16_t>(100 + next(600)));
+			}
+			out.push_back(step);
+			pads_down.emplace_back(x, y);
+			break;
+		}
+		case 3: {
+			const ButtonId b = kButtons[next(kButtons.size())];
+			if (auto down = std::ranges::find(buttons_down, b); down != buttons_down.end()) {
+				out.push_back(diff::Step::press(b, false));
+				buttons_down.erase(down);
+				break;
+			}
+			out.push_back(diff::Step::press(b, true));
+			buttons_down.push_back(b);
+			break;
+		}
+		case 4:
+			if (!buttons_down.empty()) {
+				out.push_back(diff::Step::press(buttons_down.back(), false));
+				buttons_down.pop_back();
+				break;
+			}
+			[[fallthrough]];
+		default: {
+			const EncoderRole role = kEncoders[next(kEncoders.size())];
+			const auto size = static_cast<int8_t>(role == EncoderRole::Select ? 1 : 1 + next(2));
+			out.push_back(diff::Step::turn(role, static_cast<int8_t>(next(2) == 0 ? -size : size)));
+			break;
+		}
+		}
+	}
+	for (const auto& [x, y] : pads_down) {
+		out.push_back(diff::Step::pad(x, y, false));
+	}
+	for (const ButtonId b : buttons_down) {
+		out.push_back(diff::Step::press(b, false));
+	}
+	return out;
+}
+
+/// @brief The seeded walks: seeds 1-8, 200 steps each, on the synth (odd seeds) and the kit (even seeds).
+std::vector<LedgerCase> walks() {
+	std::vector<LedgerCase> out;
+	for (uint32_t seed = 1; seed <= 8; ++seed) {
+		const ne::SongKind song = seed % 2 == 1 ? ne::SongKind::SYNTH : ne::SongKind::KIT;
+		out.push_back({.c = {.name = std::format("walk {} {}", seed, seed % 2 == 1 ? "synth" : "kit"),
+		                     .steps = walk(seed, 200, rows_of(song))},
+		               .group = Group::WALK,
+		               .song = song});
+	}
+	return out;
+}
+
+/// @brief Every case and every walk.
+std::vector<LedgerCase> all_cases() {
+	std::vector<LedgerCase> out = cases();
+	std::ranges::move(walks(), std::back_inserter(out));
+	return out;
+}
+
+/// @brief Where legacy's frozen frames are (`tests/golden/README.md`).
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "note_edit_oracle";
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief Set @p rig up for @p lc's run.
+void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
+	rig.kind = lc.song;
+	rig.start = lc.start;
+	rig.opens_in = lc.opens_in;
+	rig.prepare = lc.prepare;
+	rig.playing = playing;
+	rig.record_store = lc.group == Group::TRANSITIONS;
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, default_quantize());
+}
+
+} // namespace
+
+// clang-format off
+describe note_edit_differential("scenes/note editing: the live clip and automation views against their frozen frames", $ {
+	it("records the live views' frames for every case with no file yet, when asked to", _ {
+		const char* const out = std::getenv("NOTE_EDIT_ORACLE_OUT");
+		if (out == nullptr || *out == '\0') {
+			return; // `NOTE_EDIT_ORACLE_OUT=<dir>` writes the files
+		}
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ne::LiveSide live{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
+				const std::filesystem::path path = std::filesystem::path{out} / diff::frozen_file_name(c.name);
+				if (std::filesystem::exists(path)) {
+					continue;
+				}
+				configure(rig, lc, playing);
+				const std::vector<diff::Frame> frames = diff::record(c, live);
+				const std::string text = diff::frozen_encode(frames);
+				std::ofstream{path} << text;
+				// Read back as the comparison reads it: every frame decodes to what was recorded.
+				const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
+				expect(read.has_value()).to_be_true(c.name + " decodes");
+				if (read) {
+					expect(read->size()).to_equal(frames.size());
+					for (size_t i = 0; i < std::min(read->size(), frames.size()); ++i) {
+						expect(diff::first_difference((*read)[i], frames[i], {}).empty())
+						    .to_be_true(std::format("{} frame {} decodes as recorded", c.name, i));
+					}
+				}
+			}
+		}
+	});
+
+	it("holds the frozen frames for every case, one frame before the steps and one after each", _ {
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				const std::string name = run_name(lc.c.name, playing);
+				const std::optional<std::vector<diff::Frame>> read = frozen(name);
+				expect(read.has_value()).to_be_true(name + " is frozen");
+				if (read) {
+					expect(read->size()).to_equal(lc.c.steps.size() + 1);
+				}
+			}
+		}
+	});
+
+	it("agrees with the frozen frames on every case, stopped and playing", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ne::LiveSide live{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
+				if (!frames) {
+					continue; // reported by the example before
+				}
+				configure(rig, lc, playing);
+				diff::FrozenSide oracle{*frames};
+				const std::string report = diff::report(c, diff::run(c, oracle, live));
+				if (lc.pending) {
+					expect(report).ignore().to_equal(std::string{});
+				}
+				else {
+					expect(report).to_equal(std::string{});
+				}
+			}
+		}
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(note_edit_differential_spec, note_edit_differential)

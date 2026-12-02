@@ -179,7 +179,7 @@ struct ActiveClipSeed {
 
 /// @brief Every piece of legacy view state these examples borrow, seeded and given back.
 ///
-/// `note_bridge_spec.cpp`'s `RealNoteSelectionGuard` seeds, for its reasons -- `currentPlaybackMode`
+/// `RealNoteSelectionGuard` (`support/note_edit_rig.h`) seeds, for its reasons -- `currentPlaybackMode`
 /// for `editPadAction`'s audition reassessment, a local OLED as `display` -- plus what the real
 /// handlers here also touch: the held edit pads, the note and row selection, `currentUIMode`, and the
 /// undo log (a process singleton a later example's edit could otherwise join).
