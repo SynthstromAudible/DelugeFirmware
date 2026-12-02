@@ -36,7 +36,7 @@ enum class ClipList : uint8_t {
 
 /// @brief Writes to the song's clip records: its session and arrangement-only lists and each clip's track. Two kinds:
 ///        an Edit's writes, which the clips stage then makes the runtime follow; and the record-only writes of code
-///        that still changes the runtime lists itself (a load, an arrangement take, a pending overdub), which record
+///        that still changes the runtime lists itself (a load, a pending overdub), which record
 ///        the change it made. Each runs inside a RecordOperation, so the outermost one reconciles.
 namespace deluge::model::clip_writes {
 
@@ -57,12 +57,6 @@ void forget(::Song& song, project::ClipId clip);
 ///        new, whose lists its reader built.
 /// @param song The song.
 void adopt_all(::Song& song);
-
-/// @brief [interaction] Records every runtime clip the records lack where it stands: the clips the render made (an
-///        arrangement take, a clone taking a take over), brought in at the commit before the instances that play them.
-///        Clips an Edit removed and the stage has not yet taken out are left out.
-/// @param song The song.
-void adopt_unrecorded(::Song& song);
 
 /// @brief [interaction] An Edit's write: @p clip, on @p track, joins the session list at @p index (clamped to the
 ///        list). The clips stage makes the runtime follow.

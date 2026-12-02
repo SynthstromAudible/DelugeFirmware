@@ -16,6 +16,7 @@
  */
 
 #include "modulation/params/lane_publication.h"
+#include "model/channel/instance_copy.h"
 
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -115,13 +116,19 @@ void forEachPlayedCollection(Song& song,
 		}
 	};
 	visitManager(song.paramManager);
-	for (Clip* clip : AllClips::everywhere(&song)) {
+	const auto visitClip = [&](Clip* clip) {
 		visitManager(clip->paramManager);
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
 				visitManager(row.paramManager);
 			}
 		}
+	};
+	for (Clip* clip : AllClips::everywhere(&song)) {
+		visitClip(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+		visitClip(clip); // a take the render made since the last commit plays too
 	}
 }
 /// What the render asks the interaction tier to do to a lane.

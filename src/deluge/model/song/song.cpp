@@ -318,8 +318,9 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
-	live.drum_hibernation.let_go_all(*this); // nothing can re-add their rows now
-	live.unlisted_clips.let_go_all(*this);   // nor any clip under its id
+	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
+	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
+	deluge::channel::free_pending_take_clips(*this); // nor a take's clip the render made since the last commit
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -4113,6 +4114,11 @@ Clip* Song::clipForId(uint32_t id) {
 			return clip;
 		}
 	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+		if (clip->id() == id) {
+			return clip; // a take the render made since the last commit
+		}
+	}
 	return nullptr;
 }
 
@@ -4568,11 +4574,17 @@ getOut:
 
 // Can assume that no soloing when this is called, i.e. any Clips in here which say they're active actually are
 void Song::deactivateAnyArrangementOnlyClips() {
-	for (Clip* clip : AllClips::inArrangementOnly(this)) {
+	const auto deactivate = [&](Clip* clip) {
 		if (clip->activeIfNoSolo) {
 			clip->expectNoFurtherTicks(this);
 			clip->activeIfNoSolo = false;
 		}
+	};
+	for (Clip* clip : AllClips::inArrangementOnly(this)) {
+		deactivate(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+		deactivate(clip); // a take the render made since the last commit
 	}
 }
 

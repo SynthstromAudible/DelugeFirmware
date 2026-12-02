@@ -16,6 +16,7 @@
  */
 
 #include "modulation/automation/working_copies.h"
+#include "model/channel/instance_copy.h"
 
 #include "model/channel/working_copy_table.h"
 
@@ -131,12 +132,12 @@ project::DocAutoParam* copyOf(const project::DocAutoParam& model, size_t room) {
 void forEachOwner(Song& song, deluge::base::function_ref<void(ModelStackWithThreeMainThings&)> visit) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	visit(*song.setupModelStackWithSongAsTimelineCounter(memory));
-	for (Clip* clip : AllClips::everywhere(&song)) {
+	const auto visitClip = [&](Clip* clip) {
 		const deluge::model::LaneOwner output =
 		    (clip->output != nullptr) ? deluge::model::owner_of(*clip->output) : deluge::model::LaneOwner{};
 		visit(*setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, output, clip, &clip->paramManager));
 		if (clip->type != ClipType::INSTRUMENT) {
-			continue;
+			return;
 		}
 		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 		for (int32_t i = 0; i < std::ssize(instrumentClip->noteRows); i++) {
@@ -145,6 +146,12 @@ void forEachOwner(Song& song, deluge::base::function_ref<void(ModelStackWithThre
 			visit(*setupModelStackWithThreeMainThingsIncludingNoteRow(
 			    memory, &song, clip, instrumentClip->getNoteRowId(&row, i), &row, owner, &row.paramManager));
 		}
+	};
+	for (Clip* clip : AllClips::everywhere(&song)) {
+		visitClip(clip);
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+		visitClip(clip); // a take the render made since the last commit plays too
 	}
 }
 

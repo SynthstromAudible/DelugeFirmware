@@ -150,16 +150,6 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(record_ids(f.song->project.topology.session_clips))
 		    .to_equal(std::vector<uint32_t>{unrecorded->id(), f.clip->id()});
 	});
-
-	it("adopts a clip the render made since the last commit when an Edit writes, rather than dropping it", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		Clip* clip = second_clip(f);
-		InstrumentClip* take = spec::detail::make_session_clip(f.song); // as a take: in the runtime, not the records
-		clip_writes::move_session(*f.song, ClipId{clip->id()}, 0);
-		expect(f.song->live.unlisted_clips.holds(ClipId{take->id()})).to_equal(false);
-		expect(f.song->live.clips.session_clips.getIndexForClip(take)).not_().to_equal(-1);
-		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
-	});
 });
 // clang-format on
 

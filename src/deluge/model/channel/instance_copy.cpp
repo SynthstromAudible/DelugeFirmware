@@ -16,6 +16,8 @@
  */
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
+#include "model/clip/unlisted_clips.h"
+#include "model/edits/clip_edits.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -98,6 +100,7 @@ Table g_table;
 std::atomic<uint32_t> g_overflows{0};
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_render_writes{0};
+TakeClipCounts g_take_clip_counts;
 #endif
 
 /// [interaction] The ids each output's take added, committed so far.
@@ -106,6 +109,15 @@ struct Added {
 	project::model_vector<project::InstanceId> ids;
 };
 std::vector<Added> g_added;
+
+/// A take clip the render made, until a commit hands it to the model.
+struct MadeClip {
+	Clip* clip = nullptr;
+	bool undoable = false; ///< a linear take's own: its addition is recorded in the RECORD step
+};
+/// The pending take clips: written by the render, read and emptied by the interaction tier with the render held off.
+std::array<MadeClip, kPendingTakeClips> g_made{};
+std::atomic<uint8_t> g_made_count{0};
 
 void count_overflow() noexcept {
 	g_overflows.fetch_add(1, std::memory_order_relaxed);
@@ -289,12 +301,15 @@ void arm_or_end_instance_copies(::Song& song) {
 }
 
 void commit_instance_copies(::Song& song) {
+	// The clips the render made for its takes come into the model before the instances that play them
+	hand_in_take_clips(song);
 	if (g_table.held() == 0) {
 		return;
 	}
-	// The clips the render made for its takes come into the records before the instances that play them
-	model::clip_writes::adopt_unrecorded(song);
 	edits::Context ctx{song, song.project};
+	const auto handed_in = [&](const Clip* clip) {
+		return clip == nullptr || song.project.topology.clips.contains(project::ClipId{clip->id()});
+	};
 	for (Table::Slot& slot : g_table.slots()) {
 		if (!slot.payload.holds_copy()) {
 			continue;
@@ -316,17 +331,12 @@ void commit_instance_copies(::Song& song) {
 		Output& output = *slot.payload.output;
 		const project::TrackId track{output.id().value_or(0)};
 		Action* record_step = nullptr;
-		const auto record = [&](Clip* clip, std::expected<edits::Inverse, Error>& inverse, bool creation) {
+		const auto record = [&](std::expected<edits::Inverse, Error>& inverse) {
 			if (record_step == nullptr) {
 				record_step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 			}
 			if (record_step == nullptr || !inverse || !*inverse) {
 				return;
-			}
-			if (creation && clip != nullptr) {
-				// The clip first: undo, walking back, takes the instance out before the clip goes
-				(void)record_step->recordClipExistenceChange(&song, &song.live.clips.arrangement_only_clips, clip,
-				                                             ExistenceChangeType::CREATE);
 			}
 			ConsequenceRecord made = make_consequence<ConsequenceEdit>(std::move(*inverse));
 			if (made) {
@@ -345,10 +355,13 @@ void commit_instance_copies(::Song& song) {
 					edits::RemoveInstance remove{track, *entry.applied};
 					std::expected<edits::Inverse, Error> inverse = remove.apply(ctx);
 					if (inverse && entry.undoable) {
-						record(nullptr, inverse, false);
+						record(inverse);
 					}
 				}
 				continue;
+			}
+			if (!handed_in(entry.clip)) {
+				continue; // made after the hand-in above: applied at the next commit, once the model holds its clip
 			}
 			if (!entry.applied) {
 				edits::AddInstance add{track, {.clip = clip_id(entry.clip), .pos = entry.pos, .length = entry.length}};
@@ -356,7 +369,8 @@ void commit_instance_copies(::Song& song) {
 				if (inverse) {
 					applied[i] = add.added();
 					if (entry.undoable) {
-						record(entry.clip, inverse, true);
+						record(
+						    inverse); // after its clip's addition, in the same step: undo takes the instance out first
 					}
 				}
 				continue;
@@ -365,7 +379,7 @@ void commit_instance_copies(::Song& song) {
 				edits::SetInstanceClip set{track, *entry.applied, clip_id(entry.clip), entry.length};
 				std::expected<edits::Inverse, Error> inverse = set.apply(ctx);
 				if (inverse && entry.undoable) {
-					record(nullptr, inverse, false);
+					record(inverse);
 				}
 			}
 		}
@@ -419,7 +433,7 @@ void finish_take(::Song& song) {
 		step = nullptr;
 	}
 	if (step != nullptr) {
-		// Each arrangement-only clip the take made, then each instance it added: undo, walking back, takes the
+		// Each arrangement-only clip the take made, by id, then each instance it added: undo, walking back, takes the
 		// instances out before their clips go; redo has the clips back before it adds the instances
 		std::vector<Clip*> recorded;
 		for (const Added& added : g_added) {
@@ -429,8 +443,14 @@ void finish_take(::Song& song) {
 				Clip* clip = at ? instances[*at].clip : nullptr;
 				if (clip != nullptr && clip->isArrangementOnlyClip()
 				    && std::ranges::find(recorded, clip) == recorded.end()) {
-					(void)step->recordClipExistenceChange(&song, &song.live.clips.arrangement_only_clips, clip,
-					                                      ExistenceChangeType::CREATE);
+					ConsequenceRecord made = make_consequence<ConsequenceEdit>(
+					    edits::make_inverse<edits::RemoveClip>(project::ClipId{clip->id()}));
+					if (made) {
+						step->add_consequence(std::move(made));
+					}
+					else {
+						actionLogger.note_record_failed();
+					}
 					recorded.push_back(clip);
 				}
 			}
@@ -452,6 +472,125 @@ void finish_take(::Song& song) {
 	g_added.clear();
 }
 
+bool note_take_clip(Clip& clip, bool undoable) {
+	CopyWrite write;
+	const uint8_t count = g_made_count.load(std::memory_order_relaxed);
+	if (count == kPendingTakeClips) {
+		count_overflow();
+		return false;
+	}
+	g_made[count] = MadeClip{.clip = &clip, .undoable = undoable};
+	g_made_count.store(count + 1, std::memory_order_release);
+	return true;
+}
+
+bool has_take_clip_room() {
+	return g_made_count.load(std::memory_order_acquire) < kPendingTakeClips;
+}
+
+PendingTakeClips pending_take_clips(const ::Song& song) {
+	PendingTakeClips pending;
+	if (g_made_count.load(std::memory_order_acquire) == 0) {
+		return pending;
+	}
+	CopyWrite write;
+	const uint8_t count = g_made_count.load(std::memory_order_relaxed);
+	for (uint8_t i = 0; i < count; i++) {
+		// One the commit has listed and not yet forgotten here is the lists' to visit
+		Clip* clip = g_made[i].clip;
+		if (!std::ranges::contains(song.live.clips.arrangement_only_clips, clip)) {
+			pending.clips[pending.count++] = clip;
+		}
+	}
+	return pending;
+}
+
+void hand_in_take_clips(::Song& song) {
+	if (g_made_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	std::array<MadeClip, kPendingTakeClips> made{};
+	uint8_t count = 0;
+	{
+		AudioExcludedSection section;
+		count = g_made_count.load(std::memory_order_relaxed);
+		std::copy_n(g_made.begin(), count, made.begin());
+	}
+	edits::Context ctx{song, song.project};
+	for (uint8_t i = 0; i < count; i++) {
+		Clip& clip = *made[i].clip;
+		const project::ClipId id{clip.id()};
+#ifdef DELUGE_HOST
+		g_take_clip_counts.handed_in++;
+		if (std::ranges::contains(song.live.clips.arrangement_only_clips, &clip)) {
+			g_take_clip_counts.listed_early++;
+		}
+#endif
+		song.live.unlisted_clips.keep_made(id, &clip);
+		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0},
+		                   model::ClipList::ARRANGEMENT_ONLY, 0, std::nullopt, id};
+		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
+		if (!inverse) {
+			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
+			continue;
+		}
+		if (made[i].undoable) {
+			// Its take's step: undo, walking back, takes the instance out before the clip goes
+			Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			ConsequenceRecord record =
+			    step != nullptr && *inverse ? make_consequence<ConsequenceEdit>(std::move(*inverse)) : nullptr;
+			if (record) {
+				step->add_consequence(std::move(record));
+			}
+			else if (step != nullptr) {
+				actionLogger.note_record_failed();
+			}
+		}
+		// Listed now: the render reaches it through the lists from here on
+		AudioExcludedSection section;
+		const uint8_t now = g_made_count.load(std::memory_order_relaxed);
+		const auto at = std::find_if(g_made.begin(), g_made.begin() + now,
+		                             [&](const MadeClip& entry) { return entry.clip == &clip; });
+		if (at != g_made.begin() + now) {
+			std::copy(at + 1, g_made.begin() + now, at);
+			g_made_count.store(now - 1, std::memory_order_release);
+		}
+	}
+}
+
+void free_pending_take_clips(::Song& song) {
+	if (g_made_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	const auto of_song = [&](const Clip* clip) {
+		for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+			if (clip->output == output) {
+				return true;
+			}
+		}
+		return false;
+	};
+	std::array<Clip*, kPendingTakeClips> going{};
+	uint8_t count = 0;
+	{
+		AudioExcludedSection section;
+		uint8_t kept = 0;
+		const uint8_t now = g_made_count.load(std::memory_order_relaxed);
+		for (uint8_t i = 0; i < now; i++) {
+			if (of_song(g_made[i].clip)) {
+				going[count++] = g_made[i].clip;
+			}
+			else {
+				g_made[kept++] = g_made[i];
+			}
+		}
+		g_made_count.store(kept, std::memory_order_release);
+	}
+	for (uint8_t i = 0; i < count; i++) {
+		song.deleteClipObject(going[i], true, InstrumentRemoval::NONE);
+	}
+}
+
 void forget_take_added(const Output& output) {
 	std::erase_if(g_added, [&](const Added& added) { return added.output == &output; });
 }
@@ -463,6 +602,10 @@ void note_render_instance_write() noexcept {
 
 uint32_t render_instance_writes() noexcept {
 	return g_render_writes.load(std::memory_order_relaxed);
+}
+
+TakeClipCounts take_clip_counts() noexcept {
+	return g_take_clip_counts;
 }
 #endif
 

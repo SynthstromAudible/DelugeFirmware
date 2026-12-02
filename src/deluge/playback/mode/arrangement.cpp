@@ -22,6 +22,7 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
@@ -76,6 +77,9 @@ void Arrangement::setupPlayback() {
 	for (int32_t c = 0; c < std::ssize(currentSong->live.clips.arrangement_only_clips); c++) {
 		Clip* clip = currentSong->live.clips.arrangement_only_clips[c];
 		clip->activeIfNoSolo = false;
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+		clip->activeIfNoSolo = false; // a take the render made since the last commit
 	}
 }
 

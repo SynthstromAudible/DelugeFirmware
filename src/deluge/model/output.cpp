@@ -492,7 +492,7 @@ getOut:
 
 Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
-	if (!song->live.clips.arrangement_only_clips.reserveExtra(1)) {
+	if (!deluge::channel::has_take_clip_room()) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -516,13 +516,14 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	newClip->setSection(255);
 	newClip->setLoopLength(kMaxSequenceLength);
 
-	(void)song->live.clips.arrangement_only_clips.insertClipAt(newClip, 0); // Will succeed - we checked above
+	// Pending until the next commit hands it to the model, its addition in the RECORD step (room checked above)
+	(void)deluge::channel::note_take_clip(*newClip, /*undoable=*/true);
 
 	// The take's instance, of length just 1, which kinda is how long it logically "is" at this point in time before
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create
 	// another instance in. It goes into the take's working copy (after createNewClipForArrangementRecording(),
-	// which reads the store's instances); the commit brings it into the store and records its creation and the clip's
-	// in the RECORD step
+	// which reads the store's instances); the commit brings it into the store and records its creation in the RECORD
+	// step, after the clip's
 	(void)deluge::channel::begin_take_instance(*this, *newClip, newPos, 1, /*undoable=*/true);
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(newClip);
@@ -538,6 +539,9 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	newClip->beginLinearRecording(modelStackWithTimelineCounter, 0);
 
 	recordingInArrangement = true;
+	if (!deluge::memory::onRenderTier()) {
+		deluge::channel::hand_in_take_clips(*song); // begun by a gesture: the model has it at once
+	}
 
 	return Error::NONE;
 }

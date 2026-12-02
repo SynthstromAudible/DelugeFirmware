@@ -119,6 +119,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -1409,6 +1410,16 @@ void report() {
 	       g_direnessMax);
 	if (g_stops != 0) {
 		g_report.fail("RENDER playback stopped before the blocks asked for were rendered");
+	}
+	if (g_arrangeRecord) {
+		// The render lists no clip: each take's clip reaches the model by id at a commit
+		const deluge::channel::TakeClipCounts takes = deluge::channel::take_clip_counts();
+		if (takes.handed_in == 0) {
+			g_report.fail("TAKE-CLIPS no take clip was handed in at a commit");
+		}
+		if (takes.listed_early != 0) {
+			g_report.fail("TAKE-CLIPS the render listed %u take clip(s) before their commit", takes.listed_early);
+		}
 	}
 	// The app's own job ends refreshed the records: launches, arrangement recording and its end included
 	const std::string topology = currentSong != nullptr ? deluge::harness::topology_incoherence(*currentSong) : "";

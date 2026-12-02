@@ -58,16 +58,15 @@ using project::Topology;
 	       || std::ranges::contains(topology.arrangement_only_clips, id);
 }
 
-/// Takes the clip kept for @p id, back onto its output if its removal detached it, stopped; nullptr when none is kept
-/// or it cannot go back.
+/// Takes the clip kept for @p id: one its removal detached goes back onto its output, stopped; a made clip comes as its
+/// maker left it (a take's plays on). nullptr when none is kept or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
 	const auto [clip, detached] = song.live.unlisted_clips.take(id);
-	if (clip == nullptr) {
-		return nullptr;
+	if (clip == nullptr || !detached) {
+		return clip;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	if (detached
-	    && clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
+	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
 		song.live.unlisted_clips.keep(id, clip);
 		return nullptr;
 	}
@@ -153,7 +152,6 @@ void reconcile_clips(::Song& song) {
 		return;
 	}
 	pending.lists_written = false;
-	clip_writes::adopt_unrecorded(song); // the render's takes since the last commit stay where they stand
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
