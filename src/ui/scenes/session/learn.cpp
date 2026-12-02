@@ -55,6 +55,8 @@ bool SessionScene::enter_midi_learn() {
 	learning_from_menu_ = true;
 	mode_before_learn_ = grid_mode_;
 	grid_mode_ = GridMode::Launch;
+	// The guard is passed (no other mode up): the service is told so now, not as the last event left it.
+	learn_->set_other_mode_active(false);
 	learn_->begin();
 	return true;
 }

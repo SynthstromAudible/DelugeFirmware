@@ -90,6 +90,8 @@ public:
 	///        got to, the clips cloned for it resume.
 	/// @return Whether one was under way to end.
 	virtual bool end_arrangement_record() = 0;
+	/// @brief The song's affect-entire flipped (AFFECT ENTIRE from no mode), the knobs on the song again.
+	virtual void toggle_affect_entire() = 0;
 	/// @brief The song transposed by @p offset (Y_ENC held while the vertical encoder turns): a semitone a detent in
 	///        a chromatic song, a scale degree in a scale (`Song::commandTranspose`).
 	virtual void transpose(int8_t offset) = 0;

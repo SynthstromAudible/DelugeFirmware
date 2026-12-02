@@ -69,6 +69,18 @@ struct HeldClip {
 class SessionScene final : public shell::Scene {
 public:
 	void open(const project::Song* model);
+	/// @brief As a root view opens it: on the song's record. The session shows every clip, so the current clip it is
+	///        given is kept only for the root view's question (`clip()`).
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) {
+		clip_ = clip;
+		open(model);
+	}
+	/// @brief The clip the root view last opened the scene on (the song's current clip then).
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	/// @brief The song's clip scroll and zoom changed under the view (an undo): the rows draw from the song, so there
+	/// is
+	///        nothing to take.
+	void navigation_restored() {}
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
@@ -219,6 +231,7 @@ private:
 
 	const bind::Ports* ports_ = nullptr;
 	const project::Song* model_ = nullptr;
+	std::optional<project::ClipAddress> clip_; ///< what the root view opened the scene on
 	services::ClipLaunch launch_;
 	services::TrackOps tracks_;
 	std::optional<HeldClip> held_;
@@ -271,6 +284,10 @@ private:
 	bool session_held_ = false;          ///< SESSION is down: SELECT switches the layout
 	bool session_used_ = false;          ///< SESSION's hold switched the layout, so its release goes nowhere
 	bool x_enc_held_ = false;
+	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
+	/// The clip whose track type LED blinks: the held one's, kept past a tap into it until a hold ends the
+	/// way `clipPressEnded` ends it.
+	std::optional<project::ClipAddress> type_led_clip_;
 	bool record_held_ = false;
 	uint32_t now_ms_ = 0;
 	widgets::core::ScrollText name_scroll_{};

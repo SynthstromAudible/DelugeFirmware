@@ -77,6 +77,7 @@ void SessionScene::reset() {
 	pulse_progress_ = 0;
 	pulse_forward_ = false;
 	learning_from_menu_ = false;
+	type_led_clip_.reset();
 	pending_track_.reset();
 	selected_macro_ = -1;
 	macro_pads_held_ = {};
@@ -108,6 +109,8 @@ services::ClipLaunch::Around SessionScene::around() const {
 
 void SessionScene::hold(const HeldClip& held) {
 	held_ = held;
+	type_led_clip_ = held.clip;
+	blink_restart_ = true; // `blinkLed` restarts the shared phase where it is called
 	if (edits() != nullptr) {
 		edits()->focus_clip(held.clip);
 	}
@@ -118,6 +121,7 @@ void SessionScene::end_held_clip() {
 		edits()->focus_clip(std::nullopt);
 	}
 	held_.reset();
+	type_led_clip_.reset(); // `clipPressEnded`'s `setCentralLEDStates`
 }
 
 bool SessionScene::idle() const {
@@ -393,6 +397,19 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 	case ButtonId::Keyboard:
 		if (on && idle() && root_views() != nullptr) {
 			root_views()->to_performance();
+		}
+		return handled();
+	case ButtonId::YEnc:
+		// The root note and scale go up as a popup only where the session's screen does not show them already
+		// (legacy's arm: never in the session view itself).
+		if (ctx.shift) {
+			return Result::unhandled();
+		}
+		return handled();
+	case ButtonId::AffectEntire:
+		// From no mode: the song's affect-entire flips, and the knobs take the song again.
+		if (on && idle() && edits() != nullptr) {
+			edits()->toggle_affect_entire();
 		}
 		return handled();
 	case ButtonId::XEnc: {
@@ -782,8 +799,35 @@ void SessionScene::tick(uint32_t dt_ms) {
 }
 
 void SessionScene::leds(widgets::core::LedFrame& frame) {
-	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Session),
-	                widgets::core::LedState{widgets::core::LedState::Kind::On, 0, 0});
+	using widgets::core::LedId;
+	using widgets::core::LedState;
+	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
+	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
+	(void)frame.set(static_cast<LedId>(ButtonId::Session), LedState{LedState::Kind::On, 0, 0});
+	// A held clip's track type blinks (legacy's `displayOutputName` with its blink, an audio track's none); with no
+	// clip held the type LEDs are out (`setCentralLEDStates`). KEYBOARD, SCALE and CROSS SCREEN are out either way.
+	// The hold's clip, or the clip a tap went into (legacy's transition leaves the blink up).
+	const std::optional<project::ClipAddress> blinking = held_ ? std::optional{held_->clip} : type_led_clip_;
+	std::optional<project::TrackKind> held_kind;
+	if (blinking && facts() != nullptr) {
+		for (const bind::SessionClipFact& c : facts()->clips()) {
+			if (c.clip == *blinking && !c.audio) {
+				held_kind = c.kind;
+			}
+		}
+	}
+	for (const auto& [b, kind] :
+	     {std::pair{ButtonId::Synth, project::TrackKind::SYNTH}, std::pair{ButtonId::Kit, project::TrackKind::KIT},
+	      std::pair{ButtonId::Midi, project::TrackKind::MIDI_OUT}, std::pair{ButtonId::Cv, project::TrackKind::CV}}) {
+		(void)frame.set(static_cast<LedId>(b), held_kind == kind ? kBlink : kOff);
+	}
+	for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Scale, ButtonId::CrossScreen}) {
+		(void)frame.set(static_cast<LedId>(b), kOff);
+	}
+	if (blink_restart_) {
+		frame.restart(widgets::core::BlinkRate::Normal);
+		blink_restart_ = false;
+	}
 }
 
 bool SessionScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {

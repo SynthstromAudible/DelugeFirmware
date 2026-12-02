@@ -26,6 +26,7 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -34,6 +35,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
+#include "gui/views/session_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -53,6 +55,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -97,7 +100,7 @@ using deluge::ui::shell::ButtonId;
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
 	char r = '?';
-	if (root == &sessionView) {
+	if (root == &sessionView || root == &sessionRootForTest()) {
 		r = 's';
 	}
 	else if (root == &arrangerView) {
@@ -139,7 +142,20 @@ inline std::string view_digest() {
 /// @brief The digest both sides are compared on: the song and the launch log. Legacy's LEDs are its indicator state
 ///        and the scene's its board's, written by different hands (legacy's views set the mod LEDs the scene's
 ///        services set), so the LEDs are compared on the shared shell (`ShimSide`) and by the parity scripts.
+/// @brief Whether the digest names the LEDs too: legacy's indicators against the root view's, which writes them to the
+///        same indicators on the shared shell (`ShimSide`). The scene's own shell drives a fake board instead.
+inline bool g_digest_leds = false;
+/// @brief Whether the LEDs read the shared shell's blinks too (the root view's side writes then).
+inline bool g_digest_shell_blinks = false;
+
+inline std::string legacy_leds();
+
 inline std::string model_digest() {
+	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
+	if (g_digest_leds && (getCurrentUI() == &sessionView || getCurrentUI() == &sessionRootForTest())
+	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
+		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), legacy_leds());
+	}
 	return std::format("{} | {} | {}", song_digest(), launch_log(), view_digest());
 }
 
@@ -166,8 +182,13 @@ inline deluge::hid::Button legacy_button(ButtonId b) {
 /// @brief Legacy's lit LEDs: each button's LED by `ButtonId`, then the mod LEDs, a blinking one marked `*`.
 inline std::string legacy_leds() {
 	std::string out;
-	auto add = [&](indicator_leds::LED led, std::string_view name) {
-		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255;
+	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
+		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
+		// the indicator on and off.
+		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255
+		                      || (g_digest_shell_blinks && button
+		                          && deluge::gui::ui::shellRuntime().shell().led_blinking(
+		                              static_cast<deluge::ui::widgets::core::LedId>(*button)));
 		if (indicator_leds::ledStates[static_cast<int32_t>(led)] || blinking) {
 			out += std::format("{}{} ", name, blinking ? "*" : "");
 		}
@@ -176,13 +197,29 @@ inline std::string legacy_leds() {
 		const auto [x, y] = matrix_xy(static_cast<ButtonId>(b));
 		if (x != 255) {
 			const auto xy = deluge::hid::button::toXY(legacy_button(static_cast<ButtonId>(b)));
-			add(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)), std::format("b{}", b));
+			add(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)), std::format("b{}", b),
+			    static_cast<ButtonId>(b));
 		}
 	}
 	for (int32_t m = 0; m < 8; ++m) {
 		add(indicator_leds::modLed[m], std::format("m{}", m));
 	}
 	return out;
+}
+
+/// @brief Every LED off and not blinking, a button's or a mod LED's, as a fresh case starts.
+inline void reset_legacy_leds() {
+	std::fill_n(indicator_leds::ledStates, NUM_LED_COLS * NUM_LED_ROWS, false);
+	for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Mod0); ++b) {
+		const auto [x, y] = matrix_xy(static_cast<ButtonId>(b));
+		if (x != 255) {
+			const auto xy = deluge::hid::button::toXY(legacy_button(static_cast<ButtonId>(b)));
+			indicator_leds::stopLedBlinking(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)));
+		}
+	}
+	for (indicator_leds::LED led : indicator_leds::modLed) {
+		indicator_leds::stopLedBlinking(led);
+	}
 }
 
 /// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
@@ -256,7 +293,7 @@ inline constexpr const char* kOtherRoot = "(another root view)";
 
 /// @brief Whether the session is still the root view (a transition has not opened another).
 [[nodiscard]] inline bool session_is_root() {
-	return getRootUI() == &sessionView;
+	return getRootUI() == &sessionView || getRootUI() == &sessionRootForTest();
 }
 
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
@@ -278,10 +315,7 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
-		std::fill_n(indicator_leds::ledStates, NUM_LED_COLS * NUM_LED_ROWS, false);
-		for (indicator_leds::LED led : indicator_leds::modLed) {
-			indicator_leds::stopLedBlinking(led);
-		}
+		reset_legacy_leds();
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
@@ -632,6 +666,172 @@ private:
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
 	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;
+	uint32_t base_samples_ = 0;
+};
+
+/// @brief `SessionScene` hosted as a legacy root view (`sessionRootForTest`, `gui/views/session_root.h`) on the
+///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
+///        them, ticked through its `timerCallback`, and read back as legacy's frame is (the shell's screen, the pads
+///        through the pad driver, greyout included), with the LEDs legacy's indicators hold.
+class ShimSide final : public diff::Side {
+public:
+	/// @param enter_view Runs the view's entry for a case, as legacy's side does: a fresh song of the case's kind.
+	ShimSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups),
+	      idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as on legacy's side.
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	}
+	~ShimSide() override {
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::session::session_scene().reset();
+		AudioEngine::audioSampleTimer = saved_samples_;
+	}
+	ShimSide(const ShimSide&) = delete;
+	ShimSide& operator=(const ShimSide&) = delete;
+
+	/// @brief Run after each entry, when a case sets it: the scene's entry to the mode legacy's hook enters.
+	void (*after_enter)() = nullptr;
+
+	void enter() override {
+		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
+			legacy_hold(static_cast<ButtonId>(b), false);
+		}
+		for (auto& column : matrixDriver.padStates) {
+			std::ranges::fill(column, false);
+		}
+		reset_legacy_leds();
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
+		currentUIMode = UI_MODE_NONE;
+		::PadLEDs::greyoutCols = 0;
+		::PadLEDs::greyoutRows = 0;
+		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
+		AudioEngine::audioSampleTimer = base_samples_;
+		enter_view_();
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		// The guest's MIDI learn is one across cases: a song-menu learn the last case left on ends.
+		scene.exit_midi_learn();
+		scene.reset();
+		setRootUILowLevel(&sessionRootForTest());
+		(void)sessionRootForTest().opened();
+		(void)sessionRootForTest().timerCallback();
+		if (after_enter != nullptr) {
+			after_enter();
+		}
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		if (!session_is_root() || getCurrentUI() != &sessionRootForTest()) {
+			return;
+		}
+		auto& root = sessionRootForTest();
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			if (s.button == ButtonId::Play) {
+				// The transport's own button, as the rig's legacy side runs it.
+				if (s.down) {
+					if (playbackHandler.playbackState != 0) {
+						playbackHandler.endPlayback();
+					}
+					else {
+						Rig::play();
+					}
+				}
+				break;
+			}
+			(void)root.buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)root.padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				root.selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)root.horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)root.verticalEncoderAction(s.detents);
+			}
+			break;
+		}
+		(void)root.timerCallback();
+		deluge::gui::shell_host::dispatchRootViewOpens();
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
+		auto& root = sessionRootForTest();
+		if (session_is_root()) {
+			(void)root.timerCallback();
+		}
+		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
+		// read: legacy's side draws none.
+		bool took = false;
+		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
+			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
+			stack.pop(deluge::ui::shell::SceneKind::Popup);
+			took = true;
+		}
+		if (took && session_is_root()) {
+			(void)root.timerCallback();
+		}
+		diff::Frame out;
+		deluge::hid::display::OLED::clearMainImage();
+		deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main); // the shell's frame
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)root.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)root.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		PadLEDs::skipGreyoutFade();
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const RGB c =
+				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		if (stack.depth() > 1 || getCurrentUI() != &root) {
+			out.oled = kUiOverView;
+			out.pads = {};
+		}
+		if (!session_is_root()) {
+			out.oled = kOtherRoot;
+			out.pads = {};
+		}
+		g_digest_shell_blinks = true;
+		out.model = model_digest();
+		g_digest_shell_blinks = false;
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	static constexpr uint32_t kSamplesPerMs = 44;
+	void (*enter_view_)();
+	deluge::ui::scenes::spec::PopupCapture& popups_;
+	uint32_t idle_ms_;
+	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
 };
 

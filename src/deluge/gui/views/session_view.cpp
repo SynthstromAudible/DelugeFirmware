@@ -298,8 +298,7 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on) {
 	// Affect-entire button
 	else if (b == AFFECT_ENTIRE) {
 		if (on && currentUIMode == UI_MODE_NONE) {
-			currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
-			view.setActiveModControllableTimelineCounter(currentSong);
+			deluge::gui::shell_host::session_edits().toggle_affect_entire();
 		}
 	}
 

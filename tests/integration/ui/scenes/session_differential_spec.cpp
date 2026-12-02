@@ -527,6 +527,33 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		g_rig = nullptr;
 	});
 
+	it("agrees with legacy on every ported case through the session's root view on the shared shell, LEDs included", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::ShimSide shim{enter_legacy_view, legacy.popups()};
+		ss::g_digest_leds = true;
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				// Transposing shows the new root note as a popup unless `getRootUI() == &sessionView` (`Song`'s own
+				// arm, an outside caller): the hosted view is that object from the flip on, compared there.
+				if (!ported(lc) || lc.c.name == "transpose") {
+					continue;
+				}
+				g_song = lc.song;
+				legacy.after_enter = legacy_mode(lc.mode);
+				shim.after_enter = scene_mode(lc.mode);
+				diff::Case c = lc.c;
+				c.name += playing ? " (playing, root view)" : " (stopped, root view)";
+				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+			}
+		}
+		ss::g_digest_leds = false;
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
 	it("comes back from each kind of clip view in either layout with the session's scroll, layout and current clip as they were", _ {
 		ss::Rig rig;
 		g_rig = &rig;

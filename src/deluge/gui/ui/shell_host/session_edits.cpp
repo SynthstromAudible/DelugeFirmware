@@ -817,6 +817,11 @@ public:
 
 	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
 
+	void toggle_affect_entire() override {
+		currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
+		view.setActiveModControllableTimelineCounter(currentSong);
+	}
+
 	bool end_arrangement_record() override { return sm::end_arrangement_record(); }
 
 	void set_rows_scroll(int32_t scroll) override { currentSong->persistentView.songViewYScroll = scroll; }
