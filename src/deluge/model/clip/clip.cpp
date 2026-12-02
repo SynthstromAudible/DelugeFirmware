@@ -1160,8 +1160,13 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 				take->repeats.source.store(static_cast<InstrumentClip*>(this), std::memory_order_release);
 			}
 
-			// Pending until the next commit hands it to the model (room checked above)
-			(void)deluge::channel::note_take_clip(*newClip);
+			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
+			// render may have taken the last of it since
+			if (!deluge::channel::note_take_clip(*newClip)) {
+				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
+				modelStack->setTimelineCounter(this);
+				return false;
+			}
 
 			// The clone takes over from here: where this clip has played to, the clip instance, the voice and the
 			// output's active clip change together, with the render held off.

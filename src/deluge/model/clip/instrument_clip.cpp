@@ -28,6 +28,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/consequence/consequence_note_row_mute.h"
@@ -3443,10 +3444,18 @@ useRootNote:
 namespace {
 /// Whether any clip of @p clip's kit other than @p clip has a NoteRow for @p drum.
 bool drumIsUsedByAnotherClipOf(Song* song, InstrumentClip* clip, Drum* drum) {
+	const auto uses = [&](Clip* other) {
+		return other != clip && other->output == clip->output
+		       && static_cast<InstrumentClip*>(other)->getNoteRowForDrum(drum) != nullptr;
+	};
 	for (Clip* other : AllClips::everywhere(song)) {
-		if (other != clip && other->output == clip->output
-		    && static_cast<InstrumentClip*>(other)->getNoteRowForDrum(drum) != nullptr) {
+		if (uses(other)) {
 			return true;
+		}
+	}
+	for (Clip* other : deluge::channel::pending_take_clips(*song)) {
+		if (uses(other)) {
+			return true; // a take the render made since the last commit
 		}
 	}
 	return false;

@@ -213,8 +213,13 @@ void reconcile_clips(::Song& song) {
 			leave_session(song, *clip); // a deleted session clip its arrangement instances still play
 		}
 	}
-	set_list(song.live.clips.session_clips, session_list);
-	set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	{
+		// Both lists whole, at once: the render walks them, and a clip moving between them is in one (room made above,
+		// so nothing allocates here)
+		AudioExcludedSection section;
+		set_list(song.live.clips.session_clips, session_list);
+		set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	}
 	for (::Clip* clip : dropped) {
 		detach(song, *clip);
 		song.live.unlisted_clips.keep(ClipId{clip->id()}, clip);

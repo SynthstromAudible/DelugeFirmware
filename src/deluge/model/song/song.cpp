@@ -4855,7 +4855,9 @@ void Song::deletingClipInstanceForClip(Output* output, Clip* clip, Action* actio
 	if (clip && clip->isArrangementOnlyClip()) {
 		deluge::edits::Context ctx{*this, project};
 		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
-		(void)deluge::edits::apply(ctx, remove, action);
+		if (deluge::edits::apply(ctx, remove, action) != Error::NONE || action == nullptr) {
+			actionLogger.note_record_failed(); // done, or half done, with no undo: older steps must not replay onto it
+		}
 	}
 }
 
@@ -5516,11 +5518,18 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	Action* step = nullptr;
 	bool step_opened = false;
 	deluge::edits::Context ctx{*this, project};
+	// Part of a gesture done with no record of it: older steps must not replay onto it
+	const auto unrecorded = [&](Error error) {
+		if (error != Error::NONE || step == nullptr) {
+			actionLogger.note_record_failed();
+		}
+		return error;
+	};
 	const auto apply_in_step = [&](deluge::edits::ReversibleEdit& edit) {
 		if (!std::exchange(step_opened, true)) {
-			return deluge::edits::apply(ctx, edit, opening, &step);
+			return unrecorded(deluge::edits::apply(ctx, edit, opening, &step));
 		}
-		return deluge::edits::apply(ctx, edit, step);
+		return unrecorded(deluge::edits::apply(ctx, edit, step));
 	};
 	const deluge::project::TrackId track{clip->output->id().value_or(0)};
 
@@ -5556,29 +5565,31 @@ lookAtNextOne:
 				const deluge::model::InstanceView nextClipInstance = instances[i + 1];
 				if (nextClipInstance.clip == clip && startPos + lengthGotUpTo == nextClipInstance.pos) {
 
-					lengthGotUpTo += nextClipInstance.length;
-
-					// Delete that later instance
-					arrangement.rowEdited(output, nextClipInstance.pos, nextClipInstance.pos + nextClipInstance.length,
-					                      clip, nullptr);
+					// Delete that later instance; one that stays ends the merge where it starts
 					if (by_edit) {
 						deluge::edits::RemoveInstance merged{track, nextClipInstance.id};
-						(void)apply_in_step(merged);
+						if (apply_in_step(merged) != Error::NONE) {
+							goto mergedAll;
+						}
 					}
 					else {
 						deluge::edits::writes::erase(ctx, *output, nextClipInstance.id);
 					}
+					lengthGotUpTo += nextClipInstance.length;
+					arrangement.rowEdited(output, nextClipInstance.pos, nextClipInstance.pos + nextClipInstance.length,
+					                      clip, nullptr);
 					deletedAnyElements = true;
 					goto lookAtNextOne;
 				}
 			}
 
+mergedAll:
 			// If we'd already found one, we'll have to create a clone for this one - and possibly extend it
 			if (foundAtLeastOneInstanceInArranger) {
 				if (by_edit) {
-					(void)arrangement.doUniqueCloneOnClipInstance(
+					(void)unrecorded(arrangement.doUniqueCloneOnClipInstance(
 					    *output, clipInstance.id, lengthGotUpTo, false, &step,
-					    std::exchange(step_opened, true) ? std::nullopt : std::optional{opening});
+					    std::exchange(step_opened, true) ? std::nullopt : std::optional{opening}));
 				}
 				else {
 					Action* no_step = nullptr; // the history was cleared above

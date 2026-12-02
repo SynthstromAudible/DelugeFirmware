@@ -1810,17 +1810,23 @@ void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project:
 	// One undo step: the clip handed to the model under its id, then the instance pointed at it
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	Action* action = nullptr;
-	const std::expected<deluge::project::ClipId, Error> handed = deluge::edits::hand_in(
-	    ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
-	    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
-	    &action);
+	const std::expected<deluge::project::ClipId, Error> handed =
+	    deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	                           deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+	                                                      .addition = ActionAddition::NOT_ALLOWED,
+	                                                      .break_history_without_step = true},
+	                           &action);
 	if (!handed) {
 		display->displayError(handed.error());
 		return exitSubModeWithoutAction();
 	}
 
 	deluge::edits::SetInstanceClip edit{track_of(*output), id, *handed, clipInstance->length};
-	(void)deluge::edits::apply(ctx, edit, action);
+	if (const Error error = deluge::edits::apply(ctx, edit, action); error != Error::NONE) {
+		actionLogger.note_record_failed(); // the clip is in, its instance not: older steps must not replay onto it
+		display->displayError(error);
+		return exitSubModeWithoutAction();
+	}
 
 	if (const std::optional<InstanceView> given = instance_on(*output, id)) {
 		arrangement.rowEdited(output, given->pos, given->pos + given->length, nullptr, &*given);

@@ -132,7 +132,7 @@ void forget_take_added(const Output& output);
 /// The clips the takes made, as the commits found them.
 struct TakeClipCounts {
 	uint32_t handed_in = 0;    ///< Brought into the model by a commit.
-	uint32_t listed_early = 0; ///< Of those, already in a runtime list when the commit came: the render listed them.
+	uint32_t listed_early = 0; ///< Already in a runtime list when the commit came (must stay 0).
 };
 /// @return The take clips the commits have handed in so far, and how many the render had listed itself.
 [[nodiscard]] TakeClipCounts take_clip_counts() noexcept;

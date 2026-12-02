@@ -123,8 +123,16 @@ void Output::setArmedForRecording(bool v) {
 }
 
 Clip* Output::getClipFromName(std::string_view name) {
+	const auto named = [&](Clip* clip) {
+		return clip->output == this && deluge::string::caselessEquals(clip->name.c_str(), name);
+	};
 	for (Clip* clip : AllClips::everywhere(currentSong)) {
-		if (clip->output == this && deluge::string::caselessEquals(clip->name.c_str(), name)) {
+		if (named(clip)) {
+			return clip;
+		}
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+		if (named(clip)) {
 			return clip;
 		}
 	}
@@ -249,6 +257,11 @@ bool Output::isEmpty(bool displayPopup) {
 			if (!clip->isEmpty(displayPopup)) {
 				return false;
 			}
+		}
+	}
+	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+		if (clip->output == this && !clip->isEmpty(displayPopup)) {
+			return false; // a take the render made since the last commit
 		}
 	}
 	return true;
@@ -516,8 +529,12 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 	newClip->setSection(255);
 	newClip->setLoopLength(kMaxSequenceLength);
 
-	// Pending until the next commit hands it to the model, its addition in the RECORD step (room checked above)
-	(void)deluge::channel::note_take_clip(*newClip, /*undoable=*/true);
+	// Pending until the next commit hands it to the model, its addition in the RECORD step. Room was checked above; on
+	// the interaction tier the render may have taken the last of it since
+	if (!deluge::channel::note_take_clip(*newClip, /*undoable=*/true)) {
+		song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
+		return Error::INSUFFICIENT_RAM;
+	}
 
 	// The take's instance, of length just 1, which kinda is how long it logically "is" at this point in time before
 	// recording has started. This leaves space directly after it, which the user might choose to suddenly to create

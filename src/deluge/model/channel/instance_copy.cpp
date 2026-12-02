@@ -43,6 +43,7 @@
 #include <new>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -145,6 +146,16 @@ public:
 private:
 	std::optional<AudioExcludedSection> section_;
 };
+
+/// Whether @p clip plays on one of @p song's outputs. Compares pointers only.
+[[nodiscard]] bool plays_in(const ::Song& song, const Clip& clip) {
+	for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (clip.output == output) {
+			return true;
+		}
+	}
+	return false;
+}
 
 [[nodiscard]] std::optional<project::ClipId> clip_id(const Clip* clip) {
 	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
@@ -413,7 +424,11 @@ void commit_instance_copies(::Song& song) {
 			}
 			copy.count = kept;
 		}
-		if (ended) {
+		// An entry still waiting for its clip keeps the copy until a commit can apply it
+		const bool waiting =
+		    std::ranges::any_of(std::span{slot.payload.entries, slot.payload.count},
+		                        [](const TakeEntry& entry) { return !entry.applied && !entry.removed; });
+		if (ended && !waiting) {
 			(void)g_table.release([&](const Table::Slot& candidate) { return &candidate == &slot; },
 			                      [](InstanceCopy&, bool) {});
 		}
@@ -520,8 +535,10 @@ void hand_in_take_clips(::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *made[i].clip;
 		const project::ClipId id{clip.id()};
+		if (!plays_in(song, clip)) {
+			continue; // another song's take: its own teardown frees it
+		}
 #ifdef DELUGE_HOST
-		g_take_clip_counts.handed_in++;
 		if (std::ranges::contains(song.live.clips.arrangement_only_clips, &clip)) {
 			g_take_clip_counts.listed_early++;
 		}
@@ -534,6 +551,9 @@ void hand_in_take_clips(::Song& song) {
 			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
 			continue;
 		}
+#ifdef DELUGE_HOST
+		g_take_clip_counts.handed_in++;
+#endif
 		if (made[i].undoable) {
 			// Its take's step: undo, walking back, takes the instance out before the clip goes
 			Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
@@ -562,14 +582,6 @@ void free_pending_take_clips(::Song& song) {
 	if (g_made_count.load(std::memory_order_acquire) == 0) {
 		return;
 	}
-	const auto of_song = [&](const Clip* clip) {
-		for (const Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-			if (clip->output == output) {
-				return true;
-			}
-		}
-		return false;
-	};
 	std::array<Clip*, kPendingTakeClips> going{};
 	uint8_t count = 0;
 	{
@@ -577,7 +589,7 @@ void free_pending_take_clips(::Song& song) {
 		uint8_t kept = 0;
 		const uint8_t now = g_made_count.load(std::memory_order_relaxed);
 		for (uint8_t i = 0; i < now; i++) {
-			if (of_song(g_made[i].clip)) {
+			if (plays_in(song, *g_made[i].clip)) {
 				going[count++] = g_made[i].clip;
 			}
 			else {
