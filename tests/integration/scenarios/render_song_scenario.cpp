@@ -132,6 +132,8 @@
 #include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/instrument/live_note.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -805,6 +807,132 @@ void readArrangeRecord() {
 	}
 }
 
+/// RENDER_OVERDUB: `<arm>:<undo>:<redo>`, blocks counted from playback's start; unset by default. The synth's session
+/// clip is made current and armed for recording, and at `<arm>` the MIDI loop command for continuous layering arms a
+/// pending overdub below it: the render begins recording into it at the clip's loop end and makes the next overdub.
+/// From `<arm>` a MIDI keyboard plays a note every 50 blocks (20 blocks long), recorded into whatever records. At
+/// `<undo>` and `<redo>` the undo and redo buttons are pressed. The session list is printed when the overdub is armed,
+/// when its recording began, after each of the undo and the redo, and at the end (RS-OVERDUB).
+struct OverdubLeg {
+	uint64_t arm = 0;
+	uint64_t undo = 0;
+	uint64_t redo = 0;
+};
+std::optional<OverdubLeg> g_overdub;
+Clip* g_overdubSource = nullptr;
+bool g_overdubArmed = false;
+bool g_overdubBegan = false;
+bool g_overdubUndone = false;
+bool g_overdubRedone = false;
+uint64_t g_overdubNotesPlayed = 0;
+int32_t g_overdubNoteOn = -1; ///< the note sounding, or -1
+
+void readOverdub() {
+	g_overdub.reset();
+	g_overdubSource = nullptr;
+	g_overdubArmed = g_overdubBegan = g_overdubUndone = g_overdubRedone = false;
+	g_overdubNotesPlayed = 0;
+	g_overdubNoteOn = -1;
+	const char* at = std::getenv("RENDER_OVERDUB");
+	if (at == nullptr || *at == '\0') {
+		return;
+	}
+	unsigned long long arm = 0;
+	unsigned long long undo = 0;
+	unsigned long long redo = 0;
+	if (std::sscanf(at, "%llu:%llu:%llu", &arm, &undo, &redo) != 3 || !(arm < undo && undo < redo)) {
+		g_report.fail("OVERDUB RENDER_OVERDUB is not <arm>:<undo>:<redo>, ascending");
+		return;
+	}
+	g_overdub = OverdubLeg{.arm = arm, .undo = undo, .redo = redo};
+}
+
+/// The session list as the overdub leg prints it: no ids (they are minted), each clip's place and state.
+void printOverdub(const char* when) {
+	const ClipArray& clips = currentSong->live.clips.session_clips;
+	printf("RS-OVERDUB %s n=%d\n", when, static_cast<int>(std::ssize(clips)));
+	for (int32_t c = 0; c < std::ssize(clips); c++) {
+		Clip* clip = clips[c];
+		int32_t notes = 0;
+		if (clip->type == ClipType::INSTRUMENT) {
+			for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+				notes += static_cast<int32_t>(row.notes.size());
+			}
+		}
+		printf("RS-OVERDUB %s clip=%d type=%d pending=%d recording=%d active=%d len=%d notes=%d\n", when, c,
+		       static_cast<int>(clip->type), clip->isPendingOverdub ? 1 : 0,
+		       clip->getCurrentlyRecordingLinearly() ? 1 : 0, currentSong->isClipActive(clip) ? 1 : 0,
+		       clip->loopLength(), notes);
+	}
+}
+
+/// A MIDI keyboard's note on or off on the overdub's synth, recorded where the synth records, as MIDI input does.
+void overdubNote(bool on, int32_t note) {
+	auto* synth = static_cast<MelodicInstrument*>(g_overdubSource->output);
+	Clip* active = synth->getActiveClip();
+	if (active == nullptr) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, active);
+	if (on) {
+		(void)deluge::model::live_note::melodic_on(*stack, *synth, note,
+		                                           deluge::model::live_note::NoteOn{.velocity = 100}, true);
+	}
+	else {
+		deluge::model::live_note::melodic_off(*stack, *synth, note, 64, true);
+	}
+}
+
+/// The overdub leg's work at block @p block of playback.
+void stepOverdub(uint64_t block) {
+	if (!g_overdub || g_overdubSource == nullptr) {
+		return;
+	}
+	const OverdubLeg& leg = *g_overdub;
+	if (!g_overdubArmed && block >= leg.arm) {
+		g_overdubArmed = true;
+		currentSong->setCurrentClip(g_overdubSource);
+		playbackHandler.loopCommand(OverDubType::ContinuousLayering);
+		printOverdub("armed");
+	}
+	if (g_overdubArmed && !g_overdubBegan) {
+		for (Clip* clip : currentSong->live.clips.session_clips) {
+			if (clip != g_overdubSource && clip->getCurrentlyRecordingLinearly()) {
+				g_overdubBegan = true;
+				printOverdub("began");
+				break;
+			}
+		}
+	}
+	if (g_overdubArmed && block < leg.undo) {
+		const uint64_t since = block - leg.arm;
+		if (g_overdubNoteOn < 0 && since >= 50 * (g_overdubNotesPlayed + 1)) {
+			g_overdubNoteOn = 60 + static_cast<int32_t>(g_overdubNotesPlayed % 12);
+			overdubNote(true, g_overdubNoteOn);
+			g_overdubNotesPlayed++;
+		}
+		else if (g_overdubNoteOn >= 0 && since >= 50 * g_overdubNotesPlayed + 20) {
+			overdubNote(false, g_overdubNoteOn);
+			g_overdubNoteOn = -1;
+		}
+	}
+	if (g_overdubNoteOn >= 0 && block >= leg.undo) {
+		overdubNote(false, g_overdubNoteOn);
+		g_overdubNoteOn = -1;
+	}
+	if (!g_overdubUndone && block >= leg.undo) {
+		g_overdubUndone = true;
+		actionLogger.undo();
+		printOverdub("undone");
+	}
+	if (!g_overdubRedone && block >= leg.redo) {
+		g_overdubRedone = true;
+		actionLogger.redo();
+		printOverdub("redone");
+	}
+}
+
 /// @brief Begin playback recording the session into the arrangement, as SessionView does for record held and the
 /// session button pressed while stopped.
 void beginArrangementRecording() {
@@ -1275,6 +1403,17 @@ void stepPlay() {
 		beginArrangementRecording();
 	}
 	else {
+		if (g_overdub) {
+			// The clip the loop command overdubs: the current one, armed for recording, as a user would leave it
+			g_overdubSource = sessionClipOf(OutputType::SYNTH);
+			if (g_overdubSource == nullptr) {
+				g_report.fail("OVERDUB the song has no synth session clip");
+			}
+			else {
+				g_overdubSource->armedForRecording = true;
+				currentSong->setCurrentClip(g_overdubSource);
+			}
+		}
 		if (g_playFrom) {
 			// <> + play from the arranger's screen: the press starts from its scroll in cross-screen mode.
 			currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = *g_playFrom;
@@ -1365,6 +1504,7 @@ void stepPlaying() {
 		       static_cast<int>(std::ssize(currentSong->live.clips.arrangement_only_clips)));
 		dumpSongLanes("RS-SONGLANE-MIDUNDONE");
 	}
+	stepOverdub(g_blocksRendered);
 	while (g_knobsDone < g_knobAt.size() && g_blocksRendered >= g_knobAt[g_knobsDone].block) {
 		turnKnob(g_blocksRendered, g_knobAt[g_knobsDone]);
 		g_knobsDone++;
@@ -1628,6 +1768,16 @@ void report() {
 		    "POSITIONS the interaction tier moved the playhead while the render could tick, not excluding it");
 	}
 #endif
+	if (g_overdub) {
+		printOverdub("end");
+		if (!g_overdubBegan) {
+			g_report.fail("OVERDUB the overdub never began recording, so nothing was tested");
+		}
+#if ALPHA_OR_BETA_VERSION
+		// Undo steps opened and records made on the render (said, not compared with the baseline)
+		printf("RS-UNDO-RENDER calls=%u\n", deluge::modulation::renderUndoCalls);
+#endif
+	}
 	printf("RS-ALLOC render_allocations=%u\n", g_allocations);
 	g_report.printResult();
 	g_stage = Stage::Done;
@@ -1677,6 +1827,7 @@ void deluge_scenario_render_song_begin(void) {
 	readResizes();
 	readPlayFrom();
 	readArrangeRecord();
+	readOverdub();
 	deluge::modulation::setTakeLoopEndHook(g_arrangeRecord ? &checkTakePlayed : nullptr);
 	g_playedChecked = 0;
 	g_playedMismatched = 0;
