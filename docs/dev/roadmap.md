@@ -270,7 +270,7 @@ budget.
 
 ### Track B: the float instrument
 
-1. The voice pool: banks per sound, stage-major render, and a part-level configure (a whole-chain reconfigure costs
+1. The voice pool: banks per sound, a fused bank render (block-only stages whole, then the steppable rest per sample, the mix inside it: F2a), and a part-level configure (a whole-chain reconfigure costs
    about 2,700 cycles per lane per block). P1 done on `feat/float-voice-pool` (unmerged, stacked on
    `feat/float-warp-w0`): `fp::VoicePool`, the stage contract and adaptive Mono / Poly2 / Poly4 banks, proven against
    a fake chain. P2 done: the float voice slice's voice as pool stages, the `float_pool` bench and its bank cost table

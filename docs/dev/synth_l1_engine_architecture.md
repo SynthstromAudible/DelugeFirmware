@@ -190,8 +190,8 @@ cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, t
 one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
 desktop `.clap` (`tools/clap`), which clap-validator checks.
 
-What follows: the float mod matrix (F1b); the pool's fused Mono path, note offsets, banks keyed by `Shared`, its own
-fade hooks and the `Shared` crossfade (F2); the sound-level slot chain (F3); the drum engine and note groups (F4); the
+What follows: the float mod matrix (F1b); a sample offset on note on, as a per-lane run event (F2b); banks keyed by
+`Shared`, the pool's own fade hooks and the `Shared` crossfade (F2c); the sound-level slot chain (F3); the drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 
@@ -200,8 +200,13 @@ behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 (1 → Mono, 2 → Poly2, 3 → Poly4 with a lane parked). A chain is a tuple of stages, each declaring the contract in
 `stage.h`: a sound-level `Shared`; per-lane `CoefficientsT` (built at note on), `BlockT` (written by the pool every
 block, the only per-block configure) and `StateT`, all declaring `fields`; a whole-block `render_block`; and the
-optional release, fade and finished hooks. A bank is the pool's own struct of every stage's parts over one V, rendered
-stage by stage over the block. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
+optional release, fade and finished hooks. A stage may also step one sample at a time (`steppable_stage`: begin,
+run_length, prepare_run and a stepper whose mode is fixed per block), as `dsp::Chain` steps its parts. A bank is the
+pool's own struct of every stage's parts over one V: its leading block-only stages render a whole block each, then its
+steppable stages run fused, each sample through every stage, each stage keeping its own runs, so the result is the
+stage-by-stage render's bit for bit. `render_into` adds each bank's lanes, times their gains, into a stereo mix inside
+that loop (lanes in order, banks in order), so a fused bank never stores its block; the float instrument mixes this
+way. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
 only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every pooled
 part to its solo Mono render bit for bit, across growth, unison spread, release, steals and culls. A steal or cull fades
 whole voices over one block (released voices first, then the oldest) and retires them at the next edge. The pool's
