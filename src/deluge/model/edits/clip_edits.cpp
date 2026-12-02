@@ -203,6 +203,25 @@ std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
 	return inverse;
 }
 
+std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
+	const Topology& topology = ctx.model.topology;
+	const std::optional<project::TrackId> from = topology.track_of(clip_);
+	const project::Track* to = topology.track(track_);
+	::Clip* clip = ctx.song.clipForId(std::to_underlying(clip_));
+	if (!from || to == nullptr || clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	if (clip->type != ClipType::AUDIO || to->device.kind != project::DeviceKind::CLIP_PLAYER
+	    || clip->getCurrentlyRecordingLinearly()) {
+		return std::unexpected(Error::UNSPECIFIED);
+	}
+	Inverse inverse = make_inverse<SetClipTrack>(clip_, *from);
+	if (*from != track_) {
+		model::clip_writes::set_track(ctx.song, clip_, track_);
+	}
+	return inverse;
+}
+
 std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	const std::optional<int32_t> at = place_in(ctx.model.topology.arrangement_only_clips, clip_);
 	project::DocClip* record = record_of(ctx, clip_);

@@ -154,6 +154,20 @@ void move_session(::Song& song, ClipId clip, int32_t index) {
 	written(song, true);
 }
 
+void set_track(::Song& song, ClipId clip, TrackId track) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const auto entry = topology.clips.find(clip);
+	if (entry == topology.clips.end()) {
+		return;
+	}
+	entry->second.track = track;
+	if (!std::ranges::contains(song.live.clip_stage.moved, clip)) {
+		song.live.clip_stage.moved.push_back(clip);
+	}
+	written(song, false); // notes the topology change; not a list write, so the stage's list work stays idle
+}
+
 void to_arrangement_only(::Song& song, ClipId clip, int32_t index) {
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;

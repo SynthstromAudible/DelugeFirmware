@@ -121,6 +121,26 @@ private:
 	int32_t index_;
 };
 
+/// @brief Moves an audio clip to another audio track. The records name the track; the clips stage moves the runtime
+///        clip, its params with it.
+class SetClipTrack final : public ReversibleEdit {
+public:
+	/// @param clip  An audio clip of either list.
+	/// @param track An audio track.
+	SetClipTrack(project::ClipId clip, project::TrackId track) : clip_(clip), track_(track) {}
+
+	/// @return A SetClipTrack back to the track it was on (the same track for a move to where it is); Error::BUG for a
+	///         clip or track the records lack, Error::UNSPECIFIED for a clip or track that is not audio or a clip
+	///         recording linearly, each with nothing changed.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId clip_;
+	project::TrackId track_;
+};
+
 /// @brief Moves an arrangement-only clip into the session list, in a section.
 class ClipToSession final : public ReversibleEdit {
 public:

@@ -20,6 +20,7 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
@@ -146,12 +147,10 @@ void clone_source(::Song& song, ClipId clip, ClipId source) {
 	song.live.clip_stage.clone_sources.emplace_back(clip, source);
 }
 
-void reconcile_clips(::Song& song) {
-	ClipStagePending& pending = song.live.clip_stage;
-	if (!pending.lists_written) {
-		return;
-	}
-	pending.lists_written = false;
+namespace {
+
+/// Makes the runtime lists match the model's, after an Edit wrote them.
+void match_lists(::Song& song, ClipStagePending& pending) {
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
@@ -231,6 +230,39 @@ void reconcile_clips(::Song& song) {
 			clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, &song, clip));
 		}
 	}
+}
+
+/// Moves each of @p moved whose runtime output is not its records' track onto that track's output, as a gesture moved
+/// an audio clip: its params go with it, and the output it left picks another active clip.
+void move_clips(::Song& song, const std::vector<ClipId>& moved) {
+	for (const ClipId id : moved) {
+		::Clip* clip = song.clipForId(std::to_underlying(id));
+		const std::optional<project::TrackId> track = song.project.topology.track_of(id);
+		Output* target = track ? song.outputForId(std::to_underlying(*track)) : nullptr;
+		if (clip == nullptr || target == nullptr || clip->output == target || clip->type != ClipType::AUDIO) {
+			continue;
+		}
+		Output* left = clip->output;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStack* stack = setupModelStackWithSong(memory, &song);
+		{
+			AudioExcludedSection section; // the render reads the clip's output and its voice sample
+			(void)static_cast<AudioClip*>(clip)->changeOutput(stack->addTimelineCounter(clip), target);
+		}
+		left->pickAnActiveClipIfPossible(stack, true);
+	}
+}
+
+} // namespace
+
+void reconcile_clips(::Song& song) {
+	ClipStagePending& pending = song.live.clip_stage;
+	const std::vector<ClipId> moved = std::exchange(pending.moved, {});
+	if (pending.lists_written) {
+		pending.lists_written = false;
+		match_lists(song, pending);
+	}
+	move_clips(song, moved);
 }
 
 } // namespace deluge::model
