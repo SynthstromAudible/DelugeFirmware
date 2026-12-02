@@ -121,7 +121,8 @@ concept budgeted = requires(I& inst, const I& rated, CullKind kind, bool skip) {
 /// @details activate, deactivate and set_state run on the interaction tier (CLAP's main thread) and may allocate
 /// through the host; start_processing, stop_processing and process run on the audio tier and never allocate.
 /// set_state returns false, the state unchanged, when it cannot get the memory the state needs; state() is the state
-/// last set. A process of 0 frames applies its param events and renders nothing (CLAP's params flush).
+/// last set. A process of 0 frames applies its param events and renders nothing (CLAP's params flush); it is valid
+/// on either tier, active or not, while no block is processing.
 template <class I, class H>
 concept instrument = InstrumentPlugin<I> && instrument_host<H> && budgeted<I>
                      && requires(I& inst, const I& c, const I::State& state, const Activate& activate, H& host,

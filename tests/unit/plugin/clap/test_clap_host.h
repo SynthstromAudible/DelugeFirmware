@@ -9,6 +9,7 @@
 #include "plugin/instrument.h"
 #include "serialization/tree.h"
 
+#include <clap/ext/params.h>
 #include <clap/host.h>
 #include <clap/version.h>
 
@@ -53,6 +54,9 @@ struct TestClapHost {
 			}
 			if (std::strcmp(id, kResourcesExt) == 0) {
 				return &self.resources_ext;
+			}
+			if (std::strcmp(id, CLAP_EXT_PARAMS) == 0) {
+				return &self.params_ext;
 			}
 			return nullptr;
 		};
@@ -111,6 +115,17 @@ struct TestClapHost {
 	std::vector<std::string> released;
 	uint32_t next_lease = 1;
 
+	uint32_t value_rescans = 0; ///< clap.params rescans asking for values.
+	clap_host_params_t params_ext{
+	    .rescan =
+	        [](const clap_host_t* h, clap_param_rescan_flags flags) {
+		        if ((flags & CLAP_PARAM_RESCAN_VALUES) != 0) {
+			        ++of(h).value_rescans;
+		        }
+	        },
+	    .clear = [](const clap_host_t* /*h*/, clap_id /*id*/, clap_param_clear_flags /*flags*/) {},
+	    .request_flush = [](const clap_host_t* /*h*/) {},
+	};
 	DelugeBudgetHost budget_ext{
 	    .admit =
 	        [](const clap_host_t* h, uint32_t cycles) {

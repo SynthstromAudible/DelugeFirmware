@@ -23,6 +23,7 @@
 #include "plugin/clap/ext/state_tree.h"
 #include "plugin/instrument.h"
 #include "serialization/parse_json.h"
+#include "serialization/tree.h"
 #include "serialization/write_json.h"
 
 #include <clap/ext/audio-ports.h>
@@ -57,8 +58,7 @@ inline constexpr std::size_t kMaxBlockEvents = 256;
 /// @details Main-thread calls (init, activate, deactivate, the params, state and state-tree extensions) and
 /// audio-thread calls (start/stop_processing, process, the budget extension) reach the instrument as its own calls
 /// on the interaction and audio tiers. A CLAP block longer than kMaxPiece is split, events by offset. Param events
-/// a host flushes outside processing are applied by a process of 0 frames, or kept until the next block while the
-/// instrument is inactive.
+/// a host flushes outside processing are applied at once by a process of 0 frames, active or not.
 template <template <class> class I>
 class ClapPlugin {
 	using Inst = I<ClapHost>;
@@ -136,10 +136,6 @@ private:
 	/// The block's CLAP events as ours, after any flushed params kept from before activation.
 	void gather(const clap_input_events_t* in) {
 		events_.clear();
-		for (const Event& e : held_.events()) {
-			std::ignore = events_.push(e);
-		}
-		held_.clear();
 		const uint32_t n = in != nullptr ? in->size(in) : 0;
 		for (uint32_t i = 0; i < n; ++i) {
 			const clap_event_header_t* header = in->get(in, i);
@@ -205,6 +201,7 @@ private:
 
 	/// CLAP's params flush: applied now by a block of 0 frames while active, else kept for the next block.
 	void flush(const clap_input_events_t* in) {
+		flushed_.clear();
 		const uint32_t n = in != nullptr ? in->size(in) : 0;
 		for (uint32_t i = 0; i < n; ++i) {
 			const clap_event_header_t* header = in->get(in, i);
@@ -213,18 +210,11 @@ private:
 			}
 			if (std::optional<Event> e = to_ours(*header)) {
 				e->offset = 0;
-				std::ignore = held_.push(*e);
+				std::ignore = flushed_.push(*e);
 			}
 		}
-		if (active_) {
-			events_.clear();
-			for (const Event& e : held_.events()) {
-				std::ignore = events_.push(e);
-			}
-			held_.clear();
-			ProcessOut out{};
-			std::ignore = inst_.process({.frames = 0, .events = events_.events()}, out);
-		}
+		ProcessOut out{};
+		std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
 	}
 
 	/// Writes @p name into a CLAP name field, cut to fit and terminated.
@@ -243,8 +233,22 @@ private:
 		return nullptr;
 	}
 
+	/// clap.state's bytes: `{"state": <the state tree>, "params": {"<id>": <value>, …}}` as JSON. A CLAP host keeps a
+	/// plugin's param values in its state; the Deluge's host keeps them itself and reads the state tree alone
+	/// (deluge.state-tree). Each value is written in its shortest exact form, so a load restores it bit for bit.
 	bool save(const clap_ostream_t* stream) const {
-		const std::string text = serialization::write_json(Inst::encode(inst_.state(), CodecContext{}));
+		auto document = serialization::Value::makeMap();
+		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
+		auto values = serialization::Value::makeMap();
+		for (const FloatParam& p : Inst::params()) {
+			std::array<char, 32> text{};
+			const auto written = std::to_chars(text.data(), text.data() + text.size(), inst_.value(p.id));
+			values.set(std::to_string(p.id.value),
+			           serialization::Value::makeScalar(std::string{text.data(), written.ptr},
+			                                            serialization::ScalarKind::NUMBER));
+		}
+		document.set("params", std::move(values));
+		const std::string text = serialization::write_json(document);
 		const char* at = text.data();
 		std::size_t left = text.size();
 		while (left > 0) {
@@ -270,8 +274,36 @@ private:
 			}
 			text.append(chunk.data(), static_cast<std::size_t>(read));
 		}
-		const std::optional<serialization::Value> value = serialization::parseJson(text);
-		return value.has_value() && decode(*value, CodecContext{});
+		const std::optional<serialization::Value> document = serialization::parseJson(text);
+		const serialization::Value* state = document ? document->find("state") : nullptr;
+		if (state == nullptr || !decode(*state, CodecContext{})) {
+			return false;
+		}
+		const serialization::Value* values = document->find("params");
+		if (values == nullptr || !values->isMap()) {
+			return true;
+		}
+		flushed_.clear();
+		for (const auto& [key, value] : values->entries()) {
+			uint32_t id = 0;
+			float v = 0.f;
+			const std::string* number = serialization::text_of(&value);
+			if (std::from_chars(key.data(), key.data() + key.size(), id).ec != std::errc{} || number == nullptr
+			    || std::from_chars(number->data(), number->data() + number->size(), v).ec != std::errc{}) {
+				continue;
+			}
+			std::ignore = flushed_.push({.offset = 0, .body = ParamValue{.id = ParamId{id}, .value = v}});
+		}
+		ProcessOut out{};
+		std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
+		// The host shows the restored values: CLAP asks a plugin whose values changed outside processing to say so.
+		if (clap_host_ != nullptr && clap_host_->get_extension != nullptr) {
+			if (const auto* params =
+			        static_cast<const clap_host_params_t*>(clap_host_->get_extension(clap_host_, CLAP_EXT_PARAMS))) {
+				params->rescan(clap_host_, CLAP_PARAM_RESCAN_VALUES);
+			}
+		}
+		return true;
 	}
 	bool decode(const serialization::Value& value, const CodecContext& context) {
 		typename Inst::State state = inst_.state();
@@ -425,7 +457,7 @@ private:
 	uint32_t piece_ = kMaxPiece;
 	EventList<kMaxBlockEvents> events_;
 	EventList<kMaxBlockEvents> piece_events_;
-	EventList<kMaxBlockEvents> held_;
+	EventList<kMaxBlockEvents> flushed_; ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
 	uint32_t dropped_ = 0; ///< Events past kMaxBlockEvents, for a debugger.
 };

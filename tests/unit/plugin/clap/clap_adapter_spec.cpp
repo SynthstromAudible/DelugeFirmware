@@ -8,10 +8,14 @@
 
 #include <clap/events.h>
 #include <clap/ext/params.h>
+#include <clap/ext/state.h>
 
+#include <algorithm>
 #include <array>
 #include <cppspec.hpp>
 #include <cstdint>
+#include <cstring>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -246,6 +250,42 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(recorder.seen.size()).to_equal(std::size_t{2}); // the flushed param, then the note
 		expect(std::get<NoteOn>(recorder.seen[1].event.body).velocity).to_equal(0.75f);
 		expect(recorder.seen[1].event.offset).to_equal(2U);
+	});
+
+	it("applies a flushed param at once, active or not", _ {
+		TestClapHost host;
+		auto hosted = Hosted::adopt(make_plugin<Recorder>(&host.host, &kDescriptor));
+		expect(hosted->set_param(ParamId{9}, 5.0)).to_equal(true);
+		expect(hosted->param(ParamId{9}).value_or(0.0)).to_equal(5.0);
+	});
+
+	it("saves its params with its state for a CLAP host, and restores them", _ {
+		TestClapHost host;
+		auto hosted = Hosted::adopt(make_plugin<Recorder>(&host.host, &kDescriptor));
+		std::ignore = hosted->set_param(ParamId{9}, 7.0);
+		const auto* state =
+		    static_cast<const clap_plugin_state_t*>(hosted->plugin()->get_extension(hosted->plugin(), CLAP_EXT_STATE));
+		std::string bytes;
+		clap_ostream_t out{.ctx = &bytes, .write = [](const clap_ostream_t* s, const void* buffer, uint64_t size) {
+			                   static_cast<std::string*>(s->ctx)->append(static_cast<const char*>(buffer), size);
+			                   return static_cast<int64_t>(size);
+		                   }};
+		expect(state->save(hosted->plugin(), &out)).to_equal(true);
+		std::ignore = hosted->set_param(ParamId{9}, 1.0);
+		struct Reader {
+			std::string* bytes;
+			std::size_t at;
+		} reader{&bytes, 0};
+		clap_istream_t in{.ctx = &reader, .read = [](const clap_istream_t* s, void* buffer, uint64_t size) {
+			                  auto& r = *static_cast<Reader*>(s->ctx);
+			                  const std::size_t n = std::min<std::size_t>(size, r.bytes->size() - r.at);
+			                  std::memcpy(buffer, r.bytes->data() + r.at, n);
+			                  r.at += n;
+			                  return static_cast<int64_t>(n);
+		                  }};
+		expect(state->load(hosted->plugin(), &in)).to_equal(true);
+		expect(hosted->param(ParamId{9}).value_or(0.0)).to_equal(7.0);
+		expect(host.value_rescans).to_equal(1U); // the host is told the values changed
 	});
 
 	it("refuses to process before processing starts", _ {
