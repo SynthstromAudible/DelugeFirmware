@@ -139,7 +139,7 @@ bool renderStillReferences(Clip* clip) {
 			}
 		}
 	}
-	for (Clip const* other : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip const* other : deluge::channel::pending_made_clips(*currentSong)) {
 		if (other != clip && other->beingRecordedFromClip == clip) {
 			return true;
 		}
@@ -1103,7 +1103,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 		else {
 
-			if (!deluge::channel::has_take_clip_room()) {
+			if (!deluge::channel::has_made_clip_room()) {
 				return false;
 			}
 
@@ -1162,7 +1162,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
 			// render may have taken the last of it since
-			if (!deluge::channel::note_take_clip(*newClip)) {
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			                                     deluge::channel::MadeKind::TAKE)) {
 				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
 				modelStack->setTimelineCounter(this);
 				return false;
@@ -1203,7 +1204,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 		}
 		if (!deluge::memory::onRenderTier()) {
-			deluge::channel::hand_in_take_clips(*modelStack->song); // made by a gesture: the model has it at once
+			deluge::channel::hand_in_made_clips(*modelStack->song); // made by a gesture: the model has it at once
 		}
 
 		return true;

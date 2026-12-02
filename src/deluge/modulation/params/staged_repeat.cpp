@@ -390,7 +390,7 @@ void catchUpArrangementTakes(Song& song) {
 	for (Clip* clip : song.live.clips.arrangement_only_clips) {
 		catch_up(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		catch_up(clip);
 	}
 }
@@ -406,7 +406,7 @@ void forgetRepeatSource(Song& song, const InstrumentClip& clip) {
 	for (Clip* other : song.live.clips.arrangement_only_clips) {
 		forget(other);
 	}
-	for (Clip* other : deluge::channel::pending_take_clips(song)) {
+	for (Clip* other : deluge::channel::pending_made_clips(song)) {
 		forget(other);
 	}
 }
@@ -438,7 +438,7 @@ void restageArrangementTakes(Song& song) {
 	for (Clip* clip : song.live.clips.arrangement_only_clips) {
 		restage(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		restage(clip);
 	}
 }

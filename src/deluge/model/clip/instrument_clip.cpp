@@ -3453,7 +3453,7 @@ bool drumIsUsedByAnotherClipOf(Song* song, InstrumentClip* clip, Drum* drum) {
 			return true;
 		}
 	}
-	for (Clip* other : deluge::channel::pending_take_clips(*song)) {
+	for (Clip* other : deluge::channel::pending_made_clips(*song)) {
 		if (uses(other)) {
 			return true; // a take the render made since the last commit
 		}

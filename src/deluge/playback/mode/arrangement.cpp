@@ -78,7 +78,7 @@ void Arrangement::setupPlayback() {
 		Clip* clip = currentSong->live.clips.arrangement_only_clips[c];
 		clip->activeIfNoSolo = false;
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
 		clip->activeIfNoSolo = false; // a take the render made since the last commit
 	}
 }

@@ -2425,7 +2425,7 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 			increment((*clipArray)[c]);
 		}
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
 		increment(clip);
 	}
 
@@ -2605,7 +2605,7 @@ void Session::doTickForward(int32_t posIncrement) {
 			process((*clipArray)[c]);
 		}
 		if (iPass % 2 != 0) {
-			for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+			for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
 				process(clip); // a take the render made since the last commit, in no list yet
 			}
 		}

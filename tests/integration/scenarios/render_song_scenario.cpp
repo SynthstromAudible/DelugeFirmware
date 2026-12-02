@@ -1553,7 +1553,7 @@ void report() {
 	}
 	if (g_arrangeRecord) {
 		// The render lists no clip: each take's clip reaches the model by id at a commit
-		const deluge::channel::TakeClipCounts takes = deluge::channel::take_clip_counts();
+		const deluge::channel::MadeClipCounts takes = deluge::channel::made_clip_counts();
 		if (takes.handed_in == 0) {
 			g_report.fail("TAKE-CLIPS no take clip was handed in at a commit");
 		}

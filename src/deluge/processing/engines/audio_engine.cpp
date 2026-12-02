@@ -238,7 +238,7 @@ void letGoOfClip(Clip* clip) {
 				}
 			}
 		}
-		for (Clip* other : deluge::channel::pending_take_clips(*currentSong)) {
+		for (Clip* other : deluge::channel::pending_made_clips(*currentSong)) {
 			if (other->beingRecordedFromClip == clip) {
 				other->beingRecordedFromClip = nullptr;
 			}
