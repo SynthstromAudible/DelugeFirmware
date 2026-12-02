@@ -45,6 +45,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
@@ -5507,7 +5508,7 @@ gotAnInstrument:
 	return newInstrument;
 }
 
-void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically) {
+void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically, bool undoable) {
 
 	// If this is the current Clip for the ClipView...
 	if (runtimeView.currentClip == clip) {
@@ -5583,11 +5584,29 @@ lookAtNextOne:
 	int32_t amountOfStuffAbove = topYDisplay - clipYDisplay;
 	int32_t amountOfStuffBelow = clipYDisplay - bottomYDisplay;
 
-	removeSessionClipLowLevel(clip, clipIndex);
+	// A gesture's delete of a clip whose track keeps another is a RemoveClip alone, one undo step, the clips stage
+	// hibernating the clip. A track's last clip takes its track with it, which waits for the track Edits; a clip with
+	// instances may need unique clones of them made.
+	bool track_keeps_another = false;
+	for (Clip* other : AllClips::everywhere(this)) {
+		track_keeps_another = track_keeps_another || (other != clip && other->output == output);
+	}
+	const bool by_edit = undoable && !foundAtLeastOneInstanceInArranger && track_keeps_another;
+	if (by_edit) {
+		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
+		(void)deluge::edits::apply(ctx, remove,
+		                           deluge::edits::StepOpening{ActionType::CLIP_DELETE, ActionAddition::NOT_ALLOWED});
+	}
+	else {
+		removeSessionClipLowLevel(clip, clipIndex);
+	}
 
 	// If there was at least one instance, don't properly delete the Clip - just put it in the arranger only. But do
 	// stop it playing!
-	if (foundAtLeastOneInstanceInArranger) {
+	if (by_edit) {
+		// Hibernated by the clips stage
+	}
+	else if (foundAtLeastOneInstanceInArranger) {
 
 		(void)live.clips.arrangement_only_clips.insertClipAt((InstrumentClip*)clip, 0);
 		deluge::model::clip_writes::adopt(*this, *clip);

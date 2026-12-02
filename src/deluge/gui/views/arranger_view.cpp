@@ -57,6 +57,7 @@
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/drum.h"
 #include "model/edits/audio_input_for.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
@@ -222,21 +223,15 @@ void ArrangerView::moveClipToSession() {
 				intendedIndex = std::ssize(currentSong->live.clips.session_clips);
 			}
 
-			clip->setSection(currentSong->getLowestSectionWithNoSessionClipForOutput(output));
-			auto inserted = currentSong->live.clips.session_clips.insertClipAt(clip, intendedIndex);
-			Error error = inserted ? Error::NONE : inserted.error();
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			const auto section = static_cast<uint8_t>(currentSong->getLowestSectionWithNoSessionClipForOutput(output));
+			deluge::edits::ClipToSession move{deluge::project::ClipId{clip->id()}, intendedIndex, section};
+			const Error error = deluge::edits::apply(
+			    ctx, move, deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
 			if (error != Error::NONE) {
 				display->displayError(error);
 				return;
 			}
-			actionLogger.deleteAllLogs();
-
-			int32_t oldIndex = currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip);
-			if (oldIndex != -1) {
-				currentSong->live.clips.arrangement_only_clips.erase(
-				    currentSong->live.clips.arrangement_only_clips.begin() + oldIndex);
-			}
-			deluge::model::clip_writes::adopt(*currentSong, *clip);
 		}
 
 		goToSongView();

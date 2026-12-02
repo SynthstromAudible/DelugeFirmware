@@ -59,6 +59,7 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/set_clip_colour.h"
@@ -1493,12 +1494,12 @@ ActionResult SessionView::verticalScrollOneSquare(int32_t direction) {
 			}
 		}
 
-		actionLogger.deleteAllLogs();
-
 		int32_t newIndex = oldIndex + direction;
-		currentSong->live.clips.session_clips.swapClips(newIndex, oldIndex);
-		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[newIndex]);
-		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[oldIndex]);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MoveClip move{deluge::project::ClipId{currentSong->live.clips.session_clips[oldIndex]->id()},
+		                             newIndex};
+		(void)deluge::edits::apply(ctx, move,
+		                           deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
 	}
 
 	currentSong->persistentView.songViewYScroll += direction;
@@ -1916,7 +1917,7 @@ void SessionView::removeClip(Clip* clip) {
 	clip->stopAllNotesPlaying(currentSong); // Stops any MIDI-controlled auditioning / stuck notes
 
 	midiFollow.removeClip(clip);
-	currentSong->removeSessionClip(clip, clipIndex);
+	currentSong->removeSessionClip(clip, clipIndex, false, true);
 
 	if (playbackHandler.isEitherClockActive() && currentPlaybackMode == &session) {
 		session.launchSchedulingMightNeedCancelling();
@@ -2116,45 +2117,30 @@ void SessionView::cloneClip(uint8_t yDisplayFrom, uint8_t yDisplayTo) {
 		return;
 	}
 
-	bool enoughSpace = currentSong->live.clips.session_clips.reserveExtra(1).has_value();
-	if (!enoughSpace) {
-ramError:
+	int32_t newIndex = yDisplayTo + currentSong->persistentView.songViewYScroll;
+	if (yDisplayTo < yDisplayFrom) {
+		newIndex++;
+	}
+	newIndex = std::clamp<int32_t>(newIndex, 0, std::ssize(currentSong->live.clips.session_clips));
+
+	// One undo step; the clips stage makes the clone, under the id the Edit minted
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::AddClip clone{deluge::project::TrackId{clipToClone->output->id().value_or(0)}, newIndex,
+	                             deluge::project::ClipId{clipToClone->id()}};
+	const Error error = deluge::edits::apply(
+	    ctx, clone, deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
+	Clip* newClip =
+	    error == Error::NONE && clone.id() ? currentSong->clipForId(std::to_underlying(*clone.id())) : nullptr;
+	if (newClip == nullptr) {
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return;
 	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(clipToClone);
-
-	Error error = clipToClone->clone(modelStack);
-	if (error != Error::NONE) {
-		goto ramError;
+	if (yDisplayTo < yDisplayFrom) {
+		currentSong->persistentView.songViewYScroll++;
 	}
-
-	Clip* newClip = (Clip*)modelStack->getTimelineCounter();
 
 	newClip->setSection((uint8_t)(newClip->section() + 1) % kMaxNumSections);
 	copyClipName(clipToClone, newClip, clipToClone->output);
-
-	int32_t newIndex = yDisplayTo + currentSong->persistentView.songViewYScroll;
-
-	if (yDisplayTo < yDisplayFrom) {
-		currentSong->persistentView.songViewYScroll++;
-		newIndex++;
-	}
-
-	if (newIndex < 0) {
-		newIndex = 0;
-	}
-	else if (newIndex > std::ssize(currentSong->live.clips.session_clips)) {
-		newIndex = std::ssize(currentSong->live.clips.session_clips);
-	}
-
-	(void)currentSong->live.clips.session_clips.insertClipAt(
-	    newClip,
-	    newIndex); // Can't fail - we ensured enough space in advance
-	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	redrawClipsOnScreen();
 }

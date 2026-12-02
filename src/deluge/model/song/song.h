@@ -467,7 +467,10 @@ public:
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
 	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
-	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false);
+	/// @param undoable A gesture's delete: one undo step (a RemoveClip) when the clip has no arrangement instances and
+	///                 its track keeps another clip; otherwise, and for a delete the song makes itself, no undo.
+	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false,
+	                       bool undoable = false);
 	bool deletePendingOverdubs(Output* onlyWithOutput = nullptr, int32_t* originalClipIndex = nullptr,
 	                           bool createConsequencesForOtherLinearlyRecordingClips = false);
 	Clip* getPendingOverdubWithOutput(Output* output);
