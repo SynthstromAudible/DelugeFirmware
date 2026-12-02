@@ -116,10 +116,28 @@ arrangement-only clip lists, each clip's track, and each track's arrangement ins
 `project::Topology` (`src/project/topology/`), held by `project::Song`. The arrangement's instances live only there:
 `project::Track::instances` is their one store, written by the instance Edits and the model writes with no undo
 (`deluge::edits::writes`, both in `model/edits/instance_edits.h`), and the load writes them as it resolves each
-instance's clip, minting ids in output order, then by position. For the rest the runtime still owns the lists and the
-records mirror them: `bridge::refresh_topology` rebuilds them at load and at each publish point after a structural
-change was marked (`bridge::mark_topology_dirty`), carrying each track's instances over by its id. The records name
-each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`) until its container moves it in.
+instance's clip, minting ids in output order, then by position. The session and arrangement-only clip lists live only
+there too (see below). For the tracks the runtime still owns the list and the records mirror it:
+`bridge::refresh_topology` rebuilds it at load and at each publish point after a structural change was marked
+(`bridge::mark_topology_dirty`), carrying each track's instances over by its id and reading each held clip's track
+from its output, since device replace and the arranger's drag of an audio instance still move a clip to another
+output without an Edit. The records name each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`)
+until its container moves it in.
+
+The clip lists are the records' (`Topology::session_clips`, `arrangement_only_clips` and `clips`), and the topology
+mints clip ids (`Topology::mint_clip`; a loaded clip keeps its file's id, noted so the topology mints above it). They
+are written in two ways (`model/clip/clip_writes.h`). An Edit's writes (`insert_session`, `remove`, `move_session`,
+`to_arrangement_only`, `to_session`) change the records, and at the outermost end of the write the clips stage
+(`model::reconcile_clips`, `model/clip/clip_reconciler.h`) makes the runtime `ClipArray`s follow: a clip the records
+gained is taken back from the clip hibernation or cloned from the source its Edit named (notes are not records yet, so
+this is the one place a runtime clip is copied); a clip an Edit removed is stopped, taken out of the lists, detached from
+its output with its links kept and hibernated (`model::ClipHibernation`, one per song, beside the drum hibernation);
+both lists take the records' order. Code that still changes a runtime list itself (a load, `ensureAtLeastOneSessionClip`,
+a pending overdub, the instance clips the arranger makes, the cull, and the gestures that make or drop a track) records
+what it did after (`adopt`, `forget`, `adopt_all` at the end of a load), and the stage acts only after an Edit's
+write, so it never sees a list such code is part way through changing. The script gate `clip-list-writes` holds those
+writers to a shrinking count. Each record write ends in one entry point, `model::reconcile(Song&)`
+(`model/topology/reconcile.h`), which runs the clips stage and then the kit stage.
 
 A mark bumps a generation counter. Only an edit of order or contents marks: a reserve that only moves a list's
 storage does not, since the interaction tier reserves on every pass.
@@ -269,6 +287,17 @@ the unused rows, reordering rows by audition pad or drag, flipping a row's drum 
 one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
 load, which clears the history.
 
+The clip lists are edited the same way (`model/edits/clip_edits.h`): `AddClip` (a clone of a clip, or the undo's
+re-add of a removed clip under its id), `RemoveClip` (a clip arrangement instances play moves to the arrangement-only
+list, section 255; any other leaves the model and hibernates), `MoveClip` and `ClipToSession`. Their inverses hold ids,
+places and sections only; an `AddClip` that is the undo of a removal lets go of the hibernated clip when it is dropped
+unapplied, and counts it in the undo budget. A clip brought back by undo returns stopped. In the session view the row
+layout's clone, the delete of a clip whose track keeps another (and that no arrangement instance plays), a clip
+dragged up or down a row (one step per row) and the arranger's move of a clip to the session are each one undo step
+(`ActionType::CLIP_EDIT`, `CLIP_DELETE`). A create, a type change and the delete of a track's last clip make or drop a
+track, and are not undoable until tracks are edited by Edits; nor yet are the grid layout's clip gestures, or the delete
+of a clip arrangement instances play, which may make unique clones of them.
+
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
 
@@ -288,7 +317,10 @@ the written copies into the model, and it releases them once their take ends, fr
 list. Two kinds use it: a lane's automation while a take records it (`modulation/automation/working_copies`), and an
 output's arrangement instances while a take records into the arrangement (`model/channel/instance_copy.h`).
 
-So the render writes no arrangement instance and opens no undo step while a take records. It begins and ends a take's
+So the render writes no arrangement instance and opens no undo step while a take records. The clips it makes for a take
+(in the arrangement-only list) come into the records at the same commit, before the instances that play them
+(`clip_writes::adopt_unrecorded`), and the clips stage adopts any it finds when an Edit writes the lists between two
+commits. It begins and ends a take's
 instances (a launch while the session records into the arrangement, an audio take's loop end, linear recording's start
 and end) in the take's copy, and reads its own there; the commit before every job brings each into the store with the
 instance Edits, so the arranger shows the take growing within a job. A take's undo is instance Edits by id: the clear at
