@@ -40,11 +40,26 @@
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
 namespace deluge::synth::fp {
 
-/// @brief A part's gains into a stereo mix (VoicePool::mix).
+/// @brief A part's gains into a stereo mix (VoicePool::render_into).
 struct StereoGain {
 	dsp::f32 left = 1.f;  ///< Into the left channel.
 	dsp::f32 right = 1.f; ///< Into the right channel.
 };
+
+/// @brief @p v itself: one lane's sum.
+[[nodiscard, gnu::always_inline]] inline dsp::f32 sum_lanes(dsp::f32 v) {
+	return v;
+}
+/// @brief The lanes of @p v added in lane order: ((l0 + l1) + l2) + l3.
+template <std::size_t N>
+[[nodiscard, gnu::always_inline]] inline dsp::f32 sum_lanes(const dsp::Pack<dsp::f32, N>& v) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	dsp::f32 sum = v.get(0);
+	for (std::size_t k = 1; k < N; ++k) {
+		sum = sum + v.get(k);
+	}
+	return sum;
+}
 
 template <class Chain, std::size_t kMaxBlock = 128>
 class VoicePool;
@@ -53,7 +68,9 @@ class VoicePool;
 /// @details **Tiers.** note_on, release and cull edit the pool between renders, under the host's exclusion; render is
 /// their only reader. **Block edge.** render first retires the parts that finished or faded, admits the parts noted on
 /// since, lays the banks out for the live count (moving lanes only when the shapes change, counted by moved_lanes()),
-/// writes every live part's block controls, then renders each live bank stage by stage over the whole block.
+/// writes every live part's block controls, then renders each live bank: the stages before kFusedFrom a whole block
+/// each, then the steppable rest fused, one sample at a time through every stage (render keeps each bank's block for
+/// output(); render_into adds it into a stereo mix as it goes, and never stores it).
 /// **Capacity** is given at construction with the storage that holds the Poly4 banks and the parts' records
 /// (storage_bytes(capacity) bytes, aligned to kStorageAlign); the pool never allocates or frees it, so its owner sizes
 /// each pool by its polyphony and places it. A pool is neither copied nor moved: its spans point into its storage.
@@ -164,19 +181,61 @@ public:
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
 		assert(n <= kMaxBlock);
+		edge(controls);
+		for_each_live_bank([&](auto& bank) { render_bank(bank, n, ToBuffer{&bank}); });
+		count_fades();
+	}
+
+	/// @brief Renders one block of @p n samples and adds every live part, times its gains, into @p left and @p right:
+	/// each bank's lanes summed in lane order as it renders, bank after bank (Poly4 banks, then the remainder). A
+	/// fused bank never stores its block, so output() does not read this block.
+	/// @param controls As render's.
+	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part after layout.
+	template <class Controls, class Gain>
+	void render_into(std::size_t n, const Controls& controls, const Gain& gain, std::span<dsp::f32> left,
+	                 std::span<dsp::f32> right) {
+		assert(n <= kMaxBlock && left.size() >= n && right.size() >= n);
+		edge(controls);
+		for_each_live_bank([&](auto& bank) {
+			using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
+			ToStereo<V> sink{.left = left.data(), .right = right.data()};
+			for (std::size_t k = 0; k < bank.part.size(); ++k) {
+				const StereoGain g = bank.part[k] == kEmpty ? StereoGain{.left = 0.f, .right = 0.f}
+				                                            : gain(std::as_const(parts_[bank.part[k]]));
+				set_lane_value(sink.left_gain, k, g.left);
+				set_lane_value(sink.right_gain, k, g.right);
+			}
+			render_bank(bank, n, sink);
+		});
+		count_fades();
+	}
+
+private:
+	/// The block edge: retire, admit, lay out, write the controls.
+	template <class Controls>
+	void edge(const Controls& controls) {
 		retire();
 		admit();
 		layout();
 		write_controls(controls);
+	}
+
+	/// @p f(bank) for each bank the layout uses, Poly4 banks first.
+	template <class F>
+	void for_each_live_bank(const F& f) {
 		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
-			render_bank(poly4_[b], n, ToBuffer{&poly4_[b]});
+			f(poly4_[b]);
 		}
 		if (shapes_.remainder == Width::POLY2) {
-			render_bank(poly2_, n, ToBuffer{&poly2_});
+			f(poly2_);
 		}
 		else if (shapes_.remainder == Width::MONO) {
-			render_bank(mono_, n, ToBuffer{&mono_});
+			f(mono_);
 		}
+	}
+
+	/// After a block: each leaving part's fade blocks counted, and whether it has faded.
+	void count_fades() {
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && parts_[s].leaving) {
 				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
@@ -187,6 +246,7 @@ public:
 		}
 	}
 
+public:
 	/// @brief Releases @p voice's parts: each stage's release hook, at once for a live part, at admission for a
 	/// waiting one.
 	void release(VoiceId voice) {
@@ -259,24 +319,6 @@ public:
 	/// @return The voices gone at the last render's edge: those whose last part retired, and those dropped (stolen,
 	/// faded) before they started.
 	[[nodiscard]] std::span<const VoiceId> retired_voices() const { return retired_.first(retired_count_); }
-
-	/// @brief Adds every live part's last block, times its slot's gains, into @p left and @p right, in slot order.
-	/// @param gains capacity() long, by slot.
-	void mix(std::size_t n, std::span<const StereoGain> gains, std::span<dsp::f32> left,
-	         std::span<dsp::f32> right) const {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		assert(gains.size() >= capacity_ && left.size() >= n && right.size() >= n);
-		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (!live_[s]) {
-				continue;
-			}
-			for (std::size_t i = 0; i < n; ++i) {
-				const dsp::f32 x = output(s, i);
-				left[i] += x * gains[s].left;
-				right[i] += x * gains[s].right;
-			}
-		}
-	}
 
 	/// @return The banks the last render used.
 	[[nodiscard]] Shapes shapes() const { return shapes_; }
@@ -757,6 +799,25 @@ private:
 			bank->buffer[i] = x;
 		}
 	};
+
+	/// The sink that adds a bank's lanes, times their gains, into a stereo mix: a parked lane's gain is 0.
+	template <class V>
+	struct ToStereo {
+		V left_gain{0.f};
+		V right_gain{0.f};
+		dsp::f32* left = nullptr;
+		dsp::f32* right = nullptr;
+		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			left[i] += sum_lanes(x * left_gain);   // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			right[i] += sum_lanes(x * right_gain); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+		}
+	};
+	static void set_lane_value(dsp::f32& v, std::size_t /*k*/, dsp::f32 x) { v = x; }
+	template <std::size_t N>
+	static void set_lane_value(dsp::Pack<dsp::f32, N>& v, std::size_t k, dsp::f32 x) {
+		v.set(k, x);
+	}
 
 	/// One bank's block: the stages before kFusedFrom a whole block each into the buffer, then the steppable tail
 	/// fused, each sample through every tail stage in order and into @p sink (`sink(i, x)`); with no tail, the buffer

@@ -556,9 +556,7 @@ private:
 			const float pan = values_.pan[l];
 			const synth::fp::StereoGain gain{.left = level * std::min(1.f, 1.f - pan),
 			                                 .right = level * std::min(1.f, 1.f + pan)};
-			std::array<synth::fp::StereoGain, kMaxPolyphony> gains{};
-			gains.fill(gain);
-			run.render(n, values, context_, notes_, std::span{gains}, out.left, out.right);
+			run.render(n, values, context_, notes_, gain, out.left, out.right);
 			if (!fading) {
 				run.for_each_retired([&](const void* pool, uint32_t voice) {
 					notes_.retire(pool, voice, [&](const Note& note) { report(note); });

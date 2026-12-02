@@ -26,7 +26,9 @@
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -133,6 +135,88 @@ const std::tuple<Ramp::Shared, Gate::Shared> kFakeShared{Ramp::Shared{.scale = 0
                                                          Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
 const std::tuple<Ramp::Shared, Countdown::Shared, Gate::Shared> kCountdownShared{
     Ramp::Shared{.scale = 0.5f}, Countdown::Shared{}, Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+
+/// What render_into gave for @p parts parts, against references from the same notes rendered to buffers.
+struct Mixed {
+	std::vector<f32> left;
+	std::size_t bank_order_differs = 0; ///< Samples unequal to the bank-order sum of the buffers.
+	f32 worst_against_slot_order = 0.f; ///< The largest |mix − slot-order sum| over the sum of |terms|.
+	std::size_t parked_lanes = 0;       ///< Lanes of live banks holding no part.
+};
+
+/// A part's mix gains: different per part, so a wrong lane's gain shows.
+StereoGain test_gain(const NoteOn& on) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	return {.left = 0.25f * on.note / 64.f, .right = 0.5f - (on.note / 512.f)};
+}
+
+/// @p parts notes into pool A through render_into and into a twin pool B through render; B's buffers summed bank by
+/// bank, lanes in order (the order render_into promises), and slot by slot.
+template <class P = Pool>
+Mixed mixed(std::size_t parts) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	auto a = std::make_unique<P>();
+	auto b = std::make_unique<P>();
+	a->set_shared(kShared);
+	b->set_shared(kShared);
+	for (std::size_t p = 0; p < parts; ++p) {
+		const NoteOn on{.note = 50.f + static_cast<f32>(p), .velocity = 0.9f - (0.05f * static_cast<f32>(p))};
+		std::ignore = a->note_on(on, static_cast<uint32_t>(p + 1));
+		std::ignore = b->note_on(on, static_cast<uint32_t>(p + 1));
+	}
+	Mixed m;
+	m.left.assign(kBlock, 0.f);
+	std::vector<f32> right(kBlock, 0.f);
+	a->render_into(kBlock, kAnyControls, [](const auto& part) { return test_gain(part.on); }, m.left, right);
+	b->render(kBlock, kAnyControls);
+	// The live parts by bank (Poly4 banks in order, then the remainder) and lane.
+	struct Placed {
+		int bank;
+		std::size_t lane;
+		std::size_t slot;
+		StereoGain gain;
+	};
+	std::vector<Placed> placed;
+	std::array<std::size_t, 8> lanes_used{};
+	b->for_each_part([&](std::size_t slot, const typename P::Part& part) {
+		const int bank = part.at.width == Width::POLY4 ? part.at.bank : 7;
+		placed.push_back({bank, part.at.lane, slot, test_gain(part.on)});
+		++lanes_used[static_cast<std::size_t>(bank)];
+	});
+	std::sort(placed.begin(), placed.end(),
+	          [](const Placed& x, const Placed& y) { return x.bank != y.bank ? x.bank < y.bank : x.lane < y.lane; });
+	const Shapes shapes = b->shapes();
+	const std::size_t remainder_lanes =
+	    shapes.remainder == Width::POLY2 ? 2 : (shapes.remainder == Width::MONO ? 1 : 0);
+	m.parked_lanes = (4 * shapes.poly4_banks()) + remainder_lanes - placed.size();
+	for (std::size_t i = 0; i < kBlock; ++i) {
+		f32 want_l = 0.f;
+		f32 want_r = 0.f;
+		f32 slot_l = 0.f;
+		f32 scale = 0.f;
+		for (std::size_t k = 0; k < placed.size();) {
+			const int bank = placed[k].bank;
+			f32 acc_l = b->output(placed[k].slot, i) * placed[k].gain.left;
+			f32 acc_r = b->output(placed[k].slot, i) * placed[k].gain.right;
+			for (++k; k < placed.size() && placed[k].bank == bank; ++k) {
+				acc_l = acc_l + (b->output(placed[k].slot, i) * placed[k].gain.left);
+				acc_r = acc_r + (b->output(placed[k].slot, i) * placed[k].gain.right);
+			}
+			want_l += acc_l;
+			want_r += acc_r;
+		}
+		b->for_each_part([&](std::size_t slot, const typename P::Part& part) {
+			const f32 term = b->output(slot, i) * test_gain(part.on).left;
+			slot_l += term;
+			scale += std::fabs(term);
+		});
+		m.bank_order_differs += (m.left[i] != want_l || right[i] != want_r) ? 1 : 0;
+		if (scale > 0.f) {
+			m.worst_against_slot_order = std::max(m.worst_against_slot_order, std::fabs(m.left[i] - slot_l) / scale);
+		}
+	}
+	return m;
+}
 
 } // namespace
 
@@ -414,33 +498,28 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(pool.retired_voices().size()).to_equal(std::size_t{1});
 			expect(pool.live_parts()).to_equal(std::size_t{0});
 		});
-		it("mixes each part by its gains, the same in every packing", _ {
-			for (const std::size_t parts : {std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{5}}) {
-				Pool pool;
-				pool.set_shared(kShared);
-				for (std::size_t p = 0; p < parts; ++p) {
-					std::ignore = pool.note_on({.note = 50.f + static_cast<f32>(p)}, static_cast<uint32_t>(p + 1));
-				}
-				pool.render(kBlock, fake_controls);
-				std::vector<StereoGain> gains(pool.capacity());
-				pool.for_each_part([&](std::size_t slot, const Pool::Part& part) {
-					gains[slot] = {.left = 0.25f * part.on.note / 64.f, .right = 0.5f};
-				});
-				std::vector<f32> left(kBlock, 0.f);
-				std::vector<f32> right(kBlock, 0.f);
-				pool.mix(kBlock, gains, left, right);
-				std::size_t differ = 0;
-				for (std::size_t i = 0; i < kBlock; ++i) {
-					f32 want_l = 0.f;
-					f32 want_r = 0.f;
-					pool.for_each_part([&](std::size_t slot, const Pool::Part& /*part*/) {
-						want_l += pool.output(slot, i) * gains[slot].left;
-						want_r += pool.output(slot, i) * gains[slot].right;
-					});
-					differ += (left[i] != want_l || right[i] != want_r) ? 1 : 0;
-				}
-				expect(differ).to_equal(std::size_t{0});
-				expect(left[kBlock - 1]).not_().to_equal(0.f);
+		it("renders into stereo as it renders, bank by bank with lanes in order, exactly", _ {
+			for (const std::size_t parts : {std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{5}, std::size_t{9}}) {
+				const Mixed m = mixed(parts);
+				expect(m.bank_order_differs).to_equal(std::size_t{0});
+				expect(m.left[kBlock - 1]).not_().to_equal(0.f);
+			}
+		});
+		it("stays within 2^-22 of the slot-order sum in every packing", _ {
+			for (const std::size_t parts : {std::size_t{2}, std::size_t{3}, std::size_t{5}, std::size_t{9}}) {
+				expect(mixed(parts).worst_against_slot_order).to_be_less_than(0x1p-22f);
+			}
+		});
+		it("adds nothing for a parked lane", _ {
+			// Three parts: one Poly4 bank with one lane parked; its sum is the three parts' alone.
+			const Mixed m = mixed(3);
+			expect(m.parked_lanes).to_equal(std::size_t{1});
+			expect(m.bank_order_differs).to_equal(std::size_t{0});
+		});
+		it("renders into stereo after a block-only last stage, from its buffer", _ {
+			for (const std::size_t parts : {std::size_t{1}, std::size_t{3}, std::size_t{5}}) {
+				expect(mixed<FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>>(parts).bank_order_differs)
+				    .to_equal(std::size_t{0});
 			}
 		});
 	});

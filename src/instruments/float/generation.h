@@ -218,23 +218,25 @@ struct LayerRun {
 			rebuild_shared(layer, values, context);
 		}
 	}
-	/// @brief Renders a block and mixes it into @p left and @p right by @p gains.
+	/// @brief Renders a block and adds every part into @p left and @p right by the layer's @p gain, as it renders.
 	void render(uint32_t n, std::span<const float> values, const RowContext& context, const NoteMap& notes,
-	            std::span<const synth::fp::StereoGain> gains, std::span<float> left, std::span<float> right) {
+	            synth::fp::StereoGain gain, std::span<float> left, std::span<float> right) {
 		std::visit(
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    using R = P::Row;
-				    p.pool->render(n, [&](const P::Pool::Part& part, P::Pool::Blocks& blocks) {
-					    PartInput input{.on = part.on};
-					    if (const Note* note = notes.find(p.pool, part.voice)) {
-						    input.tuning = note->tuning;
-						    input.brightness = note->brightness;
-						    input.pressure = note->pressure;
-					    }
-					    R::controls(p.shared, values, input, context, blocks);
-				    });
-				    p.pool->mix(n, gains.first(p.pool->capacity()), left, right);
+				    p.pool->render_into(
+				        n,
+				        [&](const P::Pool::Part& part, P::Pool::Blocks& blocks) {
+					        PartInput input{.on = part.on};
+					        if (const Note* note = notes.find(p.pool, part.voice)) {
+						        input.tuning = note->tuning;
+						        input.brightness = note->brightness;
+						        input.pressure = note->pressure;
+					        }
+					        R::controls(p.shared, values, input, context, blocks);
+				        },
+				        [&](const P::Pool::Part& /*part*/) { return gain; }, left, right);
 			    }
 		    },
 		    pool);
