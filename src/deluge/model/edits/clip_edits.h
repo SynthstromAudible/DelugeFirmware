@@ -40,9 +40,11 @@ public:
 	/// @param index  Its place in the session list.
 	/// @param source A clip to clone; none re-adds the hibernated clip @p id.
 	/// @param id     The id to add it under (an undo's: the hibernated clip is taken back); none mints one.
+	/// @param launch_macros The session macro slots (a bit each) to point at the clip once added: an undo's, the slots
+	///                      that launched it before its removal.
 	AddClip(project::TrackId track, int32_t index, std::optional<project::ClipId> source = {},
-	        std::optional<project::ClipId> id = {})
-	    : track_(track), index_(index), source_(source), id_(id) {}
+	        std::optional<project::ClipId> id = {}, uint8_t launch_macros = 0)
+	    : track_(track), index_(index), source_(source), id_(id), launch_macros_(launch_macros) {}
 	AddClip(const AddClip&) = delete;
 	AddClip& operator=(const AddClip&) = delete;
 	/// Lets go of the clip the hibernation keeps for its id when it was never applied and holds that right
@@ -50,7 +52,8 @@ public:
 	/// cleared before a song goes.
 	~AddClip() override;
 
-	/// @return A RemoveClip of it; Error::BUG when it names no source the model holds and no hibernated clip.
+	/// @return A RemoveClip of it; Error::BUG when it names no source the model holds and no hibernated clip, and
+	///         Error::INSUFFICIENT_RAM when there is no room for the clip, each with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its bytes, and the hibernated clip's it may re-add.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
@@ -65,6 +68,7 @@ private:
 	int32_t index_;
 	std::optional<project::ClipId> source_;
 	std::optional<project::ClipId> id_;
+	uint8_t launch_macros_;
 	bool applied_{false};
 	::Song* song_{nullptr}; ///< The song whose hibernated clip it lets go of when dropped unapplied; null for none.
 };
@@ -82,7 +86,8 @@ public:
 	    : clip_(clip), arrangement_at_(arrangement_at), arrangement_section_(arrangement_section) {}
 
 	/// @return A ClipToSession of it at its place, for a clip with instances; else an AddClip of it under its id, at
-	///         its place on its track. Error::BUG for a clip the session list does not hold.
+	///         its place on its track; either restoring the session macros that launched it. Error::BUG for a clip the
+	///         session list does not hold.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -116,11 +121,13 @@ public:
 	/// @param clip    An arrangement-only clip.
 	/// @param index   Its place in the session list.
 	/// @param section The section it takes there.
-	ClipToSession(project::ClipId clip, int32_t index, uint8_t section)
-	    : clip_(clip), index_(index), section_(section) {}
+	/// @param launch_macros The session macro slots (a bit each) to point at the clip once in the session.
+	ClipToSession(project::ClipId clip, int32_t index, uint8_t section, uint8_t launch_macros = 0)
+	    : clip_(clip), index_(index), section_(section), launch_macros_(launch_macros) {}
 
 	/// @return A RemoveClip of it back to its place and section in the arrangement-only list; Error::BUG for a clip
-	///         that list does not hold.
+	///         that list does not hold, and Error::INSUFFICIENT_RAM when the session has no room, each with nothing
+	///         changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -129,6 +136,7 @@ private:
 	project::ClipId clip_;
 	int32_t index_;
 	uint8_t section_;
+	uint8_t launch_macros_;
 };
 
 } // namespace deluge::edits

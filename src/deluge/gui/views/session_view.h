@@ -63,7 +63,9 @@ public:
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
-	void removeClip(Clip* clip);
+	/// @param gesture The user's delete: one undo step where it can be (see Song::removeSessionClip), else the history
+	///                cleared.
+	void removeClip(Clip* clip, bool gesture = false);
 	void redrawClipsOnScreen(bool doRender = true);
 	uint32_t getMaxZoom() override;
 	void cloneClip(uint8_t yDisplayFrom, uint8_t yDisplayTo);

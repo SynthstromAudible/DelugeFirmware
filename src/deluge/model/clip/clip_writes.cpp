@@ -114,6 +114,7 @@ void adopt_all(::Song& song) {
 }
 
 void adopt_unrecorded(::Song& song) {
+	RecordOperation operation{song}; // the render adds its takes to these lists: it is held off while they are read
 	const std::vector<ClipId>& removed = song.live.clip_stage.removed;
 	for (const ClipArray* array : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
 		for (::Clip* clip : *array) {

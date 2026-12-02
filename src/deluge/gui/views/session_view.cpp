@@ -479,9 +479,8 @@ moveAfterClipInstance:
 			Clip* clip = getClipForLayout();
 
 			if (clip != nullptr) {
-				actionLogger.deleteAllLogs();
 				clipPressEnded();
-				removeClip(clip);
+				removeClip(clip, true);
 			}
 		}
 	}
@@ -928,7 +927,6 @@ removePendingOverdub:
 						return ActionResult::DEALT_WITH;
 					}
 
-					actionLogger.deleteAllLogs();
 					cloneClip(selectedClipYDisplay, yDisplay);
 					goto justEndClipPress;
 				}
@@ -1499,7 +1497,9 @@ ActionResult SessionView::verticalScrollOneSquare(int32_t direction) {
 		deluge::edits::MoveClip move{deluge::project::ClipId{currentSong->live.clips.session_clips[oldIndex]->id()},
 		                             newIndex};
 		(void)deluge::edits::apply(ctx, move,
-		                           deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
+		                           deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                                      .addition = ActionAddition::NOT_ALLOWED,
+		                                                      .break_history_without_step = true});
 	}
 
 	currentSong->persistentView.songViewYScroll += direction;
@@ -1882,7 +1882,7 @@ void SessionView::replaceInstrumentClipWithAudioClip(Clip* clip) {
 	requestRendering(this, 1 << selectedClipYDisplay, 1 << selectedClipYDisplay);
 }
 
-void SessionView::removeClip(Clip* clip) {
+void SessionView::removeClip(Clip* clip, bool gesture) {
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager(
 	    "E373", "H373"); // Trying to narrow down H067 that Leo got, below.
 
@@ -1917,7 +1917,7 @@ void SessionView::removeClip(Clip* clip) {
 	clip->stopAllNotesPlaying(currentSong); // Stops any MIDI-controlled auditioning / stuck notes
 
 	midiFollow.removeClip(clip);
-	currentSong->removeSessionClip(clip, clipIndex, false, true);
+	currentSong->removeSessionClip(clip, clipIndex, false, gesture);
 
 	if (playbackHandler.isEitherClockActive() && currentPlaybackMode == &session) {
 		session.launchSchedulingMightNeedCancelling();

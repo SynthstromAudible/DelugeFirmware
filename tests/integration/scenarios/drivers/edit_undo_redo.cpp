@@ -2351,7 +2351,9 @@ void kitRowGesturesTarget(Song* song) {
 }
 
 /// The session view's clip gestures as undo steps: a clone, the delete of a clip whose track keeps another, and a
-/// clip dragged up one place. Each undone and redone, with the same clip object back each time.
+/// clip dragged up one place. Each undone and redone, with the same clip object back each time. The arranger's move to
+/// the session reads its pressed pad, so its Edit is pinned by clip_edits_spec; the gestures that make or drop a track,
+/// the grid's and the delete of a clip with arrangement instances are not undoable yet.
 void clipListsTarget(Song* song) {
 	ClipArray& session = song->live.clips.session_clips;
 	int32_t at = -1;
@@ -2388,6 +2390,9 @@ void clipListsTarget(Song* song) {
 	check(actionLogger.firstAction[BEFORE] != nullptr, "clone: an undo step");
 	Clip* clone = std::ssize(session) > at + 1 ? session[at + 1] : nullptr;
 	check(clone != nullptr && clone != source && clone->output == source->output, "clone: on the source's track");
+	check(clone != nullptr && clone->type == ClipType::INSTRUMENT
+	          && totalNotes(static_cast<InstrumentClip*>(clone)) == totalNotes(static_cast<InstrumentClip*>(source)),
+	      "clone: the source's notes");
 	check_topology("clone");
 	revert_checked(BEFORE, false, false);
 	check(ids() == before, "clone: undone");
@@ -2395,12 +2400,14 @@ void clipListsTarget(Song* song) {
 	check(ids() == cloned && session[at + 1] == clone, "clone: redone, the same clip");
 
 	if (clone != nullptr) {
-		sessionView.removeClip(clone);
+		sessionView.removeClip(clone, true);
 		check(ids() == before, "delete: the clip goes");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "delete: an undo step");
 		check_topology("delete");
 		revert_checked(BEFORE, false, false);
 		check(ids() == cloned && session[at + 1] == clone, "delete: undone, the same clip back");
+		check(totalNotes(static_cast<InstrumentClip*>(clone)) == totalNotes(static_cast<InstrumentClip*>(source)),
+		      "delete: undone, its notes kept");
 		revert_checked(AFTER, false, false);
 		check(ids() == before, "delete: redone");
 		revert_checked(BEFORE, false, false);

@@ -43,13 +43,27 @@ std::vector<uint32_t> record_ids(const deluge::project::model_vector<ClipId>& li
 	return ids;
 }
 
-/// Whether @p song's records hold what a rebuild from its runtime reads: both lists and each clip's track.
-bool records_match_runtime(Song& song) {
+/// A topology's clip lists and clips flattened for comparison: the session ids, a separator, the arrangement-only ids,
+/// a separator, then each clip's id and track.
+std::vector<uint32_t> clip_shape(const deluge::project::Topology& topology) {
+	constexpr uint32_t kSeparator = 0xFFFFFFFF;
+	std::vector<uint32_t> shape = record_ids(topology.session_clips);
+	shape.push_back(kSeparator);
+	for (const uint32_t id : record_ids(topology.arrangement_only_clips)) {
+		shape.push_back(id);
+	}
+	shape.push_back(kSeparator);
+	for (const auto& [id, clip] : topology.clips) {
+		shape.push_back(std::to_underlying(id));
+		shape.push_back(std::to_underlying(clip.track));
+	}
+	return shape;
+}
+
+/// The clip shape a rebuild from @p song's runtime reads.
+std::vector<uint32_t> runtime_shape(Song& song) {
 	deluge::project::Topology scratch = song.project.topology;
-	const deluge::project::Topology read = deluge::bridge::read_topology(song, scratch);
-	const deluge::project::Topology& records = song.project.topology;
-	return read.session_clips == records.session_clips && read.arrangement_only_clips == records.arrangement_only_clips
-	       && read.clips == records.clips;
+	return clip_shape(deluge::bridge::read_topology(song, scratch));
 }
 
 TrackId track_of(const spec::SongFixture& f) {
@@ -80,7 +94,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(clone).not_().to_equal(static_cast<Clip*>(f.clip));
 		expect(clone->output).to_equal(static_cast<Output*>(f.instrument));
 		expect(clone->loopLength()).to_equal(f.clip->loopLength());
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
 	it("hibernates a clip an Edit removed, and takes the same object back when one re-adds its id, stopped", _ {
@@ -91,7 +105,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		clip_writes::remove(*f.song, id);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(f.song->live.clip_hibernation.holds(id)).to_equal(true);
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 		clip_writes::insert_session(*f.song, id, track_of(f), 0);
 		expect(runtime_ids(f.song->live.clips.session_clips))
 		    .to_equal(std::vector<uint32_t>{std::to_underlying(id), f.clip->id()});
@@ -99,7 +113,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(clip->output).to_equal(static_cast<Output*>(f.instrument));
 		expect(clip->activeIfNoSolo).to_equal(false);
 		expect(f.song->live.clip_hibernation.holds(id)).to_equal(false);
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
 	it("puts the runtime session list in the model's order", _ {
@@ -107,7 +121,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		Clip* clip = second_clip(f);
 		clip_writes::move_session(*f.song, ClipId{clip->id()}, 0);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{clip->id(), f.clip->id()});
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
 	it("moves a clip to the arrangement-only list and back", _ {
@@ -123,7 +137,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		clip_writes::to_session(*f.song, id, 0);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{clip->id(), f.clip->id()});
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(std::size_t{0});
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
 	it("leaves the runtime alone after a record-only write, whatever the lists hold", _ {
@@ -144,7 +158,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		clip_writes::move_session(*f.song, ClipId{clip->id()}, 0);
 		expect(f.song->live.clip_hibernation.holds(ClipId{take->id()})).to_equal(false);
 		expect(f.song->live.clips.session_clips.getIndexForClip(take)).not_().to_equal(-1);
-		expect(records_match_runtime(*f.song)).to_equal(true);
+		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 });
 // clang-format on

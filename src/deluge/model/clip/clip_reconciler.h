@@ -34,8 +34,7 @@ struct ClipStagePending {
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
 	/// The clips Edits took out of the model: the only runtime clips the stage stops and hibernates. Any other runtime
-	///        clip the records lack is one the render made since the last commit, which the stage adopts where it
-	///        stands.
+	/// clip the records lack is one the render made since the last commit, which the stage adopts where it stands.
 	std::vector<project::ClipId> removed;
 };
 

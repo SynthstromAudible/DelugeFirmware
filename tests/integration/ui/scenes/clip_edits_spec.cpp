@@ -9,6 +9,7 @@
 #include "model/song/song.h"
 #include "project/topology/topology.h"
 
+#include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -38,6 +39,15 @@ std::vector<uint32_t> ids_of(const ClipArray& array) {
 	return ids;
 }
 
+/// How many notes @p clip holds, over all its rows.
+size_t notes_of(const Clip* clip) {
+	size_t count = 0;
+	for (const NoteRow& row : static_cast<const InstrumentClip*>(clip)->noteRows) {
+		count += row.notes.size();
+	}
+	return count;
+}
+
 TrackId track_of(const spec::SongFixture& f) {
 	return TrackId{f.instrument->id().value_or(0)};
 }
@@ -48,8 +58,11 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 	return inverse ? std::move(*inverse) : Inverse{};
 }
 
-/// Adds a clone of @p f's clip at the end of the session list; its inverse is dropped.
+/// Adds a clone of @p f's clip, which holds three notes, at the end of the session list; its inverse is dropped.
 Clip* add_clone(spec::SongFixture& f) {
+	for (int32_t pos : {0, 24, 48}) {
+		spec::add_note(f.clip, 60, pos, 12);
+	}
 	Context ctx{*f.song, f.song->project};
 	AddClip add{track_of(f), 1, ClipId{f.clip->id()}};
 	(void)applied(ctx, add);
@@ -63,6 +76,8 @@ describe clip_edits("the clip Edits and their inverses", ${
 	it("adds a clone of a clip, and its inverse removes it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(f.clip->loopLength() * 2);
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 64, 24, 12);
 		Context ctx{*f.song, f.song->project};
 		AddClip add{track_of(f), 0, ClipId{f.clip->id()}};
 		Inverse undo = applied(ctx, add);
@@ -72,7 +87,9 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{id, f.clip->id()});
 		Clip* clone = f.song->live.clips.session_clips[0];
 		expect(clone->loopLength()).to_equal(f.clip->loopLength());
-		expect(f.song->project.topology.track_of(ClipId{id}) == std::optional{track_of(f)}).to_equal(true);
+		expect(notes_of(clone)).to_equal(size_t{2});
+		expect(std::to_underlying(f.song->project.topology.track_of(ClipId{id}).value_or(TrackId{0})))
+		    .to_equal(std::to_underlying(track_of(f)));
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(f.song->live.clip_hibernation.holds(ClipId{id})).to_equal(true);
@@ -92,8 +109,10 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clip->id()});
 		expect(f.song->live.clips.session_clips[1]).to_equal(clip);
+		expect(notes_of(clip)).to_equal(size_t{3});
 		expect(clip->output).to_equal(static_cast<Output*>(f.instrument));
-		expect(f.song->project.topology.track_of(id) == std::optional{track_of(f)}).to_equal(true);
+		expect(std::to_underlying(f.song->project.topology.track_of(id).value_or(TrackId{0})))
+		    .to_equal(std::to_underlying(track_of(f)));
 	});
 
 	it("moves a clip with arrangement instances to the arrangement-only list, and its inverse back to its place", _ {
@@ -111,6 +130,23 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clip->id()});
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(std::size_t{0});
+	});
+
+	it("points the session macros that launched a removed clip at it again when the removal is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clip = add_clone(f);
+		auto& macros = f.song->project.arrangement.session_macros;
+		macros[2].kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
+		macros[2].clip_id = clip->id();
+		Context ctx{*f.song, f.song->project};
+		RemoveClip remove{ClipId{clip->id()}};
+		Inverse undo = applied(ctx, remove);
+		expect(static_cast<int32_t>(macros[2].kind))
+		    .to_equal(static_cast<int32_t>(deluge::project::SessionMacroKind::NO_MACRO));
+		(void)applied(ctx, *undo);
+		expect(static_cast<int32_t>(macros[2].kind))
+		    .to_equal(static_cast<int32_t>(deluge::project::SessionMacroKind::CLIP_LAUNCH));
+		expect(macros[2].clip_id.value_or(0)).to_equal(clip->id());
 	});
 
 	it("moves a clip within the session list, and its inverse moves it back", _ {

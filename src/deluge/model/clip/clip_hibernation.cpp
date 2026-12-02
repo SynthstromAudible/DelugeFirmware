@@ -19,6 +19,8 @@
 
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
@@ -56,6 +58,12 @@ void ClipHibernation::let_go(::Song& song, project::ClipId id) {
 	if (clip == nullptr) {
 		return;
 	}
+	// An arrangement take's spare goes with it, as Song::deleteClipObject frees it
+	if (clip->type == ClipType::AUDIO) {
+		if (AudioClip* spare = static_cast<AudioClip*>(clip)->spare.exchange(nullptr)) {
+			song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
+		}
+	}
 	// Detached already, with its output kept for a re-add: only what Clip::prepareForDestruction would still find
 	// to do is left (its parked params), then its mappings, then the retire.
 	song.deleteBackedUpParamManagersForClip(clip);
@@ -76,7 +84,16 @@ std::size_t ClipHibernation::memory_bytes(project::ClipId id) const noexcept {
 	if (at == clips_.end()) {
 		return 0;
 	}
-	return at->second->type == ClipType::AUDIO ? sizeof(AudioClip) : sizeof(InstrumentClip);
+	if (at->second->type == ClipType::AUDIO) {
+		return sizeof(AudioClip);
+	}
+	// Its rows and their notes, the bulk of a sequenced clip; its params are counted with its output's
+	const auto& clip = static_cast<const InstrumentClip&>(*at->second);
+	std::size_t bytes = sizeof(InstrumentClip);
+	for (const NoteRow& row : clip.noteRows) {
+		bytes += sizeof(NoteRow) + row.notes.size() * sizeof(Note);
+	}
+	return bytes;
 }
 
 } // namespace deluge::model

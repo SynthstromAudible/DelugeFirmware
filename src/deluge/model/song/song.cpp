@@ -5509,6 +5509,19 @@ gotAnInstrument:
 }
 
 void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically, bool undoable) {
+	// A gesture's delete of a clip whose track keeps another, that no arrangement instance plays and that is no pending
+	// overdub is a RemoveClip alone, one undo step, the clips stage hibernating the clip. A track's last clip takes its
+	// track with it, which waits for the track Edits; a clip with instances may need unique clones of them made. Such a
+	// gesture's delete, which records nothing, clears the history instead.
+	bool track_keeps_another = false;
+	for (Clip* other : AllClips::everywhere(this)) {
+		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
+	}
+	const bool by_edit =
+	    undoable && !clip->isPendingOverdub && !clip->output->clipHasInstance(*this, clip) && track_keeps_another;
+	if (undoable && !by_edit) {
+		actionLogger.deleteAllLogs();
+	}
 
 	// If this is the current Clip for the ClipView...
 	if (runtimeView.currentClip == clip) {
@@ -5584,30 +5597,17 @@ lookAtNextOne:
 	int32_t amountOfStuffAbove = topYDisplay - clipYDisplay;
 	int32_t amountOfStuffBelow = clipYDisplay - bottomYDisplay;
 
-	// A gesture's delete of a clip whose track keeps another is a RemoveClip alone, one undo step, the clips stage
-	// hibernating the clip. A track's last clip takes its track with it, which waits for the track Edits; a clip with
-	// instances may need unique clones of them made.
-	bool track_keeps_another = false;
-	for (Clip* other : AllClips::everywhere(this)) {
-		track_keeps_another = track_keeps_another || (other != clip && other->output == output);
-	}
-	const bool by_edit = undoable && !foundAtLeastOneInstanceInArranger && track_keeps_another;
 	if (by_edit) {
 		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
 		(void)deluge::edits::apply(ctx, remove,
 		                           deluge::edits::StepOpening{ActionType::CLIP_DELETE, ActionAddition::NOT_ALLOWED});
 	}
-	else {
-		removeSessionClipLowLevel(clip, clipIndex);
-	}
 
 	// If there was at least one instance, don't properly delete the Clip - just put it in the arranger only. But do
-	// stop it playing!
-	if (by_edit) {
-		// Hibernated by the clips stage
-	}
+	// stop it playing! One record write, so no table is published with the clip in neither list.
 	else if (foundAtLeastOneInstanceInArranger) {
-
+		deluge::model::RecordOperation operation{*this};
+		removeSessionClipLowLevel(clip, clipIndex);
 		(void)live.clips.arrangement_only_clips.insertClipAt((InstrumentClip*)clip, 0);
 		deluge::model::clip_writes::adopt(*this, *clip);
 		clip->setSection(255);
@@ -5615,6 +5615,7 @@ lookAtNextOne:
 
 	// Otherwise, delete as usual
 	else {
+		removeSessionClipLowLevel(clip, clipIndex);
 		deleteClipObject(clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
 	}
 

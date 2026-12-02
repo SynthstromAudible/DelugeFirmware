@@ -21,6 +21,7 @@
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/song/song.h"
+#include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/song.h"
@@ -46,6 +47,34 @@ using project::Topology;
 	return ctx.model.resolveClip(project::ClipAddress{std::to_underlying(clip)});
 }
 
+/// The session macro slots that launch @p clip, a bit each.
+[[nodiscard]] uint8_t launch_macros_of(const project::Song& model, ClipId clip) {
+	uint8_t slots = 0;
+	for (size_t i = 0; i < model.arrangement.session_macros.size(); i++) {
+		const project::SessionMacro& macro = model.arrangement.session_macros[i];
+		if (macro.kind == project::SessionMacroKind::CLIP_LAUNCH && macro.clip_id == std::to_underlying(clip)) {
+			slots |= static_cast<uint8_t>(1U << i);
+		}
+	}
+	return slots;
+}
+
+/// Points the session macro slots in @p slots (a bit each) at launching @p clip.
+void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
+	for (size_t i = 0; i < model.arrangement.session_macros.size(); i++) {
+		if ((slots & (1U << i)) != 0) {
+			model.arrangement.session_macros[i].kind = project::SessionMacroKind::CLIP_LAUNCH;
+			model.arrangement.session_macros[i].clip_id = std::to_underlying(clip);
+		}
+	}
+}
+
+/// Room in the runtime session list for one clip more, made before any record is written so a clip the stage adds
+/// always has a place.
+[[nodiscard]] bool room_in_session(Context& ctx) {
+	return ctx.song.live.clips.session_clips.reserveExtra(1).has_value();
+}
+
 /// Whether an arrangement instance of any track plays @p clip.
 [[nodiscard]] bool has_instances(const Topology& topology, ClipId clip) {
 	return std::ranges::any_of(topology.tracks, [&](const project::Track& track) {
@@ -68,12 +97,20 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
+	if (!room_in_session(ctx)) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
 	const ClipId id = id_ ? *id_ : topology.mint_clip();
 	Inverse inverse = make_inverse<RemoveClip>(id);
 	if (clones) {
 		model::clone_source(ctx.song, id, *source_);
 	}
 	model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	if (!topology.clips.contains(id)) {
+		return std::unexpected(
+		    Error::INSUFFICIENT_RAM); // the stage had nothing to make it from: the records dropped it
+	}
+	point_launch_macros(ctx.model, id, launch_macros_);
 	id_ = id;
 	applied_ = true;
 	return inverse;
@@ -92,17 +129,18 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	if (!at || !track) {
 		return std::unexpected(Error::BUG);
 	}
+	const uint8_t launch_macros = launch_macros_of(ctx.model, clip_);
 	if (has_instances(topology, clip_)) {
 		project::DocClip* record = record_of(ctx, clip_);
 		if (record == nullptr) {
 			return std::unexpected(Error::BUG);
 		}
-		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section);
+		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section, launch_macros);
 		record->section = arrangement_section_;
 		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
 		return inverse;
 	}
-	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_});
+	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_}, launch_macros);
 	if (inverse) {
 		static_cast<AddClip*>(inverse.get())->lets_go_of_hibernated(ctx.song);
 	}
@@ -126,9 +164,13 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	if (!at || record == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
+	if (!room_in_session(ctx)) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
 	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);
 	record->section = section_;
 	model::clip_writes::to_session(ctx.song, clip_, index_);
+	point_launch_macros(ctx.model, clip_, launch_macros_);
 	return inverse;
 }
 

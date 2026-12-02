@@ -17,6 +17,8 @@
 
 #include "model/clip/clip_reconciler.h"
 
+#include "base/panic.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -101,7 +103,7 @@ void leave_session(::Song& song, ::Clip& clip) {
 /// Stops @p clip, still in its list (unsoloing reads the session's clips).
 void stop(::Song& song, ::Clip& clip) {
 	if (song.getCurrentClip() == &clip) {
-		song.setCurrentClip(nullptr);
+		song.runtimeView.currentClip = nullptr; // not setCurrentClip(): that would keep it as the previous clip
 	}
 	clip.stopAllNotesPlaying(&song);
 	midiFollow.removeClip(&clip);
@@ -121,13 +123,15 @@ void detach(::Song& song, ::Clip& clip) {
 	}
 }
 
-/// Gives @p array exactly @p clips, in order; nothing when it holds them already.
+/// Room in @p array for @p count clips.
+[[nodiscard]] bool room_for(ClipArray& array, size_t count) {
+	return count <= array.size() || array.reserveExtra(static_cast<int32_t>(count - array.size())).has_value();
+}
+
+/// Gives @p array exactly @p clips, in order (room made beforehand); nothing when it holds them already.
 void set_list(ClipArray& array, std::span<::Clip* const> clips) {
 	if (std::ranges::equal(array, clips)) {
 		return;
-	}
-	if (clips.size() > array.size() && !array.reserveExtra(static_cast<int32_t>(clips.size() - array.size()))) {
-		return; // no memory: the lists stay as they were, and the records name what the runtime lacks
 	}
 	array.clear();
 	for (::Clip* clip : clips) {
@@ -151,6 +155,12 @@ void reconcile_clips(::Song& song) {
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
+	// Room first, so nothing below is left half done: with none, the records go back to what the runtime holds
+	if (!room_for(song.live.clips.session_clips, topology.session_clips.size())
+	    || !room_for(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips.size())) {
+		clip_writes::adopt_all(song);
+		return;
+	}
 	const std::vector<::Clip*> before = runtime_clips(song);
 	std::vector<::Clip*> brought;
 
@@ -160,6 +170,12 @@ void reconcile_clips(::Song& song) {
 			return clip;
 		}
 		const auto source = std::ranges::find(sources, id, &std::pair<ClipId, ClipId>::first);
+#if ALPHA_OR_BETA_VERSION
+		if (source == sources.end()) {
+			// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
+			FREEZE_WITH_ERROR("E482");
+		}
+#endif
 		::Clip* original = source != sources.end() ? find(before, source->second) : nullptr;
 		::Clip* clip = original != nullptr ? clone_of(song, *original, id) : nullptr;
 		if (clip != nullptr) {

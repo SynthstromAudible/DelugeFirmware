@@ -226,8 +226,10 @@ void ArrangerView::moveClipToSession() {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			const auto section = static_cast<uint8_t>(currentSong->getLowestSectionWithNoSessionClipForOutput(output));
 			deluge::edits::ClipToSession move{deluge::project::ClipId{clip->id()}, intendedIndex, section};
-			const Error error = deluge::edits::apply(
-			    ctx, move, deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
+			const Error error = deluge::edits::apply(ctx, move,
+			                                         deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                                                    .addition = ActionAddition::NOT_ALLOWED,
+			                                                                    .break_history_without_step = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 				return;
