@@ -67,6 +67,18 @@ public:
 	using Blocks = std::tuple<typename Stages::template BlockT<dsp::f32>...>; ///< One part's block controls.
 	using Chain = std::tuple<Stages...>;                                      ///< The stages, in order.
 
+	/// @brief The first stage of the steppable tail: every stage from it on steps, and a bank runs them fused, one
+	/// sample at a time; the stages before it render a whole block each. sizeof...(Stages) when the last stage does
+	/// not step.
+	static constexpr std::size_t kFusedFrom = [] {
+		constexpr std::array<bool, sizeof...(Stages)> kSteps{steppable_stage<Stages>...};
+		std::size_t k = kSteps.size();
+		while (k > 0 && kSteps[k - 1]) {
+			--k;
+		}
+		return k;
+	}();
+
 	/// @brief Where a part's lane is.
 	struct Address {
 		Width width = Width::NONE; ///< NONE while unplaced.
@@ -157,13 +169,13 @@ public:
 		layout();
 		write_controls(controls);
 		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
-			render_bank(poly4_[b], n);
+			render_bank(poly4_[b], n, ToBuffer{&poly4_[b]});
 		}
 		if (shapes_.remainder == Width::POLY2) {
-			render_bank(poly2_, n);
+			render_bank(poly2_, n, ToBuffer{&poly2_});
 		}
 		else if (shapes_.remainder == Width::MONO) {
-			render_bank(mono_, n);
+			render_bank(mono_, n, ToBuffer{&mono_});
 		}
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && parts_[s].leaving) {
@@ -732,14 +744,89 @@ private:
 		}
 	}
 
+	template <std::size_t I>
+	using Stage = std::tuple_element_t<I, Chain>;
+
+	/// The sink that keeps a bank's block in its buffer, for output().
 	template <class B>
-	void render_bank(B& bank, std::size_t n) {
+	struct ToBuffer {
+		static constexpr bool kKeepsBuffer = true;
+		B* bank;
+		template <class V>
+		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
+			bank->buffer[i] = x;
+		}
+	};
+
+	/// One bank's block: the stages before kFusedFrom a whole block each into the buffer, then the steppable tail
+	/// fused, each sample through every tail stage in order and into @p sink (`sink(i, x)`); with no tail, the buffer
+	/// into @p sink.
+	template <class B, class Sink>
+	void render_bank(B& bank, std::size_t n, const Sink& sink) {
 		auto io = std::span{bank.buffer.data(), n};
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(Stages::render_block(std::get<I>(shared_), std::get<I>(bank.coefficients), std::get<I>(bank.block),
-			                      std::get<I>(bank.state), io),
+			(Stage<I>::render_block(std::get<I>(shared_), std::get<I>(bank.coefficients), std::get<I>(bank.block),
+			                        std::get<I>(bank.state), io),
 			 ...);
-		}(std::index_sequence_for<Stages...>{});
+		}(std::make_index_sequence<kFusedFrom>{});
+		if constexpr (kFusedFrom < sizeof...(Stages)) {
+			render_tail(bank, n, sink, std::make_index_sequence<sizeof...(Stages) - kFusedFrom>{});
+		}
+		else if constexpr (!requires { Sink::kKeepsBuffer; }) {
+			for (std::size_t i = 0; i < n; ++i) {
+				sink(i, bank.buffer[i]);
+			}
+		}
+	}
+
+	/// The steppable tail, stages kFusedFrom + J: each block's begin, then runs split at the least run any tail
+	/// stage's lanes have; in a run each stage's state is stepped as a loop copy (what its step touches), as Poly
+	/// steps a kernel, and written back after.
+	template <class B, class Sink, std::size_t... J>
+	void render_tail(B& bank, std::size_t n, const Sink& sink, std::index_sequence<J...> /*tail*/) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
+		constexpr std::size_t kF = kFusedFrom;
+		const auto prepared =
+		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
+		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
+		with_steppers(std::index_sequence<kF + J...>{}, [&](const auto&... steppers) {
+			std::size_t i = 0;
+			while (i < n) {
+				std::size_t m = n - i;
+				((m = Stage<kF + J>::run_length(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
+				                                std::get<kF + J>(bank.state), m)),
+				 ...);
+				(Stage<kF + J>::prepare_run(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
+				                            std::get<kF + J>(bank.state), m),
+				 ...);
+				auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
+				for (const std::size_t end = i + m; i < end; ++i) {
+					V x{0.f};
+					if constexpr (kF > 0) {
+						x = bank.buffer[i];
+					}
+					((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients), std::get<kF + J>(bank.block),
+					                                std::get<J>(prepared), std::get<J>(looped), x)),
+					 ...);
+					sink(i, x);
+				}
+				(dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
+			}
+		});
+	}
+
+	/// Calls @p f with the steppers of stages K..., each stage's mode fixed by its with_stepper.
+	template <std::size_t K, std::size_t... Rest, class F, class... Got>
+	void with_steppers(std::index_sequence<K, Rest...> /*stages*/, const F& f, const Got&... got) const {
+		Stage<K>::with_stepper(std::get<K>(shared_), [&](const auto& stepper) {
+			if constexpr (sizeof...(Rest) == 0) {
+				f(got..., stepper);
+			}
+			else {
+				with_steppers(std::index_sequence<Rest...>{}, f, got..., stepper);
+			}
+		});
 	}
 
 	CostTable costs_;

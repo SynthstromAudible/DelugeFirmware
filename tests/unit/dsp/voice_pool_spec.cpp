@@ -82,6 +82,84 @@ struct HeapPool {
 	Pool pool;
 };
 
+/// Pools of the fake stages, fused and stage by stage (BlockOnly hides the step form).
+template <class... S>
+using FakePool = OwnedPool<std::tuple<S...>, 16, kBlock>;
+using pool_fake::BlockOnly;
+using pool_fake::Countdown;
+using pool_fake::Gate;
+using pool_fake::Ramp;
+
+/// Controls for any fake chain that starts with a Ramp and ends with a Gate: as fake_controls.
+template <class Part, class Blocks>
+void any_controls(const Part& part, Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	std::get<0>(blocks).step = part.on.note * 0.001f;
+	std::get<std::tuple_size_v<Blocks> - 1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
+}
+
+/// Samples compared and samples whose bits differ.
+struct Diff {
+	std::size_t compared = 0;
+	std::size_t differing = 0;
+	std::size_t layout_differs = 0; ///< Notes given different voices, or blocks with different live counts.
+};
+
+/// Pools @p A and @p B fed one script in blocks of @p n: notes every other block, a two-part unison voice, a release,
+/// then more notes than the pool holds (steals); every live part's samples compared each block, slot for slot.
+template <class A, class B>
+Diff fused_against(const typename A::Shared& shared, std::size_t n, std::size_t blocks = 14) {
+	auto a = std::make_unique<A>();
+	auto b = std::make_unique<B>();
+	a->set_shared(shared);
+	b->set_shared(shared);
+	Diff d;
+	uint32_t order = 0;
+	auto on = [&](NoteOn note) {
+		++order;
+		const auto va = a->note_on(note, order);
+		const auto vb = b->note_on(note, order);
+		d.layout_differs += va != vb ? 1 : 0;
+		return va;
+	};
+	uint32_t first = 0;
+	for (std::size_t k = 0; k < blocks; ++k) {
+		if (k % 2 == 0 && k < 10) {
+			const uint32_t v = on({.note = 60.f + static_cast<f32>(k), .velocity = 0.8f});
+			first = first == 0 ? v : first;
+		}
+		if (k == 3) {
+			std::ignore = on({.note = 70.f, .velocity = 0.6f, .unison_count = 2});
+		}
+		if (k == 6) {
+			a->release(first);
+			b->release(first);
+		}
+		if (k == 8) {
+			for (int extra = 0; extra < 14; ++extra) {
+				std::ignore = on({.note = 40.f + static_cast<f32>(extra), .velocity = 0.5f});
+			}
+		}
+		a->render(n, any_controls<typename A::Part, typename A::Blocks>);
+		b->render(n, any_controls<typename B::Part, typename B::Blocks>);
+		d.layout_differs += a->live_parts() != b->live_parts() ? 1 : 0;
+		a->for_each_part([&](std::size_t slot, const typename A::Part& /*part*/) {
+			for (std::size_t i = 0; i < n; ++i) {
+				++d.compared;
+				if (a->output(slot, i) != b->output(slot, i)) {
+					++d.differing;
+				}
+			}
+		});
+	}
+	return d;
+}
+
+const std::tuple<Ramp::Shared, Gate::Shared> kFakeShared{Ramp::Shared{.scale = 0.5f},
+                                                         Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+const std::tuple<Ramp::Shared, Countdown::Shared, Gate::Shared> kCountdownShared{
+    Ramp::Shared{.scale = 0.5f}, Countdown::Shared{}, Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+
 } // namespace
 
 // clang-format off
@@ -422,6 +500,57 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(pool_stage<pool_fake::BlockOnly<pool_fake::Gate>>).to_equal(true);
 			expect(has_fade<pool_fake::BlockOnly<pool_fake::Gate>>).to_equal(true);
 			expect(has_release<pool_fake::BlockOnly<pool_fake::Ramp>>).to_equal(false);
+		});
+		it("fuses a fully steppable chain, equal to the chain stage by stage", _ {
+			const Diff d = fused_against<FakePool<Ramp, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>>(kFakeShared,
+			                                                                                              kBlock);
+			expect(d.compared > 1000).to_equal(true);
+			expect(d.differing).to_equal(std::size_t{0});
+			expect(d.layout_differs).to_equal(std::size_t{0});
+		});
+		it("fuses the steppable rest after a block-only stage", _ {
+			const Diff d =
+			    fused_against<FakePool<BlockOnly<Ramp>, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>>(kFakeShared,
+			                                                                                              kBlock);
+			expect(d.compared > 1000).to_equal(true);
+			expect(d.differing).to_equal(std::size_t{0});
+			expect(d.layout_differs).to_equal(std::size_t{0});
+		});
+		it("splits a run at any lane's event", _ {
+			// Notes 60 to 63 wait 4, 5, 6 and 0 samples: each lane opens at its own sample in one bank.
+			const Diff d = fused_against<FakePool<Ramp, Countdown, Gate>,
+			                             FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>>(
+			    kCountdownShared, kBlock);
+			expect(d.compared > 1000).to_equal(true);
+			expect(d.differing).to_equal(std::size_t{0});
+			expect(d.layout_differs).to_equal(std::size_t{0});
+		});
+		it("renders short blocks the same", _ {
+			const Diff d = fused_against<FakePool<Ramp, Countdown, Gate>,
+			                             FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>>(
+			    kCountdownShared, 5, 30);
+			expect(d.compared > 200).to_equal(true);
+			expect(d.differing).to_equal(std::size_t{0});
+			expect(d.layout_differs).to_equal(std::size_t{0});
+		});
+		it("matches each part alone with a lane event in the chain", _ {
+			pool_harness::Harness<FakePool<Ramp, Countdown, Gate>, kBlock> h{kCountdownShared,
+			                                                                  any_controls<FakePool<Ramp, Countdown, Gate>::Part,
+			                                                                               FakePool<Ramp, Countdown, Gate>::Blocks>};
+			for (uint32_t k = 0; k < 6; ++k) {
+				std::ignore = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			for (int b = 0; b < 4; ++b) {
+				h.block();
+			}
+			expect(h.compared > 500).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("places the tail where the steppable stages begin", _ {
+			expect(FakePool<Ramp, Gate>::kFusedFrom).to_equal(std::size_t{0});
+			expect(FakePool<BlockOnly<Ramp>, Gate>::kFusedFrom).to_equal(std::size_t{1});
+			expect(FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>::kFusedFrom).to_equal(std::size_t{2});
+			expect(FakePool<Ramp, BlockOnly<Gate>>::kFusedFrom).to_equal(std::size_t{2});
 		});
 	});
 });
