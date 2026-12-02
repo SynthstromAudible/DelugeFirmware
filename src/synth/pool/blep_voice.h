@@ -70,6 +70,7 @@ struct BlepStage {
 	/// @brief Nothing prepared per block.
 	template <class V>
 	using StepT = NoStep;
+	/// @brief Nothing to prepare.
 	template <class V>
 	[[nodiscard]] static NoStep begin(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
 	                                  const BlockT<V>& /*block*/, const StateT<V>& /*state*/, std::size_t /*n*/) {
@@ -81,6 +82,7 @@ struct BlepStage {
 	                                            const StateT<V>& /*state*/, std::size_t n) {
 		return n;
 	}
+	/// @brief Nothing to enter: one run.
 	template <class V>
 	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/, StateT<V>& /*state*/,
 	                        std::size_t /*m*/) {}
@@ -139,6 +141,7 @@ struct SvfStage {
 	/// @brief Nothing prepared per block.
 	template <class V>
 	using StepT = NoStep;
+	/// @brief Nothing to prepare.
 	template <class V>
 	[[nodiscard]] static NoStep begin(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
 	                                  const BlockT<V>& /*block*/, const StateT<V>& /*state*/, std::size_t /*n*/) {
@@ -150,6 +153,7 @@ struct SvfStage {
 	                                            const StateT<V>& /*state*/, std::size_t n) {
 		return n;
 	}
+	/// @brief Nothing to enter: one run.
 	template <class V>
 	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/, StateT<V>& /*state*/,
 	                        std::size_t /*m*/) {}
@@ -256,6 +260,7 @@ struct AmpStage {
 			return (x * Envelope::template step<V>(coefficients, prepared, state)) * block.gain;
 		}
 	};
+	/// @brief Calls @p f with the stepper.
 	template <class F>
 	static void with_stepper(const Shared& /*shared*/, const F& f) {
 		f(Stepper{});

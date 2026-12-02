@@ -92,12 +92,14 @@ using pool_fake::Gate;
 using pool_fake::Ramp;
 using pool_harness::BlockOnly;
 
-/// Controls for any fake chain that starts with a Ramp and ends with a Gate: as fake_controls.
+/// Controls for any fake chain that starts with a Ramp (and may end with a Gate): as fake_controls.
 template <class Part, class Blocks>
 void any_controls(const Part& part, Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks).step = part.on.note * 0.001f;
-	std::get<std::tuple_size_v<Blocks> - 1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
+	if constexpr (requires { std::get<std::tuple_size_v<Blocks> - 1>(blocks).gain; }) {
+		std::get<std::tuple_size_v<Blocks> - 1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
+	}
 }
 
 /// Any fake chain's controls, for a Twin.
@@ -144,21 +146,15 @@ struct Mixed {
 	std::size_t parked_lanes = 0;       ///< Lanes of live banks holding no part.
 };
 
-/// A part's mix gains: different per part, so a wrong lane's gain shows.
-StereoGain test_gain(const NoteOn& on) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	return {.left = 0.25f * on.note / 64.f, .right = 0.5f - (on.note / 512.f)};
-}
-
-/// @p parts notes into pool A through render_into and into a twin pool B through render; B's buffers summed bank by
-/// bank, lanes in order (the order render_into promises), and slot by slot.
+/// @p parts notes into pool A through render_into and into a twin pool B through render; B's blocks summed as
+/// render_into promises (pool_harness::bank_order_mix), and slot by slot.
 template <class P = Pool>
-Mixed mixed(std::size_t parts) {
+Mixed mixed(std::size_t parts, const typename P::Shared& shared = kShared) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	auto a = std::make_unique<P>();
 	auto b = std::make_unique<P>();
-	a->set_shared(kShared);
-	b->set_shared(kShared);
+	a->set_shared(shared);
+	b->set_shared(shared);
 	for (std::size_t p = 0; p < parts; ++p) {
 		const NoteOn on{.note = 50.f + static_cast<f32>(p), .velocity = 0.9f - (0.05f * static_cast<f32>(p))};
 		std::ignore = a->note_on(on, static_cast<uint32_t>(p + 1));
@@ -167,50 +163,25 @@ Mixed mixed(std::size_t parts) {
 	Mixed m;
 	m.left.assign(kBlock, 0.f);
 	std::vector<f32> right(kBlock, 0.f);
-	a->render_into(kBlock, kAnyControls, [](const auto& part) { return test_gain(part.on); }, m.left, right);
+	a->render_into(
+	    kBlock, kAnyControls, [](const auto& part) { return pool_harness::test_gain(part.on); }, m.left, right);
 	b->render(kBlock, kAnyControls);
-	// The live parts by bank (Poly4 banks in order, then the remainder) and lane.
-	struct Placed {
-		int bank;
-		std::size_t lane;
-		std::size_t slot;
-		StereoGain gain;
-	};
-	std::vector<Placed> placed;
-	std::array<std::size_t, 8> lanes_used{};
-	b->for_each_part([&](std::size_t slot, const typename P::Part& part) {
-		const int bank = part.at.width == Width::POLY4 ? part.at.bank : 7;
-		placed.push_back({bank, part.at.lane, slot, test_gain(part.on)});
-		++lanes_used[static_cast<std::size_t>(bank)];
-	});
-	std::sort(placed.begin(), placed.end(),
-	          [](const Placed& x, const Placed& y) { return x.bank != y.bank ? x.bank < y.bank : x.lane < y.lane; });
+	std::vector<f32> want_l(kBlock, 0.f);
+	std::vector<f32> want_r(kBlock, 0.f);
+	pool_harness::bank_order_mix(*b, kBlock, want_l, want_r);
 	const Shapes shapes = b->shapes();
 	const std::size_t remainder_lanes =
 	    shapes.remainder == Width::POLY2 ? 2 : (shapes.remainder == Width::MONO ? 1 : 0);
-	m.parked_lanes = (4 * shapes.poly4_banks()) + remainder_lanes - placed.size();
+	m.parked_lanes = (4 * shapes.poly4_banks()) + remainder_lanes - b->live_parts();
 	for (std::size_t i = 0; i < kBlock; ++i) {
-		f32 want_l = 0.f;
-		f32 want_r = 0.f;
 		f32 slot_l = 0.f;
 		f32 scale = 0.f;
-		for (std::size_t k = 0; k < placed.size();) {
-			const int bank = placed[k].bank;
-			f32 acc_l = b->output(placed[k].slot, i) * placed[k].gain.left;
-			f32 acc_r = b->output(placed[k].slot, i) * placed[k].gain.right;
-			for (++k; k < placed.size() && placed[k].bank == bank; ++k) {
-				acc_l = acc_l + (b->output(placed[k].slot, i) * placed[k].gain.left);
-				acc_r = acc_r + (b->output(placed[k].slot, i) * placed[k].gain.right);
-			}
-			want_l += acc_l;
-			want_r += acc_r;
-		}
 		b->for_each_part([&](std::size_t slot, const typename P::Part& part) {
-			const f32 term = b->output(slot, i) * test_gain(part.on).left;
+			const f32 term = b->output(slot, i) * pool_harness::test_gain(part.on).left;
 			slot_l += term;
 			scale += std::fabs(term);
 		});
-		m.bank_order_differs += (m.left[i] != want_l || right[i] != want_r) ? 1 : 0;
+		m.bank_order_differs += (m.left[i] != want_l[i] || right[i] != want_r[i]) ? 1 : 0;
 		if (scale > 0.f) {
 			m.worst_against_slot_order = std::max(m.worst_against_slot_order, std::fabs(m.left[i] - slot_l) / scale);
 		}
@@ -510,9 +481,11 @@ describe voice_pool_spec_body("float voice pool", ${
 				expect(mixed(parts).worst_against_slot_order).to_be_less_than(0x1p-22f);
 			}
 		});
-		it("adds nothing for a parked lane", _ {
-			// Three parts: one Poly4 bank with one lane parked; its sum is the three parts' alone.
-			const Mixed m = mixed(3);
+		it("adds nothing for a parked lane, whatever the lane renders", _ {
+			// Three parts: one Poly4 bank with one lane parked. The Ramp alone, biased, renders the bias in its parked
+			// lane (a stage that broke the silence contract); the sum is still the three parts' alone.
+			using Biased = FakePool<Ramp>;
+			const Mixed m = mixed<Biased>(3, Biased::Shared{Ramp::Shared{.scale = 0.5f, .bias = 0.75f}});
 			expect(m.parked_lanes).to_equal(std::size_t{1});
 			expect(m.bank_order_differs).to_equal(std::size_t{0});
 		});
@@ -557,7 +530,7 @@ describe voice_pool_spec_body("float voice pool", ${
 		it("fuses a fully steppable chain, equal to the chain stage by stage", _ {
 			const auto d = fused_against<FakePool<Ramp, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>>(kFakeShared,
 			                                                                                              kBlock);
-			expect(d.compared > 1000).to_equal(true);
+			expect(d.compared).to_be_greater_than(std::size_t{1000});
 			expect(d.differing).to_equal(std::size_t{0});
 			expect(d.pool.layout_differs).to_equal(std::size_t{0});
 		});
@@ -565,7 +538,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			const auto d =
 			    fused_against<FakePool<BlockOnly<Ramp>, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>>(kFakeShared,
 			                                                                                              kBlock);
-			expect(d.compared > 1000).to_equal(true);
+			expect(d.compared).to_be_greater_than(std::size_t{1000});
 			expect(d.differing).to_equal(std::size_t{0});
 			expect(d.pool.layout_differs).to_equal(std::size_t{0});
 		});
@@ -574,7 +547,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			const auto d = fused_against<FakePool<Ramp, Countdown, Gate>,
 			                             FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>>(
 			    kCountdownShared, kBlock);
-			expect(d.compared > 1000).to_equal(true);
+			expect(d.compared).to_be_greater_than(std::size_t{1000});
 			expect(d.differing).to_equal(std::size_t{0});
 			expect(d.pool.layout_differs).to_equal(std::size_t{0});
 		});
@@ -582,7 +555,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			const auto d = fused_against<FakePool<Ramp, Countdown, Gate>,
 			                             FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>>(
 			    kCountdownShared, 5, 30);
-			expect(d.compared > 200).to_equal(true);
+			expect(d.compared).to_be_greater_than(std::size_t{200});
 			expect(d.differing).to_equal(std::size_t{0});
 			expect(d.pool.layout_differs).to_equal(std::size_t{0});
 		});
@@ -596,7 +569,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			for (int b = 0; b < 4; ++b) {
 				h.block();
 			}
-			expect(h.compared > 500).to_equal(true);
+			expect(h.compared).to_be_greater_than(std::size_t{500});
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 		it("places the tail where the steppable stages begin", _ {

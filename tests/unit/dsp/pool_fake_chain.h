@@ -39,10 +39,12 @@ using deluge::dsp::f32;
 using deluge::synth::fp::NoStep;
 using deluge::synth::fp::NoteOn;
 
-/// A generator: value += step each sample; out = (value + offset) · scale; ticks counts samples (a u32 field).
+/// A generator: value += step each sample; out = (value + offset) · scale + bias; ticks counts samples (a u32
+/// field). A bias renders in a parked lane too: only the mix specs set one.
 struct Ramp {
 	struct Shared {
 		f32 scale = 1.f;
+		f32 bias = 0.f;
 	};
 	template <class V>
 	struct CoefficientsT {
@@ -85,23 +87,24 @@ struct Ramp {
 	                        std::size_t /*m*/) {}
 	struct Stepper {
 		f32 scale;
+		f32 bias;
 		template <class V>
 		[[nodiscard]] V step(const CoefficientsT<V>& c, const BlockT<V>& b, const NoStep& /*prepared*/, StateT<V>& st,
 		                     V /*x*/) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			st.value = st.value + b.step;
 			st.ticks = st.ticks + deluge::dsp::fp::U32Of<V>{uint32_t{1}};
-			return (st.value + c.offset) * V{scale};
+			return ((st.value + c.offset) * V{scale}) + V{bias};
 		}
 	};
 	template <class F>
 	static void with_stepper(const Shared& shared, const F& f) {
-		f(Stepper{shared.scale});
+		f(Stepper{shared.scale, shared.bias});
 	}
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
 	                         std::span<V> io) {
-		const Stepper stepper{shared.scale};
+		const Stepper stepper{shared.scale, shared.bias};
 		for (V& y : io) {
 			y = stepper.step<V>(c, b, NoStep{}, st, y);
 		}

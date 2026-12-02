@@ -184,13 +184,16 @@ public:
 		edge(controls);
 		for_each_live_bank([&](auto& bank) { render_bank(bank, n, ToBuffer{&bank}); });
 		count_fades();
+#ifndef NDEBUG
+		outputs_current_ = true;
+#endif
 	}
 
 	/// @brief Renders one block of @p n samples and adds every live part, times its gains, into @p left and @p right:
 	/// each bank's lanes summed in lane order as it renders, bank after bank (Poly4 banks, then the remainder). A
 	/// fused bank never stores its block, so output() does not read this block.
 	/// @param controls As render's.
-	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part after layout.
+	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, before its bank renders.
 	template <class Controls, class Gain>
 	void render_into(std::size_t n, const Controls& controls, const Gain& gain, std::span<dsp::f32> left,
 	                 std::span<dsp::f32> right) {
@@ -208,45 +211,11 @@ public:
 			render_bank(bank, n, sink);
 		});
 		count_fades();
+#ifndef NDEBUG
+		outputs_current_ = kFusedFrom == sizeof...(Stages); // only a chain with no fused tail keeps its block
+#endif
 	}
 
-private:
-	/// The block edge: retire, admit, lay out, write the controls.
-	template <class Controls>
-	void edge(const Controls& controls) {
-		retire();
-		admit();
-		layout();
-		write_controls(controls);
-	}
-
-	/// @p f(bank) for each bank the layout uses, Poly4 banks first.
-	template <class F>
-	void for_each_live_bank(const F& f) {
-		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
-			f(poly4_[b]);
-		}
-		if (shapes_.remainder == Width::POLY2) {
-			f(poly2_);
-		}
-		else if (shapes_.remainder == Width::MONO) {
-			f(mono_);
-		}
-	}
-
-	/// After a block: each leaving part's fade blocks counted, and whether it has faded.
-	void count_fades() {
-		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (live_[s] && parts_[s].leaving) {
-				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
-				// leaves it sounding); one that cannot say retires after one block. kMaxFadeBlocks bounds the wait.
-				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
-				parts_[s].faded = !kChainFinishes || parts_[s].fade_blocks >= kMaxFadeBlocks;
-			}
-		}
-	}
-
-public:
 	/// @brief Releases @p voice's parts: each stage's release hook, at once for a live part, at admission for a
 	/// waiting one.
 	void release(VoiceId voice) {
@@ -300,8 +269,11 @@ public:
 		}
 	}
 
-	/// @brief Sample @p i of the last block of the part in @p slot.
+	/// @brief Sample @p i of the last block of the part in @p slot: the block render kept (render_into keeps none).
 	[[nodiscard]] dsp::f32 output(std::size_t slot, std::size_t i) const {
+#ifndef NDEBUG
+		assert(outputs_current_); // render_into does not keep a fused bank's block
+#endif
 		const Address at = parts_[slot].at;
 		switch (at.width) {
 		case Width::POLY4:
@@ -789,6 +761,41 @@ private:
 	template <std::size_t I>
 	using Stage = std::tuple_element_t<I, Chain>;
 
+	/// The block edge: retire, admit, lay out, write the controls.
+	template <class Controls>
+	void edge(const Controls& controls) {
+		retire();
+		admit();
+		layout();
+		write_controls(controls);
+	}
+
+	/// @p f(bank) for each bank the layout uses, Poly4 banks first.
+	template <class F>
+	void for_each_live_bank(const F& f) {
+		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
+			f(poly4_[b]);
+		}
+		if (shapes_.remainder == Width::POLY2) {
+			f(poly2_);
+		}
+		else if (shapes_.remainder == Width::MONO) {
+			f(mono_);
+		}
+	}
+
+	/// After a block: each leaving part's fade blocks counted, and whether it has faded.
+	void count_fades() {
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			if (live_[s] && parts_[s].leaving) {
+				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
+				// leaves it sounding); one that cannot say retires after one block. kMaxFadeBlocks bounds the wait.
+				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
+				parts_[s].faded = !kChainFinishes || parts_[s].fade_blocks >= kMaxFadeBlocks;
+			}
+		}
+	}
+
 	/// The sink that keeps a bank's block in its buffer, for output().
 	template <class B>
 	struct ToBuffer {
@@ -803,6 +810,7 @@ private:
 	/// The sink that adds a bank's lanes, times their gains, into a stereo mix: a parked lane's gain is 0.
 	template <class V>
 	struct ToStereo {
+		static constexpr bool kKeepsBuffer = false;
 		V left_gain{0.f};
 		V right_gain{0.f};
 		dsp::f32* left = nullptr;
@@ -833,16 +841,17 @@ private:
 		if constexpr (kFusedFrom < sizeof...(Stages)) {
 			render_tail(bank, n, sink, std::make_index_sequence<sizeof...(Stages) - kFusedFrom>{});
 		}
-		else if constexpr (!requires { Sink::kKeepsBuffer; }) {
+		else if constexpr (!Sink::kKeepsBuffer) {
 			for (std::size_t i = 0; i < n; ++i) {
 				sink(i, bank.buffer[i]);
 			}
 		}
 	}
 
-	/// The steppable tail, stages kFusedFrom + J: each block's begin, then runs split at the least run any tail
-	/// stage's lanes have; in a run each stage's state is stepped as a loop copy (what its step touches), as Poly
-	/// steps a kernel, and written back after.
+	/// The steppable tail, stages kFusedFrom + J: each block's begin, then the loop in pieces. Each stage keeps its own
+	/// runs, entering its next (run_length over the samples left, then prepare_run) only where its last one ended, as
+	/// it does rendering its block alone; a piece ends where any stage's run does. In a piece each stage's state is
+	/// stepped as a loop copy (what its step touches), as Poly steps a kernel, and written back after.
 	template <class B, class Sink, std::size_t... J>
 	void render_tail(B& bank, std::size_t n, const Sink& sink, std::index_sequence<J...> /*tail*/) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -852,15 +861,21 @@ private:
 		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
 		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
 		with_steppers(std::index_sequence<kF + J...>{}, [&](const auto&... steppers) {
+			std::array<std::size_t, sizeof...(J)> run_left{}; // Each stage's samples left in its run; 0 at its end.
 			std::size_t i = 0;
+			const auto enter = [&]<std::size_t K> {
+				if (run_left[K] == 0) {
+					run_left[K] =
+					    Stage<kF + K>::run_length(std::get<kF + K>(shared_), std::get<kF + K>(bank.coefficients),
+					                              std::get<kF + K>(bank.state), n - i);
+					Stage<kF + K>::prepare_run(std::get<kF + K>(shared_), std::get<kF + K>(bank.coefficients),
+					                           std::get<kF + K>(bank.state), run_left[K]);
+				}
+			};
 			while (i < n) {
-				std::size_t m = n - i;
-				((m = Stage<kF + J>::run_length(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
-				                                std::get<kF + J>(bank.state), m)),
-				 ...);
-				(Stage<kF + J>::prepare_run(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
-				                            std::get<kF + J>(bank.state), m),
-				 ...);
+				(enter.template operator()<J>(), ...);
+				const std::size_t m = std::min({run_left[J]...});
+				assert(m > 0);
 				auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
 				for (const std::size_t end = i + m; i < end; ++i) {
 					V x{0.f};
@@ -873,6 +888,7 @@ private:
 					sink(i, x);
 				}
 				(dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
+				((run_left[J] -= m), ...);
 			}
 		});
 	}
@@ -910,6 +926,9 @@ private:
 	std::span<Poly4Bank> poly4_;
 	Bank<dsp::Pack<dsp::f32, 2>, 2> poly2_{};
 	Bank<dsp::f32, 1> mono_{};
+#ifndef NDEBUG
+	bool outputs_current_ = true; ///< Whether the banks hold the last block, for output().
+#endif
 };
 
 } // namespace deluge::synth::fp

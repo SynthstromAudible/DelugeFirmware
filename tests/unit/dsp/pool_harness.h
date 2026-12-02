@@ -19,10 +19,12 @@
 // The voice pool specs' reference: Solo renders one part alone through a chain's stages over f32, as a Mono bank
 // does; Harness runs a pool beside a Solo per part and counts where they differ, and by how much.
 // BlockOnly<S> hides a stage's step form, and Twin runs a fused pool beside its BlockOnly twin: the fused render's
-// reference.
+// reference. bank_order_mix sums a pool's kept block as render_into promises to, and a mixing Twin holds render_into to
+// it.
 
 #include "dsp/core/sample.h"
 #include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
 
 #include <algorithm>
 #include <array>
@@ -35,6 +37,7 @@
 #include <span>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace pool_harness {
 
@@ -194,9 +197,49 @@ struct BlockOnly {
 	}
 };
 
+/// A part's mix gains in the specs: different per note, so a wrong lane's gain shows.
+inline deluge::synth::fp::StereoGain test_gain(const NoteOn& on) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	return {.left = 0.25f * on.note / 64.f, .right = 0.5f - (on.note / 512.f)};
+}
+
+/// Adds @p pool's last kept block into @p left and @p right as render_into promises to: bank by bank (Poly4 banks in
+/// order, then the remainder), each bank's live lanes times test_gain summed in lane order, then added in.
+template <class P>
+void bank_order_mix(const P& pool, std::size_t n, std::span<f32> left, std::span<f32> right) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	struct Placed {
+		std::size_t bank;
+		std::size_t lane;
+		std::size_t slot;
+		deluge::synth::fp::StereoGain gain;
+	};
+	std::vector<Placed> placed;
+	pool.for_each_part([&](std::size_t slot, const typename P::Part& part) {
+		const std::size_t bank = part.at.width == deluge::synth::fp::Width::POLY4 ? part.at.bank : 1000;
+		placed.push_back({bank, part.at.lane, slot, test_gain(part.on)});
+	});
+	std::sort(placed.begin(), placed.end(),
+	          [](const Placed& x, const Placed& y) { return x.bank != y.bank ? x.bank < y.bank : x.lane < y.lane; });
+	for (std::size_t i = 0; i < n; ++i) {
+		for (std::size_t k = 0; k < placed.size();) {
+			const std::size_t bank = placed[k].bank;
+			f32 acc_l = pool.output(placed[k].slot, i) * placed[k].gain.left;
+			f32 acc_r = pool.output(placed[k].slot, i) * placed[k].gain.right;
+			for (++k; k < placed.size() && placed[k].bank == bank; ++k) {
+				acc_l = acc_l + (pool.output(placed[k].slot, i) * placed[k].gain.left);
+				acc_r = acc_r + (pool.output(placed[k].slot, i) * placed[k].gain.right);
+			}
+			left[i] += acc_l;
+			right[i] += acc_r;
+		}
+	}
+}
+
 /// Two pools whose chains have the same types, @p A fused and @p B stage by stage (its stages wrapped in BlockOnly),
 /// fed alike through `pool` (note_on, release, for_each_part as the Harness's pool) and compared slot for slot each
-/// block: the fused render's reference.
+/// block: the fused render's reference. With `mix` set, A renders into stereo and B (the same chain) to its banks,
+/// and A's mix is held to bank_order_mix of B's blocks instead.
 template <class A, class B, std::size_t kBlock, class Controls>
 struct Twin {
 	/// Both pools, driven as one.
@@ -228,8 +271,13 @@ struct Twin {
 	std::size_t block_length;
 	std::size_t compared = 0;  ///< Samples compared.
 	std::size_t differing = 0; ///< Samples whose bits differ.
+	bool mix = false;          ///< Compare A's render_into against B's render, bank-order summed.
 	void release(typename A::VoiceId voice) { pool.release(voice); }
 	void block() {
+		if (mix) {
+			mix_block();
+			return;
+		}
 		pool.a->render(block_length, controls);
 		pool.b->render(block_length, controls);
 		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
@@ -239,6 +287,20 @@ struct Twin {
 				differing += pool.a->output(slot, i) != pool.b->output(slot, i) ? 1 : 0;
 			}
 		});
+	}
+	void mix_block() {
+		std::vector<f32> got_l(block_length, 0.f);
+		std::vector<f32> got_r(block_length, 0.f);
+		std::vector<f32> want_l(block_length, 0.f);
+		std::vector<f32> want_r(block_length, 0.f);
+		pool.a->render_into(block_length, controls, [](const auto& part) { return test_gain(part.on); }, got_l, got_r);
+		pool.b->render(block_length, controls);
+		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
+		bank_order_mix(*pool.b, block_length, want_l, want_r);
+		for (std::size_t i = 0; i < block_length; ++i) {
+			++compared;
+			differing += (got_l[i] != want_l[i] || got_r[i] != want_r[i]) ? 1 : 0;
+		}
 	}
 };
 

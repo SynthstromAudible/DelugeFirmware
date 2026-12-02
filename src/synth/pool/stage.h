@@ -86,24 +86,28 @@ struct AnyStepper {
 };
 } // namespace detail
 
+/// @brief A stage's step form over lanes of @p V: begin, run_length and prepare_run as steppable_stage says.
+template <class S, class V>
+concept steps_over = requires(const S::Shared& shared, const S::template CoefficientsT<V>& coefficients,
+                              const S::template BlockT<V>& block, S::template StateT<V>& state, std::size_t n) {
+	typename S::template StepT<V>;
+	{ S::begin(shared, coefficients, block, state, n) } -> std::same_as<typename S::template StepT<V>>;
+	{ S::run_length(shared, coefficients, state, n) } -> std::same_as<std::size_t>;
+	S::prepare_run(shared, coefficients, state, n);
+};
+
 /// @brief A stage that also renders one sample at a time, as dsp::Chain steps its parts, so a bank can run it fused
 /// with its neighbours.
 /// @details `begin(shared, coefficients, block, state, n)` prepares a bank's block (`StepT`, often NoStep);
 /// `run_length(shared, coefficients, state, n)` is the samples, at most @p n, before any lane changes (n for a stage
-/// without runs); `prepare_run(shared, coefficients, state, m)` enters the run that starts here; `with_stepper(shared,
-/// f)` calls `f(stepper)` once, the stepper's `step<V>(coefficients, block, prepared, state, x) -> V` having the
-/// stage's mode fixed (a moded stage chooses it from Shared there, once a block). A generator ignores x. Its
-/// render_block is the same steps: begin, then the runs.
+/// without runs); `prepare_run(shared, coefficients, state, m)` enters that run of @p m samples. A bank calls them
+/// only where the stage's last run ended, so a stage's runs are its own however its neighbours' split the loop.
+/// `with_stepper(shared, f)` calls `f(stepper)` once, the stepper's `step<V>(coefficients, block, prepared, state, x)
+/// -> V` having the stage's mode fixed (a moded stage chooses it from Shared there, once a block); a generator ignores
+/// x. Its render_block is the same steps: begin, then its runs. The stepper's own form is checked where a bank steps
+/// it (with_stepper hands it to a callable, so a requires-expression cannot name it).
 template <class S>
-concept steppable_stage =
-    pool_stage<S>
-    && requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
-                const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::size_t n) {
-	       typename S::template StepT<dsp::f32>;
-	       { S::begin(shared, coefficients, block, state, n) } -> std::same_as<typename S::template StepT<dsp::f32>>;
-	       { S::run_length(shared, coefficients, state, n) } -> std::same_as<std::size_t>;
-	       S::prepare_run(shared, coefficients, state, n);
-	       S::with_stepper(shared, detail::AnyStepper{});
-       };
+concept steppable_stage = pool_stage<S> && steps_over<S, dsp::f32> && steps_over<S, dsp::Pack<dsp::f32, 4>>
+                          && requires(const S::Shared& shared) { S::with_stepper(shared, detail::AnyStepper{}); };
 
 } // namespace deluge::synth::fp

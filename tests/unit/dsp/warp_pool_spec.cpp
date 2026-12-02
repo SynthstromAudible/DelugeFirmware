@@ -286,6 +286,14 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(h.differing).to_equal(std::size_t{0});
 		expect(h.pool.layout_differs).to_equal(std::size_t{0});
 	});
+	it("renders into stereo after the block-only warp stage as its banks' blocks summed bank by bank", _ {
+		pool_harness::Twin<Pool, Pool, kBlock, decltype(kTwinControls<kWarpShared>)> h{voice_sound<kWarpShared>(),
+		                                                                                kTwinControls<kWarpShared>};
+		h.mix = true;
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
+		expect(h.differing).to_equal(std::size_t{0});
+	});
 	it("orders its measured bank costs as lanes should", _ {
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);
 		expect(kWarpVoiceCosts.poly2).to_be_less_than(kWarpVoiceCosts.poly4);

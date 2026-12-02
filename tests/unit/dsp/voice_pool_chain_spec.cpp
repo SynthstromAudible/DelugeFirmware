@@ -25,6 +25,7 @@
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 
+#include "pool_fake_chain.h"
 #include "pool_harness.h"
 
 #include <cppspec.hpp>
@@ -92,6 +93,24 @@ constexpr auto kVoiceControls = [](const auto& part, Pool::Blocks& blocks) {
 using StagedPool = OwnedPool<std::tuple<pool_harness::BlockOnly<BlepStage>, pool_harness::BlockOnly<SvfStage>,
                                         pool_harness::BlockOnly<AmpStage>>,
                              16, kBlock>;
+
+/// The BLEP voice with a per-lane event before its envelope: a second stage with runs in the fused tail.
+using EventChain = std::tuple<BlepStage, pool_fake::Countdown, SvfStage, AmpStage>;
+using EventPool = OwnedPool<EventChain, 16, kBlock>;
+using StagedEventPool =
+    OwnedPool<std::tuple<pool_harness::BlockOnly<BlepStage>, pool_harness::BlockOnly<pool_fake::Countdown>,
+                         pool_harness::BlockOnly<SvfStage>, pool_harness::BlockOnly<AmpStage>>,
+              16, kBlock>;
+constexpr auto kEventControls = [](const auto& part, EventPool::Blocks& blocks) {
+	const BlepVoiceControls c = controls_for(part.on);
+	std::get<0>(blocks) = BlepStage::block({.frequency = c.frequency, .width = c.width});
+	std::get<2>(blocks) = SvfStage::block({.cutoff = c.cutoff, .q = c.q});
+	std::get<3>(blocks).gain = c.gain;
+};
+[[nodiscard]] EventPool::Shared event_sound() {
+	const Pool::Shared voice = voice_sound();
+	return {std::get<0>(voice), pool_fake::Countdown::Shared{}, std::get<1>(voice), std::get<2>(voice)};
+}
 
 /// Grows to six parts one every other block, spreads a three-part voice, then fills the pool and steals: every
 /// packing the pool takes on the way.
@@ -168,6 +187,55 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		grow_spread_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{500});
 		expect(h.differing).to_equal(std::size_t{0});
+	});
+	it("keeps the envelope's runs its own beside a stage whose lane events split the loop", _ {
+		pool_harness::Twin<EventPool, StagedEventPool, kBlock, decltype(kEventControls)> h{event_sound(), kEventControls};
+		grow_spread_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{2000});
+		expect(h.differing).to_equal(std::size_t{0});
+		expect(h.pool.layout_differs).to_equal(std::size_t{0});
+	});
+	it("renders into stereo as its banks' blocks summed bank by bank, through growth, steals and releases", _ {
+		pool_harness::Twin<Pool, Pool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls};
+		h.mix = true;
+		grow_spread_steal(h);
+		std::vector<Pool::VoiceId> held;
+		h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { held.push_back(p.voice); });
+		for (const Pool::VoiceId v : held) { h.release(v); }
+		for (int b = 0; b < 6; ++b) { h.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{20 * kBlock});
+		expect(h.differing).to_equal(std::size_t{0});
+	});
+	it("renders a lone part as its kernels stepped by hand, in every mode", _ {
+		for (const auto osc : {dsp::fp::BlepOscillator::Mode::SAW, dsp::fp::BlepOscillator::Mode::PULSE}) {
+			for (const auto filter : {dsp::fp::Svf::Mode::LOW_PASS, dsp::fp::Svf::Mode::BAND_PASS,
+			                          dsp::fp::Svf::Mode::HIGH_PASS, dsp::fp::Svf::Mode::NOTCH}) {
+				auto pool = std::make_unique<DryPool>();
+				pool->set_shared({BlepStage::Shared{.mode = osc}, SvfStage::Shared{.mode = filter}});
+				const NoteOn on{.note = 57.f, .velocity = 0.9f};
+				std::ignore = pool->note_on(on, 1);
+				DryPool::Blocks blocks{};
+				dry_controls(DryPool::Part{.on = on}, blocks);
+				BlepStage::StateT<f32> osc_state{};
+				SvfStage::StateT<f32> filter_state{};
+				std::size_t differ = 0;
+				for (int b = 0; b < 4; ++b) {
+					pool->render(kBlock, dry_controls);
+					dsp::with_mode<dsp::fp::BlepOscillator::Modes>(osc, [&]<dsp::fp::BlepOscillator::Mode O> {
+						dsp::with_mode<dsp::fp::Svf::Modes>(filter, [&]<dsp::fp::Svf::Mode F> {
+							for (std::size_t i = 0; i < kBlock; ++i) {
+								const f32 x = dsp::fp::BlepOscillator::step<O, f32>(std::get<0>(blocks), dsp::EmptyBlock{},
+								                                                     osc_state);
+								const f32 y = dsp::fp::Svf::step<F, f32>(std::get<1>(blocks), dsp::EmptyBlock{},
+								                                         filter_state, x);
+								differ += pool->output(0, i) != y ? 1 : 0;
+							}
+						});
+					});
+				}
+				expect(differ).to_equal(std::size_t{0});
+			}
+		}
 	});
 	it("costs the BLEP voice from its measured bank table", _ {
 		Pool pool{kBlepVoiceCosts};
