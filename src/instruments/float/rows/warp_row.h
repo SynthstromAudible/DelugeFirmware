@@ -86,6 +86,15 @@ struct WarpRow {
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
 	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.
 	static bool decode_sound(const serialization::Value& value, Sound& sound);
+	/// @return Whether oscillator @p k of @p sound reads a user wavetable.
+	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
+		const auto shape = sound.osc[k].shape;
+		return shape == dsp::fp::warp::Shape::WAVETABLE || shape == dsp::fp::warp::Shape::WAVETABLE_2D;
+	}
+	/// @brief Gives oscillator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
+	static void set_table(Sound& sound, std::size_t k, const void* view) {
+		sound.osc[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
+	}
 	/// @return Whether a change to @p id rebuilds Shared (the envelope's params).
 	[[nodiscard]] static bool shared_param(plugin::ParamId id) {
 		return id.value >= static_cast<uint32_t>(WarpParam::ATTACK) && id.value < kWarpParamCount;

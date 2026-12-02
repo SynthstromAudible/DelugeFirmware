@@ -24,6 +24,7 @@
 #include "synth/pool/stage.h"
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -54,6 +55,8 @@ struct RowContext {
 /// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
 /// the instrument's state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what
 /// the row's voices read and no one else does yet (tables), once, off the audio tier; a second call does nothing.
+/// reads_table says whether oscillator k of a sound reads a user table (the layer then leases its path); set_table
+/// gives it the table's view (a ResourceKind::FLOAT_WAVETABLE view, or null: silence).
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values, const PartInput& part,
@@ -65,6 +68,8 @@ concept float_engine_row =
 	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
 	    R::controls(shared, values, part, context, blocks);
 	    { R::shared_param(id) } -> std::same_as<bool>;
+	    { R::reads_table(sound, std::size_t{}) } -> std::same_as<bool>;
+	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));
 	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;
 	    {
 		    R::decode_sound(std::declval<const serialization::Value&>(), std::declval<typename R::Sound&>())

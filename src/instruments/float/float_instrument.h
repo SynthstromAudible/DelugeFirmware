@@ -192,6 +192,9 @@ public:
 			return status();
 		}
 		take_pending();
+		if (current_ >= 0) {
+			gens_[static_cast<std::size_t>(current_)].read_tables(*host_);
+		}
 		frames_ = in.frames;
 		for (const plugin::Event& e : in.events) {
 			std::visit([&](const auto& body) { on(body); }, e.body);

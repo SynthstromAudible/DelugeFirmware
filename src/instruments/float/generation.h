@@ -91,6 +91,9 @@ struct LayerRun {
 	bool handed_on = false;   ///< A newer generation plays this pool: this one must not fade or free it.
 	bool row_changed = false; ///< Its row differs from the layer's before it: its values reset at the switch.
 	bool dirty = false;       ///< A param its Shared holds changed.
+	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
+	std::array<plugin::ResourceHandle, 2> leases{plugin::kNoResource, plugin::kNoResource};
+	std::array<const void*, 2> views{};
 
 	/// @brief `f(pool)` on the pool, if any.
 	template <class F>
@@ -272,8 +275,11 @@ struct Generation {
 				layers[l] = from->layers[l];
 				layers[l].handed_on = false;
 				layers[l].row_changed = false;
+				layers[l].leases = {plugin::kNoResource, plugin::kNoResource};
+				layers[l].views = {};
 				from->layers[l].handed_on = true;
 				took[l] = true;
+				lease(l, host);
 				continue;
 			}
 			bool made = false;
@@ -282,6 +288,11 @@ struct Generation {
 				for (std::size_t k = 0; k < l; ++k) {
 					if (took[k]) {
 						from->layers[k].handed_on = false;
+						for (const plugin::ResourceHandle h : layers[k].leases) {
+							if (h != plugin::kNoResource) {
+								host.release(h);
+							}
+						}
 						layers[k] = {};
 					}
 				}
@@ -289,8 +300,32 @@ struct Generation {
 				return false;
 			}
 			layers[l].row_changed = !same_row;
+			lease(l, host);
 		}
 		return true;
+	}
+
+	/// @brief Reads each layer's leased tables into its sound (audio tier); a layer whose view changed is marked dirty,
+	/// so its Shared is rebuilt before it renders.
+	template <class H>
+	void read_tables(const H& host) {
+		for (std::size_t l = 0; l < layer_count; ++l) {
+			LayerRun<Rows...>& run = layers[l];
+			for (std::size_t k = 0; k < run.leases.size(); ++k) {
+				if (run.leases[k] == plugin::kNoResource) {
+					continue;
+				}
+				const void* view = host.view(run.leases[k]);
+				if (view == run.views[k]) {
+					continue;
+				}
+				run.views[k] = view;
+				with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
+					R::set_table(std::get<typename R::Sound>(state.layers[l].engine), k, view);
+				});
+				run.dirty = true;
+			}
+		}
 	}
 
 	/// @brief Frees the pools this generation owns (interaction tier) and empties it.
@@ -299,6 +334,11 @@ struct Generation {
 		for (LayerRun<Rows...>& run : layers) {
 			if (!run.handed_on && run.memory != nullptr) {
 				host.free(run.memory);
+			}
+			for (const plugin::ResourceHandle h : run.leases) {
+				if (h != plugin::kNoResource) {
+					host.release(h);
+				}
 			}
 			run = {};
 		}
@@ -316,6 +356,23 @@ struct Generation {
 	}
 
 private:
+	/// Leases layer @p l's tables: each oscillator its row reads one for, by the layer's path for it; the sound reads
+	/// none until the view arrives.
+	template <class H>
+	void lease(std::size_t l, H& host) {
+		auto& layer = state.layers[l];
+		with_row<Rows...>(layer.engine.index(), [&]<class R> {
+			auto& sound = std::get<typename R::Sound>(layer.engine);
+			for (std::size_t k = 0; k < layers[l].leases.size(); ++k) {
+				R::set_table(sound, k, nullptr);
+				if (R::reads_table(sound, k) && !layer.wavetables[k].empty()) {
+					layers[l].leases[k] =
+					    host.request(plugin::ResourceKind::FLOAT_WAVETABLE, layer.wavetables[k].view());
+				}
+			}
+		});
+	}
+
 	template <class R, class Layer, class H>
 	bool make_pool(std::size_t l, const Layer& layer, uint8_t polyphony, H& host) {
 		using Pool = RowPool<R>::Pool;
