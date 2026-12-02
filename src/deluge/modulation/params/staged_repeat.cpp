@@ -42,6 +42,7 @@ namespace deluge::modulation {
 uint32_t stagedRepeatMisses = 0;
 uint32_t stagedRepeatSwaps = 0;
 uint32_t audioSpareMisses = 0;
+uint32_t overdubSpareMisses = 0;
 #endif
 
 namespace {
@@ -359,6 +360,12 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 
 } // namespace
 
+void noteOverdubSpareMissed() {
+#if ALPHA_OR_BETA_VERSION
+	overdubSpareMisses++;
+#endif
+}
+
 void noteAudioSpareMissed() {
 #if ALPHA_OR_BETA_VERSION
 	audioSpareMisses++;
@@ -441,6 +448,8 @@ void restageArrangementTakes(Song& song) {
 	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		restage(clip);
 	}
+	// Each pending continuous-layering overdub's next, which the render takes when it begins recording
+	song.restageOverdubSpares();
 }
 
 void appendRepeatIntoTakeCopies(InstrumentClip& take, ModelStackWithTimelineCounter* thisModelStack,

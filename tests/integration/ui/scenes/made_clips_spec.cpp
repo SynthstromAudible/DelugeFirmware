@@ -5,6 +5,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/params/staged_repeat.h"
+#include "processing/engines/audio_engine.h"
 
 #include "support/song_fixture.h"
 
@@ -157,6 +159,27 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 		expect(f.song->project.topology.clips.contains(id)).to_equal(false);
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
+	});
+
+	it("keeps a next overdub staged for a pending continuous-layering overdub, and drops it once it is no longer pending", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		overdub->overdubNature = OverDubType::ContinuousLayering;
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		deluge::channel::hand_in_made_clips(*f.song);
+		deluge::modulation::restageArrangementTakes(*f.song);
+		Clip* spare = overdub->overdubSpare.load();
+		expect(spare).not_().to_be_null();
+		deluge::modulation::restageArrangementTakes(*f.song); // nothing republished: the same spare
+		expect(overdub->overdubSpare.load()).to_equal(spare);
+		AudioEngine::reclaimRetired();
+		const std::size_t before = AudioEngine::retiredPending();
+		overdub->isPendingOverdub = false;
+		deluge::modulation::restageArrangementTakes(*f.song);
+		expect(overdub->overdubSpare.load()).to_be_null();
+		expect(AudioEngine::retiredPending()).to_be_greater_than(before);
 	});
 });
 // clang-format on

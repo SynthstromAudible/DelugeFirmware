@@ -66,6 +66,9 @@ void UnlistedClips::let_go(::Song& song, project::ClipId id) {
 			song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		}
 	}
+	if (Clip* next = clip->overdubSpare.exchange(nullptr)) {
+		song.deleteClipObject(next, false, InstrumentRemoval::NONE);
+	}
 	// Detached already, with its output kept for a re-add: only what Clip::prepareForDestruction would still find
 	// to do is left (its parked params), then its mappings, then the retire.
 	song.deleteBackedUpParamManagersForClip(clip);

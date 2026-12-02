@@ -1776,6 +1776,12 @@ void report() {
 		// The render's next overdub reaches the model through the channel, never a list the render writes
 		const deluge::channel::MadeClipCounts made = deluge::channel::made_clip_counts();
 		printf("RS-OVERDUB-CHANNEL render_overdubs=%u listed_early=%u\n", made.render_overdubs, made.listed_early);
+#if ALPHA_OR_BETA_VERSION
+		printf("RS-OVERDUB-SPARE missed=%u\n", deluge::modulation::overdubSpareMisses);
+		if (deluge::modulation::overdubSpareMisses != 0) {
+			g_report.fail("OVERDUB-SPARE a continuous-layering overdub began recording with no next overdub staged");
+		}
+#endif
 		if (made.render_overdubs == 0 || made.listed_early != 0) {
 			g_report.fail("OVERDUB-CHANNEL the render's overdub did not come through the channel");
 		}

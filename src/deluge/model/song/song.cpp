@@ -79,6 +79,7 @@
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "music/scale_changes.h"
@@ -3323,11 +3324,14 @@ void Song::setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldL
 }
 
 void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRemoval instrumentRemovalInstruction) {
-	// An arrangement take's spare goes with it
+	// An arrangement take's spare goes with it, and a pending overdub's next
 	if (clip->type == ClipType::AUDIO) {
 		if (AudioClip* spare = static_cast<AudioClip*>(clip)->spare.exchange(nullptr)) {
 			deleteClipObject(spare, songBeingDestroyedToo, InstrumentRemoval::NONE);
 		}
+	}
+	if (Clip* next = clip->overdubSpare.exchange(nullptr)) {
+		deleteClipObject(next, songBeingDestroyedToo, InstrumentRemoval::NONE);
 	}
 
 	// The clip's tree-resident param store (if any) is retired with the clip. Capture the key now while
@@ -5808,6 +5812,69 @@ Clip* Song::getClipWithOutputAboutToBeginLinearRecording(Output* output) {
 	return nullptr;
 }
 
+namespace {
+
+/// Whether @p clip is a pending overdub that layers continuously by cloning: when it begins recording, the next overdub
+/// is made, so one is kept staged for it.
+bool wantsOverdubSpare(Clip& clip) {
+	return clip.isPendingOverdub && clip.overdubNature == OverDubType::ContinuousLayering
+	       && clip.shouldCloneForOverdubs();
+}
+
+/// Delete @p clip's staged next overdub, if any.
+void dropOverdubSpare(Song& song, Clip& clip) {
+	if (Clip* spare = clip.overdubSpare.exchange(nullptr, std::memory_order_acq_rel)) {
+		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
+	}
+}
+
+/// Give @p clip a staged next overdub, if it has none or one cloned from other lanes: the clone the render would make
+/// as @p clip begins recording, its lanes published.
+void stageOverdubSpare(Song& song, Clip& clip) {
+	const ParamCollection* params = clip.paramManager.summaries[0].paramCollection;
+	const uint32_t against = params != nullptr ? params->publications() : 0;
+	if (clip.overdubSpare.load(std::memory_order_relaxed) != nullptr) {
+		if (clip.overdubSpareAgainst == against) {
+			return;
+		}
+		dropOverdubSpare(song, clip); // cloned from the lanes as they were
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(&clip);
+	Clip* spare = clip.cloneAsNewOverdub(stack, OverDubType::ContinuousLayering);
+	if (spare == nullptr) {
+		return;
+	}
+	spare->overdubNature = OverDubType::ContinuousLayering;
+	if (!deluge::modulation::publishParamManager(spare->paramManager)) {
+		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
+		return;
+	}
+	clip.overdubSpareAgainst = against;
+	clip.overdubSpare.store(spare, std::memory_order_release);
+}
+
+/// Stage or drop @p clip's next overdub, as its state asks.
+void restageOverdub(Song& song, Clip& clip) {
+	if (wantsOverdubSpare(clip)) {
+		stageOverdubSpare(song, clip);
+	}
+	else if (clip.overdubSpare.load(std::memory_order_relaxed) != nullptr) {
+		dropOverdubSpare(song, clip);
+	}
+}
+
+} // namespace
+
+void Song::restageOverdubSpares() {
+	for (Clip* clip : live.clips.session_clips) {
+		restageOverdub(*this, *clip);
+	}
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		restageOverdub(*this, *clip);
+	}
+}
+
 Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature) {
 	Clip* newClip = clip; // we're returning the clip to be scheduled, default to this one
 	// No automatic overdubs are allowed during soloing, cos that's just too complicated
@@ -5820,12 +5887,24 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return nullptr;
 		}
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
+		if (deluge::memory::onRenderTier()) {
+			// The render makes no clip: it takes the one the interaction tier staged for this clip's recording
+			newClip = newOverdubNature == OverDubType::ContinuousLayering
+			              ? clip->overdubSpare.exchange(nullptr, std::memory_order_acq_rel)
+			              : nullptr;
+			if (newClip == nullptr) {
+				deluge::modulation::noteOverdubSpareMissed();
+				return nullptr;
+			}
+		}
+		else {
+			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+			ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
+			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
-		newClip = clip->cloneAsNewOverdub(modelStackWithTimelineCounter, newOverdubNature);
+			newClip = clip->cloneAsNewOverdub(modelStackWithTimelineCounter, newOverdubNature);
+		}
 
 		if (newClip && newClip != clip) {
 			newClip->overdubNature = newOverdubNature;

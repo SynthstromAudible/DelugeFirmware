@@ -32,6 +32,7 @@
 #include "project/topology/topology.h"
 #include "util/c_string.h"
 
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -221,6 +222,12 @@ public:
 	bool isUnfinishedAutoOverdub;
 	bool wasWantingToDoLinearRecordingBeforeCountIn{}; // Only valid during a count-in
 	OverDubType overdubNature;
+	/// The next overdub of a pending continuous-layering overdub, made and published on the interaction tier: the
+	/// render takes it when this clip begins recording, and never clones on its own. Freed with the clip.
+	std::atomic<Clip*> overdubSpare{nullptr};
+	/// The publications of this clip's first param collection the spare was cloned against: one republished since needs
+	/// a new spare.
+	uint32_t overdubSpareAgainst = 0;
 
 	LearnedMIDI muteMIDICommand;
 

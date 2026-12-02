@@ -476,6 +476,10 @@ public:
 	Clip* getPendingOverdubWithOutput(Output* output);
 	Clip* getClipWithOutputAboutToBeginLinearRecording(Output* output);
 	Clip* createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature);
+	/// @brief [interaction] Keeps a next overdub staged for each pending continuous-layering overdub, listed or made
+	///        since the last commit, and drops the staged one of a clip no longer pending: the render takes it when the
+	///        clip begins recording (createPendingNextOverdubBelowClip), and never clones. Every job's end.
+	void restageOverdubSpares();
 	bool hasAnyPendingNextOverdubs();
 	Output* getNextAudioOutput(int32_t offset, Output* oldOutput, Availability availabilityRequirement);
 	void deleteOutput(Output* output);
