@@ -1,9 +1,9 @@
 // The clip Edits: each applied and then undone by its inverse leaves the lists, each clip's track and the clips
 // themselves as they were; their inverses hold ids and places only, and a removed clip comes back as the same object.
 
-#include "model/clip/clip_hibernation.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
 #include "model/song/song.h"
@@ -92,7 +92,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		    .to_equal(std::to_underlying(track_of(f)));
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
-		expect(f.song->live.clip_hibernation.holds(ClipId{id})).to_equal(true);
+		expect(f.song->live.unlisted_clips.holds(ClipId{id})).to_equal(true);
 		Inverse again = applied(ctx, *redo);
 		expect(f.song->live.clips.session_clips[0]).to_equal(clone);
 	});
@@ -105,7 +105,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		RemoveClip remove{id};
 		Inverse undo = applied(ctx, remove);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(true);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clip->id()});
 		expect(f.song->live.clips.session_clips[1]).to_equal(clip);
@@ -126,7 +126,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Inverse undo = applied(ctx, remove);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{clip->id()});
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clip->id()});
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(std::size_t{0});
@@ -184,7 +184,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(static_cast<int32_t>(first->section())).to_equal(int32_t{RemoveClip::kNoSection});
 	});
 
-	it("refuses to add a clip from nothing: no source and no hibernated clip under its id", _ {
+	it("refuses to add a clip from nothing: no source and no unlisted clip under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Context ctx{*f.song, f.song->project};
 		AddClip add{track_of(f), 0, std::nullopt, ClipId{0xFFFF}};
@@ -192,7 +192,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 	});
 
-	it("lets go of the hibernated clip when the undo of its removal is dropped unapplied", _ {
+	it("lets go of the unlisted clip when the undo of its removal is dropped unapplied", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		const ClipId id{clip->id()};
@@ -200,10 +200,10 @@ describe clip_edits("the clip Edits and their inverses", ${
 		RemoveClip remove{id};
 		{
 			Inverse undo = applied(ctx, remove);
-			expect(f.song->live.clip_hibernation.holds(id)).to_equal(true);
+			expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
 			expect(undo->memory_bytes()).to_be_greater_than(sizeof(InstrumentClip));
 		}
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 	});
 });
 // clang-format on

@@ -1,10 +1,10 @@
 // The clip lists are the model's: an Edit's write to them is what the clips stage makes the runtime follow (a clip
-// added as a clone, a dropped clip hibernated and taken back, the order), and a record-only write never moves it.
+// added as a clone, a dropped clip kept unlisted and taken back, the order), and a record-only write never moves it.
 
-#include "model/clip/clip_hibernation.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "project/topology/topology.h"
@@ -97,14 +97,14 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
-	it("hibernates a clip an Edit removed, and takes the same object back when one re-adds its id, stopped", _ {
+	it("keeps unlisted a clip an Edit removed, and takes the same object back when one re-adds its id, stopped", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = second_clip(f);
 		const ClipId id{clip->id()};
 		clip->activeIfNoSolo = true;
 		clip_writes::remove(*f.song, id);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(true);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
 		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 		clip_writes::insert_session(*f.song, id, track_of(f), 0);
 		expect(runtime_ids(f.song->live.clips.session_clips))
@@ -112,7 +112,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(f.song->live.clips.session_clips[0]).to_equal(clip);
 		expect(clip->output).to_equal(static_cast<Output*>(f.instrument));
 		expect(clip->activeIfNoSolo).to_equal(false);
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});
 
@@ -133,7 +133,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		expect(clip->activeIfNoSolo).to_equal(false);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(runtime_ids(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{clip->id()});
-		expect(f.song->live.clip_hibernation.holds(id)).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 		clip_writes::to_session(*f.song, id, 0);
 		expect(runtime_ids(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{clip->id(), f.clip->id()});
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(std::size_t{0});
@@ -145,7 +145,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		InstrumentClip* unrecorded = spec::detail::make_session_clip(f.song); // in the runtime list, not the records
 		clip_writes::forget(*f.song, ClipId{0xFFFF});
 		expect(f.song->live.clips.session_clips[0]).to_equal(static_cast<Clip*>(unrecorded));
-		expect(f.song->live.clip_hibernation.holds(ClipId{unrecorded->id()})).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(ClipId{unrecorded->id()})).to_equal(false);
 		clip_writes::adopt(*f.song, *unrecorded);
 		expect(record_ids(f.song->project.topology.session_clips))
 		    .to_equal(std::vector<uint32_t>{unrecorded->id(), f.clip->id()});
@@ -156,7 +156,7 @@ describe clip_reconciler("the clips stage: the runtime lists follow the model's"
 		Clip* clip = second_clip(f);
 		InstrumentClip* take = spec::detail::make_session_clip(f.song); // as a take: in the runtime, not the records
 		clip_writes::move_session(*f.song, ClipId{clip->id()}, 0);
-		expect(f.song->live.clip_hibernation.holds(ClipId{take->id()})).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(ClipId{take->id()})).to_equal(false);
 		expect(f.song->live.clips.session_clips.getIndexForClip(take)).not_().to_equal(-1);
 		expect(runtime_shape(*f.song)).to_equal(clip_shape(f.song->project.topology));
 	});

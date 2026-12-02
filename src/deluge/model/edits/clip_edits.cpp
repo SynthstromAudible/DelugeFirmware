@@ -17,9 +17,9 @@
 
 #include "model/edits/clip_edits.h"
 
-#include "model/clip/clip_hibernation.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
@@ -85,15 +85,15 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 } // namespace
 
 AddClip::~AddClip() {
-	if (!applied_ && song_ != nullptr && id_ && song_->live.clip_hibernation.holds(*id_)) {
-		song_->live.clip_hibernation.let_go(*song_, *id_);
+	if (!applied_ && song_ != nullptr && id_ && song_->live.unlisted_clips.holds(*id_)) {
+		song_->live.unlisted_clips.let_go(*song_, *id_);
 	}
 }
 
 std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	Topology& topology = ctx.model.topology;
 	const bool clones = source_ && topology.clips.contains(*source_);
-	const bool takes_back = !source_ && id_ && ctx.song.live.clip_hibernation.holds(*id_);
+	const bool takes_back = !source_ && id_ && ctx.song.live.unlisted_clips.holds(*id_);
 	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
@@ -117,9 +117,9 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 }
 
 std::size_t AddClip::memory_bytes() const noexcept {
-	const std::size_t hibernated =
-	    !applied_ && song_ != nullptr && id_ ? song_->live.clip_hibernation.memory_bytes(*id_) : 0;
-	return sizeof(*this) + hibernated;
+	const std::size_t unlisted =
+	    !applied_ && song_ != nullptr && id_ ? song_->live.unlisted_clips.memory_bytes(*id_) : 0;
+	return sizeof(*this) + unlisted;
 }
 
 std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
@@ -142,7 +142,7 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	}
 	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_}, launch_macros);
 	if (inverse) {
-		static_cast<AddClip*>(inverse.get())->lets_go_of_hibernated(ctx.song);
+		static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
 	}
 	model::clip_writes::remove(ctx.song, clip_);
 	return inverse;

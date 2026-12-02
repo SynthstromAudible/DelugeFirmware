@@ -28,17 +28,17 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief Clips the model no longer holds, kept whole (their notes, params and automation, detached from their output
-///        with their links kept) so a clip re-added under its id takes them back. One per song; a clip is let go of
-///        when nothing can re-add it any more, or with the song.
-class ClipHibernation {
+/// @brief Clips the song's lists do not hold, kept whole under their ids: clips an Edit removed (their notes, params
+///        and automation kept, detached from their output with their links kept), waiting for an undo to re-add them.
+///        One per song; a clip is let go of when nothing can re-add it any more, or with the song.
+class UnlistedClips {
 public:
-	ClipHibernation() = default;
-	ClipHibernation(const ClipHibernation&) = delete;
-	ClipHibernation& operator=(const ClipHibernation&) = delete;
-	~ClipHibernation() = default;
+	UnlistedClips() = default;
+	UnlistedClips(const UnlistedClips&) = delete;
+	UnlistedClips& operator=(const UnlistedClips&) = delete;
+	~UnlistedClips() = default;
 
-	/// @brief Keep @p clip for the id @p id (the hibernation owns it until it is taken or let go of). Its keeper has
+	/// @brief Keep @p clip for the id @p id (it is owned here until it is taken or let go of). Its keeper has
 	///        already stopped it and taken it out of its list.
 	void keep(project::ClipId id, ::Clip* clip);
 	/// @brief The clip kept for @p id, handed back to the caller; nullptr when none is kept.

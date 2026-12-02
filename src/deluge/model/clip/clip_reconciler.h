@@ -33,8 +33,9 @@ struct ClipStagePending {
 	bool lists_written{false};
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
-	/// The clips Edits took out of the model: the only runtime clips the stage stops and hibernates. Any other runtime
-	/// clip the records lack is one the render made since the last commit, which the stage adopts where it stands.
+	/// The clips Edits took out of the model: the only runtime clips the stage stops and keeps unlisted. Any other
+	/// runtime clip the records lack is one the render made since the last commit, which the stage adopts where it
+	/// stands.
 	std::vector<project::ClipId> removed;
 };
 
@@ -47,10 +48,10 @@ struct ClipStagePending {
 void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 
 /// @brief [interaction] The clips stage: after an Edit wrote the clip lists, makes the runtime lists match the
-///        model's. A clip the model holds and the runtime lacks is taken back from the clip hibernation (stopped), or
+///        model's. A clip the model holds and the runtime lacks is taken back from the unlisted clips (stopped), or
 ///        cloned from its noted source; a clip an Edit removed is stopped, detached from its output with its links
-///        kept, and hibernated; a clip the render made since the last commit is adopted first; both lists take the
-///        model's order.
+///        kept among the unlisted clips; a clip the render made since the last commit is adopted first; both lists take
+///        the model's order.
 /// @param song The song.
 void reconcile_clips(::Song& song);
 

@@ -60,13 +60,13 @@ using project::Topology;
 
 /// Takes the clip kept for @p id back onto its output, stopped; nullptr when none is kept or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
-	::Clip* clip = song.live.clip_hibernation.take(id);
+	::Clip* clip = song.live.unlisted_clips.take(id);
 	if (clip == nullptr) {
 		return nullptr;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
-		song.live.clip_hibernation.keep(id, clip);
+		song.live.unlisted_clips.keep(id, clip);
 		return nullptr;
 	}
 	clip->activeIfNoSolo = false;
@@ -217,7 +217,7 @@ void reconcile_clips(::Song& song) {
 	set_list(song.live.clips.arrangement_only_clips, arrangement_list);
 	for (::Clip* clip : dropped) {
 		detach(song, *clip);
-		song.live.clip_hibernation.keep(ClipId{clip->id()}, clip);
+		song.live.unlisted_clips.keep(ClipId{clip->id()}, clip);
 	}
 
 	for (::Clip* clip : brought) {

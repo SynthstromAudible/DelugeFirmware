@@ -319,7 +319,7 @@ int32_t Song::retiredPendingAtLastConstruction() {
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
 	live.drum_hibernation.let_go_all(*this); // nothing can re-add their rows now
-	live.clip_hibernation.let_go_all(*this); // nor any clip under its id
+	live.unlisted_clips.let_go_all(*this);   // nor any clip under its id
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);

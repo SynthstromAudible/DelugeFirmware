@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "model/clip/clip_hibernation.h"
+#include "model/clip/unlisted_clips.h"
 
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -35,11 +35,11 @@ using Entry = std::pair<project::ClipId, ::Clip*>;
 
 } // namespace
 
-void ClipHibernation::keep(project::ClipId id, ::Clip* clip) {
+void UnlistedClips::keep(project::ClipId id, ::Clip* clip) {
 	clips_.emplace_back(id, clip);
 }
 
-::Clip* ClipHibernation::take(project::ClipId id) {
+::Clip* UnlistedClips::take(project::ClipId id) {
 	const auto at = std::ranges::find(clips_, id, &Entry::first);
 	if (at == clips_.end()) {
 		return nullptr;
@@ -49,11 +49,11 @@ void ClipHibernation::keep(project::ClipId id, ::Clip* clip) {
 	return clip;
 }
 
-bool ClipHibernation::holds(project::ClipId id) const {
+bool UnlistedClips::holds(project::ClipId id) const {
 	return std::ranges::contains(clips_, id, &Entry::first);
 }
 
-void ClipHibernation::let_go(::Song& song, project::ClipId id) {
+void UnlistedClips::let_go(::Song& song, project::ClipId id) {
 	::Clip* clip = take(id);
 	if (clip == nullptr) {
 		return;
@@ -71,7 +71,7 @@ void ClipHibernation::let_go(::Song& song, project::ClipId id) {
 	AudioEngine::retire(clip);
 }
 
-void ClipHibernation::let_go_all(::Song& song) {
+void UnlistedClips::let_go_all(::Song& song) {
 	while (!clips_.empty()) {
 		::Clip* clip = clips_.back().second;
 		clips_.pop_back();
@@ -79,7 +79,7 @@ void ClipHibernation::let_go_all(::Song& song) {
 	}
 }
 
-std::size_t ClipHibernation::memory_bytes(project::ClipId id) const noexcept {
+std::size_t UnlistedClips::memory_bytes(project::ClipId id) const noexcept {
 	const auto at = std::ranges::find(clips_, id, &Entry::first);
 	if (at == clips_.end()) {
 		return 0;

@@ -50,7 +50,7 @@ void adopt_all(::Song& song);
 
 /// @brief [interaction] Records every runtime clip the records lack where it stands: the clips the render made (an
 ///        arrangement take, a clone taking a take over), brought in at the commit before the instances that play them.
-///        Clips an Edit removed and the stage has not yet hibernated are left out.
+///        Clips an Edit removed and the stage has not yet taken out are left out.
 /// @param song The song.
 void adopt_unrecorded(::Song& song);
 
