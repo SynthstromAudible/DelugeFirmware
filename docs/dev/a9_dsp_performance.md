@@ -1867,14 +1867,33 @@ record the medians of three runs here, with the commit and date.
 
 The `float_instrument` bench list times the float instrument (`FloatInstrument` over the warp row) one block at a time
 with 1 and 4 notes of the `float_pool_warp` list's PLAIN sound, through CLAP's ABI (`Hosted` → `clap_plugin_t` → the
-adapter) and directly, beside the bare warp pool with 1 and 4 parts: the boundary's cost is hosted − direct, the shell's
-(events, controls, mixdown) direct − pool, within one image.
+adapter) and directly, beside the bare warp pool with 1 and 4 parts, all in one image. Cycles per voice-sample at
+n = 128, three runs on the rig (2026-12-02, spread within ±0.5):
 
-Not yet measured: no image of this list fits on-chip RAM. Neither does the `float_pool_warp` list's on its own, at
-this branch's base (`cdcf0f370`) as well as after it, so the bench images first need room. The CLAP cases add about
-94 KB over the direct ones: the adapter's `clap.state` reads and writes the state as JSON through `serialization`,
-which an image places in on-chip RAM unless told otherwise; none of it runs on the audio tier.
+| case | cycles | over the pool |
+|---|---|---|
+| `fp_pool_warp_1` | 645.03 | — |
+| `fp_instrument_warp_1` (CLAP) | 677.32 | +32.3 (+5.0 %) |
+| `fp_pool_warp_4` | 271.14 | — |
+| `fp_instrument_direct_4` | 314.58 | +43.4 (+16.0 %) |
+| `fp_instrument_warp_4` (CLAP) | 315.92 | +44.8 (+16.5 %) |
 
+The **boundary** (CLAP's ABI and the adapter: the block's process call, its event list and the split into pieces) costs
+1.3 cycles per voice-sample with four voices, about 690 cycles a 128-sample block: negligible. The **shell** costs
+43 cycles per voice-sample at four voices: each part's controls (the warp row's pitch, a note lookup and the stage
+blocks, per block) and the mixdown, which reads each part's samples one at a time through the pool's lane addressing.
+The mixdown is the larger lever: a bank-at-a-time mix (TODO.md).
+
+The pool's runtime capacity costs nothing measurable: `float_pool_warp`'s pool cases at the commit before it
+(`79be6d12f`) and after it, alternated three times each, differ by −1.5 % to +1.4 % case by case, both signs.
+
+**Room.** A float bench image fits on-chip RAM because a DSP bench build places the engine's largest statics (its
+reverb, 131 KB, and the stretchers' tail buffers, 16 KB) in SDRAM: the bench runs its list at boot and parks, never
+rendering through the engine (the reverb list, which times the engine's own reverb, keeps it on-chip). The CLAP
+adapter's float formatting (`std::to_chars` / `from_chars` on floats, about 90 KB of tables and code) is gone: its
+text and saved values use whole-number arithmetic.
+
+## vmla
 
 ARMv7's `vmla.f32` (NEON q and d forms, and the VFP scalar form) multiplies and then adds, rounding after each, so it
 gives the same result as `a + b·c` written out.

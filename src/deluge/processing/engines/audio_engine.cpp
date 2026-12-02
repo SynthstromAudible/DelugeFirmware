@@ -455,7 +455,15 @@ constexpr int32_t direnessThreshold = 50;
 // to the limit
 constexpr int MIN_VOICES = 7;
 
-deluge::effects::Reverb reverb{};
+// A DSP bench image runs its case list at boot and parks: it never renders through the engine, so the engine's
+// largest statics give their on-chip room to the cases. The reverb list times the engine's own reverb, which stays.
+#if DELUGE_DSP_BENCH && !defined(DELUGE_DSP_BENCH_REVERB)
+#define PLACE_ENGINE_STATIC PLACE_SDRAM_BSS
+#else
+#define PLACE_ENGINE_STATIC
+#endif
+
+PLACE_ENGINE_STATIC deluge::effects::Reverb reverb{};
 deluge::effects::SidechainState reverbSidechainSettings = deluge::modulation::default_sidechain_state();
 int32_t reverbSidechainVolume;
 int32_t reverbSidechainShape;
@@ -509,7 +517,7 @@ namespace {
 deluge::synth::HopBudget g_hopBudget;
 /// Decision 2: the cache-tail buffers a stretcher leaving a cache is lent, made with the engine so the render
 /// allocates none.
-deluge::synth::TailBuffers g_tailBuffers;
+PLACE_ENGINE_STATIC deluge::synth::TailBuffers g_tailBuffers;
 /// The sample reads' staging, in on-chip memory with the engine: 4 KB the audio routine's interrupt stack could not
 /// spare.
 deluge::dsp::fixed::sample_read::Staging g_readStaging;
