@@ -49,6 +49,7 @@ class SessionView final : public ClipNavigationTimelineView {
 	// Browser's and ArrangerView's friend declarations. The preset-load gate's AQ legs do the same.
 	friend class SongPreviewAcquireProbe;
 	friend class PresetAcquireProbe;
+	friend class GridClipsProbe; // the undo gate's legs make the grid's clips
 
 public:
 	SessionView();

@@ -122,6 +122,20 @@
 
 using deluge::project::Iterance;
 
+/// Makes the grid layout's clips through the method its pad presses call (SessionView's friend): gridClonePad's copy
+/// into a free cell, and gridHandlePads' press on an empty cell of a track. Neither call site touches the history.
+class GridClipsProbe {
+public:
+	/// A copy of @p source into a free cell of @p track's column, in @p section.
+	static Clip* clone(Clip& source, Output* track, uint32_t section) {
+		return sessionView.gridCreateClip(section, track, &source);
+	}
+	/// A new clip on @p track, in @p section.
+	static Clip* create(Output& track, uint32_t section) {
+		return sessionView.gridCreateClip(section, &track, nullptr);
+	}
+};
+
 /// Presses the arranger's clip gestures through the methods its pad presses call (ArrangerView's friend).
 class ArrangerClipsProbe {
 public:
@@ -2677,6 +2691,85 @@ void recordingStartTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
+/// The grid layout's clips on a track they stay on, one undo step each: a copy into another cell of its own track's
+/// column, and a new clip pressed into an empty cell of a track (a clone of one of its clips, cleared). Undone, the
+/// clip is gone and kept unlisted; redone, the same clip comes back first in the session list.
+void gridClipsTarget(Song* song) {
+	Clip* source = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type == ClipType::INSTRUMENT && clip->output != nullptr && clip->output->id()
+		    && !clip->getCurrentlyRecordingLinearly() && clip != song->getSyncScalingClip()) {
+			source = clip;
+			break;
+		}
+	}
+	if (source == nullptr) {
+		std::fprintf(io.out, "# no-clip-for-grid-clips\n");
+		return;
+	}
+	std::fprintf(io.out, "# target grid-clips\n");
+	const SessionLayoutType layout = song->persistentView.sessionLayout;
+	song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+	Clip* const current_before = getCurrentClip();
+	const auto only_edits = [] {
+		const Action* step = actionLogger.firstAction[BEFORE];
+		if (step == nullptr) {
+			return false;
+		}
+		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+			if (c->type != Consequence::CONSEQUENCE_EDIT) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const auto notes_of = [](Clip* clip) {
+		int32_t notes = 0;
+		for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+			notes += static_cast<int32_t>(row.notes.size());
+		}
+		return notes;
+	};
+	// Every undo discards the song's pending overdubs (a saved song may hold one): they are not counted
+	const auto settled = [&] {
+		size_t clips = 0;
+		for (const Clip* clip : song->live.clips.session_clips) {
+			clips += clip->isPendingOverdub ? 0 : 1;
+		}
+		return clips;
+	};
+	const auto leg = [&](const char* what, auto make, bool cleared) {
+		actionLogger.deleteAllLogs();
+		const size_t before = settled();
+		Clip* made = make();
+		if (made == nullptr) {
+			std::fprintf(io.out, "# grid-clips: %s made nothing\n", what);
+			return;
+		}
+		const deluge::project::ClipId id{made->id()};
+		const std::string name = what;
+		check(settled() == before + 1 && song->live.clips.session_clips[0] == made && made->output == source->output,
+		      (name + ": first in the session, on the source's track").c_str());
+		check(!cleared || notes_of(made) == 0, (name + ": cleared").c_str());
+		check(actionLogger.firstAction[BEFORE] != nullptr && only_edits(),
+		      (name + ": one undo step of Edit inverses").c_str());
+		check_topology(what);
+		revert_checked(BEFORE, false, false);
+		check(settled() == before && song->live.unlisted_clips.holds(id),
+		      (name + ": undone, gone and kept unlisted").c_str());
+		revert_checked(AFTER, false, false);
+		check(song->live.clips.session_clips[0] == made, (name + ": redone, the same clip first").c_str());
+		revert_checked(BEFORE, false, false);
+		actionLogger.deleteAllLogs();
+	};
+	leg(
+	    "grid copy on its track", [&] { return GridClipsProbe::clone(*source, source->output, source->section()); },
+	    false);
+	leg("grid new clip on a track", [&] { return GridClipsProbe::create(*source->output, source->section()); }, true);
+	song->persistentView.sessionLayout = layout;
+	song->setCurrentClip(current_before);
+}
+
 /// The arranger's clip gestures as undo steps, each through the method its pad press calls: make unique (shift and an
 /// instance of a session clip), the last instance of an arrangement-only clip deleted, and a new clip for an instance
 /// with none. Each undone and redone, with the same clip object back each time, and no step holding anything but Edit
@@ -4044,6 +4137,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	arrangerClipsTarget(song);
 	sessionDeleteWithInstancesTarget(song);
 	recordingStartTarget(song);
+	gridClipsTarget(song);
 	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);

@@ -3503,12 +3503,10 @@ Clip* SessionView::gridCreateClipInTrack(Output* targetOutput) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
 	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, newClip);
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_CLEAR);
-	// clear everything
+	// Cleared of everything, recording nothing: the clear is the new clip's recipe, before it reaches the model
 	bool clearAutomation = true;
 	bool clearSequenceAndMPE = true;
-	newClip->clear(action, modelStack, clearAutomation, clearSequenceAndMPE);
-	actionLogger.deleteAllLogs();
+	newClip->clear(nullptr, modelStack, clearAutomation, clearSequenceAndMPE);
 
 	// For safety we set it up exactly as we want it
 	setupNewClip(newClip);
@@ -3709,7 +3707,11 @@ void SessionView::copyClipName(Clip* source, Clip* target, Output* targetOutput)
 
 Clip* SessionView::gridCreateClip(uint32_t targetSection, Output* targetOutput, Clip* sourceClip,
                                   const deluge::storage::AcquireResult* acquired) {
-	actionLogger.deleteAllLogs();
+	// A clip that stays on a track is one undo step (gridPlaceNewClip); one that moves to another track or makes one
+	// has no undo yet, so the history goes
+	if (targetOutput == nullptr || (sourceClip != nullptr && targetOutput != sourceClip->output)) {
+		actionLogger.deleteAllLogs();
+	}
 
 	Clip* newClip = nullptr;
 
@@ -3766,13 +3768,30 @@ Clip* SessionView::gridPlaceNewClip(Clip* newClip, uint32_t targetSection, Outpu
 		((InstrumentClip*)newClip)->onKeyboardScreen = false;
 	}
 
-	if (!currentSong->live.clips.session_clips.insertClipAt(newClip, 0)) {
+	// A clip that stays on its track reaches the model by id, one undo step; one moving to another track or making
+	// one still goes in directly (a clip changing track, and track Edits, come later)
+	if (targetOutput != nullptr && (sourceClip == nullptr || targetOutput == sourceClip->output)) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const std::expected<deluge::project::ClipId, Error> handed =
+		    deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::SESSION, 0,
+		                           deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                                      .addition = ActionAddition::NOT_ALLOWED,
+		                                                      .break_history_without_step = true},
+		                           nullptr);
+		if (!handed) {
+			display->displayError(handed.error()); // the hand-in let go of the clip
+			return nullptr;
+		}
+	}
+	else if (!currentSong->live.clips.session_clips.insertClipAt(newClip, 0)) {
 		newClip->~Clip();
 		delugeDealloc(newClip);
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
-	deluge::model::clip_writes::adopt(*currentSong, *newClip);
+	else {
+		deluge::model::clip_writes::adopt(*currentSong, *newClip);
+	}
 
 	// If we copied from source and the clip should go in another track we need to move it after putting it in the
 	// session Remember this assumes a non Audio clip
