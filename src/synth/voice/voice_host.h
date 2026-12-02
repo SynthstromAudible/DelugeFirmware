@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/voice/voice_clock.h"
 
@@ -33,12 +34,8 @@
 
 namespace deluge::synth {
 
-/// @brief How the host's cull takes the voice an instrument rates highest.
-enum class CullKind : uint8_t {
-	IMMEDIATE,    ///< Stopped within the block; may click.
-	FAST_RELEASE, ///< Released at a given increment.
-	SPEED_UP,     ///< Released, or its release sped up.
-};
+/// @brief How the host's cull takes the voice an instrument rates highest (the plugin types' word).
+using plugin::CullKind;
 
 /// @brief What a note-on or note-off reads of its sound as the note arrives, beside its voices.
 struct NoteFacts {
