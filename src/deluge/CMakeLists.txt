@@ -48,6 +48,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_warp_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_wavetable_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_pool_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_instrument_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/physical_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/macro_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
@@ -132,6 +133,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
     deluge_instruments_classic # the Deluge instrument's state, words and codec
+    deluge_instruments_float # the float instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
     deluge_arp # the arpeggiator's param table and the values an arp plays by
@@ -206,6 +208,8 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_warp")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL_WARP=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_instrument")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_INSTRUMENT=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "physical")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_PHYSICAL=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "macro")
@@ -216,7 +220,7 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_ANALOG_DRUM=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, physical, macro, layered_drum or analog_drum, \
+reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, macro, layered_drum or analog_drum, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")

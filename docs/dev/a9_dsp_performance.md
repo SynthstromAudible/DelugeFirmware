@@ -1863,7 +1863,18 @@ retrigger every eight blocks on the block's first sample.
 spec on host and ARM/qemu; no rig was attached when the list was written. Run `tools/dsp_bench.py` on the A9 rig and
 record the medians of three runs here, with the commit and date.
 
-## vmla
+## Float instrument shell
+
+The `float_instrument` bench list times the float instrument (`FloatInstrument` over the warp row) one block at a time
+with 1 and 4 notes of the `float_pool_warp` list's PLAIN sound, through CLAP's ABI (`Hosted` → `clap_plugin_t` → the
+adapter) and directly, beside the bare warp pool with 1 and 4 parts: the boundary's cost is hosted − direct, the shell's
+(events, controls, mixdown) direct − pool, within one image.
+
+Not yet measured: no image of this list fits on-chip RAM. Neither does the `float_pool_warp` list's on its own, at
+this branch's base (`cdcf0f370`) as well as after it, so the bench images first need room. The CLAP cases add about
+94 KB over the direct ones: the adapter's `clap.state` reads and writes the state as JSON through `serialization`,
+which an image places in on-chip RAM unless told otherwise; none of it runs on the audio tier.
+
 
 ARMv7's `vmla.f32` (NEON q and d forms, and the VFP scalar form) multiplies and then adds, rounding after each, so it
 gives the same result as `a + b·c` written out.

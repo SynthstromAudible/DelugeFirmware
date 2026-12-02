@@ -2634,6 +2634,29 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
+/// PLAIN sound, one block at a time.
+/// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set
+/// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
+/// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary
+/// (Hosted → clap_plugin_t → the adapter) around them. Cycles are per voice-sample, as the pool cases'.
+/// @tparam kParts 1 or 4.
+/// @tparam kViaClap Through CLAP's ABI, as the host calls an instrument; else the C++ instrument directly.
+template <std::size_t kParts, bool kViaClap>
+class FloatInstrumentCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The voices per block.
+	/// @brief Activates the instrument afresh and renders its notes into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Processes one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
 /// @brief The cases' components, built on first use.
 
 /// @brief Which case list a run prints.
@@ -2709,6 +2732,10 @@ enum class CaseList : uint8_t {
 	/// pressure, then the feedback chain's two cases from the chain list, as in the delay list. Its own list, so the
 	/// BLEP pool is not linked beside the warp pool.
 	FLOAT_POOL_WARP,
+	/// The calibration loop, the float instrument with 1 and 4 notes through CLAP's ABI and with 4 directly, the bare
+	/// warp pool with 1 and 4 parts beside them (the shell's and the boundary's costs are differences within one
+	/// image), then the feedback chain's two cases from the chain list, as in the delay list.
+	FLOAT_INSTRUMENT,
 	/// The calibration loop, the modal bank at 16, 32 and 64 modes in Mono, at 64 in Poly at 4 lanes (lanes as voices)
 	/// and as a Bank of four 16-mode lanes (lanes as modes), its per-block voicing and configure, the string in both
 	/// modes and both line layouts in Mono and Poly at 4, the reduced-rate string, and the reciprocal two ways, then
@@ -2774,6 +2801,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WAVETABLE;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL_WARP;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_INSTRUMENT)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_INSTRUMENT;
 #elif defined(DELUGE_DSP_BENCH_PHYSICAL)
 inline constexpr CaseList kBenchCaseList = CaseList::PHYSICAL;
 #elif defined(DELUGE_DSP_BENCH_MACRO)

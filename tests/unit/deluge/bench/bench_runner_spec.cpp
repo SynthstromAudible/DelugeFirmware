@@ -758,6 +758,11 @@ const std::vector<std::string_view> kFloatPoolWarpCaseNames{
 };
 
 /// The effect chain list's names, in order.
+const std::vector<std::string_view> kFloatInstrumentCaseNames{
+    "calibration_loop", "fp_instrument_warp_1", "fp_instrument_warp_4",        "fp_instrument_direct_4",
+    "fp_pool_warp_1",   "fp_pool_warp_4",       "delay_feedback_chain_analog", "delay_feedback_chain_digital",
+};
+
 const std::vector<std::string_view> kFxChainCaseNames{
     "calibration_loop",
     "fx_chain_sound",
@@ -1405,6 +1410,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_WAVETABLE, kFloatWavetableCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
@@ -1498,6 +1504,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_WAVETABLE, kFloatWavetableCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
 		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},

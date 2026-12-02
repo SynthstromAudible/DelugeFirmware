@@ -1265,6 +1265,23 @@ std::span<const Case> float_pool_warp_list() {
 	return float_pool_warp.cases();
 }
 
+/// @brief The float instrument list.
+std::span<const Case> float_instrument_list() {
+	static const auto float_instrument = [] {
+		CaseArray<8> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_instrument_warp_1, (FloatInstrumentCase<1, true>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_warp_4, (FloatInstrumentCase<4, true>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4, (FloatInstrumentCase<4, false>{}));
+		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return float_instrument.cases();
+}
+
 /// @brief The physical-modelling list.
 std::span<const Case> physical_list() {
 	static const auto physical = [] {
@@ -1406,6 +1423,9 @@ std::span<const Case> list_cases() {
 	if constexpr (L == CaseList::FLOAT_POOL_WARP) {
 		return float_pool_warp_list();
 	}
+	else if constexpr (L == CaseList::FLOAT_INSTRUMENT) {
+		return float_instrument_list();
+	}
 	else if constexpr (L == CaseList::FLOAT_POOL) {
 		return float_pool_list();
 	}
@@ -1537,6 +1557,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::FLOAT_POOL>();
 	case CaseList::FLOAT_POOL_WARP:
 		return list_cases<CaseList::FLOAT_POOL_WARP>();
+	case CaseList::FLOAT_INSTRUMENT:
+		return list_cases<CaseList::FLOAT_INSTRUMENT>();
 	case CaseList::FLOAT_FILTERS:
 		return list_cases<CaseList::FLOAT_FILTERS>();
 	case CaseList::PHYSICAL:

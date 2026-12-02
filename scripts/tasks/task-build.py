@@ -38,6 +38,7 @@ CPP_TARGETS = [
     "eyalroz_printf",
     "deluge_dsp_fixed",
     "deluge_dsp_float",
+    "deluge_instruments_float",
     "deluge_synth",
     "deluge_base",
     "deluge_serialization",
