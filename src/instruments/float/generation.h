@@ -56,6 +56,14 @@ enum class Phase : uint8_t {
 	RETIRED, ///< Done: the interaction tier frees it.
 };
 
+/// @brief What a cull reads of one voice: its first part's.
+struct VoiceFacts {
+	uint32_t voice = 0;    ///< The pool's id for it.
+	uint32_t order = 0;    ///< When its note started (the host's voice clock).
+	bool released = false; ///< Its note is off.
+	bool leaving = false;  ///< Stolen, culled or choked: fading out.
+};
+
 /// @brief A row's pool in a layer, with the Shared it was last given.
 template <class R>
 struct RowPool {
@@ -117,6 +125,42 @@ struct LayerRun {
 			    }
 			    else {
 				    return p.pool->live_parts();
+			    }
+		    },
+		    pool);
+	}
+	/// @return One part more's cycles per sample.
+	[[nodiscard]] float marginal_cost() const {
+		return std::visit(
+		    []<class P>(const P& p) -> float {
+			    if constexpr (std::same_as<P, std::monostate>) {
+				    return 0.f;
+			    }
+			    else {
+				    return p.pool->marginal_cost(1);
+			    }
+		    },
+		    pool);
+	}
+	/// @brief `f(facts)` for each of its voices, once.
+	template <class F>
+	void for_each_voice(const F& f) const {
+		std::visit(
+		    [&]<class P>(const P& p) {
+			    if constexpr (!std::same_as<P, std::monostate>) {
+				    std::array<uint32_t, kMaxPolyphony> seen{};
+				    std::size_t count = 0;
+				    p.pool->for_each_part([&](std::size_t /*slot*/, const auto& part) {
+					    if (std::find(seen.begin(), seen.begin() + count, part.voice) != seen.begin() + count
+					        || count == seen.size()) {
+						    return;
+					    }
+					    seen[count++] = part.voice;
+					    f(VoiceFacts{.voice = part.voice,
+					                 .order = part.order,
+					                 .released = part.released,
+					                 .leaving = part.leaving});
+				    });
 			    }
 		    },
 		    pool);

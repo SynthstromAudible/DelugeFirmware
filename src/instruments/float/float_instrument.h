@@ -217,14 +217,85 @@ public:
 		return status();
 	}
 
-	// The budget, Task 7's.
-	[[nodiscard]] uint32_t marginal_cost() const { return 0; }
-	[[nodiscard]] std::optional<uint32_t> cull_rating(bool /*skip_leaving*/) const { return std::nullopt; }
-	void cull(plugin::CullKind /*kind*/) {}
-	[[nodiscard]] uint32_t voice_count() const { return static_cast<uint32_t>(notes_.live()); }
+	/// @return Cycles per block one more note adds: one more part in each layer's pool (an upper bound: a note reaches
+	/// only the layers whose ranges hold it), plus each part's per-block configure.
+	[[nodiscard]] uint32_t marginal_cost() const {
+		if (current_ < 0) {
+			return 0;
+		}
+		const Gen& g = gens_[static_cast<std::size_t>(current_)];
+		float cycles = 0.f;
+		for (std::size_t l = 0; l < g.layer_count; ++l) {
+			cycles += (g.layers[l].marginal_cost() * static_cast<float>(frames_)) + kConfigureCycles;
+		}
+		return static_cast<uint32_t>(cycles);
+	}
+	/// @return The rating of the voice cull() would take, on the legacy voice's scale; none without a voice.
+	/// @param skip_leaving Pass over voices already leaving (stolen, culled or choked).
+	[[nodiscard]] std::optional<uint32_t> cull_rating(bool skip_leaving) const {
+		const std::optional<Victim> v = victim(skip_leaving);
+		return v ? std::optional<uint32_t>{v->rating} : std::nullopt;
+	}
+	/// @brief Fades the voice cull_rating() rates over one block.
+	void cull(plugin::CullKind kind) {
+		const std::optional<Victim> v = victim(kind != plugin::CullKind::IMMEDIATE);
+		if (v) {
+			gens_[static_cast<std::size_t>(current_)].layers[v->layer].with_pool(
+			    [&](auto& pool) { pool.fade(v->voice); });
+		}
+	}
+	/// @return Sounding voices not already leaving, across the layers.
+	[[nodiscard]] uint32_t voice_count() const {
+		if (current_ < 0) {
+			return 0;
+		}
+		const Gen& g = gens_[static_cast<std::size_t>(current_)];
+		uint32_t count = 0;
+		for (std::size_t l = 0; l < g.layer_count; ++l) {
+			g.layers[l].for_each_voice([&](const VoiceFacts& f) { count += f.leaving ? 0 : 1; });
+		}
+		return count;
+	}
 
 private:
 	static constexpr uint32_t kMaxBlock = 128;
+	/// A part's per-block configure on the A9, in cycles: the warp voice's (docs/dev/a9_dsp_performance.md, "Float warp
+	/// voice through the pool").
+	static constexpr float kConfigureCycles = 3200.f;
+
+	/// The voice a cull takes: its layer, its pool's id for it, its rating.
+	struct Victim {
+		std::size_t layer = 0;
+		uint32_t voice = 0;
+		uint32_t rating = 0;
+	};
+	/// The highest-rated voice, rated as the legacy voice rates itself: priority (bits 30–31), this instrument's voice
+	/// count (27–29), a released voice above a held one (24–26, the envelope stage), the oldest first (0–23).
+	[[nodiscard]] std::optional<Victim> victim(bool skip_leaving) const {
+		if (current_ < 0) {
+			return std::nullopt;
+		}
+		const Gen& g = gens_[static_cast<std::size_t>(current_)];
+		const uint32_t count = std::min<uint32_t>(voice_count(), 7);
+		const auto priority = static_cast<uint32_t>(g.state.priority);
+		std::optional<Victim> best;
+		for (std::size_t l = 0; l < g.layer_count; ++l) {
+			g.layers[l].for_each_voice([&](const VoiceFacts& f) {
+				if (skip_leaving && f.leaving) {
+					return;
+				}
+				constexpr uint32_t kHeldStage = 3;     // the legacy envelope's SUSTAIN
+				constexpr uint32_t kReleasedStage = 4; // its RELEASE
+				const uint32_t rating = ((3 - priority) << 30) + (count << 27)
+				                        + ((f.released ? kReleasedStage : kHeldStage) << 24)
+				                        + ((0U - f.order) & 0xFFFFFFU);
+				if (!best || rating > best->rating) {
+					best = Victim{.layer = l, .voice = f.voice, .rating = rating};
+				}
+			});
+		}
+		return best;
+	}
 	struct Published {
 		std::array<plugin::FloatParam, kMaxRowParams + 2> params{};
 		std::size_t count = 0;
@@ -309,6 +380,7 @@ private:
 			return;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(current_)];
+		host_->admit(marginal_cost());
 		Note& note = notes_.start(e);
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
 			const auto& layer = g.state.layers[l];
