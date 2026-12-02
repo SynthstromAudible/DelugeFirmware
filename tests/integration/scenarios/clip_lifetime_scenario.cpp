@@ -1034,13 +1034,13 @@ void discardLogs() {
 }
 
 /// ARRANGERDELETE's second half, in one step: discard the logs, which is when the logged delete actually destroys the
-/// clip (ConsequenceClipExistence::prepareForDestruction()).
+/// clip (the RemoveClip's inverse, dropped, lets go of the clip the song's unlisted clips kept).
 void runDiscard() {
 	discardLogs();
 }
 
 /// UNDODELETE's second half, in one step: undo the logged arranger delete, redo it, then discard the logs -- which
-/// destroys the clip the log was keeping (ConsequenceClipExistence::prepareForDestruction()).
+/// destroys the clip the log was keeping (the dropped AddClip lets go of the unlisted clip).
 void runUndo() {
 	g_step = "undo";
 	actionLogger.undo();

@@ -29,7 +29,6 @@ src/deluge/io/midi/midi_follow.h	no-param-kind-outside-runtime	2
 src/deluge/io/midi/midi_transpose.cpp	model-calls-ui	3
 src/deluge/model/action/action_logger.cpp	model-calls-ui	52
 src/deluge/model/clip/audio_clip.cpp	note-row-stacks	2
-src/deluge/model/clip/clip.cpp	clip-existence-records	1
 src/deluge/model/clip/clip.cpp	model-calls-ui	2
 src/deluge/model/clip/instrument_clip.cpp	model-calls-display	1
 src/deluge/model/clip/instrument_clip.cpp	model-calls-ui	4
@@ -39,7 +38,6 @@ src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-display	9
 src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-ui	28
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-calls-ui	1
-src/deluge/model/consequence/consequence_clip_existence.cpp	clip-list-writes	2
 src/deluge/model/consequence/consequence_note_row_horizontal_shift.cpp	note-row-stacks	1
 src/deluge/model/consequence/consequence_note_row_length.cpp	note-row-stacks	1
 src/deluge/model/consequence/consequence_note_row_mute.cpp	note-row-stacks	1
@@ -59,7 +57,7 @@ src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/setting_projection.cpp	note-row-stacks	1
 src/deluge/model/sample/sample_recorder.cpp	model-calls-ui	1
 src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
-src/deluge/model/song/song.cpp	clip-list-writes	9
+src/deluge/model/song/song.cpp	clip-list-writes	8
 src/deluge/model/song/song.cpp	model-calls-display	4
 src/deluge/model/song/song.cpp	model-calls-ui	12
 src/deluge/model/song/song.h	clip-list-writes	1

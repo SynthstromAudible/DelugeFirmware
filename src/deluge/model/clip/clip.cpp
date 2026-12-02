@@ -29,8 +29,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
-#include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
@@ -139,7 +137,7 @@ bool renderStillReferences(Clip* clip) {
 			}
 		}
 	}
-	for (Clip const* other : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip const* other : deluge::channel::pending_made_clips(*currentSong)) {
 		if (other != clip && other->beingRecordedFromClip == clip) {
 			return true;
 		}
@@ -490,40 +488,14 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 	*newOutputCreated = false;
 
 	if (playbackHandler.recording != RecordingMode::OFF && wantsToBeginLinearRecording(modelStack->song)) {
-
-		// Allow addition to existing Action - one might have already been created because
-		// note recorded slightly early just before end of count-in
-		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
+		// Its undo is recorded by id where no gesture holds a step: at once on the interaction tier, else at the next
+		// job's commit (the render opens no undo step)
+		const bool wasPendingOverdub = isPendingOverdub;
 		if (isPendingOverdub) {
 			*newOutputCreated = cloneOutput(modelStack);
-
-			if (action != nullptr) {
-				action->recordClipExistenceChange(modelStack->song, &modelStack->song->live.clips.session_clips, this,
-				                                  ExistenceChangeType::CREATE);
-
-				if (*newOutputCreated) {
-					void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceOutputExistence));
-					if (consMemory != nullptr) {
-						auto* cons = new (consMemory) ConsequenceOutputExistence(output, ExistenceChangeType::CREATE);
-						action->addConsequence(cons);
-					}
-					else {
-						actionLogger.note_record_failed();
-					}
-				}
-			}
-		}
-		else {
-			if (action != nullptr) {
-				void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipBeginLinearRecord));
-				if (consMemory != nullptr) {
-					auto* cons = new (consMemory) ConsequenceClipBeginLinearRecord(this);
-					action->addConsequence(cons);
-				}
-				else {
-					actionLogger.note_record_failed();
-				}
+			// The output exists whether or not the recording begins: either way the history cannot undo it (P5-5)
+			if (*newOutputCreated) {
+				deluge::channel::note_recording_start(*this, deluge::channel::RecordingStart::OVERDUB_NEW_OUTPUT);
 			}
 		}
 
@@ -536,8 +508,12 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			return false;
 		}
 
-		if (action != nullptr) {
-			actionLogger.updateAction(action); // Needed for vertical scroll reasons
+		if (!*newOutputCreated) {
+			deluge::channel::note_recording_start(*this, wasPendingOverdub ? deluge::channel::RecordingStart::OVERDUB
+			                                                               : deluge::channel::RecordingStart::CLIP);
+		}
+		if (!deluge::memory::onRenderTier()) {
+			deluge::channel::record_recording_starts(*modelStack->song);
 		}
 
 		return true;
@@ -1103,7 +1079,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 		else {
 
-			if (!deluge::channel::has_take_clip_room()) {
+			if (!deluge::channel::has_made_clip_room()) {
 				return false;
 			}
 
@@ -1162,7 +1138,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
 			// render may have taken the last of it since
-			if (!deluge::channel::note_take_clip(*newClip)) {
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			                                     deluge::channel::MadeKind::TAKE)) {
 				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
 				modelStack->setTimelineCounter(this);
 				return false;
@@ -1203,7 +1180,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 		}
 		if (!deluge::memory::onRenderTier()) {
-			deluge::channel::hand_in_take_clips(*modelStack->song); // made by a gesture: the model has it at once
+			// made by a gesture (the take's clip, made active above): the model has it at once
+			deluge::channel::hand_in_made_clips(*modelStack->song, output->getActiveClip());
 		}
 
 		return true;

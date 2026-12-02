@@ -44,6 +44,8 @@ extern uint32_t stagedRepeatMisses;
 extern uint32_t stagedRepeatSwaps;
 /// Audio takes' loop ends that found no spare: the take played on into its next repeat. Must stay 0.
 extern uint32_t audioSpareMisses;
+/// Continuous-layering overdubs that began recording with no next overdub staged: it must stay 0.
+extern uint32_t overdubSpareMisses;
 #endif
 
 /// A take's repeats while the arrangement records it, and its next repeat staged: a take clip's, or a row's of it with
@@ -99,6 +101,10 @@ void forgetRepeatSource(Song& song, const InstrumentClip& clip);
 
 /// @brief [render] An audio take's loop end found no spare (counted).
 void noteAudioSpareMissed();
+
+/// @brief [render] A continuous-layering overdub began recording with no next overdub staged (counted): no next one is
+///        made.
+void noteOverdubSpareMissed();
 
 /// @brief [interaction] Stage each recording take's next repeat where it is not staged, or was staged from source lanes
 ///        since republished; give each recording audio take a spare; and drop what is staged, and the spare, of takes

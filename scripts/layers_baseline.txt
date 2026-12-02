@@ -20,7 +20,6 @@ src/deluge/model/clip/instrument_clip.h	model-includes-ui	2
 src/deluge/model/clip/instrument_clip_minder.cpp	model-includes-ui	15
 src/deluge/model/clip/instrument_clip_minder.h	model-includes-ui	2
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-includes-ui	1
-src/deluge/model/consequence/consequence_clip_existence.cpp	model-includes-ui	1
 src/deluge/model/consequence/consequence_note_row_horizontal_shift.cpp	model-includes-ui	1
 src/deluge/model/consequence/consequence_output_existence.cpp	model-includes-ui	1
 src/deluge/model/drum/drum.cpp	model-includes-ui	3

@@ -127,7 +127,7 @@ void forEachPlayedCollection(Song& song,
 	for (Clip* clip : AllClips::everywhere(&song)) {
 		visitClip(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		visitClip(clip); // a take the render made since the last commit plays too
 	}
 }

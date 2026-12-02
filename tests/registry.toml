@@ -2107,6 +2107,23 @@ runtime_s = 20
 
 
 [[harness]]
+name = "session-overdub"
+template = "scenario"
+kind = "regression"
+gates = "an overdub armed by the loop command, recorded with continuous layering, undone and redone, leaves the session list and output as its baseline"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+scenario = "render_song"
+markers = ["RS-LOADED", "RS-RENDER", "RS-OVERDUB", "RS-UNDO-RENDER", "RS-SNAPSHOT"]
+result = "RS-RESULT failures=0"
+check = "tests/integration/checks/session_overdub.py"
+env = { RENDER_OVERDUB = "100:1500:1700" }
+baseline = ["tests/golden/session_overdub"]
+tier = "nightly"
+job = "render"
+runtime_s = 20
+
+
+[[harness]]
 name = "arrangement-take-launches"
 template = "scenario"
 kind = "regression"

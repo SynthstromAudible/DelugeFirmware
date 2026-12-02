@@ -41,7 +41,6 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
-#include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/clip_address_for.h"
@@ -79,6 +78,7 @@
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "music/scale_changes.h"
@@ -320,7 +320,9 @@ Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
 	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
 	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
-	deluge::channel::free_pending_take_clips(*this); // nor a take's clip the render made since the last commit
+	deluge::channel::free_pending_made_clips(*this); // nor a take's clip the render made since the last commit
+	deluge::channel::forget_recording_starts();      // nor a recording begun whose undo it will not hold
+	deluge::channel::forget_dropped_clips();         // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -3323,11 +3325,14 @@ void Song::setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldL
 }
 
 void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRemoval instrumentRemovalInstruction) {
-	// An arrangement take's spare goes with it
+	// An arrangement take's spare goes with it, and a pending overdub's next
 	if (clip->type == ClipType::AUDIO) {
 		if (AudioClip* spare = static_cast<AudioClip*>(clip)->spare.exchange(nullptr)) {
 			deleteClipObject(spare, songBeingDestroyedToo, InstrumentRemoval::NONE);
 		}
+	}
+	if (Clip* next = clip->overdubSpare.exchange(nullptr)) {
+		deleteClipObject(next, songBeingDestroyedToo, InstrumentRemoval::NONE);
 	}
 
 	// The clip's tree-resident param store (if any) is retired with the clip. Capture the key now while
@@ -4114,7 +4119,7 @@ Clip* Song::clipForId(uint32_t id) {
 			return clip;
 		}
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
 		if (clip->id() == id) {
 			return clip; // a take the render made since the last commit
 		}
@@ -4583,7 +4588,7 @@ void Song::deactivateAnyArrangementOnlyClips() {
 	for (Clip* clip : AllClips::inArrangementOnly(this)) {
 		deactivate(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*this)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
 		deactivate(clip); // a take the render made since the last commit
 	}
 }
@@ -5645,6 +5650,12 @@ mergedAll:
 		clip->setSection(255);
 	}
 
+	// A pending overdub leaves by id, its inverse dropped: kept unlisted by the clips stage, then let go of as the
+	// inverse goes (callers run outside any record write, so the stage has run by then). One the model does not hold
+	// leaves as any other clip does
+	else if (clip->isPendingOverdub
+	         && deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value()) {}
+
 	// Otherwise, delete as usual
 	else {
 		removeSessionClipLowLevel(clip, clipIndex);
@@ -5697,10 +5708,19 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		Clip* clip = live.clips.session_clips[c];
 
 		if (clip->isPendingOverdub && (!onlyWithOutput || clip->output == onlyWithOutput)) {
-			removeSessionClip(clip, c, true);
-
-			if (originalClipIndex && *originalClipIndex > c) {
-				(*originalClipIndex)--;
+			if (deluge::channel::dropped(*clip)) {
+				continue; // already on its way out
+			}
+			if (deluge::memory::onRenderTier()) {
+				// The render may neither write the lists nor free a clip: the next commit removes it
+				clip->armState = ArmState::OFF;
+				(void)deluge::channel::note_dropped_clip(*clip); // with no room it stays, disarmed, for a later discard
+			}
+			else {
+				removeSessionClip(clip, c, true);
+				if (originalClipIndex && *originalClipIndex > c) {
+					(*originalClipIndex)--;
+				}
 			}
 
 			anyDeleted = true;
@@ -5710,6 +5730,22 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			clip->armState = ArmState::OFF;
 			anyDeleted = true;
 		}
+	}
+	// Those the render made since the last commit, in no list yet
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		if (!clip->isPendingOverdub || (onlyWithOutput && clip->output != onlyWithOutput)
+		    || deluge::channel::dropped(*clip)) {
+			continue;
+		}
+		if (deluge::memory::onRenderTier()) {
+			clip->armState = ArmState::OFF;
+			(void)deluge::channel::note_dropped_clip(*clip);
+		}
+		else if (deluge::channel::drop_made_clip(*clip)) {
+			persistentView.songViewYScroll--; // the step its making took, as a listed one's removal takes it back
+			deleteClipObject(clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
+		}
+		anyDeleted = true;
 	}
 	D_PRINTLN("Deleted pending overdubs");
 	return anyDeleted;
@@ -5723,7 +5759,14 @@ int32_t Song::getYScrollSongViewWithoutPendingOverdubs() {
 
 	for (int32_t i = 0; i < numToSearch; i++) {
 		Clip* clip = live.clips.session_clips[i];
-		if (clip->isPendingOverdub) {
+		if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
+			outputValue--;
+		}
+	}
+	const deluge::channel::PendingMadeClips pending = deluge::channel::pending_made_clips(*this);
+	for (std::size_t i = 0; i < pending.count; i++) {
+		if (pending.lists[i] == deluge::model::ClipList::SESSION && pending.indexes[i] < numToSearch
+		    && pending.clips[i]->isPendingOverdub && !deluge::channel::dropped(*pending.clips[i])) {
 			outputValue--;
 		}
 	}
@@ -5737,8 +5780,13 @@ Clip* Song::getPendingOverdubWithOutput(Output* output) {
 	for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 		Clip* clip = live.clips.session_clips[c];
 
-		if (clip->isPendingOverdub && clip->output == output) {
+		if (clip->isPendingOverdub && clip->output == output && !deluge::channel::dropped(*clip)) {
 			return clip;
+		}
+	}
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		if (clip->isPendingOverdub && clip->output == output && !deluge::channel::dropped(*clip)) {
+			return clip; // the render made it since the last commit
 		}
 	}
 
@@ -5756,8 +5804,91 @@ Clip* Song::getClipWithOutputAboutToBeginLinearRecording(Output* output) {
 			return clip;
 		}
 	}
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		if (clip->output == output && clip->armState != ArmState::OFF && !isClipActive(clip)
+		    && clip->wantsToBeginLinearRecording(this)) {
+			return clip; // the render made it since the last commit
+		}
+	}
 
 	return nullptr;
+}
+
+namespace {
+
+/// Whether @p clip is a pending overdub that layers continuously by cloning, not on its way out: when it begins
+/// recording, the next overdub is made, so one is kept staged for it.
+bool wants_overdub_spare(Clip& clip) {
+	return clip.isPendingOverdub && clip.overdubNature == OverDubType::ContinuousLayering
+	       && clip.shouldCloneForOverdubs() && !deluge::channel::dropped(clip);
+}
+
+/// What the clone the render would make of @p clip is made from: its lanes' publications, its length, section, colour,
+/// launch style, soloing and output. Never 0, which says no spare was staged.
+uint32_t overdub_spare_key(Clip& clip) {
+	const ParamCollection* params = clip.paramManager.summaries[0].paramCollection;
+	uint32_t key = 2166136261U;
+	const auto mix = [&](uint32_t value) { key = (key ^ value) * 16777619U; };
+	mix(params != nullptr ? params->publications() : 0);
+	mix(static_cast<uint32_t>(clip.loopLength()));
+	mix(static_cast<uint32_t>(clip.section()));
+	mix(static_cast<uint32_t>(clip.colourOffset()));
+	mix(static_cast<uint32_t>(clip.launchStyle()));
+	mix(clip.soloingInSessionMode ? 1U : 0U);
+	mix(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(clip.output)));
+	return key | 1U;
+}
+
+/// Delete @p clip's staged next overdub, if any.
+void drop_overdub_spare(Song& song, Clip& clip) {
+	if (Clip* spare = clip.overdubSpare.exchange(nullptr, std::memory_order_acq_rel)) {
+		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
+	}
+	clip.overdubSpareAgainst = 0;
+}
+
+/// Give @p clip a staged next overdub, unless one was staged (or failed to be) from what @p clip is now: the clone the
+/// render would make as @p clip begins recording, its lanes published.
+void stage_overdub_spare(Song& song, Clip& clip) {
+	const uint32_t key = overdub_spare_key(clip);
+	if (clip.overdubSpareAgainst == key) {
+		return; // staged from this, or failed from it: tried again once the clip changes
+	}
+	drop_overdub_spare(song, clip); // cloned from the clip as it was
+	clip.overdubSpareAgainst = key;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(&clip);
+	Clip* spare = clip.cloneAsNewOverdub(stack, OverDubType::ContinuousLayering);
+	if (spare == nullptr) {
+		return;
+	}
+	spare->overdubNature = OverDubType::ContinuousLayering;
+	if (!deluge::modulation::publishParamManager(spare->paramManager)) {
+		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
+		return;
+	}
+	clip.overdubSpare.store(spare, std::memory_order_release);
+}
+
+/// Stage or drop @p clip's next overdub, as its state asks.
+void restage_overdub(Song& song, Clip& clip) {
+	if (wants_overdub_spare(clip)) {
+		stage_overdub_spare(song, clip);
+	}
+	else if (clip.overdubSpareAgainst != 0) {
+		drop_overdub_spare(song, clip);
+	}
+}
+
+} // namespace
+
+void Song::restageOverdubSpares() {
+	for (Clip* clip : live.clips.session_clips) {
+		restage_overdub(*this, *clip);
+	}
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		restage_overdub(*this, *clip);
+	}
 }
 
 Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, OverDubType newOverdubNature) {
@@ -5768,23 +5899,48 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 	}
 	// Use the traditional cloning looper only for clips that don't support overdubbing in place.
 	if (clip->shouldCloneForOverdubs()) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
+		if (!deluge::channel::has_made_clip_room()) {
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+			return nullptr;
+		}
+		if (deluge::memory::onRenderTier()) {
+			// The render makes no clip: it takes the one the interaction tier staged for this clip's recording
+			newClip = newOverdubNature == OverDubType::ContinuousLayering
+			              ? clip->overdubSpare.exchange(nullptr, std::memory_order_acq_rel)
+			              : nullptr;
+			if (newClip == nullptr) {
+				deluge::modulation::noteOverdubSpareMissed();
+				return nullptr;
+			}
+		}
+		else {
+			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+			ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
+			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
-		newClip = clip->cloneAsNewOverdub(modelStackWithTimelineCounter, newOverdubNature);
+			newClip = clip->cloneAsNewOverdub(modelStackWithTimelineCounter, newOverdubNature);
+		}
 
 		if (newClip && newClip != clip) {
 			newClip->overdubNature = newOverdubNature;
-			if (!live.clips.session_clips.insertClipAt(newClip, clipIndex)) {
+			// Below its source, by id: the render notes it for the next commit; a gesture hands it in at once
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::SESSION, clipIndex,
+			                                     deluge::channel::MadeKind::OVERDUB)) {
+				if (deluge::memory::onRenderTier()) {
+					clip->overdubSpare.store(newClip, std::memory_order_release); // the render frees no clip
+					deluge::modulation::noteOverdubSpareMissed();
+					return nullptr;
+				}
 				// In no list, so nothing reaches it: freed as the clone's own failures free it
 				newClip->~Clip();
 				delugeDealloc(newClip);
 				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 				return nullptr;
 			}
-			deluge::model::clip_writes::adopt(*this, *newClip);
+			if (!deluge::memory::onRenderTier()) {
+				deluge::channel::hand_in_made_clips(*this, newClip);
+			}
 			if (clipIndex != persistentView.songViewYScroll) {
 				persistentView.songViewYScroll++;
 			}
@@ -5806,8 +5962,13 @@ bool Song::hasAnyPendingNextOverdubs() {
 	for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 		Clip* clip = live.clips.session_clips[c];
 
-		if (clip->isPendingOverdub) {
+		if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
 			return true;
+		}
+	}
+	for (Clip* clip : deluge::channel::pending_made_clips(*this)) {
+		if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
+			return true; // the render made it since the last commit
 		}
 	}
 

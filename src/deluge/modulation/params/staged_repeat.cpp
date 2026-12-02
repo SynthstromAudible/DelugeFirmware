@@ -42,6 +42,7 @@ namespace deluge::modulation {
 uint32_t stagedRepeatMisses = 0;
 uint32_t stagedRepeatSwaps = 0;
 uint32_t audioSpareMisses = 0;
+uint32_t overdubSpareMisses = 0;
 #endif
 
 namespace {
@@ -359,6 +360,12 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 
 } // namespace
 
+void noteOverdubSpareMissed() {
+#if ALPHA_OR_BETA_VERSION
+	overdubSpareMisses++;
+#endif
+}
+
 void noteAudioSpareMissed() {
 #if ALPHA_OR_BETA_VERSION
 	audioSpareMisses++;
@@ -390,7 +397,7 @@ void catchUpArrangementTakes(Song& song) {
 	for (Clip* clip : song.live.clips.arrangement_only_clips) {
 		catch_up(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		catch_up(clip);
 	}
 }
@@ -406,7 +413,7 @@ void forgetRepeatSource(Song& song, const InstrumentClip& clip) {
 	for (Clip* other : song.live.clips.arrangement_only_clips) {
 		forget(other);
 	}
-	for (Clip* other : deluge::channel::pending_take_clips(song)) {
+	for (Clip* other : deluge::channel::pending_made_clips(song)) {
 		forget(other);
 	}
 }
@@ -438,9 +445,11 @@ void restageArrangementTakes(Song& song) {
 	for (Clip* clip : song.live.clips.arrangement_only_clips) {
 		restage(clip);
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(song)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		restage(clip);
 	}
+	// Each pending continuous-layering overdub's next, which the render takes when it begins recording
+	song.restageOverdubSpares();
 }
 
 void appendRepeatIntoTakeCopies(InstrumentClip& take, ModelStackWithTimelineCounter* thisModelStack,

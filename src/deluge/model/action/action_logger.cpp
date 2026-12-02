@@ -319,7 +319,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 	D_PRINTLN("ActionLogger::revert");
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
-		deluge::modulation::commitRecording(*currentSong); // what is undone includes every value recorded
+		deluge::channel::remove_dropped_clips(*currentSong);    // no gesture holds a clip or a place here
+		deluge::modulation::commitRecording(*currentSong);      // what is undone includes every value recorded
+		deluge::channel::record_recording_starts(*currentSong); // and every recording begun
 		// Undo and redo rewrite lanes a take's working copies would overwrite at the next commit: the take ends here
 		deluge::modulation::releaseWorkingCopies();
 	}
@@ -911,6 +913,7 @@ bool ActionLogger::allowedToDoReversion() {
 }
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
+	deluge::channel::forget_recording_start(*clip); // its start, not yet recorded, has nothing to undo
 
 	// If there's an Action which only recorded the beginning of this Clip recording, we don't want it anymore.
 	if (firstAction[BEFORE] && firstAction[BEFORE]->type == ActionType::RECORD) {
@@ -918,7 +921,8 @@ void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 		// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
 		if (firstConsequence && !firstConsequence->next
 		    && firstConsequence->type == Consequence::CLIP_BEGIN_LINEAR_RECORD) {
-			if (clip == ((ConsequenceClipBeginLinearRecord*)firstConsequence)->clip) {
+			if (static_cast<ConsequenceClipBeginLinearRecord*>(firstConsequence)->clip()
+			    == deluge::project::ClipId{clip->id()}) {
 				deleteLastAction();
 			}
 		}

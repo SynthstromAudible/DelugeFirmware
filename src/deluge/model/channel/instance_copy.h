@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "project/topology/ids.h"
 
 #include <array>
@@ -76,10 +77,15 @@ struct OpenTakeInstance {
 ///        finishes the take.
 void arm_or_end_instance_copies(::Song& song);
 
-/// @brief [interaction] Brings every copy's entries into the store (no undo record but a linear take's), compacts the
-///        applied closed ones, and releases the copies whose take ended. Before every job, and before the interaction
-///        tier reads a take's instances.
+/// @brief [interaction] Hands the clips made since the last commit to the model, then brings every copy's entries into
+///        the store (no undo record but a linear take's), compacts the applied closed ones, and releases the copies
+///        whose take ended. Before every job, and before the interaction tier reads a take's instances.
 void commit_instance_copies(::Song& song);
+
+/// @brief [interaction] Removes the pending overdubs the render discarded since the last time: one still pending is
+///        taken off the channel and freed, a listed one leaves the session as deletePendingOverdubs removes one. Only
+///        where no gesture holds a clip or a place in the lists: before every job's commit, and before an undo's.
+void remove_dropped_clips(::Song& song);
 
 /// @brief [render] or [interaction] The take on @p output has ended (unless its linear take still records): its copy is
 ///        released at the next commit.
@@ -91,51 +97,106 @@ void end_take_instances(Output& output);
 ///        and instances valid both ways), and forgets the take. A linear take's own undo is in its RECORD step.
 void finish_take(::Song& song);
 
-/// The take clips the render can make between two commits, across every take.
-inline constexpr std::size_t kPendingTakeClips = 16;
+/// What made a pending clip, which decides how the commit records it.
+enum class MadeKind : uint8_t {
+	TAKE,        ///< an arrangement take's clip: recorded at the take's end (finish_take)
+	LINEAR_TAKE, ///< a linear take's own clip: its addition recorded in the RECORD step
+	OVERDUB,     ///< a pending overdub: its creation is not undoable
+};
 
-/// @brief [render] or [interaction] Notes @p clip, which a take just made, as pending: it is in no list, and reaches
-///        the model by id at the next commit (hand_in_take_clips).
-/// @param undoable A linear take's own clip: the commit records its addition in the RECORD step.
-/// @return Whether it was noted (false with no room: the caller checked has_take_clip_room() first).
-bool note_take_clip(Clip& clip, bool undoable = false);
+/// The clips the render can make between two commits.
+inline constexpr std::size_t kPendingMadeClips = 16;
 
-/// @brief [render] or [interaction] Whether another take clip can be noted before the next commit.
-[[nodiscard]] bool has_take_clip_room();
+/// @brief [render] or [interaction] Notes @p clip, just made with its own recipe, as pending: it is in no list, and
+///        reaches the model by id at the next commit (hand_in_made_clips), in @p list at @p index.
+/// @return Whether it was noted (false with no room: the caller checked has_made_clip_room() first).
+bool note_made_clip(Clip& clip, model::ClipList list, int32_t index, MadeKind kind);
 
-/// Pending take clips, copied out so a walk visits them outside the hold on the render.
-struct PendingTakeClips {
-	std::array<Clip*, kPendingTakeClips> clips{};
+/// @brief [render] or [interaction] Whether another made clip can be noted before the next commit.
+[[nodiscard]] bool has_made_clip_room();
+
+/// Pending made clips, copied out so a walk visits them outside the hold on the render; each with the list and place
+/// it will take.
+struct PendingMadeClips {
+	std::array<Clip*, kPendingMadeClips> clips{};
+	std::array<model::ClipList, kPendingMadeClips> lists{};
+	std::array<int32_t, kPendingMadeClips> indexes{};
 	std::size_t count = 0;
+	/// @return The first pending clip.
 	[[nodiscard]] Clip* const* begin() const noexcept { return clips.data(); }
+	/// @return Past the last pending clip.
 	[[nodiscard]] Clip* const* end() const noexcept { return clips.data() + count; }
 };
 
-/// @brief [render] or [interaction] The take clips made since the last commit that @p song's lists do not hold yet:
-///        what a walk of the lists visits after them, to reach every clip the render plays. Allocates nothing.
-[[nodiscard]] PendingTakeClips pending_take_clips(const ::Song& song);
+/// @brief [render] or [interaction] The clips made since the last commit that @p song's lists do not hold yet: what a
+///        walk of the lists visits after them, to reach every clip the song plays. Allocates nothing.
+[[nodiscard]] PendingMadeClips pending_made_clips(const ::Song& song);
 
-/// @brief [interaction] Hands every pending take clip to the model by id: kept among the unlisted clips, then an
-///        AddClip to the arrangement-only list. A linear take's own records the AddClip's inverse in the RECORD step;
-///        the other takes' clips are recorded at the take's end (finish_take). A clip with no room stays pending until
-///        the next commit. The start of every commit.
-void hand_in_take_clips(::Song& song);
+/// @brief [interaction] Hands every pending clip of @p song to the model by id: kept among the unlisted clips, then an
+///        AddClip to its list at its place. A linear take's own records the AddClip's inverse in the RECORD step; the
+///        other takes' clips are recorded at the take's end (finish_take); an overdub's creation records nothing. A
+///        clip with no room stays pending until the next commit. The start of every commit.
+/// @param only The one clip to hand in, a gesture's own (null: every pending clip). A gesture hands in only what it
+///        made: a take's clip would record into the RECORD step while the gesture's own step is open.
+void hand_in_made_clips(::Song& song, const Clip* only = nullptr);
 
-/// @brief [interaction] Frees the pending take clips that play on @p song's outputs: the song goes mid-take, and
-///        nothing can reach them.
-void free_pending_take_clips(::Song& song);
+/// @brief [interaction] Frees the pending clips that play on @p song's outputs: the song goes, and nothing can reach
+///        them.
+void free_pending_made_clips(::Song& song);
+
+/// @brief [render] or [interaction] Notes @p clip, a pending overdub (listed, or still pending here), for removal at
+///        the next remove_dropped_clips(), which records no undo for it: the render, which may neither write the lists
+///        nor free a clip, discards one this way. The caller has disarmed it.
+/// @return Whether it was noted (false with no room: counted; the clip stays, disarmed, for a later discard).
+bool note_dropped_clip(Clip& clip);
+
+/// @brief [interaction] Forgets every clip noted for removal: their song goes, and frees them with itself.
+void forget_dropped_clips();
+
+/// @brief [render] or [interaction] Whether @p clip is noted for removal: the walks that look for pending overdubs skip
+///        it.
+[[nodiscard]] bool dropped(const Clip& clip);
+
+/// @brief [interaction] Takes @p clip, still pending, off the channel; the caller frees it.
+/// @return Whether it was pending.
+bool drop_made_clip(Clip& clip);
+
+/// What a recording's start was, which decides its undo.
+enum class RecordingStart : uint8_t {
+	CLIP,               ///< a clip began linear recording
+	OVERDUB,            ///< a pending overdub began recording
+	OVERDUB_NEW_OUTPUT, ///< a pending overdub made an output to record on: a track made, so no undo (P5-5)
+};
+
+/// @brief [render] or [interaction] Notes that @p clip began linear recording: the next job's commit, or an undo's,
+///        records its undo by id (on the interaction tier, the caller records it at once).
+void note_recording_start(const Clip& clip, RecordingStart kind);
+
+/// @brief [interaction] Forgets @p clip's noted recording start: it was aborted before its undo was recorded.
+void forget_recording_start(const Clip& clip);
+
+/// @brief [interaction] Forgets every noted recording start: their song goes.
+void forget_recording_starts();
+
+/// @brief [interaction] Records each noted recording start into the RECORD step, at its oldest end, by id: a clip's
+///        begin; an overdub's play state, then its existence (the RemoveClip inverse, oldest); an overdub that made an
+///        output, a clip the model does not hold, or more starts than were noted, break the history. Only where no
+///        gesture holds a step: the commit before every job, and an undo's or redo's.
+void record_recording_starts(::Song& song);
 
 /// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);
 
 #ifdef DELUGE_HOST
-/// The clips the takes made, as the commits found them.
-struct TakeClipCounts {
-	uint32_t handed_in = 0;    ///< Brought into the model by a commit.
-	uint32_t listed_early = 0; ///< Already in a runtime list when the commit came (must stay 0).
+/// The made clips, as the commits found them.
+struct MadeClipCounts {
+	uint32_t handed_in = 0;       ///< Brought into the model by a commit.
+	uint32_t listed_early = 0;    ///< Already in a runtime list when the commit came (must stay 0).
+	uint32_t render_overdubs = 0; ///< Overdubs the render made, handed in.
 };
-/// @return The take clips the commits have handed in so far, and how many the render had listed itself.
-[[nodiscard]] TakeClipCounts take_clip_counts() noexcept;
+/// @return The made clips the commits have handed in so far, how many the render had listed itself, and how many of
+///         them were overdubs the render made.
+[[nodiscard]] MadeClipCounts made_clip_counts() noexcept;
 /// @brief Counts an instance-vector edit made on the render tier (it must stay 0).
 void note_render_instance_write() noexcept;
 /// @return Instance-vector edits made on the render tier.

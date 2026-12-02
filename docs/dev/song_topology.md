@@ -134,14 +134,14 @@ not records yet, so this is the one place a runtime clip is copied); a clip an E
 lists, detached from its output with its links kept and kept unlisted; both lists take the records' order. The unlisted
 clips (`model::UnlistedClips`, one per song, beside the drum hibernation) hold the clips the lists do not: those an Edit
 removed, waiting for an undo, and those made with a recipe of their own (a unique clone, the arranger's new clip for an
-empty instance, a take's clip), still on their output, waiting to be handed in. A made clip reaches the model by id
+empty instance, a take's clip, a pending overdub, a grid clip on its own track), still on their output, waiting to
+be handed in. A made clip reaches the model by id
 (`edits::hand_in`): kept unlisted under its own id, then added by an `AddClip`, the path an undo's re-add takes, so
 the reconciler stays the only writer of the lists. Code that still changes a runtime list itself (a load,
-`ensureAtLeastOneSessionClip`, a pending overdub, the cull, and the gestures that make or drop a track) records what
+`ensureAtLeastOneSessionClip`, the cull, and the gestures that make, drop or move a clip to another track) records what
 it did after (`adopt`, `forget`, `adopt_all` at the end of a load), and the stage acts only after an Edit's write, so it
 never sees a list such code is part way through changing. The script gate `clip-list-writes` holds those writers to a
-shrinking count, and `clip-existence-records` the call sites that still record a whole clip in an undo step (the
-pending overdub's). Each record write ends in one entry point, `model::reconcile(Song&)`
+shrinking count; no undo record holds a whole clip. Each record write ends in one entry point, `model::reconcile(Song&)`
 (`model/topology/reconcile.h`), which runs the clips stage and then the kit stage.
 
 A mark bumps a generation counter. Only an edit of order or contents marks: a reserve that only moves a list's
@@ -306,8 +306,18 @@ dragged up or down a row (one step per row) and the arranger's move of a clip to
 instance's back-to-back repeats (`RemoveInstance`, `ResizeInstance`), a unique clone handed in and pointed at by each
 further instance (`SetInstanceClip`), then the `RemoveClip`. In the arranger, make unique (shift and an instance pad),
 a new clip for an instance with none and the delete of an arrangement-only clip's last instance are each one
-`CLIP_INSTANCE_EDIT` step of the same Edits. A create, a type change and the delete of a track's last clip make or drop
-a track, and are not undoable until tracks are edited by Edits; nor yet are the grid layout's clip gestures.
+`CLIP_INSTANCE_EDIT` step of the same Edits. In the grid layout a copy onto its own track and a new clip in an existing
+track hand their clip in, one `CLIP_EDIT` step each. A create, a type change, the delete of a track's last clip and the
+grid's copy into another track or a new one make, drop or move to a track, and are not undoable until tracks are
+edited by Edits.
+
+A recording begun at a launch records its undo by id: the render notes the start on the channel
+(`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction
+tier) records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A
+clip's start is `ConsequenceClipBeginLinearRecord` (by id: undo aborts it and turns the clip off). A pending
+overdub's is its play state, `ConsequenceOverdubBegun` (undo stops it and turns its source clip back on; redo turns
+it on again), and its existence, the `RemoveClip` inverse beside it. An overdub that makes an output to record on
+makes a track, and breaks the history until P5-5.
 
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
@@ -328,12 +338,17 @@ the written copies into the model, and it releases them once their take ends, fr
 list. Two kinds use it: a lane's automation while a take records it (`modulation/automation/working_copies`), and an
 output's arrangement instances while a take records into the arrangement (`model/channel/instance_copy.h`).
 
-So the render writes no arrangement instance, no clip list and no undo step while a take records. A clip it makes for a
-take (a clone taking a session clip's recording over, an audio take's next take, a linear take's clip) is noted pending
-on the channel (`channel::note_take_clip`), in no list; the render's own walks of the lists, and the interaction tier's
-walks of the takes and of the lanes they play, visit the pending clips after the lists (`channel::pending_take_clips`),
-and `Song::clipForId` finds them. The commit hands each one to the model by id before the instances that play it
-(`channel::hand_in_take_clips`); a take a gesture makes is handed in at once. It begins and ends a take's
+So the render writes no arrangement instance, no clip list and no undo step while it records. A clip it makes (a clone
+taking a session clip's recording over, an audio take's next take, a linear take's clip, a continuous-layering
+overdub's next) is noted pending on the channel with the list and place it will take (`channel::note_made_clip`), in
+no list; the render's own walks of the lists, `doLaunch`'s walks (those pending as the launch began, at their places),
+the overdub look-ups, and the interaction tier's walks of the takes and of the lanes they play, visit the pending
+clips after the lists (`channel::pending_made_clips`), and `Song::clipForId` finds them. The commit hands each one to
+the model by id before the instances that play it (`channel::hand_in_made_clips`); one a gesture makes is handed in at
+once. A pending overdub the render discards (playback ending) is noted for the commit to remove
+(`channel::note_dropped_clip`): the render frees no clip. The render makes no overdub either: the interaction tier
+keeps the next one staged on each pending continuous-layering overdub (`Song::restageOverdubSpares`, at every job's
+end, as an audio take's spare), and the render takes it when that overdub begins recording. It begins and ends a take's
 instances (a launch while the session records into the arrangement, an audio take's loop end, linear recording's start
 and end) in the take's copy, and reads its own there; the commit before every job brings each into the store with the
 instance Edits, so the arranger shows the take growing within a job. A take's undo is instance Edits by id: the clear at
@@ -343,6 +358,14 @@ valid both ways. Undoing a take also restores the song automation the take trimm
 records its own clip's addition and its instance in its RECORD step as the commit applies them.
 
 ## Open
+
+- **The render stages, never makes** (P5-3b2's follow-up): an instrument take's clip is still cloned on the render;
+  staged spares for takes, as overdubs and audio takes have, end the last clip the render makes.
+- **`ConsequenceClipBeginLinearRecord` and `ConsequenceOverdubBegun` are play state by id**, not Edits: the records do not
+  hold launch state. They become Edits if it joins the model.
+- **`random()` draws the render's noise** (TODO.md): a clip's colour still shifts the audio's noise stream, as the arp
+  pattern did until it got a generator of its own.
+- **`ConsequenceOutputExistence` has no maker** until P5-5 records tracks by Edits.
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
 a melodic clip's pitch rows keep their own values.

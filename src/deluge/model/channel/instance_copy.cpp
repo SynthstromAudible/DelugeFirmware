@@ -26,7 +26,9 @@
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
+#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/consequence/consequence_overdub_begun.h"
 #include "model/edits/instance_edits.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -101,7 +103,7 @@ Table g_table;
 std::atomic<uint32_t> g_overflows{0};
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_render_writes{0};
-TakeClipCounts g_take_clip_counts;
+MadeClipCounts g_made_clip_counts;
 #endif
 
 /// [interaction] The ids each output's take added, committed so far.
@@ -111,14 +113,32 @@ struct Added {
 };
 std::vector<Added> g_added;
 
-/// A take clip the render made, until a commit hands it to the model.
+/// A clip made with its own recipe, until a commit hands it to the model.
 struct MadeClip {
 	Clip* clip = nullptr;
-	bool undoable = false; ///< a linear take's own: its addition is recorded in the RECORD step
+	model::ClipList list = model::ClipList::ARRANGEMENT_ONLY;
+	int32_t index = 0;
+	MadeKind kind = MadeKind::TAKE;
+	bool by_render = false;
 };
-/// The pending take clips: written by the render, read and emptied by the interaction tier with the render held off.
-std::array<MadeClip, kPendingTakeClips> g_made{};
+/// The pending made clips: written by the render, read and emptied by the interaction tier with the render held off.
+std::array<MadeClip, kPendingMadeClips> g_made{};
 std::atomic<uint8_t> g_made_count{0};
+/// The clips noted for removal at the next commit: written by the render or the interaction tier, emptied by the
+/// commit, with the render held off.
+std::array<Clip*, kPendingMadeClips> g_dropped{};
+std::atomic<uint8_t> g_dropped_count{0};
+
+/// A recording's start, noted until the commit records its undo.
+struct StartNote {
+	project::ClipId clip{0};
+	RecordingStart kind = RecordingStart::CLIP;
+};
+/// The noted starts: written by the render or the interaction tier, emptied by the commit, with the render held off.
+std::array<StartNote, kPendingMadeClips> g_starts{};
+std::atomic<uint8_t> g_starts_count{0};
+/// More starts were noted than there was room for: their undo cannot be recorded.
+std::atomic<bool> g_starts_overflowed{false};
 
 void count_overflow() noexcept {
 	g_overflows.fetch_add(1, std::memory_order_relaxed);
@@ -312,8 +332,8 @@ void arm_or_end_instance_copies(::Song& song) {
 }
 
 void commit_instance_copies(::Song& song) {
-	// The clips the render made for its takes come into the model before the instances that play them
-	hand_in_take_clips(song);
+	// The clips made come into the model before the instances that play them
+	hand_in_made_clips(song);
 	if (g_table.held() == 0) {
 		return;
 	}
@@ -487,24 +507,178 @@ void finish_take(::Song& song) {
 	g_added.clear();
 }
 
-bool note_take_clip(Clip& clip, bool undoable) {
+void note_recording_start(const Clip& clip, RecordingStart kind) {
 	CopyWrite write;
-	const uint8_t count = g_made_count.load(std::memory_order_relaxed);
-	if (count == kPendingTakeClips) {
+	const uint8_t count = g_starts_count.load(std::memory_order_relaxed);
+	if (count == kPendingMadeClips) {
+		g_starts_overflowed.store(true, std::memory_order_relaxed);
+		return;
+	}
+	g_starts[count] = StartNote{.clip = project::ClipId{clip.id()}, .kind = kind};
+	g_starts_count.store(count + 1, std::memory_order_release);
+}
+
+void forget_recording_start(const Clip& clip) {
+	if (g_starts_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	AudioExcludedSection section;
+	const uint8_t now = g_starts_count.load(std::memory_order_relaxed);
+	uint8_t kept = 0;
+	for (uint8_t i = 0; i < now; i++) {
+		if (g_starts[i].clip != project::ClipId{clip.id()}) {
+			g_starts[kept++] = g_starts[i];
+		}
+	}
+	g_starts_count.store(kept, std::memory_order_release);
+}
+
+void forget_recording_starts() {
+	AudioExcludedSection section;
+	g_starts_count.store(0, std::memory_order_release);
+	g_starts_overflowed.store(false, std::memory_order_relaxed);
+}
+
+void record_recording_starts(::Song& song) {
+	if (g_starts_count.load(std::memory_order_acquire) == 0 && !g_starts_overflowed.load(std::memory_order_relaxed)) {
+		return;
+	}
+	std::array<StartNote, kPendingMadeClips> starts{};
+	uint8_t count = 0;
+	bool overflowed = false;
+	{
+		AudioExcludedSection section;
+		count = g_starts_count.load(std::memory_order_relaxed);
+		std::copy_n(g_starts.begin(), count, starts.begin());
+		g_starts_count.store(0, std::memory_order_release);
+		overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+	}
+	if (overflowed) {
+		actionLogger.note_record_failed();
+	}
+	if (count == 0) {
+		return;
+	}
+	Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+	if (step == nullptr) {
+		actionLogger.note_record_failed();
+		return;
+	}
+	const auto oldest = [&](ConsequenceRecord record) {
+		if (record) {
+			step->add_consequence_oldest(std::move(record));
+		}
+		else {
+			actionLogger.note_record_failed();
+		}
+	};
+	// Newest first, each at the oldest end: the earliest start ends up oldest, as it began
+	for (uint8_t i = count; i > 0; i--) {
+		const StartNote& start = starts[i - 1];
+		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
+			actionLogger.note_record_failed();
+			continue;
+		}
+		if (start.kind == RecordingStart::CLIP) {
+			oldest(make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
+			continue;
+		}
+		// Undo, walking back, stops the overdub, then removes it; redo adds it back, then turns it on
+		oldest(make_consequence<ConsequenceOverdubBegun>(start.clip));
+		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
+		step->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
+		step->xScrollClip[AFTER] = 0;
+	}
+	actionLogger.updateAction(step); // its view's scroll, now the recording is in it
+}
+
+bool note_dropped_clip(Clip& clip) {
+	CopyWrite write;
+	const uint8_t count = g_dropped_count.load(std::memory_order_relaxed);
+	if (std::ranges::contains(std::span{g_dropped.data(), count}, &clip)) {
+		return true;
+	}
+	if (count == kPendingMadeClips) {
 		count_overflow();
 		return false;
 	}
-	g_made[count] = MadeClip{.clip = &clip, .undoable = undoable};
+	g_dropped[count] = &clip;
+	g_dropped_count.store(count + 1, std::memory_order_release);
+	return true;
+}
+
+bool dropped(const Clip& clip) {
+	if (g_dropped_count.load(std::memory_order_acquire) == 0) {
+		return false;
+	}
+	CopyWrite write;
+	return std::ranges::contains(std::span{g_dropped.data(), g_dropped_count.load(std::memory_order_relaxed)}, &clip);
+}
+
+bool drop_made_clip(Clip& clip) {
+	if (g_made_count.load(std::memory_order_acquire) == 0) {
+		return false;
+	}
+	AudioExcludedSection section;
+	const uint8_t now = g_made_count.load(std::memory_order_relaxed);
+	const auto at =
+	    std::find_if(g_made.begin(), g_made.begin() + now, [&](const MadeClip& entry) { return entry.clip == &clip; });
+	if (at == g_made.begin() + now) {
+		return false;
+	}
+	std::copy(at + 1, g_made.begin() + now, at);
+	g_made_count.store(now - 1, std::memory_order_release);
+	return true;
+}
+
+void remove_dropped_clips(::Song& song) {
+	if (g_dropped_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	std::array<Clip*, kPendingMadeClips> going{};
+	uint8_t count = 0;
+	{
+		AudioExcludedSection section;
+		count = g_dropped_count.load(std::memory_order_relaxed);
+		std::copy_n(g_dropped.begin(), count, going.begin());
+		g_dropped_count.store(0, std::memory_order_release);
+	}
+	for (uint8_t i = 0; i < count; i++) {
+		Clip& clip = *going[i];
+		if (drop_made_clip(clip)) {
+			song.persistentView.songViewYScroll--; // the step its making took, as a listed one's removal takes it back
+			song.deleteClipObject(&clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
+		}
+		else if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
+			song.removeSessionClip(&clip, at, true); // as deletePendingOverdubs removes one: no undo, the history kept
+		}
+	}
+}
+
+void forget_dropped_clips() {
+	AudioExcludedSection section;
+	g_dropped_count.store(0, std::memory_order_release);
+}
+
+bool note_made_clip(Clip& clip, model::ClipList list, int32_t index, MadeKind kind) {
+	CopyWrite write;
+	const uint8_t count = g_made_count.load(std::memory_order_relaxed);
+	if (count == kPendingMadeClips) {
+		count_overflow();
+		return false;
+	}
+	g_made[count] =
+	    MadeClip{.clip = &clip, .list = list, .index = index, .kind = kind, .by_render = memory::onRenderTier()};
 	g_made_count.store(count + 1, std::memory_order_release);
 	return true;
 }
 
-bool has_take_clip_room() {
-	return g_made_count.load(std::memory_order_acquire) < kPendingTakeClips;
+bool has_made_clip_room() {
+	return g_made_count.load(std::memory_order_acquire) < kPendingMadeClips;
 }
 
-PendingTakeClips pending_take_clips(const ::Song& song) {
-	PendingTakeClips pending;
+PendingMadeClips pending_made_clips(const ::Song& song) {
+	PendingMadeClips pending;
 	if (g_made_count.load(std::memory_order_acquire) == 0) {
 		return pending;
 	}
@@ -512,19 +686,24 @@ PendingTakeClips pending_take_clips(const ::Song& song) {
 	const uint8_t count = g_made_count.load(std::memory_order_relaxed);
 	for (uint8_t i = 0; i < count; i++) {
 		// One the commit has listed and not yet forgotten here is the lists' to visit
-		Clip* clip = g_made[i].clip;
-		if (!std::ranges::contains(song.live.clips.arrangement_only_clips, clip)) {
-			pending.clips[pending.count++] = clip;
+		const MadeClip& made = g_made[i];
+		const ClipArray& list = made.list == model::ClipList::SESSION ? song.live.clips.session_clips
+		                                                              : song.live.clips.arrangement_only_clips;
+		if (!std::ranges::contains(list, made.clip)) {
+			pending.clips[pending.count] = made.clip;
+			pending.lists[pending.count] = made.list;
+			pending.indexes[pending.count] = made.index;
+			pending.count++;
 		}
 	}
 	return pending;
 }
 
-void hand_in_take_clips(::Song& song) {
+void hand_in_made_clips(::Song& song, const Clip* only) {
 	if (g_made_count.load(std::memory_order_acquire) == 0) {
 		return;
 	}
-	std::array<MadeClip, kPendingTakeClips> made{};
+	std::array<MadeClip, kPendingMadeClips> made{};
 	uint8_t count = 0;
 	{
 		AudioExcludedSection section;
@@ -535,26 +714,30 @@ void hand_in_take_clips(::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *made[i].clip;
 		const project::ClipId id{clip.id()};
-		if (!plays_in(song, clip)) {
-			continue; // another song's take: its own teardown frees it
+		if ((only != nullptr && &clip != only) || !plays_in(song, clip)) {
+			continue; // a gesture's hand-in takes its own clip only; another song's: its own teardown frees it
 		}
 #ifdef DELUGE_HOST
-		if (std::ranges::contains(song.live.clips.arrangement_only_clips, &clip)) {
-			g_take_clip_counts.listed_early++;
+		if (std::ranges::contains(song.live.clips.session_clips, &clip)
+		    || std::ranges::contains(song.live.clips.arrangement_only_clips, &clip)) {
+			g_made_clip_counts.listed_early++;
 		}
 #endif
 		song.live.unlisted_clips.keep_made(id, &clip);
-		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0},
-		                   model::ClipList::ARRANGEMENT_ONLY, 0, std::nullopt, id};
+		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
+		                   made[i].index, std::nullopt, id};
 		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
 		if (!inverse) {
 			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
 			continue;
 		}
 #ifdef DELUGE_HOST
-		g_take_clip_counts.handed_in++;
+		g_made_clip_counts.handed_in++;
+		if (made[i].kind == MadeKind::OVERDUB && made[i].by_render) {
+			g_made_clip_counts.render_overdubs++;
+		}
 #endif
-		if (made[i].undoable) {
+		if (made[i].kind == MadeKind::LINEAR_TAKE) {
 			// Its take's step: undo, walking back, takes the instance out before the clip goes
 			Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 			ConsequenceRecord record =
@@ -578,11 +761,11 @@ void hand_in_take_clips(::Song& song) {
 	}
 }
 
-void free_pending_take_clips(::Song& song) {
+void free_pending_made_clips(::Song& song) {
 	if (g_made_count.load(std::memory_order_acquire) == 0) {
 		return;
 	}
-	std::array<Clip*, kPendingTakeClips> going{};
+	std::array<Clip*, kPendingMadeClips> going{};
 	uint8_t count = 0;
 	{
 		AudioExcludedSection section;
@@ -616,8 +799,8 @@ uint32_t render_instance_writes() noexcept {
 	return g_render_writes.load(std::memory_order_relaxed);
 }
 
-TakeClipCounts take_clip_counts() noexcept {
-	return g_take_clip_counts;
+MadeClipCounts made_clip_counts() noexcept {
+	return g_made_clip_counts;
 }
 #endif
 

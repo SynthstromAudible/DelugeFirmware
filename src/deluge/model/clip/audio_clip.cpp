@@ -107,8 +107,8 @@ AudioClip::~AudioClip() {
 	}
 
 	// Sirhc actually got this in a V3.0.5 RC! No idea how. Also Qui got around V3.1.3.
-	// I suspect that recorder is somehow still set when this Clip gets "deleted" by being put in a
-	// ConsequenceClipExistence. Somehow neither abortRecording() nor finishLinearRecording() would be being called when
+	// I suspect that recorder is somehow still set when this Clip gets "deleted" by being kept for an undo. Somehow
+	// neither abortRecording() nor finishLinearRecording() would be being called when
 	// some other AudioClip becomes the Output's activeClip. These get called in slightly roundabout ways, so this seems
 	// the most likely. I've added some further error code diversification.
 }
@@ -974,7 +974,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		D_PRINTLN("");
 		D_PRINTLN("AudioClip::posReachedEnd, at pos:  %d", playbackHandler.getActualArrangementRecordPos());
 
-		if (!deluge::channel::has_take_clip_room()) {
+		if (!deluge::channel::has_made_clip_room()) {
 			return;
 		}
 		if (!deluge::channel::has_take_room(*output)) {
@@ -999,7 +999,8 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		newClip->setSection(255);
 
 		// Pending until the next commit hands it to the model (room checked above)
-		(void)deluge::channel::note_take_clip(*newClip);
+		(void)deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		                                      deluge::channel::MadeKind::TAKE);
 
 		// The next take's instance begins here, closing the one being recorded to (room checked above)
 		(void)deluge::channel::begin_take_instance(*output, *newClip, arrangementRecordPos, loopLength());

@@ -25,7 +25,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_clip_existence.h"
 #include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -131,7 +130,7 @@ Clip* Output::getClipFromName(std::string_view name) {
 			return clip;
 		}
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
 		if (named(clip)) {
 			return clip;
 		}
@@ -259,7 +258,7 @@ bool Output::isEmpty(bool displayPopup) {
 			}
 		}
 	}
-	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+	for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
 		if (clip->output == this && !clip->isEmpty(displayPopup)) {
 			return false; // a take the render made since the last commit
 		}
@@ -505,7 +504,7 @@ getOut:
 
 Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
-	if (!deluge::channel::has_take_clip_room()) {
+	if (!deluge::channel::has_made_clip_room()) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -531,7 +530,8 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
 	// Pending until the next commit hands it to the model, its addition in the RECORD step. Room was checked above; on
 	// the interaction tier the render may have taken the last of it since
-	if (!deluge::channel::note_take_clip(*newClip, /*undoable=*/true)) {
+	if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	                                     deluge::channel::MadeKind::LINEAR_TAKE)) {
 		song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -557,7 +557,7 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
 	recordingInArrangement = true;
 	if (!deluge::memory::onRenderTier()) {
-		deluge::channel::hand_in_take_clips(*song); // begun by a gesture: the model has it at once
+		deluge::channel::hand_in_made_clips(*song, newClip); // begun by a gesture: the model has it at once
 	}
 
 	return Error::NONE;

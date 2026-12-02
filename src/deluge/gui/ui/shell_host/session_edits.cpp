@@ -644,7 +644,6 @@ bool move_clip(Clip& clip, int8_t direction) {
 
 std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* target_output, Clip* source,
                                                    const storage::AcquireResult* acquired) {
-	actionLogger.deleteAllLogs();
 	if (source == nullptr) {
 		return target_output != nullptr ? grid_create_clip_in_track(section, *target_output)
 		                                : std::unexpected{EditRefusal::NothingThere};
@@ -652,6 +651,11 @@ std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* tar
 	if (target_output != nullptr
 	    && (source->output->type == OutputType::AUDIO) != (target_output->type == OutputType::AUDIO)) {
 		return refuse_with_popup(EditRefusal::CantConvertType, l10n::String::STRING_FOR_CANT_CONVERT_TYPE);
+	}
+	// A copy that stays on its track is one undo step (grid_place_new_clip); one that moves to another track or makes
+	// one has no undo yet, so the history goes
+	if (target_output != source->output) {
+		actionLogger.deleteAllLogs();
 	}
 	Clip* clip = grid_clone(*source);
 	if (clip == nullptr) {
@@ -662,7 +666,6 @@ std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* tar
 }
 
 std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Output& target_output) {
-	actionLogger.deleteAllLogs();
 	Clip* source = nullptr;
 	for (Clip* clip : currentSong->live.clips.session_clips) {
 		if (clip->output == &target_output) {
@@ -683,8 +686,8 @@ std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Ou
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
-	clip->clear(actionLogger.getNewAction(ActionType::CLIP_CLEAR), stack, true, true);
-	actionLogger.deleteAllLogs();
+	// Cleared of everything, recording nothing: the clear is the new clip's recipe, before it reaches the model
+	clip->clear(nullptr, stack, true, true);
 	setup_new_clip(*clip);
 	return grid_place_new_clip(clip, section, &target_output, nullptr, nullptr);
 }
@@ -701,12 +704,31 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 		static_cast<InstrumentClip*>(clip)->onKeyboardScreen = false;
 	}
 	auto& clips = currentSong->live.clips.session_clips;
-	if (!clips.insertClipAt(clip, 0)) {
+	// A clip that stays on its track reaches the model by id, one undo step; one moving to another track or making one
+	// goes in directly (a clip changing track, and track Edits, come with P5-5)
+	if (target_output != nullptr && (source == nullptr || target_output == source->output)) {
+		// A track made since the main loop last refreshed the records (a new track's first clip, then this one) comes
+		// in first: the AddClip names it
+		bridge::refresh_topology_if_dirty(*currentSong);
+		edits::Context ctx{*currentSong, currentSong->project};
+		const std::expected<project::ClipId, Error> handed =
+		    edits::hand_in(ctx, *clip, model::ClipList::SESSION, 0,
+		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                      .addition = ActionAddition::NOT_ALLOWED,
+		                                      .break_history_without_step = true},
+		                   nullptr);
+		if (!handed) {
+			return out_of_ram(); // the hand-in let go of the clip
+		}
+	}
+	else if (!clips.insertClipAt(clip, 0)) {
 		clip->~Clip();
 		delugeDealloc(clip);
 		return out_of_ram();
 	}
-	deluge::model::clip_writes::adopt(*currentSong, *clip);
+	else {
+		deluge::model::clip_writes::adopt(*currentSong, *clip);
+	}
 	// A copy that goes to another track (or a new one) moves there once it is in the session.
 	if (source != nullptr && source->type == ClipType::INSTRUMENT) {
 		auto* instrument_clip = static_cast<InstrumentClip*>(clip);

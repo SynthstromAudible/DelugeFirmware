@@ -56,6 +56,9 @@ public:
 	/// @brief Takes @p record into this step's list, newest first; the step frees it from then on.
 	/// @param record The record to add; not empty.
 	void add_consequence(ConsequenceRecord record);
+	/// @brief Adds @p record as the step's oldest: undo reverts it last, redo first. For what began before the step's
+	///        other records, recorded after them (a recording's start, recorded at the commit after its notes).
+	void add_consequence_oldest(ConsequenceRecord record);
 	Error revert(TimeType time, ModelStack* modelStack);
 	/// @brief Whether this Action already holds an undo record of the lane at @p address.
 	bool containsConsequenceParamChange(const deluge::project::ParamAddress& address);
@@ -75,7 +78,6 @@ public:
 	void updateYScrollClipViewAfter(InstrumentClip* clip = nullptr);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
 	void recordClipLengthChange(Clip* clip, int32_t oldLength);
-	bool recordClipExistenceChange(Song* song, ClipArray* clipArray, Clip* clip, ExistenceChangeType type);
 	void recordAudioClipSampleChange(AudioClip* clip);
 	void deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing = false);
 	/// @return The bytes this step holds: itself, its clip states and its records, for the undo budget.

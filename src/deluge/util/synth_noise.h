@@ -25,7 +25,16 @@ namespace deluge {
 /// the filters', mod FX's and grain's noise and DX7 detunes all draw from it, in call order: reordering or adding a
 /// draw changes every later one. Render call sites pass it to the components that draw.
 extern dsp::fixed::Cong synth_noise;
+
+/// @brief The next byte of the generator for what is drawn at random off the render's sound (an arpeggiator's note
+///        pattern, made with every clip): its own, so making a clip, on either tier, changes nothing the render plays.
+///        Seeded with @ref deluge::synth_noise. [render] or [interaction]: each step is a compare-exchange.
+uint8_t next_pattern_byte();
+
+/// @brief Seeds the pattern generator (with @ref deluge::synth_noise's seed).
+void seed_pattern_noise(uint32_t seed);
 } // namespace deluge
 
-/// @brief Reseeds @ref deluge::synth_noise: the host harness restarts it at each script's first note.
+/// @brief Reseeds @ref deluge::synth_noise, and the pattern generator with it: the host harness restarts them at each
+///        script's first note.
 extern "C" void deluge_seed_noise(uint32_t seed);

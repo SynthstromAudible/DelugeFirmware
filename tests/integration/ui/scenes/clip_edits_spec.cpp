@@ -8,6 +8,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
 #include "project/topology/topology.h"
 
 #include "support/pattern_card.h"
@@ -260,6 +261,22 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(std::to_underlying(handed.value_or(ClipId{0}))).to_equal(made->id());
 		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{made->id()});
 		expect(f.song->live.unlisted_clips.holds(ClipId{made->id()})).to_equal(false);
+	});
+
+	it("removes a clip with no undo when its inverse is dropped: neither listed nor kept, handed to the render to free", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clip = add_clone(f);
+		const ClipId id{clip->id()};
+		Context ctx{*f.song, f.song->project};
+		AudioEngine::reclaimRetired();
+		const std::size_t before = AudioEngine::retiredPending();
+		{
+			RemoveClip remove{id};
+			(void)remove.apply(ctx); // its inverse dropped here
+		}
+		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
+		expect(AudioEngine::retiredPending()).to_be_greater_than(before);
 	});
 
 	it("refuses to add a clip from nothing: no source and no unlisted clip under its id", _ {

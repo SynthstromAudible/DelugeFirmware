@@ -77,7 +77,8 @@ void scroll_grid(int32_t dx, int32_t dy);
 
 /// @name The grid layout's clip creation.
 /// @{
-/// @brief A copy of @p source into @p target_output (null: a new track) in @p section, renamed after it.
+/// @brief A copy of @p source into @p target_output (null: a new track) in @p section, renamed after it. One onto its
+///        own track is one undo step; one onto another track or a new one breaks the history.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* target_output, Clip* source,
                                                                  const storage::AcquireResult* acquired);
 /// @brief A clip of @p type on a new track placed in @p section (the grid's new-track column, New Clip Type's
@@ -99,7 +100,7 @@ void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult
 /// @brief A clip copied onto the grid's new-track column (`completeNewTrackClone`): its new track's preset landed.
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired);
 /// @}
-/// @brief A new empty clip on @p target_output in @p section, a copy of the track's first clip emptied.
+/// @brief A new empty clip on @p target_output in @p section, a copy of the track's first clip emptied: one undo step.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Output& target_output);
 /// @brief @p clip (new, unplaced) placed in @p section, moved to @p target_output or a new track when it came from
 ///        @p source.
