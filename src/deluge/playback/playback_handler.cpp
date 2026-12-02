@@ -3475,7 +3475,7 @@ doCreateNextOverdub:
 			int32_t clipIndexToCreateOverdubFrom;
 
 			// If we're holding down a Clip in Session View, prioritize that
-			if (getRootUI() == &sessionView && currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+			if (getRootUI() == &sessionView && sessionClipForLayout() != nullptr) {
 				clipToCreateOverdubFrom = sessionClipForLayout();
 				clipIndexToCreateOverdubFrom = sessionClipIndexForLayout();
 				sessionKeepPressFromActing();

@@ -178,8 +178,7 @@ void sessionFlashPlayRoutine() {
 }
 
 void sessionDisplayPotentialTempoChange(UI* ui) {
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW
-	    || (hostedIsRoot() && session_scene().held_clip())) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || (hostedIsRoot() && session_scene().held_clip())) {
 		return;
 	}
 	if (getCurrentUI() != ui || deluge::hid::display::OLED::isPermanentPopupPresent()) {
@@ -356,7 +355,7 @@ void sessionDrawRestingScreen(deluge::hid::display::oled_canvas::Canvas& canvas)
 		stemExport.displayStemExportProgress(StemExportType::CLIP);
 		return;
 	}
-	if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+	if (hostedIsRoot() && session_scene().held_clip()) {
 		view.displayOutputName(getCurrentClip()->output, true, getCurrentClip());
 	}
 	else if (getCurrentUI() != &performanceView) {

@@ -29,6 +29,7 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
+#include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -1033,6 +1034,27 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(session_scene().learning()).to_be_false();
 		currentUIMode = UI_MODE_NONE;
 		sessionExitMidiLearnMode();
+	});
+
+	it("overdubs the clip held through LOOP, and the hold's release then enters nothing", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		currentSong->persistentView.songViewYScroll = 0;
+		deluge::ui::test::session::Rig::play();
+		expect(open_session_root()).to_be_true();
+		(void)sessionView.padAction(3, 5, 64);
+		(void)sessionView.timerCallback();
+		expect(static_cast<const void*>(sessionClipForLayout())).not_().to_equal(static_cast<const void*>(nullptr));
+		// `PlaybackHandler::loopCommand`: the clip held is the one overdubbed, and its press is used
+		// (`performActionOnPadRelease = false`), so a quick release does not go into it.
+		playbackHandler.loopCommand(OverDubType::Normal);
+		(void)sessionView.padAction(3, 5, 0);
+		(void)sessionView.timerCallback();
+		(void)sessionView.timerCallback();
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(address(getRootUI())).to_equal(address(&sessionView));
+		currentUIMode = UI_MODE_NONE;
+		playbackHandler.endPlayback();
 	});
 
 	it("enters the grid in the default mode the settings name, and keeps a selected one across a visit elsewhere", _ {
