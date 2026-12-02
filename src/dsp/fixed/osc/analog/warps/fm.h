@@ -64,15 +64,19 @@ struct FmWarp {
 		    [depth = Depth{params, per_n}]<class V>(V samples) mutable { return phase_of(samples * depth.next<V>()); };
 	}
 
-	/// Adds the sine times the depth to the target's phase offsets
+	/// Adds the sine times the depth to the target's phase offsets: stored over them if it's the first warp to give
+	/// the target any (so they needn't be zeroed first), else added on
 	static void publish(const UnitOutput& rendered, const BlockParams& params, EffectsBuilder& target) {
 		const auto n = static_cast<int32_t>(rendered.samples.size());
-		std::span<uint32_t> offsets = target.phase_offset();
+		bool add = false;
+		std::span<uint32_t> offsets = target.phase_offset_to_write(add);
 		auto modulate = modulation(params, 1.f / static_cast<float>(n));
 		for (int32_t i = 0; i < n; i += 4) {
-			const Argon<uint32_t> sum =
-			    Argon<uint32_t>::Load(offsets.data() + i) + modulate(Argon<float>::Load(rendered.samples.data() + i));
-			sum.StoreTo(offsets.data() + i);
+			Argon<uint32_t> offset = modulate(Argon<float>::Load(rendered.samples.data() + i));
+			if (add) {
+				offset = offset + Argon<uint32_t>::Load(offsets.data() + i);
+			}
+			offset.StoreTo(offsets.data() + i);
 		}
 	}
 
