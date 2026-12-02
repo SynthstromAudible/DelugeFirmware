@@ -11,6 +11,7 @@
 #include "support/keyboard_rig.h"
 
 #include "support/audio_clip_rig.h"
+#include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
@@ -23,6 +24,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
@@ -31,6 +33,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "util/menu_entry.h"
 
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
@@ -760,4 +763,102 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 });
 // clang-format on
 
-DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard)
+namespace {
+
+/// @brief The session's root view as the shared shell's root, over the eight-clip song.
+bool open_session_root() {
+	setRootUILowLevel(&sessionRootForTest());
+	return sessionRootForTest().opened();
+}
+
+/// @brief Whether the eight-clip song's audio clip (row 7) plays when nothing solos.
+bool audio_clip_plays() {
+	return currentSong->live.clips.session_clips[7]->activeIfNoSolo;
+}
+
+/// @brief The address of @p ui, so two UIs compare by value.
+const void* address(const UI* ui) {
+	return ui;
+}
+
+} // namespace
+
+// clang-format off
+describe shell_root_view_session("gui::ui::ShellRootView over the session scene", $ {
+	using deluge::ui::scenes::session::kSessionSceneKind;
+	using deluge::ui::scenes::session::session_scene;
+
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kSessionSceneKind);
+		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionRootForTest()));
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kSessionSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(address(getCurrentUI())).to_equal(address(&sessionRootForTest()));
+	});
+
+	it("toggles from a status pad at the press, and gives a status pad to the menu over it, not the live path", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		// Stopped, a status pad's press toggles its clip at once (the same-moment path).
+		const bool before = audio_clip_plays();
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
+		expect(audio_clip_plays()).to_equal(!before);
+		(void)sessionRootForTest().timerCallback();
+		// With a menu over the session the pad reaches the menu first, as every pad reaches the current UI: it does not
+		// take the session's live path, so the clip stays as it is at the press.
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		const bool under_menu = audio_clip_plays();
+		(void)getCurrentUI()->padAction(kDisplayWidth, 7, 64);
+		expect(audio_clip_plays()).to_equal(under_menu);
+		(void)getCurrentUI()->padAction(kDisplayWidth, 7, 0);
+		shellHostUI.closeNow();
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(session_scene().pad_regions());
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(session_scene().pad_regions());
+	});
+
+	it("answers the session view's own traits: the song's knobs, no clip screen, the session's type, triplets", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(static_cast<int>(sessionRootForTest().getUIModControllableContext()))
+		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
+		expect(static_cast<const void*>(sessionRootForTest().toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(sessionRootForTest().getUIType())).to_equal(static_cast<int>(UIType::SESSION));
+		expect(sessionRootForTest().supportsTriplets()).to_be_true();
+	});
+
+	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		shellHostUI.uisTakenDown();
+		expect(stack().depth()).to_equal(size_t{0});
+		r.reseed(deluge::ui::test::session::SongKind::EightClips);
+		expect(open_session_root()).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kSessionSceneKind);
+		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionRootForTest()));
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
+            shell_root_view_session)
