@@ -17,6 +17,7 @@
 
 #include "model/clip/clip_writes.h"
 
+#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -114,15 +115,23 @@ void adopt_all(::Song& song) {
 }
 
 void adopt_unrecorded(::Song& song) {
-	RecordOperation operation{song}; // the render adds its takes to these lists: it is held off while they are read
+	// The render adds its takes to these lists: it is held off while they are read. Only a clip found is recorded, so a
+	// commit with nothing new writes nothing and publishes nothing.
 	const std::vector<ClipId>& removed = song.live.clip_stage.removed;
-	for (const ClipArray* array : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
-		for (::Clip* clip : *array) {
-			const ClipId id{clip->id()};
-			if (!song.project.topology.clips.contains(id) && !std::ranges::contains(removed, id)) {
-				adopt(song, *clip);
+	std::vector<::Clip*> unrecorded;
+	{
+		AudioExcludedSection section;
+		for (const ClipArray* array : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+			for (::Clip* clip : *array) {
+				const ClipId id{clip->id()};
+				if (!song.project.topology.clips.contains(id) && !std::ranges::contains(removed, id)) {
+					unrecorded.push_back(clip);
+				}
 			}
 		}
+	}
+	for (::Clip* clip : unrecorded) {
+		adopt(song, *clip);
 	}
 }
 
