@@ -85,6 +85,17 @@ struct RowImage {
 	bool operator==(const RowImage&) const = default;
 };
 
+/// @brief Where a clip on the rows plays now, for its tick square (`SessionView::graphicsRoutine`).
+struct RowPlay {
+	bool shown = false;              ///< playback runs, the clip plays, no count-in: a square to show
+	bool tempoless = false;          ///< no clock (a tempoless record): the square sits at the last column
+	int32_t live_pos = 0;            ///< the play position, the recorded-to clip's folded into this one's loop
+	int32_t local_scroll = 0;        ///< the clip's own scroll (the session's, kept within its loop)
+	bool recording_linearly = false; ///< recording linearly: the record colour, and the screen may follow it
+	bool armed = false;              ///< armed to launch or stop
+	bool operator==(const RowPlay&) const = default;
+};
+
 /// @brief The rows layout's horizontal timeline.
 struct SessionNavigation {
 	ClipNavigation clip;     ///< the song's clip navigation
@@ -131,6 +142,8 @@ public:
 	/// @brief The host is animating the way into a clip or back (the row expanding or collapsing, the grid's
 	///        explode or implode): the session takes no input until it ends, as legacy's transition modes refuse it.
 	[[nodiscard]] virtual bool transitioning() const = 0;
+	/// @brief Where @p clip plays now, for its row's tick square.
+	[[nodiscard]] virtual RowPlay row_play(project::ClipAddress clip) const = 0;
 	/// @brief The rows layout's scroll: the session index of the clip on the bottom row (negative while the first clip
 	///        sits higher up).
 	[[nodiscard]] virtual int32_t rows_scroll() const = 0;

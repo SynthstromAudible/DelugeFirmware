@@ -396,6 +396,11 @@ public:
 				exitUIMode(slide);
 			}
 		}
+		// The view's graphics routine, as the device runs it each frame: its tick squares (painted from `PadLEDs`'
+		// slow-flash squares below) and its follow of a linear recording.
+		if (session_is_root() && getCurrentUI() == &sessionView) {
+			sessionView.graphicsRoutine();
+		}
 		// MIDI learn's flash, stepped once a frame and re-armed from it, as the scene's learn service steps it.
 		if (Timer& flash = uiTimerManager.getTimer(TimerName::MIDI_LEARN_FLASH);
 		    flash.active && static_cast<int32_t>(flash.triggerTime - AudioEngine::audioSampleTimer) <= 0) {

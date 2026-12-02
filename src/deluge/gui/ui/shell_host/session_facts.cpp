@@ -256,6 +256,42 @@ public:
 		return out;
 	}
 
+	[[nodiscard]] deluge::ui::scenes::bind::RowPlay row_play(deluge::project::ClipAddress address) const override {
+		deluge::ui::scenes::bind::RowPlay out{};
+		::Clip* clip = currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
+		if (clip == nullptr || playbackHandler.playbackState == 0 || !currentSong->isClipActive(clip)
+		    || playbackHandler.ticksLeftInCountIn != 0) {
+			return out;
+		}
+		out.shown = true;
+		out.recording_linearly = clip->getCurrentlyRecordingLinearly();
+		out.armed = clip->armState != ArmState::OFF;
+		if (!playbackHandler.isEitherClockActive()) {
+			out.tempoless = true;
+			return out;
+		}
+		const auto& v = currentSong->persistentView;
+		const uint32_t zoom = v.xZoom[NAVIGATION_CLIP];
+		out.local_scroll = static_cast<int32_t>(std::min<uint32_t>(
+		    (clip->loopLength() - 1) / (zoom * kDisplayWidth) * zoom * kDisplayWidth, v.xScroll[NAVIGATION_CLIP]));
+		::Clip* to = clip->getClipToRecordTo();
+		int32_t live = to->getLivePos();
+		// Recording to another clip: its position folded into this one's loop, reversed again where it plays back.
+		if (to != clip) {
+			const int32_t repeat = static_cast<int32_t>(static_cast<uint32_t>(live) / clip->loopLength());
+			live -= repeat * clip->loopLength();
+			if (clip->sequenceDirectionMode == SequenceDirection::REVERSE
+			    || (clip->sequenceDirectionMode == SequenceDirection::PINGPONG && (repeat & 1) != 0)) {
+				live = -live;
+				if (live < 0) {
+					live += clip->loopLength();
+				}
+			}
+		}
+		out.live_pos = live;
+		return out;
+	}
+
 	[[nodiscard]] bool transitioning() const override {
 		// Exclusive modes, which a held button's mode bits ORed in do not end.
 		for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,

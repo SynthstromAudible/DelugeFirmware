@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/session_main.h"
@@ -294,7 +295,7 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 	return d;
 }
 
-views::grid::Playhead SessionScene::present_playhead() const {
+views::grid::Playhead SessionScene::present_launch_playhead() const {
 	const auto cursor = bind::read_device<project::FlashCursor>(ports_ != nullptr ? ports_->device : nullptr,
 	                                                            project::device_path::kPlayCursor);
 	views::grid::Playhead d{
@@ -318,6 +319,53 @@ views::grid::Playhead SessionScene::present_playhead() const {
 	return d;
 }
 
+views::grid::Playhead SessionScene::present_playhead() const {
+	const auto cursor = bind::read_device<project::FlashCursor>(ports_ != nullptr ? ports_->device : nullptr,
+	                                                            project::device_path::kPlayCursor);
+	views::grid::Playhead d{
+	    .per_row = {},
+	    .paint = false,
+	    .muted = RGB{},
+	    .flash = true, // legacy hands the squares over every frame; the latch flashes only a moved one
+	    .fast = cursor == project::FlashCursor::FAST,
+	};
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return d;
+	}
+	if (f->grid_layout()) {
+		return present_launch_playhead();
+	}
+	// The rows: each clip's square where it plays, at the song's zoom and the clip's own scroll; a record with no clock
+	// at the last column; red while it records linearly.
+	const auto clips = f->clips();
+	const int32_t scroll = f->rows_scroll();
+	const bind::SessionNavigation nav = f->navigation();
+	timeline::TimelineState at{};
+	at.adopt(nav.clip);
+	for (int32_t y = 0; y < kRows; ++y) {
+		const int32_t index = y + scroll;
+		if (index < 0 || index >= std::ssize(clips)) {
+			continue;
+		}
+		const bind::RowPlay play = f->row_play(clips[index].clip);
+		if (!play.shown) {
+			continue;
+		}
+		const int32_t square = play.tempoless
+		                           ? kMainColumns - 1
+		                           : at.square_from_pos(play.live_pos, nullptr, play.local_scroll, at.x_zoom);
+		if (square < 0 || square >= kMainColumns) {
+			continue;
+		}
+		d.per_row[y] = widgets::grid::TickSquare{.col = static_cast<uint8_t>(square),
+		                                         .colour = play.recording_linearly ? widgets::grid::TickColour::Red
+		                                                                           : widgets::grid::TickColour::Normal};
+		d.paint = cursor == project::FlashCursor::SLOW;
+	}
+	return d;
+}
+
 void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		views::grid::session_grid(frame, present_grid());
@@ -326,6 +374,7 @@ void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
 		return;
 	}
 	views::grid::session_rows(frame, present_rows());
+	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 }
 
 void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {
@@ -351,8 +400,9 @@ void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {
 	else {
 		views::grid::track_sidebar(frame, present_rows_sidebar());
 	}
-	// The launch playhead over the top row, as the view's graphics routine drew the session's.
-	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
+	// The launch playhead over the top row, as the view's graphics routine drew the session's (never the rows' squares:
+	// the main pads are the view's).
+	views::grid::playhead(frame, present_launch_playhead(), flashed_ticks_);
 }
 
 void SessionScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {

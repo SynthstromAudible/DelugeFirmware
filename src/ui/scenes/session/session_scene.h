@@ -139,14 +139,20 @@ public:
 	///        the rows whose clip is not record-armed; while the arrangement plays, the sidebar.
 	[[nodiscard]] widgets::grid::GreyoutMask greyout_mask() const override;
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	/// @brief Woken every frame while the song plays: the tick squares move with it.
+	[[nodiscard]] bool frame_driven() const override;
+	/// @brief The timers, a new track landing, and the screen following a linear recording.
 	void tick(uint32_t dt_ms) override;
 
 	[[nodiscard]] const std::optional<HeldClip>& held_clip() const { return held_; }
 	/// @brief The grid layout as the present step draws it.
 	[[nodiscard]] views::grid::SessionGrid present_grid() const;
-	/// @brief The grid's launch playhead (legacy's `potentiallyRenderClipLaunchPlayhead`): the top row counts down
-	///        the last sixteen sixteenths before a queued launch, with the community setting on.
+	/// @brief The playhead: in the grid, the launch countdown over the top row (legacy's
+	///        `potentiallyRenderClipLaunchPlayhead`, with the community setting on); in the rows, each clip's tick
+	///        square where it plays (`SessionView::graphicsRoutine`).
 	[[nodiscard]] views::grid::Playhead present_playhead() const;
+	/// @brief The launch countdown over the top row alone, in either layout (what the performance view shows of it).
+	[[nodiscard]] views::grid::Playhead present_launch_playhead() const;
 	/// @brief The rows layout as the present step draws it.
 	[[nodiscard]] views::grid::SessionRows present_rows() const;
 	/// @brief The rows layout's sidebar alone.
@@ -203,6 +209,8 @@ private:
 	/// @brief A pending synth or kit that has landed in its row takes its press: held while the pad is down, entered
 	///        after a tap onto an idle session, nothing after a long press let go.
 	void land_pending_track();
+	/// @brief The rows' screen moved on to a linear recording past its right edge, and back when it ends.
+	void follow_linear_recording();
 	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
 	[[nodiscard]] bool idle() const;
 	shell::Result session_button(bool on, const shell::UiContext& ctx);

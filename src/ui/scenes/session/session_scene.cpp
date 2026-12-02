@@ -9,6 +9,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/led_frame.h"
@@ -788,9 +789,71 @@ std::optional<uint32_t> SessionScene::next_timer() const {
 	return static_cast<uint32_t>(std::max(in, 0));
 }
 
+void SessionScene::follow_linear_recording() {
+	// `SessionView::graphicsRoutine`'s auto-scroll: with no linear recording's square on this screen, one just past its
+	// right edge moves the screen on a screen's width (from no mode); with none there either, a follow under way goes
+	// back to where it started.
+	const bind::SessionFacts* const f = facts();
+	bind::ClipWrites* const writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
+	if (f == nullptr || writes == nullptr || f->grid_layout()) {
+		return;
+	}
+	const bind::SessionNavigation nav = f->navigation();
+	timeline_.adopt(nav.clip);
+	const auto clips = f->clips();
+	const int32_t scroll = f->rows_scroll();
+	bool on_this_screen = false;
+	bool on_next_screen = false;
+	for (int32_t y = 0; y < kRows; ++y) {
+		const int32_t index = y + scroll;
+		if (index < 0 || index >= std::ssize(clips)) {
+			continue;
+		}
+		const bind::RowPlay play = f->row_play(clips[index].clip);
+		if (!play.shown || play.tempoless || !play.recording_linearly) {
+			continue;
+		}
+		const int32_t square = timeline_.square_from_pos(play.live_pos, nullptr, play.local_scroll, timeline_.x_zoom);
+		if (square >= 0 && (!play.armed || timeline_.scroll_before_following != timeline::kNotFollowing)) {
+			on_this_screen = on_this_screen || square < kMainColumns;
+			on_next_screen = on_next_screen || square == kMainColumns;
+		}
+	}
+	if (on_this_screen) {
+		return;
+	}
+	if (on_next_screen) {
+		if (idle()) {
+			if (timeline_.scroll_before_following == timeline::kNotFollowing) {
+				timeline_.scroll_before_following = timeline_.x_scroll;
+			}
+			const int32_t next = timeline_.x_scroll + static_cast<int32_t>(timeline_.x_zoom) * kMainColumns;
+			if (timeline_.scroll_for_linear_recording(next, nav.max_length)) {
+				writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+			}
+		}
+		return;
+	}
+	if (timeline_.scroll_before_following != timeline::kNotFollowing) {
+		const int32_t back = std::exchange(timeline_.scroll_before_following, timeline::kNotFollowing);
+		// Legacy compares the scroll it goes back to with the zoom, not the scroll (the defect `TimelineState::
+		// tick_square` records): ported as it is.
+		if (back != static_cast<int32_t>(timeline_.x_zoom)
+		    && timeline_.scroll_for_linear_recording(back, nav.max_length)) {
+			writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+		}
+	}
+}
+
+bool SessionScene::frame_driven() const {
+	const bind::SessionFacts* const f = facts();
+	return f != nullptr && (f->session_playing() || f->arrangement_playing());
+}
+
 void SessionScene::tick(uint32_t dt_ms) {
 	now_ms_ += dt_ms;
 	land_pending_track();
+	follow_linear_recording();
 	(void)launch_.tick(now_ms_, record_held_);
 	while (held_ && pulse_clip_ && static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
 		pulse_step();
