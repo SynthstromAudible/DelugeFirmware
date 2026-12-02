@@ -256,6 +256,14 @@ void PerformanceScene::tick(uint32_t dt_ms) {
 	}
 }
 
+void PerformanceScene::tick_at(uint32_t now_ms, uint32_t dt_ms) {
+	// The session beneath takes the shell's own time, as it does as the root: a sidebar pad sets its clock to the
+	// press's, and a tick adding its whole `dt_ms` on top would count the time before the press twice.
+	if (over_session()) {
+		deluge::ui::scenes::session::session_scene().tick_at(now_ms, dt_ms);
+	}
+}
+
 std::optional<std::string> PerformanceScene::countdown_text() const {
 	if (!over_session() || state_.mode != EditingMode::Off || ports_->session == nullptr) {
 		return std::nullopt;

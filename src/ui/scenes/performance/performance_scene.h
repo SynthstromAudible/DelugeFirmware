@@ -96,6 +96,7 @@ public:
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
 	/// @brief Over the session: its timers run.
 	void tick(uint32_t dt_ms) override;
+	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 	/// @brief Over the session with a launch queued, woken every frame: the countdown on the screen and the launch
 	///        playhead move with the song, as the view's graphics routine redrew them.
 	[[nodiscard]] bool frame_driven() const override;

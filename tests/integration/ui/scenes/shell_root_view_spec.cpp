@@ -991,6 +991,29 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		shellHostUI.closeNow();
 	});
 
+	it("times a section pad held under the performance view on the shell's clock, the session beneath counting it once", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		currentSong->persistentView.songViewYScroll = 0;
+		setRootUILowLevel(&performanceView);
+		expect(performanceView.opened()).to_be_true();
+		(void)performanceView.timerCallback();
+		// A second with no tick, then a section pad of the rows (row 7's clip): the tick that takes the press covers that
+		// second, and the session beneath must not count it on top of the press's own time.
+		AudioEngine::audioSampleTimer += 1000 * (kSampleRate / 1000);
+		(void)performanceView.padAction(kDisplayWidth + 1, 7, 64);
+		(void)performanceView.timerCallback();
+		// The hold's timer, in milliseconds from now: `ClipLaunch::kSectionHoldMs` from the press, which the tick took
+		// at its own time; with the second before the press counted again it would already have run out.
+		const std::optional<uint32_t> due = session_scene().next_timer();
+		expect(due.has_value()).to_be_true();
+		if (due) {
+			expect(*due).to_equal(uint32_t{300});
+		}
+		(void)performanceView.padAction(kDisplayWidth + 1, 7, 0);
+		(void)performanceView.timerCallback();
+	});
+
 	it("enters the grid in the default mode the settings name, and keeps a selected one across a visit elsewhere", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
