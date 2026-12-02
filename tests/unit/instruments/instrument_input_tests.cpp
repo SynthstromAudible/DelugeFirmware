@@ -2,6 +2,12 @@
 // pitchBendReceived() to the parameter is the firmware's: the dispatch, each instrument's way of passing the message
 // on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the learned-knob handlers and MIDI Follow.
 #include "CppUTest/TestHarness.h"
+#include "gui/menu_item/patch_cable_strength/regular.h"
+#include "gui/menu_item/source_selection/regular.h"
+#include "gui/ui/sound_editor.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "hid/button.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -17,11 +23,13 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
 #include <array>
@@ -29,6 +37,21 @@
 #include <utility>
 
 namespace params = deluge::modulation::params;
+
+// The UI's navigation (gui/ui/ui.cpp). The firmware never goes back to showing no UI, as the tests begin: closing
+// every UI keeps the last for getCurrentUI() to return (nullifyUIs()), for a song's load.
+namespace deluge::gui {
+// NOLINTBEGIN(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+extern int32_t numUIsOpen;
+extern UI* lastUIBeforeNullifying;
+// NOLINTEND(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+} // namespace deluge::gui
+namespace {
+void showNoUI() {
+	deluge::gui::numUIsOpen = 0;
+	deluge::gui::lastUIBeforeNullifying = nullptr;
+}
+} // namespace
 
 namespace {
 class SilentCable final : public MIDICable {
@@ -360,4 +383,41 @@ TEST(InstrumentInputTests, EachMidiFollowTrackChannelTurnsOneOutput) {
 	CHECK_FALSE(turned_by_any[1]);
 	CHECK(turned_by_any[2]);
 	CHECK(turned_by_any[3]);
+}
+
+// The patch cable strength menu creates a route with the polarity it shows. Turned down to zero, the route is
+// deleted; turned up again, it's created again with the polarity the menu shows, not its source's default.
+TEST(InstrumentInputTests, APatchCableRecreatedFromItsMenuHasThePolarityItShows) {
+	namespace menu_item = deluge::gui::menu_item;
+	Instruments world;
+	// The sound editor on the synth's clip, from the instrument clip view.
+	setRootUILowLevel(&instrumentClipView);
+	world.song->setCurrentClip(world.synth_clip);
+	soundEditor.currentSound = world.synth;
+	soundEditor.currentModControllable = world.synth;
+	soundEditor.currentParamManager = &world.synth_clip->paramManager;
+	soundEditor.patchingParamSelected = params::LOCAL_PITCH_ADJUST;
+	menu_item::source_selection::regularMenu.s = PatchSource::LFO_GLOBAL_1;
+	auto& menu = menu_item::patch_cable_strength::regularMenu;
+	const Polarity shown =
+	    FlashStorage::defaultPatchCablePolarity == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+	menu.beginSession(nullptr);
+	menu.buttonAction(shown == Polarity::BIPOLAR ? deluge::hid::button::MIDI : deluge::hid::button::CV, true, false);
+	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
+	auto polarity = [&] {
+		uint32_t c = cables->getPatchCableIndex(PatchSource::LFO_GLOBAL_1, menu.getDestinationDescriptor());
+		CHECK(c != kNoSelection);
+		return cables->patchCables[c].polarity;
+	};
+	for (int32_t value : {2500, 0, 2500}) {
+		menu.setValue(value);
+		menu.writeCurrentValue();
+	}
+	CHECK(polarity() == shown);
+	menu.endSession();
+	soundEditor.currentSound = nullptr;
+	soundEditor.currentModControllable = nullptr;
+	soundEditor.currentParamManager = nullptr;
+	world.song->setCurrentClip(nullptr);
+	showNoUI();
 }
