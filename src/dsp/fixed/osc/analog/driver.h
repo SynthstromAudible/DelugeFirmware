@@ -824,26 +824,59 @@ struct OutputGain {
 /// It keeps the core's Coeffs by reference, not a copy: the caller works them out once a block and keeps them for as
 /// long as the stream. A copy made the stream as big as the core's Coeffs, and past a size GCC won't split an object
 /// into registers, so then every member the loop updates (the ramp, the last vectors) went to the stack every pass
-template <OscillatorCore C, bool kTight = false>
+/// @tparam kFed Whether its own output feeds back into where it's read, as render_fed_back_lagged() works it out (the
+/// same arithmetic, in the same order, so the two agree exactly): each sample offset by the feedback amount times the
+/// mean of the outputs 4 and 5 back, clipped to ±kFeedbackClip. Read on its own ramp only. Then 8 samples are two 4s in
+/// turn, the second reading the first's outputs: the loop's other unit (a fused warper's target) fills the wait
+template <OscillatorCore C, bool kTight = false, bool kFed = false>
 class UnitStream {
 public:
+	/// @param feedback With kFed: how many cycles of phase each unit of output adds 4 and 5 samples later, ramped
 	UnitStream(const typename C::Coeffs& coeffs, uint32_t increment, const BlockParams& params, float per_n,
-	           const UnitState& state)
+	           const UnitState& state, BlockParams::Ramp feedback = {.start = 0.f, .end = 0.f})
 	    : coeffs_{coeffs}, ramps_{params, per_n},
 	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
 	      step_scalar_{increment * 4}, increment_{increment}, before_{before_block(state)}, earlier_{before_},
-	      last_read_{0u} {}
+	      last_read_{0u}, fed_{fed_from(feedback, per_n, state)} {}
 
 	/// The block's samples i to i + 3 (@p V Vec4<float>) or i + 7 (Vec8<float>) out, read where @p source says: the
 	/// sample before, then all but the last of those rendered now (one sample late)
 	template <class V, class Source>
 	[[gnu::always_inline]] V next(int32_t i, Source& source) {
 		using Phases = UintOf<V>;
+		if constexpr (kFed) {
+			static_assert(Source::kPlain, "fed back on its own ramp only");
+			if constexpr (std::is_same_v<V, Vec4<float>>) {
+				const Phases read = fed_read(ramp_);
+				const V now = evaluate<V>(read, i);
+				fed_on(now);
+				return emit(read, now);
+			}
+			else {
+				const Argon<uint32_t> first = fed_read(ramp_);
+				const Argon<float> first_now = evaluate<Vec4<float>>(first, i);
+				fed_on(first_now);
+				const Argon<uint32_t> second = fed_read(ramp_ + step_here());
+				const Argon<float> second_now = evaluate<Vec4<float>>(second, i + 4);
+				fed_on(second_now);
+				return emit(Phases{first, second}, V{first_now, second_now});
+			}
+		}
 		Phases read = ramp<Phases>();
 		if constexpr (!Source::kPlain) {
 			source.read(i, read);
 		}
-		const V now = evaluate<V>(read, i);
+		return emit(read, evaluate<V>(read, i));
+	}
+	/// next(), read on its own ramp
+	template <class V>
+	[[gnu::always_inline]] V next(int32_t i);
+
+private:
+	/// The pass's output, from the samples @p now rendered where @p read says: the sample before, then all but the
+	/// last of these (one sample late). And the stream moved on
+	template <class V>
+	[[gnu::always_inline]] V emit(UintOf<V> read, V now) {
 		if constexpr (std::is_same_v<V, Vec4<float>>) {
 			const V out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
 			earlier_ = before_;
@@ -861,10 +894,32 @@ public:
 			return out;
 		}
 	}
-	/// next(), read on its own ramp
-	template <class V>
-	[[gnu::always_inline]] V next(int32_t i);
 
+	/// With kFed: where 4 samples on @p ramp are read, the feedback added (as render_fed_back_lagged())
+	[[gnu::always_inline]] Argon<uint32_t> fed_read(Argon<uint32_t> ramp) const {
+		const Argon<float> five_back = fed_.eight_back.template Extract<3>(fed_.four_back); // y[i−5], …, y[i−2]
+		const Argon<float> mean = (fed_.four_back + five_back) * Argon<float>{0.5f};
+		const Argon<float> offset =
+		    (fed_.amount * mean).Max(Argon<float>{-kFeedbackClip}).Min(Argon<float>{kFeedbackClip});
+		return ramp + offset.ConvertTo<int32_t, 32>().As<uint32_t>();
+	}
+	/// With kFed: the feedback moved on past 4 samples that came out @p now
+	[[gnu::always_inline]] void fed_on(Argon<float> now) {
+		fed_.eight_back = fed_.four_back;
+		fed_.four_back = now;
+		fed_.amount = fed_.amount + splat_here(fed_.amount_step);
+	}
+	/// The ramp's step over 4 samples, as a vector: broadcast here if kTight
+	[[gnu::always_inline]] Argon<uint32_t> step_here() const {
+		if constexpr (kTight) {
+			return splat_here(step_scalar_);
+		}
+		else {
+			return step_;
+		}
+	}
+
+public:
 	/// After @p n samples read as @p source said: moves @p state's history on, its read phase to where sample n − 1
 	/// was read, and its running phase to where @p source leaves it. Returns the block's last sample, for the caller
 	/// to hold once it's done with it
@@ -942,6 +997,32 @@ private:
 	Argon<float> before_;
 	Argon<float> earlier_;      ///< The vector before before_, for the history
 	Argon<uint32_t> last_read_; ///< Where the last vector was read (unused, so dropped, for a plain ramp)
+	/// With kFed, the feedback's state
+	struct Fed {
+		Argon<float> amount;     ///< The feedback amount for the next 4 samples
+		float amount_step;       ///< Its change over 4 samples
+		Argon<float> four_back;  ///< The outputs 4 to 1 back
+		Argon<float> eight_back; ///< Those before: lane 3 is the output 5 back
+	};
+	struct NotFed {};
+	/// Empty unless kFed: a stream without feedback mustn't carry it, or it's too big for GCC to keep in registers
+	/// (the trap the reference to Coeffs avoids), and its loop's state goes to the stack every pass
+	[[no_unique_address]] std::conditional_t<kFed, Fed, NotFed> fed_;
+
+	/// The feedback's state at the block's start (as ParamRamp's Cursor and render_fed_back_lagged() start it)
+	static std::conditional_t<kFed, Fed, NotFed> fed_from(BlockParams::Ramp feedback, float per_n,
+	                                                      const UnitState& state) {
+		if constexpr (kFed) {
+			const float per_sample = (feedback.end - feedback.start) * per_n;
+			return {.amount = Argon<float>{feedback.start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample),
+			        .amount_step = per_sample * 4.f,
+			        .four_back = Argon<float>::Load(state.history.data() + 1),
+			        .eight_back = Argon<float>{state.history[0]}};
+		}
+		else {
+			return {};
+		}
+	}
 };
 
 /// Where a unit's samples are read in stream_unit(), its phase source:
@@ -976,9 +1057,9 @@ struct StoredOffsets {
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 };
 
-template <OscillatorCore C, bool kTight>
+template <OscillatorCore C, bool kTight, bool kFed>
 template <class V>
-inline V UnitStream<C, kTight>::next(int32_t i) {
+inline V UnitStream<C, kTight, kFed>::next(int32_t i) {
 	PlainRamp plain;
 	return next<V>(i, plain);
 }
@@ -989,12 +1070,13 @@ inline V UnitStream<C, kTight>::next(int32_t i) {
 ///
 /// Band limits its target too, if it's given somewhere to record where the target read each sample: the offsets are
 /// smooth (a sine's), changing at most `slew` a sample, so band_limit_smooth() finds the crossings from the record.
-template <OscillatorCore Core, class Modulate>
+/// @tparam kFed Whether the unit's own output feeds back into its phase (UnitStream's kFed)
+template <OscillatorCore Core, class Modulate, bool kFed = false>
 struct StreamedOffsets {
 	static constexpr bool kPlain = false;
 	static constexpr bool kTight = true;      ///< Two units in one loop
 	static constexpr bool kBandLimits = true; ///< When `record` is set (else there's nothing to band limit)
-	UnitStream<Core, true> unit;
+	UnitStream<Core, true, kFed> unit;
 	Modulate modulate;
 	uint32_t* record; ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
 	uint32_t slew;    ///< The most the offsets change from one sample to the next, UQ32
@@ -1008,7 +1090,9 @@ struct StreamedOffsets {
 	}
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 
-	/// The target's corrections, from the record (band_limit_smooth())
+	/// The target's corrections, from the record (band_limit_smooth()). (Testing every step 4 at a time instead, as
+	/// the stored path does, was dearer on the A9 even where the bound's loose: it works a correction out in every
+	/// lane)
 	template <OscillatorCore C, class Sink>
 	void band_limit(Sink&& add, int32_t n, uint32_t previous, uint32_t /*phase*/, uint32_t increment,
 	                const typename C::Coeffs& coeffs, const ParamRamps& ramps) const {

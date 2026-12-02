@@ -100,7 +100,8 @@ concept Streamable = requires(const BlockParams& params, float per_n) {
 
 /// A warp that can render inside its target's own pass (fused()): `fuse(fusing)` gives the phase source its target's
 /// read through (stream_unit()), which also moves the warper on (`finish(n, state)`). `fusable(increment)` says
-/// whether it can at its pitch this block, `feeds_back(params)` whether its feedback's on (it can't then), and
+/// whether it can at its pitch this block, `feeds_back(params)` whether its feedback's on (it can't then, unless it's
+/// FusesFedBack), and
 /// `kFusesBandLimited` whether its target is band limited fused (else it's only fused when that's not needed)
 template <class W>
 concept Fusable = requires(const Fusing& fusing, const BlockParams& params, uint32_t increment) {
@@ -109,6 +110,10 @@ concept Fusable = requires(const Fusing& fusing, const BlockParams& params, uint
 	{ W::feeds_back(params) } -> std::same_as<bool>;
 	{ W::kFusesBandLimited } -> std::convertible_to<bool>;
 };
+
+/// A Fusable warp that can fuse with its feedback on, lagged (FeedbackPath::LAGGED): `fuse_fed_back(fusing)`
+template <class W>
+concept FusesFedBack = Fusable<W> && requires(const Fusing& fusing) { W::fuse_fed_back(fusing); };
 
 } // namespace part_internal
 
@@ -175,8 +180,12 @@ struct Warped {
 	bool fusable = false;
 	with_row<WarpRows>(setup.type, [&]<class W>() {
 		if constexpr (Fusable<W>) {
-			fusable =
-			    (W::kFusesBandLimited || !band_limited) && !W::feeds_back(setup.params) && W::fusable(increments[w]);
+			// Fed back, only lagged, which can stream (each 4 samples reading the last 4's outputs)
+			bool feedback_fuses = !W::feeds_back(setup.params);
+			if constexpr (FusesFedBack<W>) {
+				feedback_fuses = feedback_fuses || setup.feedback_path == FeedbackPath::LAGGED;
+			}
+			fusable = (W::kFusesBandLimited || !band_limited) && feedback_fuses && W::fusable(increments[w]);
 		}
 	});
 	return fusable;
@@ -315,6 +324,27 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 	mix_into(out, output, rendered[0], gains[0], rendered[1], gains[1]);
 }
 
+/// render_fused() for a warper with its feedback on (FusesFedBack, lagged): its own loop, out of line, so the usual
+/// one is compiled just as it was without it (in the same function, the other path cost it registers and spills)
+template <OscillatorCore C, bool kAdd, class W>
+[[gnu::noinline]] void render_fused_fed_back(int32_t* out, int32_t n, const OscillatorSetup& setup, OutputGain level,
+                                             const WarperSetup& fused, uint32_t fused_increment, float per_n,
+                                             uint32_t* record) {
+	const typename C::Coeffs coeffs = C::coeffs(setup.params);
+	const bool edged = !kSmoothCore<C> && setup.band_limit && C::edges(coeffs).count > 0;
+	auto source = W::fuse_fed_back({.params = fused.params,
+	                                .increment = fused_increment,
+	                                .state = *fused.state,
+	                                .target = *setup.state,
+	                                .target_increment = setup.increment,
+	                                .per_n = per_n,
+	                                .n = n,
+	                                .record = edged ? record : nullptr});
+	render_unit_into<C, kAdd>(coeffs, out, n, setup.increment, setup.params, per_n, level, setup.band_limit, source,
+	                          *setup.state);
+	source.finish(n, *fused.state);
+}
+
 /// Oscillator @p setup straight into @p out (render_unit_into()), with warper @p fused rendered in the same pass: read
 /// where the warp's phase source says
 template <OscillatorCore C, bool kAdd>
@@ -323,6 +353,13 @@ template <OscillatorCore C, bool kAdd>
                                                 uint32_t* record) {
 	with_row<WarpRows>(fused.type, [&]<class W>() {
 		if constexpr (Fusable<W>) {
+			// Fed back (fused() only lets that through when its feedback's lagged): its own loop
+			if constexpr (FusesFedBack<W>) {
+				if (W::feeds_back(fused.params)) {
+					render_fused_fed_back<C, kAdd, W>(out, n, setup, level, fused, fused_increment, per_n, record);
+					return;
+				}
+			}
 			// Where the target reads each sample, to band limit it from: only for a core with edges this block, when
 			// it's band limited
 			const typename C::Coeffs coeffs = C::coeffs(setup.params); // once, for this test and the render

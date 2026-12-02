@@ -75,29 +75,41 @@ struct SawCore {
 		const float timbre = timbre_of(params);
 		const float amount = std::abs(timbre);
 		const float bend = shape_of(params);
-		Coeffs coeffs{.copied = amount != 0.f, .copy = 0.f, .scale = 1.f, .shift = 0, .linear = 1.f, .cubic = 0.f};
+		// Worked out as values, the Coeffs made in one go at the end: one made first and filled in has its row zeroed
+		// (a memset) only to be written over
+		float linear = 1.f;
+		float cubic = 0.f;
 		if (bend != 0.f) {
 			// The bent ramp's power over the straight one's (⅓): 3 · E[(b s + c s³)²] = 3 (b²/3 + 2bc/5 + c²/7)
 			const float b = 1.f + bend;
 			const float c = -bend;
 			const float scale = 1.f / std::sqrt(3.f * ((b * b / 3.f) + (2.f * b * c / 5.f) + (c * c / 7.f)));
-			coeffs.linear = b * scale;
-			coeffs.cubic = c * scale;
+			linear = b * scale;
+			cubic = c * scale;
 		}
-		if (coeffs.copied) {
+		const bool copied = amount != 0.f;
+		float copy = 0.f;
+		float scale = 1.f;
+		uint32_t shift = 0;
+		if (copied) {
 			const float size = kSecondSize * std::min(1.f, 4.f * amount);
-			coeffs.copy = timbre > 0.f ? size : -size;
+			copy = timbre > 0.f ? size : -size;
 			const float second = 1.f - (kSweep * amount); // how far through the cycle the second jump is
 			// A saw shifted by w of a cycle correlates with itself 1 − 6w(1 − w), so the sum's power is (1 + c² + 2cρ)
 			// times the saw's (near enough for a bent one too)
 			const float lag = 1.f - second;
 			const float correlation = 1.f - (6.f * lag * (1.f - lag));
-			const float power = 1.f + (coeffs.copy * coeffs.copy) + (2.f * coeffs.copy * correlation);
-			coeffs.scale = 1.f / std::sqrt(power);
-			coeffs.shift = static_cast<uint32_t>((1.f - second) * 0x1p32f);
+			const float power = 1.f + (copy * copy) + (2.f * copy * correlation);
+			scale = 1.f / std::sqrt(power);
+			shift = static_cast<uint32_t>((1.f - second) * 0x1p32f);
 		}
-		coeffs.rows = {2.f * coeffs.linear, 8.f * coeffs.cubic, coeffs.copy, coeffs.scale};
-		return coeffs;
+		return {.copied = copied,
+		        .copy = copy,
+		        .scale = scale,
+		        .shift = shift,
+		        .linear = linear,
+		        .cubic = cubic,
+		        .rows = {2.f * linear, 8.f * cubic, copy, scale}};
 	}
 
 	template <class V>

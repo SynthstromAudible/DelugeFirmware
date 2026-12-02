@@ -64,15 +64,19 @@ struct FmWarp {
 		    [depth = Depth{params, per_n}]<class V>(V samples) mutable { return phase_of(samples * depth.next<V>()); };
 	}
 
-	/// Adds the sine times the depth to the target's phase offsets
+	/// Adds the sine times the depth to the target's phase offsets: stored over them if it's the first warp to give
+	/// the target any (so they needn't be zeroed first), else added on
 	static void publish(const UnitOutput& rendered, const BlockParams& params, EffectsBuilder& target) {
 		const auto n = static_cast<int32_t>(rendered.samples.size());
-		std::span<uint32_t> offsets = target.phase_offset();
+		bool add = false;
+		std::span<uint32_t> offsets = target.phase_offset_to_write(add);
 		auto modulate = modulation(params, 1.f / static_cast<float>(n));
 		for (int32_t i = 0; i < n; i += 4) {
-			const Argon<uint32_t> sum =
-			    Argon<uint32_t>::Load(offsets.data() + i) + modulate(Argon<float>::Load(rendered.samples.data() + i));
-			sum.StoreTo(offsets.data() + i);
+			Argon<uint32_t> offset = modulate(Argon<float>::Load(rendered.samples.data() + i));
+			if (add) {
+				offset = offset + Argon<uint32_t>::Load(offsets.data() + i);
+			}
+			offset.StoreTo(offsets.data() + i);
 		}
 	}
 
@@ -89,15 +93,49 @@ struct FmWarp {
 		    .slew = fusing.record != nullptr ? slew(fusing.params, fusing.increment, fusing.per_n) : 0u,
 		};
 	}
+	/// fuse() with its sine's feedback on (lagged: UnitStream's kFed). Its offsets still move smoothly, but the sine
+	/// moves faster or slower as the feedback pushes its phase (pushed()), which the band limiting's bound takes in
+	static auto fuse_fed_back(const Fusing& fusing) {
+		const BlockParams::Ramp fed = feedback(fusing.params);
+		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n)), true>{
+		    .unit =
+		        UnitStream<Core, true, true>{kCoeffs, fusing.increment, fusing.params, fusing.per_n, fusing.state, fed},
+		    .modulate = modulation(fusing.params, fusing.per_n),
+		    .record = fusing.record,
+		    .slew = fusing.record != nullptr ? slew(fusing.params, fusing.increment, fusing.per_n,
+		                                            pushed(fed, fusing.increment, fusing.per_n))
+		                                     : 0u,
+		};
+	}
+
+	/// The most the sine's lagged feedback moves its phase from one sample to the next, beyond its increment, in
+	/// cycles. The offset is a · m (a the amount, m the mean of two outputs, within ±1), so it changes by at most
+	/// a · |Δm| + |Δa| a sample; m changes by at most the sine's own change, 2π times its phase's step, which is the
+	/// increment plus this push again. So the push p ≤ a · 2π (inc + p) + |Δa|, which while 2πa is under 1 gives
+	/// p ≤ (2πa · inc + |Δa|) / (1 − 2πa). Past that the clip's the only bound: the offset stays within
+	/// ±kFeedbackClip, so it moves at most twice that
+	static float pushed(BlockParams::Ramp fed, uint32_t increment, float per_n) {
+		const float most = std::max(fed.start, fed.end);
+		const float swing = 2.f * std::min(most, kFeedbackClip);
+		const float loop = 6.2831853f * most * 1.01f; // 2πa, rounded up
+		if (loop >= 0.9f) {
+			return swing;
+		}
+		const float ramp = std::abs(fed.end - fed.start) * per_n * 1.01f;
+		const float bound = ((loop * static_cast<float>(increment) * 0x1p-32f) + ramp) / (1.f - loop);
+		return std::min(bound + 1e-6f, swing);
+	}
 
 	/// The most the offsets change from one sample to the next, UQ32, rounded up: depth · sin(φ) moves at most
 	/// depth · 2π · the sine's step (the polynomial's slope is within a hair of 2π cos), plus the depth's own ramp,
 	/// plus the polynomial's error and phase_of()'s rounding. Saturates past half a cycle (then every step is tested)
-	static uint32_t slew(const BlockParams& params, uint32_t increment, float per_n) {
+	/// @param pushed The most feedback moves the sine's phase from one sample to the next, beyond its increment, in
+	/// cycles
+	static uint32_t slew(const BlockParams& params, uint32_t increment, float per_n, float pushed = 0.f) {
 		const float start = std::min(std::abs(params.colour.start) * kMaxDepth, kMaxCycles);
 		const float end = std::min(std::abs(params.colour.end) * kMaxDepth, kMaxCycles);
 		const float depth = std::max(start, end);
-		const float sine_step = static_cast<float>(increment) * 0x1p-32f * 6.2831853f * 1.01f;
+		const float sine_step = ((static_cast<float>(increment) * 0x1p-32f) + pushed) * 6.2831853f * 1.01f;
 		const float cycles = (depth * (sine_step + 2e-6f)) + (std::abs(end - start) * per_n * 1.01f) + 0x1p-24f;
 		return static_cast<uint32_t>(std::min(cycles * 0x1p32f, 0x1p31f)) + 2u;
 	}
