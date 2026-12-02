@@ -297,6 +297,74 @@ describe voice_pool_spec_body("float voice pool", ${
 			    .to_be_greater_than(Heap::storage_bytes(4) - Heap::storage_bytes(3));
 		});
 	});
+	context("retired voices, one voice's fade and the stereo mix", _ {
+		it("names a voice as retired at the edge its last part leaves", _ {
+			Pool pool;
+			pool.set_shared(kShared);
+			const auto a = pool.note_on({.note = 60.f, .unison_count = 2}, 1);
+			std::ignore = pool.note_on({.note = 64.f}, 2);
+			pool.render(kBlock, fake_controls);
+			expect(pool.retired_voices().size()).to_equal(std::size_t{0});
+			pool.release(a);
+			int blocks = 0;
+			while (pool.retired_voices().empty() && blocks < 64) {
+				pool.render(kBlock, fake_controls);
+				++blocks;
+			}
+			expect(pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(pool.retired_voices()[0]).to_equal(a);
+			expect(pool.live_parts()).to_equal(std::size_t{1});
+			pool.render(kBlock, fake_controls);
+			expect(pool.retired_voices().size()).to_equal(std::size_t{0});
+		});
+		it("fades one voice over a block and retires it, the others playing on", _ {
+			Pool pool;
+			pool.set_shared(kShared);
+			const auto a = pool.note_on({.note = 60.f}, 1);
+			const auto b = pool.note_on({.note = 64.f}, 2);
+			pool.render(kBlock, fake_controls);
+			pool.fade(a);
+			bool a_leaving = false;
+			pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == a) { a_leaving = p.leaving; } });
+			expect(a_leaving).to_equal(true);
+			pool.render(kBlock, fake_controls); // the fade block
+			pool.render(kBlock, fake_controls); // retired at this edge
+			expect(pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(pool.retired_voices()[0]).to_equal(a);
+			bool b_live = false;
+			pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == b) { b_live = true; } });
+			expect(b_live).to_equal(true);
+		});
+		it("mixes each part by its gains, the same in every packing", _ {
+			for (const std::size_t parts : {std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{5}}) {
+				Pool pool;
+				pool.set_shared(kShared);
+				for (std::size_t p = 0; p < parts; ++p) {
+					std::ignore = pool.note_on({.note = 50.f + static_cast<f32>(p)}, static_cast<uint32_t>(p + 1));
+				}
+				pool.render(kBlock, fake_controls);
+				std::vector<StereoGain> gains(pool.capacity());
+				pool.for_each_part([&](std::size_t slot, const Pool::Part& part) {
+					gains[slot] = {.left = 0.25f * part.on.note / 64.f, .right = 0.5f};
+				});
+				std::vector<f32> left(kBlock, 0.f);
+				std::vector<f32> right(kBlock, 0.f);
+				pool.mix(kBlock, gains, left, right);
+				std::size_t differ = 0;
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					f32 want_l = 0.f;
+					f32 want_r = 0.f;
+					pool.for_each_part([&](std::size_t slot, const Pool::Part& /*part*/) {
+						want_l += pool.output(slot, i) * gains[slot].left;
+						want_r += pool.output(slot, i) * gains[slot].right;
+					});
+					differ += (left[i] != want_l || right[i] != want_r) ? 1 : 0;
+				}
+				expect(differ).to_equal(std::size_t{0});
+				expect(left[kBlock - 1]).not_().to_equal(0.f);
+			}
+		});
+	});
 	context("cost", _ {
 		it("reports the banks it renders and the change a part more or fewer makes", _ {
 			Pool pool{CostTable{.mono = 95.f, .poly2 = 120.f, .poly4 = 200.f}};

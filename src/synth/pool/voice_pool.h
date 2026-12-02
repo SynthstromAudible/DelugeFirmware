@@ -40,6 +40,12 @@
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
 namespace deluge::synth::fp {
 
+/// @brief A part's gains into a stereo mix (VoicePool::mix).
+struct StereoGain {
+	dsp::f32 left = 1.f;  ///< Into the left channel.
+	dsp::f32 right = 1.f; ///< Into the right channel.
+};
+
 template <class Chain, std::size_t kMaxBlock = 128>
 class VoicePool;
 
@@ -97,6 +103,7 @@ public:
 		waiting_ = place<Part>(storage, l.waiting, capacity);
 		live_ = place<bool>(storage, l.live, capacity);
 		moves_ = place<bool>(storage, l.moves, capacity);
+		retired_ = place<VoiceId>(storage, l.retired, capacity);
 		for (auto& bank : poly4_) {
 			bank.part.fill(kEmpty);
 		}
@@ -179,6 +186,10 @@ public:
 		}
 	}
 
+	/// @brief Makes @p voice leave: its live parts fade over the next block and then retire; its waiting parts never
+	/// start.
+	void fade(VoiceId voice) { std::ignore = leave(voice); }
+
 	/// @brief Makes at least @p parts parts leave: whole voices, released ones first, oldest first.
 	void cull(std::size_t parts) {
 		std::size_t gone = 0;
@@ -226,6 +237,27 @@ public:
 			break;
 		}
 		return 0.f;
+	}
+
+	/// @return The voices whose last part retired at the last render's edge.
+	[[nodiscard]] std::span<const VoiceId> retired_voices() const { return retired_.first(retired_count_); }
+
+	/// @brief Adds every live part's last block, times its slot's gains, into @p left and @p right, in slot order.
+	/// @param gains capacity() long, by slot.
+	void mix(std::size_t n, std::span<const StereoGain> gains, std::span<dsp::f32> left,
+	         std::span<dsp::f32> right) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		assert(gains.size() >= capacity_ && left.size() >= n && right.size() >= n);
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			if (!live_[s]) {
+				continue;
+			}
+			for (std::size_t i = 0; i < n; ++i) {
+				const dsp::f32 x = output(s, i);
+				left[i] += x * gains[s].left;
+				right[i] += x * gains[s].right;
+			}
+		}
 	}
 
 	/// @return The banks the last render used.
@@ -295,6 +327,7 @@ private:
 		std::size_t waiting = 0;
 		std::size_t live = 0;
 		std::size_t moves = 0;
+		std::size_t retired = 0;
 		std::size_t end = 0;
 	};
 	[[nodiscard]] static constexpr Layout layout_for(std::size_t capacity) {
@@ -312,6 +345,7 @@ private:
 		l.waiting = take(alignof(Part), sizeof(Part) * capacity);
 		l.live = take(alignof(bool), capacity);
 		l.moves = take(alignof(bool), capacity);
+		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
 		l.end = at;
 		return l;
 	}
@@ -592,9 +626,14 @@ private:
 		if (victim == 0) {
 			return 0;
 		}
+		return leave(victim);
+	}
+
+	/// Marks @p voice's live parts leaving and fades them, and drops its waiting parts. @return The parts it takes.
+	std::size_t leave(VoiceId voice) {
 		std::size_t taken = 0;
 		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (live_[s] && !parts_[s].leaving && parts_[s].voice == victim) {
+			if (live_[s] && !parts_[s].leaving && parts_[s].voice == voice) {
 				parts_[s].leaving = true;
 				parts_[s].faded = false;
 				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane); });
@@ -603,7 +642,7 @@ private:
 		}
 		std::size_t kept = 0;
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			if (waiting_[w].voice == victim) {
+			if (waiting_[w].voice == voice) {
 				++taken;
 			}
 			else {
@@ -614,8 +653,24 @@ private:
 		return taken;
 	}
 
+	/// Whether a live or waiting part other than the one in @p slot belongs to @p voice.
+	[[nodiscard]] bool voice_sounds_elsewhere(VoiceId voice, std::size_t slot) const {
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			if (s != slot && live_[s] && parts_[s].voice == voice) {
+				return true;
+			}
+		}
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			if (waiting_[w].voice == voice) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/// Frees the parts that finished in the last block, and the leaving parts whose fade has rendered.
 	void retire() {
+		retired_count_ = 0;
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (!live_[s]) {
 				continue;
@@ -625,7 +680,11 @@ private:
 				with_bank(parts_[s].at, [&](auto& bank) { done = lane_finished(bank, parts_[s].at.lane); });
 			}
 			if (done) {
+				const VoiceId voice = parts_[s].voice;
 				vacate(parts_[s].at);
+				if (!voice_sounds_elsewhere(voice, s)) {
+					retired_[retired_count_++] = voice;
+				}
 				parts_[s] = Part{};
 				live_[s] = false;
 				--live_count_;
@@ -667,7 +726,9 @@ private:
 	std::span<Lane> pending_; ///< An admitted part's started lane until layout places it.
 	std::span<bool> moves_;   ///< layout()'s scratch: the parts it places.
 	std::size_t live_count_ = 0;
-	std::span<Part> waiting_; ///< Parts noted on since the last edge, in order.
+	std::span<Part> waiting_;    ///< Parts noted on since the last edge, in order.
+	std::span<VoiceId> retired_; ///< The voices whose last part the last edge retired.
+	std::size_t retired_count_ = 0;
 	std::size_t waiting_count_ = 0;
 	VoiceId last_voice_ = 0;
 	Shapes shapes_{};
