@@ -1,0 +1,112 @@
+# The note editor in the instrument clip view, on a synth clip with notes on three rows (pads (2,1), (5,3) and (9,5)),
+# two notes side by side at (8,6) and (9,6), and one at (12,3). With the note at (5,3) held, SELECT opens the note editor
+# (NOTE EDITOR's VELO PROB ITER FILL page; SYNTH, KIT, MIDI and CV pick the item). Velocity, probability and iterance
+# are turned with the Select encoder, iterance through its presets into CUSTOM (SELECT enters the custom page, BACK
+# leaves it) and back to OFF, and fill toggled. The pad's release leaves the editor on the remembered note, which a turn
+# then edits. After BACK, X held + Horizontal zooms out so the two side-by-side notes share one square: held, the
+# blurred square opens the editor too. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1240  pad 2 1 up
+1500  pad 5 3 down
+1540  pad 5 3 up
+1800  pad 9 5 down
+1840  pad 9 5 up
+2100  pad 12 3 down
+2140  pad 12 3 up
+2400  pad 8 6 down
+2440  pad 8 6 up
+2700  pad 9 6 down
+2740  pad 9 6 up
+3000  pad 14 6 down
+3040  pad 14 6 up
+4300  snapshot notes
+5400  pad 5 3 down
+6700  snapshot held
+7800  button SelectEnc down
+7820  button SelectEnc up
+9100  snapshot editor
+10200 encoder Select +2
+11500 snapshot velocity_up
+12600 encoder Select -3
+13900 snapshot velocity_down
+15000 button Kit down
+15020 button Kit up
+16300 snapshot probability
+17400 encoder Select +2
+18700 snapshot probability_up
+19800 encoder Select +3
+21100 snapshot probability_more
+22200 button Midi down
+22220 button Midi up
+23500 snapshot iterance
+24600 encoder Select +3
+25900 snapshot iterance_presets
+27000 encoder Select +10
+27300 encoder Select +10
+27600 encoder Select +10
+28900 snapshot iterance_presets_more
+30000 encoder Select +10
+30300 encoder Select +10
+31600 snapshot iterance_custom
+32700 encoder Select -10
+33000 encoder Select -10
+33300 encoder Select -10
+34600 snapshot iterance_down
+35700 encoder Select -10
+36000 encoder Select -10
+36300 encoder Select -10
+37600 snapshot iterance_off
+38700 button Cv down
+38720 button Cv up
+40000 snapshot fill
+41100 encoder Select +1
+42400 snapshot fill_on
+43500 encoder Select -1
+44800 snapshot fill_off
+45900 button Synth down
+45920 button Synth up
+47200 snapshot velocity_again
+48300 pad 5 3 up
+49600 snapshot pad_released
+50700 encoder Select +2
+52000 snapshot remembered_turn
+53100 button Back down
+53120 button Back up
+54400 snapshot closed
+55500 pad 9 5 down
+56800 snapshot second_held
+57900 button SelectEnc down
+57920 button SelectEnc up
+59200 snapshot second_editor
+60300 button Midi down
+60320 button Midi up
+60600 encoder Select +10
+60900 encoder Select +10
+61200 encoder Select +10
+61500 encoder Select +10
+61800 encoder Select +10
+62100 encoder Select +10
+63400 snapshot second_custom
+64500 button SelectEnc down
+64520 button SelectEnc up
+65800 snapshot custom_select
+66900 pad 9 5 up
+68200 snapshot second_released
+69300 button XEnc down
+69600 encoder Horizontal -1
+69900 button XEnc up
+71200 snapshot zoomed_out
+72300 pad 4 6 down
+73600 snapshot blurred_held
+74700 button SelectEnc down
+74720 button SelectEnc up
+76000 snapshot blurred_editor
+77100 encoder Select +2
+78400 snapshot blurred_velocity
+79500 pad 4 6 up
+80800 snapshot blurred_released
+81900 button Back down
+81920 button Back up
+83200 snapshot blurred_closed
