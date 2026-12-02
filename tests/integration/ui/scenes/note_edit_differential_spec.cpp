@@ -438,13 +438,21 @@ std::vector<LedgerCase> cases() {
 		    into_velocity(Steps{}).pad(5, 4).pad(12, 6).pad(5, 2).tap(ButtonId::Clip));
 		add("automation_note_ramp " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{}).down(5, 2).down(12, 6).up(12, 6).up(5, 2).tap(ButtonId::Clip));
+		// A tap on the pad holding a note's own velocity: the note goes on the release, as an edit pad's tap does.
+		add("automation_note_velocity_tap " + n, G::AUTOMATION_NOTES, k,
+		    into_velocity(Steps{}).down(5, 4).up(5, 4).tap(ButtonId::Clip));
+		// A note held at its own velocity's pad, Horizontal turned before and after a second press on the row (the
+		// velocity's fine tune, `adjustVelocity`), then the gold knobs (the params') turned.
 		add("automation_note_velocity_turn " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{})
 		        .down(5, 4)
+		        .turn(EncoderRole::Horizontal, 2)
+		        .down(12, 6)
+		        .turn(EncoderRole::Horizontal, -1)
+		        .up(12, 6)
+		        .up(5, 4)
 		        .turn(EncoderRole::GoldUpper, 2)
 		        .turn(EncoderRole::GoldLower, -1)
-		        .up(5, 4)
-		        .turn(EncoderRole::GoldUpper, 1)
 		        .tap(ButtonId::Clip));
 		add("automation_note_audition_encoders " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{})
@@ -485,7 +493,7 @@ std::vector<LedgerCase> cases() {
 	// Into each clip kind and out again, from the session's rows and grid and from the arranger: the store rows are
 	// recorded at every frame (what a clip's transition frame is compared with), the animations run out across the
 	// waits.
-	for (const K k : {K::SYNTH, K::KIT}) {
+	for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
 		for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD, O::AUTOMATION}) {
 			const std::string n = std::format("{} {}", song_name(k),
 			                                  o == O::KEYBOARD     ? "keyboard"
@@ -503,10 +511,15 @@ std::vector<LedgerCase> cases() {
 			transition("transition_arranger " + n, S::ARRANGER, back(Steps{}.pad(4, 0).idle(600)));
 		}
 	}
-	for (const S s : {S::SESSION_ROWS, S::SESSION_GRID}) {
-		out.push_back({.c = {.name = s == S::SESSION_ROWS ? "transition_rows audio" : "transition_grid audio",
-		                     .steps = s == S::SESSION_ROWS ? back(Steps{}.pad(3, 7).idle(600)).s
-		                                                   : back(Steps{}.pad(17, 6).pad(1, 7).idle(600)).s},
+	// The audio clip (its sample attached) from the session's rows and grid and from the arranger.
+	for (const S s : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER_AUDIO}) {
+		const char* const name = s == S::SESSION_ROWS   ? "transition_rows audio"
+		                         : s == S::SESSION_GRID ? "transition_grid audio"
+		                                                : "transition_arranger audio";
+		Steps steps = s == S::SESSION_ROWS   ? Steps{}.pad(3, 7)
+		              : s == S::SESSION_GRID ? Steps{}.pad(17, 6).pad(1, 7)
+		                                     : Steps{}.pad(4, 0);
+		out.push_back({.c = {.name = name, .steps = back(steps.idle(600)).s},
 		               .group = G::TRANSITIONS,
 		               .song = K::SYNTH,
 		               .start = s});

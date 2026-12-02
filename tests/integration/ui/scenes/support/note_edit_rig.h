@@ -12,6 +12,7 @@
 /// press or audition state compares against what legacy showed.
 
 #include "support/differential/differential.h"
+#include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
@@ -36,8 +37,10 @@
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
@@ -46,6 +49,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
@@ -54,6 +58,8 @@
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
+#include "storage/audio/audio_file_manager.h"
+#include "storage/cluster/cluster.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -62,6 +68,7 @@
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 #include "util/menu_entry.h"
+#include "util/sound_menu_open.h"
 
 #include <algorithm>
 #include <array>
@@ -85,8 +92,9 @@ using deluge::ui::widgets::core::EncoderRole;
 enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI };
 
 /// @brief Where a case begins: in the instrument clip view, in the automation view's overview of the clip, in the
-///        session (either layout) or in the arranger with the clip arranged at its start.
-enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRANGER };
+///        session (either layout), or in the arranger with the instrument clip (`ARRANGER`) or the audio clip
+///        (`ARRANGER_AUDIO`) arranged at its start, its track on the bottom row.
+enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRANGER, ARRANGER_AUDIO };
 
 /// @brief The view a clip opens in, set on the clip before the case begins: its own, the keyboard or the automation
 ///        view.
@@ -292,6 +300,33 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	return out;
 }
 
+/// @brief The audio clips' sample: thirty-two clusters of 16-bit mono with a widening peak per cluster, made once,
+///        adopted as `AudioFileManager` adopts a loaded sample and never freed (`song_fixture.h`'s rule).
+inline Sample* fixture_sample() {
+	static Sample* const sample = [] {
+		constexpr size_t kClusterSize = 32768;
+		constexpr int32_t kBytesPerFrame = 2;
+		constexpr uint64_t kLength = static_cast<uint64_t>(kClusterSize) * 32 / kBytesPerFrame;
+		Cluster::set_size(kClusterSize);
+		void* memory = deluge::memory::alloc_external(sizeof(Sample), 16);
+		auto* s = new (memory) Sample();
+		audioFileManager.adoptAudioFileObject(s);
+		s->addReason();
+		s->byteDepth = 2;
+		s->numChannels = 1;
+		s->sampleRate = 44100;
+		s->audioDataStartPosBytes = 0;
+		s->audioDataLengthBytes = kLength * kBytesPerFrame;
+		s->lengthInSamples = kLength;
+		peak_seed::seed_peaks(*s, [](int32_t i) {
+			const auto peak = static_cast<int8_t>(16 + 3 * i);
+			return std::pair<int8_t, int8_t>{static_cast<int8_t>(-peak), peak};
+		});
+		return s;
+	}();
+	return sample;
+}
+
 namespace detail {
 
 /// @brief One note on @p row at square @p x, a square long at the clip's zoom, at @p velocity.
@@ -328,6 +363,8 @@ inline void add_notes(spec::SongFixture& f, bool kit) {
 ///        besides its kind (where it starts, which view its clip opens in, whether it plays) is read by the live side.
 struct Rig {
 	spec::SongFixture f{};
+	/// The song's audio clip, after the instrument clip in the session.
+	AudioClip* audio = nullptr;
 	Song* const saved_song = currentSong;
 	PlaybackMode* const saved_playback_mode = currentPlaybackMode;
 	SongKind kind;
@@ -379,7 +416,8 @@ struct Rig {
 			f.clip->yScroll = 0; // the drums' rows from the bottom of the screen
 		}
 		Song* song = f.song;
-		(void)session::detail::add_audio_clip(song, 0);
+		audio = session::detail::add_audio_clip(song, 0);
+		attach_sample(*audio);
 		spec::make_current(song);
 		song->setCurrentClip(f.clip);
 		for (Clip* clip : song->live.clips.session_clips) {
@@ -409,15 +447,15 @@ struct Rig {
 		retire(previous);
 	}
 
-	/// @brief The clip arranged at the arrangement's start, on its track, a loop long; the arranger zoomed as the clip
-	///        is (the instance a square a column, its head at column 0) and scrolled to show the track on the bottom
-	///        row.
-	void arrange_clip() const {
-		Output* const output = f.clip->output;
+	/// @brief @p clip arranged at the arrangement's start, on its track, a loop long; the arranger zoomed as the
+	///        instrument clip is (the instance a square a column, its head at column 0) and scrolled to show the track
+	///        on the bottom row.
+	void arrange_clip(Clip& clip) const {
+		Output* const output = clip.output;
 		const deluge::project::TrackId track{output->id().value_or(0)};
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::AddInstance add{
-		    track, {.clip = deluge::project::ClipId{f.clip->id()}, .pos = 0, .length = f.clip->loopLength()}};
+		    track, {.clip = deluge::project::ClipId{clip.id()}, .pos = 0, .length = clip.loopLength()}};
 		(void)deluge::edits::apply(ctx, add, nullptr);
 		actionLogger.deleteAllLogs();
 		auto& persistent = f.song->persistentView;
@@ -428,6 +466,19 @@ struct Rig {
 			++row;
 		}
 		persistent.arrangementYScroll = row;
+	}
+
+	/// @brief The fixture sample on @p clip, the whole file forwards, as `AudioClip::setupPlaybackBounds` leaves a
+	///        loaded one: its open draws the waveform's expand into the transition store.
+	static void attach_sample(AudioClip& clip) {
+		Sample* const sample = fixture_sample();
+		clip.sampleHolder.audioFile = sample;
+		sample->addReason(); // the lease `SampleHolder::setAudioFile` takes
+		clip.sampleHolder.startPos = 0;
+		clip.sampleHolder.endPos = static_cast<int64_t>(sample->lengthInSamples);
+		// What `SampleHolder::setAudioFile` computes: the identity rate, for a sample at the system's.
+		clip.sampleHolder.neutralPhaseIncrement = kMaxSampleValue;
+		clip.sampleControls.reversed = false;
 	}
 
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song.
@@ -442,8 +493,9 @@ struct Rig {
 	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
 };
 
-/// @brief The step that presses nothing: an encoder no board has, which the live side feeds to no view. A case reads a
-///        frame after time has passed with it.
+/// @brief The idle step: an encoder no board has (`EncoderRole::Count`), which every side of these cases ignores (the
+///        live side feeds it to no view; a scene side must lower it to nothing). A case reads a frame after time has
+///        passed with it.
 inline constexpr EncoderRole kIdle = EncoderRole::Count;
 
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
@@ -481,18 +533,26 @@ inline void explode_frame() {
 	}
 	std::memcpy(PadLEDs::imageStore, PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
 	currentUIMode = UI_MODE_ANIMATION_FADE;
+	bool zoomed = false;
 	if (PadLEDs::explodeAnimationDirection == 1) {
 		if (clip->onAutomationClipView) {
 			changeRootUI(&automationView);
-			(void)instrumentClipView.zoomToMax(true);
+			zoomed = instrumentClipView.zoomToMax(true);
+			if (zoomed) {
+				uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
+			}
 		}
 		else if (clip->type == ClipType::INSTRUMENT) {
 			changeRootUI(&instrumentClipView);
-			(void)instrumentClipView.zoomToMax(true);
+			zoomed = instrumentClipView.zoomToMax(true);
+			if (zoomed) {
+				uiNeedsRendering(&instrumentClipView, 0, 0xFFFFFFFF);
+			}
 		}
 		else {
 			changeRootUI(&audioClipView);
-			currentUIMode = UI_MODE_NONE;
+			currentUIMode = UI_MODE_NONE; // no sidebar to fade in
+			renderingNeededRegardlessOfUI();
 			return;
 		}
 	}
@@ -503,9 +563,19 @@ inline void explode_frame() {
 			PadLEDs::explodeAnimationTargetUI = nullptr;
 		}
 		changeRootUI(next);
+		if (next == &arrangerView && arrangerView.doingAutoScrollNow) {
+			currentUIMode = UI_MODE_NONE; // an auto-scroll just began: no time to fade
+			renderingNeededRegardlessOfUI();
+			return;
+		}
 		if (next == &sessionView) {
 			sessionFinishedTransitioningHere();
 		}
+	}
+	// A zoom re-rendered the sidebar: the fade waits a refresh, so the sidebar is not drawn empty.
+	if (zoomed) {
+		uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, UI_MS_PER_REFRESH);
+		return;
 	}
 	PadLEDs::recordTransitionBegin(130);
 	PadLEDs::renderFade(0);
@@ -540,7 +610,8 @@ inline void step_animation() {
 
 /// @brief The legacy UI timers the note-editing views and the transitions arm, each run as `UITimerManager::routine`
 ///        runs it once due (the animation frames as `step_animation` runs them): the guest's and the views' own tick,
-///        the selected row's blink and the selected note's pulse, the shortcut blinks, the root note's flash and
+///        the selected row's blink and the selected note's pulse, the shortcut blinks, the root note's flash, a mod
+///        knob's pending popup, the automation display and
 ///        `PadLEDs`' animation frames.
 inline void run_timer(TimerName name) {
 	switch (name) {
@@ -554,8 +625,22 @@ inline void run_timer(TimerName name) {
 		instrumentClipView.pulseSelectedNote();
 		break;
 	case TimerName::DEFAULT_ROOT_NOTE:
-		if (getCurrentUI() == &instrumentClipView) {
+		// The keyboard never arms it; the automation view's context is the instrument clip's.
+		if (getCurrentUI() != &keyboardScreen && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 			instrumentClipView.flashDefaultRootNote();
+		}
+		break;
+	case TimerName::MOD_ENCODER_POPUP_FLUSH:
+		view.flushPendingModEncoderValuePopup();
+		break;
+	case TimerName::DISPLAY_AUTOMATION:
+		if ((getCurrentUI() == &automationView || getRootUI() == &automationView)
+		    && automationView.inAutomationEditor()) {
+			automationView.displayAutomation();
+			deluge::gui::ui::readSoundMenuValueAgain();
+		}
+		else {
+			view.displayAutomation();
 		}
 		break;
 	case TimerName::SHORTCUT_BLINK:
@@ -583,11 +668,14 @@ inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,
                                        TimerName::SHORTCUT_BLINK,
                                        TimerName::INTERPOLATION_SHORTCUT_BLINK,
                                        TimerName::PAD_SELECTION_SHORTCUT_BLINK,
+                                       TimerName::MOD_ENCODER_POPUP_FLUSH,
+                                       TimerName::DISPLAY_AUTOMATION,
                                        TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
 inline void run_timers_until(uint32_t now) {
+	view.handleParamAutomationNotice(); // as the routine starts: the render's automation changes arm their timers
 	// Bounded: a timer a handler arms at once falls due again the next sample.
 	for (int32_t fired = 0; fired < 4096; ++fired) {
 		std::optional<TimerName> earliest;
@@ -684,7 +772,10 @@ public:
 		}
 		clip->onAutomationClipView = rig_.opens_in == ClipOpensIn::AUTOMATION || rig_.start == Start::AUTOMATION;
 		if (rig_.start == Start::ARRANGER) {
-			rig_.arrange_clip();
+			rig_.arrange_clip(*clip);
+		}
+		if (rig_.start == Start::ARRANGER_AUDIO) {
+			rig_.arrange_clip(*rig_.audio);
 		}
 		if (rig_.prepare != nullptr) {
 			rig_.prepare();
@@ -800,6 +891,7 @@ private:
 			break;
 		}
 		case Start::ARRANGER:
+		case Start::ARRANGER_AUDIO:
 			changeRootUI(&arrangerView);
 			break;
 		}

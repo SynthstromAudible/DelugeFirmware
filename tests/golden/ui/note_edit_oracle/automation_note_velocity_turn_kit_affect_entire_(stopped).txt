@@ -1,4 +1,4 @@
-frames 12
+frames 15
 @ 0
 oled 1597
 P1hex 128 48
@@ -111,7 +111,15 @@ pads 1008
 
 model 351
 clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/24/100/20/0/0] | undo=0 last=- | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0
-@ 10
+@ 6
+popups 16
+popup 1 : 1 : 1
+
+@ 8
+popups 16
+popup 1 : 1 : 1
+
+@ 13
 oled 1597
 P1hex 128 48
 00000000000000000000000000000000
