@@ -187,6 +187,7 @@ void commitBeforeJob(::Song& song) {
 		copyOverriddenLanes(song);
 	}
 	takeOpen = recording;
+	channel::remove_dropped_clips(song); // no gesture holds a clip or a place here
 	commitRecording(song);
 	channel::record_recording_starts(song); // no gesture holds a step here
 }

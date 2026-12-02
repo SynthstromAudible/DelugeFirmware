@@ -10,7 +10,9 @@ buttons are pressed. The scenario prints:
                     and at the end: each clip's place, type, whether it is a pending overdub, recording, active, its
                     length and its notes (no ids: they are minted). Byte-compared with the baseline.
     RS-PCM          the rendered output, against the baseline's.
-    RS-UNDO-RENDER  undo steps and records made on the render (said, not compared).
+    RS-UNDO-RENDER  undo steps opened on the render: none.
+    RS-OVERDUB-CHANNEL  overdubs the render made, and clips listed before the commit: none listed early.
+    RS-OVERDUB-SPARE    the render's overdubs that found no staged spare: none.
 
 `./dbt test --update session-overdub` records the baseline (tests/golden/session_overdub/RS_SESSION_OVERDUB.txt)
 from a run whose other checks all passed, instead of comparing with it.
@@ -19,7 +21,9 @@ Gate session-overdub:
     a pending overdub armed by the MIDI loop command, recorded with continuous layering (the render making the next
     overdub) and undone and redone, must leave the session list and the rendered output as its baseline's
     (tests/golden/session_overdub): each clip's place, kind, recording and active state, length and notes after arming,
-    after recording began, after the undo, after the redo and at the end (RS-OVERDUB), and the output (RS-PCM)
+    after recording began, after the undo, after the redo and at the end (RS-OVERDUB), and the output (RS-PCM); the
+    render opens no undo step (RS-UNDO-RENDER calls=0), lists no clip itself (RS-OVERDUB-CHANNEL listed_early=0) and
+    finds a staged spare for each overdub it begins (RS-OVERDUB-SPARE missed=0)
 """
 
 import importlib.util
@@ -58,6 +62,16 @@ def run(gate):
     if not gate.require_standard(result):
         return
     gate.show(result)
+    for prefix, want in (
+        ("RS-UNDO-RENDER ", "calls=0"),
+        ("RS-OVERDUB-CHANNEL ", "listed_early=0"),
+        ("RS-OVERDUB-SPARE ", "missed=0"),
+    ):
+        lines = result.starting(prefix)
+        if not lines or want not in lines[-1].split():
+            gate.fail(
+                f"{prefix.strip()} — want {want}, run `{lines[-1] if lines else 'nothing'}`"
+            )
     pcm = pcm_path.read_bytes() if pcm_path.exists() else b""
     observed = result.starting("RS-OVERDUB ") + [_pcm_line(pcm)]
     baseline_path = gate.root / BASELINE

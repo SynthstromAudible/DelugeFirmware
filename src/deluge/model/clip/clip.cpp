@@ -493,6 +493,7 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 		const bool wasPendingOverdub = isPendingOverdub;
 		if (isPendingOverdub) {
 			*newOutputCreated = cloneOutput(modelStack);
+			// The output exists whether or not the recording begins: either way the history cannot undo it (P5-5)
 			if (*newOutputCreated) {
 				deluge::channel::note_recording_start(*this, deluge::channel::RecordingStart::OVERDUB_NEW_OUTPUT);
 			}
@@ -1179,7 +1180,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 		}
 		if (!deluge::memory::onRenderTier()) {
-			deluge::channel::hand_in_made_clips(*modelStack->song); // made by a gesture: the model has it at once
+			// made by a gesture (the take's clip, made active above): the model has it at once
+			deluge::channel::hand_in_made_clips(*modelStack->song, output->getActiveClip());
 		}
 
 		return true;

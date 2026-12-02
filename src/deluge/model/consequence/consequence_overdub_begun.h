@@ -36,5 +36,5 @@ public:
 
 private:
 	deluge::project::ClipId clip_;
-	bool shouldBeActive_{false}; ///< Whether the overdub was on when undone: redo turns it on again.
+	bool should_be_active_{false}; ///< Whether the overdub was on when undone: redo turns it on again.
 };

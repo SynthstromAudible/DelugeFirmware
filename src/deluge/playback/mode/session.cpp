@@ -307,7 +307,7 @@ void Session::doLaunch(bool isFillLaunch) {
 
 	// The session clips the render made since the last commit, as this launch began: not those it makes as it goes,
 	// which take places the walks below have already passed, as an inserted clip's would
-	const deluge::channel::PendingMadeClips pendingAtLaunch = deluge::channel::pending_made_clips(*currentSong);
+	const deluge::channel::PendingMadeClips pending_at_launch = deluge::channel::pending_made_clips(*currentSong);
 
 	// First do a loop through all Clips seeing which ones are going to launch, so we can then go through again and
 	// deactivate those Outputs' other Clips
@@ -384,10 +384,11 @@ void Session::doLaunch(bool isFillLaunch) {
 	}
 	{
 		// The session clips the render made since the last commit, at the places they will take
-		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
 			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
-			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+			    && !deluge::channel::dropped(*pending.clips[i - 1])
+			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				gather(pending.clips[i - 1], pending.indexes[i - 1]);
 			}
 		}
@@ -562,10 +563,11 @@ stopOnlyIfOutputTaken:
 	}
 	{
 		// The session clips the render made since the last commit, at the places they will take
-		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
 			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
-			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+			    && !deluge::channel::dropped(*pending.clips[i - 1])
+			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				action_playing(pending.clips[i - 1], pending.indexes[i - 1]);
 			}
 		}
@@ -697,10 +699,11 @@ doNormalLaunch:
 	}
 	{
 		// The session clips the render made since the last commit, at the places they will take
-		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
 			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
-			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+			    && !deluge::channel::dropped(*pending.clips[i - 1])
+			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				launch(pending.clips[i - 1], pending.indexes[i - 1]);
 			}
 		}
@@ -786,8 +789,13 @@ void Session::justAbortedSomeLinearRecording() {
 		for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
 			Clip* clip = currentSong->live.clips.session_clips[c];
 
-			if (clip->isPendingOverdub || clip->getCurrentlyRecordingLinearly()) {
+			if ((clip->isPendingOverdub && !deluge::channel::dropped(*clip)) || clip->getCurrentlyRecordingLinearly()) {
 				return;
+			}
+		}
+		for (Clip* clip : deluge::channel::pending_made_clips(*currentSong)) {
+			if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
+				return; // one the render made since the last commit
 			}
 		}
 
@@ -2339,7 +2347,7 @@ void Session::moveToPos(int32_t newPos, bool doingComplete) {
 
 		// Sometimes, after finishing a tempoless record, a new pending overdub will have been created, and we need to
 		// act on it here
-		if (clip->isPendingOverdub) {
+		if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
 			clip->activeIfNoSolo = true;
 			clip->armState = ArmState::OFF;
 			goto yeahNahItsOn;

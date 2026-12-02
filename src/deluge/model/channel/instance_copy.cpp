@@ -331,14 +331,8 @@ void arm_or_end_instance_copies(::Song& song) {
 	}
 }
 
-namespace {
-void remove_dropped_clips(::Song& song);
-} // namespace
-
 void commit_instance_copies(::Song& song) {
-	// The pending overdubs discarded since the last commit go first, then the clips made come into the model before the
-	// instances that play them
-	remove_dropped_clips(song);
+	// The clips made come into the model before the instances that play them
 	hand_in_made_clips(song);
 	if (g_table.held() == 0) {
 		return;
@@ -637,10 +631,6 @@ bool drop_made_clip(Clip& clip) {
 	return true;
 }
 
-namespace {
-
-/// [interaction] Removes the clips noted for removal: one still pending is taken off the channel and freed, a listed
-/// one leaves the session as the delete of a pending overdub does.
 void remove_dropped_clips(::Song& song) {
 	if (g_dropped_count.load(std::memory_order_acquire) == 0) {
 		return;
@@ -656,6 +646,7 @@ void remove_dropped_clips(::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *going[i];
 		if (drop_made_clip(clip)) {
+			song.persistentView.songViewYScroll--; // the step its making took, as a listed one's removal takes it back
 			song.deleteClipObject(&clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
 		}
 		else if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
@@ -664,7 +655,10 @@ void remove_dropped_clips(::Song& song) {
 	}
 }
 
-} // namespace
+void forget_dropped_clips() {
+	AudioExcludedSection section;
+	g_dropped_count.store(0, std::memory_order_release);
+}
 
 bool note_made_clip(Clip& clip, model::ClipList list, int32_t index, MadeKind kind) {
 	CopyWrite write;
@@ -705,7 +699,7 @@ PendingMadeClips pending_made_clips(const ::Song& song) {
 	return pending;
 }
 
-void hand_in_made_clips(::Song& song) {
+void hand_in_made_clips(::Song& song, const Clip* only) {
 	if (g_made_count.load(std::memory_order_acquire) == 0) {
 		return;
 	}
@@ -720,8 +714,8 @@ void hand_in_made_clips(::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *made[i].clip;
 		const project::ClipId id{clip.id()};
-		if (!plays_in(song, clip)) {
-			continue; // another song's take: its own teardown frees it
+		if ((only != nullptr && &clip != only) || !plays_in(song, clip)) {
+			continue; // a gesture's hand-in takes its own clip only; another song's: its own teardown frees it
 		}
 #ifdef DELUGE_HOST
 		if (std::ranges::contains(song.live.clips.session_clips, &clip)

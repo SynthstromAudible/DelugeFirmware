@@ -1043,7 +1043,7 @@ std::string renderWritesLeg(Stage& s) {
 	if (what.empty() && s.song.project.mappings.find(mute) == nullptr) {
 		what = "the render wrote the table: the deleted clip's mute command is gone before the refresh";
 	}
-	deluge::channel::commit_instance_copies(s.song); // the app loop's commit removes it
+	deluge::channel::remove_dropped_clips(s.song); // the app loop's job start removes it
 	if (what.empty() && std::ranges::find(clips, clip) != clips.end()) {
 		what = "the commit did not remove the pending overdub";
 	}

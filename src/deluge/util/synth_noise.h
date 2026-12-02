@@ -28,7 +28,7 @@ extern dsp::fixed::Cong synth_noise;
 
 /// @brief The next byte of the generator for what is drawn at random off the render's sound (an arpeggiator's note
 ///        pattern, made with every clip): its own, so making a clip, on either tier, changes nothing the render plays.
-///        Seeded with @ref deluge::synth_noise. [render] or [interaction]: each step is one atomic exchange.
+///        Seeded with @ref deluge::synth_noise. [render] or [interaction]: each step is a compare-exchange.
 uint8_t next_pattern_byte();
 
 /// @brief Seeds the pattern generator (with @ref deluge::synth_noise's seed).

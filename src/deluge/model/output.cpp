@@ -557,7 +557,7 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 
 	recordingInArrangement = true;
 	if (!deluge::memory::onRenderTier()) {
-		deluge::channel::hand_in_made_clips(*song); // begun by a gesture: the model has it at once
+		deluge::channel::hand_in_made_clips(*song, newClip); // begun by a gesture: the model has it at once
 	}
 
 	return Error::NONE;

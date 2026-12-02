@@ -143,6 +143,33 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
 	});
 
+	it("frees a pending overdub the render noted dropped before it was handed in, at the job start", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		expect(deluge::channel::note_dropped_clip(*overdub)).to_equal(true);
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
+		deluge::channel::remove_dropped_clips(*f.song);
+		expect(pending_of(*f.song).size()).to_equal(std::size_t{0});
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+	});
+
+	it("leaves a drop to the job start when an Edit's commit hands the dropped overdub in first", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		expect(deluge::channel::note_dropped_clip(*overdub)).to_equal(true);
+		deluge::channel::commit_instance_copies(*f.song); // a gesture may hold a place in the list: nothing removed
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{2});
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
+		deluge::channel::remove_dropped_clips(*f.song);
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+	});
+
 	it("skips a listed overdub noted for removal, and removes it at the commit", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* overdub = take_of(f);
@@ -155,7 +182,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(deluge::channel::dropped(*overdub)).to_equal(true);
 		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
 		const deluge::project::ClipId id{overdub->id()};
-		deluge::channel::commit_instance_copies(*f.song);
+		deluge::channel::remove_dropped_clips(*f.song);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 		expect(f.song->project.topology.clips.contains(id)).to_equal(false);
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
@@ -174,6 +201,10 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(spare).not_().to_be_null();
 		deluge::modulation::restageArrangementTakes(*f.song); // nothing republished: the same spare
 		expect(overdub->overdubSpare.load()).to_equal(spare);
+		overdub->setSection(7); // a clone takes its source's section: the spare is cloned again
+		deluge::modulation::restageArrangementTakes(*f.song);
+		expect(overdub->overdubSpare.load()).not_().to_be_null();
+		expect(static_cast<int32_t>(overdub->overdubSpare.load()->section())).to_equal(7);
 		AudioEngine::reclaimRetired();
 		const std::size_t before = AudioEngine::retiredPending();
 		overdub->isPendingOverdub = false;

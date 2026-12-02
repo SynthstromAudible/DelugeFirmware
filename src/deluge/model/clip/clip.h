@@ -225,8 +225,8 @@ public:
 	/// The next overdub of a pending continuous-layering overdub, made and published on the interaction tier: the
 	/// render takes it when this clip begins recording, and never clones on its own. Freed with the clip.
 	std::atomic<Clip*> overdubSpare{nullptr};
-	/// The publications of this clip's first param collection the spare was cloned against: one republished since needs
-	/// a new spare.
+	/// What the spare was staged (or failed to be) from: a key of the clip's lanes' publications, length, section,
+	/// colour, launch style, soloing and output. 0: none was. A clip changed since needs a new spare.
 	uint32_t overdubSpareAgainst = 0;
 
 	LearnedMIDI muteMIDICommand;

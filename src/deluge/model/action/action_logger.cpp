@@ -319,6 +319,7 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 	D_PRINTLN("ActionLogger::revert");
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
+		deluge::channel::remove_dropped_clips(*currentSong);    // no gesture holds a clip or a place here
 		deluge::modulation::commitRecording(*currentSong);      // what is undone includes every value recorded
 		deluge::channel::record_recording_starts(*currentSong); // and every recording begun
 		// Undo and redo rewrite lanes a take's working copies would overwrite at the next commit: the take ends here

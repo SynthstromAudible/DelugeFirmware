@@ -42,7 +42,7 @@ Error ConsequenceOverdubBegun::revert(TimeType time, ModelStack* modelStack) {
 			song.setCurrentClip(nullptr);
 		}
 		clip->stopAllNotesPlaying(&song); // MIDI-controlled auditioning, stuck notes
-		shouldBeActive_ = session.deletingClipWhichCouldBeAbandonedOverdub(clip);
+		should_be_active_ = session.deletingClipWhichCouldBeAbandonedOverdub(clip);
 		clip->abortRecording();
 		clip->armState = ArmState::OFF;
 		if (clip->soloingInSessionMode) {
@@ -53,7 +53,8 @@ Error ConsequenceOverdubBegun::revert(TimeType time, ModelStack* modelStack) {
 	clip->activeIfNoSolo = false; // so it can be toggled on below
 	clip->armState = ArmState::OFF;
 	int32_t clipIndex = song.live.clips.session_clips.getIndexForClip(clip);
-	if (shouldBeActive_ && clipIndex >= 0 && !(playbackHandler.playbackState && currentPlaybackMode == &arrangement)) {
+	if (should_be_active_ && clipIndex >= 0
+	    && !(playbackHandler.playbackState && currentPlaybackMode == &arrangement)) {
 		session.toggleClipStatus(clip, &clipIndex, true, 0);
 	}
 	if (clip->output != nullptr && clip->output->getActiveClip() == nullptr) {
