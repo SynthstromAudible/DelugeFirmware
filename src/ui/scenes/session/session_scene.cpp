@@ -73,8 +73,6 @@ void SessionScene::reset() {
 	session_used_ = false;
 	grid_first_.reset();
 	grid_second_.reset();
-	grid_mode_ = widgets::grid::GridMode::Edit;
-	grid_mode_selected_ = widgets::grid::GridMode::Edit;
 	grid_mode_used_ = false;
 	pulse_running_ = false;
 	pulse_clip_.reset();
@@ -92,6 +90,10 @@ void SessionScene::reset() {
 
 bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
 	reset();
+	// `focusRegained`'s `selectLayout(0)`: the settings' default mode, or the one last selected (a member of the view a
+	// visit elsewhere leaves alone), active.
+	grid_default_mode();
+	grid_mode_ = grid_mode_selected_;
 	name_scroll_ = {};
 	info_scroll_ = {};
 	return true;

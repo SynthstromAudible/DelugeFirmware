@@ -29,6 +29,7 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -987,6 +988,28 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)shellHostUI.timerCallback();
 		expect(main_pads()).to_equal(under);
 		shellHostUI.closeNow();
+	});
+
+	it("enters the grid in the default mode the settings name, and keeps a selected one across a visit elsewhere", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		const GridDefaultActiveMode saved = FlashStorage::defaultGridActiveMode;
+		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		const auto active = [] { return static_cast<int>(session_scene().present_grid().modes.active); };
+		// `SessionView::focusRegained` -> `selectLayout(0)`: `gridSetDefaultMode(); gridModeActive = gridModeSelected`.
+		FlashStorage::defaultGridActiveMode = GridDefaultActiveModeGreen;
+		expect(open_session_root()).to_be_true();
+		expect(active()).to_equal(static_cast<int>(deluge::ui::widgets::grid::GridMode::Launch));
+		// "Selection": the mode last selected, a member of the view that a visit elsewhere does not touch.
+		FlashStorage::defaultGridActiveMode = GridDefaultActiveModeSelection;
+		shellHostUI.uisTakenDown();
+		expect(open_session_root()).to_be_true();
+		expect(active()).to_equal(static_cast<int>(deluge::ui::widgets::grid::GridMode::Launch));
+		FlashStorage::defaultGridActiveMode = GridDefaultActiveModeBlue;
+		shellHostUI.uisTakenDown();
+		expect(open_session_root()).to_be_true();
+		expect(active()).to_equal(static_cast<int>(deluge::ui::widgets::grid::GridMode::Edit));
+		FlashStorage::defaultGridActiveMode = saved;
 	});
 
 	it("holds no clip once a UI over it closes that took the held pad's release", _ {

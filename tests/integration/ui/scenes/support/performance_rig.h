@@ -6,6 +6,7 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
 
+#include "storage/flash_storage.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -210,8 +211,14 @@ struct Rig {
 		actionLogger.deleteAllLogs();
 		Song* const previous = f.song;
 		g_session_digest = session_song.has_value();
-		// The session beneath afresh: the scene's holds from an earlier case gone.
-		deluge::ui::scenes::session::session_scene().reset();
+		// The session beneath afresh: the scene's holds from an earlier case gone, and the grid in Edit (the mode a
+		// case before selected, which the view keeps across visits as legacy's member does, is not this case's).
+		{
+			const GridDefaultActiveMode saved = FlashStorage::defaultGridActiveMode;
+			FlashStorage::defaultGridActiveMode = GridDefaultActiveModeBlue;
+			(void)deluge::ui::scenes::session::session_scene().on_enter(deluge::ui::shell::SceneId{});
+			FlashStorage::defaultGridActiveMode = saved;
+		}
 		if (session_song) {
 			session::build_song(f, session_song->kind);
 			deluge::ui::scenes::session::session_scene().open(&f.song->project);
