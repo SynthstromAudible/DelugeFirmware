@@ -112,6 +112,12 @@ void GuestSurfaceSet::blit(uint8_t index, std::span<const uint8_t> bytes, uint16
 		// partial copy would show a torn frame rather than fail: half a frame is worse than none.
 		return;
 	}
+	// A whole-panel frame replaces whatever legacy drew there, so a side scroller legacy set going over it (a preset's
+	// name, `InstrumentLoad::echoNavigation`) ends, as `doAnyPendingOLEDRendering` ends it before a view draws its
+	// whole screen; under a footprint the UI beneath still shows around the guest, its scroller with it.
+	if (!oledFootprint_.has_value()) {
+		OLED::stopScrollingAnimation();
+	}
 	// kOledCopyBytesPerBlit (768 B). See the class doc for why this is a copy and not an alias.
 	copyOledPage(bytes, dest, w, h, oledFootprint_);
 	OLED::markChanged();
@@ -213,12 +219,52 @@ PadRegions GuestSurfaceSet::owned_regions() const {
 	// A root scene at the bottom is its own host's while anything above it takes input (a menu open over the root
 	// view): the regions the menu leaves are the root view's to draw and to be pressed.
 	const std::span<deluge::ui::shell::Scene* const> scenes = stack_->scenes();
-	const bool skip_root = !scenes.empty() && scenes.front()->is_root() && stack_->has_input_scene_above_root();
+	const bool skip_root = root_beneath_input();
 	PadRegions owned = PadRegions::None;
 	for (size_t i = skip_root ? 1 : 0; i < scenes.size(); i++) {
 		owned |= scenes[i]->pad_regions();
 	}
 	return owned;
+}
+
+bool GuestSurfaceSet::root_beneath_input() const {
+	if (stack_ == nullptr) {
+		return false;
+	}
+	const std::span<deluge::ui::shell::Scene* const> scenes = stack_->scenes();
+	return !scenes.empty() && scenes.front()->is_root() && stack_->has_input_scene_above_root();
+}
+
+PadRegions GuestSurfaceSet::take_root_redraws() {
+	if (!root_beneath_input()) {
+		rootSeen_.reset();
+		return PadRegions::None;
+	}
+	const deluge::ui::gfx::grid::PadGrid& g = grid().grid();
+	const PadRegions owned = owned_regions();
+	const int32_t rows = std::min<int32_t>(g.dims().rows, kDisplayHeight);
+	const int32_t cols = std::min<int32_t>(g.dims().cols(), kDisplayWidth + kSideBarWidth);
+	// The first look, as the menu opens over the root view: legacy has just drawn every pad the menu leaves.
+	const bool first = !rootSeen_.has_value();
+	if (first) {
+		rootSeen_.emplace();
+	}
+	PadRegions redrawn = PadRegions::None;
+	for (int32_t x = 0; x < cols; x++) {
+		const bool main = x < kDisplayWidth;
+		if (pair_owned(owned, static_cast<uint8_t>(x / 2)) || (mainHeld_ && main)) {
+			continue;
+		}
+		for (int32_t y = 0; y < rows; y++) {
+			const RGB now = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+			RGB& seen = (*rootSeen_)[y][x];
+			if (now.r != seen.r || now.g != seen.g || now.b != seen.b) {
+				seen = now;
+				redrawn |= main ? PadRegions::Main : PadRegions::Sidebar;
+			}
+		}
+	}
+	return first ? PadRegions::None : redrawn;
 }
 
 bool GuestSurfaceSet::pair_owned(PadRegions owned, uint8_t pair_index) {

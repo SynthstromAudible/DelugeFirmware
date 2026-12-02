@@ -19,7 +19,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 
 #include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/midi_device.h"

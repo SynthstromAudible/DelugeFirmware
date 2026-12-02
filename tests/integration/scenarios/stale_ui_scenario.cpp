@@ -69,6 +69,7 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
@@ -78,7 +79,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -889,17 +890,22 @@ void stepArrangeSetup() {
 	}
 	changeRootUI(&sessionView);
 	// A row past the last clip: the new clip goes on the end.
-	Clip* clip = sessionView.createNewAudioClipForHarness(1000);
+	Clip* clip = scenario_session::new_audio_clip(1000);
 	if (clip == nullptr || getCurrentUI() != &sessionView) {
 		g_report.fail("ARRANGE no audio clip in front of the session view, so nothing was tested");
 		g_stage = Stage::Report;
 		return;
 	}
 	clip->activeIfNoSolo = true;
+	// Each press reaches the session view's scene at its tick, which the device runs between them.
 	(void)Buttons::buttonAction(button::RECORD, true);
+	(void)sessionView.timerCallback();
 	(void)Buttons::buttonAction(button::SESSION_VIEW, true);
+	(void)sessionView.timerCallback();
 	(void)Buttons::buttonAction(button::SESSION_VIEW, false);
+	(void)sessionView.timerCallback();
 	(void)Buttons::buttonAction(button::RECORD, false);
+	(void)sessionView.timerCallback();
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT || !playbackHandler.isEitherClockActive()) {
 		g_report.fail("ARRANGE RECORD and SESSION did not start recording into the arranger, so nothing was tested");
 		g_stage = Stage::Report;

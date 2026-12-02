@@ -29,11 +29,12 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "libdeluge/app.h"
 #include "model/clip/audio_clip.h"
@@ -186,7 +187,7 @@ bool buildFixture() {
 	surviveHolder->filePath = kSurvivePath;
 	(void)synth->loadAllAudioFiles(true);
 
-	Clip* lostClipBase = sessionView.createNewClip(OutputType::AUDIO, 1);
+	Clip* lostClipBase = scenario_session::new_clip(OutputType::AUDIO, 1);
 	if (lostClipBase == nullptr || lostClipBase->type != ClipType::AUDIO) {
 		g_report.fail("no audio clip could be created for the lost sample");
 		return false;
@@ -197,7 +198,7 @@ bool buildFixture() {
 
 	// The evicted one: loaded through a clip, then released, so it stays in `audioFiles` with nothing
 	// holding it. That is precisely the state the walk's `!isProjectReferenced()` branch prunes.
-	Clip* evictClipBase = sessionView.createNewClip(OutputType::AUDIO, 2);
+	Clip* evictClipBase = scenario_session::new_clip(OutputType::AUDIO, 2);
 	if (evictClipBase == nullptr || evictClipBase->type != ClipType::AUDIO) {
 		g_report.fail("no audio clip could be created for the evicted sample");
 		return false;

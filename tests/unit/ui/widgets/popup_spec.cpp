@@ -245,10 +245,10 @@ void drawPermanentPopupLookingText(Canvas& main, char const* text, int32_t width
 	int32_t textHeight = textLineBreakdown.numLines * 9;
 
 	int32_t minX = (width_pixels - textWidth - doubleMargin) >> 1;
-	int32_t maxX = width_pixels - minX;
+	int32_t maxX = width_pixels - minX - 1;
 
 	int32_t minY = (height_pixels - textHeight - doubleMargin) >> 1;
-	int32_t maxY = height_pixels - minY;
+	int32_t maxY = height_pixels - minY - 1;
 
 	// The port clears before it draws; legacy relied on clearMainImage.
 	main.clear_area_exact(minX, minY, maxX, maxY);

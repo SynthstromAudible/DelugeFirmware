@@ -90,7 +90,7 @@
 /// `midiLearnFlashOn`, asks the root UI to repaint its grid and writes three
 /// indicator LEDs from the same phase. Here it is `tick()` + `next_timer()` + `flash_on()`, with
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
-/// is a pad renderer (in `gui/views/session_view.cpp`,
+/// is a pad renderer (in `origin/main:src/deluge/gui/views/session_view.cpp`,
 /// `gui/views/instrument_clip_view.cpp`, `gui/views/arranger_view.cpp` and
 /// `gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional
 /// blit at 60 ms forever (see `Scene::timer_repaints`).
@@ -327,9 +327,10 @@ public:
 	/// @brief What is currently held for learn -- legacy's `thingPressedForMidiLearn` plus
 	///        `learnedThing` (`gui/views/view.h`).
 	///
-	/// Read by the scenes that paint a held pad brighter (`SessionView::renderRow` in `gui/views/session_view.cpp`,
-	/// `InstrumentClipView::drawMuteSquare` and `InstrumentClipView::drawAuditionSquare` in
-	/// `gui/views/instrument_clip_view.cpp`), which compare both the kind and what it binds.
+	/// Read by the scenes that paint a held pad brighter (`SessionView::renderRow` in
+	/// `origin/main:src/deluge/gui/views/session_view.cpp`, `InstrumentClipView::drawMuteSquare` and
+	/// `InstrumentClipView::drawAuditionSquare` in `gui/views/instrument_clip_view.cpp`), which compare both the kind
+	/// and what it binds.
 	/// @return The target, `kind == NONE` when nothing is held.
 	const LearnTarget& pressed() const { return pressed_; }
 	/// @}
@@ -435,6 +436,12 @@ private:
 	/// Milliseconds left of the current `kFastFlashTime` half-period, or `nullopt` when the flash
 	/// timer is unset (`uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH)`, `View::endMIDILearn`).
 	std::optional<uint32_t> flash_remaining_ms_{};
+	/// LEARN's press began the flash in this tick's routing: the tick's `dt_ms` is all time before the press, which
+	/// legacy's timer, armed at the press, never counted.
+	bool flash_started_ = false;
+	/// `begin` ran `blinkLed(LEARN, 255, 1)`, which restarts the fast blink's shared phase lit: the next `leds` asks
+	/// it.
+	bool blink_restart_ = false;
 	/// `UnportedCall`'s tallies.
 	uint32_t unported_[static_cast<size_t>(UnportedCall::kCount)]{};
 };

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 
 /// @brief Internal to `ui/widgets/oled`; not part of any widget's interface.
@@ -50,6 +51,13 @@ inline std::string_view int_to_string(int32_t number, int32_t min_digits, std::s
 		push(digits[static_cast<size_t>(i)]);
 	}
 	return std::string_view{buf.data(), out};
+}
+
+/// @brief @p number in decimal, as a string: what a screen's text builds on where `std::format` would do, which the
+///        device image cannot afford (its type-erased argument scanner links float formatting and the whole locale).
+inline std::string int_text(int32_t number) {
+	std::array<char, 12> buf{};
+	return std::string{int_to_string(number, 1, buf)};
 }
 
 } // namespace deluge::ui::widgets::oled::detail

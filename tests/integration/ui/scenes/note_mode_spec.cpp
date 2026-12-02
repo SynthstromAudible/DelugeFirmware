@@ -32,7 +32,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs, openUI, clearPendingUIRendering
 #include "gui/ui_timer_manager.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"

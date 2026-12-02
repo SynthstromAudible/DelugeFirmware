@@ -34,9 +34,10 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
@@ -72,7 +73,7 @@ void report(const char* tag, bool ok, const char* detail) {
 /// A new audio track's clip holding a listed Sample with no clusters, and a voice sample from the pool: the state a
 /// playing audio clip is in once the render has started its sample. Nothing is read from the card.
 AudioClip* makePlayingAudioClip(const char* path) {
-	Clip* clip = sessionView.createNewAudioClipForHarness(0);
+	Clip* clip = scenario_session::new_audio_clip(0);
 	if (clip == nullptr || clip->type != ClipType::AUDIO) {
 		g_report.fail("SETUP no audio clip");
 		return nullptr;

@@ -12,9 +12,10 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT doc()->current_value (undo does not restore the store scalar).
 
+#include "gui/ui/shell_host/session_model.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -2400,7 +2401,8 @@ void clipListsTarget(Song* song) {
 	};
 	const std::vector<uint32_t> before = ids();
 
-	sessionView.cloneClip(static_cast<uint8_t>(at), static_cast<uint8_t>(at + 1));
+	// The session's clone of the clip on row `at` onto the row below it (the scene's call into the host).
+	(void)deluge::gui::session_model::clone_rows(*source, at + 1, false);
 	const std::vector<uint32_t> cloned = ids();
 	check(cloned.size() == before.size() + 1, "clone: the session gains a clip");
 	check(actionLogger.firstAction[BEFORE] != nullptr, "clone: an undo step");
@@ -2416,7 +2418,7 @@ void clipListsTarget(Song* song) {
 	check(ids() == cloned && session[at + 1] == clone, "clone: redone, the same clip");
 
 	if (clone != nullptr) {
-		sessionView.removeClip(clone, true);
+		(void)deluge::gui::session_model::remove_clip(*clone, true);
 		check(ids() == before, "delete: the clip goes");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "delete: an undo step");
 		check_topology("delete");
@@ -2429,10 +2431,8 @@ void clipListsTarget(Song* song) {
 		revert_checked(BEFORE, false, false);
 
 		song->persistentView.songViewYScroll = 0; // the delete may have scrolled
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
-		sessionView.selectedClipYDisplay = static_cast<uint8_t>(at + 1);
-		(void)sessionView.verticalScrollOneSquare(-1);
-		currentUIMode = UI_MODE_NONE;
+		// The held clip dragged up a row by the vertical turn (the scene's call into the host).
+		(void)deluge::gui::session_model::move_clip(*clone, -1);
 		const std::vector<uint32_t> moved = ids();
 		check(moved != cloned && moved[at] == clone->id(), "reorder: the clip moves up one");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "reorder: an undo step");
@@ -2513,7 +2513,7 @@ void sessionDeleteWithInstancesTarget(Song* song) {
 	song->persistentView.songViewYScroll = 0;
 	actionLogger.deleteAllLogs();
 
-	sessionView.removeClip(clip, true);
+	(void)deluge::gui::session_model::remove_clip(*clip, true);
 	Clip* clone = plays(ids[2]);
 	const auto deleted = [&] {
 		return in_session() < 0 && arrangement_only(clip) && plays(ids[0]) == clip && length_of(ids[0]) == 2 * length

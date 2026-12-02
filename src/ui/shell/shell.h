@@ -466,6 +466,12 @@ public:
 	/// @brief How many LED declarations were dropped for naming a board LED past
 	///        `LedFrame::kMaxEntries`.
 	uint32_t leds_dropped() const { return leds_dropped_; }
+	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
+	///        on and off on the board in turn, so its state alone does not say so).
+	[[nodiscard]] bool led_blinking(widgets::core::LedId led) const {
+		const auto i = static_cast<size_t>(led);
+		return i < shared_rate_.size() && shared_rate_[i] >= 0;
+	}
 	/// @brief How many times the idle deadline came and went with no `SceneKind::Screensaver`
 	///        scene for the stack to push (`Screensaver::push_refused`).
 	/// @return 0 normally; 1 once the screensaver service has latched itself off, which is what

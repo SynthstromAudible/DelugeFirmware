@@ -8,7 +8,8 @@ and its seeded walks agree with legacy over every arm the scene claims.
 
 Legacy and the scene act on the same song, so they cannot run in lockstep. `run(case, legacy, scene)` plays the whole
 case into legacy, then calls the scene side's `enter()` (which puts the song back) and plays it again into the scene,
-comparing each frame with the one legacy recorded at the same step.
+comparing each frame with the one legacy recorded at the same step. Steps follow each other a millisecond apart; a step's `wait_ms` (`Step::then_wait`)
+reads its frame that much later, on both sides, so a held pad's or button's timer can run out.
 
 A `Frame` has four fields, compared in this order:
 

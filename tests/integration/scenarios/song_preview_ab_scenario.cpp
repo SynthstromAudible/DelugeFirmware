@@ -60,15 +60,14 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/clip_settings/new_clip_type.h" // the picker's chosen type, set by the grid ENTER probe
-#include "gui/ui/browser/dx_cartridge_bank.h"             // dxCartridgeBank, the bank the DX stage reads back
-#include "gui/ui/browser/dx_cartridge_read.h"             // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/preset_acquirer.h"                  // the acquire stage's inert counter
-#include "gui/ui/shell_host/shell_host.h"                 // song_preview(), the port every preview case reads through
-#include "gui/ui/shell_host_ui.h"                         // shellHostUI, the menu the DX stage drives
-#include "gui/ui/ui.h"                                    // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
+#include "gui/ui/browser/dx_cartridge_bank.h" // dxCartridgeBank, the bank the DX stage reads back
+#include "gui/ui/browser/dx_cartridge_read.h" // dxCartridgeRead, the read the DX stage waits on
+#include "gui/ui/load/preset_acquirer.h"      // the acquire stage's inert counter
+#include "gui/ui/shell_host/shell_host.h"     // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host_ui.h"             // shellHostUI, the menu the DX stage drives
+#include "gui/ui/ui.h"                        // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
 #include "gui/views/arranger_view.h"    // beginNewInstrumentAcquisition(), the acquire stage's REAL gesture entry point
-#include "gui/views/session_view.h"     // the `sessionView` global driving SessionView's three gestures
+#include "gui/views/session_root.h"     // the `sessionView` global driving SessionView's three gestures
 #include "gui/views/view.h"             // the `view` global driving View's two acquisition gestures
 #include "hid/button.h"                 // the SYNTH/CV buttons the Grid output-type gesture is pressed with
 #include "hid/led/pad_leds.h"           // the image both backings render into
@@ -288,87 +287,75 @@ public:
 		return instrumentClipView.createNewInstrument(newOutputType, isDx);
 	}
 
-	/// Put SessionView into Grid layout with `clip` under the first grid press, which is what BOTH
-	/// Grid-layout gestures below read their subject from (getClipForLayout() ->
-	/// gridClipFromCoords(gridFirstPressedX, gridFirstPressedY)).
-	///
-	/// Re-derived before every gesture rather than once: the grid X comes from the clip's TRACK, so a
-	/// gesture that swaps the Output moves the clip's column out from under the previous coordinates.
-	/// @return Whether the coordinates really do resolve back to `clip` -- false means the gesture
-	///         would act on nothing and the step must fail rather than pass vacuously.
+	/// The clip the Grid-layout gestures below act on, as the session scene names the held clip to the host.
+	static inline Clip* subject = nullptr;
+	/// The scene's call into the host for @p kind.
+	static deluge::project::TrackKind kindOf(OutputType type) {
+		using deluge::project::TrackKind;
+		switch (type) {
+		case OutputType::KIT:
+			return TrackKind::KIT;
+		case OutputType::MIDI_OUT:
+			return TrackKind::MIDI_OUT;
+		case OutputType::CV:
+			return TrackKind::CV;
+		case OutputType::AUDIO:
+			return TrackKind::AUDIO;
+		default:
+			return TrackKind::SYNTH;
+		}
+	}
+
+	/// Grid layout with @p clip held, the subject of the Grid-layout gestures below.
+	/// @return Whether @p clip is a session clip the gestures can name.
 	static bool aimGridPressAt(Clip* clip) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		const Cartesian xy = sessionView.gridXYFromClip(*clip);
-		sessionView.gridFirstPressedX = xy.x;
-		sessionView.gridFirstPressedY = xy.y;
-		return sessionView.getClipForLayout() == clip;
+		subject = clip;
+		return currentSong->live.clips.session_clips.getIndexForClip(clip) >= 0;
 	}
 
-	/// Drives SessionView's REAL Grid-layout preset-navigation gesture (the select encoder's
-	/// commandChangeClipPreset), not Song::navigateThroughPresetsForInstrument underneath it -- that
-	/// helper is what the COMPLETION calls, so a probe built on it would prove nothing about the
-	/// dispatch split. Private, hence this view's friend declaration.
+	/// The held clip's preset stepped @p offset: the session scene's SELECT turn into the host
+	/// (`TrackEdits::navigate_preset`), whose dispatch reads the card for a synth or kit.
 	static void commandChangeClipPreset(int8_t offset) {
 		currentUIMode = UI_MODE_NONE;
-		sessionView.commandChangeClipPreset(offset);
+		deluge::gui::shell_host::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = subject->id()},
+		                                                       offset);
 	}
 
-	/// Drives SessionView's REAL Grid-layout output-type button, through buttonAction() so the whole
-	/// `goto changeOutputType` region (mode gate, audio-clip refusal, LOAD-held branch) is the thing
-	/// under test.
-	///
-	/// Reproduces the preconditions a real press already satisfies: the gesture only runs while a clip
-	/// is held in song view, and selectedClipYDisplay names the row its redraw invalidates (255, which
-	/// clipPressEnded() leaves behind, would shift by 255 -- undefined on a 32-bit value).
+	/// The held clip's track changed by the type button @p b: the session scene's press into the host
+	/// (`TrackEdits::change_type`).
 	static void sessionButtonChangeOutputType(deluge::hid::button::Button b) {
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
-		sessionView.selectedClipYDisplay = 0;
-		(void)sessionView.buttonAction(b, true);
+		using namespace deluge::hid::button;
+		const OutputType type = b == CV     ? OutputType::CV
+		                        : b == MIDI ? OutputType::MIDI_OUT
+		                        : b == KIT  ? OutputType::KIT
+		                                    : OutputType::SYNTH;
+		(void)deluge::gui::shell_host::track_edits().change_type(deluge::project::ClipAddress{.clip_id = subject->id()},
+		                                                         kindOf(type));
 	}
 
-	/// Drives SessionView's REAL empty-pad "create a clip here" gesture, through padAction() in Rows
-	/// layout. Restores Rows layout first: the Grid steps above leave the song in Grid, where padAction
-	/// hands straight over to gridHandlePads() and this branch is unreachable.
-	static void pressEmptyPad(int32_t xDisplay, int32_t yDisplay) {
+	/// A synth made on the empty row @p yDisplay: the session scene's new-track press into the host
+	/// (`SessionEdits::create_clip`), whose dispatch reads the card.
+	static void pressEmptyPad(int32_t /*xDisplay*/, int32_t yDisplay) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
-		// What the gesture creates: it reads lastTypeCreated when defaultUseLastClipType is set, and
-		// SYNTH is the only type the SYNTHS fixture can satisfy.
-		FlashStorage::defaultUseLastClipType = true;
-		sessionView.lastTypeCreated = OutputType::SYNTH;
-		(void)sessionView.padAction(xDisplay, yDisplay, 1);
+		(void)deluge::gui::shell_host::session_edits().create_clip(
+		    deluge::project::TrackKind::SYNTH, deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
 
-	/// Whether the empty-pad gesture is still waiting for its acquisition's completion to hold the pad.
-	static bool newTrackPressHeld() { return sessionView.newTrackPress_ != SessionView::NewTrackPress::None; }
-
-	/// Drives the grid new-track gesture's ENTER continuation, resuming from the state the clip-type
-	/// picker leaves behind and going through exitTrackCreation()'s real funnel.
-	///
-	/// The picker itself is NOT opened: setupTrackCreation() calls openUI() on a context menu, and
-	/// this stage runs with no UI stack for one to be pushed onto. Everything under
-	/// test lives below that -- finishGridNewTrackClip() -> dispatch ->
-	/// completeNewTrackGridEnter() -> gridNewTrackClipEntered() -- so the pending state the picker
-	/// would have set is written directly and the funnel is entered for real.
-	static void beginGridNewTrackEnter(int32_t x, int32_t y) {
+	/// A synth made on the grid's new-track column in the section row @p y names: New Clip Type's choice into the
+	/// host (`SessionEdits::create_grid_track`), whose dispatch reads the card.
+	static void beginGridNewTrackEnter(int32_t /*x*/, int32_t y) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		currentUIMode = UI_MODE_NONE;
-		sessionView.gridFirstPressedX = x;
-		sessionView.gridFirstPressedY = y;
-		sessionView.gridResetPresses(false, true);
-		sessionView.pendingGridClip = SessionView::PendingGridClip::ENTER;
-		sessionView.pendingGridClipXY = (static_cast<uint32_t>(y) << 16) | static_cast<uint32_t>(x);
-		sessionView.createClip = true;
-		deluge::gui::context_menu::clip_settings::newClipType.toCreate = OutputType::SYNTH;
-		sessionView.exitTrackCreation();
+		const int32_t section = (kDisplayHeight - 1) - y + currentSong->persistentView.songGridScrollY;
+		(void)deluge::gui::shell_host::session_edits().create_grid_track(deluge::project::TrackKind::SYNTH,
+		                                                                 static_cast<uint8_t>(section));
 	}
 
-	/// Reproduce the caller's own tail: both release paths that call exitTrackCreation() follow it
-	/// immediately with clipPressEnded(), which runs gridResetPresses() and sets gridFirstPressedX/Y
-	/// to -1 -- the reset that made the deferred continuation read "pad released" when the pad was in
-	/// fact still down. Driving the gesture without this would not exercise the bug at all.
-	static void endGridPress() { sessionView.clipPressEnded(); }
+	/// The grid press let go: the scene's, nothing of the host's.
+	static void endGridPress() {}
 };
 
 using deluge::scenarios::ScenarioReport;
@@ -1498,7 +1485,7 @@ Clip* g_acqNewTrackClip = nullptr;
 // Where AcquireStep::SessionNewTrackEnter presses. Any grid cell whose section maps in range does:
 // the gesture creates its own track, so nothing has to already be at these coordinates.
 constexpr int32_t kAcqEnterX = 1;
-constexpr int32_t kAcqEnterY = kGridHeight - 1;
+constexpr int32_t kAcqEnterY = kDisplayHeight - 1;
 
 // The arranger row AcquireStep::ArrangerAuditionPad presses on. Chosen at run time rather than pinned:
 // by the time that step runs, every gesture above has placed an Output on some row, and which rows are
@@ -1916,12 +1903,8 @@ void runAcquireTick() {
 		// The probe forced UI_MODE_NONE before the press, and newTrackPress_ was left held (no
 		// release was injected), so the held mode being set proves beginHoldingClipPress() actually ran
 		// after the acquisition.
-		if (currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
-			g_report.fail("ACQUIRE the created clip was not left held -- completeNewTrack()'s tail did not run");
-		}
-		if (SongPreviewAcquireProbe::newTrackPressHeld()) {
-			g_report.fail("ACQUIRE the new-track held marker outlived its gesture");
-		}
+		// Whether the landed clip is held is the session scene's (its pending track), which
+		// session_differential_spec checks against legacy's frozen frames.
 		g_acquireStep = AcquireStep::SessionNavigate;
 		break;
 	}
@@ -1999,16 +1982,14 @@ void runAcquireTick() {
 		}
 		if (added != 1) {
 			g_report.fail("ACQUIRE the grid ENTER gesture added %d session clip(s), expected 1 -- "
-			              "SessionNewTrackEnter's switch arm may not be wired",
+			              "SessionNewTrackGrid's switch arm may not be wired",
 			              added);
 		}
 		// The outcome the snapshot exists to preserve: still holding the clip, NOT transitioned into
 		// it. A completion that re-read gridFirstPressedX/Y would have taken the released branch and
 		// left currentUIMode alone.
-		if (currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
-			g_report.fail("ACQUIRE the grid ENTER gesture did not leave the new clip held -- "
-			              "gridNewTrackClipEntered() read the reset press coordinates instead of the snapshot");
-		}
+		// Whether the landed clip is held is the session scene's (its pending grid track), which
+		// session_differential_spec checks against legacy's frozen frames.
 		g_acquireStep = AcquireStep::ViewNewInstrument;
 		break;
 	}

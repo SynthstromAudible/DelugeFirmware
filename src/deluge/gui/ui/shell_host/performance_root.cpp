@@ -6,13 +6,13 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -41,18 +41,18 @@ bool in_arranger() {
 
 class HostPerformanceRoot final : public deluge::ui::scenes::bind::PerformanceRoot {
 public:
+	[[nodiscard]] bool over_arranger() const override { return in_arranger(); }
+
+	[[nodiscard]] bool sidebar_taken() const override { return sidebar_pads_taken(); }
+
 	void render_sidebar(deluge::ui::scenes::bind::SidebarImage& out) override {
-		// One image kept across renders: the VU meter redraws its columns only when the level moved
+		// The arranger's; one image kept across renders: the VU meter redraws its columns only when the level moved
 		// (`View::potentiallyRenderVUMeter`), leaving the last drawing in place otherwise.
+		if (!in_arranger()) {
+			return;
+		}
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		with_legacy_timer([&] {
-			if (in_arranger()) {
-				arrangerView.renderSidebar(0xFFFFFFFFu, image_, occupancy);
-			}
-			else {
-				sessionView.renderSidebar(0xFFFFFFFFu, image_, occupancy);
-			}
-		});
+		with_legacy_timer([&] { arrangerView.renderSidebar(0xFFFFFFFFu, image_, occupancy); });
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t c = 0; c < kSideBarWidth; c++) {
 				const RGB& pad = image_[y][kDisplayWidth + c];
@@ -67,31 +67,35 @@ public:
 		       && x != kDisplayWidth && (y == GridMode::GREEN || y == GridMode::BLUE);
 	}
 
-	void sidebar_pad(uint8_t x, uint8_t y, bool on) override {
-		// `PerformanceView::padAction`'s sidebar arm.
-		if (!sidebar_pads_taken()) {
-			return;
-		}
-		with_legacy_timer([&] { sidebar_pad_now(x, y, on); });
+	void to_session_with_pad(uint8_t x, uint8_t y, bool on) override {
+		pending_ = Open::SESSION_GRID;
+		grid_pad_ = {x, y, on};
 	}
 
-	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs, the sidebar's VU meter (redrawn through the
-	///        scene's frame), the launch countdown popup and the launch playhead, as the session draws them.
+	void sidebar_pad(uint8_t x, uint8_t y, bool on) override {
+		// `PerformanceView::padAction`'s sidebar arm, over the arranger.
+		if (!sidebar_pads_taken() || !in_arranger()) {
+			return;
+		}
+		with_legacy_timer([&] {
+			if (x == kDisplayWidth) {
+				arrangerView.handleStatusPadAction(y, on, getRootUI());
+			}
+			else {
+				arrangerView.handleAuditionPadAction(y, on, getRootUI());
+			}
+		});
+	}
+
+	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter (redrawn through the
+	///        scene's frame). Over the session, the scene shows the launch countdown and playhead itself.
 	void graphics_routine() {
-		sessionView.potentiallyUpdateCompressorLEDs();
+		updateCompressorLeds();
 		if (!(in_arranger() && arrangerView.getClipForSelection()) && view.knobFocus().vu_meter
 		    && (view.knobMode() == 0 || view.vuMeterRendered())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
 		}
-		const bool really_no_tick_square =
-		    !playbackHandler.isEitherClockActive() || currentUIMode == UI_MODE_EXPLODE_ANIMATION
-		    || currentUIMode == UI_MODE_IMPLODE_ANIMATION || in_arranger() || !session.launchEventAtSwungTickCount;
-		int32_t sixteenth_notes_remaining = 0;
-		if (!really_no_tick_square) {
-			sixteenth_notes_remaining = sessionView.displayLoopsRemainingPopup();
-		}
-		sessionView.potentiallyRenderClipLaunchPlayhead(really_no_tick_square, sixteenth_notes_remaining);
 	}
 
 	/// @brief `PerformanceView::timerCallback`, when the deadline the session or arranger set has passed: their own
@@ -101,12 +105,10 @@ public:
 			return;
 		}
 		legacy_deadline_.reset();
+		// The arranger's: over the session the scene keeps its own timers.
 		with_legacy_timer([] {
 			if (in_arranger()) {
 				(void)arrangerView.timerCallback();
-			}
-			else {
-				(void)sessionView.timerCallback();
 			}
 		});
 	}
@@ -140,35 +142,9 @@ public:
 		}
 	}
 
-	void sidebar_pad_now(uint8_t x, uint8_t y, bool on) {
-		if (in_arranger()) {
-			if (x == kDisplayWidth) {
-				arrangerView.handleStatusPadAction(y, on, getRootUI());
-			}
-			else {
-				arrangerView.handleAuditionPadAction(y, on, getRootUI());
-			}
-			return;
-		}
-		if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows) {
-			sessionView.padAction(x, y, on);
-			return;
-		}
-		if (x == kDisplayWidth) {
-			sessionView.gridHandlePads(x, y, on);
-		}
-		else if (y == GridMode::GREEN || y == GridMode::BLUE) {
-			pending_ = Open::SESSION_GRID;
-			grid_pad_ = {x, y, on};
-		}
-	}
-
 	void select_turn(int8_t offset) override {
 		if (in_arranger()) {
 			arrangerView.selectEncoderAction(offset);
-		}
-		else {
-			sessionView.selectEncoderAction(offset);
 		}
 	}
 
@@ -176,46 +152,23 @@ public:
 		if (in_arranger()) {
 			(void)arrangerView.verticalEncoderAction(offset);
 		}
-		else {
-			(void)sessionView.verticalEncoderAction(offset);
-		}
 	}
 
-	void session_button(bool on, bool record_held) override {
-		// `PerformanceView::buttonAction`'s SESSION_VIEW arm.
+	void session_button(bool on, bool record_held, bool grid_pad_held) override {
+		// `PerformanceView::buttonAction`'s SESSION_VIEW arm: the session's own arrangement record and its end.
 		const bool was_active = session_active_;
 		session_active_ = on;
 		if (on) {
 			session_used_ = false;
-			if (record_held && !playbackHandler.playbackState) {
-				Buttons::recordButtonPressUsedUp = true;
-				Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD);
-				arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-				currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
-				const Error error =
-				    currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted);
-				if (error != Error::NONE) {
-					display->displayError(error);
-					return;
-				}
-				playbackHandler.recording = RecordingMode::ARRANGEMENT;
-				playbackHandler.setupPlaybackUsingInternalClock();
-				arrangement.playbackStartedAtPos = arrangerView.xScrollWhenPlaybackStarted;
-				indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-				indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
+			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
+			if (record_held && playbackHandler.playbackState == 0 && deluge::gui::session_model::record_arrangement()) {
 				session_used_ = true;
 			}
 			return;
 		}
 		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING)) && was_active && !session_used_
-		    && !sessionView.gridFirstPadActive()) {
-			if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-				currentSong->endInstancesOfActiveClips(playbackHandler.getActualArrangementRecordPos());
-				currentSong->resumeClipsClonedForArrangementRecording();
-				playbackHandler.recording = RecordingMode::OFF;
-				view.setModLedStates();
-				playbackHandler.setLedStates();
-			}
+		    && !grid_pad_held) {
+			(void)deluge::gui::session_model::end_arrangement_record();
 			session_used_ = false;
 		}
 	}
@@ -255,7 +208,7 @@ public:
 		const Open open = std::exchange(pending_, Open::NONE);
 		switch (open) {
 		case Open::CLIP:
-			sessionView.transitionToViewForClip(); // may fail with no current clip, as legacy's may
+			sessionToClipView(std::nullopt); // may fail with no current clip, as legacy's may
 			break;
 		case Open::LEAVE:
 			if (in_arranger()) {
@@ -263,7 +216,7 @@ public:
 				                                           : static_cast<RootUI*>(&arrangerView));
 			}
 			else {
-				changeRootUI(&sessionView);
+				sessionAsRoot();
 			}
 			break;
 		case Open::MENU:
@@ -272,8 +225,9 @@ public:
 			                                /*kitGlobalFx=*/false);
 			break;
 		case Open::SESSION_GRID:
-			changeRootUI(&sessionView);
-			sessionView.gridHandlePads(grid_pad_.x, grid_pad_.y, grid_pad_.on);
+			// The session the root, the mode pad's press its own.
+			sessionAsRoot();
+			(void)getRootUI()->padAction(grid_pad_.x, grid_pad_.y, grid_pad_.on);
 			break;
 		case Open::NONE:
 			break;

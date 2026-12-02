@@ -1,0 +1,45 @@
+# MIDI learn in the session view: from the song menu's MIDI LEARN and with LEARN held, on a clip's status
+# pad, a section pad and an audio clip's main pad (its input selector).
+# card: content/bare.img
+100   button Session down
+220   button Session up
+470   pad 0 6 down
+1070  pad 0 6 up
+1720  snapshot song
+2720  pad 0 6 down
+2970  button SelectEnc down
+3090  button SelectEnc up
+3340  pad 0 6 up
+3990  snapshot audio_clip
+4990  button Learn down
+5640  snapshot learn_held
+6640  pad 16 7 down
+7290  snapshot learn_status
+8290  pad 16 7 up
+8540  pad 17 7 down
+9190  snapshot learn_section
+10190 pad 17 7 up
+10440 pad 0 6 down
+10560 pad 0 6 up
+11210 snapshot input_selector
+12710 button Learn up
+13360 snapshot learn_released
+14360 button Back down
+14480 button Back up
+15130 snapshot selector_closed
+16130 button SelectEnc down
+16250 button SelectEnc up
+16500 encoder Select +5
+17150 snapshot on_learn
+18150 button SelectEnc down
+18270 button SelectEnc up
+18920 snapshot learn_window
+20420 pad 16 7 down
+20540 pad 16 7 up
+21190 snapshot menu_status
+22690 pad 17 6 down
+22810 pad 17 6 up
+23460 snapshot menu_section
+24960 button Back down
+25080 button Back up
+25730 snapshot learn_closed

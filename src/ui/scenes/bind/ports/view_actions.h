@@ -22,6 +22,9 @@ public:
 	///        the held pad's release never reaches the view that started the note.
 	/// @param how Which opener's test and call end it.
 	virtual void end_audition(AuditionEnd how) = 0;
+	/// @brief Hand a pad's release to the root view beneath a scene that claims every pad: the session's clip menus
+	///        let the root end the hold its own press began (legacy's `ClipSettingsMenu::padAction`).
+	virtual void release_pad_beneath(uint8_t x, uint8_t y) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

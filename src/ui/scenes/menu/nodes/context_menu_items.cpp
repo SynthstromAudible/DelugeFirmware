@@ -58,7 +58,9 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::SongMacros) == 13);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::LoadPreset) == 16);
 // SHIFT + SCALE's scale list is opened by `gui::ui::openSongMenu`, from the clip view and the keyboard.
 static_assert(static_cast<uint16_t>(cm::DescriptorId::SelectScale) == 17);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 18,
+// The session's CLIP SETTINGS is opened by `gui::ui::openClipMenu`; its CLIP MODE inside its window.
+static_assert(static_cast<uint16_t>(cm::DescriptorId::LaunchStyle) == 19);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 20,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace

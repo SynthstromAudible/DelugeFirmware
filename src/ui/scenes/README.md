@@ -27,6 +27,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `pattern_load/` | the pattern load browser (melodic, kit, drum), which the clip view's LOAD + X opens with its paste mode; it previews the pattern it opens on and the one PLAY lands on, pastes on Select, and undoes the visit on BACK in its folder or a sidebar pad, through the `PatternLoad` port |
 | `overlay/` | the param popup, the count-in digit and the screensaver drawing |
 | `slicing/`, `audio_clip/`, `timeline/` | the slicer (its present members in `slicing/present.cpp`), the audio clip view (the first root scene; its present members in `audio_clip/present.cpp`), and the scroll/zoom state clip views share |
+| `session/` | the session view, the root scene of the song's clips in the rows or the grid layout (its present members in `session/present.cpp`, the grid's gestures in `session/grid_gestures.cpp`, MIDI learn and the macros in `session/learn.cpp`) |
 | `services/` | `ModKnobs`, `GlobalControls`, `MidiLearn` and what they share (knob pushes, source names, view state, the waveform read and paint, the peak retry, favourites) |
 
 | `SceneKind` | scene |
@@ -45,6 +46,9 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 11` | `song_load::SongLoadScene` |
 | `FirstApp + 12` | `preset_load::PresetLoadScene` |
 | `FirstApp + 13` | `pattern_load::PatternLoadScene` |
+| `FirstApp + 14` | `performance::PerformanceScene` (root) |
+| `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
+| `FirstApp + 16` | `session::SessionScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local
@@ -198,7 +202,7 @@ rest to units it owns by value. A unit is given the context and state per call (
 | `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
 | surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
-| `MenuLearn` | `learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
+| `MenuLearn` | `menu/learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
 | `VoiceUsageClock` | `voice_usage.{h,cpp}` | the voice usage page's counters and sampling |
 | page buttons | `page_buttons.{h,cpp}` | SYNTH/KIT/MIDI/CV/CROSS_SCREEN/SCALE on a horizontal page |
 | `MenuPads` | `pads.{h,cpp}` | the shortcut blinks' timing (drawn through `views::grid::blink`), the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |
@@ -808,6 +812,33 @@ library, velocity drums, norns) beside two sidebar columns, each showing one of 
 * **Legacy's side is frozen** (`tests/golden/ui/keyboard_oracle/`); `keyboard_differential_spec.cpp` compares the scene
   with it on its own shell and through the root view.
 
+### The session view (`session/`)
+
+`SessionScene` is the session view, rooted by `sessionView` (`gui/views/session_root.h`). It shows the song's clips in
+the rows layout (a clip a row, its status and section pads in the sidebar) or the grid layout (a track a column, a
+section a row, the mode column beside it), and launches, holds, makes, clones and removes them from the pads.
+
+* **The model** is read through `bind::SessionFacts` and changed through `bind::SessionEdits` (clips made, cloned,
+  removed, converted, a pending overdub, the layout and scrolls), `bind::LaunchActions`, `bind::TrackEdits`,
+  `bind::SessionMacros` and `bind::SessionMenus`. A clip is named by its model address throughout.
+* **The status and section pads play at the press** (`claims_live_pad`): a launch is timed at the press, as legacy's.
+  Their grammar (taps, SHIFT, X_ENC's solo, RECORD's arming, a held section's repeats) is `services::ClipLaunch`'s, which
+  the performance view shares for its sidebar.
+* **A held clip** shows its track's name; its type buttons, SELECT and LOAD go to `services::TrackOps`. A synth or kit
+  reads its preset first: the scene takes the landed clip at its next tick, held if its pad is still down. A release a
+  UI over the view took ends the hold when the view comes back (`on_resume`).
+* **The grid's selected clip pulses** (`widgets::grid::selection_pulse`) every 50 ms while the grid shows and the view is
+  current: the song's current clip, stepping with no mode up and while a clip is held or made.
+* **The way into a clip and back** is the host's transition over the scene's own pads (`session_transitions.cpp`,
+  `SessionScene::transition_pads`): the row expands, or the grid explodes, from what the scene draws.
+* **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
+  learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
+* **SESSION's LED is the knobs'** (`View::setModLedStates`): the scene declares the type LEDs of a held clip, not it.
+* **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
+  learn and macros modes, the transitions).
+* **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene
+  with it on its own shell and through the root view. D251 and D252 are its accepted differences from `main`.
+
 ### The waveform views
 
 The marker editor, the slicer, the audio clip view and the browser's preview draw a sample's waveform on the main
@@ -844,6 +875,10 @@ pads. They share one read and one paint, and none of them holds the sample.
 leaves (`button`, `select_turn`, `leds`), the instrument clip screen's minder arms (the browsers, the clip's menu, the
 instrument buttons, clearing the clip, the preset turn), whose bodies are `bind::ClipScreen`'s and `bind::ClipEdits`'.
 The keyboard scene is its first caller.
+
+`ClipLaunch` (`services/clip_launch.h`) and `TrackOps` (`services/track_ops.h`) are not router services either: each root
+scene that shows session clips holds its own. `ClipLaunch` is the status and section pads' launch grammar over
+`bind::LaunchActions`; `TrackOps` is a held clip's track operations over `bind::TrackEdits`.
 
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
@@ -1082,10 +1117,10 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 |---|---|---|
 | an item's own `MenuItem::checkPermissionToBeginSession` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) | `permission_for` is the base rule (relevance) plus the range rule; the five scene-opener items override it and skip relevance (`FileSelector` opens on any subtractive sound). `MenuScene::on_enter` asks only the range half, so nothing diverges until something asks `permission_for` about one of them | a per-item permission hook consulted ahead of `relevant` |
 | the catalogue claim over a browsing session | the leaf calls (`predictExtendedText`, `getUnusedSlot`, the save UIs' name search) do not claim | claim-on-open/release-on-close, with the load/save browsers |
-| the remaining root views | `SessionScene`, the instrument clip view, `ArrangerScene`, `AutomationScene` | a scene each |
+| the remaining root views | the instrument clip view, `ArrangerScene`, `AutomationScene` | a scene each |
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
-| clip-row rendering | `AudioClip::renderAsSingleRow` draws from `model/` and includes the legacy waveform renderer | moving it into `SessionScene` |
+| clip-row rendering | the session's rows read a clip's row image through `SessionFacts::row_image`, which the host draws with the clips' own `renderAsSingleRow` (the audio clip's includes the legacy waveform renderer) | drawing the row in `SessionScene` from the model |
 | pad MIDI learn | no scene answers `learnable_at(pad)`, so `MidiLearn::thing_pressed` gets only its own TAP/PLAY/RECORD arms | the root scenes answering it |
 | `Submenu::shouldForwardButtons`' `buttonAction` (`origin/main:src/deluge/gui/menu_item/submenu.h`) | `main` forwards a horizontal page's buttons to its focused value column; the menu routes `CustomItem::handle` to the focused node, which on a horizontal page is the page | forwarding `handle` to a focused custom column; `tests/ui-scripts/parity/DIFFERENCES.md` D95 |
 | the timeline's scroll and zoom animations | `TimelineState` takes the arithmetic of `initiateXScroll`/`initiateXZoom`, not the `PadLEDs` animation | the zoom through `ui::widgets::grid::ZoomTransition`, as the marker editor's; a scroll transition |

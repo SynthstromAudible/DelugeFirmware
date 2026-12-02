@@ -39,7 +39,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -69,6 +69,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/view_state.h"
+#include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
@@ -191,7 +192,24 @@ void refreshKnobsForRoot() {
 	setKnobViewState(services);
 }
 
+namespace {
+/// @brief Every service that reads the song, pointed at @p song (null for none).
+void setServicesSong(const deluge::project::Song* song) {
+	GuestServices& services = guestServices();
+	services.learn.set_model(song);
+	services.controls.set_model(song);
+	services.knobs.set_model(song);
+}
+} // namespace
+
+void forgetShellServicesSong() {
+	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
+	guestServices().learn.end();
+	setServicesSong(nullptr);
+}
+
 void refreshShellRootFacts() {
+	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                getRootUI() == &automationView);
@@ -508,6 +526,10 @@ void wireShellGuestServices() {
 	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
 	// The clip-arm flash the keyboard view's session column reads and re-arms.
 	deluge::ui::scenes::keyboard::keyboard_scene().set_global_controls(&services.controls);
+	// MIDI learn, which the session's pads offer targets to, and the global controls, told the session's mode: the
+	// session scene draws and takes the sidebar under the performance view already.
+	deluge::ui::scenes::session::session_scene().set_learn(&services.learn);
+	deluge::ui::scenes::session::session_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

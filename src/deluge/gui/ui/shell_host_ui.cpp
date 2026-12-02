@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
@@ -1070,6 +1071,14 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 void ShellHostUI::tickShell(uint32_t now) {
 	runtime_.tick(now, this);
 	refreshOledUnderneath();
+	// The root scene under the menu redrew pads the menu leaves: the root view's, drawn the way a legacy root view drew
+	// itself under `SoundEditor`, through legacy's walk down from the top (which this UI answers "not mine" for them).
+	using deluge::ui::shell::holds;
+	using deluge::ui::shell::PadRegions;
+	if (const PadRegions redrawn = surfaces().take_root_redraws(); redrawn != PadRegions::None) {
+		uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
+		                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
+	}
 }
 
 void ShellHostUI::uisTakenDown() {
@@ -1087,8 +1096,10 @@ void ShellHostUI::uisTakenDown() {
 	releaseShellSlicerBeforeClose();
 	forgetShellDrumCreator();
 	// The menu's context outlives the guest (its close paths read the root), so it names the outgoing song whether the
-	// guest is up or not.
+	// guest is up or not; and the services a root view's shell ticks read it too.
 	forgetMenuContext();
+	forgetShellServicesSong();
+	deluge::gui::shell_host::forgetRootViewOpens();
 	if (!isUIOpen(this)) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {

@@ -74,7 +74,7 @@
 #
 # **The route is the gesture a user performs**, not a back door: convert the boot song's one (empty) synth clip to an
 # audio clip in the song view -- hold its pad, press the select encoder (`SessionView::buttonAction` in
-# `gui/views/session_view.cpp`, which calls `replaceInstrumentClipWithAudioClip`) -- enter it, open its menu (site 5,
+# `origin/main:src/deluge/gui/views/session_view.cpp`, which calls `replaceInstrumentClipWithAudioClip`) -- enter it, open its menu (site 5,
 # `AudioClipView::buttonAction` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`)), and walk ACTIONS -> SET CLIP LENGTH.
 #
 # **The timings below are not padding, and three of them are load-bearing.**
@@ -101,7 +101,7 @@
 2900   snapshot song-view
 
 # Hold the clip's pad and press the select encoder: `UI_MODE_CLIP_PRESSED_IN_SONG_VIEW`
-# (`session_view.cpp`) plus SELECT is legacy's convert-to-audio-clip gesture.
+# (`origin/main:src/deluge/gui/views/session_view.cpp`) plus SELECT is legacy's convert-to-audio-clip gesture.
 # No menu is involved here.
 3100   pad 0 7 down
 3300   button SelectEnc down
@@ -159,7 +159,7 @@
 #
 # **Why a NEW clip rather than the boot one.** The section above converted the song's only clip to
 # an AudioClip, and site 8 needs `getCurrentOutputType() == OutputType::SYNTH`. Pressing an empty
-# song-grid pad is legacy's create gesture (`SessionView::padAction` in `gui/views/session_view.cpp`,
+# song-grid pad is legacy's create gesture (`SessionView::padAction` in `origin/main:src/deluge/gui/views/session_view.cpp`,
 # which calls `createNewInstrumentClip`), and it makes a SYNTH whatever the defaults say, because
 # the same function rewrites NONE/CV/AUDIO to SYNTH. Appending rather than inserting is deliberate: every
 # timestamp above is unchanged, so no earlier golden moves for a timing reason.

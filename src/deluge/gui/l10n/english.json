@@ -1066,6 +1066,7 @@
     "STRING_FOR_ENV_FOLLOW_Z": "Pressure (Z)",
     "STRING_FOR_ENV_FOLLOW_Z_SHORT": "Z",
     "STRING_FOR_ENV_FOLLOW_Y": "Mod wheel (Y)",
-    "STRING_FOR_ENV_FOLLOW_Y_SHORT": "Y"
+    "STRING_FOR_ENV_FOLLOW_Y_SHORT": "Y",
+    "STRING_FOR_CLIP_SETTINGS": "Clip Settings"
   }
 }

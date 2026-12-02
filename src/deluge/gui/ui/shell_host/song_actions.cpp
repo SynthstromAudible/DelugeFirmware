@@ -26,7 +26,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -76,15 +76,15 @@ public:
 	void cancel_stem_export() override { stemExport.stopStemExportProcess(); }
 
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
-		if (!sessionView.enterMidiLearnMode()) {
+		if (!sessionEnterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
 		}
 		return {};
 	}
 
-	void exit_midi_learn() override { sessionView.exitMidiLearnMode(); }
-	void enter_macros_config() override { sessionView.enterMacrosConfigMode(); }
-	void exit_macros_config() override { sessionView.exitMacrosConfigMode(); }
+	void exit_midi_learn() override { sessionExitMidiLearnMode(); }
+	void enter_macros_config() override { sessionEnterMacrosConfigMode(); }
+	void exit_macros_config() override { sessionExitMacrosConfigMode(); }
 
 	void select_scale(uint8_t scale) override {
 		const auto chosen = static_cast<Scale>(scale);
@@ -106,11 +106,11 @@ public:
 	}
 
 	std::optional<std::string_view> selected_macro_kind() const override {
-		if (sessionView.selectedMacro == -1 || currentSong == nullptr) {
+		if (sessionSelectedMacro() == -1 || currentSong == nullptr) {
 			return std::nullopt;
 		}
-		return std::string_view{sessionView.getMacroKindString(
-		    currentSong->project.arrangement.session_macros[sessionView.selectedMacro].kind)};
+		return std::string_view{
+		    sessionMacroKindName(currentSong->project.arrangement.session_macros[sessionSelectedMacro()].kind)};
 	}
 };
 

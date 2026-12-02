@@ -113,7 +113,7 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"

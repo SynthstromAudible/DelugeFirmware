@@ -83,7 +83,7 @@ bool write_name(const menu::MenuContext& ctx, project::SettingGroupId group, std
 	return ctx.ports.writes != nullptr && ctx.ports.writes->write_text(name_row(group), ctx.addresses, name);
 }
 
-// --- Clip: `RenameClipUI` (`gui/ui/rename/rename_clip_ui.cpp`) ---
+// --- Clip: `RenameClipUI` (`origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`) ---
 
 bool clip_can(const menu::MenuContext& ctx) {
 	// `RenameClipUI` has no `canRename` override, so legacy's answer is the base's unconditional true; a context with
@@ -131,7 +131,7 @@ bool drum_write(const menu::MenuContext& ctx, std::string_view name) {
 }
 
 constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
-    // `RenameClipUI renameClipUI{"Clip Name"}` (`rename_clip_ui.cpp`).
+    // `RenameClipUI renameClipUI{"Clip Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`).
     {sid(String::STRING_FOR_CLIP_NAME), clip_can, clip_read, clip_write, /*allow_empty=*/true},
     // `RenameOutputUI renameOutputUI{"Track name"}` (`rename_output_ui.cpp`).
     {sid(String::STRING_FOR_TRACK_NAME), output_can, output_read, output_write, /*allow_empty=*/true},

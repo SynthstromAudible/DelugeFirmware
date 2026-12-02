@@ -9,6 +9,7 @@
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 namespace deluge::gui::shell_host {
@@ -58,6 +59,11 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .keyboard = &gui::shell_host::keyboard_facts(),
 	    .clip_screen = &gui::shell_host::clip_screen(),
 	    .keyboard_columns = &gui::shell_host::keyboard_columns(),
+	    .session = &gui::shell_host::session_facts(),
+	    .launch = &gui::shell_host::launch_actions(),
+	    .session_edits = &gui::shell_host::session_edits(),
+	    .track_edits = &gui::shell_host::track_edits(),
+	    .session_menus = &gui::shell_host::session_menus(),
 	};
 	return ports;
 }
@@ -70,6 +76,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_ports(&ports);
 	deluge::ui::scenes::performance::performance_scene().set_ports(&ports);
 	deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports);
+	deluge::ui::scenes::session::session_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

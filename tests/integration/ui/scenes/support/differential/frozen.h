@@ -253,10 +253,12 @@ private:
 	std::vector<Frame> frames;
 	frames.reserve(c.steps.size() + 1);
 	side.enter();
-	frames.push_back(side.frame(kFirstFrameMs));
-	for (size_t i = 0; i < c.steps.size(); ++i) {
-		const uint32_t at = kFirstFrameMs + static_cast<uint32_t>(i + 1);
-		side.feed(c.steps[i], at);
+	uint32_t at = kFirstFrameMs;
+	frames.push_back(side.frame(at));
+	for (const Step& step : c.steps) {
+		at += 1;
+		side.feed(step, at);
+		at += step.wait_ms; // a held pad's wait passes before its frame, as `run` lets it
 		frames.push_back(side.frame(at));
 	}
 	return frames;

@@ -3,6 +3,7 @@
 add_library(deluge_ui_views_oled STATIC
   detail/layout.cpp
   session.cpp
+  session_main.cpp
   arranger.cpp
   clip_name.cpp
   clip.cpp

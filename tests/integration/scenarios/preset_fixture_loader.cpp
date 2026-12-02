@@ -16,9 +16,10 @@
  */
 
 #include "scenarios/preset_fixture_loader.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -78,13 +79,13 @@ deluge::storage::AcquireResult loadNamedPreset(OutputType outputType, const char
 
 Clip* createNewInstrumentClip(OutputType outputType, int32_t yDisplay, const char* presetPath) {
 	if (outputType != OutputType::SYNTH && outputType != OutputType::KIT) {
-		return sessionView.createNewInstrumentClipAcquired(outputType, yDisplay, nullptr);
+		return scenario_session::new_instrument_clip(outputType, yDisplay, nullptr);
 	}
 	deluge::storage::AcquireResult acquired = loadNamedPreset(outputType, presetPath);
 	if (acquired.error != Error::NONE) {
 		return nullptr;
 	}
-	return sessionView.createNewInstrumentClipAcquired(outputType, yDisplay, &acquired);
+	return scenario_session::new_instrument_clip(outputType, yDisplay, &acquired);
 }
 
 bool writeSampleSynthPreset(const char* path, const char* samplePath) {

@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/display/oled.h"
 #include "model/edits/audio_input_for.h"
 #include "model/song/song.h"
@@ -207,27 +207,9 @@ void AudioInputSelector::selectEncoderAction(int8_t offset) {
 	renderUIsForOled();
 }
 
-// if they're in session view and press a clip's pad, record from that output
+// Opened over the arranger only: the session's input selector, which records from a clip's pad, is its scene's
+// (the AudioSource descriptor).
 ActionResult AudioInputSelector::padAction(int32_t x, int32_t y, int32_t on) {
-	if (on && getUIUpOneLevel() == &sessionView) {
-		auto track = (&sessionView)->getOutputFromPad(x, y);
-		if (audioOutput->canRecordFrom(track)) {
-			deluge::edits::audioInputChannelFor(*audioOutput, AudioInputChannel::SPECIFIC_OUTPUT);
-			deluge::edits::audioInputSourceFor(*audioOutput, track);
-			// sets scroll to the position of specific output
-			scrollPos = static_cast<int32_t>(Value::TRACK);
-			currentOption = scrollPos;
-			renderUIsForOled();
-		}
-		else if (track && track == audioOutput) {
-			display->popupTextTemporary("Can't record self!");
-		}
-		else if (track) {
-			display->popupTextTemporary("Can't record MIDI or CV!");
-		}
-
-		return ActionResult::DEALT_WITH;
-	}
 	return ContextMenu::padAction(x, y, on);
 }
 

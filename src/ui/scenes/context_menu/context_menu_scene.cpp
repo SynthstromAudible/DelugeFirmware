@@ -24,6 +24,7 @@
 #include "music/preset_scales.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/device_actions.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -33,6 +34,7 @@
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
@@ -537,6 +539,96 @@ AfterAccept accept_close(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
 	return AfterAccept::Close;
 }
 
+/// @brief The session clip the menu is about, as the session reads it; none when the context names no clip.
+std::optional<bind::SessionClipFact> session_clip(const menu::MenuContext& ctx) {
+	if (!ctx.addresses.clip || ctx.ports.session == nullptr) {
+		return std::nullopt;
+	}
+	for (const bind::SessionClipFact& c : ctx.ports.session->clips()) {
+		if (c.clip == *ctx.addresses.clip) {
+			return c;
+		}
+	}
+	return std::nullopt;
+}
+
+constexpr std::array kClipSettingsOptions{String::STRING_FOR_CONVERT_TO_AUDIO, String::STRING_FOR_CLIP_MODE,
+                                          String::STRING_FOR_CLIP_NAME};
+constexpr uint8_t kConvertToAudio = 0;
+constexpr uint8_t kClipMode = 1;
+constexpr uint8_t kClipName = 2;
+
+/// @brief `ClipSettingsMenu::getOptions`: an audio clip has no Convert to Audio.
+size_t clip_settings_options_now(const menu::MenuContext& ctx, std::span<uint8_t> out) {
+	const std::optional<bind::SessionClipFact> clip = session_clip(ctx);
+	if (!clip) {
+		return 0;
+	}
+	size_t n = 0;
+	for (uint8_t option = clip->audio ? kClipMode : kConvertToAudio; option <= kClipName; ++option) {
+		out[n++] = option;
+	}
+	return n;
+}
+
+/// @brief `ClipSettingsMenu::acceptCurrentOption`'s Convert to Audio: the clip becomes an audio clip, and the menu
+///        closes.
+AfterAccept accept_clip_settings(const menu::MenuContext& ctx, uint8_t option) {
+	if (option == kConvertToAudio && ctx.addresses.clip && ctx.ports.session_menus != nullptr) {
+		ctx.ports.session_menus->convert_to_audio(*ctx.addresses.clip);
+	}
+	return AfterAccept::Close;
+}
+
+std::optional<DescriptorId> clip_settings_submenu(const menu::MenuContext& /*ctx*/, uint8_t option) {
+	return option == kClipMode ? std::optional{DescriptorId::LaunchStyle} : std::nullopt;
+}
+
+std::optional<SceneId> clip_settings_opens(const menu::MenuContext& /*ctx*/, uint8_t option) {
+	if (option != kClipName) {
+		return std::nullopt;
+	}
+	return SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Clip)};
+}
+
+/// @brief `ClipSettingsMenu::padAction`: a press closes the menu as any context menu's does; a release (the clip's
+///        own pad let go after the menu opened) goes to the view beneath.
+Result clip_settings_pad(const menu::MenuContext& ctx, const UiEvent& event, const UiContext& /*ui*/) {
+	if (!event.on) {
+		if (ctx.ports.view_actions != nullptr) {
+			ctx.ports.view_actions->release_pad_beneath(event.x, event.y);
+		}
+		Result r;
+		r.handled = true;
+		return r;
+	}
+	Result r;
+	r.handled = true;
+	(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kContextMenuSceneKind});
+	return r;
+}
+
+constexpr std::array kLaunchStyleOptions{String::STRING_FOR_DEFAULT_LAUNCH, String::STRING_FOR_FILL_LAUNCH,
+                                         String::STRING_FOR_ONCE_LAUNCH};
+
+/// @brief `LaunchStyleMenu::setupAndCheckAvailability`: the clip's own style.
+uint8_t launch_style_initial(const menu::MenuContext& ctx) {
+	const std::optional<bind::SessionClipFact> clip = session_clip(ctx);
+	return clip ? static_cast<uint8_t>(clip->launch_style) : 0;
+}
+
+/// @brief `LaunchStyleMenu`'s accept: the style already follows the cursor, so the menu just closes.
+AfterAccept accept_launch_style(const menu::MenuContext& /*ctx*/, uint8_t /*option*/) {
+	return AfterAccept::Close;
+}
+
+/// @brief `LaunchStyleMenu::selectEncoderAction`: the style follows the cursor.
+void launch_style_move(const menu::MenuContext& ctx, Selection& sel) {
+	if (ctx.addresses.clip && ctx.ports.launch != nullptr) {
+		ctx.ports.launch->set_launch_style(*ctx.addresses.clip, static_cast<project::LaunchStyle>(sel.option));
+	}
+}
+
 /// `MidiLearnMode::acceptCurrentOption` and its BACK: the song view leaves MIDI learn mode.
 void exit_midi_learn(const menu::MenuContext& ctx) {
 	if (ctx.ports.song_actions != nullptr) {
@@ -622,6 +714,13 @@ constexpr std::array kForSavingLeds{
     LedSetting{.led = led(ButtonId::Load), .state = kLedOff},
 };
 
+/// The song menu's MIDI LEARN window: `View::startMIDILearn`'s `blinkLed(LEARN, 255, 1)`, the fast blink, over the song
+/// menu beneath (which puts LEARN out outside its own learn).
+constexpr std::array kMidiLearnLeds{
+    LedSetting{.led = led(ButtonId::Learn),
+               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast)},
+};
+
 constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescriptors{{
     // All five resets share `ResetSettings`'s own heading and option list; only the action differs, which is exactly
     // what `ResetSettingsAction` selects in legacy.
@@ -667,6 +766,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kExitOptions,
      .accept = accept_midi_learn,
      .pad = session_mode_pad<exit_midi_learn>,
+     .leds = kMidiLearnLeds,
      .on_back = exit_midi_learn,
      .session_beneath = true,
      .greyout = {.cols = 0x01, .rows = 0}},
@@ -674,6 +774,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kExitOptions,
      .accept = accept_macros,
      .footer = footer_macro_kind,
+     .footer_style = deluge::ui::widgets::oled::OptionFooter::Plain,
      .pad = session_mode_pad<exit_macros>,
      .on_back = exit_macros,
      .session_beneath = true,
@@ -701,6 +802,18 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .accept = accept_select_scale,
      .initial_option = select_scale_initial,
      .options_now = select_scale_options_now},
+    {.title = String::STRING_FOR_CLIP_SETTINGS,
+     .options = kClipSettingsOptions,
+     .accept = accept_clip_settings,
+     .options_now = clip_settings_options_now,
+     .pad = clip_settings_pad,
+     .submenu = clip_settings_submenu,
+     .opens = clip_settings_opens},
+    {.title = String::STRING_FOR_CLIP_MODE,
+     .options = kLaunchStyleOptions,
+     .accept = accept_launch_style,
+     .initial_option = launch_style_initial,
+     .on_move = launch_style_move},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});
@@ -759,8 +872,12 @@ bool ContextMenuScene::on_enter(const SceneId& id) {
 	if (id.arg >= static_cast<uint16_t>(DescriptorId::Count)) {
 		return false;
 	}
-	id_ = static_cast<DescriptorId>(id.arg);
+	parent_.reset();
+	return switch_to(static_cast<DescriptorId>(id.arg));
+}
 
+bool ContextMenuScene::switch_to(DescriptorId id) {
+	id_ = id;
 	// `ContextMenu::setupAndCheckAvailability`: walk to the first available option, seed
 	// `scrollPos` from it, and refuse to open when there is none. With availability expressed by
 	// compaction (see `Descriptor::options`) the walk is "option 0, if there is one" -- unless the
@@ -789,6 +906,7 @@ bool ContextMenuScene::on_enter(const SceneId& id) {
 }
 
 void ContextMenuScene::on_exit() {
+	parent_.reset();
 	// Same fail-closed reasoning as `RenameScene::on_exit`: `open()` is the only writer of `ctx_`
 	// and this scene is a singleton that outlives every visit, so a re-entry that forgot its
 	// `open()` must not hand the accept hooks the previous song's pointers: the sample browser's menus read it.
@@ -871,6 +989,17 @@ Result ContextMenuScene::after_render() {
 		if (const BackFn on_back = descriptor(id_).on_back; on_back != nullptr) {
 			on_back(ctx_);
 		}
+		// A submenu's BACK returns to the menu it was opened from, the cursor where it was.
+		if (parent_) {
+			const auto [parent, where] = *std::exchange(parent_, std::nullopt);
+			(void)switch_to(parent);
+			sel_ = where;
+			refresh_available();
+			Result r;
+			r.handled = true;
+			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			return r;
+		}
 		return close();
 	}
 	if (in.accept) {
@@ -951,7 +1080,32 @@ Result ContextMenuScene::accept_current_option() {
 	if (available_count_ == 0) {
 		return r;
 	}
-	switch (descriptor(id_).accept(ctx_, available_[sel_.option])) {
+	const Descriptor& d = descriptor(id_);
+	const uint8_t option = available_[sel_.option];
+	if (d.submenu != nullptr) {
+		if (const std::optional<DescriptorId> sub = d.submenu(ctx_, option)) {
+			const std::pair<DescriptorId, Selection> from{id_, sel_};
+			if (switch_to(*sub)) {
+				parent_ = from;
+			}
+			else {
+				(void)switch_to(from.first);
+				sel_ = from.second;
+			}
+			(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
+			return r;
+		}
+	}
+	if (d.opens != nullptr) {
+		if (const std::optional<SceneId> scene = d.opens(ctx_, option)) {
+			if (scene->kind == rename::kRenameSceneKind) {
+				rename::rename_scene().open(ctx_);
+			}
+			(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = *scene});
+			return r;
+		}
+	}
+	switch (d.accept(ctx_, option)) {
 	case AfterAccept::StayOpen:
 		(void)r.actions.push_back(Action{.kind = Action::Kind::RepaintAll});
 		return r;

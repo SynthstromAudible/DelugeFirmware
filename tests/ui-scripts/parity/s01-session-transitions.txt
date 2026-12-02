@@ -1,0 +1,107 @@
+# Transitions from the session view and back: into a synth clip, a kit clip, an audio clip, the keyboard and
+# the automation view, in the rows layout and the grid layout; SESSION to the arranger; KEYBOARD to the
+# performance view; SESSION with a clip held into the arrangement.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+470   pad 0 6 down
+1070  pad 0 6 up
+1320  pad 0 5 down
+1920  pad 0 5 up
+2570  snapshot song
+3570  pad 0 6 down
+3820  button Kit down
+3940  button Kit up
+4190  pad 0 6 up
+4840  snapshot kit_made
+6340  pad 0 5 down
+6590  button SelectEnc down
+6710  button SelectEnc up
+6960  pad 0 5 up
+7610  snapshot audio_made
+8610  pad 0 7 down
+8730  pad 0 7 up
+9380  snapshot in_synth
+10880 button Session down
+11000 button Session up
+11650 snapshot back_synth
+13150 pad 0 6 down
+13270 pad 0 6 up
+13920 snapshot in_kit
+15420 button Session down
+15540 button Session up
+16190 snapshot back_kit
+17690 pad 0 5 down
+17810 pad 0 5 up
+18460 snapshot in_audio
+19960 button Session down
+20080 button Session up
+20730 snapshot back_audio
+22230 pad 0 7 down
+22350 pad 0 7 up
+22600 button Keyboard down
+22620 button Keyboard up
+23270 snapshot in_keyboard
+24770 button Session down
+24890 button Session up
+25540 snapshot back_keyboard
+27040 pad 0 7 down
+27160 pad 0 7 up
+27410 button Keyboard down
+27430 button Keyboard up
+27680 button Clip down
+27700 button Clip up
+28350 snapshot in_automation
+29850 button Session down
+29970 button Session up
+30620 snapshot back_automation
+32120 button Clip down
+32140 button Clip up
+32790 snapshot clip_button
+34290 button Clip down
+34310 button Clip up
+34560 button Session down
+34680 button Session up
+35330 snapshot back_clip_button
+36830 button Session down
+36850 button Session up
+37500 snapshot arranger
+39000 button Session down
+39020 button Session up
+39670 snapshot from_arranger
+41170 button Keyboard down
+41190 button Keyboard up
+41840 snapshot performance
+43340 button Keyboard down
+43360 button Keyboard up
+44010 snapshot from_performance
+45510 pad 0 7 down
+45760 button Session down
+45880 button Session up
+46130 pad 0 7 up
+46780 snapshot arrangement_insert
+48280 button Session down
+48400 button Session up
+49050 snapshot back_insert
+50550 button Session down
+50800 encoder Select +1
+51050 button Session up
+51700 snapshot grid
+52700 pad 0 0 down
+52820 pad 0 0 up
+53470 snapshot grid_in
+54970 button Session down
+55090 button Session up
+55740 snapshot grid_back
+57240 pad 1 0 down
+57360 pad 1 0 up
+58010 snapshot grid_in_kit
+59510 button Session down
+59630 button Session up
+60280 snapshot grid_back_kit
+61780 pad 2 0 down
+61900 pad 2 0 up
+62550 snapshot grid_in_audio
+64050 button Session down
+64170 button Session up
+64820 snapshot grid_back_audio

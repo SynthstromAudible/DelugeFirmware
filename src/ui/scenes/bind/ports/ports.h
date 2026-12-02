@@ -20,6 +20,7 @@
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -31,7 +32,10 @@
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/session_menus.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
@@ -39,6 +43,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
@@ -95,6 +100,11 @@ struct Ports {
 	const KeyboardFacts* keyboard{nullptr};           ///< what the keyboard reads of its clip and incoming notes
 	ClipScreen* clip_screen{nullptr};                 ///< a clip screen's arm bodies: browsers, menu, clear, presets
 	KeyboardColumns* keyboard_columns{nullptr};       ///< what the keyboard's sidebar columns act on
+	const SessionFacts* session{nullptr};             ///< what the session view reads of its clips and sections
+	LaunchActions* launch{nullptr};                   ///< the session's launches, solos, record-arms and sections
+	SessionEdits* session_edits{nullptr};             ///< the session's clip creation, cloning, removal and conversion
+	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
+	SessionMenus* session_menus{nullptr};             ///< the session's clip menus' actions
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

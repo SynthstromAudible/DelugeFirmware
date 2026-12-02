@@ -1,11 +1,14 @@
 #include "gui/ui/load/preset_acquirer.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
+#include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -99,8 +102,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .dirPath = getInstrumentFolder(OutputType::SYNTH)};
 		return true;
 	case PresetConsumer::SessionNewTrack:
-	case PresetConsumer::SessionNewTrackEnter:
-	case PresetConsumer::SessionNewTrackSelect:
+	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 		// setPresetOrNextUnlaunchedOne(): the first preset of the type nobody in the song uses. A clone's type is its
 		// source clip's.
@@ -184,24 +186,23 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		view.completeNavigateThroughPresetsForInstrumentClip(request.offset, request.clip, request.doBlink, &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
-		sessionView.completeChangeOutputType(request.outputType, request.oldInstrument, &acquired);
+		deluge::gui::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);
 		break;
 	case PresetConsumer::SessionNavigate:
-		sessionView.completeNavigate(request.offset, request.oldInstrument, &acquired);
+		deluge::gui::session_model::complete_navigate(request.offset, request.oldInstrument, &acquired);
 		break;
 	case PresetConsumer::SessionNewTrack:
-		sessionView.completeNewTrack(request.outputType, request.xPressed, request.yPressed, request.clipIndex,
-		                             request.shiftHeld, &acquired);
+		deluge::gui::session_model::complete_new_track(request.outputType, request.clipIndex, &acquired);
 		break;
-	case PresetConsumer::SessionNewTrackEnter:
-		sessionView.completeNewTrackGridEnter(request.outputType, request.packedXY, request.padStillPressed, &acquired);
-		break;
-	case PresetConsumer::SessionNewTrackSelect:
-		sessionView.completeNewTrackGridSelect(request.outputType, request.packedXY, request.padStillPressed,
-		                                       &acquired);
+	case PresetConsumer::SessionNewTrackGrid:
+		// The session scene takes the new track's clip at its next tick, which this wakes; the new track redraws all.
+		if (deluge::gui::session_model::grid_new_track(request.outputType, request.targetSection, &acquired)) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
 		break;
 	case PresetConsumer::SessionNewTrackClone:
-		sessionView.completeNewTrackClone(request.targetSection, request.sourceClip, &acquired);
+		deluge::gui::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
 		break;
 	case PresetConsumer::MinderNewInstrument:
 		// InstrumentClipMinder::completeNewInstrument() (the leaf underneath) reads only its `clip`

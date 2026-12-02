@@ -2,7 +2,7 @@
 /// @brief A lane's resolution as one flat value: its owner typed, and the engine stack it stands for.
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/midi_drum.h"
