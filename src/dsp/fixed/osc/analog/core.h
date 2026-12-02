@@ -364,7 +364,7 @@ template <class V, class A>
 	}
 }
 
-/// A phase as a float in [−½, ½): the same angle, read as signed (a cycle and a half's 0.75 is −0.25)
+/// A phase as a float in [−½, ½) so it becomes signed and odd
 template <class U>
 [[gnu::always_inline]] inline auto signed_turns(U phase) {
 	return phase.template As<int32_t>().template ConvertTo<float, 32>();
@@ -394,7 +394,7 @@ requires(sizeof(T) == 4)
 	float32x4_t lanes;
 	asm volatile("vld1.32 {%e0-%f0}, [%1:128]"
 	             : "=w"(lanes)
-	             : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
+	             : "r"(four), "m"(*reinterpret_cast<const float (*)[4]>(four)));
 	return lanes;
 #else
 	return Argon<float>::Load(four);
@@ -415,7 +415,7 @@ template <class Rows>
 	const float* four = rows.data() + (4 * row);
 #if defined(__arm__)
 	float32x4_t lanes;
-	asm volatile("vld1.32 {%e0-%f0}, [%1]" : "=w"(lanes) : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
+	asm volatile("vld1.32 {%e0-%f0}, [%1]" : "=w"(lanes) : "r"(four), "m"(*reinterpret_cast<const float (*)[4]>(four)));
 	return lanes;
 #else
 	return Argon<float>::Load(four);
