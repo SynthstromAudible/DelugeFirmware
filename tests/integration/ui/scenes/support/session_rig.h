@@ -162,6 +162,21 @@ inline std::string song_digest() {
 			out += std::format("{}:{} ", s, n);
 		}
 	}
+	out += "macros=";
+	for (const auto& m : currentSong->project.arrangement.session_macros) {
+		if (m.kind != deluge::project::SessionMacroKind::NO_MACRO || m.clip_id) {
+			int32_t clip = -1;
+			for (int32_t i = 0; i < std::ssize(clips); ++i) {
+				if (m.clip_id && clips[i]->id() == *m.clip_id) {
+					clip = i;
+				}
+			}
+			out += std::format("{}:{}:{}:{} ", static_cast<int32_t>(m.kind), clip, m.output_id.value_or(0), m.section);
+		}
+		else {
+			out += "- ";
+		}
+	}
 	const auto& v = currentSong->persistentView;
 	out += std::format("layout={} yScroll={} grid={},{} undo={}", static_cast<int32_t>(v.sessionLayout),
 	                   v.songViewYScroll, v.songGridScrollX, v.songGridScrollY, undo_steps());
@@ -360,6 +375,7 @@ struct Rig {
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
+		retire(f.song);
 	}
 	/// @brief A fresh song of @p kind, current, the rows layout scrolled to show its first clip on the top row (the
 	///        boot song) or all eight (the eight-clip song), an empty undo log and the transport stopped.
@@ -369,6 +385,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		actionLogger.deleteAllLogs();
+		Song* const previous = f.song;
 		f = spec::make_synth_song();
 		Song* song = f.song;
 		if (kind == SongKind::EightClips) {
@@ -409,10 +426,22 @@ struct Rig {
 		::session.lastSectionArmed = 255;
 		setRootUILowLevel(&sessionView);
 		view.setActiveModControllableTimelineCounter(song, false);
+		retire(previous);
+	}
+	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song: hundreds of cases
+	///        would otherwise fill the allocation guard's table.
+	void retire(Song* old) const {
+		if (old != nullptr && old != saved_song && old != currentSong) {
+			AudioEngine::retire(old);
+			AudioEngine::awaitRetired();
+		}
 	}
 	/// @brief Start the song on the internal clock, as PLAY does, with no count-in.
 	static void play() { playbackHandler.setupPlaybackUsingInternalClock(0, false); }
 };
+
+/// @brief A frame's screen while a UI is open over the view: the menus' and browsers' own specs compare those.
+inline constexpr const char* kUiOverView = "(a UI over the view)";
 
 /// @brief A frame's surfaces once the root is another view: the device shows that view and sends it the input, so
 ///        neither side's session is drawn or fed after a transition has changed the root; the model and popups go on
@@ -457,14 +486,26 @@ public:
 		std::construct_at(&sessionView);
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
+		// The view's MIDI learn state, which outlives a view: none held, the flash off.
+		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
+		view.thingPressedForMidiLearn = MidiLearn::NONE;
+		view.learnedThing = nullptr;
+		view.midiLearnFlashOn = false;
 		enter_view_();
 		(void)static_cast<UI&>(sessionView).opened();
+		if (after_enter != nullptr) {
+			after_enter();
+		}
 		popups_.clear();
 	}
 
+	/// @brief Run after each entry, when a case sets it: a mode the song menu enters (MIDI learn, the macros).
+	void (*after_enter)() = nullptr;
+
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
-		if (!session_is_root()) {
+		// Once the root is another view, or a UI is open over the session, the input is theirs.
+		if (!session_is_root() || getCurrentUI() != &sessionView) {
 			return;
 		}
 		switch (s.kind) {
@@ -508,6 +549,12 @@ public:
 			timer.active = false;
 			(void)sessionView.timerCallback();
 		}
+		// MIDI learn's flash, stepped once a frame and re-armed from it, as the scene's learn service steps it.
+		if (Timer& flash = uiTimerManager.getTimer(TimerName::MIDI_LEARN_FLASH);
+		    flash.active && static_cast<int32_t>(flash.triggerTime - AudioEngine::audioSampleTimer) <= 0) {
+			flash.active = false;
+			view.midiLearnFlash();
+		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
 		static_cast<UI&>(sessionView).renderOLED(deluge::hid::display::OLED::main);
@@ -525,6 +572,10 @@ public:
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
+		}
+		if (getCurrentUI() != &sessionView) {
+			out.oled = kUiOverView;
+			out.pads = {};
 		}
 		if (!session_is_root()) {
 			out.oled = kOtherRoot;
@@ -562,9 +613,6 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief A frame's screen while a UI is open over the view: the menus' and browsers' own specs compare those.
-inline constexpr const char* kUiOverView = "(a UI over the view)";
-
 /// @brief `SessionScene` on a shell of its own over the fake board, read back from the fake's panel and grid. Pads take
 ///        the live path (they reach the scene at the press); the knob, control and learn services sit behind it in
 ///        the router's order.
@@ -579,6 +627,7 @@ public:
 		deluge::ui::scenes::session::session_scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
+		deluge::ui::scenes::session::session_scene().set_learn(nullptr);
 		shell_.set_services({});
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -615,15 +664,22 @@ public:
 		auto& scene = deluge::ui::scenes::session::session_scene();
 		scene.reset();
 		scene.open(&currentSong->project);
+		scene.set_learn(&*services_->learn);
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::session::kSessionSceneKind, 0});
 		shell_.tick(epoch_ms_);
+		if (after_enter != nullptr) {
+			after_enter();
+		}
 		popups_.clear();
 	}
+
+	/// @brief Run after each entry, when a case sets it: the scene's own entry to the mode legacy's hook enters.
+	void (*after_enter)() = nullptr;
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
-		if (!session_is_root()) {
+		if (!session_is_root() || shell_.stack().depth() > 1) {
 			return;
 		}
 		lowering_->begin_tick(at_ms);
@@ -731,6 +787,12 @@ private:
 		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
 		const deluge::ui::shell::Result r = deluge::ui::scenes::session::session_scene().handle(e, ctx);
 		popups_.take(r);
+		// A UI the scene opens over itself (a context menu) goes on the stack, as the shell's router puts it.
+		for (const deluge::ui::shell::Action& a : r.actions) {
+			if (a.kind == deluge::ui::shell::Action::Kind::Push) {
+				(void)shell_.stack().push(a.id);
+			}
+		}
 		if (r.handled) {
 			return;
 		}

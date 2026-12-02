@@ -821,6 +821,14 @@ public:
 
 	void set_layout(bool grid) override { sm::set_layout(grid); }
 
+	void show_layout(bool grid) override {
+		if (grid) {
+			sm::give_tracks_hues(); // as the grid's first draw gives them
+		}
+		currentSong->persistentView.sessionLayout =
+		    grid ? SessionLayoutType::SessionLayoutTypeGrid : SessionLayoutType::SessionLayoutTypeRows;
+	}
+
 	void scroll_grid(int32_t dx, int32_t dy) override { sm::scroll_grid(dx, dy); }
 
 	bool move_clip(project::ClipAddress address, int8_t direction) override {

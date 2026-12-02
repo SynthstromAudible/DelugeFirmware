@@ -74,6 +74,9 @@ public:
 	///        instance already there, with the arranger's scroll putting the output on @p pressed_y.
 	virtual std::expected<ArrangementPlacement, EditRefusal>
 	insert_into_arrangement(project::ClipAddress clip, int32_t pressed_x, int32_t pressed_y) = 0;
+	/// @brief The layout switched to the grid (@p grid) or the rows with each scroll as it stands: the macros' way in
+	///        and out of the grid, which the switch's own reset of the scroll would undo.
+	virtual void show_layout(bool grid) = 0;
 	/// @brief @p clip held: the song's current clip, its knobs on the mod encoders (`beginHoldingClipPress`); none,
 	///        the hold over: the knobs back on the song (`clipPressEnded`), the current clip left as it is.
 	virtual void focus_clip(std::optional<project::ClipAddress> clip) = 0;

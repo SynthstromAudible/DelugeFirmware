@@ -5,6 +5,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/led_frame.h"
@@ -71,6 +72,9 @@ void SessionScene::reset() {
 	pulse_colour_ = RGB{};
 	pulse_progress_ = 0;
 	pulse_forward_ = false;
+	learning_from_menu_ = false;
+	selected_macro_ = -1;
+	macro_pads_held_ = {};
 }
 
 bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
@@ -112,7 +116,8 @@ void SessionScene::end_held_clip() {
 }
 
 bool SessionScene::idle() const {
-	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_;
+	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_
+	       && !learning();
 }
 
 void SessionScene::enter_held_clip() {
@@ -133,6 +138,10 @@ void SessionScene::enter_held_clip() {
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
+	// Learn starts only from no mode, or over itself (`View::startMIDILearn`'s guard).
+	if (learn_ != nullptr) {
+		learn_->set_other_mode_active(!idle());
+	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		return pad(event.x, event.y, event.on, ctx);
@@ -149,6 +158,9 @@ Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
 Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		return grid_pad(x, y, on, ctx);
+	}
+	if (learning()) {
+		return learn_rows_pad(x, y, on);
 	}
 	if (x < kMainColumns) {
 		return main_pad(x, y, on, ctx);
@@ -421,13 +433,16 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	const int8_t offset = static_cast<int8_t>(event.delta);
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
+		// Learn is a mode of its own: SELECT turns nothing under it.
+		if (learning()) {
+			return handled();
+		}
 		if (launch_.select_turn(offset)) {
 			return repaint();
 		}
 		// SESSION held with no other mode up (no hold, no arming view, X not held): the other layout (legacy's
 		// `selectLayout`, reached from `selectEncoderAction` in `UI_MODE_NONE` only), its name popped up.
-		if (session_held_ && !held_ && !launch_.status_held() && !launch_.held_section() && !launch_.arming_view()
-		    && !x_enc_held_ && edits() != nullptr && facts() != nullptr) {
+		if (session_held_ && idle() && edits() != nullptr && facts() != nullptr) {
 			session_used_ = true;
 			grid_default_mode();
 			if (!grid_first_ || !ctx.held_pads.test(grid_first_->x, grid_first_->y)) {
@@ -468,6 +483,10 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	case widgets::core::EncoderRole::Vertical: {
 		bind::SessionEdits* const e = edits();
 		const bind::SessionFacts* const f = facts();
+		// Held LEARN holds the view still; the song menu's learn scrolls it.
+		if (learning() && !learning_from_menu_) {
+			return handled();
+		}
 		if (f != nullptr && f->grid_layout() && e != nullptr) {
 			// A held clip's track takes the colour (a hue step a detent with Y_ENC held); otherwise the grid scrolls.
 			if (held_ && grid_first_) {

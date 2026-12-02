@@ -7,8 +7,11 @@
 #include "project/device_settings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/services/macro_cell.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
+#include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/launch_countdown.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
@@ -56,6 +59,21 @@ Words& words() {
 	return w;
 }
 
+/// @brief Whether the macro @p m acts on @p c: its clip, its track, or its section.
+bool macro_targets(const bind::MacroFact& m, const bind::SessionClipFact& c) {
+	switch (m.kind) {
+	case bind::MacroKind::CLIP_LAUNCH:
+		return m.clip == c.clip;
+	case bind::MacroKind::OUTPUT_CYCLE:
+		return m.output_id == c.output_id;
+	case bind::MacroKind::SECTION:
+		return m.section == c.section;
+	case bind::MacroKind::NONE:
+		break;
+	}
+	return false;
+}
+
 } // namespace
 
 views::grid::SessionRows SessionScene::present_rows() const {
@@ -67,6 +85,7 @@ views::grid::SessionRows SessionScene::present_rows() const {
 	const auto clips = f->clips();
 	const bool any_soloing = f->any_soloing();
 	const bool arm_flash = f->arm_flash_on();
+	const bool flash = learn_flash();
 	const int32_t scroll = f->rows_scroll();
 	for (int32_t y = 0; y < kRows; ++y) {
 		const int32_t index = y + scroll;
@@ -79,6 +98,9 @@ views::grid::SessionRows SessionScene::present_rows() const {
 		for (size_t x = 0; x < kMainColumns; ++x) {
 			row.pads[x] = rgb(image.pads[x]);
 		}
+		// Learn's on phase: a track whose input is learned at half pink, the one being learned at half.
+		row.input_learned_flash = flash && !c.audio && c.input_learned;
+		row.input_learning_dim = flash && !c.audio && learning(services::LearnTarget::instrument_input(c.output_id));
 		d.rows[y] = row;
 		d.sidebar.left[y] = widgets::grid::StatusPad{
 		    .active = c.active,
@@ -89,12 +111,20 @@ views::grid::SessionRows SessionScene::present_rows() const {
 		    .overdub_clone = c.overdub_clone,
 		    .any_soloing = any_soloing,
 		    .arm_flash_on = arm_flash,
+		    .midi_flash_on = flash,
 		    .viewing_record_arming = launch_.arming_view(),
 		    .blink_on = launch_.arming_blink_on(),
 		    .has_midi_command = c.has_mute_command,
+		    .midi_learn_selected = learning(services::LearnTarget::clip(c.clip)),
 		    .launch = launch_style(c.launch_style),
 		};
-		d.sidebar.right[y] = widgets::grid::SectionPad{.colour = rgb(f->section(c.section).colour)};
+		const bind::SectionFact section = f->section(c.section);
+		d.sidebar.right[y] = widgets::grid::SectionPad{
+		    .colour = rgb(section.colour),
+		    .learn_flash = flash,
+		    .learned = section.learned,
+		    .learning = learning(services::LearnTarget::section(c.section)),
+		};
 	}
 	return d;
 }
@@ -172,9 +202,32 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 	const bool arm_flash = f->arm_flash_on();
 	const int32_t scroll_x = f->grid_scroll_x();
 	const int32_t scroll_y = f->grid_scroll_y();
+	const bool flash = learn_flash();
+	const bool macros_mode = grid_mode_ == widgets::grid::GridMode::Macros;
+	bind::SessionMacros* const macros = ports_ != nullptr ? ports_->macros : nullptr;
+	// The slot being configured, whose target clips show white.
+	std::optional<bind::MacroFact> selected;
+	if (macros_mode && selected_macro_ >= 0 && macros != nullptr) {
+		selected = macros->macro(static_cast<uint8_t>(selected_macro_));
+	}
 	for (int32_t y = 0; y < kRows; ++y) {
 		const int32_t section = (kRows - 1 - y) + scroll_y;
-		d.sections[y] = widgets::grid::SectionPad{.colour = rgb(f->section(static_cast<uint8_t>(section)).colour)};
+		if (macros_mode) {
+			// The macros column: slot y at row y.
+			const bind::MacroFact fact = macros != nullptr ? macros->macro(static_cast<uint8_t>(y)) : bind::MacroFact{};
+			const bool here = selected_macro_ == y;
+			d.sections[y] = widgets::grid::macro_colour(services::macro_cell(fact, arm_flash, macro_pads_held_[y]),
+			                                            here, selected_macro_ >= 0 && !here);
+		}
+		else {
+			const bind::SectionFact fact = f->section(static_cast<uint8_t>(section));
+			d.sections[y] = widgets::grid::SectionPad{
+			    .colour = rgb(fact.colour),
+			    .learn_flash = flash && grid_mode_ == widgets::grid::GridMode::Launch,
+			    .learned = fact.learned,
+			    .learning = learning(services::LearnTarget::section(static_cast<uint8_t>(section))),
+			};
+		}
 		for (int32_t x = 0; x < kMainColumns; ++x) {
 			const int32_t track = x + scroll_x;
 			if (track >= std::ssize(tracks)) {
@@ -199,7 +252,16 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 			    .wants_linear_record = c->wants_linear_record,
 			    .overdub_clone = c->overdub_clone,
 			    .any_soloing = any_soloing,
+			    .learn_flash = flash,
+			    .learning_from_menu = learning_from_menu_,
+			    .mute_learned = c->has_mute_command,
+			    .mute_being_learned = learning(services::LearnTarget::clip(c->clip)),
+			    .input_learnable = !c->audio,
+			    .input_learned = c->input_learned,
+			    .input_being_learned = learning(services::LearnTarget::instrument_input(c->output_id)),
 			    .pulse = pulsing ? std::optional{pulse_colour_} : std::nullopt,
+			    .macros = selected.has_value(),
+			    .macro_target = selected && macro_targets(*selected, *c),
 			};
 		}
 	}

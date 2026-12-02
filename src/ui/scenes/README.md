@@ -198,7 +198,7 @@ rest to units it owns by value. A unit is given the context and state per call (
 | `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
 | surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
-| `MenuLearn` | `learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
+| `MenuLearn` | `menu/learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
 | `VoiceUsageClock` | `voice_usage.{h,cpp}` | the voice usage page's counters and sampling |
 | page buttons | `page_buttons.{h,cpp}` | SYNTH/KIT/MIDI/CV/CROSS_SCREEN/SCALE on a horizontal page |
 | `MenuPads` | `pads.{h,cpp}` | the shortcut blinks' timing (drawn through `views::grid::blink`), the SHIFT + pad jump, SHIFT + a patching-source pad, the greyout |

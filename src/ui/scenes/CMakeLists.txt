@@ -127,6 +127,7 @@ add_library(deluge_ui_scenes STATIC
     session/session_scene.cpp
     session/present.cpp
     session/grid_gestures.cpp
+    session/learn.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp
     keyboard/columns/value_columns.cpp

@@ -702,6 +702,16 @@ struct FakeSessionMacros final : SessionMacros {
 	std::vector<std::pair<uint8_t, MacroPress>> activations; ///< every activation, in order
 	[[nodiscard]] MacroFact macro(uint8_t y) const override { return y < kSlots ? slots[y] : MacroFact{}; }
 	void activate(uint8_t y, MacroPress press) override { activations.emplace_back(y, press); }
+	void assign_clip(uint8_t y, deluge::project::ClipAddress clip) override {
+		if (y < kSlots) {
+			slots[y] = MacroFact{.kind = MacroKind::CLIP_LAUNCH, .has_clip = true, .clip = clip};
+		}
+	}
+	void cycle_kind(uint8_t y) override {
+		if (y < kSlots) {
+			slots[y].kind = static_cast<MacroKind>((static_cast<uint8_t>(slots[y].kind) + 1) % 4);
+		}
+	}
 };
 
 /// @brief CardActions that records every release and deletion asked of it, and refuses the paths a spec lists as in

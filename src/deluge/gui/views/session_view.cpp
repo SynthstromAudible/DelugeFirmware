@@ -2614,7 +2614,7 @@ void SessionView::selectSpecificLayout(SessionLayoutType layout) {
 
 void SessionView::enterMacrosConfigMode() {
 	previousLayout = currentSong->persistentView.sessionLayout;
-	currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+	deluge::gui::shell_host::session_edits().show_layout(true);
 	gridModeActive = SessionGridModeMacros;
 	requestRendering(&sessionView, 0xFFFFFFFF, 0xFFFFFFFF);
 	view.flashPlayEnable();
@@ -3683,7 +3683,6 @@ ActionResult SessionView::gridHandlePadsMacros(int32_t x, int32_t y, int32_t on,
 		if (selectedMacro == -1 || !on) {
 			return ActionResult::DEALT_WITH;
 		}
-		auto& macro = currentSong->project.arrangement.session_macros[selectedMacro];
 		if (gridFirstPressedX != x || gridFirstPressedY != y) {
 			if (clip == nullptr) {
 				// TODO: be smart and assign output or section if can be determined
@@ -3692,17 +3691,11 @@ ActionResult SessionView::gridHandlePadsMacros(int32_t x, int32_t y, int32_t on,
 			}
 			gridFirstPressedX = x;
 			gridFirstPressedY = y;
-			macro.kind = SessionMacroKind::CLIP_LAUNCH;
-			macro.clip_id = clip->id();
-			macro.output_id = currentSong->outputIdFor(*clip->output);
-			macro.section = clip->section();
+			deluge::gui::shell_host::session_macros().assign_clip(static_cast<uint8_t>(selectedMacro),
+			                                                      deluge::project::ClipAddress{.clip_id = clip->id()});
 		}
 		else {
-			int kindIndex = std::to_underlying(macro.kind) + 1;
-			if (kindIndex == std::to_underlying(SessionMacroKind::NUM_KINDS)) {
-				kindIndex = 0;
-			}
-			macro.kind = static_cast<SessionMacroKind>(kindIndex);
+			deluge::gui::shell_host::session_macros().cycle_kind(static_cast<uint8_t>(selectedMacro));
 		}
 
 		renderUIsForOled();

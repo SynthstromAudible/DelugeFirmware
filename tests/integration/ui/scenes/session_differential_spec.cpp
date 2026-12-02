@@ -26,11 +26,14 @@ using deluge::ui::widgets::core::EncoderRole;
 namespace {
 
 /// @brief A case, the song it plays on and the completeness-ledger row it closes; open until that row's task ports it.
+/// @brief A mode the song menu enters before a case's steps.
+enum class Mode : uint8_t { None, MenuLearn, MenuLearnGrid, Macros };
+
 struct LedgerCase {
 	diff::Case c;
 	ss::SongKind song;
 	int ledger_row;
-	bool ported = false;
+	Mode mode = Mode::None;
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -104,8 +107,8 @@ void enter_legacy_view() {
 std::vector<LedgerCase> cases() {
 	using K = ss::SongKind;
 	std::vector<LedgerCase> out;
-	auto add = [&](std::string name, K song, int row, Steps steps) {
-		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row});
+	auto add = [&](std::string name, K song, int row, Steps steps, Mode mode = Mode::None) {
+		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row, mode});
 	};
 	// S1-S5: the status pads.
 	add("status_tap", K::EightClips, 1, Steps{}.pad(16, 7).pad(16, 6).pad(16, 7));
@@ -198,7 +201,49 @@ std::vector<LedgerCase> cases() {
 	add("grid_clip_button_held", K::EightClips, 38,
 	    Steps{}.layout().pad(17, 6).down(2, 5).tap(ButtonId::Clip).up(2, 5));
 	// S82-S84: macros and learn.
-	add("learn_held", K::EightClips, 84, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
+	add("learn_held", K::EightClips, 85, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
+	add("learn_held_input", K::EightClips, 85,
+	    Steps{}.hold(ButtonId::Learn).wait_down(3, 2, 20).up(3, 2).pad(16, 1).release(ButtonId::Learn));
+	add("learn_audio_input", K::EightClips, 85, Steps{}.hold(ButtonId::Learn).pad(3, 7).release(ButtonId::Learn));
+	add("learn_grid_section", K::EightClips, 72,
+	    Steps{}.layout().pad(17, 7).hold(ButtonId::Learn).wait_down(16, 5, 20).up(16, 5).release(ButtonId::Learn));
+	add("learn_grid_input", K::EightClips, 72,
+	    Steps{}.layout().hold(ButtonId::Learn).wait_down(0, 7, 20).up(0, 7).pad(16, 6).release(ButtonId::Learn));
+	add("learn_grid_launch_input", K::EightClips, 72,
+	    Steps{}.layout().pad(17, 7).hold(ButtonId::Learn).wait_down(1, 7, 20).up(1, 7).release(ButtonId::Learn));
+	add("learn_grid_audio_input", K::EightClips, 72,
+	    Steps{}.layout().pad(17, 7).hold(ButtonId::Learn).pad(5, 7).release(ButtonId::Learn));
+	add("learn_menu_rows", K::EightClips, 85, Steps{}.wait_down(16, 3, 20).up(16, 3).pad(17, 0).pad(3, 1),
+	    Mode::MenuLearn);
+	add("learn_menu_switch_refused", K::EightClips, 85, Steps{}.layout().pad(3, 1), Mode::MenuLearn);
+	add("learn_menu_grid", K::EightClips, 85,
+	    Steps{}.wait_down(0, 7, 20).up(0, 7).wait_down(16, 6, 20).up(16, 6).pad(17, 6).wait_down(1, 7, 20).up(1, 7),
+	    Mode::MenuLearnGrid);
+	add("learn_menu_audio", K::EightClips, 85, Steps{}.pad(3, 7), Mode::MenuLearn);
+	add("learn_menu_grid_audio", K::EightClips, 85, Steps{}.pad(17, 6).pad(5, 7), Mode::MenuLearnGrid);
+	add("learn_menu_grid_scroll", K::EightClips, 86,
+	    Steps{}.turn(EncoderRole::Horizontal, 1).turn(EncoderRole::Vertical, 1).pad(0, 6), Mode::MenuLearnGrid);
+	add("learn_held_still", K::EightClips, 85,
+	    Steps{}
+	        .hold(ButtonId::Learn)
+	        .turn(EncoderRole::Vertical, -1)
+	        .turn(EncoderRole::Select, 1)
+	        .release(ButtonId::Learn));
+	// S83-S84, S86: the macros, configured from the song menu over the grid.
+	add("macros_assign", K::EightClips, 83,
+	    Steps{}.pad(16, 2).pad(0, 7).pad(0, 7).pad(0, 7).pad(1, 6).pad(16, 2).pad(16, 4).pad(3, 7).pad(16, 4),
+	    Mode::Macros);
+	add("macros_cycle", K::EightClips, 83,
+	    Steps{}.pad(16, 0).pad(2, 7).pad(2, 7).pad(2, 7).pad(2, 7).pad(2, 7).pad(0, 0), Mode::Macros);
+	add("macros_scroll_modes", K::EightClips, 86,
+	    Steps{}
+	        .turn(EncoderRole::Horizontal, 1)
+	        .pad(16, 1)
+	        .pad(0, 7)
+	        .turn(EncoderRole::Vertical, 1)
+	        .pad(17, 7)
+	        .pad(17, 6),
+	    Mode::Macros);
 	// S38-S39: the view buttons.
 	add("clip_button", K::EightClips, 38, Steps{}.tap(ButtonId::Clip));
 	add("clip_button_after_hold", K::EightClips, 38, Steps{}.long_pad(3, 5, 600).tap(ButtonId::Clip));
@@ -254,15 +299,69 @@ constexpr auto kPorted = std::to_array<std::string_view>({
     "arrangement_insert",
     "layout_clip_held",
     "layout_arming_view",
+    "learn_held",
+    "learn_held_input",
+    "learn_audio_input",
+    "learn_grid_section",
+    "learn_grid_input",
+    "learn_grid_launch_input",
+    "learn_grid_audio_input",
+    "learn_menu_rows",
+    "learn_menu_switch_refused",
+    "learn_menu_grid",
+    "learn_menu_audio",
+    "learn_menu_grid_audio",
+    "learn_menu_grid_scroll",
+    "learn_held_still",
+    "macros_assign",
+    "macros_cycle",
+    "macros_scroll_modes",
 });
 
 [[nodiscard]] bool ported(const LedgerCase& lc) {
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
 }
 
+/// @brief Legacy's entry to @p mode, as the song menu's item enters it.
+void (*legacy_mode(Mode mode))() {
+	switch (mode) {
+	case Mode::MenuLearn:
+		return +[] { (void)sessionView.enterMidiLearnMode(); };
+	case Mode::MenuLearnGrid:
+		return +[] {
+			currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+			(void)sessionView.enterMidiLearnMode();
+		};
+	case Mode::Macros:
+		return +[] { sessionView.enterMacrosConfigMode(); };
+	case Mode::None:
+		break;
+	}
+	return nullptr;
+}
+
+/// @brief The scene's entry to @p mode, which the song menu's item reaches through `SongActions`.
+void (*scene_mode(Mode mode))() {
+	switch (mode) {
+	case Mode::MenuLearn:
+		return +[] { (void)deluge::ui::scenes::session::session_scene().enter_midi_learn(); };
+	case Mode::MenuLearnGrid:
+		return +[] {
+			currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+			(void)deluge::ui::scenes::session::session_scene().enter_midi_learn();
+		};
+	case Mode::Macros:
+		return +[] { deluge::ui::scenes::session::session_scene().enter_macros_config(); };
+	case Mode::None:
+		break;
+	}
+	return nullptr;
+}
+
 /// @brief Play @p lc into @p legacy, a frame after each step.
 void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
 	g_song = lc.song;
+	legacy.after_enter = legacy_mode(lc.mode);
 	legacy.enter();
 	uint32_t at = diff::kFirstFrameMs;
 	(void)legacy.frame(at);
@@ -307,6 +406,8 @@ describe session_differential("scenes/session SessionScene against SessionView's
 					continue;
 				}
 				g_song = lc.song;
+				legacy.after_enter = legacy_mode(lc.mode);
+				scene.after_enter = scene_mode(lc.mode);
 				diff::Case c = lc.c;
 				c.name += playing ? " (playing)" : " (stopped)";
 				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
@@ -372,6 +473,57 @@ describe session_differential("scenes/session SessionScene against SessionView's
 			expect(back[0].model).to_contain("root=s anim=- ");
 		}
 		g_prepare = nullptr;
+		g_rig = nullptr;
+	});
+
+	it("leaves the song menu's MIDI learn and macros as legacy does: the grid's mode and the layout as they were", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
+		struct Exit {
+			const char* name;
+			Mode mode;
+			Steps before;
+			void (*legacy_exit)();
+			void (*scene_exit)();
+			Steps after;
+		};
+		const std::vector<Exit> exits{
+		    {"learn from the grid's edit mode", Mode::MenuLearnGrid, Steps{}.pad(17, 6),
+		     +[] { sessionView.exitMidiLearnMode(); },
+		     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.pad(1, 7)},
+		    {"learn in the rows", Mode::MenuLearn, Steps{}.down(16, 2), +[] { sessionView.exitMidiLearnMode(); },
+		     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.up(16, 2).pad(16, 2)},
+		    {"macros back to the rows", Mode::Macros, Steps{}.pad(16, 3).pad(0, 7),
+		     +[] { sessionView.exitMacrosConfigMode(); },
+		     +[] { deluge::ui::scenes::session::session_scene().exit_macros_config(); }, Steps{}.pad(3, 7)},
+		};
+		for (const Exit& e : exits) {
+			legacy.after_enter = legacy_mode(e.mode);
+			scene.after_enter = scene_mode(e.mode);
+			diff::Frame last[2];
+			int i = 0;
+			for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
+				side->enter();
+				uint32_t at = diff::kFirstFrameMs;
+				for (const diff::Step& step : e.before.s) {
+					side->feed(step, ++at);
+					(void)side->frame(at);
+				}
+				(side == &legacy ? e.legacy_exit : e.scene_exit)();
+				for (const diff::Step& step : e.after.s) {
+					side->feed(step, ++at);
+					(void)side->frame(at);
+				}
+				last[i++] = side->frame(++at);
+			}
+			const std::string name = e.name;
+			expect(name + " " + last[1].model).to_equal(name + " " + last[0].model);
+			expect(name + "\n" + diff::describe_pads(last[1], {}))
+			    .to_equal(name + "\n" + diff::describe_pads(last[0], {}));
+		}
 		g_rig = nullptr;
 	});
 

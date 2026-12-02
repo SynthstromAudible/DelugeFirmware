@@ -148,7 +148,10 @@ Result SessionScene::grid_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 	if (x == kModeColumn) {
 		const bind::GridSettings settings = f->grid_settings();
 		if (on) {
-			grid_end_press();
+			// The song menu's MIDI learn keeps what is pressed: its pads learn as they go.
+			if (!learning_from_menu_) {
+				grid_end_press();
+			}
 			grid_mode_used_ = false;
 			switch (y) {
 			case widgets::grid::kLaunchModeRow:
@@ -178,6 +181,14 @@ Result SessionScene::grid_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 		return repaint();
 	}
 	grid_mode_used_ = true;
+	if (grid_mode_ == GridMode::Macros) {
+		return macros_pad(x, y, on);
+	}
+	if (learning()) {
+		if (const Result r = learn_grid_pad(x, y, on); r.handled) {
+			return r;
+		}
+	}
 	if (grid_mode_ == GridMode::Launch) {
 		return grid_launch_pad(x, y, on, ctx);
 	}

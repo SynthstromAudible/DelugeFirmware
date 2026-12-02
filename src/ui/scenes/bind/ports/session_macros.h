@@ -3,7 +3,10 @@
 /// @file
 /// @brief The song's eight session macros, as a root scene shows and runs them while SESSION is held.
 
+#include "project/clip_address.h"
+
 #include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::bind {
 
@@ -16,6 +19,9 @@ struct MacroFact {
 	bool has_clip = false;    ///< `CLIP_LAUNCH`: the clip it names is in the song
 	bool clip_active = false; ///< `CLIP_LAUNCH`: the clip plays when nothing is soloed (`activeIfNoSolo`)
 	bool clip_armed = false;  ///< `CLIP_LAUNCH`: the clip is armed to launch or to stop
+	std::optional<project::ClipAddress> clip; ///< the clip it names, when the song holds it
+	std::optional<uint32_t> output_id;        ///< the track it names
+	uint8_t section = 0;                      ///< the section it names
 	bool operator==(const MacroFact&) const = default;
 };
 
@@ -39,6 +45,12 @@ public:
 	/// @brief Run slot @p y's macro, as `View::activateMacro` does.
 	/// @param y 0 to `kSlots - 1`. @param press The modifiers held.
 	virtual void activate(uint8_t y, MacroPress press) = 0;
+	/// @brief Slot @p y made a clip launch of @p clip, naming its track and section too (the macros mode's first
+	///        press on a clip's pad).
+	virtual void assign_clip(uint8_t y, project::ClipAddress clip) = 0;
+	/// @brief Slot @p y's kind stepped on (none, clip launch, track cycle, section, none...): the same pad pressed
+	///        again.
+	virtual void cycle_kind(uint8_t y) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

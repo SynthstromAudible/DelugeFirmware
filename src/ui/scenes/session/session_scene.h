@@ -32,6 +32,11 @@ namespace deluge::project {
 struct Song;
 }
 
+namespace deluge::ui::scenes::services {
+class MidiLearn;
+struct LearnTarget;
+} // namespace deluge::ui::scenes::services
+
 namespace deluge::ui::scenes::session {
 
 inline constexpr shell::SceneKind kSessionSceneKind =
@@ -64,8 +69,26 @@ public:
 		launch_.set_ports(ports);
 		tracks_.set_ports(ports);
 	}
+	/// @brief The shell's MIDI learn, which held LEARN engages and the song menu's MIDI learn enters through
+	///        `enter_midi_learn`; the scene tells it what a pad under learn offers. Not owned; null for none.
+	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	/// @brief Every hold ends: no clip, status or section pad held, no arming view.
 	void reset();
+
+	/// @name The song menu's two modes over the session (`SongActions`)
+	/// @{
+	/// @brief MIDI learn from the song menu: the grid in its Launch mode, where a clip's pad learns its launch.
+	/// @return False, and nothing changes, while a hold or the arming view is up (`View::startMIDILearn`'s guard).
+	bool enter_midi_learn();
+	/// @brief Out of the song menu's MIDI learn: the grid's mode as it was.
+	void exit_midi_learn();
+	/// @brief The macros configured: the grid shown (its scroll kept), its sidebar the eight macros.
+	void enter_macros_config();
+	/// @brief Out of the macros: the layout as it was before, the grid's mode its default.
+	void exit_macros_config();
+	/// @brief The macro slot selected for configuring, if any.
+	[[nodiscard]] std::optional<uint8_t> selected_macro() const;
+	/// @}
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
@@ -130,9 +153,28 @@ private:
 	void end_held_clip();
 	/// @brief The held clip's tap: into its view (refused while the arrangement records).
 	void enter_held_clip();
-	/// @brief No hold, no arming view, X not held: legacy's `UI_MODE_NONE`.
+	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
 	[[nodiscard]] bool idle() const;
 	shell::Result session_button(bool on, const shell::UiContext& ctx);
+	/// @name MIDI learn and the macros (`session/learn.cpp`)
+	/// @{
+	/// @brief MIDI learn is engaged, held or from the song menu.
+	[[nodiscard]] bool learning() const;
+	/// @brief Learn's flash is in its on phase.
+	[[nodiscard]] bool learn_flash() const;
+	/// @brief @p target is what learn holds.
+	[[nodiscard]] bool learning(const services::LearnTarget& target) const;
+	/// @brief A rows pad under learn: a status pad its clip's launch, a section pad its section, a main pad its
+	///        track's input (an audio track's input selector instead).
+	shell::Result learn_rows_pad(uint8_t x, uint8_t y, bool on);
+	/// @brief A grid pad under learn, by the mode: a section pad its section in Launch; a clip's pad its launch from
+	///        the song menu, otherwise its track's input.
+	shell::Result learn_grid_pad(uint8_t x, uint8_t y, bool on);
+	/// @brief Held learn on @p clip's track: its MIDI input learned, or an audio track's input selector opened.
+	shell::Result learn_track_input(const bind::SessionClipFact& clip, bool on);
+	/// @brief A grid pad in the macros mode: the sidebar selects a slot, a clip's pad assigns it or cycles its kind.
+	shell::Result macros_pad(uint8_t x, uint8_t y, bool on);
+	/// @}
 	[[nodiscard]] bind::RootViews* root_views() const { return ports_ != nullptr ? ports_->root_views : nullptr; }
 	[[nodiscard]] bind::SessionEdits* edits() const { return ports_ != nullptr ? ports_->session_edits : nullptr; }
 	[[nodiscard]] const bind::SessionFacts* facts() const { return ports_ != nullptr ? ports_->session : nullptr; }
@@ -160,6 +202,15 @@ private:
 	bool pulse_forward_ = false;
 	uint32_t pulse_due_ms_ = 0;
 	std::array<uint8_t, kRows> flashed_ticks_ = {255, 255, 255, 255, 255, 255, 255, 255}; ///< the playhead's latch
+	/// @}
+	/// @name MIDI learn and the macros
+	/// @{
+	services::MidiLearn* learn_ = nullptr;
+	bool learning_from_menu_ = false;                                           ///< the song menu's MIDI learn is up
+	widgets::grid::GridMode mode_before_learn_ = widgets::grid::GridMode::Edit; ///< restored on its exit
+	bool grid_before_macros_ = false;           ///< the layout restored on the macros' exit
+	int8_t selected_macro_ = -1;                ///< the slot configured, or -1
+	std::array<bool, kRows> macro_pads_held_{}; ///< the macros column's pads down
 	/// @}
 	bool session_held_ = false; ///< SESSION is down: SELECT switches the layout
 	bool session_used_ = false; ///< SESSION's hold switched the layout, so its release goes nowhere

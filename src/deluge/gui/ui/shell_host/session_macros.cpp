@@ -6,6 +6,9 @@
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 
+#include <optional>
+#include <utility>
+
 namespace deluge::gui::shell_host {
 namespace {
 
@@ -41,12 +44,16 @@ public:
 			return {.kind = MacroKind::CLIP_LAUNCH,
 			        .has_clip = clip != nullptr,
 			        .clip_active = clip != nullptr && clip->activeIfNoSolo,
-			        .clip_armed = clip != nullptr && clip->armState != ArmState::OFF};
+			        .clip_armed = clip != nullptr && clip->armState != ArmState::OFF,
+			        .clip = clip != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = clip->id()}}
+			                                : std::nullopt,
+			        .output_id = m->output_id,
+			        .section = m->section};
 		}
 		case SessionMacroKind::OUTPUT_CYCLE:
-			return {.kind = MacroKind::OUTPUT_CYCLE};
+			return {.kind = MacroKind::OUTPUT_CYCLE, .output_id = m->output_id, .section = m->section};
 		case SessionMacroKind::SECTION:
-			return {.kind = MacroKind::SECTION};
+			return {.kind = MacroKind::SECTION, .output_id = m->output_id, .section = m->section};
 		case SessionMacroKind::NO_MACRO:
 		case SessionMacroKind::NUM_KINDS:
 			break;
@@ -91,6 +98,32 @@ public:
 		case SessionMacroKind::NUM_KINDS:
 			break;
 		}
+	}
+
+	void assign_clip(uint8_t y, deluge::project::ClipAddress address) override {
+		// `SessionView::gridHandlePadsMacros`'s first press on a clip.
+		::Clip* clip = currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
+		if (clip == nullptr || y >= kSlots) {
+			return;
+		}
+		deluge::project::SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		m.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
+		m.clip_id = clip->id();
+		m.output_id = currentSong->outputIdFor(*clip->output);
+		m.section = clip->section();
+	}
+
+	void cycle_kind(uint8_t y) override {
+		// Its second press on the same pad.
+		if (currentSong == nullptr || y >= kSlots) {
+			return;
+		}
+		deluge::project::SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		int32_t kind = std::to_underlying(m.kind) + 1;
+		if (kind == std::to_underlying(deluge::project::SessionMacroKind::NUM_KINDS)) {
+			kind = 0;
+		}
+		m.kind = static_cast<deluge::project::SessionMacroKind>(kind);
 	}
 };
 
