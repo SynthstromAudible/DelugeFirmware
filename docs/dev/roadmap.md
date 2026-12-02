@@ -234,7 +234,7 @@ a later migration.
 | --- | --- | --- | --- |
 | 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted (D251, D252) |
 | 2 | The arranger | `instance_row`, `Follow`, rename `Output` | |
-| 3 | The note editing service | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves | |
+| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the arranger, instrument clip and automation lanes code against | In progress on `feat/note-edit-session`; the three lanes branch from it (arranger: scene kind `FirstApp + 17`, D260-D279; instrument clip: `+ 18`, D280-D299; automation: `+ 19`, D300-D319) |
 | 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | |
 | 5 | The instrument clip view | `note_grid`, `accidental_rows`, `selection_pulse`, `row_blink`; the scene | |
 | 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | |
