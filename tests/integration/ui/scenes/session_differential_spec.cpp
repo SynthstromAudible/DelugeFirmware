@@ -6,6 +6,7 @@
 /// legacy alone, which proves its steps reach the view; the task that ports the row runs it against the scene.
 
 #include "support/differential/differential.h"
+#include "support/differential/frozen.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 
@@ -13,7 +14,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -392,6 +397,33 @@ constexpr auto kPorted = std::to_array<std::string_view>({
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
 }
 
+/// @brief Where legacy's frozen answers are (`tests/golden/README.md`): each case's frames, stopped and playing, with
+///        the view's LEDs and launch log, recorded from the live `SessionView` while `SESSION_ORACLE_OUT` is set.
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "session_oracle";
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief @p frames without the LEDs (the model's `leds=` part), which only the root view's shell compares.
+std::vector<diff::Frame> without_leds(std::vector<diff::Frame> frames) {
+	for (diff::Frame& f : frames) {
+		if (const size_t at = f.model.find(" | leds="); at != std::string::npos) {
+			f.model.erase(at);
+		}
+	}
+	return frames;
+}
+
+/// @brief A case's name for one run: stopped or playing.
+std::string run_name(std::string_view name, bool playing) {
+	return std::format("{} ({})", name, playing ? "playing" : "stopped");
+}
+
 /// @brief Legacy's entry to @p mode, as the song menu's item enters it.
 void (*legacy_mode(Mode mode))() {
 	switch (mode) {
@@ -525,6 +557,13 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 	return out;
 }
 
+/// @brief A seeded walk, as the walks example runs it.
+diff::Case walk_case(uint32_t seed, ss::SongKind song, bool playing) {
+	return diff::Case{
+	    .name = run_name(std::format("walk {} {}", seed, song == ss::SongKind::Boot ? "boot" : "eight"), playing),
+	    .steps = walk(seed * 2 + (song == ss::SongKind::Boot ? 1 : 0), 60)};
+}
+
 } // namespace
 
 // clang-format off
@@ -625,6 +664,138 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				shim.after_enter = scene_mode(lc.mode);
 				diff::Case c = lc.c;
 				c.name += playing ? " (playing, root view)" : " (stopped, root view)";
+				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+			}
+		}
+		ss::g_digest_leds = false;
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("records legacy's frames, LEDs and launch log for every case and walk, stopped and playing, when asked to", _ {
+		ss::g_settle_loads = false;
+		const char* const out = std::getenv("SESSION_ORACLE_OUT");
+		if (out == nullptr || *out == '\0') {
+			return; // freezing is a one-off: `SESSION_ORACLE_OUT=<dir>` writes the files
+		}
+		ss::Rig rig;
+		g_rig = &rig;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::g_digest_leds = true;
+		const auto write = [&](const diff::Case& c) {
+			std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(c.name)}
+			    << diff::frozen_encode(diff::record(c, legacy));
+		};
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				g_song = lc.song;
+				ss::g_settle_loads = lc.loads;
+				legacy.after_enter = legacy_mode(lc.mode);
+				write(diff::Case{.name = run_name(lc.c.name, playing), .steps = lc.c.steps});
+			}
+			ss::g_settle_loads = false;
+			legacy.after_enter = nullptr;
+			for (uint32_t seed = 1; seed <= 8; ++seed) {
+				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
+					g_song = song;
+					write(walk_case(seed, song, playing));
+				}
+			}
+		}
+		ss::g_digest_leds = false;
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("holds legacy's frames frozen for every ported case and walk, one frame before the steps and one after each", _ {
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : cases()) {
+				if (!ported(lc)) {
+					continue;
+				}
+				const std::string name = run_name(lc.c.name, playing);
+				const std::optional<std::vector<diff::Frame>> read = frozen(name);
+				expect(read.has_value()).to_be_true(name + " is frozen");
+				if (read) {
+					expect(read->size()).to_equal(lc.c.steps.size() + 1);
+				}
+			}
+			for (uint32_t seed = 1; seed <= 8; ++seed) {
+				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
+					const diff::Case c = walk_case(seed, song, playing);
+					const std::optional<std::vector<diff::Frame>> read = frozen(c.name);
+					expect(read.has_value()).to_be_true(c.name + " is frozen");
+					if (read) {
+						expect(read->size()).to_equal(c.steps.size() + 1);
+					}
+				}
+			}
+		}
+	});
+
+	it("agrees with legacy's frozen frames on every ported case and walk on the scene's own shell", _ {
+		ss::g_settle_loads = false;
+		ss::Rig rig;
+		g_rig = &rig;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_legacy_view, popups};
+		const auto compare = [&](const diff::Case& c) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
+			if (!frames) {
+				return; // reported by the example before
+			}
+			diff::FrozenSide legacy{without_leds(*frames)};
+			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+		};
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				if (!ported(lc)) {
+					continue;
+				}
+				g_song = lc.song;
+				ss::g_settle_loads = lc.loads;
+				scene.after_enter = scene_mode(lc.mode);
+				compare(diff::Case{.name = run_name(lc.c.name, playing), .steps = lc.c.steps});
+			}
+			ss::g_settle_loads = false;
+			scene.after_enter = nullptr;
+			for (uint32_t seed = 1; seed <= 8; ++seed) {
+				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
+					g_song = song;
+					compare(walk_case(seed, song, playing));
+				}
+			}
+		}
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy's frozen frames on every ported case through the root view, LEDs included", _ {
+		ss::g_settle_loads = false;
+		ss::Rig rig;
+		g_rig = &rig;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide shim{enter_legacy_view, popups};
+		ss::g_digest_leds = true;
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (const LedgerCase& lc : cases()) {
+				// Transposing pops the root note up unless `getRootUI() == &sessionView`: compared from the flip on.
+				if (!ported(lc) || lc.c.name == "transpose") {
+					continue;
+				}
+				const std::string name = run_name(lc.c.name, playing);
+				const std::optional<std::vector<diff::Frame>> frames = frozen(name);
+				if (!frames) {
+					continue; // reported by the example before
+				}
+				g_song = lc.song;
+				ss::g_settle_loads = lc.loads;
+				shim.after_enter = scene_mode(lc.mode);
+				diff::FrozenSide legacy{*frames};
+				const diff::Case c{.name = name + " (root view)", .steps = lc.c.steps};
 				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
 			}
 		}
