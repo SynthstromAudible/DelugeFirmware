@@ -69,6 +69,8 @@ FetchContent_MakeAvailable(etl)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/libs/base EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)
+# The float instrument, over the synth library's float voice pool.
+add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
 
 # The app's code the DSP library reaches outside itself, and the panic contract: the lookup tables, the noise stream, and a
 # freeze that records rather than halts. On the device these are app objects; here they are one archive, so a driver
@@ -87,12 +89,14 @@ set_target_properties(deluge_test_dsp_closure PROPERTIES
 target_link_libraries(deluge_dsp_fixed PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_dsp_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
+target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
 # The dsp, synth and effects libraries and their closures check the standard library's preconditions, span bounds among
 # them: a read past the end of a span in their kernels fails the spec instead of going unseen at the trees' optimisation
 # levels. Each gets argon's backend (deluge_test_neon): the effects' sidechain reaches argon through the kernel core,
 # which a host without NEON reaches through SIMDe.
-foreach(library deluge_dsp_fixed deluge_dsp_float deluge_synth deluge_effects deluge_test_dsp_closure)
+foreach(library deluge_dsp_fixed deluge_dsp_float deluge_synth deluge_instruments_float deluge_effects
+                deluge_test_dsp_closure)
   deluge_test_neon(${library})
   target_compile_definitions(${library} PRIVATE _GLIBCXX_ASSERTIONS)
 endforeach()

@@ -266,6 +266,14 @@ may_include = [
     "base/divide.h",
 ]
 
+# The float instrument: behind the instrument boundary, over the float voice pool, its engine rows and the float DSP
+# library.
+[[library]]
+name = "instruments-float"
+root = "src/instruments/float"
+prefix = "instruments/float/"
+may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/"]
+
 [[library]]
 name = "ui-controls"
 root = "src/ui/controls"

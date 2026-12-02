@@ -1,0 +1,73 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "serialization/value.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/stage.h"
+
+#include <concepts>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <utility>
+
+/// @file
+/// @brief A float engine row: a whole voice chain for the float voice pool, its sound (the choices that pick code),
+/// its own params, the per-part numbers it writes each block, and what it books.
+namespace deluge::instruments::fp {
+
+/// @brief What a part's controls read besides the params: its note and its note's expressions.
+struct PartInput {
+	synth::fp::NoteOn on{}; ///< The part's note, velocity and unison place.
+	float tuning = 0.f;     ///< Semitones, −128 to 128 (MPE X).
+	float brightness = 0.f; ///< 0 to 1 (MPE Y).
+	float pressure = 0.f;   ///< 0 to 1 (MPE Z).
+};
+
+/// @brief What a row's conversions read from the instrument's activation.
+struct RowContext {
+	float sample_rate = 44100.f; ///< Hz.
+	uint32_t max_block = 128;    ///< The instrument's block: a steal's, cull's or replaced pool's fade lasts one.
+};
+
+/// @brief A float engine row.
+/// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage settings, built from
+/// the sound and the params that live in it (shared_param); Blocks one part's block controls. params() are the
+/// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
+/// the instrument's state (decode keeps what the value lacks; false on a value it cannot read).
+template <class R>
+concept float_engine_row =
+    requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values, const PartInput& part,
+             const RowContext& context, R::Blocks& blocks, plugin::ParamId id) {
+	    typename R::Chain;
+	    { R::kName } -> std::convertible_to<std::string_view>;
+	    { R::params() } -> std::same_as<std::span<const plugin::FloatParam>>;
+	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
+	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
+	    R::controls(shared, values, part, context, blocks);
+	    { R::shared_param(id) } -> std::same_as<bool>;
+	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;
+	    {
+		    R::decode_sound(std::declval<const serialization::Value&>(), std::declval<typename R::Sound&>())
+	    } -> std::same_as<bool>;
+    };
+
+} // namespace deluge::instruments::fp
