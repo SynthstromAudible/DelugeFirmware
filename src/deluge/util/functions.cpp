@@ -855,7 +855,9 @@ void concatenateLines(const char* lines[], size_t numLines, char* resultString) 
 }
 
 void seedRandom() {
-	deluge::synth_noise.seed(deluge_clock_now());
+	const uint32_t seed = deluge_clock_now();
+	deluge::synth_noise.seed(seed);
+	deluge::seed_pattern_noise(seed);
 }
 
 // ConvertFromIeeeExtended moved to util/audio_format_helpers.cpp (dep-free).

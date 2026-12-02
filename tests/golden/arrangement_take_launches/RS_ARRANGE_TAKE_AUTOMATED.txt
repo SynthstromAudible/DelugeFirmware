@@ -27,4 +27,4 @@ RS-TAKE-REDONE output=1 pos=0 length=768 clip=a2
 RS-TAKE-REDONE output=2 pos=0 length=384 clip=a3
 RS-TAKE-REDONE output=2 pos=384 length=384 clip=a1
 RS-TAKE-REDONE output=2 pos=768 length=384 clip=a0
-RS-PCM sha256=a685dd90e1b81be9aebec9038ab87a8a6c360e635ba392978601d6c7e1de0e6e frames=384000 peak=2147483648 rms_db=-8.31
+RS-PCM sha256=ade22ba744382c9c69c178aa04d9113d9a1b5a83e4d9e2aa8ce978650e893bfa frames=384000 peak=2147483648 rms_db=-8.32

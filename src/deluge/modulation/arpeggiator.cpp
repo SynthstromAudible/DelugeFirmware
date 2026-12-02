@@ -1922,7 +1922,7 @@ void ArpeggiatorSettings::writeGeneratedToFile(Serializer& writer) const {
 
 void ArpeggiatorSettings::generateNewNotePattern() {
 	for (int32_t i = 0; i < PATTERN_MAX_BUFFER_SIZE; i++) {
-		notePattern[i] = getRandom255() % (i + 1);
+		notePattern[i] = deluge::next_pattern_byte() % (i + 1);
 	}
 }
 

@@ -16,11 +16,32 @@
  */
 #include "util/synth_noise.h"
 
+#include <atomic>
+
 namespace deluge {
 /// The boot seed; seedRandom() (when a song starts) and the host harness reseed it.
 dsp::fixed::Cong synth_noise{380116160};
+
+namespace {
+/// The pattern generator's state: a congruential step, as synth_noise's.
+std::atomic<uint32_t> g_patternNoise{380116160};
+} // namespace
+
+uint8_t next_pattern_byte() {
+	uint32_t state = g_patternNoise.load(std::memory_order_relaxed);
+	uint32_t next = 0;
+	do {
+		next = (state * 69069U) + 1234567U;
+	} while (!g_patternNoise.compare_exchange_weak(state, next, std::memory_order_relaxed));
+	return static_cast<uint8_t>(next >> 24);
+}
+
+void seed_pattern_noise(uint32_t seed) {
+	g_patternNoise.store(seed, std::memory_order_relaxed);
+}
 } // namespace deluge
 
 extern "C" void deluge_seed_noise(uint32_t seed) {
 	deluge::synth_noise.seed(seed);
+	deluge::seed_pattern_noise(seed);
 }
