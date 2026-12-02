@@ -43,6 +43,7 @@ LIBRARIES = {
     "src/synth/": "/synth/",
     "src/effects/": "/src/effects/",
     "src/instruments/classic/": "/instruments/classic/",
+    "src/instruments/float/": "/instruments/float/",
     "src/plugin/": "/src/dsp/",  # header-only: any library's flags see it
     "src/serialization/": "/serialization/",
     "src/ui/controls/": "/controls/",

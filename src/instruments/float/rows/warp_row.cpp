@@ -162,33 +162,37 @@ serialization::Value WarpRow::encode_sound(const Sound& sound) {
 	return out;
 }
 
+namespace {
+/// Reads one oscillator's choices from @p o into @p osc, keeping what it lacks.
+void decode_osc(const serialization::Value& o, synth::fp::WarpOscSound& osc) {
+	if (const auto shape = read_word<warp::Shape>(kShapeWords, o.find("shape"))) {
+		osc.shape = *shape;
+	}
+	if (const serialization::Value* slots = o.find("slots"); slots != nullptr && slots->isArray()) {
+		for (std::size_t s = 0; s < std::min<std::size_t>(2, slots->items().size()); ++s) {
+			const serialization::Value& sl = slots->items()[s];
+			if (const auto mode = read_word<warp::Mode>(kModeWords, sl.find("mode"))) {
+				osc.slots[s].mode = *mode;
+			}
+			if (const auto m = read_word<Modulator>(kModulatorWords, sl.find("modulator"))) {
+				osc.slots[s].modulator = *m;
+			}
+		}
+	}
+	if (const auto count = serialization::int_of(o.find("superCount"))) {
+		osc.super_count =
+		    static_cast<uint8_t>(std::clamp<int32_t>(*count, 1, static_cast<int32_t>(warp::kSuperCopies)));
+	}
+}
+} // namespace
+
 bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
 	if (!value.isMap()) {
 		return false;
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
-		const serialization::Value* o = value.find(k == 0 ? "osc1" : "osc2");
-		if (o == nullptr || !o->isMap()) {
-			continue;
-		}
-		synth::fp::WarpOscSound& osc = sound.osc[k];
-		if (const auto shape = read_word<warp::Shape>(kShapeWords, o->find("shape"))) {
-			osc.shape = *shape;
-		}
-		if (const serialization::Value* slots = o->find("slots"); slots != nullptr && slots->isArray()) {
-			for (std::size_t s = 0; s < std::min<std::size_t>(2, slots->items().size()); ++s) {
-				const serialization::Value& sl = slots->items()[s];
-				if (const auto mode = read_word<warp::Mode>(kModeWords, sl.find("mode"))) {
-					osc.slots[s].mode = *mode;
-				}
-				if (const auto m = read_word<Modulator>(kModulatorWords, sl.find("modulator"))) {
-					osc.slots[s].modulator = *m;
-				}
-			}
-		}
-		if (const auto count = serialization::int_of(o->find("superCount"))) {
-			osc.super_count =
-			    static_cast<uint8_t>(std::clamp<int32_t>(*count, 1, static_cast<int32_t>(warp::kSuperCopies)));
+		if (const serialization::Value* o = value.find(k == 0 ? "osc1" : "osc2"); o != nullptr && o->isMap()) {
+			decode_osc(*o, sound.osc[k]);
 		}
 	}
 	if (const auto noise = serialization::int_of(value.find("noise"))) {
