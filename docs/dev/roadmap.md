@@ -232,7 +232,7 @@ a later migration.
 
 | # | Sub-project | Brings | Status |
 | --- | --- | --- | --- |
-| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | In progress |
+| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted (D251, D252) |
 | 2 | The arranger | `instance_row`, `Follow`, rename `Output` | |
 | 3 | The note editing service | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves | |
 | 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | |

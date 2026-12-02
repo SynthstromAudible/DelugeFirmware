@@ -48,9 +48,8 @@ extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene>
 ///        the frame.
 void sessionRootGraphicsRoutine();
 
-/// @name What the code outside the view asks of it (legacy's `SessionView` members, which its callers reach through
-///       these once the flip makes the hosted view `sessionView`). Each acts on the hosted view; under another root,
-///       nothing, unless it says otherwise.
+/// @name What the code outside the view asks of it (what it asked of legacy's `SessionView` members). Each acts on
+///       the hosted view; under another root, nothing, unless it says otherwise.
 /// @{
 /// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
 ///        rows and sidebar as asked.

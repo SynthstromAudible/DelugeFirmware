@@ -24,7 +24,8 @@
 /// (`song_load::kSongLoadSceneKind`), `FirstApp + 12` the preset load browser (`preset_load::kPresetLoadSceneKind`) and
 /// `FirstApp + 13` the pattern load browser (`pattern_load::kPatternLoadSceneKind`), `FirstApp + 14` the performance
 /// view
-/// (`performance::kPerformanceSceneKind`) and `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`).
+/// (`performance::kPerformanceSceneKind`), `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`) and
+/// `FirstApp + 16` the session view (`session::kSessionSceneKind`).
 
 #include "ui/shell/scene.h"
 
