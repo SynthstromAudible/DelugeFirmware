@@ -19,6 +19,7 @@
 // retire, steals, culls and cost.
 
 #include "dsp/core/flush_to_zero.h"
+#include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
@@ -29,6 +30,7 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -45,7 +47,7 @@ static_assert(has_release<pool_fake::Gate> && has_fade<pool_fake::Gate> && has_f
 
 namespace {
 
-using Pool = VoicePool<pool_fake::Chain, 16, 32>;
+using Pool = OwnedPool<pool_fake::Chain, 16, 32>;
 using deluge::dsp::f32;
 constexpr std::size_t kBlock = 32;
 
@@ -63,6 +65,21 @@ const Pool::Shared kShared{pool_fake::Ramp::Shared{.scale = 0.5f},
 /// The shared harness on the fake chain.
 struct Harness : pool_harness::Harness<Pool, kBlock> {
 	Harness() : pool_harness::Harness<Pool, kBlock>{kShared, fake_controls} {}
+};
+
+/// A pool over heap storage of a given capacity.
+struct HeapPool {
+	using Pool = VoicePool<pool_fake::Chain, kBlock>;
+	explicit HeapPool(std::size_t capacity)
+	    : bytes(Pool::storage_bytes(capacity) + Pool::kStorageAlign), pool{aligned(bytes), capacity} {}
+	static std::span<std::byte> aligned(std::vector<std::byte>& b) {
+		void* p = b.data();
+		std::size_t space = b.size();
+		std::align(Pool::kStorageAlign, b.size() - Pool::kStorageAlign, p, space);
+		return {static_cast<std::byte*>(p), b.size() - Pool::kStorageAlign};
+	}
+	std::vector<std::byte> bytes;
+	Pool pool;
 };
 
 } // namespace
@@ -226,6 +243,58 @@ describe voice_pool_spec_body("float voice pool", ${
 			h.block();
 			expect(h.pool.live_parts()).to_equal(std::size_t{2});
 			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+	});
+	context("capacity", _ {
+		it("plays the same over storage of its own as in an owned pool", _ {
+			Pool owned;
+			HeapPool heap{16};
+			owned.set_shared(kShared);
+			heap.pool.set_shared(kShared);
+			uint32_t order = 1;
+			std::size_t differ = 0;
+			for (int b = 0; b < 24; ++b) {
+				if (b % 3 == 0) {
+					const NoteOn on{.note = 40.f + static_cast<f32>(b), .velocity = 0.7f, .unison_count = 2};
+					std::ignore = owned.note_on(on, order);
+					std::ignore = heap.pool.note_on(on, order++);
+				}
+				owned.render(kBlock, fake_controls);
+				heap.pool.render(kBlock, fake_controls);
+				owned.for_each_part([&](std::size_t slot, const Pool::Part& /*part*/) {
+					for (std::size_t i = 0; i < kBlock; ++i) {
+						differ += owned.output(slot, i) != heap.pool.output(slot, i) ? 1 : 0;
+					}
+				});
+			}
+			expect(owned.live_parts()).to_equal(heap.pool.live_parts());
+			expect(owned.live_parts()).to_be_greater_than(std::size_t{4});
+			expect(differ).to_equal(std::size_t{0});
+		});
+		it("steals at its own capacity", _ {
+			HeapPool heap{3};
+			heap.pool.set_shared(kShared);
+			const auto first = heap.pool.note_on({.note = 60.f}, 1);
+			std::ignore = heap.pool.note_on({.note = 62.f}, 2);
+			std::ignore = heap.pool.note_on({.note = 64.f}, 3);
+			heap.pool.render(kBlock, fake_controls);
+			std::ignore = heap.pool.note_on({.note = 65.f}, 4);
+			std::size_t leaving = 0;
+			heap.pool.for_each_part([&](std::size_t, const HeapPool::Pool::Part& p) {
+				if (p.leaving) {
+					++leaving;
+					expect(p.voice).to_equal(first);
+				}
+			});
+			expect(heap.pool.capacity()).to_equal(std::size_t{3});
+			expect(leaving).to_equal(std::size_t{1});
+		});
+		it("needs more storage for more parts, and no Poly4 bank for one or two", _ {
+			using Heap = HeapPool::Pool;
+			expect(Heap::storage_bytes(4)).to_be_less_than(Heap::storage_bytes(8));
+			// 2 → 3 parts adds a Poly4 bank; 3 → 4 adds only the fourth part's records.
+			expect(Heap::storage_bytes(3) - Heap::storage_bytes(2))
+			    .to_be_greater_than(Heap::storage_bytes(4) - Heap::storage_bytes(3));
 		});
 	});
 	context("cost", _ {

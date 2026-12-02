@@ -22,6 +22,7 @@
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
+#include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 
@@ -48,8 +49,8 @@ namespace {
 using dsp::f32;
 constexpr std::size_t kBlock = 64;
 using DryChain = std::tuple<WarpStage, SvfStage>;
-using DryPool = VoicePool<DryChain, 8, kBlock>;
-using Pool = VoicePool<WarpVoiceChain, 8, kBlock>;
+using DryPool = OwnedPool<DryChain, 8, kBlock>;
+using Pool = OwnedPool<WarpVoiceChain, 8, kBlock>;
 /// The envelope's packing error as a share of the part's peak: a bank splits its envelopes at the least run of its
 /// lanes, a gain error, so the error scales with the signal under it (measured 2^-17.1 of the peak).
 constexpr f32 kRelativeBound = 0x1p-16f;

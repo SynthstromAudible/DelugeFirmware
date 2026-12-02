@@ -1,0 +1,52 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "synth/pool/voice_pool.h"
+
+#include <array>
+#include <cstddef>
+#include <span>
+
+/// @file
+/// @brief fp::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool of a
+/// fixed capacity. An instrument allocates its pools' storage instead, sized by its polyphony.
+namespace deluge::synth::fp {
+
+namespace detail {
+/// The storage an OwnedPool's pool lives in, a base so it is made before the pool.
+template <std::size_t kBytes, std::size_t kAlign>
+struct PoolStorage {
+	alignas(kAlign) std::array<std::byte, kBytes> pool_storage{};
+};
+} // namespace detail
+
+/// @brief A VoicePool of kCapacity parts over its own storage.
+template <class Chain, std::size_t kCapacity, std::size_t kMaxBlock = 128>
+class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kCapacity),
+                                              VoicePool<Chain, kMaxBlock>::kStorageAlign>,
+                  public VoicePool<Chain, kMaxBlock> {
+	using Storage = detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kCapacity),
+	                                    VoicePool<Chain, kMaxBlock>::kStorageAlign>;
+
+public:
+	/// @brief An empty pool; @p costs are its chain's cycles per sample per bank width.
+	explicit OwnedPool(CostTable costs = {})
+	    : VoicePool<Chain, kMaxBlock>{std::span<std::byte>{Storage::pool_storage}, kCapacity, costs} {}
+};
+
+} // namespace deluge::synth::fp

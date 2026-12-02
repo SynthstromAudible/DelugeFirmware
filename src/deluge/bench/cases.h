@@ -84,6 +84,7 @@
 #include "dsp/float/warp/warp_osc.h"
 #include "dsp/float/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
+#include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 
@@ -2548,7 +2549,7 @@ void float_wavetable_map_256();
 void float_wavetable_transforms(bool inverse, uint32_t count);
 
 /// @brief The float_pool cases' pool: the BLEP voice, up to 8 parts (two Poly4 banks), blocks up to kMaxBlock.
-using FloatPool = synth::fp::VoicePool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
+using FloatPool = synth::fp::OwnedPool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
 
 /// @brief The BLEP voice through fp::VoicePool with kParts parts held: one bank shape's steady cost.
 /// @details **Timed state:** parts p = 0 … kParts − 1 noted on at setup (note 60 + p; its block values those of
@@ -2595,7 +2596,7 @@ private:
 };
 
 /// @brief The float_pool warp cases' pool: the warp voice, up to 4 parts, blocks up to kMaxBlock.
-using FloatWarpPool = synth::fp::VoicePool<synth::fp::WarpVoiceChain, 4, kMaxBlock>;
+using FloatWarpPool = synth::fp::OwnedPool<synth::fp::WarpVoiceChain, 4, kMaxBlock>;
 
 /// @brief The sound a float_pool_warp case plays.
 enum class WarpPoolSound : uint8_t {

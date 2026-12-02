@@ -22,6 +22,7 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/float/envelope/envelope.h"
 #include "synth/pool/blep_voice.h"
+#include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 
 #include "pool_harness.h"
@@ -43,9 +44,9 @@ namespace {
 
 using dsp::f32;
 constexpr std::size_t kBlock = 32;
-using Pool = VoicePool<BlepVoiceChain, 16, kBlock>;
+using Pool = OwnedPool<BlepVoiceChain, 16, kBlock>;
 using DryChain = std::tuple<BlepStage, SvfStage>;
-using DryPool = VoicePool<DryChain, 16, kBlock>;
+using DryPool = OwnedPool<DryChain, 16, kBlock>;
 
 /// How far a pooled part may be from its solo with the envelope: measured 0x1.2p-21 (x86) / 0x1.2p-21 (A9 qemu),
 /// 2026-11-29; a power of two over 4×.
