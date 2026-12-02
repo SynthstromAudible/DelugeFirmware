@@ -22,8 +22,8 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
-#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
@@ -542,13 +542,11 @@ void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Cl
 
 // First, be sure the instance has a Clip
 Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength,
-                                               bool shouldCloneRepeats) {
+                                               bool shouldCloneRepeats, Action** step,
+                                               std::optional<deluge::edits::StepOpening> opening) {
 	const std::optional<deluge::model::InstanceView> instance = deluge::model::instance_view(*currentSong, output, id);
 	if (!instance || instance->clip == nullptr) {
 		return Error::BUG;
-	}
-	if (!currentSong->live.clips.arrangement_only_clips.reserveExtra(1)) {
-		return Error::INSUFFICIENT_RAM;
 	}
 	Clip* oldClip = instance->clip;
 
@@ -572,14 +570,23 @@ Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::
 		}
 	}
 
-	// Add to Song
-	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
-	deluge::model::clip_writes::adopt(*currentSong, *newClip);
+	// Handed to the model under its id, then the instance plays it: an undo takes the instance back first
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const std::expected<deluge::project::ClipId, Error> handed =
+	    *step == nullptr && opening
+	        ? deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *opening, step)
+	        : deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, *step);
+	if (!handed) {
+		return handed.error();
+	}
 
 	rowEdited(&output, instance->pos, instance->pos + instance->length, oldClip, nullptr);
 
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::writes::set(ctx, output, id, newLength != -1 ? newLength : instance->length, newClip);
+	deluge::edits::SetInstanceClip set{deluge::project::TrackId{output.id().value_or(0)}, id, *handed,
+	                                   newLength != -1 ? newLength : instance->length};
+	if (const Error error = deluge::edits::apply(ctx, set, *step); error != Error::NONE) {
+		return error;
+	}
 
 	if (const std::optional<deluge::model::InstanceView> cloned =
 	        deluge::model::instance_view(*currentSong, output, id)) {

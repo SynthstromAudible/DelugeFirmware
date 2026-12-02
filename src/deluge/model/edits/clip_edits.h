@@ -26,6 +26,8 @@
 #include <expected>
 #include <optional>
 
+class Action;
+class Clip;
 class Song;
 
 /// Edits of the song's clip lists, each naming its clips by id and its track by id. Each writes the records
@@ -142,5 +144,18 @@ private:
 	uint8_t section_;
 	uint8_t launch_macros_;
 };
+
+/// @brief [interaction] Hands @p made, a clip built unlisted with its own recipe and on its output, to the model under
+///        its own id: kept among the song's unlisted clips, then added to @p list at @p index by an AddClip recorded
+///        into @p step (null: no undo). On failure the clip is let go of.
+/// @return The clip's id, or the AddClip's error.
+[[nodiscard]] std::expected<project::ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list,
+                                                            int32_t index, Action* step);
+
+/// @brief As hand_in(Context&, ::Clip&, model::ClipList, int32_t, Action*), opening the gesture's step for the AddClip.
+/// @param opening The step to open, or join.
+/// @param step    Set to the step the AddClip recorded into (null when none opened), for the gesture's later Edits.
+[[nodiscard]] std::expected<project::ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list,
+                                                            int32_t index, StepOpening opening, Action** step);
 
 } // namespace deluge::edits

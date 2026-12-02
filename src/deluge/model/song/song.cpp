@@ -4838,37 +4838,12 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 // should be ok
 void Song::deletingClipInstanceForClip(Output* output, Clip* clip, Action* action, bool shouldPickNewActiveClip) {
 
-	// If clipInstance had a Clip, and it's a (white) arrangement-only Clip, then the whole Clip needs deleting.
+	// An arrangement-only clip leaves the model with its last instance; the clips stage keeps it unlisted for an undo,
+	// and its output picks another active clip
 	if (clip && clip->isArrangementOnlyClip()) {
-
-		void* memory = nullptr;
-
-		bool deletionDone = false;
-
-		if (action) {
-			deletionDone = action->recordClipExistenceChange(this, &live.clips.arrangement_only_clips, clip,
-			                                                 ExistenceChangeType::DELETE);
-			// That call will call pickAnActiveClipIfPossible() whether we like it or not...
-		}
-
-		if (!deletionDone) { // If not enough memory to create undo-history...
-			actionLogger.deleteAllLogs();
-			// Delete the actual Clip.
-			// Will not remove Instrument from Song.
-			int32_t index = live.clips.arrangement_only_clips.getIndexForClip(clip);
-			if (index != -1) {
-				live.clips.arrangement_only_clips.erase(live.clips.arrangement_only_clips.begin()
-				                                        + index); // Shouldn't actually ever not be found
-			}
-			deluge::model::clip_writes::adopt(*this, *clip);
-			deleteClipObject(clip, false, InstrumentRemoval::NONE);
-			if (shouldPickNewActiveClip) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
-
-				output->pickAnActiveClipIfPossible(modelStack, true);
-			}
-		}
+		deluge::edits::Context ctx{*this, project};
+		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}};
+		(void)deluge::edits::apply(ctx, remove, action);
 	}
 }
 
@@ -5569,7 +5544,8 @@ lookAtNextOne:
 
 			// If we'd already found one, we'll have to create a clone for this one - and possibly extend it
 			if (foundAtLeastOneInstanceInArranger) {
-				arrangement.doUniqueCloneOnClipInstance(*output, clipInstance.id, lengthGotUpTo);
+				Action* no_step = nullptr; // the history was cleared above
+				(void)arrangement.doUniqueCloneOnClipInstance(*output, clipInstance.id, lengthGotUpTo, false, &no_step);
 			}
 
 			// Otherwise, just extend its length if needed

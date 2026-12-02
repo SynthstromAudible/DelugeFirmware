@@ -20,6 +20,7 @@
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/unlisted_clips.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
@@ -75,6 +76,21 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 	ClipArray& array = list == model::ClipList::SESSION ? ctx.song.live.clips.session_clips
 	                                                    : ctx.song.live.clips.arrangement_only_clips;
 	return array.reserveExtra(1).has_value();
+}
+
+/// Keeps @p made unlisted and applies the AddClip that lists it, through @p apply_add; lets go of it on failure.
+template <typename ApplyAdd>
+std::expected<ClipId, Error> hand_in_with(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                          ApplyAdd apply_add) {
+	const ClipId id{made.id()};
+	const project::TrackId track{made.output != nullptr ? made.output->id().value_or(0) : 0};
+	ctx.song.live.unlisted_clips.keep_made(id, &made);
+	AddClip add{track, list, index, std::nullopt, id};
+	if (const Error error = apply_add(add); error != Error::NONE) {
+		ctx.song.live.unlisted_clips.let_go(ctx.song, id);
+		return std::unexpected(error);
+	}
+	return id;
 }
 
 /// Whether an arrangement instance of any track plays @p clip.
@@ -166,6 +182,15 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	}
 	model::clip_writes::remove(ctx.song, clip_);
 	return inverse;
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index, Action* step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, step); });
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                     StepOpening opening, Action** step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, opening, step); });
 }
 
 std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {

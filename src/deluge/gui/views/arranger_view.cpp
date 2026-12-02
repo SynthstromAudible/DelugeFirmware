@@ -50,7 +50,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
-#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence_arranger_params_time_inserted.h"
@@ -1449,10 +1448,13 @@ void ArrangerView::cloneClipInstanceToWhite(Output* output, int32_t x, int32_t y
 		Clip* oldClip = clipInstance->clip;
 
 		if (oldClip && !oldClip->isArrangementOnlyClip() && !oldClip->getCurrentlyRecordingLinearly()) {
-			actionLogger.deleteAllLogs();
-
-			Error error =
-			    arrangement.doUniqueCloneOnClipInstance(*output, clipInstance->id, clipInstance->length, true);
+			// One undo step: the clone handed in, then the instance pointed at it
+			Action* step = nullptr;
+			Error error = arrangement.doUniqueCloneOnClipInstance(
+			    *output, clipInstance->id, clipInstance->length, true, &step,
+			    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                               .addition = ActionAddition::NOT_ALLOWED,
+			                               .break_history_without_step = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 			}
@@ -1749,7 +1751,7 @@ void ArrangerView::deleteClipInstance(Output* output, const InstanceView& clipIn
 /// creates a new clip when trying to enter a clip instance that does not have a clip assigned to it
 void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project::InstanceId id) {
 	const std::optional<InstanceView> clipInstance = instance_on(*output, id);
-	if (!clipInstance || !currentSong->live.clips.arrangement_only_clips.reserveExtra(1)) {
+	if (!clipInstance) {
 		return exitSubModeWithoutAction();
 	}
 
@@ -1805,17 +1807,19 @@ void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project:
 		output->setActiveClip(modelStack);
 	}
 
-	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
-	deluge::model::clip_writes::adopt(*currentSong, *newClip);
-
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-	if (action) {
-		action->recordClipExistenceChange(currentSong, &currentSong->live.clips.arrangement_only_clips, newClip,
-		                                  ExistenceChangeType::CREATE);
+	// One undo step: the clip handed to the model under its id, then the instance pointed at it
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	Action* action = nullptr;
+	const std::expected<deluge::project::ClipId, Error> handed = deluge::edits::hand_in(
+	    ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
+	    &action);
+	if (!handed) {
+		display->displayError(handed.error());
+		return exitSubModeWithoutAction();
 	}
 
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetInstanceClip edit{track_of(*output), id, clip_id_of(newClip), clipInstance->length};
+	deluge::edits::SetInstanceClip edit{track_of(*output), id, *handed, clipInstance->length};
 	(void)deluge::edits::apply(ctx, edit, action);
 
 	if (const std::optional<InstanceView> given = instance_on(*output, id)) {

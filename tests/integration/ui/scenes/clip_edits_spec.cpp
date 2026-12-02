@@ -250,6 +250,18 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.song->live.clips.arrangement_only_clips[0]).to_equal(made);
 	});
 
+	it("hands in a made clip: listed under its own id, which it returns, and its undo keeps it unlisted", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* made = made_clip(f);
+		Context ctx{*f.song, f.song->project};
+		const auto handed =
+		    deluge::edits::hand_in(ctx, *made, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, static_cast<Action*>(nullptr));
+		expect(handed.has_value()).to_equal(true);
+		expect(std::to_underlying(handed.value_or(ClipId{0}))).to_equal(made->id());
+		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{made->id()});
+		expect(f.song->live.unlisted_clips.holds(ClipId{made->id()})).to_equal(false);
+	});
+
 	it("refuses to add a clip from nothing: no source and no unlisted clip under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Context ctx{*f.song, f.song->project};
