@@ -1773,6 +1773,12 @@ void report() {
 		if (!g_overdubBegan) {
 			g_report.fail("OVERDUB the overdub never began recording, so nothing was tested");
 		}
+		// The render's next overdub reaches the model through the channel, never a list the render writes
+		const deluge::channel::MadeClipCounts made = deluge::channel::made_clip_counts();
+		printf("RS-OVERDUB-CHANNEL render_overdubs=%u listed_early=%u\n", made.render_overdubs, made.listed_early);
+		if (made.render_overdubs == 0 || made.listed_early != 0) {
+			g_report.fail("OVERDUB-CHANNEL the render's overdub did not come through the channel");
+		}
 #if ALPHA_OR_BETA_VERSION
 		// Undo steps opened and records made on the render (said, not compared with the baseline)
 		printf("RS-UNDO-RENDER calls=%u\n", deluge::modulation::renderUndoCalls);

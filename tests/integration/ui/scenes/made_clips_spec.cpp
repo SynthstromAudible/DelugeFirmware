@@ -115,6 +115,49 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(pending_of(*g.song).size()).to_equal(std::size_t{0});
 		expect(deluge::channel::has_made_clip_room()).to_equal(true);
 	});
+
+	it("finds a pending overdub not yet handed in, as the overdub look-ups do", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(true);
+		expect(f.song->getPendingOverdubWithOutput(f.instrument)).to_equal(overdub);
+		deluge::channel::hand_in_made_clips(*f.song);
+		expect(f.song->getPendingOverdubWithOutput(f.instrument)).to_equal(overdub);
+	});
+
+	it("drops a pending overdub still on the channel when pending overdubs are deleted", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		expect(f.song->deletePendingOverdubs()).to_equal(true);
+		expect(pending_of(*f.song).size()).to_equal(std::size_t{0});
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
+	});
+
+	it("skips a listed overdub noted for removal, and removes it at the commit", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* overdub = take_of(f);
+		overdub->isPendingOverdub = true;
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		    .to_equal(true);
+		deluge::channel::hand_in_made_clips(*f.song);
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{2});
+		expect(deluge::channel::note_dropped_clip(*overdub)).to_equal(true);
+		expect(deluge::channel::dropped(*overdub)).to_equal(true);
+		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
+		const deluge::project::ClipId id{overdub->id()};
+		deluge::channel::commit_instance_copies(*f.song);
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+		expect(f.song->project.topology.clips.contains(id)).to_equal(false);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
+	});
 });
 // clang-format on
 

@@ -305,17 +305,19 @@ void Session::doLaunch(bool isFillLaunch) {
 
 	deluge::fast_set<Output*> outputsLaunchedFor;
 
+	// The session clips the render made since the last commit, as this launch began: not those it makes as it goes,
+	// which take places the walks below have already passed, as an inserted clip's would
+	const deluge::channel::PendingMadeClips pendingAtLaunch = deluge::channel::pending_made_clips(*currentSong);
+
 	// First do a loop through all Clips seeing which ones are going to launch, so we can then go through again and
 	// deactivate those Outputs' other Clips
-	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
-		Clip* clip = currentSong->live.clips.session_clips[c];
-
+	const auto gather = [&](Clip* clip, int32_t c) {
 		if (isFillLaunch
 		    && (clip->fillEventAtTickCount <= 0
 		        || playbackHandler.lastSwungTickActioned < clip->fillEventAtTickCount)) {
 			/* This clip needs no action, since it is not a fill clip,
 			   or it is but it's not time to start it, or it's not armed at all. */
-			continue;
+			return;
 		}
 
 		// Just gather a tiny bit of other info while we're at it
@@ -332,7 +334,7 @@ void Session::doLaunch(bool isFillLaunch) {
 			    && output->getActiveClip()->launchStyle() != LaunchStyle::FILL) {
 				/* There's a non fill clip already on this output, don't launch */
 				clip->armState = ArmState::OFF;
-				continue;
+				return;
 			}
 
 			bool alreadyLaunchedFor = !outputsLaunchedFor.insert(output).second;
@@ -376,6 +378,19 @@ void Session::doLaunch(bool isFillLaunch) {
 				}
 			}
 		}
+	};
+	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
+		gather(currentSong->live.clips.session_clips[c], c);
+	}
+	{
+		// The session clips the render made since the last commit, at the places they will take
+		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		for (std::size_t i = pending.count; i > 0; i--) {
+			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+				gather(pending.clips[i - 1], pending.indexes[i - 1]);
+			}
+		}
 	}
 
 	// Normally it's enough that we set alreadyGotItsNewClip and isGettingSoloingClip on just the Outputs who have a
@@ -392,9 +407,7 @@ void Session::doLaunch(bool isFillLaunch) {
 	// Ok, now action all currently playing clips. This includes clips armed to start recording or stop - including ones
 	// which weren't actually armed to stop but need to stop in order to make way for other ones which were armed to
 	// start. But we can't action the starting of any Clips yet, until all stopping is done.
-	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
-		Clip* clip = currentSong->live.clips.session_clips[c];
-
+	const auto action_playing = [&](Clip* clip, int32_t c) {
 		clip->wasActiveBefore = currentSong->isClipActive(clip);
 
 		// If active now (same as before cos we haven't changed it yet)...
@@ -406,7 +419,7 @@ void Session::doLaunch(bool isFillLaunch) {
 
 			if (isFillLaunch && clip->launchStyle() != LaunchStyle::FILL) {
 				/* For a fill launch, ignore all other clips */
-				continue;
+				return;
 			}
 
 			// If armed to solo...
@@ -543,6 +556,19 @@ stopOnlyIfOutputTaken:
 				// Otherwise, no action needed - this Clip can just keep being active
 			}
 		}
+	};
+	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
+		action_playing(currentSong->live.clips.session_clips[c], c);
+	}
+	{
+		// The session clips the render made since the last commit, at the places they will take
+		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		for (std::size_t i = pending.count; i > 0; i--) {
+			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+				action_playing(pending.clips[i - 1], pending.indexes[i - 1]);
+			}
+		}
 	}
 
 	// Now's the point where old linear recording has ended, and new is yet to begin. So separate any Actions, for
@@ -553,15 +579,13 @@ stopOnlyIfOutputTaken:
 	bool anyLinearRecordingAfter = false;
 
 	// Now action the launching of Clips
-	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
-		Clip* clip = currentSong->live.clips.session_clips[c];
-
+	const auto launch = [&](Clip* clip, int32_t c) {
 		if (isFillLaunch
 		    && (clip->fillEventAtTickCount <= 0
 		        || playbackHandler.lastSwungTickActioned < clip->fillEventAtTickCount)) {
 			// In fill launches, ignore everything except fill clips that are launching
 			// this very moment.
-			continue;
+			return;
 		}
 
 		// Once we laucnh a fill clip, reset its fill event tick count otherwise it will
@@ -666,6 +690,19 @@ doNormalLaunch:
 		if (clip->launchStyle() != LaunchStyle::FILL && clipActiveAfter != (clip->section() == lastSectionArmed)
 		    && currentSong->project.arrangement.sections[clip->section()].num_repetitions != LAUNCH_EXCLUSIVE) {
 			sectionWasJustLaunched = false;
+		}
+	};
+	for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
+		launch(currentSong->live.clips.session_clips[c], c);
+	}
+	{
+		// The session clips the render made since the last commit, at the places they will take
+		const deluge::channel::PendingMadeClips& pending = pendingAtLaunch;
+		for (std::size_t i = pending.count; i > 0; i--) {
+			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			    && !deluge::channel::dropped(*pending.clips[i - 1])) {
+				launch(pending.clips[i - 1], pending.indexes[i - 1]);
+			}
 		}
 	}
 

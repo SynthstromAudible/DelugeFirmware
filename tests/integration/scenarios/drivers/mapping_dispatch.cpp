@@ -71,6 +71,7 @@
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -1020,8 +1021,9 @@ std::string cloneLeg(Stage& s) {
 }
 
 /// Writes the render makes to the table are held for the app loop and land in order. A pending overdub deleted on the
-/// song's tick (Song::deletePendingOverdubs, as Session's launch handling calls it) leaves its clip's mute command in
-/// the table until the refresh drops it; a clone held and then a forget of the clone end with the clone's knobs gone.
+/// song's tick (Song::deletePendingOverdubs, as Session's launch handling calls it) is noted for the next commit, which
+/// removes it; its clip's mute command stays in the table until the refresh drops it. A clone held and then a forget of
+/// the clone end with the clone's knobs gone.
 std::string renderWritesLeg(Stage& s) {
 	ClipArray& clips = s.song.live.clips.session_clips;
 	Clip* clip = clips[1];
@@ -1035,11 +1037,15 @@ std::string renderWritesLeg(Stage& s) {
 	deluge::memory::noteRenderBlock(true); // the song's tick, on the render
 	(void)s.song.deletePendingOverdubs();
 	deluge::memory::noteRenderBlock(false);
-	if (what.empty() && std::ranges::find(clips, clip) != clips.end()) {
-		what = "the pending overdub was not deleted";
+	if (what.empty() && !deluge::channel::dropped(*clip)) {
+		what = "the render did not note the pending overdub for removal";
 	}
 	if (what.empty() && s.song.project.mappings.find(mute) == nullptr) {
 		what = "the render wrote the table: the deleted clip's mute command is gone before the refresh";
+	}
+	deluge::channel::commit_instance_copies(s.song); // the app loop's commit removes it
+	if (what.empty() && std::ranges::find(clips, clip) != clips.end()) {
+		what = "the commit did not remove the pending overdub";
 	}
 	if (what.empty() && !deluge::mappingIndexStale()) {
 		what = "the delete left nothing for the refresh";

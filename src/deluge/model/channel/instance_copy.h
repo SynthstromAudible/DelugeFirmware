@@ -135,6 +135,21 @@ void hand_in_made_clips(::Song& song);
 ///        them.
 void free_pending_made_clips(::Song& song);
 
+/// @brief [render] or [interaction] Notes @p clip, a pending overdub (listed, or still pending here), for removal at
+/// the
+///        next commit, which records no undo for it: the render, which may neither write the lists nor free a clip,
+///        discards one this way. The caller has disarmed it.
+/// @return Whether it was noted (false with no room: counted).
+bool note_dropped_clip(Clip& clip);
+
+/// @brief [render] or [interaction] Whether @p clip is noted for removal: the walks that look for pending overdubs skip
+///        it.
+[[nodiscard]] bool dropped(const Clip& clip);
+
+/// @brief [interaction] Takes @p clip, still pending, off the channel; the caller frees it.
+/// @return Whether it was pending.
+bool drop_made_clip(Clip& clip);
+
 /// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);
 

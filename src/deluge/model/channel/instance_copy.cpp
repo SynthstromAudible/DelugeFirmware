@@ -122,6 +122,10 @@ struct MadeClip {
 /// The pending made clips: written by the render, read and emptied by the interaction tier with the render held off.
 std::array<MadeClip, kPendingMadeClips> g_made{};
 std::atomic<uint8_t> g_made_count{0};
+/// The clips noted for removal at the next commit: written by the render or the interaction tier, emptied by the
+/// commit, with the render held off.
+std::array<Clip*, kPendingMadeClips> g_dropped{};
+std::atomic<uint8_t> g_dropped_count{0};
 
 void count_overflow() noexcept {
 	g_overflows.fetch_add(1, std::memory_order_relaxed);
@@ -314,8 +318,14 @@ void arm_or_end_instance_copies(::Song& song) {
 	}
 }
 
+namespace {
+void remove_dropped_clips(::Song& song);
+} // namespace
+
 void commit_instance_copies(::Song& song) {
-	// The clips the render made for its takes come into the model before the instances that play them
+	// The pending overdubs discarded since the last commit go first, then the clips made come into the model before the
+	// instances that play them
+	remove_dropped_clips(song);
 	hand_in_made_clips(song);
 	if (g_table.held() == 0) {
 		return;
@@ -489,6 +499,74 @@ void finish_take(::Song& song) {
 	}
 	g_added.clear();
 }
+
+bool note_dropped_clip(Clip& clip) {
+	CopyWrite write;
+	const uint8_t count = g_dropped_count.load(std::memory_order_relaxed);
+	if (std::ranges::contains(std::span{g_dropped.data(), count}, &clip)) {
+		return true;
+	}
+	if (count == kPendingMadeClips) {
+		count_overflow();
+		return false;
+	}
+	g_dropped[count] = &clip;
+	g_dropped_count.store(count + 1, std::memory_order_release);
+	return true;
+}
+
+bool dropped(const Clip& clip) {
+	if (g_dropped_count.load(std::memory_order_acquire) == 0) {
+		return false;
+	}
+	CopyWrite write;
+	return std::ranges::contains(std::span{g_dropped.data(), g_dropped_count.load(std::memory_order_relaxed)}, &clip);
+}
+
+bool drop_made_clip(Clip& clip) {
+	if (g_made_count.load(std::memory_order_acquire) == 0) {
+		return false;
+	}
+	AudioExcludedSection section;
+	const uint8_t now = g_made_count.load(std::memory_order_relaxed);
+	const auto at =
+	    std::find_if(g_made.begin(), g_made.begin() + now, [&](const MadeClip& entry) { return entry.clip == &clip; });
+	if (at == g_made.begin() + now) {
+		return false;
+	}
+	std::copy(at + 1, g_made.begin() + now, at);
+	g_made_count.store(now - 1, std::memory_order_release);
+	return true;
+}
+
+namespace {
+
+/// [interaction] Removes the clips noted for removal: one still pending is taken off the channel and freed, a listed
+/// one leaves the session as the delete of a pending overdub does.
+void remove_dropped_clips(::Song& song) {
+	if (g_dropped_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	std::array<Clip*, kPendingMadeClips> going{};
+	uint8_t count = 0;
+	{
+		AudioExcludedSection section;
+		count = g_dropped_count.load(std::memory_order_relaxed);
+		std::copy_n(g_dropped.begin(), count, going.begin());
+		g_dropped_count.store(0, std::memory_order_release);
+	}
+	for (uint8_t i = 0; i < count; i++) {
+		Clip& clip = *going[i];
+		if (drop_made_clip(clip)) {
+			song.deleteClipObject(&clip, false, InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
+		}
+		else if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
+			song.removeSessionClip(&clip, at, true); // as deletePendingOverdubs removes one: no undo, the history kept
+		}
+	}
+}
+
+} // namespace
 
 bool note_made_clip(Clip& clip, model::ClipList list, int32_t index, MadeKind kind) {
 	CopyWrite write;
