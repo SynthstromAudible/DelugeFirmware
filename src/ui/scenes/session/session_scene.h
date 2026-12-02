@@ -172,7 +172,8 @@ public:
 	///        (legacy's `renderMainPads` and `renderSidebar` into `PadLEDs::imageStore`, and `renderRow` for one row of
 	///        the rows layout's collapse).
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
-	[[nodiscard]] views::grid::SessionGrid present_grid() const;
+	/// @param with_cells Whether the main pads' cells are worked out (none under the performance view, whose they are).
+	[[nodiscard]] views::grid::SessionGrid present_grid(bool with_cells = true) const;
 	/// @brief The playhead: in the grid, the launch countdown over the top row (legacy's
 	///        `potentiallyRenderClipLaunchPlayhead`, with the community setting on); in the rows, each clip's tick
 	///        square where it plays (`SessionView::graphicsRoutine`).
@@ -302,6 +303,11 @@ private:
 		project::TrackKind kind = project::TrackKind::SYNTH;
 	};
 	std::optional<PendingTrack> pending_track_;
+	/// @brief The session's clips as the present steps read them: fetched once at a render's start and read from there
+	///        until it ends, asked afresh outside one.
+	[[nodiscard]] const std::vector<bind::SessionClipFact>& clips_now() const;
+	mutable std::vector<bind::SessionClipFact> clips_now_;
+	bool rendering_ = false; ///< inside a render, which fetched `clips_now_`
 	/// @brief New Clip Type, up while the grid's new-track pad that opened it is held (legacy's
 	/// `UI_MODE_CREATING_CLIP`):
 	///        its option, the window's first row, and what the clip will be once a type is chosen.

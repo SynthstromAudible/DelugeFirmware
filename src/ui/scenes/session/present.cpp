@@ -91,7 +91,7 @@ views::grid::TrackSidebar SessionScene::present_rows_sidebar() const {
 	if (f == nullptr) {
 		return d;
 	}
-	const auto clips = f->clips();
+	const auto& clips = clips_now();
 	const bool any_soloing = f->any_soloing();
 	const bool arm_flash = f->arm_flash_on();
 	const bool flash = learn_flash();
@@ -136,7 +136,7 @@ views::grid::SessionRows SessionScene::present_rows() const {
 		return d;
 	}
 	d.sidebar = present_rows_sidebar();
-	const auto clips = f->clips();
+	const auto& clips = clips_now();
 	const bool flash = learn_flash();
 	const int32_t scroll = f->rows_scroll();
 	for (int32_t y = 0; y < kRows; ++y) {
@@ -187,7 +187,7 @@ views::oled::SessionMain SessionScene::present_oled() const {
 	// The held clip's screen only while the hold is the one mode up: X held over it shows the resting screen, as
 	// legacy's exact test of its mode does.
 	if (held_ && !x_enc_held_) {
-		for (const bind::SessionClipFact& c : f->clips()) {
+		for (const bind::SessionClipFact& c : clips_now()) {
 			if (c.clip != held_->clip) {
 				continue;
 			}
@@ -222,7 +222,15 @@ views::oled::SessionMain SessionScene::present_oled() const {
 	return views::oled::SessionResting{.tempo = w.tempo, .song_name = w.song_name, .root_and_scale = w.root_and_scale};
 }
 
-views::grid::SessionGrid SessionScene::present_grid() const {
+const std::vector<bind::SessionClipFact>& SessionScene::clips_now() const {
+	if (!rendering_) {
+		const bind::SessionFacts* const f = facts();
+		clips_now_ = f != nullptr ? f->clips() : std::vector<bind::SessionClipFact>{};
+	}
+	return clips_now_;
+}
+
+views::grid::SessionGrid SessionScene::present_grid(bool with_cells) const {
 	views::grid::SessionGrid d{};
 	const bind::SessionFacts* const f = facts();
 	if (f == nullptr) {
@@ -240,6 +248,21 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 	std::optional<bind::MacroFact> selected;
 	if (macros_mode && selected_macro_ >= 0 && macros != nullptr) {
 		selected = macros->macro(static_cast<uint8_t>(selected_macro_));
+	}
+	// Each cell's clip, the first on its track and section in the session's order (`clip_at`'s), found in one pass.
+	std::array<std::array<const bind::SessionClipFact*, kMainColumns>, kRows> cells{};
+	if (with_cells) {
+		for (const bind::SessionClipFact& c : clips_now()) {
+			const auto column = std::ranges::find(tracks, c.output_id);
+			if (column == tracks.end()) {
+				continue;
+			}
+			const auto x = static_cast<int32_t>(column - tracks.begin()) - scroll_x;
+			const int32_t y = (kRows - 1) - (static_cast<int32_t>(c.section) - scroll_y);
+			if (x >= 0 && x < kMainColumns && y >= 0 && y < kRows && cells[y][x] == nullptr) {
+				cells[y][x] = &c;
+			}
+		}
 	}
 	for (int32_t y = 0; y < kRows; ++y) {
 		const int32_t section = (kRows - 1 - y) + scroll_y;
@@ -259,13 +282,9 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 			    .learning = learning(services::LearnTarget::section(static_cast<uint8_t>(section))),
 			};
 		}
-		for (int32_t x = 0; x < kMainColumns; ++x) {
-			const int32_t track = x + scroll_x;
-			if (track >= std::ssize(tracks)) {
-				continue;
-			}
-			const std::optional<bind::SessionClipFact> c = f->clip_at(tracks[track], static_cast<uint8_t>(section));
-			if (!c) {
+		for (int32_t x = 0; with_cells && x < kMainColumns; ++x) {
+			const bind::SessionClipFact* const c = cells[y][x];
+			if (c == nullptr) {
 				continue;
 			}
 			// The pulse's clip is drawn in its colour (legacy's `gridSelectedClipRenderedColour`), which holds still
@@ -344,7 +363,7 @@ views::grid::Playhead SessionScene::present_playhead() const {
 	}
 	// The rows: each clip's square where it plays, at the song's zoom and the clip's own scroll; a record with no clock
 	// at the last column; red while it records linearly.
-	const auto clips = f->clips();
+	const auto& clips = clips_now();
 	const int32_t scroll = f->rows_scroll();
 	const bind::SessionNavigation nav = f->navigation();
 	timeline::TimelineState at{};
@@ -384,7 +403,26 @@ gfx::grid::PadGrid SessionScene::transition_pads() {
 	return grid;
 }
 
+namespace {
+/// @brief The session's clips fetched once for the render it spans.
+class RenderClips {
+public:
+	RenderClips(bool& rendering, std::vector<bind::SessionClipFact>& clips, const bind::SessionFacts* f)
+	    : rendering_(rendering) {
+		clips = f != nullptr ? f->clips() : std::vector<bind::SessionClipFact>{};
+		rendering_ = true;
+	}
+	~RenderClips() { rendering_ = false; }
+	RenderClips(const RenderClips&) = delete;
+	RenderClips& operator=(const RenderClips&) = delete;
+
+private:
+	bool& rendering_;
+};
+} // namespace
+
 void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
+	const RenderClips render{rendering_, clips_now_, facts()};
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		views::grid::session_grid(frame, present_grid());
 		// Last, over the whole image, as the driver applies legacy's tick squares on the way out.
@@ -400,10 +438,10 @@ void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {
 	if (f == nullptr) {
 		return;
 	}
+	const RenderClips render{rendering_, clips_now_, f};
 	if (f->grid_layout()) {
 		// The grid's two columns as its own render draws them; the cells are the performance view's.
-		views::grid::SessionGrid sidebar = present_grid();
-		sidebar.cells = {};
+		const views::grid::SessionGrid sidebar = present_grid(false);
 		widgets::grid::GridFrame& side = frame;
 		for (int32_t y = 0; y < kRows; ++y) {
 			if (const auto* pad = std::get_if<widgets::grid::SectionPad>(&sidebar.sections[y])) {

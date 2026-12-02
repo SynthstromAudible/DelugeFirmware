@@ -63,7 +63,9 @@ struct CountdownFacts final : bind::SessionFacts {
 struct RowsFacts final : bind::SessionFacts {
 	std::array<bind::RowPlay, 4> plays{};
 	bind::SessionNavigation nav{.clip = {.x_scroll = 0, .x_zoom = 48}, .max_zoom = 1 << 20, .max_length = 1 << 20};
+	mutable int clips_asked = 0; ///< how many times `clips` was asked
 	[[nodiscard]] std::vector<bind::SessionClipFact> clips() const override {
+		++clips_asked;
 		std::vector<bind::SessionClipFact> out;
 		for (uint32_t i = 0; i < plays.size(); ++i) {
 			out.push_back(bind::SessionClipFact{.clip = ClipAddress{.clip_id = i + 1}, .output_id = i + 1});
@@ -264,6 +266,19 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 		scene.tick(10);
 		expect(writes.calls.size()).to_equal(size_t{2});
 		expect(writes.calls.empty() ? int64_t{-1} : writes.calls.back().value).to_equal(int64_t{0});
+		scene.set_ports(nullptr);
+	});
+
+	it("reads the session's clips once for a whole render of the pads", _ {
+		// Each fact carries the track's and the clip's names: one list per frame, not one per part of it.
+		RowsFacts facts;
+		bind::Ports ports{};
+		ports.session = &facts;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		facts.clips_asked = 0;
+		(void)scene.transition_pads();
+		expect(facts.clips_asked).to_equal(1);
 		scene.set_ports(nullptr);
 	});
 
