@@ -1,6 +1,8 @@
 cmake_path(SET SHARED_INCLUDE ${CMAKE_CURRENT_LIST_DIR})
 # Vendored headers (<gsl/gsl>) come from third_party/, as system includes.
 include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/third_party)
+# The CLAP headers (<clap/...>): the instrument boundary's ABI.
+include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/third_party/clap)
 
 add_subdirectory(plugin/types) # deluge_plugin_types: the host–plugin contract's data-only types
 add_subdirectory(base) # bottom of the stack; the layers below link it

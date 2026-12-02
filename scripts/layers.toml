@@ -122,6 +122,17 @@ may_include = [
     "serialization/",
     "base/panic.h",
 ]
+# The vendored CLAP headers, the instrument boundary's ABI (plugin/clap includes them as <clap/...>).
+system = [
+    "clap/ext/audio-ports.h",
+    "clap/ext/note-ports.h",
+    "clap/ext/params.h",
+    "clap/ext/state.h",
+    "clap/events.h",
+    "clap/host.h",
+    "clap/plugin.h",
+    "clap/process.h",
+]
 
 # The arpeggiator's params: one table for every arp's owner, and the values an arp plays by.
 [[library]]
