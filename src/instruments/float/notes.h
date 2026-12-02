@@ -59,13 +59,16 @@ struct Note {
 	}
 };
 
-/// @brief The sounding notes, at most kNotes; the oldest is reused when full (its voices still fade as stolen).
+/// @brief The sounding notes, at most kNotes (every voice of every layer); when full the oldest is taken over.
 class NoteMap {
 public:
-	static constexpr std::size_t kNotes = 32;
+	static constexpr std::size_t kNotes = kMaxLayers * kMaxPolyphony;
 
 	/// @brief A new note for @p on.
-	Note& start(const plugin::NoteOn& on) {
+	/// @param evicted Set to the live note taken over when the map was full (its live flag set), for the caller to
+	/// fade and end; else its live flag is clear.
+	Note& start(const plugin::NoteOn& on, Note& evicted) {
+		evicted = Note{};
 		Note* slot = nullptr;
 		for (Note& n : notes_) {
 			if (!n.live) {
@@ -76,6 +79,7 @@ public:
 		if (slot == nullptr) {
 			slot = &notes_[next_reuse_];
 			next_reuse_ = (next_reuse_ + 1) % kNotes;
+			evicted = *slot;
 		}
 		*slot = Note{.note_id = on.note_id, .port = on.port, .channel = on.channel, .key = on.key, .live = true};
 		return *slot;

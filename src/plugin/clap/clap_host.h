@@ -69,6 +69,12 @@ public:
 		}
 		return fallback_allocate(bytes, align);
 	}
+	/// @brief Asks for the plugin's on_main_thread (CLAP's request_callback); any thread.
+	void request_main() {
+		if (host_ != nullptr && host_->request_callback != nullptr) {
+			host_->request_callback(host_);
+		}
+	}
 	/// @brief Returns memory allocate() gave. Main thread only.
 	void free(void* p) {
 		if (p == nullptr) {

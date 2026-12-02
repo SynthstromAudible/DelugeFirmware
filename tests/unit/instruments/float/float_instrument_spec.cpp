@@ -8,6 +8,8 @@
 
 #include "test_host.h"
 
+#include <array>
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -226,6 +228,127 @@ describe float_instrument("the float instrument", ${
 		TestHost& host = rig->host;
 		rig->inst.deactivate();
 		expect(host.allocations.size()).to_equal(std::size_t{0});
+	});
+
+	it("keeps a playing pool when a second state replaces one not yet taken", _ {
+		DirectRig rig{state_of(routed_sound(), 8)};
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		std::ignore = run(rig, s, 1);
+		sfp::WarpSound triangle = routed_sound();
+		triangle.osc[0].shape = warp::Shape::TRIANGLE;
+		expect(rig.inst.set_state(state_of(triangle, 8))).to_equal(true); // keeps the playing pool
+		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true); // undoes that, a new pool
+		expect(rig.host.allocations.size()).to_equal(std::size_t{2}); // the playing pool is still held
+		const Run after = run(rig, {}, 4);
+		expect(after.ends.size()).to_equal(std::size_t{1}); // the old pool's note faded and ended
+		rig.inst.on_main_thread();
+		expect(rig.host.allocations.size()).to_equal(std::size_t{1});
+	});
+
+	it("lets a second state wait while the first's fade runs, and frees both", _ {
+		DirectRig rig{state_of(routed_sound(), 8)};
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		std::ignore = run(rig, s, 1);
+		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true);
+		std::ignore = run(rig, {}, 1); // the switch: the old pool fades
+		expect(rig.inst.set_state(state_of(routed_sound(), 2))).to_equal(true);
+		const Run after = run(rig, {}, 4);
+		expect(after.ends.size()).to_equal(std::size_t{1});
+		expect(rig.host.main_requests).to_be_greater_than(0U);
+		rig.inst.on_main_thread();
+		expect(rig.host.allocations.size()).to_equal(std::size_t{1});
+	});
+
+	it("keeps row params set before activation", _ {
+		TestHost host;
+		Direct inst;
+		std::ignore = inst.set_state(state_of(routed_sound()));
+		plugin::ProcessOut none{};
+		const std::array<plugin::Event, 1> early{param(WarpParam::OSC1_LEVEL, 0.2f)};
+		std::ignore = inst.process({.frames = 0, .events = early}, none);
+		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = kBlock}, host);
+		expect(inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::OSC1_LEVEL)})).to_equal(0.2f);
+		inst.deactivate();
+	});
+
+	it("clamps a row param to its range", _ {
+		DirectRig rig{state_of(routed_sound())};
+		Script s;
+		s[0] = {param(WarpParam::RESONANCE, 0.f)};
+		std::ignore = run(rig, s, 1);
+		expect(rig.inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::RESONANCE)})).to_equal(0.5f);
+	});
+
+	it("ends a note no layer plays at once, booking nothing", _ {
+		Direct::State st = state_of(routed_sound());
+		st.layers[0].keys = {.low = 0, .high = 59};
+		DirectRig rig{st};
+		Script s;
+		s[0] = {note_on(0, 4, 72)};
+		const Run r = run(rig, s, 1);
+		expect(r.ends.size()).to_equal(std::size_t{1});
+		expect(r.ends[0].note_id).to_equal(4);
+		expect(rig.host.admitted.size()).to_equal(std::size_t{0});
+	});
+
+	it("ends a note choked in its own block", _ {
+		DirectRig rig{state_of(routed_sound())};
+		Script s;
+		s[0] = {note_on(0, 5, 60), {.offset = 0, .body = plugin::NoteChoke{.note_id = 5}}};
+		const Run r = run(rig, s, 4);
+		expect(r.ends.size()).to_equal(std::size_t{1});
+		expect(r.ends[0].note_id).to_equal(5);
+	});
+
+	it("ends both notes when two start in one block on one voice", _ {
+		DirectRig rig{state_of(routed_sound(), 1)};
+		Script s;
+		s[0] = {note_on(0, 1, 60), note_on(0, 2, 62)};
+		s[1] = {note_off(0, 2)};
+		const Run r = run(rig, s, 200);
+		expect(r.ends.size()).to_equal(std::size_t{2});
+	});
+
+	it("fades a choke whole over blocks shorter than the fade", _ {
+		DirectRig rig{state_of(routed_sound())}; // fades last one 64-sample block
+		constexpr uint32_t kShort = 16;
+		std::vector<float> left(kShort);
+		std::vector<float> right(kShort);
+		plugin::NoteEnds<64> ends;
+		const std::array<plugin::Event, 1> on{note_on(0, 1, 60)};
+		const std::array<plugin::Event, 1> choke{{{.offset = 0, .body = plugin::NoteChoke{.note_id = 1}}}};
+		plugin::ProcessOut out{.left = left, .right = right, .note_ends = &ends};
+		std::ignore = rig.inst.process({.frames = kShort, .events = on}, out);
+		for (int b = 0; b < 16; ++b) {
+			std::ignore = rig.inst.process({.frames = kShort}, out);
+		}
+		std::ignore = rig.inst.process({.frames = kShort, .events = choke}, out);
+		std::size_t blocks = 0;
+		float last = 0.f;
+		while (ends.ends().empty() && blocks < 32) {
+			last = std::abs(left[kShort - 1]);
+			std::ignore = rig.inst.process({.frames = kShort}, out);
+			++blocks;
+		}
+		expect(ends.ends().size()).to_equal(std::size_t{1});
+		expect(blocks).to_be_greater_than(std::size_t{2}); // still sounding after the choke's own short block
+		expect(last).to_be_less_than(0.01f);              // and faded out before it ended
+	});
+
+	it("books a kept pool at its new sound's cost", _ {
+		DirectRig rig{state_of(routed_sound())};
+		sfp::WarpSound super = routed_sound();
+		super.osc[0].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::SUPER};
+		expect(rig.inst.set_state(state_of(super))).to_equal(true);
+		std::ignore = run(rig, {}, 1);
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		std::ignore = run(rig, s, 1);
+		const sfp::CostTable c = sfp::warp_costs_for(super);
+		expect(rig.host.admitted.back())
+		    .to_equal(static_cast<uint32_t>((c.mono * static_cast<float>(kBlock)) + 3200.f));
 	});
 
 	it("round-trips its state through the codec", _ {

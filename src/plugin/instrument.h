@@ -100,6 +100,7 @@ concept instrument_host = requires(H& host, const H& c, uint32_t cycles, std::si
 	{ c.clock() } -> std::same_as<uint32_t>;
 	{ host.allocate(bytes, bytes, where) } -> std::same_as<void*>;
 	host.free(p);
+	host.request_main(); ///< any tier: asks for the instrument's on_main_thread() soon
 	{ host.request(kind, path) } -> std::same_as<ResourceHandle>;
 	host.release(handle);
 	{ c.view(handle) } -> std::same_as<const void*>;
@@ -121,8 +122,9 @@ concept budgeted = requires(I& inst, const I& rated, CullKind kind, bool skip) {
 /// @details activate, deactivate and set_state run on the interaction tier (CLAP's main thread) and may allocate
 /// through the host; start_processing, stop_processing and process run on the audio tier and never allocate.
 /// set_state returns false, the state unchanged, when it cannot get the memory the state needs; state() is the state
-/// last set. A process of 0 frames applies its param events and renders nothing (CLAP's params flush); it is valid
-/// on either tier, active or not, while no block is processing.
+/// last set. on_main_thread() is the interaction tier's call the instrument asked for through its host's
+/// request_main(). A process of 0 frames applies its param events and renders nothing (CLAP's params flush); it is
+/// valid on either tier, active or not, while no block is processing.
 template <class I, class H>
 concept instrument = InstrumentPlugin<I> && instrument_host<H> && budgeted<I>
                      && requires(I& inst, const I& c, const I::State& state, const Activate& activate, H& host,
@@ -134,6 +136,7 @@ concept instrument = InstrumentPlugin<I> && instrument_host<H> && budgeted<I>
 	                        inst.deactivate();
 	                        { inst.set_state(state) } -> std::same_as<bool>;
 	                        inst.start_processing();
+	                        inst.on_main_thread();
 	                        inst.stop_processing();
 	                        { inst.process(in, out) } -> std::same_as<Status>;
                         };

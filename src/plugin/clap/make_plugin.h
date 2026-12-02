@@ -34,6 +34,7 @@
 #include <clap/process.h>
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
 #include <cstdint>
 #include <cstdlib>
@@ -82,7 +83,7 @@ public:
 			return self(p).process(*process);
 		};
 		plugin_.get_extension = [](const clap_plugin_t* p, const char* id) { return self(p).extension(id); };
-		plugin_.on_main_thread = [](const clap_plugin_t* /*p*/) {};
+		plugin_.on_main_thread = [](const clap_plugin_t* p) { self(p).main_thread(); };
 	}
 	ClapPlugin(const ClapPlugin&) = delete;
 	ClapPlugin& operator=(const ClapPlugin&) = delete;
@@ -92,6 +93,8 @@ public:
 		if (active_) {
 			deactivate();
 		}
+		delete mailbox_.exchange(nullptr);  // NOLINT(cppcoreguidelines-owning-memory)
+		delete returned_.exchange(nullptr); // NOLINT(cppcoreguidelines-owning-memory)
 	}
 
 	/// @return The plugin CLAP calls.
@@ -156,6 +159,13 @@ private:
 			return CLAP_PROCESS_ERROR;
 		}
 		gather(process.in_events);
+		take_loaded();
+		if (process.frames_count == 0) {
+			// No audio, only events: the params are applied, as a flush would.
+			ProcessOut out{};
+			std::ignore = inst_.process({.frames = 0, .events = events_.events()}, out);
+			return CLAP_PROCESS_CONTINUE;
+		}
 		float* left = process.audio_outputs[0].data32[0];
 		float* right = process.audio_outputs[0].data32[1];
 		const std::span<const Event> all = events_.events();
@@ -294,16 +304,61 @@ private:
 			}
 			std::ignore = flushed_.push({.offset = 0, .body = ParamValue{.id = ParamId{id}, .value = v}});
 		}
+		if (!active_) {
+			// No block is processing: the values land now, and the host is told.
+			ProcessOut out{};
+			std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
+			rescan_values();
+			return true;
+		}
+		// The audio thread may be processing: the values go through the mailbox to the start of its next block, which
+		// asks for on_main_thread to tell the host.
+		free_returned();
+		auto* list = new EventList<kMaxBlockEvents>(flushed_); // NOLINT(cppcoreguidelines-owning-memory): the mailbox's
+		delete mailbox_.exchange(list, std::memory_order_acq_rel); // NOLINT(cppcoreguidelines-owning-memory)
+		return true;
+	}
+
+	/// The audio thread: values a load left in the mailbox, applied before the block's events; the list goes back for
+	/// the main thread to free, and the host is asked to rescan.
+	void take_loaded() {
+		if (returned_.load(std::memory_order_acquire) != nullptr) {
+			return; // the main thread has not freed the last one: take this one next block
+		}
+		EventList<kMaxBlockEvents>* list = mailbox_.exchange(nullptr, std::memory_order_acq_rel);
+		if (list == nullptr) {
+			return;
+		}
 		ProcessOut out{};
-		std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
-		// The host shows the restored values: CLAP asks a plugin whose values changed outside processing to say so.
+		std::ignore = inst_.process({.frames = 0, .events = list->events()}, out);
+		returned_.store(list, std::memory_order_release);
+		rescan_due_.store(true, std::memory_order_release);
+		host_.request_main();
+	}
+
+	/// The main thread frees the list the audio thread handed back.
+	void free_returned() {
+		delete returned_.exchange(nullptr, std::memory_order_acq_rel); // NOLINT(cppcoreguidelines-owning-memory)
+	}
+
+	/// Tells the host the param values changed outside processing: CLAP asks a plugin to say so.
+	void rescan_values() {
 		if (clap_host_ != nullptr && clap_host_->get_extension != nullptr) {
 			if (const auto* params =
 			        static_cast<const clap_host_params_t*>(clap_host_->get_extension(clap_host_, CLAP_EXT_PARAMS))) {
 				params->rescan(clap_host_, CLAP_PARAM_RESCAN_VALUES);
 			}
 		}
-		return true;
+	}
+
+	/// CLAP's on_main_thread: frees what the audio thread handed back, tells the host of loaded values, and gives the
+	/// instrument its turn (it frees what it retired).
+	void main_thread() {
+		free_returned();
+		if (rescan_due_.exchange(false, std::memory_order_acq_rel)) {
+			rescan_values();
+		}
+		inst_.on_main_thread();
 	}
 	bool decode(const serialization::Value& value, const CodecContext& context) {
 		typename Inst::State state = inst_.state();
@@ -457,7 +512,12 @@ private:
 	uint32_t piece_ = kMaxPiece;
 	EventList<kMaxBlockEvents> events_;
 	EventList<kMaxBlockEvents> piece_events_;
-	EventList<kMaxBlockEvents> flushed_; ///< A params flush's events (main thread; never while processing).
+	/// A load's values while active: the main thread posts a list, the audio thread takes it at a block's start and
+	/// hands it back through returned_ for the main thread to free.
+	std::atomic<EventList<kMaxBlockEvents>*> mailbox_{nullptr};
+	std::atomic<EventList<kMaxBlockEvents>*> returned_{nullptr};
+	std::atomic<bool> rescan_due_{false}; ///< Loaded values landed: on_main_thread tells the host.
+	EventList<kMaxBlockEvents> flushed_;  ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
 	uint32_t dropped_ = 0; ///< Events past kMaxBlockEvents, for a debugger.
 };

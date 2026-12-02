@@ -293,12 +293,57 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		const clap_plugin_t* plugin = make_plugin<Recorder>(&host.host, &kDescriptor);
 		plugin->init(plugin);
 		plugin->activate(plugin, 44100.0, 1, 128);
-		Rig rig; // for its buffers
+		std::array<float, 8> left{};
+		std::array<float, 8> right{};
+		std::array<float*, 2> channels{left.data(), right.data()};
+		clap_audio_buffer_t buffer{
+		    .data32 = channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
 		ClapList in;
 		ClapOut out;
-		rig.plugin->stop_processing(rig.plugin);
-		expect(rig.run(8, in, out)).to_equal(CLAP_PROCESS_ERROR);
+		const clap_process_t process{.steady_time = -1, .frames_count = 8, .transport = nullptr,
+		                             .audio_inputs = nullptr, .audio_outputs = &buffer, .audio_inputs_count = 0,
+		                             .audio_outputs_count = 1, .in_events = &in.list, .out_events = &out.list};
+		expect(plugin->process(plugin, &process)).to_equal(CLAP_PROCESS_ERROR);
 		plugin->destroy(plugin);
+	});
+
+	it("applies a block of no frames' params", _ {
+		Rig rig;
+		ClapList in;
+		ClapEvent param{};
+		param.value = {.header = header(CLAP_EVENT_PARAM_VALUE, sizeof(clap_event_param_value_t), 0), .param_id = 9,
+		               .cookie = nullptr, .note_id = -1, .port_index = -1, .channel = -1, .key = -1, .value = 6.0};
+		in.events.push_back(param);
+		ClapOut out;
+		std::ignore = rig.run(0, in, out);
+		expect(rig.recorder().nine).to_equal(6.f);
+	});
+
+	it("takes a load while active at the next block, and tells the host on the main thread", _ {
+		Rig rig;
+		const auto* state = static_cast<const clap_plugin_state_t*>(rig.plugin->get_extension(rig.plugin, CLAP_EXT_STATE));
+		std::string bytes = R"({"state":{"value":1},"params":{"9":8}})";
+		struct Reader {
+			std::string* bytes;
+			std::size_t at;
+		} reader{&bytes, 0};
+		clap_istream_t stream{.ctx = &reader, .read = [](const clap_istream_t* s, void* buffer, uint64_t size) {
+			                      auto& r = *static_cast<Reader*>(s->ctx);
+			                      const std::size_t n = std::min<std::size_t>(size, r.bytes->size() - r.at);
+			                      std::memcpy(buffer, r.bytes->data() + r.at, n);
+			                      r.at += n;
+			                      return static_cast<int64_t>(n);
+		                      }};
+		expect(state->load(rig.plugin, &stream)).to_equal(true);
+		expect(rig.recorder().nine).to_equal(2.f); // not yet: the audio thread takes it
+		ClapList in;
+		ClapOut out;
+		std::ignore = rig.run(8, in, out);
+		expect(rig.recorder().nine).to_equal(8.f);
+		expect(rig.host.callbacks_asked).to_be_greater_than(0U);
+		rig.plugin->on_main_thread(rig.plugin);
+		expect(rig.host.value_rescans).to_equal(1U);
+		expect(rig.recorder().main_thread_calls).to_equal(1U);
 	});
 });
 // clang-format on

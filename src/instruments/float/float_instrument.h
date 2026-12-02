@@ -125,7 +125,7 @@ public:
 		context_ = RowContext{.sample_rate = activate.sample_rate, .max_block = activate.max_block};
 		frames_ = activate.max_block;
 		Gen& g = gens_[0];
-		if (!g.build(state_, nullptr, host, context_)) {
+		if (!g.build(state_, nullptr, -1, host)) {
 			return false;
 		}
 		g.phase.store(Phase::CURRENT, std::memory_order_relaxed);
@@ -159,21 +159,27 @@ public:
 			return true;
 		}
 		reclaim();
+		// A generation handed over and not yet taken is undone first: its kept pools go back to the generation it was
+		// built from (the one playing), so the new one is built from that and nothing playing is ever freed.
+		const int replaced = pending_.exchange(-1, std::memory_order_acq_rel);
+		if (replaced >= 0) {
+			Gen& r = gens_[static_cast<std::size_t>(replaced)];
+			const int back = r.source;
+			r.unwind(back >= 0 ? &gens_[static_cast<std::size_t>(back)] : nullptr, *host_);
+			latest_ = back;
+			state_ = back >= 0 ? gens_[static_cast<std::size_t>(back)].requested : state_;
+		}
 		const int slot = free_generation();
 		if (slot < 0) {
 			return false;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(slot)];
 		Gen* from = latest_ >= 0 ? &gens_[static_cast<std::size_t>(latest_)] : nullptr;
-		if (!g.build(state, from, *host_, context_)) {
+		if (!g.build(state, from, latest_, *host_)) {
 			return false;
 		}
 		g.phase.store(Phase::BUILT, std::memory_order_relaxed);
-		const int replaced = pending_.exchange(slot, std::memory_order_acq_rel);
-		if (replaced >= 0) {
-			// Never taken by the audio tier: its own pools are not playing.
-			gens_[static_cast<std::size_t>(replaced)].free(*host_);
-		}
+		pending_.store(slot, std::memory_order_release);
 		latest_ = slot;
 		state_ = state;
 		return true;
@@ -181,6 +187,14 @@ public:
 
 	void start_processing() {}
 	void stop_processing() {}
+
+	/// @brief Frees the generations the audio tier retired (interaction tier: CLAP's on_main_thread, which the audio
+	/// tier asks for when it retires one).
+	void on_main_thread() {
+		if (host_ != nullptr) {
+			reclaim();
+		}
+	}
 
 	plugin::Status process(const plugin::ProcessIn& in, plugin::ProcessOut& out) {
 		if (in.frames == 0) {
@@ -191,7 +205,11 @@ public:
 			}
 			return status();
 		}
-		take_pending();
+		ends_ = out.note_ends;
+		// A new state waits while the one it replaced is still fading: one switch at a time, each fade whole.
+		if (fading_ < 0) {
+			take_pending();
+		}
 		if (current_ >= 0) {
 			gens_[static_cast<std::size_t>(current_)].read_tables(*host_);
 		}
@@ -201,20 +219,22 @@ public:
 		}
 		std::ranges::fill(out.left.first(in.frames), 0.f);
 		std::ranges::fill(out.right.first(in.frames), 0.f);
-		ends_ = out.note_ends;
 		if (current_ >= 0) {
 			render(gens_[static_cast<std::size_t>(current_)], in.frames, out, false);
 		}
 		if (fading_ >= 0) {
 			Gen& f = gens_[static_cast<std::size_t>(fading_)];
 			render(f, in.frames, out, true);
-			for (std::size_t l = 0; l < kMaxLayers; ++l) {
-				if (!f.layers[l].handed_on && f.layers[l].pool_address() != nullptr) {
-					notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
+			if (fading_live_parts(f) == 0) {
+				for (std::size_t l = 0; l < kMaxLayers; ++l) {
+					if (!f.layers[l].handed_on && f.layers[l].pool_address() != nullptr) {
+						notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
+					}
 				}
+				f.phase.store(Phase::RETIRED, std::memory_order_release);
+				fading_ = -1;
+				host_->request_main(); // to free it
 			}
-			f.phase.store(Phase::RETIRED, std::memory_order_release);
-			fading_ = -1;
 		}
 		ends_ = nullptr;
 		return status();
@@ -239,9 +259,10 @@ public:
 		const std::optional<Victim> v = victim(skip_leaving);
 		return v ? std::optional<uint32_t>{v->rating} : std::nullopt;
 	}
-	/// @brief Fades the voice cull_rating() rates over one block.
-	void cull(plugin::CullKind kind) {
-		const std::optional<Victim> v = victim(kind != plugin::CullKind::IMMEDIATE);
+	/// @brief Fades the voice cull_rating(true) rates. Every kind fades: a float voice's fade ends within a block, so a
+	/// voice already leaving is passed over rather than culled again.
+	void cull(plugin::CullKind /*kind*/) {
+		const std::optional<Victim> v = victim(true);
 		if (v) {
 			gens_[static_cast<std::size_t>(current_)].layers[v->layer].with_pool(
 			    [&](auto& pool) { pool.fade(v->voice); });
@@ -309,6 +330,7 @@ private:
 		using First = std::tuple_element_t<0, std::tuple<Rows...>>;
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
 			reset_layer_values<First>(l);
+			values_row_[l] = 0;
 			values_.level[l] = 1.f;
 			values_.pan[l] = 0.f;
 			shown_level_[l].store(1.f, std::memory_order_relaxed);
@@ -330,9 +352,6 @@ private:
 		if (p < 0) {
 			return;
 		}
-		if (fading_ >= 0) {
-			gens_[static_cast<std::size_t>(fading_)].phase.store(Phase::RETIRED, std::memory_order_release);
-		}
 		fading_ = current_;
 		current_ = p;
 		Gen& next = gens_[static_cast<std::size_t>(p)];
@@ -349,13 +368,16 @@ private:
 		start_layers(next);
 	}
 
-	/// A generation starts playing: a layer whose row changed takes its row's default values, and every pool gets
-	/// its Shared from the generation's sound (a kept pool's sound may have changed).
+	/// A generation starts playing: a layer whose values belong to another row takes its row's defaults (values set
+	/// for the same row, before activation or by a load, are kept), and every pool gets its Shared and costs from the
+	/// generation's sound (a kept pool's sound may have changed).
 	void start_layers(Gen& g) {
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
 			LayerRun<Rows...>& run = g.layers[l];
-			if (run.row_changed) {
+			const auto row = static_cast<int>(g.state.layers[l].engine.index());
+			if (values_row_[l] != row) {
 				with_row<Rows...>(g.state.layers[l].engine.index(), [&]<class R> { reset_layer_values<R>(l); });
+				values_row_[l] = row;
 			}
 			run.rebuild_shared(g.state.layers[l], values_.row[l], context_);
 		}
@@ -383,12 +405,29 @@ private:
 			return;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(current_)];
-		host_->admit(marginal_cost());
-		Note& note = notes_.start(e);
+		std::array<bool, kMaxLayers> plays{};
+		bool any = false;
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
 			const auto& layer = g.state.layers[l];
-			if (e.key < layer.keys.low || e.key > layer.keys.high || e.velocity < layer.velocities.low
-			    || e.velocity > layer.velocities.high) {
+			plays[l] = e.key >= layer.keys.low && e.key <= layer.keys.high && e.velocity >= layer.velocities.low
+			           && e.velocity <= layer.velocities.high;
+			any = any || plays[l];
+		}
+		if (!any) {
+			// No layer plays it: it ends as it starts, and books nothing.
+			report(Note{.note_id = e.note_id, .port = e.port, .channel = e.channel, .key = e.key});
+			return;
+		}
+		host_->admit(marginal_cost());
+		Note evicted;
+		Note& note = notes_.start(e, evicted);
+		if (evicted.live) {
+			// The note map was full: its oldest note fades and ends, so no voice is left that no note can release.
+			fade_note(g, evicted);
+			report(evicted);
+		}
+		for (std::size_t l = 0; l < g.layer_count; ++l) {
+			if (!plays[l]) {
 				continue;
 			}
 			g.layers[l].with_pool([&](auto& pool) {
@@ -396,10 +435,6 @@ private:
 				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity}, host_->clock());
 				note.voices[l] = {.pool = &pool, .voice = voice};
 			});
-		}
-		if (note.silent()) {
-			note.live = false;
-			report(note);
 		}
 	}
 	void on(const plugin::NoteOff& e) {
@@ -442,13 +477,50 @@ private:
 		if (local >= kMaxRowParams) {
 			return;
 		}
-		values_.row[layer][local] = e.value;
-		shown_[layer][local].store(e.value, std::memory_order_relaxed);
+		const float v = clamp_row_value(layer, local, e.value);
+		values_.row[layer][local] = v;
+		shown_[layer][local].store(v, std::memory_order_relaxed);
 		if (current_ >= 0) {
 			gens_[static_cast<std::size_t>(current_)].layers[layer].mark_param(plugin::ParamId{local});
 		}
 	}
 	void on(const plugin::ParamMod& /*e*/) {}
+
+	/// @p v held to the range of row param @p local of the row whose values layer @p layer holds.
+	[[nodiscard]] float clamp_row_value(uint32_t layer, uint32_t local, float v) const {
+		with_row<Rows...>(static_cast<std::size_t>(values_row_[layer]), [&]<class R> {
+			for (const plugin::FloatParam& p : R::params()) {
+				if (p.id.value == local) {
+					v = std::clamp(v, p.min, p.max);
+				}
+			}
+		});
+		return v;
+	}
+
+	/// Fades every voice @p note plays in @p g's pools.
+	void fade_note(Gen& g, const Note& note) {
+		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			const LayerVoice v = note.voices[l];
+			if (v.pool == nullptr) {
+				continue;
+			}
+			g.layers[l].with_pool([&](auto& pool) {
+				if (&pool == v.pool) {
+					pool.fade(v.voice);
+				}
+			});
+		}
+	}
+
+	/// The live parts of @p f's pools that no newer generation plays.
+	[[nodiscard]] static std::size_t fading_live_parts(const Gen& f) {
+		std::size_t n = 0;
+		for (std::size_t l = 0; l < f.layer_count; ++l) {
+			n += f.layers[l].handed_on ? 0 : f.layers[l].live_parts();
+		}
+		return n;
+	}
 
 	/// Calls `f(pool, voice)` for every voice of every note the event names, in the current generation's pools.
 	template <class F>
@@ -521,7 +593,8 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{}; ///< The params' values (audio tier).
+	LayerValues values_{};                     ///< The params' values (audio tier).
+	std::array<int, kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
 	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{}; ///< The same, for value().
 	std::array<std::atomic<float>, kMaxLayers> shown_level_{};
 	std::array<std::atomic<float>, kMaxLayers> shown_pan_{};

@@ -19,7 +19,7 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
-#include "memory/memory_allocator_interface.h"
+#include "memory/heaps.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/ext/memory.h"
 #include "plugin/clap/hosted.h"
@@ -41,17 +41,17 @@ namespace ifp = instruments::fp;
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
 
-/// @brief The bench's host: memory from the app's allocator (fast is on-chip), every note admitted, a counting clock,
-/// no resources.
+/// @brief The bench's host: memory from the app's heaps at the alignment asked (fast is on-chip, else SDRAM), every
+/// note admitted, a counting clock, no resources.
 struct BenchHost {
 	void admit(uint32_t /*cycles*/) {}
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++tick; }
-	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t /*align*/, plugin::Placement where) {
-		return where == plugin::Placement::FAST ? allocMaxSpeed(static_cast<uint32_t>(bytes))
-		                                        : delugeAlloc(static_cast<unsigned int>(bytes), false);
+	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
+		return where == plugin::Placement::FAST ? memory::alloc_fast(bytes, align) : memory::alloc_sdram(bytes, align);
 	}
-	void free(void* p) { delugeDealloc(p); }
+	void free(void* p) { memory::dealloc(p); }
+	void request_main() {}
 	[[nodiscard]] plugin::ResourceHandle request(plugin::ResourceKind /*kind*/, std::string_view /*path*/) {
 		return plugin::kNoResource;
 	}
@@ -62,12 +62,11 @@ struct BenchHost {
 
 /// @brief The same host as a clap_host_t: deluge.memory only (no budget: the adapter admits every note).
 const plugin::clap::DelugeMemory kBenchMemory{
-    .allocate = [](const clap_host_t* /*h*/, size_t bytes, size_t /*align*/, uint8_t placement) -> void* {
-	    return placement == static_cast<uint8_t>(plugin::Placement::FAST)
-	               ? allocMaxSpeed(static_cast<uint32_t>(bytes))
-	               : delugeAlloc(static_cast<unsigned int>(bytes), false);
+    .allocate = [](const clap_host_t* /*h*/, size_t bytes, size_t align, uint8_t placement) -> void* {
+	    return placement == static_cast<uint8_t>(plugin::Placement::FAST) ? memory::alloc_fast(bytes, align)
+	                                                                      : memory::alloc_sdram(bytes, align);
     },
-    .free = [](const clap_host_t* /*h*/, void* p) { delugeDealloc(p); },
+    .free = [](const clap_host_t* /*h*/, void* p) { memory::dealloc(p); },
 };
 const clap_host_t kBenchClapHost{.clap_version = CLAP_VERSION,
                                  .host_data = nullptr,

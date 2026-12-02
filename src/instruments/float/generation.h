@@ -86,11 +86,12 @@ void with_row(std::size_t index, const F& f) {
 template <class... Rows>
 struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
-	void* memory = nullptr;   ///< The pool's allocation; null when handed on from an older generation's.
-	uint8_t polyphony = 0;    ///< The pool's capacity.
-	bool handed_on = false;   ///< A newer generation plays this pool: this one must not fade or free it.
-	bool row_changed = false; ///< Its row differs from the layer's before it: its values reset at the switch.
-	bool dirty = false;       ///< A param its Shared holds changed.
+	/// The pool's allocation. The generation that plays the pool last frees it: one whose layer is handed on does not.
+	void* memory = nullptr;
+	uint8_t polyphony = 0;  ///< The pool's capacity.
+	bool handed_on = false; ///< A newer generation plays this pool: this one must not fade or free it.
+	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
+	bool dirty = false;     ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
 	std::array<plugin::ResourceHandle, 2> leases{plugin::kNoResource, plugin::kNoResource};
 	std::array<const void*, 2> views{};
@@ -194,15 +195,18 @@ struct LayerRun {
 		    },
 		    pool);
 	}
-	/// @brief Rebuilds and sets the pool's Shared from @p layer's sound and @p values (audio tier).
+	/// @brief Rebuilds and sets the pool's Shared and its bank costs from @p layer's sound and @p values (audio tier):
+	/// a kept pool's sound may have changed, and with it what its banks cost.
 	template <class Layer>
 	void rebuild_shared(const Layer& layer, std::span<const float> values, const RowContext& context) {
 		std::visit(
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    using R = P::Row;
-				    p.shared = R::shared_for(std::get<typename R::Sound>(layer.engine), values, context);
+				    const auto& sound = std::get<typename R::Sound>(layer.engine);
+				    p.shared = R::shared_for(sound, values, context);
 				    p.pool->set_shared(p.shared);
+				    p.pool->set_costs(R::costs_for(sound));
 			    }
 		    },
 		    pool);
@@ -253,56 +257,57 @@ struct LayerRun {
 /// @brief A state with its layers' pools.
 template <class... Rows>
 struct Generation {
-	State<Rows...> state{};
+	State<Rows...> state{};     ///< The state it plays (the audio tier writes its tables' views into it).
+	State<Rows...> requested{}; ///< The state as set (interaction tier only).
 	std::array<LayerRun<Rows...>, kMaxLayers> layers{};
 	std::size_t layer_count = 0;
+	int source = -1; ///< The generation it was built from (its inherited pools' source), or −1.
 	std::atomic<Phase> phase{Phase::FREE};
 
-	/// @brief Builds this generation for @p s (interaction tier): each layer keeps @p from's pool where its row and
-	/// polyphony are unchanged (marking @p from's handed on), else gets a new pool from @p host.
+	/// @brief Builds this generation for @p s (interaction tier): each layer keeps the pool of generation @p from_index
+	/// (@p from) where its row and polyphony are unchanged (marking that layer of @p from handed on), else gets a new
+	/// pool from @p host.
+	/// @details @p from may be playing: only what the interaction tier owns is read from it (which pool, its memory,
+	/// its polyphony); the audio tier's own fields (the Shared it last set, dirty marks, views) start afresh here.
 	/// @return false, with nothing kept or allocated, when memory runs out.
 	template <class H>
-	bool build(const State<Rows...>& s, Generation* from, H& host, const RowContext& /*context*/) {
+	bool build(const State<Rows...>& s, Generation* from, int from_index, H& host) {
 		state = s;
+		requested = s;
 		layer_count = std::clamp<std::size_t>(s.layer_count, 1, kMaxLayers);
-		std::array<bool, kMaxLayers> took{};
+		source = from != nullptr ? from_index : -1;
 		for (std::size_t l = 0; l < layer_count; ++l) {
 			const auto& layer = s.layers[l];
 			const std::size_t row = layer.engine.index();
 			const uint8_t polyphony = std::clamp<uint8_t>(layer.polyphony, 1, kMaxPolyphony);
 			const bool same_row = from != nullptr && l < from->layer_count && from->layers[l].pool.index() == row + 1;
 			if (same_row && from->layers[l].polyphony == polyphony) {
-				layers[l] = from->layers[l];
-				layers[l].handed_on = false;
-				layers[l].row_changed = false;
-				layers[l].leases = {plugin::kNoResource, plugin::kNoResource};
-				layers[l].views = {};
-				from->layers[l].handed_on = true;
-				took[l] = true;
+				inherit(l, from->layers[l]);
 				lease(l, host);
 				continue;
 			}
 			bool made = false;
 			with_row<Rows...>(row, [&]<class R> { made = make_pool<R>(l, layer, polyphony, host); });
 			if (!made) {
-				for (std::size_t k = 0; k < l; ++k) {
-					if (took[k]) {
-						from->layers[k].handed_on = false;
-						for (const plugin::ResourceHandle h : layers[k].leases) {
-							if (h != plugin::kNoResource) {
-								host.release(h);
-							}
-						}
-						layers[k] = {};
-					}
-				}
-				free(host);
+				unwind(from, host);
 				return false;
 			}
-			layers[l].row_changed = !same_row;
 			lease(l, host);
 		}
 		return true;
+	}
+
+	/// @brief Undoes a generation the audio tier never took (interaction tier): its inherited pools go back to @p from
+	/// (no longer handed on), its own pools are freed, its leases released.
+	template <class H>
+	void unwind(Generation* from, H& host) {
+		for (std::size_t l = 0; l < layers.size(); ++l) {
+			if (layers[l].inherited && from != nullptr) {
+				from->layers[l].handed_on = false;
+				layers[l].memory = nullptr; // from owns it again
+			}
+		}
+		free(host);
 	}
 
 	/// @brief Reads each layer's leased tables into its sound (audio tier); a layer whose view changed is marked dirty,
@@ -333,6 +338,13 @@ struct Generation {
 	void free(H& host) {
 		for (LayerRun<Rows...>& run : layers) {
 			if (!run.handed_on && run.memory != nullptr) {
+				std::visit(
+				    []<class P>(P& p) {
+					    if constexpr (!std::same_as<P, std::monostate>) {
+						    std::destroy_at(p.pool);
+					    }
+				    },
+				    run.pool);
 				host.free(run.memory);
 			}
 			for (const plugin::ResourceHandle h : run.leases) {
@@ -343,6 +355,7 @@ struct Generation {
 			run = {};
 		}
 		layer_count = 0;
+		source = -1;
 		phase.store(Phase::FREE, std::memory_order_relaxed);
 	}
 
@@ -356,6 +369,23 @@ struct Generation {
 	}
 
 private:
+	/// Layer @p l plays @p given's pool: only the pool's address, memory and capacity are taken (the interaction
+	/// tier's), and @p given is marked handed on.
+	void inherit(std::size_t l, LayerRun<Rows...>& given) {
+		layers[l] = {};
+		std::visit(
+		    [&]<class P>(const P& p) {
+			    if constexpr (!std::same_as<P, std::monostate>) {
+				    layers[l].pool = P{.pool = p.pool, .shared = {}};
+			    }
+		    },
+		    given.pool);
+		layers[l].memory = given.memory;
+		layers[l].polyphony = given.polyphony;
+		layers[l].inherited = true;
+		given.handed_on = true;
+	}
+
 	/// Leases layer @p l's tables: each oscillator its row reads one for, by the layer's path for it; the sound reads
 	/// none until the view arrives.
 	template <class H>

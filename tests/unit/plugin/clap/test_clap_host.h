@@ -94,7 +94,7 @@ struct TestClapHost {
 	                 .get_extension = nullptr,
 	                 .request_restart = [](const clap_host_t* /*h*/) {},
 	                 .request_process = [](const clap_host_t* /*h*/) {},
-	                 .request_callback = [](const clap_host_t* /*h*/) {}};
+	                 .request_callback = [](const clap_host_t* h) { ++of(h).callbacks_asked; }};
 
 	BudgetMode mode = BudgetMode::ALWAYS;
 	uint32_t capacity = 0;
@@ -115,7 +115,8 @@ struct TestClapHost {
 	std::vector<std::string> released;
 	uint32_t next_lease = 1;
 
-	uint32_t value_rescans = 0; ///< clap.params rescans asking for values.
+	uint32_t value_rescans = 0;   ///< clap.params rescans asking for values.
+	uint32_t callbacks_asked = 0; ///< request_callback calls.
 	clap_host_params_t params_ext{
 	    .rescan =
 	        [](const clap_host_t* h, clap_param_rescan_flags flags) {
@@ -240,6 +241,7 @@ struct Recorder {
 	}
 	void start_processing() {}
 	void stop_processing() {}
+	void on_main_thread() { ++main_thread_calls; }
 	Status process(const ProcessIn& in, ProcessOut& out) {
 		calls.push_back(in.frames);
 		for (const Event& e : in.events) {
@@ -274,6 +276,7 @@ struct Recorder {
 	std::optional<uint32_t> rating;
 	std::vector<CullKind> culled;
 	uint32_t voices = 3;
+	uint32_t main_thread_calls = 0;
 };
 
 } // namespace spec_clap

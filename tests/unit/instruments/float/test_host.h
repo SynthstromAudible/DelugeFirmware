@@ -79,6 +79,8 @@ struct TestHost {
 		}
 		return p;
 	}
+	void request_main() { ++main_requests; }
+	uint32_t main_requests = 0;
 	void free(void* p) {
 		allocations.erase(p);
 		::operator delete(p, std::align_val_t{64});

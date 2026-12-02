@@ -132,9 +132,10 @@ public:
 		return plugin_->process(plugin_, &process);
 	}
 
-	/// @brief Sets a param outside processing (CLAP's params flush). Main thread.
+	/// @brief Sets a param outside processing (CLAP's params flush). Main thread, while not processing: a processing
+	/// plugin takes param changes as events in its blocks. @return false when it cannot.
 	bool set_param(ParamId id, double value) {
-		if (params_ == nullptr) {
+		if (params_ == nullptr || processing_) {
 			return false;
 		}
 		in_[0] = to_clap(Event{.offset = 0, .body = ParamValue{.id = id, .value = static_cast<float>(value)}});

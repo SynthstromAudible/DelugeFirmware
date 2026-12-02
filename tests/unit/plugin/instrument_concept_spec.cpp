@@ -22,6 +22,7 @@ struct FakeHost {
 	[[nodiscard]] uint32_t clock() const { return 1; }
 	[[nodiscard]] void* allocate(std::size_t /*bytes*/, std::size_t /*align*/, Placement /*where*/) { return nullptr; }
 	void free(void* /*p*/) {}
+	void request_main() {}
 	[[nodiscard]] ResourceHandle request(ResourceKind /*kind*/, std::string_view /*path*/) { return kNoResource; }
 	void release(ResourceHandle /*handle*/) {}
 	[[nodiscard]] const void* view(ResourceHandle /*handle*/) const { return nullptr; }
@@ -47,6 +48,7 @@ struct Silent {
 	bool set_state(const State& /*state*/) { return true; }
 	void start_processing() {}
 	void stop_processing() {}
+	void on_main_thread() {}
 	Status process(const ProcessIn& /*in*/, ProcessOut& /*out*/) { return Status::SLEEP; }
 	[[nodiscard]] uint32_t marginal_cost() const { return 0; }
 	[[nodiscard]] std::optional<uint32_t> cull_rating(bool /*skip*/) const { return std::nullopt; }
