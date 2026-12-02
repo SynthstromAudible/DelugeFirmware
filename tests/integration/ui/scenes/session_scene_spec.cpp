@@ -89,7 +89,8 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress clip) const override { return plays.at(clip.clip_id - 1); }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
-	[[nodiscard]] bool frontmost() const override { return true; }
+	bool is_frontmost = true; ///< what `frontmost` answers
+	[[nodiscard]] bool frontmost() const override { return is_frontmost; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
@@ -263,6 +264,21 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 		scene.tick(10);
 		expect(writes.calls.size()).to_equal(size_t{2});
 		expect(writes.calls.empty() ? int64_t{-1} : writes.calls.back().value).to_equal(int64_t{0});
+		scene.set_ports(nullptr);
+	});
+
+	it("follows no recording while another view is current, as legacy's graphics routine ran only for the session", _ {
+		RowsFacts facts;
+		facts.is_frontmost = false; // the performance view over the session
+		deluge::ui::scenes::bind::test::RecordingClipWrites writes;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.clip_writes = &writes;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		facts.plays[0] = {.shown = true, .live_pos = 48 * 16, .recording_linearly = true};
+		scene.tick(10);
+		expect(writes.calls.size()).to_equal(size_t{0});
 		scene.set_ports(nullptr);
 	});
 });

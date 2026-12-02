@@ -855,10 +855,11 @@ std::optional<uint32_t> SessionScene::next_timer() const {
 void SessionScene::follow_linear_recording() {
 	// `SessionView::graphicsRoutine`'s auto-scroll: with no linear recording's square on this screen, one just past its
 	// right edge moves the screen on a screen's width (from no mode); with none there either, a follow under way goes
-	// back to where it started.
+	// back to where it started. Legacy ran it only while the session was the current UI: not under the performance view
+	// or a menu.
 	const bind::SessionFacts* const f = facts();
 	bind::ClipWrites* const writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
-	if (f == nullptr || writes == nullptr || f->grid_layout()) {
+	if (f == nullptr || writes == nullptr || f->grid_layout() || !f->frontmost()) {
 		return;
 	}
 	const bind::SessionNavigation nav = f->navigation();
