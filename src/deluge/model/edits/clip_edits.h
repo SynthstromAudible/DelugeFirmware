@@ -1,0 +1,134 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+
+class Song;
+
+/// Edits of the song's clip lists, each naming its clips by id and its track by id. Each writes the records
+/// (model/clip/clip_writes.h) and returns its inverse, made from the ids and places it replaced; the clips stage makes
+/// the runtime follow, hibernating a removed clip whole so an undo takes the same clip back.
+namespace deluge::edits {
+
+/// @brief Adds a clip to the session list: a clone of a clip of the song, or (an undo's) a removed clip taken back
+///        from the clip hibernation under its id.
+class AddClip final : public ReversibleEdit {
+public:
+	/// @param track  The clip's track.
+	/// @param index  Its place in the session list.
+	/// @param source A clip to clone; none re-adds the hibernated clip @p id.
+	/// @param id     The id to add it under (an undo's: the hibernated clip is taken back); none mints one.
+	AddClip(project::TrackId track, int32_t index, std::optional<project::ClipId> source = {},
+	        std::optional<project::ClipId> id = {})
+	    : track_(track), index_(index), source_(source), id_(id) {}
+	AddClip(const AddClip&) = delete;
+	AddClip& operator=(const AddClip&) = delete;
+	/// Lets go of the clip the hibernation keeps for its id when it was never applied and holds that right
+	/// (lets_go_of_hibernated): nothing can re-add the clip any more. Its song outlives it: the undo history is
+	/// cleared before a song goes.
+	~AddClip() override;
+
+	/// @return A RemoveClip of it; Error::BUG when it names no source the model holds and no hibernated clip.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its bytes, and the hibernated clip's it may re-add.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return The id it added the clip under, once applied.
+	[[nodiscard]] std::optional<project::ClipId> id() const noexcept { return id_; }
+	/// @brief This is the undo of a clip's removal in @p song: dropped unapplied, it lets go of the clip the removal
+	///        hibernated.
+	void lets_go_of_hibernated(::Song& song) noexcept { song_ = &song; }
+
+private:
+	project::TrackId track_;
+	int32_t index_;
+	std::optional<project::ClipId> source_;
+	std::optional<project::ClipId> id_;
+	bool applied_{false};
+	::Song* song_{nullptr}; ///< The song whose hibernated clip it lets go of when dropped unapplied; null for none.
+};
+
+/// @brief Removes a session clip: one that arrangement instances play moves to the arrangement-only list, any other
+///        leaves the model and hibernates.
+class RemoveClip final : public ReversibleEdit {
+public:
+	/// The section a session clip takes when it becomes arrangement-only: none.
+	static constexpr uint8_t kNoSection = 255;
+	/// @param clip                The clip.
+	/// @param arrangement_at      Where in the arrangement-only list a clip with instances goes.
+	/// @param arrangement_section The section such a clip takes there.
+	explicit RemoveClip(project::ClipId clip, int32_t arrangement_at = 0, uint8_t arrangement_section = kNoSection)
+	    : clip_(clip), arrangement_at_(arrangement_at), arrangement_section_(arrangement_section) {}
+
+	/// @return A ClipToSession of it at its place, for a clip with instances; else an AddClip of it under its id, at
+	///         its place on its track. Error::BUG for a clip the session list does not hold.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId clip_;
+	int32_t arrangement_at_;
+	uint8_t arrangement_section_;
+};
+
+/// @brief Moves a clip within the session list.
+class MoveClip final : public ReversibleEdit {
+public:
+	/// @param clip  A session clip.
+	/// @param index Its new place.
+	MoveClip(project::ClipId clip, int32_t index) : clip_(clip), index_(index) {}
+
+	/// @return A MoveClip back to its place; Error::BUG for a clip the session list does not hold.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId clip_;
+	int32_t index_;
+};
+
+/// @brief Moves an arrangement-only clip into the session list, in a section.
+class ClipToSession final : public ReversibleEdit {
+public:
+	/// @param clip    An arrangement-only clip.
+	/// @param index   Its place in the session list.
+	/// @param section The section it takes there.
+	ClipToSession(project::ClipId clip, int32_t index, uint8_t section)
+	    : clip_(clip), index_(index), section_(section) {}
+
+	/// @return A RemoveClip of it back to its place and section in the arrangement-only list; Error::BUG for a clip
+	///         that list does not hold.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId clip_;
+	int32_t index_;
+	uint8_t section_;
+};
+
+} // namespace deluge::edits

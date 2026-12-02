@@ -46,6 +46,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
@@ -105,7 +106,8 @@ inline void attach(Song* song, InstrumentClip* clip, Instrument* instrument, Par
 	clip->setAudioInstrument(instrument, song, true, &params);
 	song->addOutput(instrument);
 	song->setCurrentClip(clip);
-	deluge::model::clip_writes::adopt_all(*song); // the records hold the lists, as a load leaves them
+	deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
+	deluge::bridge::refresh_topology(*song);
 }
 
 inline InstrumentClip* make_session_clip(Song* song) {
@@ -199,6 +201,7 @@ inline AudioSongFixture make_audio_clip_song() {
 	f.clip->output = f.output;
 	f.song->setCurrentClip(f.clip);
 	deluge::model::clip_writes::adopt_all(*f.song);
+	deluge::bridge::refresh_topology(*f.song);
 	return f;
 }
 

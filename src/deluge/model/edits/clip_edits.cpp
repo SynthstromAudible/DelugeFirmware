@@ -1,0 +1,135 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/edits/clip_edits.h"
+
+#include "model/clip/clip_hibernation.h"
+#include "model/clip/clip_reconciler.h"
+#include "model/clip/clip_writes.h"
+#include "model/song/song.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/song.h"
+#include "project/topology/topology.h"
+
+#include <algorithm>
+
+namespace deluge::edits {
+namespace {
+
+using project::ClipId;
+using project::model_vector;
+using project::Topology;
+
+/// The place of @p clip in @p list, or nullopt.
+[[nodiscard]] std::optional<int32_t> place_in(const model_vector<ClipId>& list, ClipId clip) {
+	const auto at = std::ranges::find(list, clip);
+	return at != list.end() ? std::optional{static_cast<int32_t>(at - list.begin())} : std::nullopt;
+}
+
+/// The record of @p clip's structure, whose section a move between the lists writes.
+[[nodiscard]] project::DocClip* record_of(Context& ctx, ClipId clip) {
+	return ctx.model.resolveClip(project::ClipAddress{std::to_underlying(clip)});
+}
+
+/// Whether an arrangement instance of any track plays @p clip.
+[[nodiscard]] bool has_instances(const Topology& topology, ClipId clip) {
+	return std::ranges::any_of(topology.tracks, [&](const project::Track& track) {
+		return std::ranges::contains(track.instances, clip, &project::Instance::clip);
+	});
+}
+
+} // namespace
+
+AddClip::~AddClip() {
+	if (!applied_ && song_ != nullptr && id_ && song_->live.clip_hibernation.holds(*id_)) {
+		song_->live.clip_hibernation.let_go(*song_, *id_);
+	}
+}
+
+std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
+	Topology& topology = ctx.model.topology;
+	const bool clones = source_ && topology.clips.contains(*source_);
+	const bool takes_back = !source_ && id_ && ctx.song.live.clip_hibernation.holds(*id_);
+	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	const ClipId id = id_ ? *id_ : topology.mint_clip();
+	Inverse inverse = make_inverse<RemoveClip>(id);
+	if (clones) {
+		model::clone_source(ctx.song, id, *source_);
+	}
+	model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	id_ = id;
+	applied_ = true;
+	return inverse;
+}
+
+std::size_t AddClip::memory_bytes() const noexcept {
+	const std::size_t hibernated =
+	    !applied_ && song_ != nullptr && id_ ? song_->live.clip_hibernation.memory_bytes(*id_) : 0;
+	return sizeof(*this) + hibernated;
+}
+
+std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
+	const Topology& topology = ctx.model.topology;
+	const std::optional<int32_t> at = place_in(topology.session_clips, clip_);
+	const std::optional<project::TrackId> track = topology.track_of(clip_);
+	if (!at || !track) {
+		return std::unexpected(Error::BUG);
+	}
+	if (has_instances(topology, clip_)) {
+		project::DocClip* record = record_of(ctx, clip_);
+		if (record == nullptr) {
+			return std::unexpected(Error::BUG);
+		}
+		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section);
+		record->section = arrangement_section_;
+		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
+		return inverse;
+	}
+	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_});
+	if (inverse) {
+		static_cast<AddClip*>(inverse.get())->lets_go_of_hibernated(ctx.song);
+	}
+	model::clip_writes::remove(ctx.song, clip_);
+	return inverse;
+}
+
+std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
+	const std::optional<int32_t> at = place_in(ctx.model.topology.session_clips, clip_);
+	if (!at) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = make_inverse<MoveClip>(clip_, *at);
+	model::clip_writes::move_session(ctx.song, clip_, index_);
+	return inverse;
+}
+
+std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
+	const std::optional<int32_t> at = place_in(ctx.model.topology.arrangement_only_clips, clip_);
+	project::DocClip* record = record_of(ctx, clip_);
+	if (!at || record == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);
+	record->section = section_;
+	model::clip_writes::to_session(ctx.song, clip_, index_);
+	return inverse;
+}
+
+} // namespace deluge::edits

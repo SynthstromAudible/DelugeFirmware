@@ -98,8 +98,8 @@ void leave_session(::Song& song, ::Clip& clip) {
 	clip.activeIfNoSolo = false;
 }
 
-/// Stops @p clip and detaches it from its output, keeping the output and its rows' drums named so it can go back.
-void stop_and_detach(::Song& song, ::Clip& clip) {
+/// Stops @p clip, still in its list (unsoloing reads the session's clips).
+void stop(::Song& song, ::Clip& clip) {
 	if (song.getCurrentClip() == &clip) {
 		song.setCurrentClip(nullptr);
 	}
@@ -108,6 +108,11 @@ void stop_and_detach(::Song& song, ::Clip& clip) {
 	clip.abortRecording();
 	clip.armState = ArmState::OFF;
 	leave_session(song, clip);
+}
+
+/// Detaches @p clip, out of the lists, from its output, keeping the output and its rows' drums named so it can go back;
+/// the output then picks its active clip among the clips still listed.
+void detach(::Song& song, ::Clip& clip) {
 	Output* output = clip.output;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	clip.detachFromOutput(setupModelStackWithTimelineCounter(memory, &song, &clip), false, false, true);
@@ -180,11 +185,12 @@ void reconcile_clips(::Song& song) {
 	const std::vector<::Clip*> session_list = wanted(topology.session_clips);
 	const std::vector<::Clip*> arrangement_list = wanted(topology.arrangement_only_clips);
 
+	std::vector<::Clip*> dropped;
 	for (::Clip* clip : before) {
 		const ClipId id{clip->id()};
 		if (std::ranges::contains(removed, id) && !held(topology, id)) {
-			stop_and_detach(song, *clip);
-			song.live.clip_hibernation.keep(id, clip);
+			stop(song, *clip);
+			dropped.push_back(clip);
 		}
 		else if (song.live.clips.session_clips.getIndexForClip(clip) >= 0
 		         && std::ranges::contains(topology.arrangement_only_clips, id)) {
@@ -193,6 +199,10 @@ void reconcile_clips(::Song& song) {
 	}
 	set_list(song.live.clips.session_clips, session_list);
 	set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	for (::Clip* clip : dropped) {
+		detach(song, *clip);
+		song.live.clip_hibernation.keep(ClipId{clip->id()}, clip);
+	}
 
 	for (::Clip* clip : brought) {
 		if (clip->output != nullptr && clip->output->getActiveClip() == nullptr) {
