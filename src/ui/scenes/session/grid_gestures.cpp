@@ -14,7 +14,6 @@
 #include "base/notify/notice_queue.h"
 
 #include <algorithm>
-#include <string_view>
 
 namespace deluge::ui::scenes::session {
 

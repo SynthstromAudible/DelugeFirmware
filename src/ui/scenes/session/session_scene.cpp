@@ -18,7 +18,6 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
-#include <format>
 #include <string>
 #include <utility>
 
@@ -256,7 +255,7 @@ Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
 
 Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
-	// Learn starts only from no mode, or over itself (`View::startMIDILearn`'s guard).
+	// A new track's preset landed since the last event: its clip is taken before this event reads the session.
 	land_pending_track();
 	// Under the host's transition into a clip or back, nothing reaches the session (legacy's transition modes) but
 	// the two arms legacy runs in any mode: X_ENC, and SESSION pressed with RECORD held (the arrangement record).

@@ -168,7 +168,6 @@ public:
 			held_->release_acts = false;
 		}
 	}
-	/// @brief The grid layout as the present step draws it.
 	/// @brief The session's pads as the scene draws them now, main and sidebar, for a transition into or out of a clip
 	///        (legacy's `renderMainPads` and `renderSidebar` into `PadLEDs::imageStore`, and `renderRow` for one row of
 	///        the rows layout's collapse).
@@ -263,7 +262,6 @@ private:
 	shell::Result session_button(bool on, const shell::UiContext& ctx);
 	/// @name MIDI learn and the macros (`session/learn.cpp`)
 	/// @{
-	/// @brief MIDI learn is engaged, held or from the song menu.
 	/// @brief Learn's flash is in its on phase.
 	[[nodiscard]] bool learn_flash() const;
 	/// @brief @p target is what learn holds.

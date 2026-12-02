@@ -9,7 +9,6 @@
 #include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
-#include <format>
 #include <string>
 
 namespace deluge::ui::scenes::performance {

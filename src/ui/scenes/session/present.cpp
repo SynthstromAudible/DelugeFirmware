@@ -24,7 +24,6 @@
 #include "ui/widgets/grid/sidebar.h"
 
 #include <array>
-#include <format>
 #include <string>
 
 namespace deluge::ui::scenes::session {
