@@ -145,6 +145,13 @@ public:
 	void tick(uint32_t dt_ms) override;
 
 	[[nodiscard]] const std::optional<HeldClip>& held_clip() const { return held_; }
+	/// @brief The held clip's release does nothing more (legacy's `performActionOnPadRelease = false`, which the
+	///        playback side and the gold knobs set once the press has been used).
+	void keep_press_from_acting() {
+		if (held_) {
+			held_->release_acts = false;
+		}
+	}
 	/// @brief The grid layout as the present step draws it.
 	[[nodiscard]] views::grid::SessionGrid present_grid() const;
 	/// @brief The playhead: in the grid, the launch countdown over the top row (legacy's

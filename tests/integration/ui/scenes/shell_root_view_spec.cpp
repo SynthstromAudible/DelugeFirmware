@@ -857,6 +857,97 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(stack().top().kind()).to_equal(kSessionSceneKind);
 		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionRootForTest()));
 	});
+
+	it("names the held clip and its session index to the playback side, and keeps a used press from acting", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		expect(static_cast<const void*>(sessionClipForLayout())).to_equal(static_cast<const void*>(nullptr));
+		expect(sessionClipIndexForLayout()).to_equal(-1);
+		(void)sessionRootForTest().padAction(3, 5, 64);
+		(void)sessionRootForTest().timerCallback();
+		Clip* const held = sessionClipForLayout();
+		expect(static_cast<const void*>(held)).not_().to_equal(static_cast<const void*>(nullptr));
+		const int32_t index = sessionClipIndexForLayout();
+		expect(static_cast<const void*>(currentSong->live.clips.session_clips[index]))
+		    .to_equal(static_cast<const void*>(held));
+		// The press used (the playback side's `performActionOnPadRelease = false`): its tap goes nowhere.
+		sessionKeepPressFromActing();
+		(void)sessionRootForTest().padAction(3, 5, 0);
+		(void)sessionRootForTest().timerCallback();
+		(void)sessionRootForTest().timerCallback();
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(address(getRootUI())).to_equal(address(&sessionRootForTest()));
+	});
+
+	it("enters and leaves the song menu's macros config and MIDI learn, and answers the selected macro", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		sessionEnterMacrosConfigMode();
+		expect(sessionSelectedMacro()).to_equal(-1);
+		(void)sessionRootForTest().padAction(kDisplayWidth, 2, 64);
+		(void)sessionRootForTest().timerCallback();
+		(void)sessionRootForTest().padAction(kDisplayWidth, 2, 0);
+		(void)sessionRootForTest().timerCallback();
+		expect(sessionSelectedMacro()).to_equal(2);
+		// Left, the selection stays for the next config, as legacy's `selectedMacro` does.
+		sessionExitMacrosConfigMode();
+		expect(sessionSelectedMacro()).to_equal(2);
+		// Learning, a status pad is a learn target, not a launch: the clip stays as it is.
+		expect(sessionEnterMidiLearnMode()).to_be_true();
+		const bool before = audio_clip_plays();
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
+		(void)sessionRootForTest().timerCallback();
+		expect(audio_clip_plays()).to_equal(before);
+		sessionExitMidiLearnMode();
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
+		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
+		(void)sessionRootForTest().timerCallback();
+		expect(audio_clip_plays()).to_equal(!before);
+	});
+
+	it("redraws the pads, the flash and the screen it is asked to, and nothing under another root", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		using deluge::base::notify::Dirty;
+		(void)deluge::base::notify::dirty().drain();
+		sessionRequestRendering(&sessionRootForTest(), 0, 0xFFFFFFFF);
+		const auto asked = deluge::base::notify::dirty().drain();
+		expect(asked.has(Dirty::GridSidebar)).to_be_true();
+		expect(asked.has(Dirty::GridMain)).to_be_false();
+		sessionRequestRendering(&keyboardScreen);
+		expect(deluge::base::notify::dirty().drain().has(Dirty::GridMain)).to_be_false();
+		// An armed clip on the screen keeps the play flash going; none armed (and the phase off), it stops.
+		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+		view.clipArmFlashOn = false;
+		sessionFlashPlayRoutine();
+		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_false();
+		currentSong->live.clips.session_clips[0]->armState = ArmState::ON_NORMAL;
+		sessionFlashPlayRoutine();
+		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_true();
+		currentSong->live.clips.session_clips[0]->armState = ArmState::OFF;
+		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
+		(void)deluge::base::notify::dirty().drain();
+		currentSong->project.scale.key.rootNote = (currentSong->project.scale.key.rootNote + 1) % 12;
+		expect(sessionShowRootNoteAndScale()).to_be_true();
+		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_true();
+		expect(sessionShowRootNoteAndScale()).to_be_true();
+		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		expect(sessionShowRootNoteAndScale()).to_be_false();
+		shellHostUI.closeNow();
+		// The tempo moved past half a beat a minute: the screen shows it again, once.
+		(void)deluge::base::notify::dirty().drain();
+		sessionDisplayPotentialTempoChange(&sessionRootForTest());
+		sessionDisplayPotentialTempoChange(&sessionRootForTest());
+		(void)deluge::base::notify::dirty().drain();
+		sessionDisplayPotentialTempoChange(&sessionRootForTest());
+		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
+	});
 });
 // clang-format on
 
