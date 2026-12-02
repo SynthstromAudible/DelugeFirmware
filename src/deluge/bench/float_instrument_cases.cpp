@@ -30,6 +30,7 @@
 
 #include <array>
 #include <cstring>
+#include <memory>
 #include <optional>
 
 namespace deluge::bench {
@@ -121,7 +122,24 @@ using Direct = WarpInstrument<BenchHost>;
 }
 
 BenchHost bench_host;
-std::optional<Direct> direct_storage;
+/// The direct cases' instrument, made in the app's heap (as a host makes one), not in static storage: the object holds
+/// its generations' states and its note map, more than the bench image's on-chip RAM has room for.
+Direct* direct_instrument = nullptr;
+
+void drop_direct() {
+	if (direct_instrument != nullptr) {
+		direct_instrument->deactivate();
+		std::destroy_at(direct_instrument);
+		memory::dealloc(direct_instrument);
+		direct_instrument = nullptr;
+	}
+}
+
+Direct& make_direct() {
+	drop_direct();
+	direct_instrument = std::construct_at(static_cast<Direct*>(memory::alloc_fast(sizeof(Direct), alignof(Direct))));
+	return *direct_instrument;
+}
 std::optional<plugin::clap::Hosted> hosted_storage;
 alignas(16) std::array<float, kMaxBlock> out_left{};
 alignas(16) std::array<float, kMaxBlock> out_right{};
@@ -149,7 +167,7 @@ void FloatInstrumentCase<kParts, kViaClap>::setup(std::size_t n) {
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	const plugin::EventList<8> events = setup_events<kParts>();
 	if constexpr (kViaClap) {
-		direct_storage.reset();
+		drop_direct();
 		hosted_storage.reset();
 		hosted_storage.emplace(
 		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
@@ -165,8 +183,7 @@ void FloatInstrumentCase<kParts, kViaClap>::setup(std::size_t n) {
 	}
 	else {
 		hosted_storage.reset();
-		direct_storage.reset();
-		Direct& inst = direct_storage.emplace();
+		Direct& inst = make_direct();
 		std::ignore = inst.set_state(plain_state());
 		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = static_cast<uint32_t>(n)}, bench_host);
 		inst.start_processing();
@@ -187,7 +204,7 @@ void FloatInstrumentCase<kParts, kViaClap>::block(std::size_t n) {
 	}
 	else {
 		plugin::ProcessOut out{.left = std::span{out_left}.first(n), .right = std::span{out_right}.first(n)};
-		std::ignore = direct_storage->process({.frames = static_cast<uint32_t>(n)}, out);
+		std::ignore = direct_instrument->process({.frames = static_cast<uint32_t>(n)}, out);
 	}
 }
 
