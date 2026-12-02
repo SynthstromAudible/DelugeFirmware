@@ -540,6 +540,9 @@ void refreshShellSamplePreviewSounds() {
 void forgetMenuContext() {
 }
 
+void forgetShellServicesSong() {
+}
+
 void endShellRecorderTakeForTeardown() {
 }
 

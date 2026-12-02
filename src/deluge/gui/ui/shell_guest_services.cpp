@@ -192,7 +192,22 @@ void refreshKnobsForRoot() {
 	setKnobViewState(services);
 }
 
+namespace {
+/// @brief Every service that reads the song, pointed at @p song (null for none).
+void setServicesSong(const deluge::project::Song* song) {
+	GuestServices& services = guestServices();
+	services.learn.set_model(song);
+	services.controls.set_model(song);
+	services.knobs.set_model(song);
+}
+} // namespace
+
+void forgetShellServicesSong() {
+	setServicesSong(nullptr);
+}
+
 void refreshShellRootFacts() {
+	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
 	                                                getRootUI() == &automationView);

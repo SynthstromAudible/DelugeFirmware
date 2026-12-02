@@ -1095,8 +1095,9 @@ void ShellHostUI::uisTakenDown() {
 	releaseShellSlicerBeforeClose();
 	forgetShellDrumCreator();
 	// The menu's context outlives the guest (its close paths read the root), so it names the outgoing song whether the
-	// guest is up or not.
+	// guest is up or not; and the services a root view's shell ticks read it too.
 	forgetMenuContext();
+	forgetShellServicesSong();
 	if (!isUIOpen(this)) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {

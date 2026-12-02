@@ -33,6 +33,7 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
@@ -887,10 +888,19 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
+		// The global controls read the song the root's shell ticks over: none once the UIs are taken down for the next
+		// song (the outgoing one is about to be freed), the new one once the root view opens on it.
+		const auto controls_song = [] {
+			const auto* controls = dynamic_cast<const deluge::ui::scenes::services::GlobalControls*>(
+			    shellRuntime().shell().services().global_controls);
+			return controls != nullptr ? controls->model() : nullptr;
+		};
 		shellHostUI.uisTakenDown();
 		expect(stack().depth()).to_equal(size_t{0});
+		expect(static_cast<const void*>(controls_song())).to_equal(static_cast<const void*>(nullptr));
 		r.reseed(deluge::ui::test::session::SongKind::EightClips);
 		expect(open_session_root()).to_be_true();
+		expect(static_cast<const void*>(controls_song())).to_equal(static_cast<const void*>(&currentSong->project));
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kSessionSceneKind);
 		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionView));
