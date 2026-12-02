@@ -14,6 +14,7 @@
 
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/session_view.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -2349,6 +2350,87 @@ void kitRowGesturesTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
+/// The session view's clip gestures as undo steps: a clone, the delete of a clip whose track keeps another, and a
+/// clip dragged up one place. Each undone and redone, with the same clip object back each time. The arranger's move to
+/// the session reads its pressed pad, so its Edit is pinned by clip_edits_spec; the gestures that make or drop a track,
+/// the grid's and the delete of a clip with arrangement instances are not undoable yet.
+void clipListsTarget(Song* song) {
+	ClipArray& session = song->live.clips.session_clips;
+	int32_t at = -1;
+	for (int32_t c = 0; c < std::min<int32_t>(std::ssize(session), kDisplayHeight - 1) && at < 0; c++) {
+		Clip* clip = session[c];
+		if (clip->type == ClipType::INSTRUMENT && clip->output != nullptr && clip->output->id()
+		    && !clip->getCurrentlyRecordingLinearly() && clip != song->getSyncScalingClip()) {
+			at = c;
+		}
+	}
+	if (at < 0) {
+		std::fprintf(io.out, "# no-clip-for-clip-lists\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-lists\n");
+	Clip* source = session[at];
+	// The row layout's gestures, the session scrolled to its top
+	const SessionLayoutType layout = song->persistentView.sessionLayout;
+	song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+	song->persistentView.songViewYScroll = 0;
+	actionLogger.deleteAllLogs();
+	const auto ids = [&] {
+		std::vector<uint32_t> list;
+		for (const Clip* clip : session) {
+			list.push_back(clip->id());
+		}
+		return list;
+	};
+	const std::vector<uint32_t> before = ids();
+
+	sessionView.cloneClip(static_cast<uint8_t>(at), static_cast<uint8_t>(at + 1));
+	const std::vector<uint32_t> cloned = ids();
+	check(cloned.size() == before.size() + 1, "clone: the session gains a clip");
+	check(actionLogger.firstAction[BEFORE] != nullptr, "clone: an undo step");
+	Clip* clone = std::ssize(session) > at + 1 ? session[at + 1] : nullptr;
+	check(clone != nullptr && clone != source && clone->output == source->output, "clone: on the source's track");
+	check(clone != nullptr && clone->type == ClipType::INSTRUMENT
+	          && totalNotes(static_cast<InstrumentClip*>(clone)) == totalNotes(static_cast<InstrumentClip*>(source)),
+	      "clone: the source's notes");
+	check_topology("clone");
+	revert_checked(BEFORE, false, false);
+	check(ids() == before, "clone: undone");
+	revert_checked(AFTER, false, false);
+	check(ids() == cloned && session[at + 1] == clone, "clone: redone, the same clip");
+
+	if (clone != nullptr) {
+		sessionView.removeClip(clone, true);
+		check(ids() == before, "delete: the clip goes");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "delete: an undo step");
+		check_topology("delete");
+		revert_checked(BEFORE, false, false);
+		check(ids() == cloned && session[at + 1] == clone, "delete: undone, the same clip back");
+		check(totalNotes(static_cast<InstrumentClip*>(clone)) == totalNotes(static_cast<InstrumentClip*>(source)),
+		      "delete: undone, its notes kept");
+		revert_checked(AFTER, false, false);
+		check(ids() == before, "delete: redone");
+		revert_checked(BEFORE, false, false);
+
+		song->persistentView.songViewYScroll = 0; // the delete may have scrolled
+		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		sessionView.selectedClipYDisplay = static_cast<uint8_t>(at + 1);
+		(void)sessionView.verticalScrollOneSquare(-1);
+		currentUIMode = UI_MODE_NONE;
+		const std::vector<uint32_t> moved = ids();
+		check(moved != cloned && moved[at] == clone->id(), "reorder: the clip moves up one");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "reorder: an undo step");
+		check_topology("reorder");
+		revert_checked(BEFORE, false, false);
+		check(ids() == cloned, "reorder: undone");
+		revert_checked(AFTER, false, false);
+		check(ids() == moved, "reorder: redone");
+	}
+	actionLogger.deleteAllLogs();
+	song->persistentView.songViewYScroll = 0;
+	song->persistentView.sessionLayout = layout;
+}
+
 /// A kit taken off the song's list holds its rows itself, in its track's order; put back, its track takes them again.
 void kitRowsHomeTarget(Song* song) {
 	Kit* kit = nullptr;
@@ -3582,6 +3664,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
+	clipListsTarget(song);
 	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);

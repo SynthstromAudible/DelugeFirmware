@@ -28,6 +28,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/clip/clip_writes.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -1274,6 +1275,8 @@ void editLeg() {
 		// The session view's clip drag: the clip swaps places with the one above it.
 		const int32_t index = currentSong->live.clips.session_clips.getIndexForClip(g_clip);
 		currentSong->live.clips.session_clips.swapClips(index, index - 1);
+		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[index]);
+		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[index - 1]);
 		break;
 	}
 	case Leg::OutputMove:

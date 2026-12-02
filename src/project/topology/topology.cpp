@@ -43,6 +43,14 @@ NoteRowId Topology::mint_note_row() {
 	return NoteRowId{next_note_row_++};
 }
 
+ClipId Topology::mint_clip() {
+	return ClipId{next_clip_++};
+}
+
+void Topology::note_clip_id(ClipId id) {
+	next_clip_ = std::max(next_clip_, std::to_underlying(id) + 1);
+}
+
 void Topology::assign_lists(Topology&& other) {
 	for (const Track& track : other.tracks) {
 		for (const Instance& instance : track.instances) {
@@ -51,6 +59,10 @@ void Topology::assign_lists(Topology&& other) {
 	}
 	next_instance_ = std::max(next_instance_, other.next_instance_);
 	next_note_row_ = std::max(next_note_row_, other.next_note_row_);
+	for (const auto& [id, clip] : other.clips) {
+		note_clip_id(id);
+	}
+	next_clip_ = std::max(next_clip_, other.next_clip_);
 	tracks = std::move(other.tracks);
 	session_clips = std::move(other.session_clips);
 	arrangement_only_clips = std::move(other.arrangement_only_clips);

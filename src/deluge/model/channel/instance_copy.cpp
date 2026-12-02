@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/channel/instance_copy.h"
+#include "model/clip/clip_writes.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -291,6 +292,8 @@ void commit_instance_copies(::Song& song) {
 	if (g_table.held() == 0) {
 		return;
 	}
+	// The clips the render made for its takes come into the records before the instances that play them
+	model::clip_writes::adopt_unrecorded(song);
 	edits::Context ctx{song, song.project};
 	for (Table::Slot& slot : g_table.slots()) {
 		if (!slot.payload.holds_copy()) {

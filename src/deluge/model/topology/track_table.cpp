@@ -20,10 +20,10 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
-#include "model/instrument/kit_reconciler.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
 #include "processing/engines/audio_engine.h"
 #include "project/song.h"
@@ -194,8 +194,8 @@ RecordOperation::RecordOperation(::Song* song) : song_{song} {
 
 RecordOperation::~RecordOperation() {
 	if (g_depth.load(std::memory_order_relaxed) == 1 && song_ != nullptr) {
-		// The runtime follows the records before anyone reads them: each kit's drums its rows
-		reconcile_kit_rows(*song_);
+		// The runtime follows the records before anyone reads them
+		reconcile(*song_);
 	}
 	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {

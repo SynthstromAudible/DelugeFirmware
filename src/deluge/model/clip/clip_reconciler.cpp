@@ -1,0 +1,231 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/clip/clip_reconciler.h"
+
+#include "base/panic.h"
+#include "definitions_cxx.hpp"
+#include "io/midi/midi_follow.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
+#include "model/model_stack.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "project/topology/topology.h"
+
+#include <algorithm>
+#include <span>
+
+namespace deluge::model {
+namespace {
+
+using project::ClipId;
+using project::Topology;
+
+/// Every clip of @p song's runtime lists.
+[[nodiscard]] std::vector<::Clip*> runtime_clips(::Song& song) {
+	std::vector<::Clip*> clips;
+	for (const ClipArray* array : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		clips.insert(clips.end(), array->begin(), array->end());
+	}
+	return clips;
+}
+
+[[nodiscard]] ::Clip* find(std::span<::Clip* const> clips, ClipId id) {
+	const auto at = std::ranges::find_if(clips, [&](const ::Clip* clip) { return ClipId{clip->id()} == id; });
+	return at != clips.end() ? *at : nullptr;
+}
+
+[[nodiscard]] bool held(const Topology& topology, ClipId id) {
+	return std::ranges::contains(topology.session_clips, id)
+	       || std::ranges::contains(topology.arrangement_only_clips, id);
+}
+
+/// Takes the clip kept for @p id back onto its output, stopped; nullptr when none is kept or it cannot go back.
+::Clip* take_back(::Song& song, ClipId id) {
+	::Clip* clip = song.live.clip_hibernation.take(id);
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
+		song.live.clip_hibernation.keep(id, clip);
+		return nullptr;
+	}
+	clip->activeIfNoSolo = false;
+	clip->armState = ArmState::OFF;
+	return clip;
+}
+
+/// A clone of @p source under @p id, on the source's output; nullptr when there is no memory for it.
+::Clip* clone_of(::Song& song, ::Clip& source, ClipId id) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, &source);
+	if (source.clone(stack, false, std::to_underlying(id)) != Error::NONE) {
+		return nullptr;
+	}
+	return static_cast<::Clip*>(stack->getTimelineCounter());
+}
+
+/// Takes @p clip out of the session's play: unsoloed, its launch macros cleared, stopped.
+void leave_session(::Song& song, ::Clip& clip) {
+	if (clip.soloingInSessionMode) {
+		session.unsoloClip(&clip);
+	}
+	for (auto& macro : song.project.arrangement.session_macros) {
+		if (macro.kind == project::SessionMacroKind::CLIP_LAUNCH && macro.clip_id == clip.id()) {
+			macro.kind = project::SessionMacroKind::NO_MACRO;
+		}
+	}
+	if (clip.isActiveOnOutput() && playbackHandler.isEitherClockActive()) {
+		clip.expectNoFurtherTicks(&song);
+	}
+	clip.activeIfNoSolo = false;
+}
+
+/// Stops @p clip, still in its list (unsoloing reads the session's clips).
+void stop(::Song& song, ::Clip& clip) {
+	if (song.getCurrentClip() == &clip) {
+		song.runtimeView.currentClip = nullptr; // not setCurrentClip(): that would keep it as the previous clip
+	}
+	clip.stopAllNotesPlaying(&song);
+	midiFollow.removeClip(&clip);
+	clip.abortRecording();
+	clip.armState = ArmState::OFF;
+	leave_session(song, clip);
+}
+
+/// Detaches @p clip, out of the lists, from its output, keeping the output and its rows' drums named so it can go back;
+/// the output then picks its active clip among the clips still listed.
+void detach(::Song& song, ::Clip& clip) {
+	Output* output = clip.output;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	clip.detachFromOutput(setupModelStackWithTimelineCounter(memory, &song, &clip), false, false, true);
+	if (output != nullptr) {
+		output->pickAnActiveClipIfPossible(setupModelStackWithSong(memory, &song));
+	}
+}
+
+/// Room in @p array for @p count clips.
+[[nodiscard]] bool room_for(ClipArray& array, size_t count) {
+	return count <= array.size() || array.reserveExtra(static_cast<int32_t>(count - array.size())).has_value();
+}
+
+/// Gives @p array exactly @p clips, in order (room made beforehand); nothing when it holds them already.
+void set_list(ClipArray& array, std::span<::Clip* const> clips) {
+	if (std::ranges::equal(array, clips)) {
+		return;
+	}
+	array.clear();
+	for (::Clip* clip : clips) {
+		(void)array.insertClipAt(clip, static_cast<int32_t>(array.size())); // reserved above
+	}
+}
+
+} // namespace
+
+void clone_source(::Song& song, ClipId clip, ClipId source) {
+	song.live.clip_stage.clone_sources.emplace_back(clip, source);
+}
+
+void reconcile_clips(::Song& song) {
+	ClipStagePending& pending = song.live.clip_stage;
+	if (!pending.lists_written) {
+		return;
+	}
+	pending.lists_written = false;
+	clip_writes::adopt_unrecorded(song); // the render's takes since the last commit stay where they stand
+	const auto sources = std::exchange(pending.clone_sources, {});
+	const auto removed = std::exchange(pending.removed, {});
+	Topology& topology = song.project.topology;
+	// Room first, so nothing below is left half done: with none, the records go back to what the runtime holds
+	if (!room_for(song.live.clips.session_clips, topology.session_clips.size())
+	    || !room_for(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips.size())) {
+		clip_writes::adopt_all(song);
+		return;
+	}
+	const std::vector<::Clip*> before = runtime_clips(song);
+	std::vector<::Clip*> brought;
+
+	const auto make = [&](ClipId id) -> ::Clip* {
+		if (::Clip* clip = take_back(song, id); clip != nullptr) {
+			brought.push_back(clip);
+			return clip;
+		}
+		const auto source = std::ranges::find(sources, id, &std::pair<ClipId, ClipId>::first);
+#if ALPHA_OR_BETA_VERSION
+		if (source == sources.end()) {
+			// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
+			FREEZE_WITH_ERROR("E482");
+		}
+#endif
+		::Clip* original = source != sources.end() ? find(before, source->second) : nullptr;
+		::Clip* clip = original != nullptr ? clone_of(song, *original, id) : nullptr;
+		if (clip != nullptr) {
+			brought.push_back(clip);
+		}
+		return clip;
+	};
+	const auto wanted = [&](project::model_vector<ClipId>& ids) {
+		std::vector<::Clip*> clips;
+		for (auto id = ids.begin(); id != ids.end();) {
+			::Clip* clip = find(before, *id);
+			clip = clip != nullptr ? clip : make(*id);
+			if (clip == nullptr) {
+				topology.clips.erase(*id); // nothing to make it from: the model follows what the runtime can hold
+				id = ids.erase(id);
+				continue;
+			}
+			clips.push_back(clip);
+			++id;
+		}
+		return clips;
+	};
+	const std::vector<::Clip*> session_list = wanted(topology.session_clips);
+	const std::vector<::Clip*> arrangement_list = wanted(topology.arrangement_only_clips);
+
+	std::vector<::Clip*> dropped;
+	for (::Clip* clip : before) {
+		const ClipId id{clip->id()};
+		if (std::ranges::contains(removed, id) && !held(topology, id)) {
+			stop(song, *clip);
+			dropped.push_back(clip);
+		}
+		else if (song.live.clips.session_clips.getIndexForClip(clip) >= 0
+		         && std::ranges::contains(topology.arrangement_only_clips, id)) {
+			leave_session(song, *clip); // a deleted session clip its arrangement instances still play
+		}
+	}
+	set_list(song.live.clips.session_clips, session_list);
+	set_list(song.live.clips.arrangement_only_clips, arrangement_list);
+	for (::Clip* clip : dropped) {
+		detach(song, *clip);
+		song.live.clip_hibernation.keep(ClipId{clip->id()}, clip);
+	}
+
+	for (::Clip* clip : brought) {
+		if (clip->output != nullptr && clip->output->getActiveClip() == nullptr) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, &song, clip));
+		}
+	}
+}
+
+} // namespace deluge::model

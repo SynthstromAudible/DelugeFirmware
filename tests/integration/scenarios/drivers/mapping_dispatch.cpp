@@ -72,6 +72,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
@@ -835,6 +836,8 @@ std::string sessionOrderLeg(Stage& s) {
 	}
 	std::string what;
 	clips.swapClips(0, last);
+	deluge::model::clip_writes::adopt(s.song, *clips[0]);
+	deluge::model::clip_writes::adopt(s.song, *clips[last]);
 	refresh(what);
 	const std::optional<Hit> hit = hitOn(commandHits(*s.cables[0], 12, 66), mute.target);
 	if (what.empty() && (!hit || hit->ordinal != static_cast<uint32_t>(last))) {
@@ -842,6 +845,8 @@ std::string sessionOrderLeg(Stage& s) {
 		       + ", not its session index " + std::to_string(last);
 	}
 	clips.swapClips(0, last);
+	deluge::model::clip_writes::adopt(s.song, *clips[0]);
+	deluge::model::clip_writes::adopt(s.song, *clips[last]);
 	refresh(what);
 	return what;
 }

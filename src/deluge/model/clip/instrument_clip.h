@@ -118,7 +118,8 @@ public:
 	bool nudgeNotesVertically(int32_t direction, VerticalNudgeType, ModelStackWithTimelineCounter* modelStack,
 	                          std::vector<NoteRow>* detached = nullptr);
 	void expectNoFurtherTicks(Song* song, bool actuallySoundChange = true) override;
-	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false) const override;
+	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false,
+	            uint32_t clone_id = 0) const override;
 	NoteRow* createNewNoteRowForYVisual(int32_t, Song* song);
 	int32_t getYVisualFromYNote(int32_t, Song* song);
 	int32_t getYNoteFromYVisual(int32_t, Song* song);

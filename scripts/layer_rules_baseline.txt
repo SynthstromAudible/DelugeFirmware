@@ -11,6 +11,7 @@ src/deluge/gui/ui/shell_note_bridge.cpp	note-row-stacks	3
 src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	8
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/views/accidental_rows.cpp	note-row-stacks	1
+src/deluge/gui/views/arranger_view.cpp	clip-list-writes	1
 src/deluge/gui/views/automation/editor_layout.h	no-param-kind-outside-runtime	1
 src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp	no-param-kind-outside-runtime	23
 src/deluge/gui/views/automation/editor_layout/mod_controllable.h	no-param-kind-outside-runtime	5
@@ -19,6 +20,7 @@ src/deluge/gui/views/automation_view.cpp	no-param-kind-outside-runtime	47
 src/deluge/gui/views/automation_view.cpp	note-row-stacks	7
 src/deluge/gui/views/automation_view.h	no-param-kind-outside-runtime	2
 src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	38
+src/deluge/gui/views/session_view.cpp	clip-list-writes	3
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	no-param-kind-outside-runtime	5
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2
@@ -27,7 +29,9 @@ src/deluge/io/midi/midi_follow.cpp	no-param-kind-outside-runtime	17
 src/deluge/io/midi/midi_follow.h	no-param-kind-outside-runtime	2
 src/deluge/io/midi/midi_transpose.cpp	model-calls-ui	3
 src/deluge/model/action/action_logger.cpp	model-calls-ui	52
+src/deluge/model/clip/audio_clip.cpp	clip-list-writes	1
 src/deluge/model/clip/audio_clip.cpp	note-row-stacks	2
+src/deluge/model/clip/clip.cpp	clip-list-writes	1
 src/deluge/model/clip/clip.cpp	model-calls-ui	2
 src/deluge/model/clip/instrument_clip.cpp	model-calls-display	1
 src/deluge/model/clip/instrument_clip.cpp	model-calls-ui	4
@@ -37,6 +41,7 @@ src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-display	9
 src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-ui	28
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-calls-ui	1
+src/deluge/model/consequence/consequence_clip_existence.cpp	clip-list-writes	2
 src/deluge/model/consequence/consequence_note_row_horizontal_shift.cpp	note-row-stacks	1
 src/deluge/model/consequence/consequence_note_row_length.cpp	note-row-stacks	1
 src/deluge/model/consequence/consequence_note_row_mute.cpp	note-row-stacks	1
@@ -50,13 +55,17 @@ src/deluge/model/instrument/kit.cpp	note-row-stacks	11
 src/deluge/model/instrument/live_note.cpp	note-row-stacks	3
 src/deluge/model/instrument/melodic_instrument.cpp	model-calls-ui	2
 src/deluge/model/instrument/melodic_instrument.cpp	note-row-stacks	2
+src/deluge/model/output.cpp	clip-list-writes	1
 src/deluge/model/project_bridge/lane_target.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/param_stack.cpp	note-row-stacks	6
 src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/setting_projection.cpp	note-row-stacks	1
 src/deluge/model/sample/sample_recorder.cpp	model-calls-ui	1
+src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
+src/deluge/model/song/song.cpp	clip-list-writes	10
 src/deluge/model/song/song.cpp	model-calls-display	4
 src/deluge/model/song/song.cpp	model-calls-ui	12
+src/deluge/model/song/song.h	clip-list-writes	1
 src/deluge/modulation/automation/auto_param.cpp	model-calls-ui	1
 src/deluge/modulation/automation/auto_param.cpp	no-new-model-stack-in-params	32
 src/deluge/modulation/automation/auto_param.h	no-new-model-stack-in-params	20
@@ -75,6 +84,7 @@ src/deluge/modulation/params/staged_repeat.cpp	no-new-model-stack-in-params	17
 src/deluge/modulation/params/staged_repeat.h	no-new-model-stack-in-params	9
 src/deluge/modulation/patch/patch_cable_set.cpp	no-new-model-stack-in-params	22
 src/deluge/modulation/patch/patch_cable_set.h	no-new-model-stack-in-params	19
+src/deluge/playback/mode/arrangement.cpp	clip-list-writes	1
 src/deluge/playback/mode/arrangement.cpp	model-calls-ui	4
 src/deluge/playback/mode/session.cpp	model-calls-ui	25
 src/deluge/playback/playback_handler.cpp	model-calls-display	6

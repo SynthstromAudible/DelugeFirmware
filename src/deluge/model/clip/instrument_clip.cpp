@@ -191,7 +191,8 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 
 // Will replace the Clip in the modelStack, if success.
 
-Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing) const {
+Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing,
+                            uint32_t clone_id) const {
 
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(InstrumentClip));
 	if (!clipMemory) {
@@ -199,7 +200,7 @@ Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shou
 	}
 
 	auto newClip = new (clipMemory)
-	    InstrumentClip(*modelStack->song, /*initViewFromSong=*/false); // yScroll set in copyBasicsFrom()
+	    InstrumentClip(*modelStack->song, /*initViewFromSong=*/false, clone_id); // yScroll set in copyBasicsFrom()
 
 	newClip->copyBasicsFrom(this);
 

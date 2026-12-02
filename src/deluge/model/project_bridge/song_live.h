@@ -1,5 +1,7 @@
 #pragma once
 
+#include "model/clip/clip_hibernation.h"
+#include "model/clip/clip_reconciler.h"
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit_reconciler.h"
@@ -33,4 +35,8 @@ struct SongLive {
 	deluge::bridge::ParamBackup param_backup;
 	/// Drums whose kit rows are gone, kept so a row re-added takes its drum back (the kit-row reconciler's).
 	deluge::model::DrumHibernation drum_hibernation;
+	/// Clips the model no longer holds, kept so a clip re-added under its id takes its object back (the clips stage's).
+	deluge::model::ClipHibernation clip_hibernation;
+	/// What the clips stage has still to do after an Edit wrote the clip lists.
+	deluge::model::ClipStagePending clip_stage;
 };

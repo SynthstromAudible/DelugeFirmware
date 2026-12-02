@@ -16,6 +16,7 @@
 //     question
 
 #include "definitions_cxx.hpp"
+#include "model/clip/clip_writes.h"
 #include "model/fx/chain_params.h"
 #include <chrono>
 #include <cstdint>
@@ -80,6 +81,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	auto* audioClip = new AudioClip(*song);
 	audioClip->setLoopLength(128);
 	(void)song->live.clips.session_clips.insertClipAt(audioClip, 0);
+	deluge::model::clip_writes::adopt_all(*song);
 
 	// A resolvable param lane: relocate the engine set into the model tree (as on-device), so applyPatch's
 	// resolveParam and projectFromStoreAfterRead operate on the SAME DocParamSet.

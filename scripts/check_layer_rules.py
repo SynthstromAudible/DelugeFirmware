@@ -474,6 +474,26 @@ RULES = [
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),
     (
+        # The clip lists are the model's: the clips stage (model/clip/clip_reconciler) writes the runtime lists to
+        # match. The writers counted here still change a runtime list themselves and record it after (a load, a take,
+        # a pending overdub, the gestures that make or drop a track). Counted per file: the count may only fall, and
+        # reaches zero as they become Edits or go through the working-copy channel (P5-3b, P5-5).
+        "clip-list-writes",
+        (
+            "src/deluge/**",
+            "src/deluge/model/clip/clip_reconciler.*",
+            "src/deluge/model/clip/clip_writes.*",
+            "src/deluge/model/clip/clip_array.*",
+        ),
+        "symbol",
+        (
+            r"\b(?:insertClipAt|swapClips)\s*\("
+            r"|\b(?:clips|session_clips|arrangement_only_clips|clipArray|array)\s*(?:\.|->)\s*erase\s*\("
+            r"|\b(?:session_clips|arrangement_only_clips)\s*\[[^\]]*\]\s*=(?!=)"
+        ),
+        "2026-12-01-p5-3-clips-design.md",
+    ),
+    (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.
         "no-param-kind-outside-runtime",
