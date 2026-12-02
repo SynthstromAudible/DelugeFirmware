@@ -41,6 +41,9 @@ std::optional<PressSlot> NoteEditSession::press(const EditPress& press) {
 }
 
 std::optional<EditPress> NoteEditSession::release(PressSlot slot) {
+	if (index_of(slot) >= kMaxEditPresses) {
+		return std::nullopt;
+	}
 	auto& held = presses_[index_of(slot)];
 	const auto let_go = held;
 	held.reset();
@@ -83,8 +86,7 @@ std::optional<PressSlot> NoteEditSession::leftmost() const {
 }
 
 bool NoteEditSession::held_long_enough(uint32_t now_ms) const {
-	return count() > 0 && last_press_ms_.has_value() && now_ms >= *last_press_ms_
-	       && now_ms - *last_press_ms_ >= kEditPadHoldMs;
+	return count() > 0 && last_press_ms_.has_value() && now_ms - *last_press_ms_ >= kEditPadHoldMs;
 }
 
 std::optional<uint32_t> NoteEditSession::first_press_ms() const {
@@ -163,7 +165,9 @@ bool NoteEditSession::auditioning() const {
 }
 
 void NoteEditSession::select_row(uint8_t y, project::RowTarget row) {
-	selected_ = SelectedRow{.y = y, .row = row};
+	if (y < kNoteRowsOnScreen) {
+		selected_ = SelectedRow{.y = y, .row = row};
+	}
 }
 
 std::optional<SelectedRow> NoteEditSession::selected_row() const {

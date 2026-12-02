@@ -79,6 +79,18 @@ describe note_edit_presses("services::NoteEditSession presses", ${
 		expect(s.first_press_ms()).to_equal(std::optional<uint32_t>{1000});
 	});
 
+	it("counts a hold across the clock's wrap", _ {
+		NoteEditSession s;
+		(void)s.press(note(0, 0, 0xFFFFFFF0u));
+		expect(s.held_long_enough(0xFFFFFFF0u + kEditPadHoldMs - 1)).to_be_false();
+		expect(s.held_long_enough(0xFFFFFFF0u + kEditPadHoldMs)).to_be_true();
+	});
+
+	it("answers nothing for a slot past the last", _ {
+		NoteEditSession s;
+		expect(s.release(static_cast<PressSlot>(kMaxEditPresses)).has_value()).to_be_false();
+	});
+
 	it("keeps no press deleting on release once a turn changed them", _ {
 		NoteEditSession s;
 		auto p = note(0, 0, 0);
@@ -141,6 +153,12 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(s.row_velocity(4).has_value()).to_be_false();
 		s.set_row_velocity(4, 0);
 		expect(s.row_velocity(4)).to_equal(std::optional<uint8_t>{0});
+	});
+
+	it("ignores a row selected past the screen", _ {
+		NoteEditSession s;
+		s.select_row(kNoteRowsOnScreen, row(1));
+		expect(s.selected_row().has_value()).to_be_false();
 	});
 
 	it("targets the held presses, else the remembered ones", _ {
@@ -217,7 +235,10 @@ describe note_edit_owner("services::NoteEditSession owner", ${
 		s.start_blink();
 		s.take(NoteSurface::AUTOMATION_PARAMS);
 		s.reset();
-		expect(s.count()).to_equal(0 && !s.auditioning() && !s.blinking() && !s.owner());
+		expect(s.count()).to_equal(size_t{0});
+		expect(s.auditioning()).to_be_false();
+		expect(s.blinking()).to_be_false();
+		expect(s.owner().has_value()).to_be_false();
 	});
 });
 // clang-format on
