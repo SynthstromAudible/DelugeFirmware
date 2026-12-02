@@ -203,6 +203,8 @@ void setServicesSong(const deluge::project::Song* song) {
 } // namespace
 
 void forgetShellServicesSong() {
+	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
+	guestServices().learn.end();
 	setServicesSong(nullptr);
 }
 

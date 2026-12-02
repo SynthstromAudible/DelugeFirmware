@@ -183,6 +183,9 @@ void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::
 ///        LOAD), now that the tick has drawn and sent its frame: opened inside it, the new root or UI would be drawn
 ///        over, and a menu opening would empty the input the tick is still reading.
 void dispatchRootViewOpens();
+/// @brief Drop an open a root scene asked for and the tick has not dispatched: the UIs are taken down for another
+///        song, whose clip ids the open's clip would name.
+void forgetRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();

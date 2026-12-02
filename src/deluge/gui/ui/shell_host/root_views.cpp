@@ -172,6 +172,12 @@ void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::
 	sessionToArranger();
 }
 
+void forgetRootViewOpens() {
+	HostRootViews& host = host_root_views();
+	host.pending = HostRootViews::Open::NONE;
+	host.pending_clip.reset();
+}
+
 void dispatchRootViewOpens() {
 	HostRootViews& host = host_root_views();
 	const HostRootViews::Open open = std::exchange(host.pending, HostRootViews::Open::NONE);

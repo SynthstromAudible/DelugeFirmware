@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
@@ -1098,6 +1099,7 @@ void ShellHostUI::uisTakenDown() {
 	// guest is up or not; and the services a root view's shell ticks read it too.
 	forgetMenuContext();
 	forgetShellServicesSong();
+	deluge::gui::shell_host::forgetRootViewOpens();
 	if (!isUIOpen(this)) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {

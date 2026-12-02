@@ -696,6 +696,11 @@ void discardShellDrumCreatorBeforeClose() {
 // `hid/buttons.cpp`'s share of legacy state `ShellHostUI` reads directly rather than through the
 // shell: see the docblock on `fakelegacyui::shift_button_pressed` in the header for why this suite
 // cannot link the real one.
+namespace deluge::gui::shell_host {
+void forgetRootViewOpens() {
+}
+} // namespace deluge::gui::shell_host
+
 namespace Buttons {
 bool isShiftButtonPressed() {
 	return fakelegacyui::shift_button_pressed;

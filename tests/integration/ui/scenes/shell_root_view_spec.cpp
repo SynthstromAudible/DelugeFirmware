@@ -1014,6 +1014,27 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)performanceView.timerCallback();
 	});
 
+	it("leaves no open asked for and no MIDI learn to the next song once the UIs are taken down for it", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		// A clip's view asked for, not yet opened, and learn on: both name the outgoing song's clips by id, which the
+		// next song's ids reuse.
+		deluge::gui::shell_host::root_views().to_clip_view(
+		    deluge::project::ClipAddress{.clip_id = currentSong->live.clips.session_clips[0]->id()});
+		expect(sessionEnterMidiLearnMode()).to_be_true();
+		shellHostUI.uisTakenDown();
+		r.reseed(deluge::ui::test::session::SongKind::EightClips);
+		expect(open_session_root()).to_be_true();
+		deluge::gui::shell_host::dispatchRootViewOpens();
+		// No way into a clip begun (a clip view's open starts the row's expansion), and no learn.
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(address(getRootUI())).to_equal(address(&sessionView));
+		expect(session_scene().learning()).to_be_false();
+		currentUIMode = UI_MODE_NONE;
+		sessionExitMidiLearnMode();
+	});
+
 	it("enters the grid in the default mode the settings name, and keeps a selected one across a visit elsewhere", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
