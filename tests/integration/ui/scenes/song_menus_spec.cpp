@@ -13,7 +13,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"

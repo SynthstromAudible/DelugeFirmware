@@ -64,6 +64,11 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/scroll_transition.cpp
   grid/vertical_transition.cpp
   grid/sidebar.cpp
+  grid/section_pad.cpp
+  grid/grid_cell.cpp
+  grid/mode_column.cpp
+  grid/selection_pulse.cpp
+  grid/launch_countdown.cpp
   grid/waveform.cpp
   grid/zoom_transition.cpp
 )

@@ -18,7 +18,7 @@
 #include "model/clip/clip_minder.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 
 ActionResult ClipMinder::buttonAction(deluge::hid::Button b, bool on) {
 	return ActionResult::NOT_DEALT_WITH;
@@ -36,5 +36,5 @@ void ClipMinder::transitionToArrangerOrSession() {
 		}
 	}
 	// if we didn't transition to arranger, then transition to Session View
-	sessionView.transitionToSessionView();
+	sessionTransitionToSessionView();
 }

@@ -23,7 +23,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
@@ -5946,7 +5946,7 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 			}
 
 			// use root UI in case this is called from performance view
-			sessionView.requestRendering(getRootUI());
+			sessionRequestRendering(getRootUI());
 		}
 	}
 	else {
@@ -6302,7 +6302,11 @@ void Song::displayCurrentRootNoteAndScaleName() {
 		bool isSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-			sessionView.displayCurrentRootNoteAndScaleName(deluge::hid::display::OLED::main, popupMsg, true);
+			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.
+			if (sessionShowRootNoteAndScale()) {
+				return;
+			}
+			sessionDrawRootNoteAndScale(deluge::hid::display::OLED::main, popupMsg.c_str(), true);
 			deluge::hid::display::OLED::markChanged();
 			return;
 		}

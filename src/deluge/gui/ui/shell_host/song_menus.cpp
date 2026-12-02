@@ -11,6 +11,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
+#include "model/clip/clip.h"
 #include "model/song/song.h"
 
 #include <utility>
@@ -41,13 +42,13 @@ deluge::ui::scenes::context_menu::DescriptorId descriptor_of(SongMenu menu) {
 
 } // namespace
 
-bool openSongMenu(SongMenu menu) {
+namespace {
+
+/// @brief Open the context menu @p id on @p ctx: over the open guest, in place of a context menu already up there, or
+///        in a new guest over the view.
+bool open_context_menu(deluge::ui::scenes::context_menu::DescriptorId id,
+                       const deluge::ui::scenes::menu::MenuContext& ctx) {
 	namespace cm = deluge::ui::scenes::context_menu;
-	const cm::DescriptorId id = descriptor_of(menu);
-	deluge::ui::scenes::menu::MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
-	// The scale list reads the song's scales from its model
-	ctx.model = currentSong != nullptr ? &currentSong->project : nullptr;
 	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
 	if (isUIOpen(&shellHostUI)) {
 		deluge::ui::shell::SceneStack& stack = shellHostUI.shell().stack();
@@ -70,6 +71,24 @@ bool openSongMenu(SongMenu menu) {
 	// Legacy opens the menu over the view with no editor: its close saves no settings and leaves the UI mode alone.
 	shellHostUI.markVisitWithoutEditor();
 	return true;
+}
+
+} // namespace
+
+bool openSongMenu(SongMenu menu) {
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	// The scale list reads the song's scales from its model
+	ctx.model = currentSong != nullptr ? &currentSong->project : nullptr;
+	return open_context_menu(descriptor_of(menu), ctx);
+}
+
+bool openClipSettings(const Clip& clip) {
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.model = currentSong != nullptr ? &currentSong->project : nullptr;
+	ctx.addresses.clip = deluge::project::ClipAddress{.clip_id = clip.id()};
+	return open_context_menu(deluge::ui::scenes::context_menu::DescriptorId::ClipSettings, ctx);
 }
 
 bool scaleListOpen() {

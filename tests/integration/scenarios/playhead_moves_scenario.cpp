@@ -32,10 +32,11 @@
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "libdeluge/app.h"
 #include "libdeluge/system.h"
@@ -272,7 +273,7 @@ InstrumentClip* makeSynthClip() {
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
-	Clip* clip = sessionView.createNewInstrumentClipAcquired(OutputType::SYNTH, kAppendY, &acquired);
+	Clip* clip = scenario_session::new_instrument_clip(OutputType::SYNTH, kAppendY, &acquired);
 	if (clip == nullptr) {
 		setupFailed("the new-clip gesture made no clip");
 		return nullptr;

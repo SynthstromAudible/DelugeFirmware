@@ -164,6 +164,7 @@ class PopupViewActions final : public ViewActions {
 public:
 	explicit PopupViewActions(test::FakeUiFacts& ui) : ui_{ui} {}
 	void end_audition(AuditionEnd) override { ui_.popup = true; }
+	void release_pad_beneath(uint8_t, uint8_t) override {}
 
 private:
 	test::FakeUiFacts& ui_;

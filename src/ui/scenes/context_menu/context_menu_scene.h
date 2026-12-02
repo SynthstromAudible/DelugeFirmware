@@ -25,6 +25,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 
@@ -34,6 +35,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -46,7 +48,8 @@ namespace deluge::ui::scenes::context_menu {
 /// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
 /// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
 /// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
-/// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`.
+/// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from
+/// `origin/main:src/deluge/gui/views/session_view.cpp`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -100,6 +103,14 @@ enum class DescriptorId : uint16_t {
 	/// SHIFT + SCALE in a scale-mode clip or the keyboard: "SCALE", the song's active scales and its user scale, the
 	/// current one listed and highlighted even if switched off; SELECT changes to it, BACK cancels.
 	SelectScale,
+	/// `context_menu::clip_settings::clipSettings` (`origin/main:src/deluge/gui/context_menu/clip_settings/
+	/// clip_settings.cpp`), opened by SELECT with a session clip's status pad held (rows) or its pad held (grid):
+	/// "CLIP SETTINGS", {CONVERT TO AUDIO (an instrument clip only), CLIP MODE, CLIP NAME}. CLIP MODE opens the launch
+	/// style inside the window, BACK returning here; CLIP NAME opens the rename scene on the clip over the menu.
+	ClipSettings,
+	/// `context_menu::clip_settings::launchStyle` (`.../clip_settings/launch_style.cpp`), reached from CLIP SETTINGS:
+	/// "CLIP MODE", {DEFAULT, FILL, ONCE}, opened on the clip's style; the style follows the cursor.
+	LaunchStyle,
 	Count,
 };
 
@@ -134,6 +145,8 @@ using PadFn = deluge::ui::shell::Result (*)(const menu::MenuContext&, const delu
                                             const deluge::ui::shell::UiContext&);
 using BackFn = void (*)(const menu::MenuContext&);
 using BusyFn = bool (*)(const menu::MenuContext&);
+using SubmenuFn = std::optional<DescriptorId> (*)(const menu::MenuContext&, uint8_t option);
+using OpensSceneFn = std::optional<deluge::ui::shell::SceneId> (*)(const menu::MenuContext&, uint8_t option);
 /// @}
 
 /// @brief What one context menu shows and does -- one legacy `ContextMenu` subclass, as data.
@@ -194,6 +207,8 @@ struct Descriptor {
 	///                ignored by a hook returning a static or model-owned string.
 	/// @return The footer text, or nothing for none.
 	FooterFn footer = nullptr;
+	/// @brief How the footer is drawn: `AudioInputSelector`'s arrow by default, `ConfigureSongMacros`' plain line.
+	deluge::ui::widgets::oled::OptionFooter footer_style = deluge::ui::widgets::oled::OptionFooter::Pointed;
 
 	/// @brief `isCurrentOptionAvailable()`, or null for a menu whose every option always is.
 	///
@@ -227,6 +242,13 @@ struct Descriptor {
 
 	/// @brief `getGreyoutColsAndRows`: the base class's every column and no rows unless a descriptor says otherwise.
 	deluge::ui::widgets::grid::GreyoutMask greyout{.cols = 0xFFFFFFFFu, .rows = 0};
+	/// @brief The option's own menu, or null for none: accepting it opens that descriptor inside the window on the
+	///        same context, and BACK there returns to this one where it was (legacy opened the second menu over the
+	///        first, which its BACK closed back onto).
+	SubmenuFn submenu = nullptr;
+	/// @brief The scene the option opens over the menu, which stays beneath it, or null for none. The rename scene is
+	///        pointed at the menu's context first.
+	OpensSceneFn opens = nullptr;
 };
 
 /// @brief The scratch a `Descriptor::footer` hook is handed.
@@ -382,9 +404,15 @@ private:
 	/// @brief Whether the descriptor refuses the select press, BACK and pads right now.
 	[[nodiscard]] bool presses_refused() const;
 
+	/// @brief Open @p id in the window on the current context, its initial option chosen as `on_enter` chooses it.
+	/// @return Whether it has an option to show.
+	bool switch_to(DescriptorId id);
+
 	menu::MenuContext ctx_{};
 	DescriptorId id_ = DescriptorId::ResetAll;
 	Selection sel_{};
+	/// The menu a submenu returns to on BACK, and where its cursor was.
+	std::optional<std::pair<DescriptorId, Selection>> parent_;
 	std::array<uint8_t, kMaxOptions> available_{};
 	uint8_t available_count_ = 0;
 

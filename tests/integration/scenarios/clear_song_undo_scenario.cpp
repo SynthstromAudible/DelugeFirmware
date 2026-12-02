@@ -26,6 +26,7 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
 #include "gui/ui/load/instrument_load.h"
@@ -33,7 +34,7 @@
 #include "gui/ui/reversion.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
@@ -208,7 +209,7 @@ bool boundToFile() {
 /// AudioClip::clear() and the sample browser record it. @p first is dropped from memory afterwards, so undoing the
 /// change has to read the card for it.
 bool setupSampleChange(const char* first, const char* second, int32_t yDisplay) {
-	g_unClip = static_cast<AudioClip*>(sessionView.createNewAudioClipForHarness(yDisplay));
+	g_unClip = static_cast<AudioClip*>(scenario_session::new_audio_clip(yDisplay));
 	if (g_unClip == nullptr) {
 		return false;
 	}

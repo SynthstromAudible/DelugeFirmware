@@ -58,6 +58,8 @@ extern int greyout_reassessments;
 extern int instant_greyout_reassessments;
 /// How many times a fake `OLED::sendMainImage()` found legacy's dirty flag raised.
 extern int oled_frames_marked;
+/// How many times `OLED::stopScrollingAnimation` ran.
+extern int oled_scrolling_stops;
 /// @}
 
 /// @brief Which LEDs the fake `indicator_leds::getLedBlinkerIndex` reports a legacy blinker on,

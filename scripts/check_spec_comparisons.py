@@ -9,7 +9,7 @@
 `expect(a).to_equal(b)` fails with both values. A site is an `expect(<argument>)` followed directly by
 `.to_be_true(` or `.to_be_false(` (either may follow `.not_()`) whose argument holds, outside every bracket, a
 comparison (`==`, `!=`, `<`, `>`, `<=`, `>=`) or a `&&` or `||`; `.to_be_truthy(` judges as `.to_be_true(` and
-`.to_be_falsy(` as `.to_be_false(`. Parentheses wrapping the whole argument and a `!` or
+`.to_be_falsy(` as `.to_be_false(`; for the commit hook, `.to_equal(true)` and `.to_equal(false)` judge too. Parentheses wrapping the whole argument and a `!` or
 `not` applied to such parentheses are looked through, each negation (and `.not_()`) flipping the verdict, so
 `expect(!(a == b)).to_be_true()` is the site `a == b` judged false. Comments and the insides of string and character
 literals are not read, and a `<` that opens a template argument list (`static_cast<int*>(p)`, `std::get<1>(t)`) is
@@ -58,6 +58,11 @@ KINDS = {
 START = re.compile(r"\bexpect\s*\(")
 VERDICT = re.compile(
     r"\s*(\.\s*not_\s*\(\s*\)\s*)?\.\s*to_be_(true|false|truthy|falsy)\s*\("
+)
+# The commit hook's verdicts also take `.to_equal(true)` and `.to_equal(false)`, which fail as blindly; the tree-wide
+# --strict gate does not yet, while the sites already in the tree wait for their sweep (TODO.md).
+EQUAL_VERDICT = re.compile(
+    r"\s*(\.\s*not_\s*\(\s*\)\s*)?\.\s*(?:to_be_(true|false|truthy|falsy)\s*\(|to_equal\s*\(\s*(true|false)\s*(?=\)))"
 )
 JUDGED = {"true": "true", "truthy": "true", "false": "false", "falsy": "false"}
 NEGATION = re.compile(r"!|\bnot\b")
@@ -287,12 +292,14 @@ def peel(b: str, lo: int, hi: int) -> tuple[int, int, int]:
         lo, flips = operand, flips + 1
 
 
-def sites(path: str, text: str) -> list[Site]:
+def sites(path: str, text: str, equal_verdicts: bool = False) -> list[Site]:
+    """The sites in text; with equal_verdicts, a comparison judged by to_equal(true) or to_equal(false) is one too."""
     b = blank(text)
     out: list[Site] = []
+    pattern = EQUAL_VERDICT if equal_verdicts else VERDICT
     for m in START.finditer(b):
         arg_end = close_paren(b, m.end() - 1)
-        verdict = VERDICT.match(b, arg_end + 1)
+        verdict = pattern.match(b, arg_end + 1)
         if not verdict:
             continue
         lo, hi, flips = peel(b, m.end(), arg_end)
@@ -300,7 +307,9 @@ def sites(path: str, text: str) -> list[Site]:
         if not kind:
             continue
         flips += bool(verdict[1])
-        judged = JUDGED[verdict[2]]
+        judged = (
+            JUDGED[verdict[2] or verdict[3]] if equal_verdicts else JUDGED[verdict[2]]
+        )
         if flips % 2:
             judged = {"true": "false", "false": "true"}[judged]
         call = " ".join(text[m.start() : arg_end + 1].split())
@@ -322,21 +331,28 @@ def sites(path: str, text: str) -> list[Site]:
     return out
 
 
-def _keys(files: dict[str, str]) -> collections.Counter[tuple[str, str]]:
+def _keys(
+    files: dict[str, str], equal_verdicts: bool
+) -> collections.Counter[tuple[str, str]]:
     return collections.Counter(
-        s.key() for path, text in files.items() for s in sites(path, text)
+        s.key()
+        for path, text in files.items()
+        for s in sites(path, text, equal_verdicts)
     )
 
 
 def added(
-    old: dict[str, str], new: dict[str, str], theirs: dict[str, str] | None = None
+    old: dict[str, str],
+    new: dict[str, str],
+    theirs: dict[str, str] | None = None,
+    equal_verdicts: bool = False,
 ) -> list[Site]:
     """The sites in `new` (path -> text) beyond those in `old`, matched by verdict and comparison shape. With
     `theirs` (a merged parent's files), a site is beyond only when it is beyond both parents' copies."""
-    budget = _keys(old) | _keys(theirs or {})
+    budget = _keys(old, equal_verdicts) | _keys(theirs or {}, equal_verdicts)
     out = []
     for path, text in sorted(new.items()):
-        for s in sites(path, text):
+        for s in sites(path, text, equal_verdicts):
             if budget[s.key()] > 0:
                 budget[s.key()] -= 1
             else:
@@ -387,7 +403,7 @@ def staged_sites() -> list[Site]:
         if _merging()
         else None
     )
-    return added(old, new, theirs)
+    return added(old, new, theirs, equal_verdicts=True)
 
 
 def tree_sites(paths: tuple[str, ...]) -> list[Site]:

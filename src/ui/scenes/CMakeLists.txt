@@ -121,6 +121,13 @@ add_library(deluge_ui_scenes STATIC
     services/knob_push.cpp
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
+    services/clip_launch.cpp
+    services/track_ops.cpp
+    # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
+    session/session_scene.cpp
+    session/present.cpp
+    session/grid_gestures.cpp
+    session/learn.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp
     keyboard/columns/value_columns.cpp

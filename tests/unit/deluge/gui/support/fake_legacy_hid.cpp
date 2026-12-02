@@ -20,6 +20,7 @@ std::vector<PadFlash> pad_flashes;
 int greyout_reassessments = 0;
 int instant_greyout_reassessments = 0;
 int oled_frames_marked = 0;
+int oled_scrolling_stops = 0;
 uint32_t pad_output_space = 1u << 20;
 bool led_blinking[64]{};
 
@@ -44,6 +45,12 @@ void OLED::sendMainImage() {
 	}
 	fakelegacy::oled_frames_marked++;
 	needsSending = false;
+}
+
+// Stands in for `OLED::stopScrollingAnimation` (`hid/display/oled.cpp`), which ends legacy's side scrollers and their
+// timer; the fake counts the calls.
+void OLED::stopScrollingAnimation() {
+	fakelegacy::oled_scrolling_stops++;
 }
 
 } // namespace deluge::hid::display
@@ -183,6 +190,7 @@ void reset() {
 	raw_pad_column_writes.clear();
 	control_flushes = 0;
 	oled_frames_marked = 0;
+	oled_scrolling_stops = 0;
 	pad_output_space = 1u << 20;
 	std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 	std::memset(PadLEDs::occupancyMask, 0, sizeof(PadLEDs::occupancyMask));

@@ -111,10 +111,11 @@ Rect popup_rect_for(OledFrame& f, Size content, PopupStyle style) {
 	const Rect p = panel_of(f);
 
 	if (style == PopupStyle::Permanent) {
-		// Matches legacy's drawPermanentPopupLookingText: mirrored, not centred-and-sized.
+		// Matches legacy's drawPermanentPopupLookingText: mirrored, not centred-and-sized, its inclusive far corner at
+		// `panel - min - 1` (main #4585's bounds).
 		const int32_t min_x = (p.w - content.w - core::kPopupMargin) >> 1;
 		const int32_t min_y = (p.h - content.h - core::kPopupMargin) >> 1;
-		return Rect{p.x + min_x, p.y + min_y, p.w - min_x * 2, p.h - min_y * 2};
+		return Rect{p.x + min_x, p.y + min_y, p.w - min_x * 2 - 1, p.h - min_y * 2 - 1};
 	}
 
 	// Matches legacy's setupPopup. The height clamp is legacy's own; the width has none.
@@ -184,19 +185,20 @@ namespace {
 // here, so a wider panel widens the window's furniture with it rather than leaving it hanging.
 constexpr int32_t kOptionWindowW = 100;
 constexpr int32_t kOptionWindowH = 40;
-constexpr int32_t kOptionHeadingX = 22;         // `drawString(getTitle(), 22, ...)`
-constexpr int32_t kOptionHeadingDy = 6;         // `windowMinY + 6`
-constexpr int32_t kOptionRuleDy = 15;           // `drawHorizontalLine(windowMinY + 15, ...)`
-constexpr int32_t kOptionRuleRightInset = 30;   // `OLED_MAIN_WIDTH_PIXELS - 30`, inclusive end
-constexpr int32_t kOptionFirstRowDy = 18;       // `textPixelY = windowMinY + 18`
-constexpr int32_t kOptionInvertX = 22;          // `invertStartX`
-constexpr int32_t kOptionInvertRightInset = 44; // highlight WIDTH is `OLED_MAIN_WIDTH_PIXELS - 44`
-constexpr int32_t kOptionTextRightInset = 27;   // `drawString(..., OLED_MAIN_WIDTH_PIXELS - 27)`
-constexpr int32_t kOptionFooterDy = 20;         // `textPixelY = windowMinY + 20 + kTextSpacingY`
-constexpr int32_t kOptionFooterX = 35;          // `drawString(trackName, 35, ...)`
-constexpr int32_t kOptionFooterRightInset = 27; // `drawString(..., OLED_MAIN_WIDTH_PIXELS - 27)`
-constexpr int32_t kOptionArrowX = 25;           // the L arrow's stem, `drawVerticalLine(25, ...)`
-constexpr int32_t kOptionArrowRightX = 31;      // its foot's end, `drawHorizontalLine(..., 25, 31)`
+constexpr int32_t kOptionHeadingX = 22;              // `drawString(getTitle(), 22, ...)`
+constexpr int32_t kOptionHeadingDy = 6;              // `windowMinY + 6`
+constexpr int32_t kOptionRuleDy = 15;                // `drawHorizontalLine(windowMinY + 15, ...)`
+constexpr int32_t kOptionRuleRightInset = 30;        // `OLED_MAIN_WIDTH_PIXELS - 30`, inclusive end
+constexpr int32_t kOptionFirstRowDy = 18;            // `textPixelY = windowMinY + 18`
+constexpr int32_t kOptionInvertX = 22;               // `invertStartX`
+constexpr int32_t kOptionInvertRightInset = 44;      // highlight WIDTH is `OLED_MAIN_WIDTH_PIXELS - 44`
+constexpr int32_t kOptionTextRightInset = 27;        // `drawString(..., OLED_MAIN_WIDTH_PIXELS - 27)`
+constexpr int32_t kOptionFooterDy = 20;              // `textPixelY = windowMinY + 20 + kTextSpacingY`
+constexpr int32_t kOptionFooterX = 35;               // `drawString(trackName, 35, ...)`
+constexpr int32_t kOptionFooterRightInset = 27;      // `drawString(..., OLED_MAIN_WIDTH_PIXELS - 27)`
+constexpr int32_t kOptionPlainFooterRightInset = 26; // `ConfigureSongMacros`' `OLED_MAIN_WIDTH_PIXELS - 26`
+constexpr int32_t kOptionArrowX = 25;                // the L arrow's stem, `drawVerticalLine(25, ...)`
+constexpr int32_t kOptionArrowRightX = 31;           // its foot's end, `drawHorizontalLine(..., 25, 31)`
 
 // `Slicer::renderOLED`'s literals (`origin/main:src/deluge/gui/ui/slicer.cpp`). Same treatment as the option-window
 // block above: the one "inset" number is `OLED_MAIN_WIDTH_PIXELS - n` in legacy and is applied to
@@ -222,7 +224,7 @@ Rect option_window_rect(Size panel) {
 
 void option_window(OledFrame& f, std::string_view heading, std::span<const std::string_view> options, int32_t selected,
                    int32_t first, core::ScrollText& label, bool allow_motion, std::string_view footer,
-                   core::ScrollText* footer_label) {
+                   core::ScrollText* footer_label, OptionFooter footer_style) {
 	const Rect p = panel_of(f);
 	const gfx::oled::FontId font = f.style.row_font;
 	const int32_t line_h = text_height_for(font);  // kTextSpacingY
@@ -288,7 +290,13 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 	// and *then* draws this line, so it is drawn last here too -- ordering, not "different rows", is
 	// what makes it safe, and matching legacy's ordering is what stops that from mattering. An L
 	// arrow from the option above points at the footer, which is indented past it.
-	if (!footer.empty()) {
+	if (!footer.empty() && footer_style == OptionFooter::Plain) {
+		// `ConfigureSongMacros::renderOLED`'s tail: the same row, no arrow, the heading's column, no scroller.
+		const int32_t footer_y = p.y + min_y + kOptionFooterDy + line_h;
+		const Rect box{p.x + kOptionHeadingX, footer_y, p.w - kOptionPlainFooterRightInset - kOptionHeadingX, line_h};
+		text(f, box, footer, TextStyle{.font = font});
+	}
+	else if (!footer.empty()) {
 		const int32_t footer_y = p.y + min_y + kOptionFooterDy + line_h;
 		const int32_t arrow_x = p.x + kOptionArrowX;
 		f.vline(arrow_x, footer_y - 2, footer_y + 4);

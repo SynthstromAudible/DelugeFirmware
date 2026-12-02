@@ -6,7 +6,7 @@
 
 Gate spec-comparisons-selftest:
     a site is an expect() of a comparison, `&&` or `||` judged by to_be_true(), to_be_false(), to_be_truthy() or
-    to_be_falsy(), named by its kind, seen through wrapping parentheses, `!`, `not` and `.not_()`, each negation
+    to_be_falsy() (and, for the commit hook, to_equal(true) or to_equal(false)), named by its kind, seen through wrapping parentheses, `!`, `not` and `.not_()`, each negation
     flipping the verdict; comments, string and character literals, digit separators, template argument lists and
     comparisons inside a call make no site; a commit adds a site only beyond the copies HEAD (and, in a merge,
     MERGE_HEAD) holds, so an unchanged, moved, rewrapped or respaced site passes and a second copy or a flipped
@@ -127,6 +127,38 @@ class SiteTest(unittest.TestCase):
         (s,) = sites("tests/x_spec.cpp", "expect(a == b).not_().to_be_falsy();")
         self.assertIn("expect(a == b).not_().to_be_falsy()", csc.describe(s))
 
+    def test_to_equal_true_and_false_judge_as_true_and_false_where_asked(self):
+        cases = {
+            "expect(a != b).to_equal(true);": ("ne", "true"),
+            "expect(s.find(x) != std::string::npos).to_equal(true);": ("text", "true"),
+            "expect(a == b).to_equal( false );": ("eq", "false"),
+            "expect(a < b).not_().to_equal(true);": ("order", "false"),
+        }
+        for body, want in cases.items():
+            with self.subTest(body=body):
+                self.assertEqual(
+                    [
+                        (s.kind, s.verdict)
+                        for s in sites("tests/x_spec.cpp", body, equal_verdicts=True)
+                    ],
+                    [want],
+                )
+                self.assertEqual(kinds(body), [])
+        self.assertEqual(
+            sites("tests/x_spec.cpp", "expect(p).to_equal(true);", equal_verdicts=True),
+            [],
+        )
+        self.assertEqual(
+            sites(
+                "tests/x_spec.cpp", "expect(a == b).to_equal(c);", equal_verdicts=True
+            ),
+            [],
+        )
+        (s,) = sites(
+            "tests/x_spec.cpp", "expect(a != b).to_equal(true);", equal_verdicts=True
+        )
+        self.assertIn("expect(a != b).to_equal(true)", csc.describe(s))
+
     def test_a_peeled_site_names_the_inner_comparison_and_reports_what_is_written(self):
         text = "expect(!(a == b)).not_().to_be_false();"
         (s,) = sites("tests/x_spec.cpp", text)
@@ -234,6 +266,25 @@ class StagedTest(unittest.TestCase):
         ):
             got = csc.staged_sites()
         self.assertEqual([(s.path, s.line) for s in got], [("tests/b_spec.cpp", 5)])
+
+    def test_refuses_a_comparison_judged_by_to_equal_true(self):
+        diff = "M\0tests/a_spec.cpp\0"
+        old = "void f() {\n\texpect(a == b).to_equal(true);\n}\n"
+        blobs = {
+            "HEAD:tests/a_spec.cpp": old,
+            ":tests/a_spec.cpp": old + "void g() { expect(c != d).to_equal(true); }\n",
+        }
+        with (
+            mock.patch.object(csc, "_git", return_value=diff),
+            mock.patch.object(
+                csc, "_show", side_effect=lambda spec: blobs.get(spec, "")
+            ),
+            mock.patch.object(csc, "_merging", return_value=False),
+        ):
+            got = csc.staged_sites()
+        self.assertEqual(
+            [(s.path, s.line, s.kind) for s in got], [("tests/a_spec.cpp", 4, "ne")]
+        )
 
 
 class RepoTest(unittest.TestCase):

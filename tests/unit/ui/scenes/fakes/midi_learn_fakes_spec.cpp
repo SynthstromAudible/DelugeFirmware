@@ -191,6 +191,31 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 		expect(busy.host.learn.calls.size()).to_equal(size_t{1});
 		expect(busy.host.device_actions.calls.empty()).to_be_true();
 	});
+	it("starts the flash at LEARN's press: the tick that brings the press counts none of the time before it", _ {
+		Rig rig;
+		// The shell routes a tick's input, then ticks the services with all the time since the last tick: an idle
+		// shell's first tick after a while brings LEARN with 1650 ms of nothing before it. `View::startMIDILearn` arms
+		// its 60 ms timer at the press (`midiLearnFlash`), so the flash stays on for 60 ms from there.
+		(void)rig.button(ButtonId::Learn, true);
+		expect(rig.ml.flash_on()).to_be_true();
+		rig.ml.tick(1650, 1650);
+		expect(rig.ml.flash_on()).to_be_true();
+		rig.ml.tick(1700, 50);
+		expect(rig.ml.flash_on()).to_be_true();
+		rig.ml.tick(1710, 10);
+		expect(rig.ml.flash_on()).to_be_false();
+	});
+	it("restarts the fast blink lit at LEARN's press, once, as blinkLed restarts its phase where it is called", _ {
+		Rig rig;
+		(void)rig.button(ButtonId::Learn, true);
+		// `View::startMIDILearn`'s `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`: `ledBlinkState[1] = true`.
+		deluge::ui::widgets::core::LedFrame first;
+		rig.ml.leds(first);
+		expect(first.restart_requested(deluge::ui::widgets::core::BlinkRate::Fast)).to_equal(std::optional{true});
+		deluge::ui::widgets::core::LedFrame next;
+		rig.ml.leds(next);
+		expect(next.restart_requested(deluge::ui::widgets::core::BlinkRate::Fast).has_value()).to_be_false();
+	});
 	it("flashes the PLAY LED while learning when PLAY's command is learned", _ {
 		Rig rig;
 		(void)rig.button(ButtonId::Learn, true);

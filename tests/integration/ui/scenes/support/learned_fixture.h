@@ -5,7 +5,7 @@
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"

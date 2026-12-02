@@ -10,7 +10,7 @@
 #include "ui/scenes/menu/context.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"

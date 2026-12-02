@@ -174,7 +174,7 @@
 /// **`flashPlayRoutine` does not touch the Play LED.** It toggles
 /// `View::clipArmFlashOn` -- the phase armed clips blink at on the *pads*, read
 /// by `SessionView::gridRenderClipColor` and `gridPulseSelectedClip`
-/// (both `session_view.cpp`), `View::getClipMuteSquareColour` and `View::renderMacros`
+/// (both `origin/main:src/deluge/gui/views/session_view.cpp`), `View::getClipMuteSquareColour` and `View::renderMacros`
 /// (`origin/main:src/deluge/gui/views/view.cpp`) -- and then asks for a
 /// render. The only time-driven thing in legacy that *does* set `IndicatorLED::PLAY` is
 /// `View::midiLearnFlash`, which is `services::MidiLearn`'s
@@ -184,9 +184,10 @@
 /// while SESSION is held) are its consumers.
 ///
 /// @note `View::flashPlayRoutine` does **not** re-arm its own timer -- the re-arm lives in
-///       `SessionView::flashPlayRoutine` (`gui/views/session_view.cpp`), which calls `view.flashPlayEnable()` again
-///       only while some clip is actually armed. That is view-side and not ported, so here `tick()` toggles the phase
-///       once per `flash_play_enable()` and stops. A future `SessionScene` re-arms it exactly where legacy does.
+///       `SessionView::flashPlayRoutine` (`origin/main:src/deluge/gui/views/session_view.cpp`), which calls
+///       `view.flashPlayEnable()` again only while some clip is actually armed. That is view-side and not ported, so
+///       here `tick()` toggles the phase once per `flash_play_enable()` and stops. A future `SessionScene` re-arms it
+///       exactly where legacy does.
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` and `UiContext::now_ms` are the only
 ///          places a clock arrives (`shell-no-clock`). Legacy's sample-timer

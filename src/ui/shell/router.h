@@ -86,9 +86,10 @@ public:
 	/// UI gets first refusal and `View` is the fallback. Six UIs override the first
 	/// (`SoundEditor`; `ArrangerView`, `gui/views/arranger_view.h`;
 	/// `AutomationView`, `gui/views/automation_view.h`; `PerformanceView`,
-	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`, `gui/views/session_view.h`;
-	/// `InstrumentClipView`, `gui/views/instrument_clip_view.h`) and two override the second
-	/// (`SessionView`, `gui/views/session_view.h`; `PerformanceView`,
+	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`,
+	/// `origin/main:src/deluge/gui/views/session_view.h`; `InstrumentClipView`, `gui/views/instrument_clip_view.h`) and
+	/// two override the second
+	/// (`SessionView`, `origin/main:src/deluge/gui/views/session_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`).
 	///
 	/// Putting `mod_knobs` first would have a concrete cost: `SoundEditor::modEncoderAction`'s
@@ -102,7 +103,7 @@ public:
 	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view` (`gui/ui/ui.cpp`'s calls
 	/// `root_knobs::push` instead), overridden by five UIs (`gui/views/instrument_clip_view.h`,
 	/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
-	/// `gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
+	/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
 	/// `gui/views/automation_view.h`). Every `Result` along the way is `apply()`d at once, `handled` or not, and
 	/// routing stops at the first `handled` one.
 	/// @param event The event to route.

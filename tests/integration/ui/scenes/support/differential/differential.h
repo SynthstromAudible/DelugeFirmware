@@ -69,6 +69,8 @@ struct Step {
 	bool down = false;                                      ///< Kind::Button and Kind::Pad: press or release
 	widgets::core::EncoderRole encoder{};                   ///< Kind::Encoder
 	int8_t detents = 0;                                     ///< Kind::Encoder: signed
+	/// Every kind: how long the run waits after the step before it reads the frame, so a hold's timer runs out.
+	uint16_t wait_ms = 0;
 
 	/// @brief A button press or release.
 	/// @param b The button. @param on True to press.
@@ -87,6 +89,13 @@ struct Step {
 	/// @return The step.
 	[[nodiscard]] static Step turn(widgets::core::EncoderRole role, int8_t delta) {
 		return Step{.kind = Kind::Encoder, .encoder = role, .detents = delta};
+	}
+	/// @brief This step, the frame after it read @p ms later.
+	/// @param ms The wait. @return The step.
+	[[nodiscard]] Step then_wait(uint16_t ms) const {
+		Step out = *this;
+		out.wait_ms = ms;
+		return out;
 	}
 	[[nodiscard]] bool operator==(const Step&) const = default;
 };
@@ -161,17 +170,22 @@ struct Divergence {
 	std::string scene_model;  ///< the scene's model digest at that step, whatever the field
 };
 
+/// @brief A step's wait as `describe` appends it: nothing for none.
+[[nodiscard]] inline std::string wait_text(const Step& s) {
+	return s.wait_ms == 0 ? std::string{} : std::format(" then {} ms", s.wait_ms);
+}
+
 /// @brief One step, written as a parity script line would name it.
 /// @param s The step.
 /// @return Its text.
 [[nodiscard]] inline std::string describe(const Step& s) {
 	switch (s.kind) {
 	case Step::Kind::Button:
-		return std::format("button {} {}", static_cast<int>(s.button), s.down ? "down" : "up");
+		return std::format("button {} {}", static_cast<int>(s.button), s.down ? "down" : "up") + wait_text(s);
 	case Step::Kind::Pad:
-		return std::format("pad {} {} {}", s.x, s.y, s.down ? "down" : "up");
+		return std::format("pad {} {} {}", s.x, s.y, s.down ? "down" : "up") + wait_text(s);
 	case Step::Kind::Encoder:
-		return std::format("encoder {} {:+}", static_cast<int>(s.encoder), s.detents);
+		return std::format("encoder {} {:+}", static_cast<int>(s.encoder), s.detents) + wait_text(s);
 	}
 	return {};
 }
@@ -224,27 +238,31 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 
 /// @brief Play @p c into @p legacy, then into @p scene, and find the first step whose frames differ.
 ///
-/// The frame before the first step is read at `kFirstFrameMs`, and step @p i is fed at `kFirstFrameMs + i + 1`, the
-/// same on both sides.
+/// The frame before the first step is read at `kFirstFrameMs`; each step is fed a millisecond after the frame before
+/// it, and its frame is read its `wait_ms` later: the same times on both sides.
 /// @param c The case. @param legacy The legacy side. @param scene The scene side.
 /// @return The first divergence, or nullopt when every frame agrees.
 [[nodiscard]] inline std::optional<Divergence> run(const Case& c, Side& legacy, Side& scene) {
 	std::vector<Frame> recorded;
 	recorded.reserve(c.steps.size() + 1);
 	legacy.enter();
-	recorded.push_back(legacy.frame(kFirstFrameMs));
-	for (size_t i = 0; i < c.steps.size(); ++i) {
-		const uint32_t at = kFirstFrameMs + static_cast<uint32_t>(i + 1);
-		legacy.feed(c.steps[i], at);
+	uint32_t at = kFirstFrameMs;
+	recorded.push_back(legacy.frame(at));
+	for (const Step& step : c.steps) {
+		at += 1;
+		legacy.feed(step, at);
+		at += step.wait_ms;
 		recorded.push_back(legacy.frame(at));
 	}
 
 	scene.enter();
 	std::string inputs;
+	at = kFirstFrameMs;
 	for (size_t i = 0; i <= c.steps.size(); ++i) {
-		const uint32_t at = kFirstFrameMs + static_cast<uint32_t>(i);
 		if (i > 0) {
+			at += 1;
 			scene.feed(c.steps[i - 1], at);
+			at += c.steps[i - 1].wait_ms;
 			inputs += describe(c.steps[i - 1]) + '\n';
 		}
 		const Frame got = scene.frame(at);

@@ -1,0 +1,36 @@
+# Song macros from the session view: the config window, a clip assigned to a sidebar macro, its kind
+# cycled, and the macro played from the grid layout.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+470   pad 0 6 down
+1070  pad 0 6 up
+1720  snapshot song
+2720  button SelectEnc down
+2840  button SelectEnc up
+3090  encoder Select +6
+3340  button SelectEnc down
+3460  button SelectEnc up
+4110  snapshot window
+5110  pad 16 6 down
+5230  pad 16 6 up
+5880  snapshot slot
+6880  pad 0 7 down
+7000  pad 0 7 up
+7650  snapshot assigned
+8650  pad 0 7 down
+8770  pad 0 7 up
+9420  snapshot kind_cycled
+10420 pad 0 7 down
+10540 pad 0 7 up
+11190 snapshot kind_again
+12190 button SelectEnc down
+12310 button SelectEnc up
+12960 snapshot exited
+13960 button Session down
+14610 snapshot session_held
+15610 pad 16 6 down
+15730 pad 16 6 up
+16380 snapshot macro_played
+17880 button Session up
+18530 snapshot released

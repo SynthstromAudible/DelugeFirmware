@@ -125,6 +125,15 @@ void popup_text(OledFrame& f, std::string_view text, PopupStyle style = PopupSty
 /// @param blink Animation clock, persisted by the caller across frames.
 void working(OledFrame& f, gfx::oled::Rect rect, std::string_view word, core::Blink& blink);
 
+/// @brief How `option_window` draws its footer, after the two legacy subclasses that draw one.
+enum class OptionFooter : uint8_t {
+	/// `AudioInputSelector::renderOLED`'s: an L arrow from the option above, the text indented past it from x 35.
+	Pointed,
+	/// `ConfigureSongMacros::renderOLED`'s: the text alone from x 22, the heading's column, clipped at
+	/// `OLED_MAIN_WIDTH_PIXELS - 26`, with no scroller.
+	Plain,
+};
+
 /// @brief How many option rows `option_window` shows at once.
 ///
 /// Legacy's own `if (i >= 2) break;` (`gui/context_menu/context_menu.cpp`'s `renderOLED`), not a
@@ -206,9 +215,10 @@ inline constexpr int32_t kOptionWindowRows = 2;
 ///                     across frames. A footer wider than its box scrolls on it, clearing its box
 ///                     each step as legacy's scroller does; with none, such a footer is drawn
 ///                     clipped at its start.
+/// @param footer_style How @p footer is drawn (`OptionFooter`).
 void option_window(OledFrame& f, std::string_view heading, std::span<const std::string_view> options, int32_t selected,
                    int32_t first, core::ScrollText& label, bool allow_motion = true, std::string_view footer = {},
-                   core::ScrollText* footer_label = nullptr);
+                   core::ScrollText* footer_label = nullptr, OptionFooter footer_style = OptionFooter::Pointed);
 
 /// @brief Where `option_window` draws its window on a panel of @p panel's size, in the panel's own coordinates: the
 ///        box with its outline. Everything the window draws, its footer included, lies inside it.

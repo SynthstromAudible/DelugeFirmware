@@ -1,0 +1,96 @@
+# The session view's rows layout on the boot song: the status pad stopped and playing (tap, SHIFT, a
+# second tap arming it off), a new clip on an empty row, X_ENC + status solo, RECORD held into the arming
+# view, a pending overdub below a clip and its removal, SHIFT + held clip + Y colour, a clone to an empty
+# row, SAVE deleting a held clip, Clip Settings converting a held clip to audio, and Clip Mode FILL and ONCE.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+870   snapshot song
+1870  pad 16 7 down
+1990  pad 16 7 up
+2640  snapshot status_off
+3640  pad 16 7 down
+3760  pad 16 7 up
+4410  snapshot status_on
+5410  pad 0 6 down
+6010  pad 0 6 up
+6660  snapshot created
+7660  button Play down
+7780  button Play up
+8430  snapshot playing
+9430  pad 16 7 down
+9550  pad 16 7 up
+10200 snapshot armed_off
+11700 button Shift down
+11950 pad 16 7 down
+12070 pad 16 7 up
+12320 button Shift up
+12970 snapshot shift_toggled
+13970 button XEnc down
+14220 pad 16 6 down
+14340 pad 16 6 up
+14590 button XEnc up
+15240 snapshot soloed
+16740 button XEnc down
+16990 pad 16 6 down
+17110 pad 16 6 up
+17360 button XEnc up
+18010 snapshot unsoloed
+19010 button Record down
+20260 snapshot arming_view
+21760 button Record up
+22410 snapshot arming_left
+23410 button Record down
+23660 pad 0 5 down
+23780 pad 0 5 up
+24030 button Record up
+24680 snapshot overdub
+26180 pad 16 5 down
+26300 pad 16 5 up
+26950 snapshot overdub_removed
+27950 button Play down
+28070 button Play up
+28720 snapshot stopped
+29720 button Shift down
+29970 pad 0 6 down
+30220 button Shift up
+30470 encoder Vertical +1
+30720 encoder Vertical +1
+31370 snapshot colour_held
+32370 pad 0 6 up
+33020 snapshot coloured
+34020 pad 0 6 down
+34270 pad 0 4 down
+34390 pad 0 4 up
+34640 pad 0 6 up
+35290 snapshot cloned
+36290 pad 0 4 down
+36540 button Save down
+36660 button Save up
+36910 pad 0 4 up
+37560 snapshot deleted
+38560 pad 16 6 down
+38810 button SelectEnc down
+38930 button SelectEnc up
+39180 pad 16 6 up
+39830 snapshot clip_settings
+40830 encoder Select +1
+41480 snapshot clip_mode_item
+42480 button SelectEnc down
+42600 button SelectEnc up
+43250 snapshot clip_mode
+44250 encoder Select +1
+44900 snapshot fill
+45900 encoder Select +1
+46550 snapshot once
+47550 button Back down
+47670 button Back up
+48320 snapshot menu_back
+49320 button Back down
+49440 button Back up
+50090 snapshot menu_closed
+51090 pad 0 6 down
+51340 button SelectEnc down
+51460 button SelectEnc up
+51710 pad 0 6 up
+52360 snapshot converted

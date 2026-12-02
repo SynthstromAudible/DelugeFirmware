@@ -21,6 +21,7 @@ struct DocumentJob;
 
 class AudioClip;
 class Clip;
+class Output;
 class Instrument;
 class InstrumentClip;
 class NoteRow;
@@ -164,10 +165,28 @@ void forgetPendingSongActions();
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
 
+/// @brief The session the root view (from the performance view).
+void sessionAsRoot();
+/// @brief Into @p clip's view from the session (`transitionToViewForClip`), or the current clip's with none.
+void sessionToClipView(std::optional<deluge::project::ClipAddress> clip);
+/// @brief The master compressor's gain-reduction meter on the upper mod LEDs while its knobs are being edited, a
+///        fifth of the graphics routines (`potentiallyUpdateCompressorLEDs`): the session's and the views over it.
+void updateCompressorLeds();
+/// @brief The session's way to the arranger (`goToArrangementEditor`): the clip view's zoom and scroll kept for the way
+///        back, the arranger the root.
+void sessionToArranger();
+/// @brief The session's way to the arranger with @p output's instance just placed (`insert_into_arrangement`) held as
+///        the arranger's pressed instance at its column @p x, row @p y, ready to be dragged.
+void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
+                              uint8_t y);
+
 /// @brief Open the view or UI a root scene's press asked for during the shell's tick (SESSION, CLIP, SELECT, SAVE,
 ///        LOAD), now that the tick has drawn and sent its frame: opened inside it, the new root or UI would be drawn
 ///        over, and a menu opening would empty the input the tick is still reading.
 void dispatchRootViewOpens();
+/// @brief Drop an open a root scene asked for and the tick has not dispatched: the UIs are taken down for another
+///        song, whose clip ids the open's clip would name.
+void forgetRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
@@ -179,6 +198,16 @@ void dispatchRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
+/// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
+/// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
+/// @brief The session's clip edits (`shell_host/session_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
+/// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::LaunchActions& launch_actions();
+/// @brief The session view's reads (`shell_host/session_facts.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::SessionFacts& session_facts();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::KeyboardFacts& keyboard_facts();
 /// @brief The colour @p clip draws @p note (a pitch, or a kit row's index) in on the keyboard.

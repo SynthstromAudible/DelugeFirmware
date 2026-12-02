@@ -40,6 +40,7 @@
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
@@ -49,7 +50,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
@@ -342,7 +343,7 @@ InstrumentClip* makeSynthClip() {
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
-	Clip* clip = sessionView.createNewInstrumentClipAcquired(OutputType::SYNTH, kAppendY, &acquired);
+	Clip* clip = scenario_session::new_instrument_clip(OutputType::SYNTH, kAppendY, &acquired);
 	if (clip == nullptr) {
 		setupFailed("the new-clip gesture made no clip");
 		return nullptr;
@@ -406,7 +407,7 @@ InstrumentClip* makeKitClip() {
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = kit;
 	acquired.loadedFromFile = true;
-	Clip* clip = sessionView.createNewInstrumentClipAcquired(OutputType::KIT, kAppendY, &acquired);
+	Clip* clip = scenario_session::new_instrument_clip(OutputType::KIT, kAppendY, &acquired);
 	if (clip == nullptr) {
 		setupFailed("the new-clip gesture made no kit clip");
 		return nullptr;
@@ -556,7 +557,7 @@ bool buildBurstSong(InstrumentClip* first) {
 /// a setup reason, a listed file path), with the setup reason then dropped as a finished recording drops its own.
 /// No audio is recorded: the Sample has no clusters. What the leg needs is the ownership, not the audio.
 bool makeTempRecordedAudioClip() {
-	Clip* clip = sessionView.createNewAudioClipForHarness(kAppendY);
+	Clip* clip = scenario_session::new_audio_clip(kAppendY);
 	if (clip == nullptr || clip->type != ClipType::AUDIO) {
 		return setupFailed("no audio clip");
 	}
@@ -833,7 +834,7 @@ void deleteLeg() {
 		// The session view's delete gesture (SessionView::removeClip(), after its actionLogger.deleteAllLogs()).
 		actionLogger.deleteAllLogs();
 		g_step = "removeClip";
-		sessionView.removeClip(clip);
+		scenario_session::remove_clip(clip);
 		break;
 	case Leg::ArrangerDelete:
 	case Leg::UndoDelete:
@@ -846,7 +847,7 @@ void deleteLeg() {
 		// The session view's change-to-audio gesture: Song::replaceInstrumentClipWithAudioClip() -> swapClips(), then
 		// the view is pointed at the new clip -- after the old one is gone.
 		g_step = "replaceInstrumentClipWithAudioClip";
-		sessionView.replaceInstrumentClipWithAudioClip(clip);
+		scenario_session::convert_to_audio(clip);
 		break;
 	case Leg::SyncScale:
 		// SessionView::removeClip() refuses the sync-scaling clip; removeSessionClip() itself does not.

@@ -1,0 +1,86 @@
+# The grid layout: SESSION + SELECT switching layouts, Launch and Edit modes, a tap entering a clip, a
+# second pad copying one, the loop modes' pads, a track's colour, X and Y scroll, and a new clip on an empty
+# pad through New Clip Type.
+# card: content/bare.img
+100   button Session down
+220   button Session up
+470   pad 0 6 down
+1070  pad 0 6 up
+1720  snapshot rows
+2720  button Session down
+2970  encoder Select +1
+3220  button Session up
+3870  snapshot grid
+4870  pad 17 7 down
+4990  pad 17 7 up
+5640  snapshot launch_mode
+6640  pad 0 0 down
+6760  pad 0 0 up
+7410  snapshot launch_tap
+8410  button Play down
+8530  button Play up
+9180  snapshot playing
+10680 pad 1 0 down
+10800 pad 1 0 up
+11450 snapshot launch_second
+12950 button Shift down
+13200 pad 0 0 down
+13320 pad 0 0 up
+13570 button Shift up
+14220 snapshot launch_immediate
+15220 button Play down
+15340 button Play up
+15990 snapshot stopped
+16990 pad 17 7 down
+17240 pad 1 0 down
+17360 pad 1 0 up
+17610 pad 17 7 up
+18260 snapshot launch_momentary
+19260 pad 17 6 down
+19380 pad 17 6 up
+20030 snapshot edit_mode
+21030 pad 0 0 down
+21980 snapshot edit_held
+22980 pad 0 0 up
+23630 snapshot edit_released
+24630 pad 0 0 down
+24880 pad 0 1 down
+25000 pad 0 1 up
+25250 pad 0 0 up
+25900 snapshot copied
+26900 pad 17 4 down
+27550 snapshot loop_red
+28550 pad 17 4 up
+28800 pad 17 3 down
+29450 snapshot loop_magenta
+30450 pad 17 3 up
+30700 button Shift down
+30950 pad 1 0 down
+31200 button Shift up
+31450 encoder Vertical +1
+31700 encoder Vertical +2
+31950 pad 1 0 up
+32600 snapshot track_colour
+33600 encoder Horizontal +1
+34250 snapshot x_scrolled
+35250 encoder Horizontal -1
+35500 encoder Vertical +1
+36150 snapshot y_scrolled
+37150 encoder Vertical -1
+37800 snapshot scrolled_back
+38800 pad 5 0 down
+39750 snapshot new_clip_type
+41250 encoder Select +1
+41900 snapshot new_type_turned
+42900 pad 5 0 up
+43550 snapshot new_clip_released
+44550 pad 0 0 down
+44670 pad 0 0 up
+45320 snapshot entered
+46820 button Session down
+46940 button Session up
+47590 snapshot back_grid
+49090 button Session down
+49340 encoder Select -1
+49590 button Session up
+50240 snapshot rows_again

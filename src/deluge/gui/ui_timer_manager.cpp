@@ -22,7 +22,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -130,12 +130,11 @@ void UITimerManager::routine() {
 					automationView.blinkPadSelectionShortcut();
 					break;
 
+				case TimerName::SELECTED_CLIP_PULSE:
+					break; // the session's selected clip pulses from its scene's own timer
+
 				case TimerName::NOTE_ROW_BLINK:
 					instrumentClipView.blinkSelectedNoteRow();
-					break;
-
-				case TimerName::SELECTED_CLIP_PULSE:
-					sessionView.gridPulseSelectedClip();
 					break;
 
 				case TimerName::SELECTED_NOTE_PULSE:

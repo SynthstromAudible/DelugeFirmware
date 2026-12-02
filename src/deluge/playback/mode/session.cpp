@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_view.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "model/action/action.h"
@@ -1058,7 +1058,7 @@ void Session::cancelArmingForClip(Clip* clip, int32_t* clipIndex) {
 		bool anyDeleted = currentSong->deletePendingOverdubs(clip->output, clipIndex);
 		if (anyDeleted) {
 			// use root UI in case this is called from performance view
-			sessionView.requestRendering(getRootUI());
+			sessionRequestRendering(getRootUI());
 		}
 	}
 
@@ -1269,7 +1269,7 @@ void Session::soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLate
 			if (playbackHandler.playbackState) {
 				playbackHandler.finishTempolessRecording(true, buttonPressLatency);
 				// use root UI in case this is called from performance view
-				sessionView.requestRendering(getRootUI(), 0, 0xFFFFFFFF);
+				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 				goto renderAndGetOut;
 			}
 		}
@@ -1284,7 +1284,7 @@ void Session::soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLate
 
 renderAndGetOut:
 	if (anyClipsDeleted) {
-		sessionView.requestRendering(getRootUI());
+		sessionRequestRendering(getRootUI());
 	}
 }
 
@@ -1373,7 +1373,7 @@ void Session::armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t s
 void Session::armingChanged() {
 	RootUI* rootUI = getRootUI();
 	if (rootUI == &sessionView || rootUI == &performanceView) {
-		sessionView.requestRendering(rootUI, 0, 0xFFFFFFFF);
+		sessionRequestRendering(rootUI, 0, 0xFFFFFFFF);
 
 		if (getCurrentUI()->canSeeViewUnderneath()) {
 			if (!isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
@@ -2266,7 +2266,7 @@ bool Session::endPlayback() {
 
 		// Re-render
 		// use root UI in case this is called from performance view
-		sessionView.requestRendering(getRootUI());
+		sessionRequestRendering(getRootUI());
 
 		// And exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {

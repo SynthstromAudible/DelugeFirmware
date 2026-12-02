@@ -73,7 +73,7 @@ namespace {
 ///                which is what `Canvas::menuHighlightingInverts` mirrors.
 void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string_view title,
                         std::span<const std::string_view> options, int32_t current, int32_t scroll, bool invert,
-                        std::string_view footer = {}) {
+                        std::string_view footer = {}, bool plain_footer = false) {
 	const int32_t windowWidth = 100;
 	const int32_t windowHeight = 40;
 
@@ -115,7 +115,13 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 	// `AudioInputSelector::renderOLED`'s tail (`gui/context_menu/audio_input_selector.cpp`),
 	// which runs *after* the base renderer and is the only legacy subclass that draws past it: an L
 	// arrow, then the name indented past it with the rows' `- 27` right clip.
-	if (!footer.empty()) {
+	if (!footer.empty() && plain_footer) {
+		// `ConfigureSongMacros::renderOLED`'s tail
+		// (`origin/main:src/deluge/gui/context_menu/configure_song_macros.cpp`): the selected macro's kind on the same
+		// row, with no arrow, from x 22 to `OLED_MAIN_WIDTH_PIXELS - 26`.
+		c.draw_string(footer, 22, windowMinY + 20 + 9, 6, 9, 0, panel_w - 26);
+	}
+	else if (!footer.empty()) {
 		const int32_t y = windowMinY + 20 + 9;
 		c.draw_vertical_line(25, y - 2, y + 4);
 		c.draw_horizontal_line(y + 4, 25, 31);
@@ -444,6 +450,28 @@ describe option_window_w("ui::widgets::oled::option_window", $ {
 			option_window(r.frame, kAreYouSure, one(), 0, 0, sc, /*allow_motion=*/true, footer);
 			legacy_render_oled(r.reference, 128, 64, kAreYouSure, one(), 0, 0, /*invert=*/true, footer);
 			expect(r.pbm()).to_equal(r.reference_pbm()); // no bezel on the 64-row panel
+		}
+	});
+
+	it("draws a plain footer where ConfigureSongMacros draws the macro's kind: no arrow, from x 22", _ {
+		const std::string_view footer = "KIND: NONE";
+		{
+			uitest::Rig48 r;
+			widgets::core::ScrollText sc;
+			option_window(r.frame, kAreYouSure, one(), 0, 0, sc, /*allow_motion=*/true, footer, nullptr,
+			              widgets::oled::OptionFooter::Plain);
+			legacy_render_oled(r.reference, 128, 48, kAreYouSure, one(), 0, 0, /*invert=*/true, footer, true);
+			expect(below_bezel(r.pbm(), 5)).to_equal(below_bezel(r.reference_pbm(), 5));
+			// The arrow's stem would light x 25 from the footer's row - 2 (33 - 2) down.
+			expect(r.lit(25, 31)).to_be_false();
+		}
+		{
+			uitest::Rig64 r;
+			widgets::core::ScrollText sc;
+			option_window(r.frame, kAreYouSure, one(), 0, 0, sc, /*allow_motion=*/true, footer, nullptr,
+			              widgets::oled::OptionFooter::Plain);
+			legacy_render_oled(r.reference, 128, 64, kAreYouSure, one(), 0, 0, /*invert=*/true, footer, true);
+			expect(r.pbm()).to_equal(r.reference_pbm());
 		}
 	});
 

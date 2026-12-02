@@ -4,6 +4,7 @@
 ///        `selectEncoderAction` run them.
 
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
@@ -36,12 +37,22 @@ bool is_stutter(const std::optional<deluge::plugin::ParamId>& param) {
 
 Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::shell::UiContext& ctx) {
 	if (x >= kColumns) {
-		// The sidebar: the session's or the arranger's, outside the editing modes.
-		if (state_.mode == EditingMode::Off && ports_ != nullptr && ports_->performance_root != nullptr) {
-			if (on && ports_->performance_root->sidebar_pad_leaves(x, y)) {
-				release_view_on_exit();
-			}
-			ports_->performance_root->sidebar_pad(x, y, on);
+		// The sidebar: the session's (its scene takes it) or the arranger's, outside the editing modes, while the VU
+		// meter or a menu has not taken it; the session grid's mode pads leave for the session, which takes the press.
+		bind::PerformanceRoot* const root = ports_ != nullptr ? ports_->performance_root : nullptr;
+		if (state_.mode != EditingMode::Off || root == nullptr || !root->sidebar_taken()) {
+			return repainted();
+		}
+		if (on && root->sidebar_pad_leaves(x, y)) {
+			release_view_on_exit();
+			root->to_session_with_pad(x, y, on);
+			return repainted();
+		}
+		if (over_session()) {
+			(void)deluge::ui::scenes::session::session_scene().performance_sidebar_pad(x, y, on, ctx);
+		}
+		else {
+			root->sidebar_pad(x, y, on);
 		}
 		return repainted();
 	}
@@ -295,7 +306,8 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 			return {};
 		}
 		if (root != nullptr) {
-			root->session_button(event.on, ctx.held.has(ButtonId::Record));
+			root->session_button(event.on, ctx.held.has(ButtonId::Record),
+			                     over_session() && deluge::ui::scenes::session::session_scene().grid_pad_held());
 		}
 		return Result{.handled = true};
 	case ButtonId::SelectEnc:

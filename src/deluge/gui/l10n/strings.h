@@ -1228,6 +1228,9 @@ enum class String : size_t {
 	STRING_FOR_PARAM_LOCAL_DX7_AMP_MOD,
 	STRING_FOR_PARAM_LOCAL_DX7_PITCH_ADJUST,
 
+	// The session view's clip settings context menu
+	STRING_FOR_CLIP_SETTINGS,
+
 	STRING_LAST
 };
 

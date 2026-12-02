@@ -29,6 +29,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -45,7 +46,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/randomize_drums.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
@@ -1012,7 +1013,7 @@ void prepareLeg() {
 		});
 		break;
 	case Leg::AudioClip:
-		buildFixture([] { g_audioClip = sessionView.createNewClip(OutputType::AUDIO, 2); });
+		buildFixture([] { g_audioClip = scenario_session::new_clip(OutputType::AUDIO, 2); });
 		break;
 	case Leg::RandomizeOne:
 		buildFixture([] {

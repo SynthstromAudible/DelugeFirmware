@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/root_knobs.h"
+#include "gui/views/session_root.h"
 
 #include "board_controls.hpp"
 #include "ui/controls/board.h"
@@ -90,7 +91,10 @@ public:
 	/// @brief The main pads of a timeline view (main's `View::modEncoderAction_existentParam`,
 	///        `origin/main:src/deluge/gui/views/view.cpp`).
 	void note_tails_changed() override {
-		if (getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr) {
+		if (getRootUI() == &sessionView) {
+			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
+		}
+		else if (getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr) {
 			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 		}
 	}

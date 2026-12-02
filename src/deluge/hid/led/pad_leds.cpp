@@ -30,7 +30,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/display.h"
@@ -974,7 +974,7 @@ void timerRoutine() {
 						goto stopFade; // If we suddenly just started doing an auto-scroll, there's no time to fade
 					}
 					else if (nextUI == &sessionView) {
-						sessionView.finishedTransitioningHere();
+						sessionFinishedTransitioningHere();
 					}
 				}
 
@@ -1130,14 +1130,11 @@ void renderAudioClipExpandOrCollapse() {
 	else {
 		// If collapse finished, switch to session view and do fade-in
 		if (progress >= 65536) {
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
 			memset(imageStore, 0, sizeof(imageStore));
-			sessionView.renderRow(modelStack, waveformRenderer.collapseAnimationToWhichRow,
-			                      imageStore[waveformRenderer.collapseAnimationToWhichRow],
-			                      occupancyMaskStore[waveformRenderer.collapseAnimationToWhichRow], true);
-			sessionView.finishedTransitioningHere();
+			if (const int32_t row = waveformRenderer.collapseAnimationToWhichRow; row >= 0 && row < kDisplayHeight) {
+				sessionTransitionRow(static_cast<uint8_t>(row), imageStore[row], occupancyMaskStore[row]);
+			}
+			sessionFinishedTransitioningHere();
 			return;
 		}
 		progress = 65536 - progress;
@@ -1190,7 +1187,7 @@ void renderClipExpandOrCollapse() {
 		if (progress >= 65536) {
 			renderInstrumentClipCollapseAnimation(0, kDisplayWidth + kSideBarWidth, 0);
 			memcpy(imageStore, PadLEDs::image, sizeof(PadLEDs::image));
-			sessionView.finishedTransitioningHere();
+			sessionFinishedTransitioningHere();
 			return;
 		}
 		progress = 65536 - progress;
