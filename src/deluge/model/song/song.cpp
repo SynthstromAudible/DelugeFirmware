@@ -41,7 +41,6 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
-#include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/clip_address_for.h"
@@ -322,6 +321,7 @@ Song::~Song() {
 	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
 	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
 	deluge::channel::free_pending_made_clips(*this); // nor a take's clip the render made since the last commit
+	deluge::channel::forget_recording_starts();      // nor a recording begun whose undo it will not hold
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);

@@ -24,12 +24,15 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 
-ConsequenceClipBeginLinearRecord::ConsequenceClipBeginLinearRecord(Clip* newClip) {
-	clip = newClip;
+ConsequenceClipBeginLinearRecord::ConsequenceClipBeginLinearRecord(deluge::project::ClipId clip) : clip_(clip) {
 	type = Consequence::CLIP_BEGIN_LINEAR_RECORD;
 }
 
 Error ConsequenceClipBeginLinearRecord::revert(TimeType time, ModelStack* modelStack) {
+	Clip* clip = modelStack->song->clipForId(std::to_underlying(clip_));
+	if (clip == nullptr) {
+		return Error::NONE; // the song no longer holds it
+	}
 	// Going backwards...
 	if (time == BEFORE) {
 		clip->abortRecording();

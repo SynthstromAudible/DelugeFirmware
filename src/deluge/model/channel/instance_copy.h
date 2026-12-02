@@ -150,6 +150,29 @@ bool note_dropped_clip(Clip& clip);
 /// @return Whether it was pending.
 bool drop_made_clip(Clip& clip);
 
+/// What a recording's start was, which decides its undo.
+enum class RecordingStart : uint8_t {
+	CLIP,               ///< a clip began linear recording
+	OVERDUB,            ///< a pending overdub began recording
+	OVERDUB_NEW_OUTPUT, ///< a pending overdub made an output to record on: a track made, so no undo (P5-5)
+};
+
+/// @brief [render] or [interaction] Notes that @p clip began linear recording: the next job's commit, or an undo's,
+///        records its undo by id (on the interaction tier, the caller records it at once).
+void note_recording_start(const Clip& clip, RecordingStart kind);
+
+/// @brief [interaction] Forgets @p clip's noted recording start: it was aborted before its undo was recorded.
+void forget_recording_start(const Clip& clip);
+
+/// @brief [interaction] Forgets every noted recording start: their song goes.
+void forget_recording_starts();
+
+/// @brief [interaction] Records each noted recording start into the RECORD step, at its oldest end, by id: a clip's
+///        begin; an overdub's play state, then its existence (the RemoveClip inverse, oldest); an overdub that made an
+///        output, a clip the model does not hold, or more starts than were noted, break the history. Only where no
+///        gesture holds a step: the commit before every job, and an undo's or redo's.
+void record_recording_starts(::Song& song);
+
 /// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);
 

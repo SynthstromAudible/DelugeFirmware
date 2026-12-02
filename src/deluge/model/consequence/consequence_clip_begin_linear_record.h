@@ -18,16 +18,21 @@
 #pragma once
 
 #include "model/consequence/consequence.h"
+#include "project/topology/ids.h"
 
-class Clip;
-
+/// @brief A clip's linear recording begun, by id: undo aborts it and turns the clip off (where playback is running in
+///        the session and nothing else makes that unwise); redo turns it on again. A clip the song no longer holds is
+///        left alone.
 class ConsequenceClipBeginLinearRecord final : public Consequence {
 public:
-	ConsequenceClipBeginLinearRecord(Clip* newClip);
+	explicit ConsequenceClipBeginLinearRecord(deluge::project::ClipId clip);
 
 	Error revert(TimeType time, ModelStack* modelStack) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return The clip whose recording began.
+	[[nodiscard]] deluge::project::ClipId clip() const noexcept { return clip_; }
 
-	Clip* clip;
+private:
+	deluge::project::ClipId clip_;
 };

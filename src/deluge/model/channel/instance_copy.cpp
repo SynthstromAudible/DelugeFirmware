@@ -26,7 +26,9 @@
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
+#include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/consequence/consequence_overdub_begun.h"
 #include "model/edits/instance_edits.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -126,6 +128,17 @@ std::atomic<uint8_t> g_made_count{0};
 /// commit, with the render held off.
 std::array<Clip*, kPendingMadeClips> g_dropped{};
 std::atomic<uint8_t> g_dropped_count{0};
+
+/// A recording's start, noted until the commit records its undo.
+struct StartNote {
+	project::ClipId clip{0};
+	RecordingStart kind = RecordingStart::CLIP;
+};
+/// The noted starts: written by the render or the interaction tier, emptied by the commit, with the render held off.
+std::array<StartNote, kPendingMadeClips> g_starts{};
+std::atomic<uint8_t> g_starts_count{0};
+/// More starts were noted than there was room for: their undo cannot be recorded.
+std::atomic<bool> g_starts_overflowed{false};
 
 void count_overflow() noexcept {
 	g_overflows.fetch_add(1, std::memory_order_relaxed);
@@ -498,6 +511,91 @@ void finish_take(::Song& song) {
 		}
 	}
 	g_added.clear();
+}
+
+void note_recording_start(const Clip& clip, RecordingStart kind) {
+	CopyWrite write;
+	const uint8_t count = g_starts_count.load(std::memory_order_relaxed);
+	if (count == kPendingMadeClips) {
+		g_starts_overflowed.store(true, std::memory_order_relaxed);
+		return;
+	}
+	g_starts[count] = StartNote{.clip = project::ClipId{clip.id()}, .kind = kind};
+	g_starts_count.store(count + 1, std::memory_order_release);
+}
+
+void forget_recording_start(const Clip& clip) {
+	if (g_starts_count.load(std::memory_order_acquire) == 0) {
+		return;
+	}
+	AudioExcludedSection section;
+	const uint8_t now = g_starts_count.load(std::memory_order_relaxed);
+	uint8_t kept = 0;
+	for (uint8_t i = 0; i < now; i++) {
+		if (g_starts[i].clip != project::ClipId{clip.id()}) {
+			g_starts[kept++] = g_starts[i];
+		}
+	}
+	g_starts_count.store(kept, std::memory_order_release);
+}
+
+void forget_recording_starts() {
+	AudioExcludedSection section;
+	g_starts_count.store(0, std::memory_order_release);
+	g_starts_overflowed.store(false, std::memory_order_relaxed);
+}
+
+void record_recording_starts(::Song& song) {
+	if (g_starts_count.load(std::memory_order_acquire) == 0 && !g_starts_overflowed.load(std::memory_order_relaxed)) {
+		return;
+	}
+	std::array<StartNote, kPendingMadeClips> starts{};
+	uint8_t count = 0;
+	bool overflowed = false;
+	{
+		AudioExcludedSection section;
+		count = g_starts_count.load(std::memory_order_relaxed);
+		std::copy_n(g_starts.begin(), count, starts.begin());
+		g_starts_count.store(0, std::memory_order_release);
+		overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+	}
+	if (overflowed) {
+		actionLogger.note_record_failed();
+	}
+	if (count == 0) {
+		return;
+	}
+	Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+	if (step == nullptr) {
+		actionLogger.note_record_failed();
+		return;
+	}
+	const auto oldest = [&](ConsequenceRecord record) {
+		if (record) {
+			step->add_consequence_oldest(std::move(record));
+		}
+		else {
+			actionLogger.note_record_failed();
+		}
+	};
+	// Newest first, each at the oldest end: the earliest start ends up oldest, as it began
+	for (uint8_t i = count; i > 0; i--) {
+		const StartNote& start = starts[i - 1];
+		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
+			actionLogger.note_record_failed();
+			continue;
+		}
+		if (start.kind == RecordingStart::CLIP) {
+			oldest(make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
+			continue;
+		}
+		// Undo, walking back, stops the overdub, then removes it; redo adds it back, then turns it on
+		oldest(make_consequence<ConsequenceOverdubBegun>(start.clip));
+		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
+		step->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
+		step->xScrollClip[AFTER] = 0;
+	}
+	actionLogger.updateAction(step); // its view's scroll, now the recording is in it
 }
 
 bool note_dropped_clip(Clip& clip) {

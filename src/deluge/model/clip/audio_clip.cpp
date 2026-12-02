@@ -107,8 +107,8 @@ AudioClip::~AudioClip() {
 	}
 
 	// Sirhc actually got this in a V3.0.5 RC! No idea how. Also Qui got around V3.1.3.
-	// I suspect that recorder is somehow still set when this Clip gets "deleted" by being put in a
-	// ConsequenceClipExistence. Somehow neither abortRecording() nor finishLinearRecording() would be being called when
+	// I suspect that recorder is somehow still set when this Clip gets "deleted" by being kept for an undo. Somehow
+	// neither abortRecording() nor finishLinearRecording() would be being called when
 	// some other AudioClip becomes the Output's activeClip. These get called in slightly roundabout ways, so this seems
 	// the most likely. I've added some further error code diversification.
 }

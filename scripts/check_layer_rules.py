@@ -494,17 +494,6 @@ RULES = [
         "2026-12-01-p5-3-clips-design.md",
     ),
     (
-        # A clip made or dropped reaches the model by id, through an Edit or the working-copy channel, so an undo step
-        # holds ids, places and records. The call sites counted here still record a ConsequenceClipExistence, whose
-        # undo holds the clip itself. Counted per file: the count may only fall, and reaches zero with the pending
-        # overdub's (P5-3b2).
-        "clip-existence-records",
-        ("src/deluge/**", "src/deluge/model/action/action.*"),
-        "symbol",
-        r"\brecordClipExistenceChange\s*\(",
-        "2026-12-02-p5-3b1-arrangement-clips-design.md",
-    ),
-    (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.
         "no-param-kind-outside-runtime",

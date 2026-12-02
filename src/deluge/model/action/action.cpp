@@ -26,7 +26,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "model/consequence/consequence_clip_existence.h"
 #include "model/consequence/consequence_clip_length.h"
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_note_existence.h"
@@ -125,6 +124,16 @@ std::size_t Action::memory_bytes() const noexcept {
 
 void Action::add_consequence(ConsequenceRecord record) {
 	addConsequence(record.release());
+}
+
+void Action::add_consequence_oldest(ConsequenceRecord record) {
+	Consequence* consequence = record.release();
+	consequence->next = nullptr;
+	Consequence** at = &firstConsequence;
+	while (*at != nullptr) {
+		at = &(*at)->next;
+	}
+	*at = consequence;
 }
 
 void Action::addConsequence(Consequence* consequence) {
@@ -298,29 +307,6 @@ void Action::recordClipLengthChange(Clip* clip, int32_t oldLength) {
 	else {
 		actionLogger.note_record_failed();
 	}
-}
-
-bool Action::recordClipExistenceChange(Song* song, ClipArray* clipArray, Clip* clip, ExistenceChangeType type) {
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipExistence));
-	if (!consMemory) {
-		actionLogger.note_record_failed();
-		return false;
-	}
-
-	ConsequenceClipExistence* consequence = new (consMemory) ConsequenceClipExistence(clip, clipArray, type);
-	if (type == ExistenceChangeType::DELETE) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, song);
-
-		consequence->revert(AFTER, modelStack); // Does the actual "deletion" for us
-	}
-	addConsequence(consequence);
-
-	// For undoing looping stuff, this helps:
-	xScrollClip[BEFORE] = 0;
-	xScrollClip[AFTER] = 0;
-
-	return true;
 }
 
 // Call this *before* you change the Sample or its filePath

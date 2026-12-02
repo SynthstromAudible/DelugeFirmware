@@ -188,6 +188,7 @@ void commitBeforeJob(::Song& song) {
 	}
 	takeOpen = recording;
 	commitRecording(song);
+	channel::record_recording_starts(song); // no gesture holds a step here
 }
 
 void forgetRecordEvents(const ::Song& song) {

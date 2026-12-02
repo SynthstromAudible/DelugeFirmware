@@ -34,7 +34,7 @@ after it:
     CL-SWAPTYPE     the current, selected clip changed to an audio clip
                     (SessionView::replaceInstrumentClipWithAudioClip() -> Song::swapClips()).
     CL-UNDODELETE   the same arranger delete, undone (restored=), redone, and then destroyed by discarding the logs
-                    (ConsequenceClipExistence::prepareForDestruction()). The only logged clip deletion the firmware
+                    (the dropped AddClip letting go of the unlisted clip). The only logged clip deletion the firmware
                     records: the session view's delete discards the logs and records nothing.
     CL-UNDO         UNDODELETE's undo: restored=1 when the clip is back in arrangementOnlyClips with an instance.
                     Printed before the redo, so it survives a redo that ends the process.
@@ -149,7 +149,7 @@ Gate clip-lifetime:
     Which clip deletions free a clip the render still points at. The render holds clip pointers across blocks -- the
     current song's currentClip and syncScalingClip, every clip's beingRecordedFromClip and each output's activeClip; the
     gold knobs name a clip by id. A deleted clip is handed to the render (AudioEngine::retire(Clip*), from
-    Song::deleteClipObject() and from an undo log's ConsequenceClipExistence discard), which clears the ones the
+    Song::deleteClipObject() and from an undo log's unlisted clip let go of), which clears the ones the
     interaction tier writes (currentClip, syncScalingClip, the knobs' focus) at once and has the render null the rest at
     its next block before the clip is freed; CL-WINDOW (SESSIONDELETE, ARRANGERNOUNDO) says, before any block, whether
     currentClip or the knobs' focus still names the retired clip, and is required 0. ~Clip counts a destruction that

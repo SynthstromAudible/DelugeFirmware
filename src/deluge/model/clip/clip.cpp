@@ -29,8 +29,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_clip_begin_linear_record.h"
-#include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
@@ -490,40 +488,13 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 	*newOutputCreated = false;
 
 	if (playbackHandler.recording != RecordingMode::OFF && wantsToBeginLinearRecording(modelStack->song)) {
-
-		// Allow addition to existing Action - one might have already been created because
-		// note recorded slightly early just before end of count-in
-		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
+		// Its undo is recorded by id where no gesture holds a step: at once on the interaction tier, else at the next
+		// job's commit (the render opens no undo step)
+		const bool wasPendingOverdub = isPendingOverdub;
 		if (isPendingOverdub) {
 			*newOutputCreated = cloneOutput(modelStack);
-
-			if (action != nullptr) {
-				action->recordClipExistenceChange(modelStack->song, &modelStack->song->live.clips.session_clips, this,
-				                                  ExistenceChangeType::CREATE);
-
-				if (*newOutputCreated) {
-					void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceOutputExistence));
-					if (consMemory != nullptr) {
-						auto* cons = new (consMemory) ConsequenceOutputExistence(output, ExistenceChangeType::CREATE);
-						action->addConsequence(cons);
-					}
-					else {
-						actionLogger.note_record_failed();
-					}
-				}
-			}
-		}
-		else {
-			if (action != nullptr) {
-				void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipBeginLinearRecord));
-				if (consMemory != nullptr) {
-					auto* cons = new (consMemory) ConsequenceClipBeginLinearRecord(this);
-					action->addConsequence(cons);
-				}
-				else {
-					actionLogger.note_record_failed();
-				}
+			if (*newOutputCreated) {
+				deluge::channel::note_recording_start(*this, deluge::channel::RecordingStart::OVERDUB_NEW_OUTPUT);
 			}
 		}
 
@@ -536,8 +507,12 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			return false;
 		}
 
-		if (action != nullptr) {
-			actionLogger.updateAction(action); // Needed for vertical scroll reasons
+		if (!*newOutputCreated) {
+			deluge::channel::note_recording_start(*this, wasPendingOverdub ? deluge::channel::RecordingStart::OVERDUB
+			                                                               : deluge::channel::RecordingStart::CLIP);
+		}
+		if (!deluge::memory::onRenderTier()) {
+			deluge::channel::record_recording_starts(*modelStack->song);
 		}
 
 		return true;
