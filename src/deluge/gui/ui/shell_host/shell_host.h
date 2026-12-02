@@ -164,6 +164,13 @@ void forgetPendingSongActions();
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
 
+/// @brief The session the root view (from the performance view).
+void sessionAsRoot();
+/// @brief Into @p clip's view from the session (`transitionToViewForClip`), or the current clip's with none.
+void sessionToClipView(std::optional<deluge::project::ClipAddress> clip);
+/// @brief The master compressor's gain-reduction meter on the upper mod LEDs while its knobs are being edited, a
+///        fifth of the graphics routines (`potentiallyUpdateCompressorLEDs`): the session's and the views over it.
+void updateCompressorLeds();
 /// @brief The session's way to the arranger (`goToArrangementEditor`): the clip view's zoom and scroll kept for the way
 ///        back, the arranger the root.
 void sessionToArranger();

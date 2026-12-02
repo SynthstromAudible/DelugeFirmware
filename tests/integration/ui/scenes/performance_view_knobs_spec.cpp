@@ -23,6 +23,8 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
+#include "ui/scenes/session/session_scene.h"
+
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
@@ -258,19 +260,15 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	});
 
 	it("runs the session's own timer beneath it: a held section pad opens its repeats editor", _ {
-		// `PerformanceView::timerCallback` forwarded to `sessionView.timerCallback`; here the session's deadline is kept
-		// apart from the shell's timer and run when due.
+		// `PerformanceView::timerCallback` forwarded to `sessionView.timerCallback`; here the session scene beneath takes
+		// the sidebar and keeps the hold's deadline, which the view's timer runs.
 		deluge::ui::scenes::spec::PopupCapture popups;
 		PerformanceRig rig;
 		rig.f.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
-		int32_t row = -1; // the row the song's one clip is on
-		for (int32_t y = 0; y < kDisplayHeight && row < 0; y++) {
-			row = sessionView.getClipOnScreen(y) != nullptr ? y : -1;
-		}
+		const int32_t row = -rig.f.song->persistentView.songViewYScroll; // the row the song's one clip is on
 		expect(row).to_be_greater_than(-1);
 		PerformanceRig::pad(kDisplayWidth + 1, row, 64); // its section pad
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_SECTION_PAD));
-		expect(deluge::gui::shell_host::performanceRootTimerMs()).to_be_greater_than(-1);
+		expect(deluge::ui::scenes::session::session_scene().next_timer().has_value()).to_be_true();
 		popups.clear();
 		AudioEngine::audioSampleTimer += 400 * 44;
 		PerformanceRig::tick();
@@ -278,7 +276,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		for (const std::string& p : popups.seen()) {
 			seen += p;
 		}
-		expect(seen.find("Repeats") != std::string::npos || seen.find("Launch") != std::string::npos).to_equal(true);
+		expect(seen).to_contain("Repeats");
 		PerformanceRig::pad(kDisplayWidth + 1, row, 0);
 	});
 

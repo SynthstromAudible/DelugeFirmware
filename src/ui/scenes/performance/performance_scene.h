@@ -11,6 +11,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 
 /// @file
@@ -91,6 +92,13 @@ public:
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
 	bool is_root() const override { return true; }
+	/// @brief Over the session: its timers (a section pad's hold opening the repeats editor, the arming view's blink).
+	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	/// @brief Over the session: its timers run.
+	void tick(uint32_t dt_ms) override;
+	/// @brief Over the session with a launch queued, woken every frame: the countdown on the screen and the launch
+	///        playhead move with the song, as the view's graphics routine redrew them.
+	[[nodiscard]] bool frame_driven() const override;
 	/// @brief Back on top (a menu over it closed, the view's focus came back): the view's own display, as legacy's full
 	///        render (`renderOLED`'s `renderViewDisplay`) draws it; an FX display lasts only until then.
 	void on_resume() override {
@@ -124,6 +132,11 @@ public:
 	/// @}
 
 private:
+	/// @brief Whether the session lies beneath (not the arranger), its scene drawing and taking the sidebar.
+	[[nodiscard]] bool over_session() const;
+	/// @brief A queued launch's countdown as the session showed it under the view (`displayLoopsRemainingPopup`): bars
+	///        past sixteen sixteenths, beats under, from no editing mode; none with no launch queued.
+	[[nodiscard]] std::optional<std::string> countdown_text() const;
 	/// @name Gestures (`scenes/performance/performance_gestures.cpp`), the port of `PerformanceView`'s pad arms.
 	/// @{
 	deluge::ui::shell::Result pad(uint8_t x, uint8_t y, bool on, const deluge::ui::shell::UiContext& ctx);

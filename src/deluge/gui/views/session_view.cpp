@@ -1748,20 +1748,7 @@ void SessionView::graphicsRoutine() {
 }
 
 void SessionView::potentiallyUpdateCompressorLEDs() {
-	static int counter = 0;
-	if (currentUIMode == UI_MODE_NONE) {
-		const int32_t modKnobMode = view.knobMode();
-		// The compressor view is the song's: the meter is the master compressor's.
-		const bool editingComp = view.knobComp().editing;
-		if (modKnobMode == 4 && editingComp) { // upper
-			counter = (counter + 1) % 5;
-			if (counter == 0) {
-				uint8_t gr = currentSong->live.master_channel.core().compressor().dsp().gain_reduction();
-
-				indicator_leds::setMeterLevel(1, gr); // Gain Reduction LED
-			}
-		}
-	}
+	deluge::gui::shell_host::updateCompressorLeds();
 }
 
 // checks if tempo has changed since it was last rendered on the display and updates it if required

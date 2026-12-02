@@ -1,8 +1,15 @@
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/state.h"
 
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/effects.h"
+
+#include <algorithm>
+#include <format>
+#include <string>
 
 namespace deluge::ui::scenes::performance {
 
@@ -130,6 +137,14 @@ void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
 	// reaches the song without a fact this scene is told of, and repaints; reading the song here is what catches it.
 	poll_layout();
 	rederive_presses();
+	// A queued launch's countdown over the screen, as the session's graphics routine drew it under the view.
+	if (const std::optional<std::string> countdown = countdown_text()) {
+		deluge::ui::widgets::core::ScrollText name{};
+		deluge::ui::widgets::core::ScrollText info{};
+		deluge::ui::views::oled::session_main(frame, deluge::ui::views::oled::SessionNotice{.text = *countdown}, name,
+		                                      info);
+		return;
+	}
 	deluge::ui::views::oled::performance_display(frame, present_display());
 }
 
@@ -138,8 +153,11 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	             [&](deluge::ui::widgets::grid::GridFrame& main) {
 		             deluge::ui::views::grid::performance_pads(main, present_pads());
 	             });
-	// The sidebar: the session's or the arranger's beneath.
-	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+	// The sidebar: the session's, drawn by its scene, or the arranger's beneath.
+	if (over_session()) {
+		deluge::ui::scenes::session::session_scene().render_under_performance(frame);
+	}
+	else if (ports_ != nullptr && ports_->performance_root != nullptr) {
 		bind::SidebarImage sidebar{};
 		ports_->performance_root->render_sidebar(sidebar);
 		for (int32_t c = 0; c < 2; c++) {
@@ -194,12 +212,18 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 			if (state_.mode == EditingMode::Value && state_.last_press.active) {
 				select_turn(event.delta);
 			}
+			else if (over_session()) {
+				(void)deluge::ui::scenes::session::session_scene().performance_turn(event, ctx);
+			}
 			else if (root != nullptr) {
 				root->select_turn(event.delta);
 			}
 			return r;
 		case EncoderRole::Vertical:
-			if (root != nullptr) {
+			if (over_session()) {
+				(void)deluge::ui::scenes::session::session_scene().performance_turn(event, ctx);
+			}
+			else if (root != nullptr) {
 				root->vertical_turn(event.delta);
 			}
 			return r;
@@ -212,6 +236,39 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	default:
 		return {};
 	}
+}
+
+bool PerformanceScene::over_session() const {
+	return ports_ != nullptr && ports_->performance_root != nullptr && !ports_->performance_root->over_arranger();
+}
+
+std::optional<uint32_t> PerformanceScene::next_timer() const {
+	if (!over_session()) {
+		return std::nullopt;
+	}
+	return deluge::ui::scenes::session::session_scene().next_timer();
+}
+
+void PerformanceScene::tick(uint32_t dt_ms) {
+	if (over_session()) {
+		deluge::ui::scenes::session::session_scene().tick(dt_ms);
+	}
+}
+
+std::optional<std::string> PerformanceScene::countdown_text() const {
+	if (!over_session() || state_.mode != EditingMode::Off || ports_->session == nullptr) {
+		return std::nullopt;
+	}
+	const std::optional<int32_t> remaining = ports_->session->launch_countdown();
+	if (!remaining || *remaining <= 0) {
+		return std::nullopt;
+	}
+	return *remaining > 16 ? std::format("Bars Remaining: {}", ((*remaining - 1) >> 4) + 1)
+	                       : std::format("Beats Remaining: {}", ((*remaining - 1) >> 2) + 1);
+}
+
+bool PerformanceScene::frame_driven() const {
+	return over_session() && ports_->session != nullptr && ports_->session->launch_countdown().has_value();
 }
 
 deluge::ui::widgets::grid::GreyoutMask PerformanceScene::greyout_mask() const {

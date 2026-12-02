@@ -10,6 +10,7 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
+#include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_minder.h"
@@ -116,6 +117,34 @@ deluge::ui::scenes::bind::RootViews& root_views() {
 	return host_root_views();
 }
 
+void sessionAsRoot() {
+	changeRootUI(&sessionView);
+}
+
+void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
+	if (!address) {
+		sessionView.transitionToViewForClip();
+	}
+	else if (::Clip* clip = currentSong->clipForId(address->clip_id); clip != nullptr) {
+		sessionView.transitionToViewForClip(clip);
+	}
+}
+
+void updateCompressorLeds() {
+	static int counter = 0;
+	if (currentUIMode != UI_MODE_NONE) {
+		return;
+	}
+	// The compressor view is the song's: the meter is the master compressor's.
+	if (view.knobMode() == 4 && view.knobComp().editing) { // upper
+		counter = (counter + 1) % 5;
+		if (counter == 0) {
+			indicator_leds::setMeterLevel(1,
+			                              currentSong->live.master_channel.core().compressor().dsp().gain_reduction());
+		}
+	}
+}
+
 void sessionToArranger() {
 	currentSong->persistentView.xZoomForReturnToSongView = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	currentSong->persistentView.xScrollForReturnToSongView = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
@@ -182,14 +211,7 @@ void dispatchRootViewOpens() {
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);
 		break;
 	case HostRootViews::Open::CLIP_VIEW:
-		// `SessionView::transitionToViewForClip`, which drives `PadLEDs` and opens the clip's view; with no clip
-		// named, the current one.
-		if (!host.pending_clip) {
-			sessionView.transitionToViewForClip();
-		}
-		else if (::Clip* clip = currentSong->clipForId(host.pending_clip->clip_id); clip != nullptr) {
-			sessionView.transitionToViewForClip(clip);
-		}
+		sessionToClipView(host.pending_clip);
 		break;
 	case HostRootViews::Open::ARRANGER:
 		sessionToArranger();

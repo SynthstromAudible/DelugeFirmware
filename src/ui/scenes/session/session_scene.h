@@ -99,6 +99,20 @@ public:
 	[[nodiscard]] std::optional<uint8_t> selected_macro() const;
 	/// @}
 
+	/// @name The session beneath the performance view, which draws and takes the sidebar as the session would
+	/// @{
+	/// @brief The session's sidebar (the rows' status and section columns, or the grid's section and mode columns) and
+	///        the grid's launch playhead over the top row.
+	void render_under_performance(widgets::grid::GridFrame& frame);
+	/// @brief A sidebar pad, taken as the session takes it (the grid's mode column aside: the view leaves for it).
+	shell::Result performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief The select or vertical encoder, turned as the session turns it.
+	shell::Result performance_turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief Whether a grid pad is held (legacy's `gridFirstPadActive`), which keeps SESSION's release from ending an
+	///        arrangement record.
+	[[nodiscard]] bool grid_pad_held() const { return grid_first_.has_value(); }
+	/// @}
+
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
@@ -123,6 +137,8 @@ public:
 	[[nodiscard]] views::grid::Playhead present_playhead() const;
 	/// @brief The rows layout as the present step draws it.
 	[[nodiscard]] views::grid::SessionRows present_rows() const;
+	/// @brief The rows layout's sidebar alone.
+	[[nodiscard]] views::grid::TrackSidebar present_rows_sidebar() const;
 	/// @brief Main's screen as the present step draws it.
 	[[nodiscard]] views::oled::SessionMain present_oled() const;
 

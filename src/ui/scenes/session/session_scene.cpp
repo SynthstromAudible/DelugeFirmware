@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <utility>
 
 namespace deluge::ui::scenes::session {
 
@@ -724,6 +725,38 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	default:
 		return Result::unhandled();
 	}
+}
+
+Result SessionScene::performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	now_ms_ = ctx.now_ms;
+	if (x < kMainColumns) {
+		return Result::unhandled();
+	}
+	const bind::SessionFacts* const f = facts();
+	// The grid's mode column is the view's to leave by; its other pads do nothing under it.
+	if (f != nullptr && f->grid_layout() && x == kSectionColumn) {
+		return handled();
+	}
+	const Result r = dispatch(
+	    UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = static_cast<uint8_t>(on ? 64 : 0), .on = on},
+	    ctx);
+	publish_mode();
+	return r;
+}
+
+Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx) {
+	now_ms_ = ctx.now_ms;
+	if (event.kind != UiEvent::Kind::Encoder
+	    || (event.encoder != widgets::core::EncoderRole::Select
+	        && event.encoder != widgets::core::EncoderRole::Vertical)) {
+		return Result::unhandled();
+	}
+	// SESSION is the view's here: its select is never the layout switch.
+	const bool session_held = std::exchange(session_held_, false);
+	const Result r = dispatch(event, ctx);
+	session_held_ = session_held;
+	publish_mode();
+	return r;
 }
 
 std::optional<uint32_t> SessionScene::next_timer() const {

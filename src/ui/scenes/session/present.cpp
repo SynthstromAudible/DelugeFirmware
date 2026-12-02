@@ -10,9 +10,11 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/session_rows.h"
+#include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/launch_countdown.h"
+#include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
@@ -76,8 +78,8 @@ bool macro_targets(const bind::MacroFact& m, const bind::SessionClipFact& c) {
 
 } // namespace
 
-views::grid::SessionRows SessionScene::present_rows() const {
-	views::grid::SessionRows d{};
+views::grid::TrackSidebar SessionScene::present_rows_sidebar() const {
+	views::grid::TrackSidebar d{};
 	const bind::SessionFacts* const f = facts();
 	if (f == nullptr) {
 		return d;
@@ -85,6 +87,49 @@ views::grid::SessionRows SessionScene::present_rows() const {
 	const auto clips = f->clips();
 	const bool any_soloing = f->any_soloing();
 	const bool arm_flash = f->arm_flash_on();
+	const bool flash = learn_flash();
+	const int32_t scroll = f->rows_scroll();
+	for (int32_t y = 0; y < kRows; ++y) {
+		const int32_t index = y + scroll;
+		if (index < 0 || index >= std::ssize(clips)) {
+			continue;
+		}
+		const bind::SessionClipFact& c = clips[index];
+		d.left[y] = widgets::grid::StatusPad{
+		    .active = c.active,
+		    .soloing_or_armed_solo = c.soloing || c.armed_to_solo,
+		    .armed = c.armed,
+		    .armed_for_recording = c.armed_for_recording,
+		    .wants_linear_record = c.wants_linear_record,
+		    .overdub_clone = c.overdub_clone,
+		    .any_soloing = any_soloing,
+		    .arm_flash_on = arm_flash,
+		    .midi_flash_on = flash,
+		    .viewing_record_arming = launch_.arming_view(),
+		    .blink_on = launch_.arming_blink_on(),
+		    .has_midi_command = c.has_mute_command,
+		    .midi_learn_selected = learning(services::LearnTarget::clip(c.clip)),
+		    .launch = launch_style(c.launch_style),
+		};
+		const bind::SectionFact section = f->section(c.section);
+		d.right[y] = widgets::grid::SectionPad{
+		    .colour = rgb(section.colour),
+		    .learn_flash = flash,
+		    .learned = section.learned,
+		    .learning = learning(services::LearnTarget::section(c.section)),
+		};
+	}
+	return d;
+}
+
+views::grid::SessionRows SessionScene::present_rows() const {
+	views::grid::SessionRows d{};
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return d;
+	}
+	d.sidebar = present_rows_sidebar();
+	const auto clips = f->clips();
 	const bool flash = learn_flash();
 	const int32_t scroll = f->rows_scroll();
 	for (int32_t y = 0; y < kRows; ++y) {
@@ -102,29 +147,6 @@ views::grid::SessionRows SessionScene::present_rows() const {
 		row.input_learned_flash = flash && !c.audio && c.input_learned;
 		row.input_learning_dim = flash && !c.audio && learning(services::LearnTarget::instrument_input(c.output_id));
 		d.rows[y] = row;
-		d.sidebar.left[y] = widgets::grid::StatusPad{
-		    .active = c.active,
-		    .soloing_or_armed_solo = c.soloing || c.armed_to_solo,
-		    .armed = c.armed,
-		    .armed_for_recording = c.armed_for_recording,
-		    .wants_linear_record = c.wants_linear_record,
-		    .overdub_clone = c.overdub_clone,
-		    .any_soloing = any_soloing,
-		    .arm_flash_on = arm_flash,
-		    .midi_flash_on = flash,
-		    .viewing_record_arming = launch_.arming_view(),
-		    .blink_on = launch_.arming_blink_on(),
-		    .has_midi_command = c.has_mute_command,
-		    .midi_learn_selected = learning(services::LearnTarget::clip(c.clip)),
-		    .launch = launch_style(c.launch_style),
-		};
-		const bind::SectionFact section = f->section(c.section);
-		d.sidebar.right[y] = widgets::grid::SectionPad{
-		    .colour = rgb(section.colour),
-		    .learn_flash = flash,
-		    .learned = section.learned,
-		    .learning = learning(services::LearnTarget::section(c.section)),
-		};
 	}
 	return d;
 }
@@ -304,6 +326,33 @@ void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
 		return;
 	}
 	views::grid::session_rows(frame, present_rows());
+}
+
+void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	if (f->grid_layout()) {
+		// The grid's two columns as its own render draws them; the cells are the performance view's.
+		views::grid::SessionGrid sidebar = present_grid();
+		sidebar.cells = {};
+		widgets::grid::GridFrame& side = frame;
+		for (int32_t y = 0; y < kRows; ++y) {
+			if (const auto* pad = std::get_if<widgets::grid::SectionPad>(&sidebar.sections[y])) {
+				widgets::grid::section_pad(side, kStatusColumn, y, *pad);
+			}
+			else {
+				(void)side.pad(kStatusColumn, y, std::get<RGB>(sidebar.sections[y]));
+			}
+		}
+		widgets::grid::mode_column(side, kSectionColumn, sidebar.modes);
+	}
+	else {
+		views::grid::track_sidebar(frame, present_rows_sidebar());
+	}
+	// The launch playhead over the top row, as the view's graphics routine drew the session's.
+	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 }
 
 void SessionScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {

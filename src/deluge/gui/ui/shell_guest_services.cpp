@@ -69,6 +69,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/view_state.h"
+#include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
@@ -508,6 +509,10 @@ void wireShellGuestServices() {
 	deluge::ui::scenes::performance::performance_scene().set_global_controls(&services.controls);
 	// The clip-arm flash the keyboard view's session column reads and re-arms.
 	deluge::ui::scenes::keyboard::keyboard_scene().set_global_controls(&services.controls);
+	// MIDI learn, which the session's pads offer targets to, and the global controls, told the session's mode: the
+	// session scene draws and takes the sidebar under the performance view already.
+	deluge::ui::scenes::session::session_scene().set_learn(&services.learn);
+	deluge::ui::scenes::session::session_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a
