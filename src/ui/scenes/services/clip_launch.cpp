@@ -34,14 +34,15 @@ bool ClipLaunch::status_pad(project::ClipAddress clip, bool on, const shell::UiC
 	if (held_section_) {
 		return true; // a section hold owns the sidebar: legacy's status pad does nothing in that mode
 	}
-	if (held(ctx, shell::ButtonId::XEnc)) {
-		consumed_clip_release_ = true;
-		launch->solo(clip, ctx.shift);
-		return true;
-	}
+	// A clip held keeps legacy's clip-pressed mode whatever X_ENC does after it, and that mode's arm toggles.
 	if (around.clip_held) {
 		consumed_clip_release_ = true;
 		launch->toggle(clip, ctx.shift);
+		return true;
+	}
+	if (held(ctx, shell::ButtonId::XEnc)) {
+		consumed_clip_release_ = true;
+		launch->solo(clip, ctx.shift);
 		return true;
 	}
 	// RECORD held but the arming view not open yet: the press arms the clip and opens the view at once.

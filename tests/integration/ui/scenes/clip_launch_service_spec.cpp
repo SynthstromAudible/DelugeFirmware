@@ -188,6 +188,15 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 		expect(r.service.status_held()).to_equal(false);
 		expect(r.launch.calls).to_equal(std::vector<std::string>{"toggle 2"});
 	});
+
+	it("launches through a held clip with X_ENC held after it, as the clip press's mode stays", _ {
+		// `View::clipStatusPadAction` switches on the mode: a clip pressed first keeps `UI_MODE_CLIP_PRESSED_IN_SONG_VIEW`
+		// whatever X_ENC does after, and that arm toggles.
+		Rig r;
+		r.held.set(ButtonId::XEnc, true);
+		(void)r.service.status_pad(ClipAddress{3}, true, r.at(1000), {.clip_held = true});
+		expect(r.launch.calls).to_equal(std::vector<std::string>{"toggle 3"});
+	});
 });
 // clang-format on
 
