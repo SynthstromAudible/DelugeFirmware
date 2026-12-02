@@ -206,6 +206,20 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(value).to_equal(2.0);
 	});
 
+	it("shows a param's value to three decimals", _ {
+		Rig rig;
+		const auto* params =
+		    static_cast<const clap_plugin_params_t*>(rig.plugin->get_extension(rig.plugin, CLAP_EXT_PARAMS));
+		std::array<char, 32> text{};
+		expect(params->value_to_text(rig.plugin, 9, 2.0, text.data(), text.size())).to_equal(true);
+		expect(std::string{text.data()}).to_equal(std::string{"2.000"});
+		expect(params->value_to_text(rig.plugin, 9, -0.5, text.data(), text.size())).to_equal(true);
+		expect(std::string{text.data()}).to_equal(std::string{"-0.500"});
+		expect(params->value_to_text(rig.plugin, 9, 1234.5678, text.data(), text.size())).to_equal(true);
+		expect(std::string{text.data()}).to_equal(std::string{"1234.568"});
+		expect(params->value_to_text(rig.plugin, 9, 1.0, text.data(), 4)).to_equal(false); // "1.000" needs 6
+	});
+
 	it("allocates through the host's memory and frees it all", _ {
 		auto rig = std::make_unique<Rig>();
 		expect(rig->host.allocations.size()).to_equal(std::size_t{1});
@@ -322,7 +336,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 	it("takes a load while active at the next block, and tells the host on the main thread", _ {
 		Rig rig;
 		const auto* state = static_cast<const clap_plugin_state_t*>(rig.plugin->get_extension(rig.plugin, CLAP_EXT_STATE));
-		std::string bytes = R"({"state":{"value":1},"params":{"9":8}})";
+		std::string bytes = R"({"state":{"value":1},"params":{"9":1090519040}})"; // 8.0f's bits
 		struct Reader {
 			std::string* bytes;
 			std::size_t at;

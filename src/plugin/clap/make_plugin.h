@@ -35,7 +35,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -227,6 +229,37 @@ private:
 		std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
 	}
 
+	/// Writes @p value to three decimals into @p text (@p size bytes, terminated), in whole-number arithmetic: the
+	/// float formatting code is large on the device. @return false when it does not fit.
+	static bool format_thousandths(double value, char* text, uint32_t size) {
+		const bool negative = value < 0.0;
+		const auto scaled = static_cast<uint64_t>(std::llround((negative ? -value : value) * 1000.0));
+		std::array<char, 32> buffer{};
+		char* end = buffer.data() + buffer.size();
+		char* at = end;
+		uint64_t thousandths = scaled % 1000;
+		for (int d = 0; d < 3; ++d) {
+			*--at = static_cast<char>('0' + (thousandths % 10));
+			thousandths /= 10;
+		}
+		*--at = '.';
+		uint64_t whole = scaled / 1000;
+		do {
+			*--at = static_cast<char>('0' + (whole % 10));
+			whole /= 10;
+		} while (whole != 0);
+		if (negative && scaled != 0) {
+			*--at = '-';
+		}
+		const auto length = static_cast<std::size_t>(end - at);
+		if (length + 1 > size) {
+			return false;
+		}
+		std::copy(at, end, text);
+		text[length] = '\0';
+		return true;
+	}
+
 	/// Writes @p name into a CLAP name field, cut to fit and terminated.
 	template <std::size_t N>
 	static void copy_name(std::string_view name, char (&out)[N]) { // NOLINT(*-avoid-c-arrays): CLAP's field
@@ -245,17 +278,15 @@ private:
 
 	/// clap.state's bytes: `{"state": <the state tree>, "params": {"<id>": <value>, …}}` as JSON. A CLAP host keeps a
 	/// plugin's param values in its state; the Deluge's host keeps them itself and reads the state tree alone
-	/// (deluge.state-tree). Each value is written in its shortest exact form, so a load restores it bit for bit.
+	/// (deluge.state-tree). Each value is written as its float's bits, a whole number, so a load restores it bit for
+	/// bit without the float formatting and parsing code, which is large on the device.
 	bool save(const clap_ostream_t* stream) const {
 		auto document = serialization::Value::makeMap();
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
 		auto values = serialization::Value::makeMap();
 		for (const FloatParam& p : Inst::params()) {
-			std::array<char, 32> text{};
-			const auto written = std::to_chars(text.data(), text.data() + text.size(), inst_.value(p.id));
 			values.set(std::to_string(p.id.value),
-			           serialization::Value::makeScalar(std::string{text.data(), written.ptr},
-			                                            serialization::ScalarKind::NUMBER));
+			           serialization::Value::makeNumber(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
 		document.set("params", std::move(values));
 		const std::string text = serialization::write_json(document);
@@ -296,13 +327,14 @@ private:
 		flushed_.clear();
 		for (const auto& [key, value] : values->entries()) {
 			uint32_t id = 0;
-			float v = 0.f;
+			uint32_t bits = 0;
 			const std::string* number = serialization::text_of(&value);
 			if (std::from_chars(key.data(), key.data() + key.size(), id).ec != std::errc{} || number == nullptr
-			    || std::from_chars(number->data(), number->data() + number->size(), v).ec != std::errc{}) {
+			    || std::from_chars(number->data(), number->data() + number->size(), bits).ec != std::errc{}) {
 				continue;
 			}
-			std::ignore = flushed_.push({.offset = 0, .body = ParamValue{.id = ParamId{id}, .value = v}});
+			std::ignore = flushed_.push(
+			    {.offset = 0, .body = ParamValue{.id = ParamId{id}, .value = std::bit_cast<float>(bits)}});
 		}
 		if (!active_) {
 			// No block is processing: the values land now, and the host is told.
@@ -424,12 +456,7 @@ private:
 		        if (param(id) == nullptr) {
 			        return false;
 		        }
-		        if (size == 0) {
-			        return false;
-		        }
-		        const std::to_chars_result r = std::to_chars(text, text + size - 1, value, std::chars_format::fixed, 3);
-		        *r.ptr = '\0';
-		        return r.ec == std::errc{};
+		        return format_thousandths(value, text, size);
 	        },
 	    .text_to_value =
 	        [](const clap_plugin_t* /*p*/, clap_id id, const char* text, double* value) {
