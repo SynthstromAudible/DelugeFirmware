@@ -2363,6 +2363,7 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
 	case PresetConsumer::SessionNewTrack:
 	case PresetConsumer::SessionNewTrackEnter:
 	case PresetConsumer::SessionNewTrackSelect:
+	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::ViewNavigateClipPreset:
 	case PresetConsumer::BlankSongPreset:

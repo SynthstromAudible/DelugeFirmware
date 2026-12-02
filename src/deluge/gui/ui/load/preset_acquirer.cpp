@@ -1,7 +1,10 @@
 #include "gui/ui/load/preset_acquirer.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
+#include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -101,6 +104,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 	case PresetConsumer::SessionNewTrack:
 	case PresetConsumer::SessionNewTrackEnter:
 	case PresetConsumer::SessionNewTrackSelect:
+	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 		// setPresetOrNextUnlaunchedOne(): the first preset of the type nobody in the song uses. A clone's type is its
 		// source clip's.
@@ -195,10 +199,19 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		break;
 	case PresetConsumer::SessionNewTrackEnter:
 		sessionView.completeNewTrackGridEnter(request.outputType, request.packedXY, request.padStillPressed, &acquired);
+		sessionView.endHoldIfPressOver(request.packedXY);
 		break;
 	case PresetConsumer::SessionNewTrackSelect:
 		sessionView.completeNewTrackGridSelect(request.outputType, request.packedXY, request.padStillPressed,
 		                                       &acquired);
+		sessionView.endHoldIfPressOver(request.packedXY);
+		break;
+	case PresetConsumer::SessionNewTrackGrid:
+		// The session scene takes the new track's clip at its next tick, which this wakes; the new track redraws all.
+		if (deluge::gui::session_model::grid_new_track(request.outputType, request.targetSection, &acquired)) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
 		break;
 	case PresetConsumer::SessionNewTrackClone:
 		sessionView.completeNewTrackClone(request.targetSection, request.sourceClip, &acquired);

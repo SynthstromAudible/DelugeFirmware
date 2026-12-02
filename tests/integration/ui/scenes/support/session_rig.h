@@ -17,6 +17,7 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -26,6 +27,8 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
+#include "gui/context_menu/clip_settings/new_clip_type.h"
+#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -152,7 +155,10 @@ inline std::string legacy_leds();
 
 inline std::string model_digest() {
 	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
-	if (g_digest_leds && (getCurrentUI() == &sessionView || getCurrentUI() == &sessionRootForTest())
+	// New Clip Type is the exception: its LEDs (the option's type, BACK) are the scene's picker's.
+	if (g_digest_leds
+	    && (getCurrentUI() == &sessionView || getCurrentUI() == &sessionRootForTest()
+	        || getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType)
 	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
 		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), legacy_leds());
 	}
@@ -259,6 +265,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		actionLogger.deleteAllLogs();
+		deluge::gui::session_model::restart_track_hues(); // a new track's hue the same on either side
 		Song* const previous = f.song;
 		build_song(f, kind);
 		::session.cancelAllArming();
@@ -285,6 +292,44 @@ struct Rig {
 
 /// @brief A frame's screen while a UI is open over the view: the menus' and browsers' own specs compare those.
 inline constexpr const char* kUiOverView = "(a UI over the view)";
+
+/// @brief A preset read off the card (a new track's synth or kit) run to its end, as the app loop runs it on the
+///        device: nothing here runs that loop.
+inline void settle_loads() {
+	// At least one run: a request queued behind a load that has finished waits, idle, for the loop's next run.
+	int32_t runs = 0;
+	do {
+		deluge::gui::instrumentLoad.routine();
+	} while (++runs < 20000 && deluge::gui::instrumentLoad.inFlight());
+}
+
+/// @brief Whether the case running lets its loads finish across its waits: a case that reads a preset off the card
+///        sets it; every other case leaves a load as the rig always has, in flight until the next case drops it.
+inline bool g_settle_loads = false;
+
+/// @brief When a side's frame lets its loads finish: across a wait of at least `kWaitMs` (a case that gives the card
+///        time), the same on either side. As a case begins, on its fresh song, a load the last case left is dropped
+///        (`InstrumentLoad` drops one asked under another song), so none lands in the next.
+class LoadSettler {
+public:
+	static constexpr uint32_t kWaitMs = 200;
+	void begin() {
+		settle_loads();
+		last_ms_ = diff::kFirstFrameMs; // the case's first frame is no wait
+	}
+	/// @return Whether the loads were let finish.
+	bool at(uint32_t ms) {
+		const bool settle = g_settle_loads && ms - last_ms_ >= kWaitMs;
+		if (settle) {
+			settle_loads();
+		}
+		last_ms_ = ms;
+		return settle;
+	}
+
+private:
+	uint32_t last_ms_ = 0;
+};
 
 /// @brief A frame's surfaces once the root is another view: the device shows that view and sends it the input, so
 ///        neither side's session is drawn or fed after a transition has changed the root; the model and popups go on
@@ -332,6 +377,7 @@ public:
 		view.learnedThing = nullptr;
 		view.midiLearnFlashOn = false;
 		enter_view_();
+		loads_.begin();
 		(void)static_cast<UI&>(sessionView).opened();
 		if (after_enter != nullptr) {
 			after_enter();
@@ -342,9 +388,42 @@ public:
 	/// @brief Run after each entry, when a case sets it: a mode the song menu enters (MIDI learn, the macros).
 	void (*after_enter)() = nullptr;
 
+	/// @brief One input to New Clip Type over the session, which hands its pads and buttons back to the view.
+	static void feed_picker(const diff::Step& s) {
+		UI* const ui = getCurrentUI();
+		switch (s.kind) {
+		case diff::Step::Kind::Button:
+			legacy_hold(s.button, s.down);
+			(void)ui->buttonAction(legacy_button(s.button), s.down);
+			break;
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder == widgets::core::EncoderRole::Select) {
+				ui->selectEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
+				(void)ui->horizontalEncoderAction(s.detents);
+			}
+			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
+				(void)ui->verticalEncoderAction(s.detents);
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
-		// Once the root is another view, or a UI is open over the session, the input is theirs.
+		// Once the root is another view, or a UI is open over the session, the input is theirs. New Clip Type, the
+		// grid's new-track picker, takes it as the device hands it on: the scene's own picker answers it.
+		if (session_is_root() && getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType) {
+			feed_picker(s);
+			return;
+		}
 		if (!session_is_root() || getCurrentUI() != &sessionView) {
 			return;
 		}
@@ -384,6 +463,7 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		advance(at_ms);
+		(void)loads_.at(at_ms);
 		Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
 		if (timer.active && static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer) < 0) {
 			timer.active = false;
@@ -410,6 +490,12 @@ public:
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
 		static_cast<UI&>(sessionView).renderOLED(deluge::hid::display::OLED::main);
+		// New Clip Type over the view: its window on the view's screen, the view's pads beneath (no greyout), as the
+		// scene draws its picker.
+		const bool picker_over = getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType;
+		if (picker_over) {
+			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
+		}
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
@@ -425,7 +511,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (getCurrentUI() != &sessionView) {
+		if (getCurrentUI() != &sessionView && !picker_over) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}
@@ -458,6 +544,7 @@ public:
 	}
 
 private:
+	LoadSettler loads_;
 	static constexpr uint32_t kSamplesPerMs = 44;
 	void advance(uint32_t at_ms) { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
 	void (*enter_view_)();
@@ -508,13 +595,19 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_;
 		currentUIMode = UI_MODE_NONE;
 		enter_view_();
+		loads_.begin();
 		services_.emplace();
 		services_->song = currentSong;
 		services_->installer()(shell_);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		epoch_ms_ += kGapBetweenCasesMs;
+		// A fresh scene, as legacy's side constructs a fresh `SessionView`: what outlives a gesture but not the view
+		// (the kind last made, which New Clip Type starts on) starts over with each case.
 		auto& scene = deluge::ui::scenes::session::session_scene();
+		std::destroy_at(&scene);
+		std::construct_at(&scene);
+		scene.set_ports(&ports_);
 		scene.reset();
 		scene.open(&currentSong->project);
 		scene.set_learn(&*services_->learn);
@@ -584,6 +677,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		(void)loads_.at(case_ms);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		shell_.boot();
@@ -631,6 +725,7 @@ public:
 	}
 
 private:
+	LoadSettler loads_;
 	static constexpr uint32_t kSamplesPerMs = 44;
 	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
 		return deluge::ui::shell::UiContext{
@@ -704,6 +799,9 @@ public:
 	void (*after_enter)() = nullptr;
 
 	void enter() override {
+		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
+		// would hand it to the fresh scene (a tap into a clip, from a pad the last case let go).
+		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -722,12 +820,17 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		enter_view_();
+		loads_.begin();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		auto& scene = deluge::ui::scenes::session::session_scene();
 		// The guest's MIDI learn is one across cases: a song-menu learn the last case left on ends.
 		scene.exit_midi_learn();
+		// A fresh scene, as legacy's side constructs a fresh `SessionView`, wired again as the firmware wires it.
+		std::destroy_at(&scene);
+		std::construct_at(&scene);
+		deluge::gui::ui::wireShellGuestServices();
 		scene.reset();
 		setRootUILowLevel(&sessionRootForTest());
 		(void)sessionRootForTest().opened();
@@ -787,6 +890,10 @@ public:
 		if (session_is_root()) {
 			(void)root.timerCallback();
 		}
+		// The loads the tick's input asked for run after it, as the app loop runs them; a tick then takes what landed.
+		if (loads_.at(at_ms) && session_is_root()) {
+			(void)root.timerCallback();
+		}
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -832,6 +939,7 @@ public:
 	}
 
 private:
+	LoadSettler loads_;
 	static constexpr uint32_t kSamplesPerMs = 44;
 	void (*enter_view_)();
 	deluge::ui::scenes::spec::PopupCapture& popups_;

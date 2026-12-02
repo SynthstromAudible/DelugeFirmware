@@ -6,6 +6,7 @@
 /// legacy alone, which proves its steps reach the view; the task that ports the row runs it against the scene.
 
 #include "support/differential/differential.h"
+#include "support/preset_card.h"
 #include "support/session_rig.h"
 
 #include "cppspec.hpp"
@@ -35,6 +36,7 @@ struct LedgerCase {
 	ss::SongKind song;
 	int ledger_row;
 	Mode mode = Mode::None;
+	bool loads = false; ///< a preset read off the card lands across the case's waits (`ss::g_settle_loads`)
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -80,6 +82,11 @@ struct Steps {
 		s.push_back(diff::Step::turn(role, detents));
 		return *this;
 	}
+	/// @brief @p ms pass after the last step: a preset read off the card lands meanwhile.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
 	/// @brief SESSION held while SELECT turns @p detents: the other layout.
 	Steps& layout(int8_t detents = 1) {
 		return hold(ButtonId::Session).turn(EncoderRole::Select, detents).release(ButtonId::Session);
@@ -110,6 +117,10 @@ std::vector<LedgerCase> cases() {
 	std::vector<LedgerCase> out;
 	auto add = [&](std::string name, K song, int row, Steps steps, Mode mode = Mode::None) {
 		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row, mode});
+	};
+	// A case whose synth or kit reads its preset off the card, which lands across its waits.
+	auto add_loading = [&](std::string name, K song, int row, Steps steps) {
+		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row, Mode::None, true});
 	};
 	// S1-S5: the status pads.
 	add("status_tap", K::EightClips, 1, Steps{}.pad(16, 7).pad(16, 6).pad(16, 7));
@@ -201,6 +212,47 @@ std::vector<LedgerCase> cases() {
 	add("grid_enter_audio", K::EightClips, 82, Steps{}.layout().pad(17, 6).pad(5, 7));
 	add("grid_clip_button_held", K::EightClips, 38,
 	    Steps{}.layout().pad(17, 6).down(2, 5).tap(ButtonId::Clip).up(2, 5));
+	// S75: the grid's new-track column (x 6, after the six tracks), New Clip Type over it while its pad is held.
+	add("grid_new_track_turn", K::EightClips, 75,
+	    Steps{}
+	        .layout()
+	        .pad(17, 7)
+	        .down(6, 7)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .up(6, 7)
+	        .pad(6, 6));
+	add("grid_new_track_ends", K::EightClips, 75,
+	    Steps{}
+	        .layout()
+	        .pad(17, 7)
+	        .down(6, 5)
+	        .turn(EncoderRole::Select, -1)
+	        .turn(EncoderRole::Select, -1)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .up(6, 5));
+	add("grid_new_track_button", K::EightClips, 75,
+	    Steps{}.layout().pad(17, 6).down(6, 7).tap(ButtonId::Midi).up(6, 7).pad(0, 0));
+	add("grid_new_track_held", K::EightClips, 75,
+	    Steps{}.layout().pad(17, 6).down(6, 7).tap(ButtonId::Cv).turn(EncoderRole::Vertical, 1).up(6, 7));
+	add("grid_new_track_back", K::EightClips, 75,
+	    Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Back).up(6, 7).pad(0, 0));
+	add("grid_new_track_gap", K::EightClips, 75, Steps{}.layout().pad(17, 7).pad(7, 7).pad(0, 0));
+	// A synth or kit reads its preset off the card first: each case gives it 400 ms to land.
+	add_loading("grid_new_track_synth", K::EightClips, 75,
+	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).wait(400).up(6, 7).pad(1, 1));
+	// F1: a synth or kit that lands after its pad is up is selected, not left held, whether a type button or the
+	// pad's release chose it.
+	add_loading("grid_new_track_synth_let_go", K::EightClips, 75,
+	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).up(6, 7).wait(400).pad(1, 1));
+	add_loading("grid_new_track_synth_release", K::EightClips, 75,
+	            Steps{}.layout().pad(17, 6).down(6, 7).up(6, 7).wait(400).pad(1, 1));
+	add_loading("grid_new_track_kit_launch", K::EightClips, 75,
+	            Steps{}.layout().pad(17, 7).down(6, 7).turn(EncoderRole::Select, 1).up(6, 7).wait(400).pad(0, 0));
 	// S82-S84: macros and learn.
 	add("learn_held", K::EightClips, 85, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
 	add("learn_held_input", K::EightClips, 85,
@@ -294,6 +346,16 @@ constexpr auto kPorted = std::to_array<std::string_view>({
     "grid_enter",
     "grid_enter_audio",
     "grid_clip_button_held",
+    "grid_new_track_turn",
+    "grid_new_track_ends",
+    "grid_new_track_button",
+    "grid_new_track_held",
+    "grid_new_track_back",
+    "grid_new_track_gap",
+    "grid_new_track_synth",
+    "grid_new_track_synth_let_go",
+    "grid_new_track_synth_release",
+    "grid_new_track_kit_launch",
     "clip_button",
     "clip_button_after_hold",
     "keyboard_button",
@@ -369,6 +431,7 @@ void (*scene_mode(Mode mode))() {
 /// @brief Play @p lc into @p legacy, a frame after each step.
 void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
 	g_song = lc.song;
+	ss::g_settle_loads = lc.loads;
 	legacy.after_enter = legacy_mode(lc.mode);
 	legacy.enter();
 	uint32_t at = diff::kFirstFrameMs;
@@ -465,8 +528,19 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 } // namespace
 
 // clang-format off
+/// @brief The presets a new track's synth or kit is read from (`card-preset-load.card`'s SYNTHS and KITS), written once.
+void write_presets_once() {
+	static bool written = false;
+	if (!written) {
+		deluge::ui::scenes::spec::write_load_presets();
+		written = true;
+	}
+}
+
 describe session_differential("scenes/session SessionScene against SessionView's frames", $ {
+	write_presets_once();
 	it("plays every open case into legacy, stopped and playing, which shows a frame for each step", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		ss::LegacySide legacy{enter_legacy_view};
@@ -484,6 +558,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("agrees with legacy on every ported case, stopped and playing", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		ss::LegacySide legacy{enter_legacy_view};
@@ -495,6 +570,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 					continue;
 				}
 				g_song = lc.song;
+				ss::g_settle_loads = lc.loads;
 				legacy.after_enter = legacy_mode(lc.mode);
 				scene.after_enter = scene_mode(lc.mode);
 				diff::Case c = lc.c;
@@ -507,6 +583,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("agrees with legacy on seeded walks over the whole input, both songs, stopped and playing", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		ss::LegacySide legacy{enter_legacy_view};
@@ -528,6 +605,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("agrees with legacy on every ported case through the session's root view on the shared shell, LEDs included", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		ss::LegacySide legacy{enter_legacy_view};
@@ -542,6 +620,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 					continue;
 				}
 				g_song = lc.song;
+				ss::g_settle_loads = lc.loads;
 				legacy.after_enter = legacy_mode(lc.mode);
 				shim.after_enter = scene_mode(lc.mode);
 				diff::Case c = lc.c;
@@ -555,6 +634,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("comes back from each kind of clip view in either layout with the session's scroll, layout and current clip as they were", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
@@ -614,6 +694,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("leaves the song menu's MIDI learn and macros as legacy does: the grid's mode and the layout as they were", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
@@ -665,6 +746,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("reaches the grid layout on both sides when SESSION is held and SELECT turned", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
@@ -683,6 +765,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("claims the rows layout's status and section pads for the same-moment path, and no main pad", _ {
+		ss::g_settle_loads = false;
 		const auto& scene = deluge::ui::scenes::session::session_scene();
 		for (uint8_t y = 0; y < 8; ++y) {
 			expect(scene.claims_live_pad(16, y)).to_equal(true);
@@ -693,6 +776,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("logs a status pad's launch while playing and its toggle while stopped", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
@@ -721,6 +805,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("waits a held section pad into its repeats editor", _ {
+		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;

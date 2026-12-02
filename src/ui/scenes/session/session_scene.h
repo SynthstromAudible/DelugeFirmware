@@ -181,6 +181,20 @@ private:
 	void grid_default_mode();
 	void pulse_step();
 	void restart_pulse(project::ClipAddress clip);
+	/// @brief New Clip Type opened from the grid's new-track pad (@p x, @p y), when the column before it holds a track.
+	/// @return Whether it opened.
+	bool open_new_track_picker(uint8_t x, uint8_t y, bool enter);
+	/// @brief Input while New Clip Type is up: the SELECT turn moves it, SELECT or a type button chooses, BACK backs
+	/// out,
+	///        the pad's release chooses the option shown.
+	shell::Result picker_event(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief The picker's choice, made while its pad is held: the clip made on a new track, or its preset asked for.
+	///        @p released: the choice is the pad's release, which ends the press once the clip is made.
+	void choose_new_track(project::TrackKind kind, bool released, const shell::UiContext& ctx);
+	/// @brief A grid new track's clip, made: it plays (Edit) or may (Launch), is selected and held by its pad. A pad
+	/// let
+	///        go already ends the hold after (`main`'s order: the tail, then the release's end).
+	void land_grid_track(project::ClipAddress clip, bool enter, bool shift, uint8_t x, uint8_t y);
 	/// @brief "COPY CLIPS" up until something takes it down: a second pad is held for a copy.
 	void show_copy_clips();
 	/// @brief The held clip copied to the grid's pad (@p x, @p y).
@@ -258,6 +272,32 @@ private:
 		project::TrackKind kind = project::TrackKind::SYNTH;
 	};
 	std::optional<PendingTrack> pending_track_;
+	/// @brief New Clip Type, up while the grid's new-track pad that opened it is held (legacy's
+	/// `UI_MODE_CREATING_CLIP`):
+	///        its option, the window's first row, and what the clip will be once a type is chosen.
+	struct NewTrackPicker {
+		bool enter = false; ///< the Edit mode's (the clip plays and the pad holds it) or the Launch mode's (selected)
+		uint8_t x = 0;
+		uint8_t y = 0;
+		uint8_t section = 0;
+		uint8_t option = 0; ///< Audio, Synth, Kit, MIDI, CV
+		uint8_t first = 0;  ///< the window's first row (`scrollPos`)
+	};
+	std::optional<NewTrackPicker> picker_;
+	/// @brief A grid new track's synth or kit, its preset being read: what the clip does once it lands.
+	struct PendingGridTrack {
+		bool enter = false;
+		uint8_t x = 0;
+		uint8_t y = 0;
+		uint8_t section = 0;
+		bool released = false; ///< its pad let go before the clip landed: the hold the landing enters ends
+		bool shift = false;
+		project::TrackKind kind = project::TrackKind::SYNTH;
+		std::vector<uint32_t> tracks_before; ///< the tracks at the choice: the landing is a clip on a new one
+	};
+	std::optional<PendingGridTrack> pending_grid_track_;
+	widgets::core::ScrollText picker_row_{};
+	widgets::core::ScrollText picker_footer_{};
 	/// @name The grid layout's state (legacy's `gridFirstPressed*`, `gridSecondPressed*`, `gridMode*`, the pulse).
 	/// @{
 	struct Press {

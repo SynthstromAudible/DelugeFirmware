@@ -54,6 +54,8 @@ enum class PresetConsumer : uint8_t {
 	SessionNewTrackSelect,  ///< SessionView::finishGridNewTrackClip()'s SELECT continuation: the grid
 	                        ///< new-track gesture that creates and selects the clip. Distinct from
 	                        ///< SessionNewTrackEnter because the two post-create tails differ.
+	SessionNewTrackGrid,    ///< The session scene's grid new-track column: the clip made and placed in
+	                        ///< `targetSection`; the scene takes it when it lands.
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
 	                        ///< which has to acquire an instrument for the new track.
 	ViewChangeType,         ///< View::changeOutputType(), reached via InstrumentClipView::changeOutputType()
@@ -119,6 +121,7 @@ constexpr bool isCreationConsumer(PresetConsumer consumer) {
 	case PresetConsumer::SessionNewTrack:
 	case PresetConsumer::SessionNewTrackEnter:
 	case PresetConsumer::SessionNewTrackSelect:
+	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::MinderNewInstrument:
 	case PresetConsumer::ViewNewInstrument:
@@ -200,7 +203,7 @@ struct PresetRequest {
 	///       (a colour choice); reading Buttons::isShiftButtonPressed() live from there was faithful to
 	///       the old ordering only while the gap was zero, and the gap is now a storage round-trip.
 	bool shiftHeld{};
-	uint32_t targetSection{}; ///< SessionNewTrackClone only: the section the copy is dropped into.
+	uint32_t targetSection{}; ///< SessionNewTrackClone and SessionNewTrackGrid: the section the clip goes in.
 	/// @brief MinderNewInstrument/ViewNewInstrument/KeyboardNewInstrument only: whether the new Synth
 	///        should be FM (DX7).
 	bool isDx{};

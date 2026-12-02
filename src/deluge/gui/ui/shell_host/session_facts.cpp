@@ -310,6 +310,13 @@ public:
 
 	[[nodiscard]] bool arm_flash_on() const override { return view.clipArmFlashOn; }
 
+	[[nodiscard]] project::TrackKind new_track_kind(std::optional<project::TrackKind> last) const override {
+		if (FlashStorage::defaultUseLastClipType && last) {
+			return *last;
+		}
+		return kind_of(FlashStorage::defaultNewClipType);
+	}
+
 	[[nodiscard]] project::TrackKind new_clip_kind(std::optional<project::TrackKind> last) const override {
 		project::TrackKind kind = kind_of(FlashStorage::defaultNewClipType);
 		if (FlashStorage::defaultUseLastClipType && last) {

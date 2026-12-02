@@ -80,6 +80,7 @@ struct OneSection final : bind::SessionFacts {
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
+	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
 
 struct Rig {

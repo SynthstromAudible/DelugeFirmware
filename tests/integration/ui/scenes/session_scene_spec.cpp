@@ -49,6 +49,7 @@ struct CountdownFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
+	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
 
 /// @brief Four clips on the rows, rows 0 to 3: one playing at the song's zoom, one recording without a clock, one
@@ -82,6 +83,7 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress clip) const override { return plays.at(clip.clip_id - 1); }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
+	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
 
 /// @brief Each row's playhead column, bottom row first.

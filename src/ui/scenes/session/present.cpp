@@ -12,6 +12,7 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/grid/track_sidebar.h"
+#include "ui/views/oled/context_menu.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/launch_countdown.h"
@@ -19,6 +20,7 @@
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
+#include <array>
 #include <format>
 #include <string>
 
@@ -410,6 +412,16 @@ void SessionScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame
 		return;
 	}
 	views::oled::session_main(frame, present_oled(), name_scroll_, info_scroll_);
+	// New Clip Type's window over the screen, while its pad is held (legacy's context menu over the view, which shows
+	// the view beneath).
+	if (picker_) {
+		static constexpr std::array<std::string_view, 5> kOptions{"Audio", "Synth", "Kit", "MIDI", "CV"};
+		(void)views::oled::context_menu(
+		    frame,
+		    views::oled::ContextMenuWindow{
+		        .heading = "New Clip Type", .options = kOptions, .selected = picker_->option, .first = picker_->first},
+		    picker_row_, picker_footer_);
+	}
 }
 
 } // namespace deluge::ui::scenes::session

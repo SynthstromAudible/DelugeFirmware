@@ -61,6 +61,10 @@ public:
 	virtual std::expected<project::ClipAddress, EditRefusal> create_clip(project::TrackKind kind, ClipPlace place) = 0;
 	/// @brief A copy of @p from at @p place: the rows layout's next section, or the grid's pad.
 	virtual std::expected<project::ClipAddress, EditRefusal> clone_clip(project::ClipAddress from, ClipPlace place) = 0;
+	/// @brief A clip of @p kind on a new track in @p section (the grid's new-track column, the kind New Clip Type
+	///        chose). A synth or kit acquires its preset first and answers `Pending`; its completion makes the clip.
+	virtual std::expected<project::ClipAddress, EditRefusal> create_grid_track(project::TrackKind kind,
+	                                                                           uint8_t section) = 0;
 	/// @brief A new empty clip on track @p output_id in @p section (the grid's empty pad on an existing track).
 	virtual std::expected<project::ClipAddress, EditRefusal> create_clip_in_track(uint32_t output_id,
 	                                                                              uint8_t section) = 0;

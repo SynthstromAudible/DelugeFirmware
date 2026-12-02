@@ -62,6 +62,9 @@ bool end_arrangement_record();
 void give_track_a_hue(Output& output);
 /// @brief Every track with a session clip and no hue given one, in the session's order, as the grid's first draw does.
 void give_tracks_hues();
+/// @brief The hue sequence new tracks take back at its start, where boot leaves it (main's process-long
+///        `lastColour`): a differential that builds the session afresh for each case, on both sides, starts it there.
+void restart_track_hues();
 /// @brief The session's layout switched: to the rows scrolled to the last clips, to the grid scrolled home.
 void set_layout(bool grid);
 /// @brief The grid scrolled by @p dx tracks and @p dy sections (up is positive), clamped.
@@ -74,6 +77,10 @@ void scroll_grid(int32_t dx, int32_t dy);
 /// @brief A copy of @p source into @p target_output (null: a new track) in @p section, renamed after it.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* target_output, Clip* source,
                                                                  const storage::AcquireResult* acquired);
+/// @brief A clip of @p type on a new track placed in @p section (the grid's new-track column, New Clip Type's
+///        choice), a synth or kit on the preset @p acquired holds.
+[[nodiscard]] std::expected<Clip*, EditRefusal> grid_new_track(OutputType type, uint32_t section,
+                                                               const storage::AcquireResult* acquired);
 /// @brief A new empty clip on @p target_output in @p section, a copy of the track's first clip emptied.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Output& target_output);
 /// @brief @p clip (new, unplaced) placed in @p section, moved to @p target_output or a new track when it came from

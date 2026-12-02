@@ -464,6 +464,17 @@ void shift_clip_colour(Clip& clip, int8_t offset) {
 	edits::apply(ctx, edit);
 }
 
+std::expected<Clip*, EditRefusal> grid_new_track(OutputType type, uint32_t section,
+                                                 const storage::AcquireResult* acquired) {
+	const std::expected<Clip*, EditRefusal> made = type == OutputType::AUDIO
+	                                                   ? create_audio_clip(std::nullopt)
+	                                                   : create_instrument_clip(type, std::nullopt, acquired);
+	if (!made) {
+		return made;
+	}
+	return grid_place_new_clip(*made, section, nullptr, nullptr, acquired);
+}
+
 void focus_clip(Clip* clip) {
 	if (clip != nullptr) {
 		currentSong->setCurrentClip(clip);
@@ -508,14 +519,25 @@ bool end_arrangement_record() {
 	return true;
 }
 
+namespace {
+
+constexpr float kHueStep = 22.5882352941f;
+constexpr float kFirstHue = 192 - kHueStep + 1;
+/// @brief The hue the last new track took (main's `lastColour`).
+float last_hue = kFirstHue;
+
+} // namespace
+
 void give_track_a_hue(Output& output) {
-	static constexpr float kHueStep = 22.5882352941f;
-	static float last = 192 - kHueStep + 1;
 	if (output.colour != 0) {
 		return;
 	}
-	last = std::fmod(last + kHueStep + 192, 192);
-	output.setColour(static_cast<int16_t>(last));
+	last_hue = std::fmod(last_hue + kHueStep + 192, 192);
+	output.setColour(static_cast<int16_t>(last_hue));
+}
+
+void restart_track_hues() {
+	last_hue = kFirstHue;
 }
 
 void give_tracks_hues() {
@@ -802,6 +824,23 @@ public:
 		if (::Clip* clip = clip_for(address)) {
 			sm::shift_clip_colour(*clip, offset);
 		}
+	}
+
+	std::expected<project::ClipAddress, EditRefusal> create_grid_track(project::TrackKind kind,
+	                                                                   uint8_t section) override {
+		const OutputType type = output_type_of(kind);
+		if (type == OutputType::SYNTH || type == OutputType::KIT) {
+			// The preset comes off the card: the acquisition's completion makes and places the clip.
+			storage::PresetRequest request{
+			    .consumer = storage::PresetConsumer::SessionNewTrackGrid,
+			    .outputType = type,
+			    .availability = Availability::INSTRUMENT_UNUSED,
+			    .targetSection = section,
+			};
+			return presetAcquirer.dispatch(request) ? std::unexpected{EditRefusal::Pending}
+			                                        : std::unexpected{EditRefusal::NothingThere};
+		}
+		return address_of(sm::grid_new_track(type, section, nullptr));
 	}
 
 	void focus_clip(std::optional<project::ClipAddress> address) override {

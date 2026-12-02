@@ -3055,16 +3055,16 @@ void SessionView::finishGridNewTrackClip() {
 
 Clip* SessionView::createGridNewTrackClip(OutputType type, uint32_t packedXY,
                                           const deluge::storage::AcquireResult* acquired) {
-	Clip* newClip = createNewClip(type, -1, acquired);
-	if (newClip == nullptr) {
+	const int32_t y = static_cast<int32_t>((packedXY >> 16) & 0xFFFF);
+	const auto made = deluge::gui::session_model::grid_new_track(type, gridSectionFromY(y), acquired);
+	if (!made) {
 		clipPressEnded();
 		return nullptr;
 	}
 	// if we made a clip, update last type created
 	lastTypeCreated = type;
-
-	const int32_t y = static_cast<int32_t>((packedXY >> 16) & 0xFFFF);
-	return gridPlaceNewClip(newClip, gridSectionFromY(y), nullptr, nullptr);
+	gridSelectClipForPulsing(**made);
+	return *made;
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed; Audio/MIDI/CV inline.
@@ -3075,6 +3075,19 @@ void SessionView::completeNewTrackGridEnter(OutputType type, uint32_t packedXY, 
 		return;
 	}
 	gridNewTrackClipEntered(clip, padStillPressed);
+}
+
+void SessionView::endHoldIfPressOver(uint32_t packedXY) {
+	// A completion that lands after its pad's release found the release already gone by (it ended the press, or found
+	// no clip on the pad yet), so the hold its tail entered would never end: end it, as `main`'s synchronous order did
+	// (the tail, then the release's end).
+	const int32_t pressX = static_cast<int32_t>(packedXY & 0xFFFF);
+	const int32_t pressY = static_cast<int32_t>((packedXY >> 16) & 0xFFFF);
+	const bool pressOver =
+	    pressX != gridFirstPressedX || pressY != gridFirstPressedY || !matrixDriver.padStates[pressX][pressY];
+	if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW && pressOver) {
+		clipPressEnded();
+	}
 }
 
 // Synth/Kit arrive here from InstrumentLoad once the acquisition has landed; Audio/MIDI/CV inline.

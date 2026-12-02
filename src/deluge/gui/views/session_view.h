@@ -174,6 +174,9 @@ public:
 	void midiLearnFlash() override;
 
 	void transitionToViewForClip(Clip* clip = nullptr);
+	/// @brief A grid new-track synth or kit landed after its pad's release (the preset acquirer's completion): the hold
+	///        its tail entered ends.
+	void endHoldIfPressOver(uint32_t packedXY);
 	void transitionToSessionView();
 	void finishedTransitioningHere();
 	void playbackEnded() override;

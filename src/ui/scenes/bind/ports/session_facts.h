@@ -144,6 +144,9 @@ public:
 	[[nodiscard]] virtual bool transitioning() const = 0;
 	/// @brief Where @p clip plays now, for its row's tick square.
 	[[nodiscard]] virtual RowPlay row_play(project::ClipAddress clip) const = 0;
+	/// @brief The kind New Clip Type starts on (`NewClipType::setupAndCheckAvailability`): the last kind made when the
+	///        settings say so (@p last), otherwise the settings' default, CV and audio kept.
+	[[nodiscard]] virtual project::TrackKind new_track_kind(std::optional<project::TrackKind> last) const = 0;
 	/// @brief The rows layout's scroll: the session index of the clip on the bottom row (negative while the first clip
 	///        sits higher up).
 	[[nodiscard]] virtual int32_t rows_scroll() const = 0;

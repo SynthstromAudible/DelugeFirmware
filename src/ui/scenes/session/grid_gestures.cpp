@@ -4,6 +4,9 @@
 
 #include "ui/scenes/session/session_scene.h"
 
+#include <array>
+#include <string_view>
+
 #include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
@@ -19,6 +22,7 @@ namespace {
 using shell::ButtonId;
 using shell::Result;
 using shell::UiContext;
+using shell::UiEvent;
 using widgets::grid::GridMode;
 
 /// @brief The mode column, the second sidebar column.
@@ -270,6 +274,13 @@ Result SessionScene::grid_launch_pad(uint8_t x, uint8_t y, bool on, const UiCont
 				}
 				return repaint();
 			}
+			if (!held_ && !track && idle()) {
+				grid_first_ = Press{.x = x, .y = y};
+				if (!open_new_track_picker(x, y, /*enter=*/false)) {
+					grid_end_press();
+				}
+				return repaint();
+			}
 			if (!held_ && track && e != nullptr) {
 				grid_first_ = Press{.x = x, .y = y};
 				if (const auto made = e->create_clip_in_track(*track, static_cast<uint8_t>(grid_section_at(y))); made) {
@@ -330,9 +341,16 @@ Result SessionScene::grid_edit_pad(uint8_t x, uint8_t y, bool on, const UiContex
 			grid_first_ = Press{.x = x, .y = y};
 			std::optional<project::ClipAddress> pressed = clip ? std::optional{clip->clip} : std::nullopt;
 			if (!pressed) {
-				// An empty pad on a track makes a clip there and holds it.
+				// An empty pad on a track makes a clip there and holds it; on the column after the last track, New Clip
+				// Type chooses what the new track's clip will be (no track before it: the press ends).
 				const std::optional<uint32_t> track = grid_track_at(x);
-				if (!track || e == nullptr) {
+				if (!track) {
+					if (!open_new_track_picker(x, y, /*enter=*/true)) {
+						grid_end_press();
+					}
+					return repaint();
+				}
+				if (e == nullptr) {
 					return repaint();
 				}
 				if (const auto made = e->create_clip_in_track(*track, static_cast<uint8_t>(grid_section_at(y))); made) {
@@ -369,6 +387,165 @@ Result SessionScene::grid_edit_pad(uint8_t x, uint8_t y, bool on, const UiContex
 		grid_copy(x, y);
 	}
 	return repaint();
+}
+
+namespace {
+
+/// @brief New Clip Type's options, as legacy's window words them, and the kinds they make.
+constexpr std::array<std::string_view, 5> kNewTrackOptions{"Audio", "Synth", "Kit", "MIDI", "CV"};
+constexpr std::array<project::TrackKind, 5> kNewTrackKinds{project::TrackKind::AUDIO, project::TrackKind::SYNTH,
+                                                           project::TrackKind::KIT, project::TrackKind::MIDI_OUT,
+                                                           project::TrackKind::CV};
+
+uint8_t option_of(project::TrackKind kind) {
+	for (uint8_t i = 0; i < kNewTrackKinds.size(); ++i) {
+		if (kNewTrackKinds[i] == kind) {
+			return i;
+		}
+	}
+	return 1; // a synth
+}
+
+} // namespace
+
+bool SessionScene::open_new_track_picker(uint8_t x, uint8_t y, bool enter) {
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr || x == 0 || !grid_track_at(static_cast<uint8_t>(x - 1)) || edits() == nullptr) {
+		return false;
+	}
+	const uint8_t option = option_of(f->new_track_kind(last_created_));
+	picker_ = NewTrackPicker{.enter = enter,
+	                         .x = x,
+	                         .y = y,
+	                         .section = static_cast<uint8_t>(grid_section_at(y)),
+	                         .option = option,
+	                         .first = option};
+	picker_row_ = {};
+	picker_footer_ = {};
+	blink_restart_ = true; // the option's LED and BACK start blinking
+	return true;
+}
+
+Result SessionScene::picker_event(const UiEvent& event, const UiContext& ctx) {
+	NewTrackPicker& p = *picker_;
+	switch (event.kind) {
+	case UiEvent::Kind::Encoder:
+		if (event.encoder == widgets::core::EncoderRole::Select) {
+			// `ContextMenu::selectEncoderAction`: stopped at either end; the first row follows as legacy's does.
+			const int32_t next = p.option + event.delta;
+			if (next < 0 || next >= static_cast<int32_t>(kNewTrackOptions.size())) {
+				return handled();
+			}
+			const bool was_on_first = p.option == p.first;
+			const uint8_t old = p.option;
+			p.option = static_cast<uint8_t>(next);
+			if (p.option < p.first) {
+				p.first = p.option;
+			}
+			else if (event.delta >= 0 && !was_on_first) {
+				p.first = old;
+			}
+			blink_restart_ = true;
+			return repaint();
+		}
+		return handled();
+	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton:
+		if (!event.on) {
+			return handled();
+		}
+		switch (event.button) {
+		case ButtonId::SelectEnc:
+			choose_new_track(kNewTrackKinds[p.option], /*released=*/false, ctx);
+			return repaint();
+		case ButtonId::Synth:
+			choose_new_track(project::TrackKind::SYNTH, false, ctx);
+			return repaint();
+		case ButtonId::Kit:
+			choose_new_track(project::TrackKind::KIT, false, ctx);
+			return repaint();
+		case ButtonId::Midi:
+			choose_new_track(project::TrackKind::MIDI_OUT, false, ctx);
+			return repaint();
+		case ButtonId::Cv:
+			choose_new_track(project::TrackKind::CV, false, ctx);
+			return repaint();
+		case ButtonId::Back:
+			// Backed out: nothing is made, and the press ends.
+			picker_.reset();
+			grid_end_press();
+			return repaint();
+		default:
+			return handled();
+		}
+	case UiEvent::Kind::Pad:
+		// The pad that opened it, let go: the option shown is made, and the press ends.
+		if (!event.on && event.x == p.x && event.y == p.y) {
+			choose_new_track(kNewTrackKinds[p.option], /*released=*/true, ctx);
+			return repaint();
+		}
+		return handled();
+	default:
+		return handled();
+	}
+}
+
+void SessionScene::choose_new_track(project::TrackKind kind, bool released, const UiContext& ctx) {
+	const NewTrackPicker p = *picker_;
+	picker_.reset();
+	bind::SessionEdits* const e = edits();
+	const bind::SessionFacts* const f = facts();
+	if (e == nullptr || f == nullptr) {
+		return;
+	}
+	PendingGridTrack pending{.enter = p.enter,
+	                         .x = p.x,
+	                         .y = p.y,
+	                         .section = p.section,
+	                         .released = released,
+	                         .shift = ctx.shift,
+	                         .kind = kind};
+	for (const bind::SessionClipFact& c : f->clips()) {
+		pending.tracks_before.push_back(c.output_id);
+	}
+	const auto made = e->create_grid_track(kind, p.section);
+	if (made) {
+		last_created_ = kind;
+		land_grid_track(*made, p.enter, ctx.shift, p.x, p.y);
+		if (released) {
+			grid_end_press();
+		}
+		return;
+	}
+	if (made.error() == bind::EditRefusal::Pending) {
+		pending_grid_track_ = std::move(pending);
+		return;
+	}
+	grid_end_press(); // nothing made: the press ends (`createGridNewTrackClip`'s refusal)
+}
+
+void SessionScene::land_grid_track(project::ClipAddress clip, bool enter, bool shift, uint8_t x, uint8_t y) {
+	bind::LaunchActions* const launch = ports_ != nullptr ? ports_->launch : nullptr;
+	bind::SessionEdits* const e = edits();
+	const bind::SessionFacts* const f = facts();
+	if (launch == nullptr || e == nullptr || f == nullptr) {
+		return;
+	}
+	restart_pulse(clip);
+	pulse_due_ms_ = now_ms_ + kPulseMs;
+	if (enter) {
+		launch->toggle(clip, true); // a new track starts playing at once
+	}
+	else if (f->session_playing() && f->screen().recording && f->grid_settings().empty_pads_create_rec) {
+		launch->toggle(clip, shift);
+	}
+	// Launch's select cancels a popup up (`display->cancelPopup`); Edit's removes it quietly, as the track's name
+	// replaces it.
+	if (!enter) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	}
+	grid_first_ = Press{.x = x, .y = y};
+	hold(HeldClip{.clip = clip, .x = x, .y = y, .since_ms = now_ms_, .release_acts = enter});
 }
 
 void SessionScene::show_copy_clips() {

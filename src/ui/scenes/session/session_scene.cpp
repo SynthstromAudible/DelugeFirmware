@@ -1,4 +1,6 @@
 #include "ui/scenes/session/session_scene.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/shell/profiles/deluge.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
@@ -79,6 +81,8 @@ void SessionScene::reset() {
 	pulse_forward_ = false;
 	learning_from_menu_ = false;
 	type_led_clip_.reset();
+	picker_.reset();
+	pending_grid_track_.reset();
 	pending_track_.reset();
 	selected_macro_ = -1;
 	macro_pads_held_ = {};
@@ -129,10 +133,34 @@ bool SessionScene::idle() const {
 	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
 	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
 	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_
-	       && !learning() && !controls_mode;
+	       && !learning() && !controls_mode && !picker_ && !pending_grid_track_;
 }
 
 void SessionScene::land_pending_track() {
+	// A grid new track's synth or kit, landed: a clip in its section on a track that was not there.
+	if (pending_grid_track_ && facts() != nullptr) {
+		for (const bind::SessionClipFact& c : facts()->clips()) {
+			if (c.section == pending_grid_track_->section
+			    && std::ranges::find(pending_grid_track_->tracks_before, c.output_id)
+			           == pending_grid_track_->tracks_before.end()) {
+				const PendingGridTrack p = *pending_grid_track_;
+				pending_grid_track_.reset();
+				last_created_ = p.kind;
+				land_grid_track(c.clip, p.enter, p.shift, p.x, p.y);
+				if (p.released) {
+					grid_end_press();
+				}
+				break;
+			}
+		}
+		// The load over and no clip of it (no preset the song leaves unused): nothing is made, and the press ends
+		// (`createGridNewTrackClip`'s refusal).
+		const bind::PresetLoad* const load = ports_ != nullptr ? ports_->preset_load : nullptr;
+		if (pending_grid_track_ && (load == nullptr || !load->in_flight())) {
+			pending_grid_track_.reset();
+			grid_end_press();
+		}
+	}
 	if (!pending_track_) {
 		return;
 	}
@@ -228,6 +256,14 @@ Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	}
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(!idle());
+	}
+	if (picker_) {
+		return picker_event(event, ctx);
+	}
+	// A grid new track's pad let go before its clip landed: the hold the landing enters ends.
+	if (pending_grid_track_ && event.kind == UiEvent::Kind::Pad && !event.on && event.x == pending_grid_track_->x
+	    && event.y == pending_grid_track_->y) {
+		pending_grid_track_->released = true;
 	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
@@ -782,6 +818,12 @@ std::optional<uint32_t> SessionScene::next_timer() const {
 	if (held_ && pulse_clip_ && facts() != nullptr && facts()->grid_layout()) {
 		due = due ? std::min(*due, pulse_due_ms_) : pulse_due_ms_;
 	}
+	// A grid new track's preset being read: looked for each graphics routine, so its clip is taken (held, named) and
+	// drawn as it lands, as legacy's completion draws it.
+	if (pending_grid_track_) {
+		const uint32_t poll = now_ms_ + shell::kGraphicsRoutineMs;
+		due = due ? std::min(*due, poll) : poll;
+	}
 	if (!due) {
 		return std::nullopt;
 	}
@@ -886,6 +928,15 @@ void SessionScene::leds(widgets::core::LedFrame& frame) {
 	}
 	for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Scale, ButtonId::CrossScreen}) {
 		(void)frame.set(static_cast<LedId>(b), kOff);
+	}
+	// New Clip Type: its option's type blinks (audio's none), and BACK.
+	if (picker_) {
+		constexpr std::array<std::optional<ButtonId>, 5> kOptionLeds{std::nullopt, ButtonId::Synth, ButtonId::Kit,
+		                                                             ButtonId::Midi, ButtonId::Cv};
+		for (const ButtonId b : {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::Cv}) {
+			(void)frame.set(static_cast<LedId>(b), kOptionLeds[picker_->option] == b ? kBlink : kOff);
+		}
+		(void)frame.set(static_cast<LedId>(ButtonId::Back), kBlink);
 	}
 	if (blink_restart_) {
 		frame.restart(widgets::core::BlinkRate::Normal);
