@@ -1,0 +1,296 @@
+#include "ui/scenes/services/note_edit_session.h"
+
+#include <algorithm>
+
+namespace deluge::ui::scenes::services {
+
+namespace {
+
+constexpr size_t index_of(PressSlot slot) {
+	return static_cast<size_t>(slot);
+}
+
+constexpr size_t index_of(TurnAxis axis) {
+	return static_cast<size_t>(axis);
+}
+
+constexpr bool is_menu_surface(NoteSurface surface) {
+	return surface == NoteSurface::MENU_NOTE || surface == NoteSurface::MENU_NOTE_ROW;
+}
+
+project::NoteSpan span_of(const EditPress& press) {
+	return {.row = press.row, .pos = press.pos, .length = press.kind == PressKind::BLURRED_SQUARE ? press.length : 0u};
+}
+
+} // namespace
+
+std::optional<PressSlot> NoteEditSession::press(const EditPress& press) {
+	const auto free_slot = std::ranges::find_if(presses_, [](const auto& held) { return !held.has_value(); });
+	if (free_slot == presses_.end()) {
+		return std::nullopt;
+	}
+	const bool first_of_hold = count() == 0;
+	*free_slot = press;
+	if (first_of_hold) {
+		first_press_ms_ = press.pressed_ms;
+		unblock_turns(TurnAxis::HORIZONTAL);
+	}
+	last_press_ms_ = press.pressed_ms;
+	unblock_turns(TurnAxis::VERTICAL);
+	return static_cast<PressSlot>(free_slot - presses_.begin());
+}
+
+std::optional<EditPress> NoteEditSession::release(PressSlot slot) {
+	auto& held = presses_[index_of(slot)];
+	const auto let_go = held;
+	held.reset();
+	if (count() == 0) {
+		first_press_ms_.reset();
+	}
+	return let_go;
+}
+
+void NoteEditSession::end_all() {
+	presses_.fill(std::nullopt);
+	first_press_ms_.reset();
+}
+
+std::span<const std::optional<EditPress>, kMaxEditPresses> NoteEditSession::presses() const {
+	return presses_;
+}
+
+EditPress& NoteEditSession::at(PressSlot slot) {
+	return *presses_[index_of(slot)];
+}
+
+size_t NoteEditSession::count() const {
+	return static_cast<size_t>(std::ranges::count_if(presses_, [](const auto& held) { return held.has_value(); }));
+}
+
+size_t NoteEditSession::count_on_row(uint8_t y) const {
+	return static_cast<size_t>(
+	    std::ranges::count_if(presses_, [y](const auto& held) { return held.has_value() && held->y == y; }));
+}
+
+std::optional<PressSlot> NoteEditSession::leftmost() const {
+	std::optional<PressSlot> best;
+	for (size_t i = 0; i < presses_.size(); ++i) {
+		if (presses_[i].has_value() && (!best.has_value() || presses_[i]->x < presses_[index_of(*best)]->x)) {
+			best = static_cast<PressSlot>(i);
+		}
+	}
+	return best;
+}
+
+bool NoteEditSession::held_long_enough(uint32_t now_ms) const {
+	return count() > 0 && last_press_ms_.has_value() && now_ms >= *last_press_ms_
+	       && now_ms - *last_press_ms_ >= kEditPadHoldMs;
+}
+
+std::optional<uint32_t> NoteEditSession::first_press_ms() const {
+	return first_press_ms_;
+}
+
+std::optional<uint32_t> NoteEditSession::last_press_ms() const {
+	return last_press_ms_;
+}
+
+void NoteEditSession::mark_turned() {
+	for (auto& held : presses_) {
+		if (held.has_value()) {
+			held->delete_on_release = false;
+		}
+	}
+}
+
+void NoteEditSession::block_turns(TurnAxis axis) {
+	blocked_.set(index_of(axis));
+}
+
+void NoteEditSession::unblock_turns(TurnAxis axis) {
+	blocked_.reset(index_of(axis));
+}
+
+bool NoteEditSession::turns_blocked(TurnAxis axis) const {
+	return blocked_.test(index_of(axis));
+}
+
+void NoteEditSession::horizontal_released(uint32_t now_ms) {
+	horizontal_released_ms_ = now_ms;
+}
+
+std::optional<uint32_t> NoteEditSession::horizontal_released_ms() const {
+	return horizontal_released_ms_;
+}
+
+void NoteEditSession::audition_press(uint8_t y, project::RowTarget row) {
+	if (y >= kNoteRowsOnScreen) {
+		return;
+	}
+	if (!auditioning()) {
+		unblock_turns(TurnAxis::HORIZONTAL);
+		unblock_turns(TurnAxis::VERTICAL);
+		row_edited_ = false;
+	}
+	auditioned_.set(y);
+	audition_owner_[y] = root_;
+	selected_ = SelectedRow{.y = y, .row = row};
+}
+
+void NoteEditSession::audition_release(uint8_t y) {
+	if (y >= kNoteRowsOnScreen) {
+		return;
+	}
+	auditioned_.reset(y);
+	audition_owner_[y].reset();
+}
+
+std::optional<NoteSurface> NoteEditSession::audition_owner(uint8_t y) const {
+	return y < kNoteRowsOnScreen ? audition_owner_[y] : std::nullopt;
+}
+
+void NoteEditSession::end_auditions() {
+	auditioned_.reset();
+	audition_owner_.fill(std::nullopt);
+}
+
+std::bitset<kNoteRowsOnScreen> NoteEditSession::auditioned_rows() const {
+	return auditioned_;
+}
+
+bool NoteEditSession::auditioning() const {
+	return auditioned_.any();
+}
+
+void NoteEditSession::select_row(uint8_t y, project::RowTarget row) {
+	selected_ = SelectedRow{.y = y, .row = row};
+}
+
+std::optional<SelectedRow> NoteEditSession::selected_row() const {
+	return selected_;
+}
+
+void NoteEditSession::set_row_velocity(uint8_t y, std::optional<uint8_t> velocity) {
+	if (y < kNoteRowsOnScreen) {
+		row_velocity_[y] = velocity;
+	}
+}
+
+std::optional<uint8_t> NoteEditSession::row_velocity(uint8_t y) const {
+	return y < kNoteRowsOnScreen ? row_velocity_[y] : std::nullopt;
+}
+
+void NoteEditSession::set_silent(bool silent) {
+	silent_ = silent;
+}
+
+bool NoteEditSession::silent() const {
+	return silent_;
+}
+
+void NoteEditSession::mark_row_edited() {
+	row_edited_ = true;
+}
+
+bool NoteEditSession::row_edited() const {
+	return row_edited_;
+}
+
+void NoteEditSession::start_blink() {
+	blinking_ = true;
+}
+
+void NoteEditSession::stop_blink() {
+	blinking_ = false;
+	flash_on_ = false;
+}
+
+void NoteEditSession::toggle_flash() {
+	flash_on_ = !flash_on_;
+}
+
+bool NoteEditSession::blinking() const {
+	return blinking_;
+}
+
+bool NoteEditSession::flash_on() const {
+	return flash_on_;
+}
+
+void NoteEditSession::remember_presses() {
+	remembered_.clear();
+	for (const auto& held : presses_) {
+		if (held.has_value()) {
+			remembered_.push_back(*held);
+		}
+	}
+}
+
+void NoteEditSession::forget_remembered() {
+	remembered_.clear();
+}
+
+std::span<const EditPress> NoteEditSession::remembered() const {
+	return {remembered_.begin(), remembered_.size()};
+}
+
+base::FixedVector<project::NoteSpan, kMaxEditPresses> NoteEditSession::note_targets() const {
+	base::FixedVector<project::NoteSpan, kMaxEditPresses> targets;
+	if (count() > 0) {
+		for (const auto& held : presses_) {
+			if (held.has_value()) {
+				targets.push_back(span_of(*held));
+			}
+		}
+	}
+	else {
+		for (const auto& kept : remembered()) {
+			targets.push_back(span_of(kept));
+		}
+	}
+	return targets;
+}
+
+std::optional<project::NoteSpan> NoteEditSession::leftmost_target() const {
+	const EditPress* best = nullptr;
+	if (count() > 0) {
+		for (const auto& held : presses_) {
+			if (held.has_value() && (best == nullptr || held->x < best->x)) {
+				best = &*held;
+			}
+		}
+	}
+	else {
+		for (const auto& kept : remembered()) {
+			if (best == nullptr || kept.x < best->x) {
+				best = &kept;
+			}
+		}
+	}
+	return best != nullptr ? std::optional{span_of(*best)} : std::nullopt;
+}
+
+void NoteEditSession::take(NoteSurface surface) {
+	(is_menu_surface(surface) ? menu_ : root_) = surface;
+}
+
+void NoteEditSession::give_up(NoteSurface surface) {
+	auto& slot = is_menu_surface(surface) ? menu_ : root_;
+	if (slot == surface) {
+		slot.reset();
+	}
+}
+
+std::optional<NoteSurface> NoteEditSession::owner() const {
+	return menu_.has_value() ? menu_ : root_;
+}
+
+std::optional<NoteSurface> NoteEditSession::root_surface() const {
+	return root_;
+}
+
+void NoteEditSession::reset() {
+	*this = NoteEditSession{};
+}
+
+} // namespace deluge::ui::scenes::services

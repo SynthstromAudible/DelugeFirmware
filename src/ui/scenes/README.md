@@ -49,6 +49,9 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 14` | `performance::PerformanceScene` (root) |
 | `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
 | `FirstApp + 16` | `session::SessionScene` (root) |
+| `FirstApp + 17` | (reserved: arranger lane) |
+| `FirstApp + 18` | (reserved: instrument clip lane) |
+| `FirstApp + 19` | (reserved: automation lane) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local

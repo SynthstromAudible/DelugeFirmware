@@ -8,6 +8,9 @@ x86 snapshots become the UI's regression goldens.
 Status: **open** (cause unknown), **explained** (cause known, nothing changed yet), **accepted**, **fixed**, **closed**
 (does not reproduce, or was not the firmware's).
 
+Numbers in use: D254-D259 are the note-edit base's. The three root-view lanes' ranges are reserved: D260-D279 arranger,
+D280-D299 instrument clip, D300-D319 automation.
+
 Rows say "ShellMenu" for differences in the menu itself (there is one, the ported menu) rather than in the views
 beneath it.
 
