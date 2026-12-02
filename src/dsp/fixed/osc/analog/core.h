@@ -110,6 +110,10 @@ struct Pair {
 		return {a.Multiply(c), b.Multiply(c)};
 	}
 	[[nodiscard]] Pair Absolute() const { return {a.Absolute(), b.Absolute()}; }
+	/// 1 / this, to about 8 bits (refine with ReciprocalStep())
+	[[nodiscard]] Pair ReciprocalEstimate() const { return {a.ReciprocalEstimate(), b.ReciprocalEstimate()}; }
+	/// 2 − this · y: a Newton step for a reciprocal estimate y of this, as estimate · ReciprocalStep(estimate)
+	[[nodiscard]] Pair ReciprocalStep(Pair y) const { return {a.ReciprocalStep(y.a), b.ReciprocalStep(y.b)}; }
 	[[nodiscard]] Pair Min(Pair y) const { return {a.Min(y.a), b.Min(y.b)}; }
 	[[nodiscard]] Pair Max(Pair y) const { return {a.Max(y.a), b.Max(y.b)}; }
 
@@ -207,22 +211,6 @@ public:
 			return V{four, four + Argon<float>{step * 4.f}};
 		}
 	}
-
-	/// Walks the ramp 4 samples at a time (the feedback amount)
-	class Cursor {
-	public:
-		explicit Cursor(const ParamRamp& ramp)
-		    : value_{Argon<float>{ramp.start_}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, ramp.per_sample_)},
-		      step_{ramp.per_sample_ * 4.f} {}
-		/// The next 4 samples' values
-		[[nodiscard]] Argon<float> lanes() const { return value_; }
-		void advance() { value_ = value_ + step_; }
-
-	private:
-		Argon<float> value_;
-		Argon<float> step_;
-	};
-	[[nodiscard]] Cursor cursor() const { return Cursor{*this}; }
 
 	/// The same ramp from sample @p first on, as if that were sample 0
 	[[nodiscard]] ParamRamp from(int32_t first) const {

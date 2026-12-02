@@ -33,28 +33,17 @@ namespace deluge::dsp::fixed::analog {
 ///   setting times its pitch adjust (voice_virtual_analog.cpp).
 /// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale (and on
 ///   past it, to kMaxCycles, as the FM mode's levels go).
-/// - Shape is the sine's own feedback, ramped: |shape| · kMaxFeedback cycles of its phase per unit of its output.
-///   The driver hard clips the result to ±kFeedbackClip cycles, so the top of the range drives into the clip.
+/// - Shape is the sine's own feedback, β = |shape| (FeedbackSineCore): from the plain sine at 0 toward a saw at 1.
 struct FmWarp {
-	using Core = PureSineCore;
+	using Core = FeedbackSineCore;
 
 	/// The phase swing at full depth, in cycles: ±2 cycles is a modulation index of about 12.6
 	static constexpr float kMaxDepth = 2.f;
-
-	/// The feedback at full shape, in cycles per unit of output
-	static constexpr float kMaxFeedback = 0.25f;
 
 	/// A ratio of the target's own pitch, so the ratio holds whatever the target's transpose
 	static uint32_t increment(TargetPitch target, const BlockParams& params) {
 		return ratio_increment(target.increment, params.timbre.start);
 	}
-
-	static BlockParams::Ramp feedback(const BlockParams& params) {
-		return {.start = std::abs(params.shape.start) * kMaxFeedback, .end = std::abs(params.shape.end) * kMaxFeedback};
-	}
-
-	/// Whether feedback() isn't 0 all block, without working it out
-	static bool feeds_back(const BlockParams& params) { return !params.shape.is_zero(); }
 
 	/// The phase offsets the sine makes in its target, a vector at a time as the driver renders it, so the sine's
 	/// never stored (part.cpp streams it into its target's offsets, or straight into its target's own render): hand
@@ -86,30 +75,34 @@ struct FmWarp {
 	static constexpr bool kFusesBandLimited = true;
 	static bool fusable(uint32_t /*increment*/) { return true; }
 	static auto fuse(const Fusing& fusing) {
+		const Core::Coeffs coeffs = Core::coeffs(fusing.params); // once, for the stream and the slew
 		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
-		    .unit = UnitStream<Core, true>{kCoeffs, fusing.increment, fusing.params, fusing.per_n, fusing.state},
-		    .modulate = modulation(fusing.params, fusing.per_n),
-		    .record = fusing.record,
-		    .slew = fusing.record != nullptr ? slew(fusing.params, fusing.increment, fusing.per_n) : 0u,
+		    coeffs,
+		    fusing.increment,
+		    fusing.params,
+		    fusing.per_n,
+		    fusing.state,
+		    modulation(fusing.params, fusing.per_n),
+		    fusing.record,
+		    fusing.record != nullptr ? slew(fusing.params, coeffs, fusing.increment, fusing.per_n) : 0u,
 		};
 	}
 
-	/// The most the offsets change from one sample to the next, UQ32, rounded up: depth · sin(φ) moves at most
-	/// depth · 2π · the sine's step (the polynomial's slope is within a hair of 2π cos), plus the depth's own ramp,
-	/// plus the polynomial's error and phase_of()'s rounding. Saturates past half a cycle (then every step is tested)
-	static uint32_t slew(const BlockParams& params, uint32_t increment, float per_n) {
+	/// The most the offsets change from one sample to the next, UQ32, rounded up: depth · the sine moves at most
+	/// depth · 2π · its steepest (FeedbackSineCore::steepest(): 1 for the plain sine, more fed back) · its step, plus
+	/// the depth's own ramp, plus the polynomials' error and phase_of()'s rounding. Saturates past half a cycle (then
+	/// every step is tested)
+	static uint32_t slew(const BlockParams& params, const Core::Coeffs& coeffs, uint32_t increment, float per_n) {
 		const float start = std::min(std::abs(params.colour.start) * kMaxDepth, kMaxCycles);
 		const float end = std::min(std::abs(params.colour.end) * kMaxDepth, kMaxCycles);
 		const float depth = std::max(start, end);
-		const float sine_step = static_cast<float>(increment) * 0x1p-32f * 6.2831853f * 1.01f;
+		const float sine_step =
+		    static_cast<float>(increment) * 0x1p-32f * 6.2831853f * Core::steepest(coeffs) * 1.01f;
 		const float cycles = (depth * (sine_step + 2e-6f)) + (std::abs(end - start) * per_n * 1.01f) + 0x1p-24f;
 		return static_cast<uint32_t>(std::min(cycles * 0x1p32f, 0x1p31f)) + 2u;
 	}
 
 private:
-	/// Its sine's Coeffs (none: a plain sine), for the stream to keep a reference to
-	static constexpr Core::Coeffs kCoeffs{};
-
 	/// The most phase swing, in cycles: more than the FM mode's modulators reach, and short of phase_of()'s ±64
 	static constexpr float kMaxCycles = 63.f;
 

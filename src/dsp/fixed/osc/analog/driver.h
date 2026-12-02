@@ -31,9 +31,8 @@
 /// @brief The driver: renders any oscillator core under any effects, band limited.
 ///
 /// It is the only code that knows about both cores and effects, and it's templated only on the core. A block is:
-///  1. **Phase.** With no phase effect and no feedback the read phase is a ramp, made in registers. With a phase
-///     effect, the read phase φ′[i] = ramp + offset[i] is written to scratch first. With feedback each sample's φ′
-///     needs the samples before it, so the block renders one sample at a time, keeping φ′ in scratch the same way.
+///  1. **Phase.** With no phase effect the read phase is a ramp, made in registers. With a phase effect, the read
+///     phase φ′[i] = ramp + offset[i] is written to scratch first.
 ///  2. **Naive pass.** The core's evaluate() over lanes of φ′ and the ramped params, 4 samples at a time.
 ///  3. **Band limiting**, on the core's output (before any output effect), at the core's edges:
 ///     - on a ramp, by stepping from edge to edge: it costs per edge, so next to nothing for low notes;
@@ -47,19 +46,6 @@
 /// the held sample and its own first n − 1. A crossing is always handled in the block holding the sample after it,
 /// whichever path rendered the sample before.
 namespace deluge::dsp::fixed::analog {
-
-/// Feedback's phase offset is at most this many cycles each way, hard clipped as the FM synth mode clips its
-/// operators' feedback (tanh aliases)
-inline constexpr float kFeedbackClip = 0.125f;
-
-/// How a unit's feedback is worked out
-enum class FeedbackPath : uint8_t {
-	/// From the last two samples, as the FM synth mode's operators: exact, but serial, one sample at a time
-	EXACT,
-	/// From the samples 4 and 5 back: 4 samples at a time like any other path, but the feedback lags 3 samples more,
-	/// which shifts the timbre more the higher the note
-	LAGGED,
-};
 
 namespace driver_internal {
 
@@ -205,7 +191,7 @@ void render_ramp(float* out, int32_t n, uint32_t phase, uint32_t increment, cons
 }
 
 /// Pass 3 on a ramp. Sample 0's step starts at the phase the last sample was really read at (@p previous), which
-/// after a warped or fed-back block isn't where the ramp left off, so it's tested on its own; the rest step from edge
+/// after a warped block isn't where the ramp left off, so it's tested on its own; the rest step from edge
 /// to edge. @p out is sample 0, and out[−1] the held sample
 template <OscillatorCore C>
 void band_limit_ramp(float* out, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
@@ -359,127 +345,6 @@ void band_limit_resets(float* out, const uint32_t* phases, uint32_t previous, ui
 		Argon<float> v = C::evaluate(coeffs, params.lanes_at(Argon<uint32_t>{got_to, restarted, 0u, 0u}, reset.sample));
 		add_blep(out + reset.sample - 1, reset.fraction, v.GetLane<1>() - v.GetLane<0>());
 	}
-}
-
-/// A ramp across a block with every lane at the same sample's value, for the serial feedback loop
-class SplatRamp {
-public:
-	/// @param per_n 1 / the block's length
-	SplatRamp(BlockParams::Ramp ramp, float per_n)
-	    : step_{(ramp.end - ramp.start) * per_n}, value_{Argon<float>{ramp.start} + step_} {}
-	[[nodiscard]] Argon<float> value() const { return value_; } ///< This sample's value, in every lane
-	void advance() { value_ = value_ + step_; }
-
-private:
-	Argon<float> step_;
-	Argon<float> value_;
-};
-
-/// Passes 1 and 2 with feedback: each sample's φ′ is offset by the feedback amount times the mean of the last two
-/// samples (which keeps it from hunting at high amounts), hard clipped to ±kFeedbackClip cycles. φ′ goes into
-/// @p phases for the band limiting as on the warped path. @p out is sample 0.
-///
-/// Each sample needs the one before, so this is serial. It still runs entirely in NEON: every lane carries the same
-/// sample, and the loads and stores go straight between memory and NEON. On the A9 a move from NEON to the core
-/// registers stalls for about 20 cycles, which a scalar loop would pay every sample.
-template <OscillatorCore C, bool kOffsets>
-void render_fed_back(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
-                     const uint32_t* phase_offset, BlockParams::Ramp feedback, const typename C::Coeffs coeffs,
-                     const ParamRamps& ramps, const std::array<float, 5>& history) {
-	SplatRamp amount{feedback, ramps.per_n()};
-	const Argon<uint32_t> step{increment};
-	const Argon<float> clip{kFeedbackClip};
-	const Argon<float> half{0.5f};
-	Argon<uint32_t> running{phase};
-	Argon<float> last1 = Argon<float>::LoadCopy(&history[4]);
-	Argon<float> last2 = Argon<float>::LoadCopy(&history[3]);
-	for (int32_t i = 0; i < n; i++) {
-		running = running + step;
-		const Argon<float> offset = (amount.value() * half * (last1 + last2)).Max(-clip).Min(clip); // cycles
-		Argon<uint32_t> read = running + offset.ConvertTo<int32_t, 32>().As<uint32_t>();
-		if constexpr (kOffsets) {
-			read = read + Argon<uint32_t>::LoadCopy(phase_offset + i);
-		}
-		read.StoreLaneTo<0>(phases + i);
-		Argon<float> value = C::evaluate(coeffs, ramps.lanes_at(read, i)); // (every lane is sample i)
-		value.StoreLaneTo<0>(out + i);
-		last2 = last1;
-		last1 = value;
-		amount.advance();
-	}
-}
-
-/// render_fed_back(), but each sample's feedback is the mean of the samples 4 and 5 back. Then the 4 samples of a
-/// vector don't depend on each other, so it runs 4 at a time like the warped path. All four lanes lag the same, so it
-/// adds no tone at a quarter of the sample rate; what changes is the feedback's timing, 3 samples later than EXACT
-template <OscillatorCore C, bool kOffsets>
-void render_fed_back_lagged(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
-                            const uint32_t* phase_offset, BlockParams::Ramp feedback, const typename C::Coeffs coeffs,
-                            const ParamRamps& ramps, const std::array<float, 5>& history) {
-	auto amount = ParamRamp{feedback, ramps.per_n()}.cursor();
-	auto ramp = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
-	const Argon<uint32_t> step{increment * 4};
-	const Argon<float> clip{kFeedbackClip};
-	const Argon<float> half{0.5f};
-	// For samples i to i + 3: four back is the last vector, five back is lane 3 of the one before it, then that one
-	Argon<float> four_back = Argon<float>::Load(history.data() + 1); // y[i−4], …, y[i−1]
-	Argon<float> eight_back{history[0]};                             // lane 3 is y[i−5]
-	for (int32_t i = 0; i < n; i += 4) {
-		const Argon<float> five_back = eight_back.Extract<3>(four_back); // y[i−5], …, y[i−2]
-		const Argon<float> mean = (four_back + five_back) * half;
-		const Argon<float> offset = (amount.lanes() * mean).Max(-clip).Min(clip); // cycles
-		Argon<uint32_t> read = ramp + offset.ConvertTo<int32_t, 32>().As<uint32_t>();
-		if constexpr (kOffsets) {
-			read = read + Argon<uint32_t>::Load(phase_offset + i);
-		}
-		read.StoreTo(phases + i);
-		const Argon<float> value = C::evaluate(coeffs, ramps.lanes(read, i));
-		value.StoreTo(out + i);
-		eight_back = four_back;
-		four_back = value;
-		ramp = ramp + step;
-		amount.advance();
-	}
-}
-
-/// @p history moved on by the block @p out of @p n samples: the last five of the two, oldest first
-inline void remember(std::array<float, 5>& history, const float* out, int32_t n) {
-	if (n >= 5) { // nearly always: just the block's last five
-		// As a vector and one more: std::copy_n of 5 floats compiles to a call to memmove
-		Argon<float>::Load(out + n - 5).StoreTo(history.data());
-		history[4] = out[n - 1];
-		return;
-	}
-	std::array<float, 5> next{};
-	for (int32_t j = 0; j < 5; j++) {
-		const int32_t at = n - 5 + j;
-		next[j] = at >= 0 ? out[at] : history[5 + at];
-	}
-	history = next;
-}
-
-/// Passes 1 and 2 with feedback, on @p path, with or without phase offsets; then the history moved on
-template <OscillatorCore C>
-void render_with_feedback(FeedbackPath path, float* out, uint32_t* phases, int32_t n, uint32_t increment,
-                          const uint32_t* offsets, BlockParams::Ramp feedback, const typename C::Coeffs& coeffs,
-                          const BlockParams& params, const ParamRamps& ramps, UnitState& state) {
-	auto render = [&]<bool kOffsets>() {
-		if (path == FeedbackPath::LAGGED) {
-			render_fed_back_lagged<C, kOffsets>(out, phases, n, state.phase, increment, offsets, feedback, coeffs,
-			                                    ramps, state.history);
-		}
-		else {
-			render_fed_back<C, kOffsets>(out, phases, n, state.phase, increment, offsets, feedback, coeffs, ramps,
-			                             state.history);
-		}
-	};
-	if (offsets != nullptr) {
-		render.template operator()<true>();
-	}
-	else {
-		render.template operator()<false>();
-	}
-	remember(state.history, out, n); // before the band limiting, as the loops fed back the naive samples
 }
 
 /// Pass 3 on a stored φ′, for one edge: each sample's step φ′[i−1] → φ′[i] tested for a crossing, 4 at a time and
@@ -672,26 +537,19 @@ void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t*
 
 } // namespace driver_internal
 
-/// Render one block of the core @p C, read at its phase plus @p effects' phase effects and its own @p feedback, band
-/// limited if @p band_limit. One sample late: the block's output is the sample held from the last block and the first
+/// Render one block of the core @p C, read at its phase plus @p effects' phase effects, band limited if @p band_limit. One sample late: the block's output is the sample held from the last block and the first
 /// n − 1 of this one, and this one's last is held for the next.
 /// @param work Working memory: room for n rounded up to 4, plus 1
 /// @param n The block's length
 /// @param increment The per-sample phase increment, UQ32, below 2^31 (Nyquist)
-/// @param feedback How many cycles of phase each unit of output adds to the next sample's read phase, ramped across the
-/// block. 0 for none
-/// @param feedback_path How the feedback is worked out, if there is any
 /// @param phase_scratch Room for the block's read phases, n rounded up to 4
 /// @param per_n 1 / @p n, if the caller has it (it's shared by every unit of a part); otherwise 0
 /// @param track If not null, where the block's samples were read, for a warp that needs it (valid until
 /// @p phase_scratch is next written)
 /// @return The block's n output samples, float ±1: the start of @p work
-///
-/// While synced (@p effects has resets) its own feedback is left out: the restarts are the point.
 template <OscillatorCore C>
 std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t increment, const BlockParams& params,
-                                   BlockParams::Ramp feedback, FeedbackPath feedback_path, const Effects& effects,
-                                   bool band_limit, UnitState& state, std::span<uint32_t> phase_scratch,
+                                   const Effects& effects, bool band_limit, UnitState& state, std::span<uint32_t> phase_scratch,
                                    float per_n = 0.f, UnitTrack* track = nullptr) {
 	using namespace driver_internal;
 	if (n == 0) {
@@ -705,10 +563,9 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 			}
 			state.phase += increment * static_cast<uint32_t>(n);
 			state.read_phase = state.phase;
-			// Silent, so nothing held and nothing to feed back: a different warp taking over this state (sync turned
-			// to FM) starts from silence, not from whatever it held before the sync
+			// Silent, so nothing held: a different warp taking over this state (sync turned to FM) starts from
+			// silence, not from whatever it held before the sync
 			state.held = 0.f;
-			state.history = {};
 			return work.first(static_cast<size_t>(n)); // its samples aren't written: nothing reads them
 		}
 	}
@@ -717,11 +574,10 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 	work[0] = state.held;
 	float* samples = work.data() + 1; // sample 0; samples[−1] is the held one
 	const bool synced = !effects.resets.empty();
-	const bool fed_back = !synced && !feedback.is_zero();
 	const uint32_t previous = state.read_phase;
 	uint32_t next_phase = state.phase + (increment * static_cast<uint32_t>(n));
 
-	if (!fed_back && !synced && effects.phase_offset.empty()) {
+	if (!synced && effects.phase_offset.empty()) {
 		render_ramp<C>(samples, n, state.phase, increment, coeffs, ramps);
 		if constexpr (!kSmoothCore<C>) {
 			if (band_limit) {
@@ -751,10 +607,6 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 				}
 			}
 		}
-		else if (fed_back) {
-			render_with_feedback<C>(feedback_path, samples, phases, n, increment, offsets, feedback, coeffs, params,
-			                        ramps, state);
-		}
 		else {
 			render_warped<C>(samples, phases, n, state.phase, increment, offsets, coeffs, ramps);
 		}
@@ -781,14 +633,9 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 			*track = {.phases = phases, .before = previous, .start = state.phase, .increment = increment};
 		}
 	}
-	if (!fed_back) {
-		// So feedback turned on mid-note starts from what was heard
-		remember(state.history, samples, n);
-	}
 	state.phase = next_phase;
 	state.held = samples[n - 1];
-	// The output effects, after the band limiting (and after the history and the held sample, which are the core's
-	// own: the held one gets the next block's multiplier, as it goes out then)
+	// The output effects, after the band limiting (and after the held sample, which is the core's own: the held one gets the next block's multiplier, as it goes out then)
 	if (!effects.output_multiply.empty()) {
 		const float* multipliers = effects.output_multiply.data();
 		for (int32_t i = 0; i < n; i += 4) {
@@ -818,7 +665,7 @@ struct OutputGain {
 /// A unit rendered a vector at a time, one sample late: next() renders the next 4 or 8 output samples, the held one
 /// first, and finish() moves the unit on once the block's done. So a loop can render two units at once, the FM
 /// warper's sine straight into its target's phase as both render (part.cpp's fused warpers). No effects but where its
-/// phase is read (a phase source), no feedback, no band limiting: the caller corrects what it needs to.
+/// phase is read (a phase source), no band limiting: the caller corrects what it needs to.
 /// @tparam kTight For a loop short of vector registers: the ramp's step broadcast each pass (splat_here()), not held
 ///
 /// It keeps the core's Coeffs by reference, not a copy: the caller works them out once a block and keeps them for as
@@ -831,8 +678,7 @@ public:
 	           const UnitState& state)
 	    : coeffs_{coeffs}, ramps_{params, per_n},
 	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
-	      step_scalar_{increment * 4}, increment_{increment}, before_{before_block(state)}, earlier_{before_},
-	      last_read_{0u} {}
+	      step_scalar_{increment * 4}, increment_{increment}, before_{state.held}, last_read_{0u} {}
 
 	/// The block's samples i to i + 3 (@p V Vec4<float>) or i + 7 (Vec8<float>) out, read where @p source says: the
 	/// sample before, then all but the last of those rendered now (one sample late)
@@ -846,7 +692,6 @@ public:
 		const V now = evaluate<V>(read, i);
 		if constexpr (std::is_same_v<V, Vec4<float>>) {
 			const V out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
-			earlier_ = before_;
 			before_ = now;
 			last_read_ = read;
 			advance(1);
@@ -854,7 +699,6 @@ public:
 		}
 		else {
 			const V out{before_.Extract<3>(now.a), now.a.template Extract<3>(now.b)};
-			earlier_ = now.a;
 			before_ = now.b;
 			last_read_ = read.b;
 			advance(2);
@@ -865,19 +709,15 @@ public:
 	template <class V>
 	[[gnu::always_inline]] V next(int32_t i);
 
-	/// After @p n samples read as @p source said: moves @p state's history on, its read phase to where sample n − 1
-	/// was read, and its running phase to where @p source leaves it. Returns the block's last sample, for the caller
-	/// to hold once it's done with it
+	/// After @p n samples read as @p source said: moves @p state's read phase to where sample n − 1 was read, and its
+	/// running phase to where @p source leaves it. Returns the block's last sample, for the caller to hold once it's
+	/// done with it
 	template <class Source>
 	float finish(int32_t n, const Source& source, UnitState& state) const {
-		// The block's last sample and the history, from the last two vectors through memory: lanes picked at run time,
-		// once a block. Not zeroed: it's all written
-		alignas(16) std::array<float, 8> last;
-		earlier_.StoreTo(last.data());
-		before_.StoreTo(last.data() + 4);
-		const int32_t real = 5 + ((n - 1) & 3); // `last` is real samples up to here, the block's end
-		Argon<float>::Load(last.data() + real - 5).StoreTo(state.history.data()); // (std::copy_n would call memmove)
-		state.history[4] = last[real - 1];
+		// The block's last sample, from the last vector through memory: its lane picked at run time, once a block. Not
+		// zeroed: it's all written
+		alignas(16) std::array<float, 4> last;
+		before_.StoreTo(last.data());
 		const uint32_t ramp_end = state.phase + (increment_ * static_cast<uint32_t>(n));
 		uint32_t last_read = ramp_end; // on the ramp, unless the source read it elsewhere
 		if constexpr (!Source::kPlain) {
@@ -887,17 +727,10 @@ public:
 		}
 		state.read_phase = last_read;
 		state.phase = source.phase_after(ramp_end, last_read);
-		return last[real - 1];
+		return last[(n - 1) & 3];
 	}
 
 private:
-	/// The 4 samples before the block: the history's last 3, then the held one (lane 3, the sample before the next
-	/// vector's). The held one rather than the history's last, which is that sample before its band limiting
-	static Argon<float> before_block(const UnitState& state) {
-		alignas(16) std::array<float, 4> past{state.history[2], state.history[3], state.history[4], state.held};
-		return Argon<float>::Load(past.data());
-	}
-
 	/// Its own ramp, as wide as @p Phases
 	template <class Phases>
 	[[nodiscard]] Phases ramp() const {
@@ -939,8 +772,7 @@ private:
 	Argon<uint32_t> step_;
 	uint32_t step_scalar_; ///< step_, for kTight
 	uint32_t increment_;
-	Argon<float> before_;
-	Argon<float> earlier_;      ///< The vector before before_, for the history
+	Argon<float> before_;       ///< The last vector rendered (before the block, only lane 3 is read: the held sample)
 	Argon<uint32_t> last_read_; ///< Where the last vector was read (unused, so dropped, for a plain ramp)
 };
 
@@ -989,11 +821,27 @@ inline V UnitStream<C, kTight>::next(int32_t i) {
 ///
 /// Band limits its target too, if it's given somewhere to record where the target read each sample: the offsets are
 /// smooth (a sine's), changing at most `slew` a sample, so band_limit_smooth() finds the crossings from the record.
+///
+/// It keeps the unit's Coeffs, which the unit's stream reads by reference: so it's made in place (returned as a
+/// prvalue) and never copied or moved.
 template <OscillatorCore Core, class Modulate>
 struct StreamedOffsets {
 	static constexpr bool kPlain = false;
 	static constexpr bool kTight = true;      ///< Two units in one loop
 	static constexpr bool kBandLimits = true; ///< When `record` is set (else there's nothing to band limit)
+	/// @param coeffs The unit's, for the block
+	/// @param increment The unit's
+	/// @param params The unit's
+	/// @param per_n 1 / the block's length
+	/// @param state The unit's
+	StreamedOffsets(const typename Core::Coeffs& coeffs, uint32_t increment, const BlockParams& params, float per_n,
+	                const UnitState& state, Modulate modulate, uint32_t* record, uint32_t slew)
+	    : coeffs{coeffs}, unit{this->coeffs, increment, params, per_n, state}, modulate{modulate}, record{record},
+	      slew{slew} {}
+	StreamedOffsets(const StreamedOffsets&) = delete;
+	StreamedOffsets& operator=(const StreamedOffsets&) = delete;
+
+	typename Core::Coeffs coeffs; ///< Before `unit`, which keeps a reference to it
 	UnitStream<Core, true> unit;
 	Modulate modulate;
 	uint32_t* record; ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
@@ -1040,7 +888,7 @@ template <OscillatorCore C, class Source, class Consume>
 	return unit.finish(n, source, state);
 }
 
-/// render_unit() for a unit read where a phase source says (stream_unit()) and with no feedback, written straight into
+/// render_unit() for a unit read where a phase source says (stream_unit()), written straight into
 /// an output. One pass: each sample is rendered, scaled by @p gain and added to (or stored over) @p out as Q31, with
 /// nothing in between. If @p band_limit and the source is the plain ramp or band limits itself, the corrections (a
 /// couple a crossing) are then added to the output where they land, each at its sample's gain; one on the block's last

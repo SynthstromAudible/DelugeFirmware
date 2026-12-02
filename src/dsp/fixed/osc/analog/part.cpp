@@ -90,23 +90,18 @@ void mix_into(Buffer out, Output output, const float* a, OutputGain gain_a, cons
 }
 
 /// A warp whose effect can be made a vector at a time as its base shape renders (FM): `modulation(params, per_n)`
-/// gives what turns each vector of its samples into its target's phase offsets, and `feeds_back(params)` says cheaply
-/// whether its feedback is on (it can't stream then)
+/// gives what turns each vector of its samples into its target's phase offsets
 template <class W>
-concept Streamable = requires(const BlockParams& params, float per_n) {
-	W::modulation(params, per_n);
-	{ W::feeds_back(params) } -> std::same_as<bool>;
-};
+concept Streamable = requires(const BlockParams& params, float per_n) { W::modulation(params, per_n); };
 
 /// A warp that can render inside its target's own pass (fused()): `fuse(fusing)` gives the phase source its target's
 /// read through (stream_unit()), which also moves the warper on (`finish(n, state)`). `fusable(increment)` says
-/// whether it can at its pitch this block, `feeds_back(params)` whether its feedback's on (it can't then), and
-/// `kFusesBandLimited` whether its target is band limited fused (else it's only fused when that's not needed)
+/// whether it can at its pitch this block, and `kFusesBandLimited` whether its target is band limited fused (else it's
+/// only fused when that's not needed)
 template <class W>
-concept Fusable = requires(const Fusing& fusing, const BlockParams& params, uint32_t increment) {
+concept Fusable = requires(const Fusing& fusing, uint32_t increment) {
 	W::fuse(fusing);
 	{ W::fusable(increment) } -> std::same_as<bool>;
-	{ W::feeds_back(params) } -> std::same_as<bool>;
 	{ W::kFusesBandLimited } -> std::convertible_to<bool>;
 };
 
@@ -134,10 +129,10 @@ constexpr Effects kNoEffects{};
 	return is;
 }
 
-/// Whether @p setup, given what the warpers left it, can go straight into the output (render_unit_into): no feedback
-/// and no sync, and if it's FM'd, either nothing to band limit or no need to
+/// Whether @p setup, given what the warpers left it, can go straight into the output (render_unit_into): no sync and no
+/// ring, and if it's FM'd, either nothing to band limit or no need to
 [[gnu::always_inline]] inline bool plain(const OscillatorSetup& setup, const Effects& own) {
-	return setup.feedback.is_zero() && own.resets.empty() && own.output_multiply.empty()
+	return own.resets.empty() && own.output_multiply.empty()
 	       && (own.phase_offset.empty() || !setup.band_limit || smooth(setup.model));
 }
 
@@ -150,7 +145,7 @@ struct Warped {
 };
 
 /// Whether warper @p w can render inside its target's own pass rather than ahead of it: a Fusable warp (FM, sync),
-/// warped by nothing and with no feedback, the only warper on an oscillator that goes straight to the output
+/// warped by nothing, the only warper on an oscillator that goes straight to the output
 /// (plain()). Then what it does to its target is never stored, and it costs no pass of its own
 [[gnu::always_inline]] inline bool fused(size_t w, const std::array<const OscillatorSetup*, 2>& oscillators,
                                          const std::array<bool, 2>& sounds, const std::array<WarperSetup, 2>& warpers,
@@ -168,15 +163,21 @@ struct Warped {
 	}
 	const size_t o = setup.target == Target::OSC2 ? 1 : 0;
 	const OscillatorSetup* target = oscillators[o];
-	if (!sounds[o] || !target->feedback.is_zero()) {
-		return false; // its target doesn't go straight to the output (plain())
+	if (!sounds[o]) {
+		return false;
 	}
-	const bool band_limited = target->band_limit && !smooth(target->model);
+	const bool smooth_target = smooth(target->model);
+	const bool band_limited = target->band_limit && !smooth_target;
 	bool fusable = false;
 	with_row<WarpRows>(setup.type, [&]<class W>() {
 		if constexpr (Fusable<W>) {
-			fusable =
-			    (W::kFusesBandLimited || !band_limited) && !W::feeds_back(setup.params) && W::fusable(increments[w]);
+			// Not a streaming warp (FM) onto a smooth target (a sine), though it could be: the warper streamed into
+			// its target's offsets, then the target on its own, are quicker than the two in one loop. Each sine is
+			// a long chain of steps that the A9 waits on, and one loop of both holds two of them 8 samples at a time,
+			// which doesn't fit NEON's registers (llvm-mca: about 360 cycles per 8 samples apart, 440 together). A
+			// target with edges is still fused, as fused it's band limited without a stored pass
+			fusable = (W::kFusesBandLimited || !band_limited) && W::fusable(increments[w])
+			          && !(Streamable<W> && smooth_target);
 		}
 	});
 	return fusable;
@@ -256,12 +257,10 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 		}
 		with_row<WarpRows>(setup.type, [&]<class W>() {
 			using Core = typename W::Core;
-			const BlockParams::Ramp feedback = W::feedback(setup.params);
-			// A warp that can stream (FM), warped by nothing and with no feedback: its base shape goes straight into
-			// its target's effects as it renders, never stored. The first warp to its target stores its offsets,
-			// saving the zero fill
+			// A warp that can stream (FM), warped by nothing: its base shape goes straight into its target's effects
+			// as it renders, never stored. The first warp to its target stores its offsets, saving the zero fill
 			if constexpr (Streamable<W>) {
-				if (warps.phase_offset.empty() && warps.resets.empty() && !W::feeds_back(setup.params)) {
+				if (warps.phase_offset.empty() && warps.resets.empty()) {
 					bool add = false;
 					uint32_t* offsets = effects[static_cast<size_t>(setup.target)].phase_offset_to_write(add).data();
 					auto modulate = W::modulation(setup.params, per_n);
@@ -280,8 +279,8 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 			}
 			UnitOutput rendered{};
 			rendered.samples = render_unit<Core>(scratch.warpers[w], static_cast<int32_t>(n), increments[w],
-			                                     setup.params, feedback, setup.feedback_path, warps, band_limit,
-			                                     *setup.state, scratch.phases, per_n, &rendered.track);
+			                                     setup.params, warps, band_limit, *setup.state, scratch.phases, per_n,
+			                                     &rendered.track);
 			W::publish(rendered, setup.params, effects[static_cast<size_t>(setup.target)]);
 		});
 	};
@@ -290,7 +289,8 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 	return {effects[static_cast<size_t>(Target::OSC1)].effects(), effects[static_cast<size_t>(Target::OSC2)].effects()};
 }
 
-/// The oscillators that aren't plain (warped or fed back), rendered to float and mixed into @p out.
+/// The oscillators that aren't plain (synced, ring modulated, or FM'd and band limited with edges), rendered to float
+/// and mixed into @p out.
 /// Oscillator 2 first, as the warpers' order. Out of line, as render_warpers()
 /// @param warped What the warpers left the oscillators, or null if no warper's on
 [[gnu::noinline]] void render_and_mix(const std::array<const OscillatorSetup*, 2>& oscillators, const Warped* warped,
@@ -306,8 +306,8 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 		}
 		with_row<CoreRows>(setup->model, [&]<class C>() {
 			rendered[o] =
-			    render_unit<C>(scratch.oscillators[o], n, setup->increment, setup->params, setup->feedback,
-			                   FeedbackPath::LAGGED, effects, setup->band_limit, *setup->state, scratch.phases, per_n)
+			    render_unit<C>(scratch.oscillators[o], n, setup->increment, setup->params, effects, setup->band_limit,
+			                   *setup->state, scratch.phases, per_n)
 			        .data();
 		});
 		gains[o] = OutputGain::from(setup->gain, per_n);

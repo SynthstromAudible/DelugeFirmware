@@ -43,7 +43,6 @@ struct OscillatorSetup {
 	Model model;
 	uint32_t increment; ///< Its phase increment, UQ32
 	BlockParams params;
-	BlockParams::Ramp feedback; ///< Its output fed back into its phase, in cycles per unit of output (as render_unit)
 	/// Its level in the output, ramped across the block: the output gets its wave (full scale ±1) times this, in Q31
 	/// units. One at 0 all block isn't rendered at all
 	BlockParams::Ramp gain;
@@ -59,7 +58,6 @@ struct WarperSetup {
 	WarpType type;
 	Target target;
 	BlockParams params;
-	FeedbackPath feedback_path; ///< How its base shape's feedback is worked out
 	UnitState* state;
 };
 
