@@ -311,6 +311,14 @@ track hand their clip in, one `CLIP_EDIT` step each. A create, a type change, th
 grid's copy into another track or a new one make, drop or move to a track, and are not undoable until tracks are
 edited by Edits.
 
+An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
+the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
+clip). The arranger's drag of an audio instance to another row is one `CLIP_INSTANCE_EDIT` step of `MoveInstance` then
+`SetClipTrack`, so undo puts the instance and its clip back together; a clip with other instances on its row cannot be
+dragged off it, since they would play a clip of another track. Audio-output navigation (SHIFT and the select encoder
+in the audio clip's view) is one `CLIP_EDIT` step per turn. An instrument clip changes track only with its device
+(P5-5).
+
 A recording begun at a launch records its undo by id: the render notes the start on the channel
 (`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction
 tier) records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A
@@ -358,6 +366,11 @@ valid both ways. Undoing a take also restores the song automation the take trimm
 records its own clip's addition and its instance in its RECORD step as the commit applies them.
 
 ## Open
+
+- **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
+  last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device
+  replace is to be a track-device Edit, not `SetClipTrack` over a track's clips: in the target model a clip changes
+  track only when the user moves it.
 
 - **The render stages, never makes** (P5-3b2's follow-up): an instrument take's clip is still cloned on the render;
   staged spares for takes, as overdubs and audio takes have, end the last clip the render makes.
