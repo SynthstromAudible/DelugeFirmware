@@ -290,9 +290,12 @@ load, which clears the history.
 The clip lists are edited the same way (`model/edits/clip_edits.h`): `AddClip` (a clone of a clip, or the undo's
 re-add of a removed clip under its id), `RemoveClip` (a clip arrangement instances play moves to the arrangement-only
 list, section 255; any other leaves the model and hibernates), `MoveClip` and `ClipToSession`. Their inverses hold ids,
-places and sections only; an `AddClip` that is the undo of a removal lets go of the hibernated clip when it is dropped
-unapplied, and counts it in the undo budget. A clip brought back by undo returns stopped. In the session view the row
-layout's clone, the delete of a clip whose track keeps another (and that no arrangement instance plays), a clip
+places, sections and the session macro slots that launched the clip, which an undo points at it again; an `AddClip`
+that is the undo of a removal lets go of the hibernated clip when it is dropped unapplied, and counts it (its rows and
+notes) in the undo budget. Each makes room in the runtime list before it writes, and fails with nothing changed when
+there is none. A clip brought back by undo returns stopped. In the session view the row
+layout's clone, the delete of a clip whose track keeps another (that no arrangement instance plays and that is no
+pending overdub), a clip
 dragged up or down a row (one step per row) and the arranger's move of a clip to the session are each one undo step
 (`ActionType::CLIP_EDIT`, `CLIP_DELETE`). A create, a type change and the delete of a track's last clip make or drop a
 track, and are not undoable until tracks are edited by Edits; nor yet are the grid layout's clip gestures, or the delete
