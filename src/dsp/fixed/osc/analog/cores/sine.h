@@ -32,7 +32,7 @@
 ///
 ///   W(a) = a (1 + m + 2m·a) / (1 + 4m·a)
 ///
-/// with m fitted to β (warp_of()) so the harmonics match the exact wave's: within 1.2 dB above −30 dB, across the
+/// with m fitted to β (store_warp_row()) so the harmonics match the exact wave's: within 1.2 dB above −30 dB, across the
 /// knob (tests/spec/va_sine_spec.cpp). Per sample: a reciprocal, a few multiply-adds and a short cosine polynomial,
 /// the same work at any setting.
 namespace deluge::dsp::fixed::analog {
@@ -45,33 +45,40 @@ alignas(16) inline constexpr std::array<float, 4> kCosine{-19.73666763f, 64.6906
 
 /// cos(2πv) and cos(6πv) for v in [−¼, ¼], each the minimax even polynomial of degree 10 (least worst absolute
 /// error): coefficients of v⁰, v² ... v¹⁰. Within 2e-8 and 8e-5. SineCore blends the two (colour: cos³ x = (3 cos x +
-/// cos 3x) / 4)
-inline constexpr std::array<float, 6> kCosine1{1.f, -19.73920822f, 64.93934631f, -85.45357513f, 60.14401245f,
-                                               -24.98221970f};
-inline constexpr std::array<float, 6> kCosine3{0.9999206662f, -177.5595093f, 5242.243652f, -61042.32031f, 354716.6563f,
-                                               -932898.875f};
+/// cos 3x) / 4). Each padded to two rows of 4, so the blend is two vector multiply-adds a row
+alignas(16) inline constexpr std::array<float, 8> kCosine1{1.f,          -19.73920822f, 64.93934631f, -85.45357513f,
+                                                           60.14401245f, -24.98221970f, 0.f,          0.f};
+alignas(16) inline constexpr std::array<float, 8> kCosine3{0.9999206662f, -177.5595093f, 5242.243652f, -61042.32031f,
+                                                           354716.6563f,  -932898.875f, 0.f,          0.f};
 
 /// β for a block: its shape's mean, 0 to 1 across the knob
 [[gnu::always_inline]] inline float beta_of(BlockParams::Ramp shape) {
 	return std::min(std::abs((shape.start + shape.end) * 0.5f), 1.f);
 }
 
-/// The warp's m for feedback @p beta, fitted to Kepler's solution (see the file's comment): for each β, the m whose
-/// harmonics' levels in dB come closest to the exact wave's, then this curve through them (least relative error). Near
-/// 1.3 β / (1 − β) for most of the knob, falling short of that toward 1, where the exact wave's zero crossing turns
-/// vertical and no smooth warp follows it. Called once a block per sine unit, from its coeffs(); nothing else divides by
-/// it (steepest() reads m back from the Coeffs)
-[[gnu::always_inline]] inline float warp_of(float beta) {
-	return 1.2977f * beta / (1.f - (0.9274f * beta));
-}
+/// The warp's m for feedback β is kWarpScale · β / (1 − kWarpPole · β), fitted to Kepler's solution (see the file's
+/// comment): for each β, the m whose harmonics' levels in dB come closest to the exact wave's, then this curve through
+/// them (least relative error). Near 1.3 β / (1 − β) for most of the knob, falling short of that toward 1, where the
+/// exact wave's zero crossing turns vertical and no smooth warp follows it
+inline constexpr float kWarpScale = 1.2977f;
+inline constexpr float kWarpPole = 0.9274f;
 
-/// The warp's row, for warp @p m, as warp_offset() reads it: {2m, 4m, 0, 0}
-[[gnu::always_inline]] inline std::array<float, 4> warp_row(float m) {
-	return {2.f * m, 4.f * m, 0.f, 0.f};
+/// kWarpScale, times 2 and 4, as the warp's row needs them
+alignas(16) inline constexpr std::array<float, 4> kWarpRow{2.f * kWarpScale, 4.f * kWarpScale, 0.f, 0.f};
+
+/// The warp's row (warp_offset()), {2m, 4m, 0, 0} for the warp's m at feedback @p beta, into the 4 floats at @p row.
+/// Once a block per sine unit, from its coeffs(); nothing else works m out (steepest() reads it back from the row). The
+/// division by a NEON reciprocal estimate and a Newton step (within about 1e-5), not the VFP's divide: that takes about
+/// 15 cycles, and holds up whatever comes after it, every block, for every unit
+[[gnu::always_inline]] inline void store_warp_row(float* row, float beta) {
+	const Argon<float> denominator{1.f - (kWarpPole * beta)};
+	Argon<float> inverse = denominator.ReciprocalEstimate();
+	inverse = inverse * denominator.ReciprocalStep(inverse);
+	(Argon<float>::Load(kWarpRow.data()) * (inverse * beta)).StoreTo(row);
 }
 
 /// Where a sample reads its sine, as cos 2πv: v = W(@p a) − ¼, in [−¼, ¼], for a = |t| (t the phase in [−½, ½)) and
-/// the warp in @p k (its row, warp_row(), loaded). The ¼ taken into the warp: v = (a (1 + 2m·a) − ¼) / (1 + 4m·a),
+/// the warp in @p k (its row, store_warp_row(), loaded). The ¼ taken into the warp: v = (a (1 + 2m·a) − ¼) / (1 + 4m·a),
 /// its numerator and its reciprocal side by side.
 ///
 /// sin 2πW is then cos 2πv, read where the cosine needs no folding and is never negative, so t's sign goes on with one
@@ -104,12 +111,14 @@ struct FeedbackSineCore {
 	static constexpr bool kSmooth = true; ///< Smooth at any feedback: nothing to band limit
 
 	struct Coeffs {
-		ConstantRows<1> rows; ///< What evaluate() reads: the warp (sine_internal::warp_row())
+		ConstantRows<1> rows; ///< What evaluate() reads: the warp (sine_internal::store_warp_row())
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
-		return {.rows = warp_row(warp_of(beta_of(params.shape)))};
+		Coeffs coeffs; // all written
+		store_warp_row(coeffs.rows.data(), beta_of(params.shape));
+		return coeffs;
 	}
 
 	/// The sign of t on cos 2πv (sine_internal::warp_offset()), the cosine in Estrin's form
@@ -153,26 +162,31 @@ struct SineCore {
 	static constexpr bool kSmooth = true; ///< No edges at any setting: nothing to band limit
 
 	struct Coeffs {
-		/// What evaluate() reads: the warp (sine_internal::warp_row()), then the blend's coefficients, in the order
-		/// evaluate() takes them: {c0, c1, c2, c3}, {c4, c5, 0, 0}
+		/// What evaluate() reads: the warp (sine_internal::store_warp_row()), then the blend's coefficients, in the
+		/// order evaluate() takes them: {c0, c1, c2, c3}, {c4, c5, 0, 0}
 		ConstantRows<3> rows;
 	};
 
+	/// Once a block, for every carrier of every voice, so without a divide or a square root: the VFP's take about 15
+	/// cycles each and hold up what comes after
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
 		const float c = std::min(std::abs((params.colour.start + params.colour.end) * 0.5f), 1.f);
-		// The power (mean square) toward sin³, as a sine's: E[((1 − c) sin + c sin³)²], from the ½, ⅜ and 5/16 of sin²,
-		// sin⁴ and sin⁶, against the sine's ½
-		const float power = ((1.f - c) * (1.f - c) * 0.5f) + (2.f * c * (1.f - c) * 0.375f) + (c * c * 0.3125f);
-		const float scale = std::sqrt(0.5f / power);
-		const float keep = (1.f - c) * scale;
-		const float cube = c * scale;
-		const float first = keep + (0.75f * cube);
-		const float third = 0.25f * cube;
-		const std::array<float, 4> warp = warp_row(warp_of(beta_of(params.shape)));
-		auto blend = [&](size_t k) { return (first * kCosine1[k]) + (third * kCosine3[k]); };
-		return {.rows = {warp[0], warp[1], warp[2], warp[3], blend(0), blend(1), blend(2), blend(3), blend(4), blend(5),
-		                 0.f, 0.f}};
+		// The level, back to the plain sine's RMS: E[((1 − c) sin + c sin³)²] is ½ − c/4 + c²/16 (from the ½, ⅜ and
+		// 5/16 of sin², sin⁴ and sin⁶), so the scale is (1 − c/2 + c²/8)^−½: here as 1 + c·S(c), S fitted (within
+		// 1e-4, and exact at c = 0)
+		const float scale = 1.f + (c * (0.2481257766f + (c * (0.0423749126f + (c * -0.0254738610f)))));
+		// keep · cos + cube · cos³ = (keep + ¾ cube) cos + ¼ cube cos 3x, with keep = (1 − c) · scale, cube = c · scale
+		const float third = 0.25f * c * scale;
+		const float first = scale - third;
+		Coeffs coeffs; // all written
+		store_warp_row(coeffs.rows.data(), beta_of(params.shape));
+		for (size_t row = 0; row < 2; row++) {
+			(Argon<float>::Load(kCosine1.data() + (4 * row)) * first)
+			    .MultiplyAdd(Argon<float>::Load(kCosine3.data() + (4 * row)), third)
+			    .StoreTo(coeffs.rows.data() + 4 + (4 * row));
+		}
+		return coeffs;
 	}
 
 	/// The sign of t on the blend at v (sine_internal::warp_offset()), by Horner's rule in z = v²: one running sum, as
