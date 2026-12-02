@@ -147,7 +147,6 @@ public:
 		master.phase += master_increment_ * static_cast<uint32_t>(n);
 		master.read_phase = master.phase;
 		master.held = 0.f;
-		master.history = {};
 	}
 
 private:
@@ -187,9 +186,6 @@ struct SyncWarp {
 	static uint32_t target_increment(TargetPitch target, const BlockParams& params) {
 		return ratio_increment(target.increment, params.timbre.start);
 	}
-
-	static BlockParams::Ramp feedback(const BlockParams& /*params*/) { return {.start = 0.f, .end = 0.f}; }
-	static bool feeds_back(const BlockParams& /*params*/) { return false; }
 
 	/// Fused (part.cpp): no warper rendered, its target's phase restarted as it renders (SyncedPhase), band limited
 	static constexpr bool kFusesBandLimited = true;

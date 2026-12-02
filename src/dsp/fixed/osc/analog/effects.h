@@ -175,8 +175,6 @@ struct UnitOutput {
 ///  - `Core`: its base shape, an OscillatorCore, rendered by the driver like any oscillator so that a warp can itself
 ///    be warped (warper 2 on warper 1)
 ///  - `increment(target, params)`: its pitch, from its target's (TargetPitch)
-///  - `feedback(params)`: how much its base shape's output feeds back into its own phase (cycles per unit of output,
-///    ramped across the block), 0 for none
 ///  - `publish(rendered, params, target)`: turns its rendered block (UnitOutput) into effects for its target
 ///  - optionally `target_increment(target, params)`: the pitch its target plays at, for a warp that sets it (sync: the
 ///    warper takes its target's pitch, and its target plays at a ratio of that)
@@ -185,7 +183,6 @@ concept Warp =
     requires(TargetPitch pitch, const BlockParams& params, const UnitOutput& rendered, EffectsBuilder& target) {
 	    requires OscillatorCore<typename W::Core>;
 	    { W::increment(pitch, params) } -> std::same_as<uint32_t>;
-	    { W::feedback(params) } -> std::same_as<BlockParams::Ramp>;
 	    W::publish(rendered, params, target);
     };
 

@@ -86,8 +86,6 @@ struct VirtualAnalogControls {
 		float shape;
 	};
 	std::array<Unit, kNumSources> oscillators;
-	/// Each oscillator's output fed back into its phase, in cycles per unit of output
-	std::array<float, kNumSources> oscillatorFeedback;
 	std::array<Unit, kNumModulators> warpers;
 	/// Which were read for the block these are from (a voice's copy): one that wasn't starts its next block from that
 	/// block's controls, not from these

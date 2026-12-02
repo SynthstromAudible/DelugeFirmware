@@ -19,7 +19,6 @@ namespace {
 
 namespace analog = deluge::dsp::fixed::analog;
 using analog::BlockParams;
-using analog::FeedbackPath;
 using analog::Model;
 using analog::OscillatorSetup;
 using analog::Target;
@@ -30,9 +29,9 @@ using analog::WarpType;
 /// What each scenario changes from the base: two sine carriers, each FM'd by a warper of its own
 struct Scenario {
 	Model model = Model::SINE;     ///< Both oscillators'
-	bool feedback_toggles = false; ///< Oscillator 1 fed back in some blocks (fusion off then)
+	bool feedback_toggles = false; ///< Oscillator 1's feedback (its shape) up in some blocks
 	bool shared_target = false;    ///< Warper 2 on oscillator 1 in some blocks (fusion off then)
-	bool warper_feedback = false;  ///< Warper 1 fed back in some blocks (fusion off then)
+	bool warper_feedback = false;  ///< Warper 1's feedback (its shape) up in some blocks
 	bool sync = false;             ///< Warper 1 syncs oscillator 1 (band limited), its pitch swept
 	bool ring = false;             ///< Warper 1 ring modulates oscillator 1
 	bool band_limited = false;     ///< Both oscillators band limited
@@ -61,7 +60,6 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 		    .model = scenario.model,
 		    .increment = 0x01000000u + (static_cast<uint32_t>(b) * 1000u),
 		    .params = flat,
-		    .feedback = ramp(0, 0),
 		    .gain = ramp((0.3f + 0.1f * t) * 0x1p30f, (0.3f + 0.1f * (t + 0.0025f)) * 0x1p30f),
 		    .band_limit = scenario.band_limited,
 		    .state = &osc1,
@@ -71,24 +69,22 @@ std::vector<int32_t> render(const Scenario& scenario, bool fuse) {
 		setup2.gain = ramp(0.2f * 0x1p30f, 0.25f * 0x1p30f);
 		setup2.state = &osc2;
 		if (scenario.feedback_toggles && (b / 37) % 2 != 0) {
-			setup1.feedback = ramp(0.05f, 0.05f);
+			setup1.params.shape = ramp(0.6f, 0.62f);
 		}
 		WarperSetup warper1{
 		    .type = WarpType::FM,
 		    .target = Target::OSC1,
 		    .params = {.timbre = ramp(1.32f, 1.32f), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
-		    .feedback_path = FeedbackPath::EXACT,
 		    .state = &warp1};
 		WarperSetup warper2{.type = WarpType::FM,
 		                    .target = Target::OSC2,
 		                    .params = {.timbre = ramp(0.87f, 0.87f), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
-		                    .feedback_path = FeedbackPath::EXACT,
 		                    .state = &warp2};
 		if (scenario.shared_target && (b / 23) % 2 != 0) {
 			warper2.target = Target::OSC1;
 		}
 		if (scenario.warper_feedback && (b / 29) % 2 != 0) {
-			warper1.params.shape = ramp(0.3f, 0.3f);
+			warper1.params.shape = ramp(0.8f, 0.85f);
 		}
 		if (scenario.sync) {
 			warper1.type = WarpType::SYNC;
@@ -141,7 +137,6 @@ double ring_level(float depth) {
 		    .model = Model::SINE,
 		    .increment = 0x01000000u,
 		    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
-		    .feedback = ramp(0),
 		    .gain = ramp(0x1p30f),
 		    .band_limit = false,
 		    .state = &osc,
@@ -151,12 +146,10 @@ double ring_level(float depth) {
 		    WarperSetup{.type = type,
 		                .target = Target::OSC1,
 		                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
-		                .feedback_path = FeedbackPath::EXACT,
 		                .state = &warp},
 		    WarperSetup{.type = WarpType::OFF,
 		                .target = Target::OSC2,
 		                .params = {.timbre = ramp(1), .colour = ramp(0), .shape = ramp(0)},
-		                .feedback_path = FeedbackPath::EXACT,
 		                .state = &unused}};
 		std::vector<int32_t> block(64);
 		double sum = 0;
@@ -220,7 +213,6 @@ double synced_period_error(float ratio) {
 	    .model = Model::SAW,
 	    .increment = 1u << 26, // 64 samples a cycle
 	    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
-	    .feedback = ramp(0),
 	    .gain = ramp(0x1p30f),
 	    .band_limit = false,
 	    .state = &osc,
@@ -229,12 +221,10 @@ double synced_period_error(float ratio) {
 	    WarperSetup{.type = WarpType::SYNC,
 	                .target = Target::OSC1,
 	                .params = {.timbre = ramp(ratio), .colour = ramp(0), .shape = ramp(0)},
-	                .feedback_path = FeedbackPath::EXACT,
 	                .state = &warp},
 	    WarperSetup{.type = WarpType::OFF,
 	                .target = Target::OSC2,
 	                .params = {.timbre = ramp(1), .colour = ramp(0), .shape = ramp(0)},
-	                .feedback_path = FeedbackPath::EXACT,
 	                .state = &unused}};
 	std::vector<int32_t> out;
 	std::vector<int32_t> block(32);
@@ -275,13 +265,13 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		it("renders saw carriers exactly as unfused", _ {
 			expect(worst_difference({.model = Model::SAW})).to_equal(int64_t{0});
 		});
-		it("moves on and off as the carrier's feedback does, without a step", _ {
+		it("renders a fed back sine carrier as unfused", _ {
 			expect(worst_difference({.feedback_toggles = true})).to_equal(int64_t{0});
 		});
 		it("moves on and off as a second warper shares the carrier, without a step", _ {
 			expect(worst_difference({.shared_target = true})).to_equal(int64_t{0});
 		});
-		it("moves on and off as the warper's feedback does, without a step", _ {
+		it("renders a fed back warper as unfused", _ {
 			expect(worst_difference({.warper_feedback = true})).to_equal(int64_t{0});
 		});
 		it("band limits saw carriers as the stored path does, within rounding", _ {
@@ -290,7 +280,7 @@ describe va_fusion("Virtual analog fused warpers", $ {
 		it("band limits square carriers as the stored path does, within rounding", _ {
 			expect(worst_difference({.model = Model::SQUARE, .band_limited = true})).to_be_less_than(kRounding);
 		});
-		it("band limits as fusion moves on and off, within rounding", _ {
+		it("band limits with fed back warpers and as fusion moves on and off, within rounding", _ {
 			expect(worst_difference({.model = Model::SAW, .feedback_toggles = true, .shared_target = true,
 			                         .warper_feedback = true, .band_limited = true}))
 			    .to_be_less_than(kRounding);

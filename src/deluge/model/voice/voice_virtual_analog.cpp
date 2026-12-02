@@ -19,23 +19,24 @@
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
 /// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
 ///
-/// | Unit       | timbre                      | colour                  | shape                   | feedback        |
-/// |------------|-----------------------------|-------------------------|-------------------------|-----------------|
-/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index        | Osc s feedback ("Shape")| Osc s feedback  |
-/// |            |                             | ("Colour", ±)           | for the saw             | ("Shape") for   |
-/// |            |                             |                         |                         | the sine        |
-/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")  | Mod m feedback ("Shape")| (from shape)    |
-/// |            | its pitch                   |                         |                         |                 |
+/// | Unit       | timbre                      | colour                  | shape                    |
+/// |------------|-----------------------------|-------------------------|--------------------------|
+/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index        | Osc s feedback ("Shape") |
+/// |            |                             | ("Colour", ±)           |                          |
+/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")  | Mod m feedback ("Shape") |
+/// |            | its pitch                   |                         |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
-///   sine colour (toward sin³) and shape (its feedback). The menus of the controls a core doesn't use aren't offered.
+///   sine colour (toward its cube) and shape (its feedback, analog::SineCore). The menus of the controls a core doesn't
+///   use aren't offered.
+/// - A shape knob, the feedback ones included, goes 0 to 1 across its range: for a sine (an oscillator's, or a
+///   warper's), feedback β from none to 1, where the fed back sine's zero crossing reaches a saw's drop.
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
 ///   sync. Warper 1 warps osc 1; warper 2 warps osc 2, or warper 1 if "Mod2 dest" is Mod1.
 /// - A warper's pitch is a ratio of its target's (Sound::analogWarpRatios). Sync swaps the two: the target sounds at
 ///   its own pitch, and the warper's ratio sets the pitch it's synced to (analog::SyncWarp).
-/// - The scales match the FM mode's: a warper's level gives the same phase swing as that modulator's, and the
-///   feedbacks the same cycles of phase per unit of output.
+/// - A warper's level gives the same phase swing as that FM mode modulator's.
 
 #include "arm_neon_shim.h"
 #include "definitions_cxx.hpp"
@@ -69,27 +70,28 @@ Model modelFor(OscType type) {
 	}
 }
 
-/// The oscillator shape menu's value (carrier feedback, a linear param) at its top: twice the neutral value
+/// A shape menu's value (an oscillator's or a modulator's feedback, linear params) at its top: twice the neutral value
 constexpr float kFullShape = 2.f * 5931642.f;
+
+/// A shape menu's value, 0 to 1 across its range
+[[gnu::always_inline]] inline float shapeOf(int32_t value) {
+	return std::min(static_cast<float>(value) / kFullShape, 1.f);
+}
 
 /// Oscillator @p s's controls into @p controls, for its core @p model
 [[gnu::always_inline]] inline void readOscillatorControls(VirtualAnalogControls& controls, int32_t s, Model model,
                                                           const std::array<int32_t, params::LOCAL_LAST>& values) {
-	const int32_t shape = values[params::LOCAL_CARRIER_0_FEEDBACK + s];
-	// The saw takes its shape menu as its shape, the sine as its feedback; the square doesn't use it (its menu isn't
+	// The saw takes its shape menu as its bend, the sine as its feedback; the square doesn't use it (its menu isn't
 	// offered), so neither, whatever it was left at
-	const bool core_shape = model == Model::SAW;
-	const bool feeds_back = model == Model::SINE;
+	const bool shaped = model != Model::SQUARE;
 	controls.oscillators[s] = {
 	    // PW's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In this mode their menus
 	    // are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0 in the
 	    // middle: where a pulse width or wave index of 0, the usual, lands
 	    .timbre = static_cast<float>(values[params::LOCAL_OSC_A_PHASE_WIDTH + s]) * 0x1p-30f,
 	    .colour = static_cast<float>(values[params::LOCAL_OSC_A_WAVE_INDEX + s]) * 0x1p-30f,
-	    .shape = core_shape ? std::min(static_cast<float>(shape) / kFullShape, 1.f) : 0.f,
+	    .shape = shaped ? shapeOf(values[params::LOCAL_CARRIER_0_FEEDBACK + s]) : 0.f,
 	};
-	// The FM mode feeds back (output · feedback) >> 32 in 2^-24ths of a cycle, of a ±2^31 output
-	controls.oscillatorFeedback[s] = feeds_back ? static_cast<float>(shape) * 0x1p-25f : 0.f;
 }
 
 /// The warpers' controls into @p controls, from their ratios in @p block
@@ -102,8 +104,8 @@ void readWarperControls(VirtualAnalogControls& controls, const VirtualAnalogBloc
 		        block.ratios[m] * static_cast<float>(values[params::LOCAL_MODULATOR_0_PITCH_ADJUST + m]) * 0x1p-24f,
 		    // The FM mode's modulator swings the phase ±level / 2^25 cycles: colour is that over FmWarp::kMaxDepth
 		    .colour = static_cast<float>(values[params::LOCAL_MODULATOR_0_VOLUME + m]) * 0x1p-26f,
-		    // And feeds back level / 2^25 cycles per unit of output: shape is that over FmWarp::kMaxFeedback
-		    .shape = static_cast<float>(values[params::LOCAL_MODULATOR_0_FEEDBACK + m]) * 0x1p-23f,
+		    // Its sine's feedback, 0 to 1 across the menu
+		    .shape = shapeOf(values[params::LOCAL_MODULATOR_0_FEEDBACK + m]),
 		};
 	}
 }
@@ -181,7 +183,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			readOscillatorControls(now, s, static_cast<Model>(block.models[s]), paramFinalValues);
 			if (firstRender || !last.oscillatorsRead[s]) {
 				last.oscillators[s] = now.oscillators[s];
-				last.oscillatorFeedback[s] = now.oscillatorFeedback[s];
 			}
 		}
 	}
@@ -202,7 +203,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 		OscillatorSetup& setup = setups[s];
 		setup.model = static_cast<Model>(block.models[s]);
 		rampBetween(setup.params, last.oscillators[s], now.oscillators[s]);
-		setup.feedback = {.start = last.oscillatorFeedback[s], .end = now.oscillatorFeedback[s]};
 		// Its amplitude as the gain the engine mixes it at: a wave at full scale (±1) comes out at half the amplitude,
 		// the level the subtractive mode's saw has
 		setup.gain = {.start = static_cast<float>(amplitudes[s]) * 0.5f,
@@ -217,7 +217,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			setup.type = warpTypes[m];
 			setup.target = m == 0 ? Target::OSC1 : (sound.modulator1ToModulator0 ? Target::WARP1 : Target::OSC2);
 			rampBetween(setup.params, last.warpers[m], now.warpers[m]);
-			setup.feedback_path = FeedbackPath::LAGGED; // TESTING: EXACT is the serial, one-sample-at-a-time loop
 		}
 	}
 
@@ -278,7 +277,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	for (int32_t s = 0; s < kNumSources; s++) {
 		if (sounding[s]) {
 			last.oscillators[s] = now.oscillators[s];
-			last.oscillatorFeedback[s] = now.oscillatorFeedback[s];
 		}
 		last.oscillatorsRead[s] = sounding[s];
 	}

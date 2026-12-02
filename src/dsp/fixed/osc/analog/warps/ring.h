@@ -33,24 +33,18 @@ namespace deluge::dsp::fixed::analog {
 ///   the target's left as it is; at 1 it's a full ring modulator, every partial of the target split into a sum and a
 ///   difference tone either side of it, the sine's pitch apart, and the target itself gone; between, the target stays
 ///   in under its sidebands (amplitude modulation).
-/// - Shape is the sine's own feedback, as FM's: the sine grows harmonics, and each makes sidebands of its own.
+/// - Shape is the sine's own feedback, as FM's (FeedbackSineCore): the sine grows harmonics, and each makes sidebands
+///   of its own.
 ///
 /// Its effect multiplies the target's output after the target's band limiting. A sine's product with a band limited
 /// wave reaches no higher than the wave's top plus the sine's pitch, so as long as the two stay below Nyquist, the
 /// ring adds no aliasing of its own.
 struct RingWarp {
-	using Core = PureSineCore;
-
-	/// The feedback at full shape, in cycles per unit of output (as FmWarp's)
-	static constexpr float kMaxFeedback = 0.25f;
+	using Core = FeedbackSineCore;
 
 	/// A ratio of the target's own pitch, so the ratio holds whatever the target's transpose
 	static uint32_t increment(TargetPitch target, const BlockParams& params) {
 		return ratio_increment(target.increment, params.timbre.start);
-	}
-
-	static BlockParams::Ramp feedback(const BlockParams& params) {
-		return {.start = std::abs(params.shape.start) * kMaxFeedback, .end = std::abs(params.shape.end) * kMaxFeedback};
 	}
 
 	/// Each sample's multiplier, 1 + d · (sine − 1), into the target's (multiplied with any other ring's)

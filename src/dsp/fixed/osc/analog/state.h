@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include <array>
 #include <cstdint>
 
 /// @file
@@ -25,12 +24,11 @@ namespace deluge::dsp::fixed::analog {
 
 /// What a unit (an oscillator, or a warper's base shape) keeps between blocks
 struct UnitState {
-	uint32_t phase = 0;             ///< The running phase before the next sample, without warps or feedback
-	uint32_t read_phase = 0;        ///< The phase its last sample was read at, warps and feedback included
-	float held = 0.f;               ///< Its last sample, not output yet
-	std::array<float, 5> history{}; ///< Its last five samples' values, oldest first, for feedback
+	uint32_t phase = 0;      ///< The running phase before the next sample, without warps
+	uint32_t read_phase = 0; ///< The phase its last sample was read at, warps included
+	float held = 0.f;        ///< Its last sample, not output yet
 
-	/// Start from @p start_phase, with nothing held or fed back
+	/// Start from @p start_phase, with nothing held
 	static constexpr UnitState starting_at(uint32_t start_phase) {
 		return {.phase = start_phase, .read_phase = start_phase};
 	}
