@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -249,6 +250,7 @@ std::vector<LedgerCase> cases() {
 	add("clip_button_after_hold", K::EightClips, 38, Steps{}.long_pad(3, 5, 600).tap(ButtonId::Clip));
 	add("keyboard_button", K::EightClips, 39, Steps{}.tap(ButtonId::Keyboard));
 	add("session_release", K::EightClips, 24, Steps{}.tap(ButtonId::Session));
+	add("select_song_menu", K::EightClips, 15, Steps{}.tap(ButtonId::SelectEnc));
 	return out;
 }
 
@@ -300,6 +302,12 @@ constexpr auto kPorted = std::to_array<std::string_view>({
     "layout_clip_held",
     "layout_arming_view",
     "learn_held",
+    "status_held_select",
+    "select_song_menu",
+    "transpose",
+    "zoom",
+    "affect_entire",
+    "new_track",
     "learn_held_input",
     "learn_audio_input",
     "learn_grid_section",
@@ -373,6 +381,87 @@ void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
 	}
 }
 
+/// @brief A seeded walk over the view's whole input: every pad, the buttons the view and its services take, the three
+///        encoders, and waits past a hold's timers. Each pad or button pressed is let go later in the walk or at its
+///        end, so nothing stays down into the next case.
+std::vector<diff::Step> walk(uint32_t seed, size_t length) {
+	uint32_t state = seed * 2654435761u + 1;
+	auto next = [&](uint32_t n) {
+		state = state * 1664525u + 1013904223u;
+		return (state >> 8) % n;
+	};
+	constexpr std::array kButtons{ButtonId::Shift,    ButtonId::XEnc,      ButtonId::YEnc,         ButtonId::Record,
+	                              ButtonId::Session,  ButtonId::SelectEnc, ButtonId::Save,         ButtonId::Synth,
+	                              ButtonId::Kit,      ButtonId::Midi,      ButtonId::Cv,           ButtonId::Clip,
+	                              ButtonId::Keyboard, ButtonId::Learn,     ButtonId::AffectEntire, ButtonId::Load,
+	                              ButtonId::Play,     ButtonId::Back};
+	constexpr std::array kEncoders{EncoderRole::Select, EncoderRole::Horizontal, EncoderRole::Vertical};
+	std::vector<diff::Step> out;
+	std::vector<std::pair<uint8_t, uint8_t>> pads_down;
+	std::vector<ButtonId> buttons_down;
+	for (size_t i = 0; i < length; ++i) {
+		switch (next(5)) {
+		case 0:
+		case 1: {
+			if (!pads_down.empty() && next(2) == 0) {
+				const size_t k = next(static_cast<uint32_t>(pads_down.size()));
+				out.push_back(diff::Step::pad(pads_down[k].first, pads_down[k].second, false));
+				pads_down.erase(pads_down.begin() + static_cast<std::ptrdiff_t>(k));
+				break;
+			}
+			const auto x = static_cast<uint8_t>(next(18));
+			const auto y = static_cast<uint8_t>(next(8));
+			if (std::ranges::find(pads_down, std::pair{x, y}) != pads_down.end()) {
+				break;
+			}
+			diff::Step step = diff::Step::pad(x, y, true);
+			if (next(4) == 0) {
+				step = step.then_wait(static_cast<uint16_t>(100 + next(600)));
+			}
+			out.push_back(step);
+			pads_down.emplace_back(x, y);
+			break;
+		}
+		case 2: {
+			const ButtonId b = kButtons[next(kButtons.size())];
+			if (auto down = std::ranges::find(buttons_down, b); down != buttons_down.end()) {
+				out.push_back(diff::Step::press(b, false));
+				buttons_down.erase(down);
+				break;
+			}
+			diff::Step step = diff::Step::press(b, true);
+			if (b == ButtonId::Record && next(3) == 0) {
+				step = step.then_wait(600);
+			}
+			out.push_back(step);
+			buttons_down.push_back(b);
+			break;
+		}
+		case 3:
+			if (!buttons_down.empty()) {
+				out.push_back(diff::Step::press(buttons_down.back(), false));
+				buttons_down.pop_back();
+				break;
+			}
+			[[fallthrough]];
+		default: {
+			// SELECT reaches the view a detent at a time; the scroll encoders an accumulated turn.
+			const EncoderRole role = kEncoders[next(kEncoders.size())];
+			const auto size = static_cast<int8_t>(role == EncoderRole::Select ? 1 : 1 + next(2));
+			out.push_back(diff::Step::turn(role, static_cast<int8_t>(next(2) == 0 ? -size : size)));
+			break;
+		}
+		}
+	}
+	for (const auto& [x, y] : pads_down) {
+		out.push_back(diff::Step::pad(x, y, false));
+	}
+	for (const ButtonId b : buttons_down) {
+		out.push_back(diff::Step::press(b, false));
+	}
+	return out;
+}
+
 } // namespace
 
 // clang-format off
@@ -411,6 +500,27 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				diff::Case c = lc.c;
 				c.name += playing ? " (playing)" : " (stopped)";
 				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			}
+		}
+		g_playing = false;
+		g_rig = nullptr;
+	});
+
+	it("agrees with legacy on seeded walks over the whole input, both songs, stopped and playing", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		ss::LegacySide legacy{enter_legacy_view};
+		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
+		for (const bool playing : {false, true}) {
+			g_playing = playing;
+			for (uint32_t seed = 1; seed <= 8; ++seed) {
+				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
+					g_song = song;
+					diff::Case c{.name = std::format("walk {} {} ({})", seed, song == ss::SongKind::Boot ? "boot" : "eight",
+					                                 playing ? "playing" : "stopped"),
+					             .steps = walk(seed * 2 + (song == ss::SongKind::Boot ? 1 : 0), 60)};
+					expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+				}
 			}
 		}
 		g_playing = false;

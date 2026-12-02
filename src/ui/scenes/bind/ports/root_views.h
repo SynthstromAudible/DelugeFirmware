@@ -84,6 +84,9 @@ public:
 	/// @param placed Where the insert landed.
 	virtual void to_arranger_holding(project::ClipAddress clip, uint8_t x, uint8_t y,
 	                                 const ArrangementPlacement& placed) = 0;
+	/// @brief The song's own menu over the session (SELECT with nothing held, `openMenu`'s site 2: the Song FX root
+	///        for the session view).
+	virtual void open_song_menu() = 0;
 	/// @brief From the session to the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
 	virtual void to_performance() = 0;
 };

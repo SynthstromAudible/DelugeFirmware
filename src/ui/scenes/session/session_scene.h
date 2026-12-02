@@ -15,6 +15,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/grid/session_grid.h"
@@ -27,12 +28,14 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace deluge::project {
 struct Song;
 }
 
 namespace deluge::ui::scenes::services {
+class GlobalControls;
 class MidiLearn;
 struct LearnTarget;
 } // namespace deluge::ui::scenes::services
@@ -54,8 +57,10 @@ inline constexpr uint32_t kShortPressMs = 500;
 /// @brief A clip's main pad held in the rows layout (legacy's `UI_MODE_CLIP_PRESSED_IN_SONG_VIEW`).
 struct HeldClip {
 	project::ClipAddress clip;
-	uint8_t x = 0;            ///< where the finger is
-	uint8_t y = 0;            ///< the clip's row
+	uint8_t x = 0;              ///< where the finger is
+	uint8_t y = 0;              ///< the pad pressed
+	std::optional<int32_t> row; ///< the clip's row when it is not the pad's (a new clip landed elsewhere)
+	[[nodiscard]] int32_t clip_row() const { return row.value_or(y); }
 	uint32_t since_ms = 0;    ///< when the press began
 	bool with_shift = false;  ///< SHIFT was held at the press: the vertical turn moves the clip's colour
 	bool release_acts = true; ///< the release may still enter the clip (legacy's `performActionOnPadRelease`)
@@ -72,6 +77,10 @@ public:
 	/// @brief The shell's MIDI learn, which held LEARN engages and the song menu's MIDI learn enters through
 	///        `enter_midi_learn`; the scene tells it what a pad under learn offers. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
+	/// @brief The shell's global controls, told the session's mode after each event (legacy's `currentUIMode`, which
+	///        `View::buttonAction`'s LOAD, SAVE and transport arms read): a hold, the arming view, X held or a
+	///        transition make it a mode of the session's own. Not owned; null for none.
+	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
 	/// @brief Every hold ends: no clip, status or section pad held, no arming view.
 	void reset();
 
@@ -118,6 +127,7 @@ public:
 	[[nodiscard]] views::oled::SessionMain present_oled() const;
 
 private:
+	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
 	shell::Result main_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
 	shell::Result grid_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
@@ -144,6 +154,15 @@ private:
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result select_press(const shell::UiContext& ctx);
+	/// @brief CLIP SETTINGS over the session for @p clip.
+	shell::Result open_clip_settings(project::ClipAddress clip);
+	/// @brief The rows layout's horizontal turn: the clip timeline zoomed with X held, otherwise scrolled, as legacy's
+	///        `TimelineView::horizontalEncoderAction` does for the session.
+	shell::Result rows_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The zoom level's popup (`displayZoomLevel`), up until X is let go.
+	void show_zoom() const;
+	/// @brief The scroll position's popup (`displayScrollPos`).
+	void show_scroll_position(int32_t x_scroll) const;
 	/// @brief The clip on row @p y, by the rows scroll; none past the session's ends.
 	[[nodiscard]] std::optional<bind::SessionClipFact> clip_on_row(uint8_t y) const;
 	[[nodiscard]] services::ClipLaunch::Around around() const;
@@ -153,6 +172,9 @@ private:
 	void end_held_clip();
 	/// @brief The held clip's tap: into its view (refused while the arrangement records).
 	void enter_held_clip();
+	/// @brief A pending synth or kit that has landed in its row takes its press: held while the pad is down, entered
+	///        after a tap onto an idle session, nothing after a long press let go.
+	void land_pending_track();
 	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
 	[[nodiscard]] bool idle() const;
 	shell::Result session_button(bool on, const shell::UiContext& ctx);
@@ -185,6 +207,20 @@ private:
 	services::TrackOps tracks_;
 	std::optional<HeldClip> held_;
 	std::optional<project::TrackKind> last_created_; ///< the kind of the last clip an empty row made
+	/// @brief An empty row's synth or kit, its preset still being acquired: the press, which the clip takes when it
+	///        lands (legacy's `newTrackPress_` and `completeNewTrack`).
+	struct PendingTrack {
+		uint8_t x = 0;
+		uint8_t y = 0;
+		int32_t index = 0;                   ///< the session index pressed
+		std::vector<uint32_t> tracks_before; ///< the tracks at the press: the landing is a clip on a new one
+		uint32_t since_ms = 0;
+		bool with_shift = false;
+		bool down = true;    ///< the pad is still pressed
+		bool tapped = false; ///< it was let go within a tap
+		project::TrackKind kind = project::TrackKind::SYNTH;
+	};
+	std::optional<PendingTrack> pending_track_;
 	/// @name The grid layout's state (legacy's `gridFirstPressed*`, `gridSecondPressed*`, `gridMode*`, the pulse).
 	/// @{
 	struct Press {
@@ -206,14 +242,18 @@ private:
 	/// @name MIDI learn and the macros
 	/// @{
 	services::MidiLearn* learn_ = nullptr;
+	services::GlobalControls* controls_ = nullptr;
+	/// @brief Tell the global controls the session's mode now.
+	void publish_mode() const;
 	bool learning_from_menu_ = false;                                           ///< the song menu's MIDI learn is up
 	widgets::grid::GridMode mode_before_learn_ = widgets::grid::GridMode::Edit; ///< restored on its exit
 	bool grid_before_macros_ = false;           ///< the layout restored on the macros' exit
 	int8_t selected_macro_ = -1;                ///< the slot configured, or -1
 	std::array<bool, kRows> macro_pads_held_{}; ///< the macros column's pads down
 	/// @}
-	bool session_held_ = false; ///< SESSION is down: SELECT switches the layout
-	bool session_used_ = false; ///< SESSION's hold switched the layout, so its release goes nowhere
+	timeline::TimelineState timeline_{}; ///< the rows' clip timeline, adopted from the song at each turn
+	bool session_held_ = false;          ///< SESSION is down: SELECT switches the layout
+	bool session_used_ = false;          ///< SESSION's hold switched the layout, so its release goes nowhere
 	bool x_enc_held_ = false;
 	bool record_held_ = false;
 	uint32_t now_ms_ = 0;

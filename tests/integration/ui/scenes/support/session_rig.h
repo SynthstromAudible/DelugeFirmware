@@ -94,7 +94,7 @@ enum class SongKind : uint8_t {
 	/// The boot song: one synth clip in section 0.
 	Boot,
 	/// Eight clips over three sections, one of each clip type: two synth clips on one synth and one on another, two
-	/// kit clips on one kit, a MIDI, a CV and an audio clip.
+	/// kit clips on one kit of one drum, a MIDI, a CV and an audio clip.
 	EightClips,
 };
 
@@ -215,7 +215,7 @@ inline std::string view_digest() {
 	for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
 	                            UI_MODE_AUDIO_CLIP_EXPANDING, UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_EXPLODE_ANIMATION,
 	                            UI_MODE_IMPLODE_ANIMATION, UI_MODE_HOLDING_ARRANGEMENT_ROW}) {
-		if (currentUIMode == mode) {
+		if (isUIModeActive(mode)) {
 			anim = std::format("{}", mode);
 		}
 	}
@@ -393,6 +393,11 @@ struct Rig {
 			(void)detail::add_clip_on_same_output(song, synth_a, 1);
 			(void)detail::add_instrument_clip(song, OutputType::SYNTH, 2);
 			InstrumentClip* const kit = detail::add_instrument_clip(song, OutputType::KIT, 0);
+			// A drum and its row, as every kit a song loads or the KIT button makes has: a kit clip with no rows is
+			// a state the device does not reach, and a type change from one indexes a row that is not there.
+			spec::SongFixture kit_fixture{
+			    .song = song, .clip = kit, .instrument = static_cast<Instrument*>(kit->output)};
+			(void)spec::add_drum<SoundDrum>(kit_fixture);
 			(void)detail::add_clip_on_same_output(song, kit, 1);
 			(void)detail::add_instrument_clip(song, OutputType::MIDI_OUT, 1);
 			(void)detail::add_instrument_clip(song, OutputType::CV, 2);
@@ -424,6 +429,9 @@ struct Rig {
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
 		::session.lastSectionArmed = 255;
+		::session.numRepeatsTilLaunch = 0; // which the last case's playback may have left
+		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
+		nullifyUIs();
 		setRootUILowLevel(&sessionView);
 		view.setActiveModControllableTimelineCounter(song, false);
 		retire(previous);
@@ -549,6 +557,13 @@ public:
 			timer.active = false;
 			(void)sessionView.timerCallback();
 		}
+		// The horizontal zoom and scroll slides, which `PadLEDs` ends within a frame or two on the device and nothing
+		// runs here: their modes would refuse every later input. The scene draws the end state at once.
+		for (const uint32_t slide : {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL}) {
+			if (isUIModeActive(slide)) {
+				exitUIMode(slide);
+			}
+		}
 		// MIDI learn's flash, stepped once a frame and re-armed from it, as the scene's learn service steps it.
 		if (Timer& flash = uiTimerManager.getTimer(TimerName::MIDI_LEARN_FLASH);
 		    flash.active && static_cast<int32_t>(flash.triggerTime - AudioEngine::audioSampleTimer) <= 0) {
@@ -628,6 +643,7 @@ public:
 	}
 	~SceneSide() override {
 		deluge::ui::scenes::session::session_scene().set_learn(nullptr);
+		deluge::ui::scenes::session::session_scene().set_controls(nullptr);
 		shell_.set_services({});
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -665,6 +681,7 @@ public:
 		scene.reset();
 		scene.open(&currentSong->project);
 		scene.set_learn(&*services_->learn);
+		scene.set_controls(&*services_->controls);
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::session::kSessionSceneKind, 0});
 		shell_.tick(epoch_ms_);
 		if (after_enter != nullptr) {
@@ -679,7 +696,7 @@ public:
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
-		if (!session_is_root() || shell_.stack().depth() > 1) {
+		if (!session_is_root() || shell_.stack().depth() > 1 || getCurrentUI() != &sessionView) {
 			return;
 		}
 		lowering_->begin_tick(at_ms);
@@ -744,7 +761,8 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (shell_.stack().depth() > 1) {
+		// A UI the scene opened over itself, on its own shell or through the host (the song's menu).
+		if (shell_.stack().depth() > 1 || getCurrentUI() != &sessionView) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}

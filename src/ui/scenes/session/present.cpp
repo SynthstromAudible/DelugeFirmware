@@ -155,7 +155,9 @@ views::oled::SessionMain SessionScene::present_oled() const {
 	if (screen.resampling_at_loop_end) {
 		return views::oled::SessionNotice{.text = "Resampling will end..."};
 	}
-	if (held_) {
+	// The held clip's screen only while the hold is the one mode up: X held over it shows the resting screen, as
+	// legacy's exact test of its mode does.
+	if (held_ && !x_enc_held_) {
 		for (const bind::SessionClipFact& c : f->clips()) {
 			if (c.clip != held_->clip) {
 				continue;

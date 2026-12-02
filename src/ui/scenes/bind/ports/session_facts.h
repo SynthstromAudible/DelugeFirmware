@@ -7,6 +7,7 @@
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 
 #include <array>
@@ -84,6 +85,14 @@ struct RowImage {
 	bool operator==(const RowImage&) const = default;
 };
 
+/// @brief The rows layout's horizontal timeline.
+struct SessionNavigation {
+	ClipNavigation clip;     ///< the song's clip navigation
+	uint32_t max_zoom = 0;   ///< the longest session clip's zoom limit
+	uint32_t max_length = 0; ///< the longest session clip's length
+	bool operator==(const SessionNavigation&) const = default;
+};
+
 /// @brief The session view's reads. The app answers from the song and the transport; a spec from its fixtures.
 class SessionFacts {
 public:
@@ -116,6 +125,12 @@ public:
 	/// @brief The grid layout's scroll: tracks scrolled off the left, sections scrolled off the top.
 	[[nodiscard]] virtual int32_t grid_scroll_x() const = 0;
 	[[nodiscard]] virtual int32_t grid_scroll_y() const = 0;
+	/// @brief The rows layout's timeline: the song's clip navigation, which the clip views share, and the longest
+	///        session clip's zoom limit and length (`SessionView::getMaxZoom`, `getMaxLength`).
+	[[nodiscard]] virtual SessionNavigation navigation() const = 0;
+	/// @brief The host is animating the way into a clip or back (the row expanding or collapsing, the grid's
+	///        explode or implode): the session takes no input until it ends, as legacy's transition modes refuse it.
+	[[nodiscard]] virtual bool transitioning() const = 0;
 	/// @brief The rows layout's scroll: the session index of the clip on the bottom row (negative while the first clip
 	///        sits higher up).
 	[[nodiscard]] virtual int32_t rows_scroll() const = 0;

@@ -239,6 +239,35 @@ public:
 		return currentSong != nullptr ? currentSong->persistentView.songGridScrollY : 0;
 	}
 
+	[[nodiscard]] deluge::ui::scenes::bind::SessionNavigation navigation() const override {
+		deluge::ui::scenes::bind::SessionNavigation out{};
+		if (currentSong == nullptr) {
+			return out;
+		}
+		const auto& v = currentSong->persistentView;
+		out.clip = {.x_scroll = v.xScroll[NAVIGATION_CLIP],
+		            .x_zoom = v.xZoom[NAVIGATION_CLIP],
+		            .triplets_on = v.tripletsOn,
+		            .triplets_level = v.tripletsLevel};
+		if (::Clip* longest = currentSong->getLongestClip(true, false); longest != nullptr) {
+			out.max_zoom = longest->getMaxZoom();
+			out.max_length = static_cast<uint32_t>(longest->loopLength());
+		}
+		return out;
+	}
+
+	[[nodiscard]] bool transitioning() const override {
+		// Exclusive modes, which a held button's mode bits ORed in do not end.
+		for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
+		                            UI_MODE_AUDIO_CLIP_EXPANDING, UI_MODE_AUDIO_CLIP_COLLAPSING,
+		                            UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_ANIMATION_FADE}) {
+			if (isUIModeActive(mode)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	[[nodiscard]] int32_t rows_scroll() const override {
 		return currentSong != nullptr ? currentSong->persistentView.songViewYScroll : 0;
 	}

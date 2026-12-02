@@ -2,9 +2,12 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/oled/session_main.h"
@@ -73,6 +76,7 @@ void SessionScene::reset() {
 	pulse_progress_ = 0;
 	pulse_forward_ = false;
 	learning_from_menu_ = false;
+	pending_track_.reset();
 	selected_macro_ = -1;
 	macro_pads_held_ = {};
 }
@@ -116,8 +120,54 @@ void SessionScene::end_held_clip() {
 }
 
 bool SessionScene::idle() const {
+	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
+	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
 	return !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view() && !x_enc_held_
-	       && !learning();
+	       && !learning() && !controls_mode;
+}
+
+void SessionScene::land_pending_track() {
+	if (!pending_track_) {
+		return;
+	}
+	// It lands at the session index pressed, clamped into the session (`completeNewTrack`).
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	const auto clips = f->clips();
+	if (clips.empty()) {
+		return;
+	}
+	const size_t at = std::clamp<size_t>(static_cast<size_t>(std::max(pending_track_->index, 0)), 0, clips.size() - 1);
+	const bind::SessionClipFact& candidate = clips[at];
+	if (std::ranges::find(pending_track_->tracks_before, candidate.output_id) != pending_track_->tracks_before.end()) {
+		return; // not landed yet
+	}
+	const std::optional<bind::SessionClipFact> clip = candidate;
+	const PendingTrack press = *pending_track_;
+	pending_track_.reset();
+	last_created_ = press.kind;
+	const int32_t landed_row = static_cast<int32_t>(at) - f->rows_scroll();
+	if (press.down) {
+		hold(HeldClip{.clip = clip->clip,
+		              .x = press.x,
+		              .y = press.y,
+		              .row = landed_row,
+		              .since_ms = now_ms_,
+		              .with_shift = press.with_shift});
+		return;
+	}
+	// Let go within a tap: what the press and its quick release would have done, onto an idle session only.
+	if (press.tapped && idle()) {
+		hold(HeldClip{.clip = clip->clip,
+		              .x = press.x,
+		              .y = press.y,
+		              .row = landed_row,
+		              .since_ms = now_ms_,
+		              .with_shift = press.with_shift});
+		enter_held_clip();
+	}
 }
 
 void SessionScene::enter_held_clip() {
@@ -136,9 +186,40 @@ void SessionScene::enter_held_clip() {
 	}
 }
 
+void SessionScene::publish_mode() const {
+	if (controls_ == nullptr) {
+		return;
+	}
+	services::GlobalControls::ViewState state = controls_->view_state();
+	const bind::SessionFacts* const f = facts();
+	const bool transitioning = f != nullptr && f->transitioning();
+	state.ui_mode =
+	    idle() && !transitioning ? services::GlobalControls::UiMode::None : services::GlobalControls::UiMode::Other;
+	controls_->set_view_state(state);
+}
+
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
+	const Result r = dispatch(event, ctx);
+	// What the services after the scene read of its mode, the event having been taken.
+	publish_mode();
+	return r;
+}
+
+Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
 	// Learn starts only from no mode, or over itself (`View::startMIDILearn`'s guard).
+	land_pending_track();
+	// Under the host's transition into a clip or back, nothing reaches the session (legacy's transition modes) but
+	// the two arms legacy runs in any mode: X_ENC, and SESSION pressed with RECORD held (the arrangement record).
+	if (const bind::SessionFacts* f = facts(); f != nullptr && f->transitioning()) {
+		const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
+		const bool x_enc = button && event.button == ButtonId::XEnc;
+		const bool record_session =
+		    button && event.button == ButtonId::Session && event.on && !ctx.shift && ctx.held.has(ButtonId::Record);
+		if (!x_enc && !record_session) {
+			return handled();
+		}
+	}
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(!idle());
 	}
@@ -222,7 +303,7 @@ Result SessionScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 	}
 	const std::optional<bind::SessionClipFact> clip = clip_on_row(y);
 	if (on) {
-		const bool idle = !held_ && !launch_.held_section() && !launch_.status_held();
+		const bool idle = this->idle();
 		// RECORD held, or the arming view up: a pending overdub below the clip above.
 		if ((idle && ctx.held.has(ButtonId::Record)) || launch_.arming_view()) {
 			if (const std::optional<bind::SessionClipFact> above = clip_on_row(static_cast<uint8_t>(y + 1));
@@ -242,20 +323,40 @@ Result SessionScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 				hold(HeldClip{.clip = clip->clip, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift});
 				return repaint();
 			}
-			// An empty row: a new clip of the kind the settings choose.
+			// An empty row: a new clip of the kind the settings choose. A synth or kit lands when its preset has
+			// been read, and takes this press then.
 			const project::TrackKind kind = f->new_clip_kind(last_created_);
-			if (const auto made = e->create_clip(kind, bind::ClipPlace{.row = y + f->rows_scroll()}); made) {
+			const auto made = e->create_clip(kind, bind::ClipPlace{.row = y + f->rows_scroll()});
+			if (made) {
 				last_created_ = kind;
 				hold(HeldClip{.clip = *made, .x = x, .y = y, .since_ms = ctx.now_ms, .with_shift = ctx.shift});
+			}
+			else if (made.error() == bind::EditRefusal::Pending) {
+				PendingTrack press{.x = x,
+				                   .y = y,
+				                   .index = y + f->rows_scroll(),
+				                   .since_ms = ctx.now_ms,
+				                   .with_shift = ctx.shift,
+				                   .kind = kind};
+				for (const bind::SessionClipFact& c : f->clips()) {
+					press.tracks_before.push_back(c.output_id);
+				}
+				pending_track_ = std::move(press);
 			}
 			return repaint();
 		}
 		// A clip held and another row pressed: the clip cloned there.
-		if (held_ && held_->y != y && held_->release_acts) {
+		if (held_ && held_->clip_row() != y && held_->release_acts) {
 			(void)e->clone_clip(held_->clip, bind::ClipPlace{.row = y + f->rows_scroll()});
 			end_held_clip();
 		}
 		return repaint();
+	}
+	// A pending synth or kit's pad let go: a tap, or a long press that leaves the clip unheld when it lands.
+	if (pending_track_ && pending_track_->down && x == pending_track_->x && y == pending_track_->y) {
+		pending_track_->down = false;
+		pending_track_->tapped = ctx.now_ms - pending_track_->since_ms < kShortPressMs;
+		return handled();
 	}
 	// A tap on the held clip's column enters it (legacy reads only the column); the press's own pad let go later ends
 	// the hold.
@@ -300,12 +401,9 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 		x_enc_held_ = on;
 		const bind::SessionFacts* const f = facts();
 		if (f != nullptr && !f->grid_layout()) {
-			if (on && !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view()) {
-				base::notify::Notice n{.kind = base::notify::Notice::Kind::Text,
-				                       .severity = base::notify::Notice::Severity::Warn};
-				const std::string zoom = f->screen().zoom;
-				std::copy_n(zoom.data(), std::min(zoom.size(), sizeof(n.text) - 1), n.text);
-				(void)base::notify::notices().push(n);
+			if (on && !held_ && !launch_.held_section() && !launch_.status_held() && !launch_.arming_view()
+			    && !learning() && !f->transitioning()) {
+				show_zoom();
 			}
 			else if (!on && was_held) {
 				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
@@ -396,45 +494,132 @@ Result SessionScene::session_button(bool on, const UiContext& ctx) {
 	return handled();
 }
 
+Result SessionScene::open_clip_settings(project::ClipAddress clip) {
+	if (ports_ == nullptr) {
+		return handled();
+	}
+	// The popup up goes as the menu opens over it.
+	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	menu::MenuContext ctx{};
+	ctx.ports = *ports_;
+	ctx.model = model_;
+	ctx.addresses.clip = clip;
+	context_menu::context_menu_scene().open(ctx);
+	Result r = handled();
+	(void)r.actions.push_back(
+	    shell::Action{.kind = shell::Action::Kind::Push,
+	                  .id = shell::SceneId{context_menu::kContextMenuSceneKind,
+	                                       static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
+	return r;
+}
+
 Result SessionScene::select_press(const UiContext& /*ctx*/) {
+	if (learning()) {
+		return handled();
+	}
 	if (launch_.select_press()) {
 		return repaint();
 	}
 	if (launch_.status_held()) {
-		if (const std::optional<project::ClipAddress> clip = launch_.held_status_clip(); clip && ports_ != nullptr) {
-			menu::MenuContext ctx{};
-			ctx.ports = *ports_;
-			ctx.model = model_;
-			ctx.addresses.clip = *clip;
-			context_menu::context_menu_scene().open(ctx);
-			Result r = handled();
-			(void)r.actions.push_back(
-			    shell::Action{.kind = shell::Action::Kind::Push,
-			                  .id = shell::SceneId{context_menu::kContextMenuSceneKind,
-			                                       static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
-			return r;
+		if (const std::optional<project::ClipAddress> clip = launch_.held_status_clip()) {
+			return open_clip_settings(*clip);
 		}
 		return handled();
 	}
-	if (held_ && edits() != nullptr) {
+	const bind::SessionFacts* const f = facts();
+	if (held_ && edits() != nullptr && f != nullptr) {
 		held_->release_acts = false;
-		(void)edits()->convert_to_audio(held_->clip);
+		// The grid opens the held clip's settings; the rows convert an empty instrument clip to audio.
+		if (f->grid_layout()) {
+			return open_clip_settings(held_->clip);
+		}
+		// The new audio clip takes the hold (its track's name shows, its knobs on the encoders).
+		if (const auto audio = edits()->convert_to_audio(held_->clip); audio) {
+			held_->clip = *audio;
+			edits()->focus_clip(*audio);
+		}
 		return repaint();
 	}
-	// Nothing held: a queued launch is cancelled; with none, the song menu is the menu's own (unhandled here).
-	if (const bind::SessionFacts* f = facts(); f != nullptr && f->launch_countdown() && ports_->launch != nullptr) {
+	// Nothing held (from no mode): a queued launch is cancelled, and the song's menu opens.
+	if (!idle()) {
+		return handled();
+	}
+	if (f != nullptr && f->launch_countdown() && ports_->launch != nullptr) {
 		ports_->launch->cancel_arming();
+	}
+	if (root_views() != nullptr) {
+		root_views()->open_song_menu();
+	}
+	return repaint();
+}
+
+void SessionScene::show_zoom() const {
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	const std::string zoom = f->screen().zoom;
+	std::copy_n(zoom.data(), std::min(zoom.size(), sizeof(n.text) - 1), n.text);
+	(void)base::notify::notices().push(n);
+}
+
+void SessionScene::show_scroll_position(int32_t x_scroll) const {
+	// `TimelineView::displayScrollPos`: the scroll as bars, beats and sixteenths, counted from one.
+	if (model_ == nullptr || x_scroll < 0) {
+		return;
+	}
+	const uint32_t one_bar =
+	    static_cast<uint32_t>(gfx::grid::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	if (one_bar == 0) {
+		return;
+	}
+	const timeline::BarsBeats b =
+	    timeline::TimelineState::bars_and_beats(static_cast<uint32_t>(x_scroll), one_bar, /*count_from_one=*/true);
+	base::notify::notice_text(std::format("{} : {} : {}", b.bar, b.beat, b.sub_beat));
+}
+
+Result SessionScene::rows_horizontal(int8_t offset, const UiContext& ctx) {
+	const bind::SessionFacts* const f = facts();
+	bind::ClipWrites* const writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
+	if (f == nullptr || writes == nullptr) {
+		return handled();
+	}
+	const bind::SessionNavigation nav = f->navigation();
+	timeline_.adopt(nav.clip);
+	timeline_.stop_following();
+	const bool x_alone = x_enc_held_ && !held_ && !launch_.held_section() && !launch_.status_held()
+	                     && !launch_.arming_view() && !learning();
+	if (x_alone) {
+		// X held: the zoom, its level shown.
+		if (timeline_.zoom(offset, nav.max_zoom, ctx.now_ms) == timeline::ZoomOutcome::Zoomed) {
+			writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+			show_zoom();
+		}
 		return repaint();
 	}
-	return Result::unhandled();
+	if (!idle()) {
+		return handled();
+	}
+	// SHIFT: the session cannot be resized (legacy blinks the CLIP LED).
+	if (ctx.shift) {
+		return handled();
+	}
+	if (timeline_.scroll(offset, nav.max_length)) {
+		writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+	}
+	// The position shows even when the turn moved nothing.
+	show_scroll_position(timeline_.x_scroll);
+	return repaint();
 }
 
 Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 	const int8_t offset = static_cast<int8_t>(event.delta);
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
-		// Learn is a mode of its own: SELECT turns nothing under it.
-		if (learning()) {
+		// Learn is a mode of its own, and X held makes any hold another: SELECT turns nothing under either (legacy's
+		// switch on the exact mode).
+		if (learning() || x_enc_held_) {
 			return handled();
 		}
 		if (launch_.select_turn(offset)) {
@@ -479,15 +664,24 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 			edits()->scroll_grid(offset, 0);
 			return repaint();
 		}
-		return Result::unhandled();
+		return rows_horizontal(offset, ctx);
 	case widgets::core::EncoderRole::Vertical: {
 		bind::SessionEdits* const e = edits();
 		const bind::SessionFacts* const f = facts();
-		// Held LEARN holds the view still; the song menu's learn scrolls it.
-		if (learning() && !learning_from_menu_) {
+		if (e == nullptr || f == nullptr) {
 			return handled();
 		}
-		if (f != nullptr && f->grid_layout() && e != nullptr) {
+		// Y_ENC held with no mode up: the song transposed.
+		if (idle() && ctx.held.has(ButtonId::YEnc)) {
+			e->transpose(offset);
+			return repaint();
+		}
+		// Legacy scrolls from no mode, a held clip or the arming view, and under the song menu's learn; X held, a
+		// status or section hold, or held LEARN hold the view still.
+		if (x_enc_held_ || launch_.held_section() || launch_.status_held() || (learning() && !learning_from_menu_)) {
+			return handled();
+		}
+		if (f->grid_layout()) {
 			// A held clip's track takes the colour (a hue step a detent with Y_ENC held); otherwise the grid scrolls.
 			if (held_ && grid_first_) {
 				if (const std::optional<uint32_t> track = grid_track_at(grid_first_->x)) {
@@ -499,27 +693,32 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 			e->scroll_grid(0, offset);
 			return repaint();
 		}
-		if (e == nullptr || f == nullptr || launch_.held_section() || launch_.status_held()) {
-			return handled();
-		}
 		if (held_ && (ctx.shift || held_->with_shift)) {
 			e->shift_clip_colour(held_->clip, offset);
 			return repaint();
 		}
+		// Legacy's `verticalScrollOneSquare(offset)`: the end it checks is the top for +1 and the bottom for any other
+		// turn, and the scroll moves by the whole turn.
 		const int32_t scroll = f->rows_scroll();
-		const int32_t count = static_cast<int32_t>(f->clips().size());
-		const int32_t direction = offset > 0 ? 1 : -1;
-		if ((direction == 1 && scroll >= count - 1) || (direction == -1 && scroll <= 1 - kRows)) {
+		const auto count = static_cast<int32_t>(f->clips().size());
+		const bool up = offset == 1;
+		if (up ? scroll >= count - 1 : scroll <= 1 - kRows) {
 			return handled();
 		}
 		if (held_) {
 			// The held clip is dragged along with the scroll, staying under the finger.
 			held_->release_acts = false;
-			if (!e->move_clip(held_->clip, static_cast<int8_t>(direction))) {
+			if (f->screen().recording_arrangement) {
+				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
 				return handled();
 			}
+			const int32_t index = held_->clip_row() + scroll;
+			if (up ? index >= count - 1 : index <= 0) {
+				return handled();
+			}
+			(void)e->move_clip(held_->clip, offset);
 		}
-		e->set_rows_scroll(scroll + direction);
+		e->set_rows_scroll(scroll + offset);
 		return repaint();
 	}
 	default:
@@ -541,6 +740,7 @@ std::optional<uint32_t> SessionScene::next_timer() const {
 
 void SessionScene::tick(uint32_t dt_ms) {
 	now_ms_ += dt_ms;
+	land_pending_track();
 	(void)launch_.tick(now_ms_, record_held_);
 	while (held_ && pulse_clip_ && static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
 		pulse_step();

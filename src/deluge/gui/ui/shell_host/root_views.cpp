@@ -59,6 +59,7 @@ public:
 		held = Held{.x = x, .y = y, .placed = placed};
 	}
 	void to_performance() override { pending = Open::PERFORMANCE; }
+	void open_song_menu() override { pending = Open::SONG_MENU; }
 
 	void open_song_saver() override { pending = Open::SAVER; }
 	void open_song_loader() override { pending = Open::LOADER; }
@@ -77,7 +78,8 @@ public:
 		CLIP_VIEW,
 		ARRANGER,
 		ARRANGER_HOLDING,
-		PERFORMANCE
+		PERFORMANCE,
+		SONG_MENU
 	};
 	Open pending = Open::NONE;
 	/// The clip `CLIP_VIEW` enters (none: the current clip) and `ARRANGER_HOLDING` holds.
@@ -197,6 +199,12 @@ void dispatchRootViewOpens() {
 		    clip != nullptr) {
 			sessionToArrangerHolding(*clip->output, host.held.placed, host.held.x, host.held.y);
 		}
+		break;
+	case HostRootViews::Open::SONG_MENU:
+		// Site 2 of `gui/ui/menu_entry.cpp`'s table, as `SessionView::buttonAction`'s SELECT arm opens it.
+		(void)deluge::gui::ui::openMenu(/*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,
+		                                /*sessionOrArrangerRoot=*/true, /*sessionViewRoot=*/true,
+		                                /*kitGlobalFx=*/false);
 		break;
 	case HostRootViews::Open::PERFORMANCE:
 		performanceViewOpenedByKeyboard();

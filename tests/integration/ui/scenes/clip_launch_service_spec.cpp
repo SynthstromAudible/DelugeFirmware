@@ -75,6 +75,8 @@ struct OneSection final : bind::SessionFacts {
 	[[nodiscard]] bind::GridSettings grid_settings() const override { return {}; }
 	[[nodiscard]] int32_t grid_scroll_x() const override { return 0; }
 	[[nodiscard]] int32_t grid_scroll_y() const override { return 0; }
+	[[nodiscard]] bind::SessionNavigation navigation() const override { return {}; }
+	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };

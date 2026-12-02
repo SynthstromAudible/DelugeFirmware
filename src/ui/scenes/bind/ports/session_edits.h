@@ -90,6 +90,9 @@ public:
 	///        got to, the clips cloned for it resume.
 	/// @return Whether one was under way to end.
 	virtual bool end_arrangement_record() = 0;
+	/// @brief The song transposed by @p offset (Y_ENC held while the vertical encoder turns): a semitone a detent in
+	///        a chromatic song, a scale degree in a scale (`Song::commandTranspose`).
+	virtual void transpose(int8_t offset) = 0;
 	/// @brief @p clip's colour moved @p offset steps.
 	virtual void shift_clip_colour(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief @p clip moved one place along the session's order (@p direction +1 up, -1 down), as the rows layout's
