@@ -38,6 +38,7 @@
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -47,7 +48,7 @@
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "libdeluge/app.h"
 #include "libdeluge/audio_load.h"
@@ -431,7 +432,7 @@ bool buildSong() {
 		return setupFailed("the kit clip has no SLTD1 drum");
 	}
 
-	Clip* audioClipBase = sessionView.createNewClip(OutputType::AUDIO, 2);
+	Clip* audioClipBase = scenario_session::new_clip(OutputType::AUDIO, 2);
 	if (audioClipBase == nullptr || audioClipBase->type != ClipType::AUDIO) {
 		return setupFailed("no audio clip could be created");
 	}
@@ -893,7 +894,7 @@ bool buildCrucialSong() {
 	deluge::edits::recordRanges(*synthB, 0); // the save writes the source's record, not the holder
 
 	// A second audio clip, on a track of its own: its track's active clip, but not playing.
-	Clip* audioClipBase = sessionView.createNewClip(OutputType::AUDIO, 5);
+	Clip* audioClipBase = scenario_session::new_clip(OutputType::AUDIO, 5);
 	if (audioClipBase == nullptr || audioClipBase->type != ClipType::AUDIO) {
 		return setupFailed("no second audio clip could be created");
 	}

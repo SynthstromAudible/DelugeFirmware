@@ -33,7 +33,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"

@@ -199,6 +199,20 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 
 	// ---- blit ---------------------------------------------------------------------------------
 
+	it("stops legacy's side scroller when it blits the whole panel, and leaves it under a footprint", _ {
+		// `doAnyPendingOLEDRendering` stops the scroller before a view draws its whole screen; a whole-panel frame from
+		// the guest replaces whatever legacy drew there too (a preset's name `InstrumentLoad::echoNavigation` set
+		// scrolling), which would otherwise keep scrolling over the guest's frame.
+		Rig r;
+		const std::span<const uint8_t> painted = paint_panel(r.set, 3);
+		r.set.blit(0, painted, OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
+		expect(fakelegacy::oled_scrolling_stops).to_equal(1);
+		// A footprint leaves the UI underneath showing around it, its scroller with it.
+		r.set.setOledFootprint(deluge::ui::gfx::oled::Rect{0, 0, 64, 24});
+		r.set.blit(0, painted, OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
+		expect(fakelegacy::oled_scrolling_stops).to_equal(1);
+	});
+
 	it("blits by copying into OLED::main and marking it changed, pushing nothing itself", _ {
 		Rig r;
 		expect(r.set.canReachMainPanel()).to_be_true();

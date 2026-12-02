@@ -17,6 +17,7 @@
 
 class AudioClip;
 class Clip;
+class Instrument;
 class InstrumentClip;
 class Output;
 
@@ -81,6 +82,21 @@ void scroll_grid(int32_t dx, int32_t dy);
 ///        choice), a synth or kit on the preset @p acquired holds.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_new_track(OutputType type, uint32_t section,
                                                                const storage::AcquireResult* acquired);
+/// @name A session gesture's preset, landed (legacy's `SessionView::complete*`): the song changed, the session redrawn
+///       through `Dirty::OutputChanged` at a tick this wakes, where the scene takes what landed.
+/// @{
+/// @brief The rows' new track (`completeNewTrack`): a clip of @p type on a new track at session index @p index,
+///        clamped into the session.
+void complete_new_track(OutputType type, int32_t index, const storage::AcquireResult* acquired);
+/// @brief A held clip's track changed to @p type (`completeChangeOutputType`): MIDI and CV at once (null
+///        @p acquired), a synth or kit onto the preset @p acquired holds; the knobs and the track's name follow.
+void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired);
+/// @brief A held clip's track stepped @p offset presets (`completeNavigate`): MIDI and CV re-channelled at once (null
+///        @p acquired), a synth or kit onto the preset @p acquired holds.
+void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired);
+/// @brief A clip copied onto the grid's new-track column (`completeNewTrackClone`): its new track's preset landed.
+void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired);
+/// @}
 /// @brief A new empty clip on @p target_output in @p section, a copy of the track's first clip emptied.
 [[nodiscard]] std::expected<Clip*, EditRefusal> grid_create_clip_in_track(uint32_t section, Output& target_output);
 /// @brief @p clip (new, unplaced) placed in @p section, moved to @p target_output or a new track when it came from

@@ -2,7 +2,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "memory/heaps.h"
 #include "midi_device.h"
@@ -104,9 +104,11 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 	UI* currentUI = getCurrentUI();
 	bool isOLEDSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
 	if (isOLEDSessionView) {
-		if (currentSong->project.scale.key.rootNote != sessionView.lastDisplayedRootNote) {
+		// The root note the song or arranger view last showed (legacy's `SessionView::lastDisplayedRootNote`).
+		static int16_t lastDisplayedRootNote = 0;
+		if (currentSong->project.scale.key.rootNote != lastDisplayedRootNote) {
 			currentSong->displayCurrentRootNoteAndScaleName();
-			sessionView.lastDisplayedRootNote = currentSong->project.scale.key.rootNote;
+			lastDisplayedRootNote = static_cast<int16_t>(currentSong->project.scale.key.rootNote);
 		}
 	}
 }

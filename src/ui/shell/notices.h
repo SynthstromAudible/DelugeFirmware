@@ -114,10 +114,10 @@ private:
 	/// @brief `Framed` for every legacy `PopupType` except `NOTIFICATION` -- exactly
 	///        `OLED::setupPopup`'s own branch (`oled.cpp`: draws the rounded border unless
 	///        `type == PopupType::NOTIFICATION`). `PopupStyle::Permanent` is never selected here:
-	///        it is `drawPermanentPopupLookingText`'s own, separate call path (`session_view.cpp`,
-	///        `automation_view.cpp`, `stem_export.cpp`), never reached through `Notice`/
-	///        `notify_drain.cpp`, so a persistent (`timeout_ms == 0`) popup still draws `Framed`/
-	///        `Notification` rather than switching style.
+	///        it is `drawPermanentPopupLookingText`'s own, separate call path
+	///        (`origin/main:src/deluge/gui/views/session_view.cpp`, `automation_view.cpp`, `stem_export.cpp`), never
+	///        reached through `Notice`/ `notify_drain.cpp`, so a persistent (`timeout_ms == 0`) popup still draws
+	///        `Framed`/ `Notification` rather than switching style.
 	static ui::widgets::oled::PopupStyle style_for(uint8_t popup_type);
 
 	char text_[48] = {};

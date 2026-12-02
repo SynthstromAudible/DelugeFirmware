@@ -218,9 +218,6 @@ public:
 	void startMIDILearn();
 	void endMIDILearn();
 	[[nodiscard]] RGB getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlash = true);
-	ActionResult clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfInSessionView = -1);
-	/// @brief The clip whose status pad was last pressed: what SELECT opens CLIP SETTINGS on while it is held.
-	Clip* statusPadClip = nullptr;
 	void flashPlayEnable();
 	void flashPlayDisable();
 	void flashPlayRoutine();

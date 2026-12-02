@@ -3,6 +3,7 @@
 ///        from the facts.
 
 #include "ui/scenes/session/session_scene.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "project/device_settings.h"
 #include "project/track_kind.h"
@@ -14,7 +15,9 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/context_menu.h"
 #include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/launch_countdown.h"
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/section_pad.h"
@@ -27,6 +30,8 @@
 namespace deluge::ui::scenes::session {
 
 namespace {
+
+using widgets::oled::detail::int_text;
 
 RGB rgb(bind::PadColour c) {
 	return RGB{c.r, c.g, c.b};
@@ -167,13 +172,13 @@ views::oled::SessionMain SessionScene::present_oled() const {
 		const bool holding =
 		    held_ || launch_.held_section() || launch_.status_held() || launch_.arming_view() || x_enc_held_;
 		if (holding) {
-			w.notice = std::format("Loops remaining: {}", screen.repeats_til_launch);
+			w.notice = "Loops remaining: " + int_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 		if (*remaining > 0) {
 			// Bars past sixteen sixteenths, beats under: legacy's `(n - 1) / 16 + 1` and `(n - 1) / 4 + 1`.
-			w.notice = *remaining > 16 ? std::format("Bars Remaining: {}", ((*remaining - 1) >> 4) + 1)
-			                           : std::format("Beats Remaining: {}", ((*remaining - 1) >> 2) + 1);
+			w.notice = *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
+			                           : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 	}
@@ -188,17 +193,17 @@ views::oled::SessionMain SessionScene::present_oled() const {
 				continue;
 			}
 			w.track_name = c.track_name;
-			w.info = c.clip_name.empty() ? std::format("Section {}", c.section + 1)
-			                             : std::format("{}: {}", c.section + 1, c.clip_name);
+			w.info = c.clip_name.empty() ? "Section " + int_text(c.section + 1)
+			                             : int_text(c.section + 1) + ": " + c.clip_name;
 			// An unnamed MIDI or CV track shows its channel in the name's place, the clip line under it as for a named
 			// one (legacy's `drawOutputNameFromDetails` jumps into the named branch's drawing).
 			if (w.track_name.empty() && !c.audio
 			    && (c.kind == project::TrackKind::MIDI_OUT || c.kind == project::TrackKind::CV)) {
 				if (c.kind == project::TrackKind::CV) {
-					w.track_name = c.channel < kCvBothChannels ? std::format("{}", c.channel + 1) : "1 and 2";
+					w.track_name = c.channel < kCvBothChannels ? int_text(c.channel + 1) : "1 and 2";
 				}
 				else if (c.channel < 16) {
-					w.track_name = std::format("{}", c.channel + 1);
+					w.track_name = int_text(c.channel + 1);
 				}
 				else {
 					w.track_name = c.channel == kMpeLowerZone   ? "Lower"
@@ -264,8 +269,8 @@ views::grid::SessionGrid SessionScene::present_grid() const {
 			if (!c) {
 				continue;
 			}
-			// The selected clip keeps the pulse's last colour once its pad is up, until another is selected (legacy's
-			// `gridSelectedClipRenderedColour`): the pulse steps only while a clip is held.
+			// The pulse's clip is drawn in its colour (legacy's `gridSelectedClipRenderedColour`), which holds still
+			// while a mode the pulse does not step in is up.
 			const bool pulsing = pulse_clip_ && *pulse_clip_ == c->clip && !launch_.arming_view();
 			d.cells[y][x] = widgets::grid::GridCell{
 			    .track_hue = c->output_hue,
@@ -366,6 +371,18 @@ views::grid::Playhead SessionScene::present_playhead() const {
 		d.paint = cursor == project::FlashCursor::SLOW;
 	}
 	return d;
+}
+
+gfx::grid::PadGrid SessionScene::transition_pads() {
+	gfx::grid::PadGrid grid{gfx::grid::GridDimensions{.main_cols = kMainColumns, .sidebar_cols = 2, .rows = kRows}};
+	widgets::core::InputSnapshot input{};
+	widgets::core::RepaintGate gate{};
+	widgets::core::FrameContext ctx{input, gate};
+	// A frame of its own, taking no input: the scene draws as its tick would.
+	widgets::grid::GridFrame frame =
+	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
+	render_grid(frame);
+	return grid;
 }
 
 void SessionScene::render_grid(widgets::grid::GridFrame& frame) {

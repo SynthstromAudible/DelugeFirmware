@@ -38,7 +38,7 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_stack.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -1165,7 +1165,7 @@ void View::setModLedStates() {
 	else {
 		switch (uiType) {
 		case UIType::SESSION: {
-			Clip* clip = sessionView.getClipForLayout();
+			Clip* clip = sessionClipForLayout();
 
 			if (clip) {
 				if (clip->onAutomationClipView) {
@@ -2353,16 +2353,17 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
 		}
 		return success;
 	}
-	case PresetConsumer::SessionRowsChangeType:
-		return sessionView.completeChangeOutputTypeRows(newOutputType, clip, doBlink, acquired);
+	case PresetConsumer::SessionRowsChangeType: {
+		const bool success = view.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
+		sessionRequestRendering(&sessionView); // the row with the clip, wherever it is now
+		return success;
+	}
 	case PresetConsumer::ArrangerNewInstrument:
 	case PresetConsumer::ArrangerChangeType:
 	case PresetConsumer::ArrangerNavigate:
 	case PresetConsumer::SessionChangeType:
 	case PresetConsumer::SessionNavigate:
 	case PresetConsumer::SessionNewTrack:
-	case PresetConsumer::SessionNewTrackEnter:
-	case PresetConsumer::SessionNewTrackSelect:
 	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::ViewNavigateClipPreset:
@@ -2460,83 +2461,11 @@ RGB View::getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlas
 	return thisColour;
 }
 
-ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfInSessionView) {
-	// The model's side of every press is the launch host's, which the session scene's pads reach too.
-	deluge::ui::scenes::bind::LaunchActions& launch = deluge::gui::shell_host::launch_actions();
-	const deluge::project::ClipAddress address{.clip_id = clip->id()};
-
-	switch (currentUIMode) {
-	case UI_MODE_MIDI_LEARN:
-		view.clipStatusMidiLearnPadPressed(on, clip);
-		if (!on) {
-			RootUI* rootUI = getRootUI();
-			if ((rootUI == &sessionView) || (rootUI == &performanceView)) {
-				uiNeedsRendering(rootUI, 0, 1 << yDisplayIfInSessionView);
-			}
-		}
-		break;
-
-	case UI_MODE_VIEWING_RECORD_ARMING:
-		if (on && launch.arming_view_press(address)) {
-			PadLEDs::reassessGreyout(true);
-		}
-		break;
-
-	case UI_MODE_NONE:
-		// If the user was just quick and is actually holding the record button but the submode just hasn't changed
-		// yet...
-		if (on && Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-			launch.toggle_record_arm(address);
-			sessionView.timerCallback(); // Get into UI_MODE_VIEWING_RECORD_ARMING. TODO: this needs doing properly -
-			                             // what if we're in a Clip view?
-			break;
-		}
-
-	case UI_MODE_HOLDING_STATUS_PAD:
-		if (on) {
-			enterUIMode(UI_MODE_HOLDING_STATUS_PAD);
-			statusPadClip = clip;
-			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			launch.toggle(address, Buttons::isShiftButtonPressed());
-		}
-		else {
-			exitUIMode(UI_MODE_HOLDING_STATUS_PAD);
-		}
-		break;
-
-	case UI_MODE_CLIP_PRESSED_IN_SONG_VIEW:
-		// fall through into UI_MODE_STUTTERING so you can toggle clip status while holding a clip
-		[[fallthrough]];
-	case UI_MODE_STUTTERING:
-		// this code is needed to allow users to launch clips while stuttering
-		// without it the deluge becomes unresponsive if you try to launch a clip while stuttering
-		// this is because it gets stuck in the stuttering UI mode and can't get out
-		if (on) {
-			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			launch.toggle(address, Buttons::isShiftButtonPressed());
-		}
-		break;
-
-#ifdef soloButtonX
-	case UI_MODE_SOLO_BUTTON_HELD:
-#else
-	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
-#endif
-		if (on) {
-			sessionView.performActionOnPadRelease = false; // Even though there's a chance we're not in session view
-			launch.solo(address, Buttons::isShiftButtonPressed());
-		}
-		break;
-	}
-
-	return ActionResult::DEALT_WITH;
-}
-
 void View::flashPlayRoutine() {
 	view.clipArmFlashOn = !view.clipArmFlashOn;
 	RootUI* rootUI = getRootUI();
 	if ((rootUI == &sessionView) || (rootUI == &performanceView)) {
-		sessionView.flashPlayRoutine();
+		sessionFlashPlayRoutine();
 	}
 	else {
 		// TODO: sidebar might not actually be visible, flash song button in that case?
@@ -2651,7 +2580,7 @@ void View::activateMacro(uint32_t y) {
 		}
 		if (Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE)) {
 			if (getCurrentClip() != clip) {
-				sessionView.transitionToViewForClip(clip);
+				sessionTransitionToViewForClip(clip);
 			}
 		}
 		else {

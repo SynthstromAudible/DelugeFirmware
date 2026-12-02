@@ -20,8 +20,9 @@ namespace {
 /// `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
 /// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `gui/ui/ui.cpp`'s calls
 /// `root_knobs::push`), and which five UIs override (`gui/views/instrument_clip_view.h`,
-/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`, `gui/views/session_view.h`,
-/// `origin/main:src/deluge/gui/views/performance_view.h`, `gui/views/automation_view.h`). Scene first, then here.
+/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
+/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
+/// `gui/views/automation_view.h`). Scene first, then here.
 ///
 /// @note Legacy reaches the two pushes only *after* the current UI. In a service-first chain that
 ///       would mean "never a `mod_knobs` event", leaving main's `View::modEncoderButtonAction`

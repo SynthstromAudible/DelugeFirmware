@@ -74,7 +74,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
@@ -93,6 +93,7 @@
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
@@ -659,9 +660,10 @@ bool song_window_up(deluge::ui::scenes::context_menu::DescriptorId id) {
 /// file (`FlashStorage::writeSettings`) and whose fourth calls `getRootUI()->midiLearnFlash()` -- a
 /// teardown that does more than undo.
 ///
-/// `SessionView::gridModeActive` and `previousGridModeActive` are **private** (`session_view.h`,
-/// in the class), so neither can be saved here nor asserted below; what an example after this one would
-/// see of them is `SessionGridModeLaunch` and whatever it was. Stated rather than left to be found.
+/// `SessionView::gridModeActive` and `previousGridModeActive` are **private**
+/// (`origin/main:src/deluge/gui/views/session_view.h`, in the class), so neither can be saved here nor asserted below;
+/// what an example after this one would see of them is `SessionGridModeLaunch` and whatever it was. Stated rather than
+/// left to be found.
 struct MidiLearnGuard {
 	uint32_t saved_ui_mode = currentUIMode;
 	bool saved_flash_on = view.midiLearnFlashOn;
@@ -671,6 +673,8 @@ struct MidiLearnGuard {
 	MidiLearnGuard& operator=(const MidiLearnGuard&) = delete;
 	MidiLearnGuard() = default;
 	~MidiLearnGuard() {
+		// The session's learn, which the song menu's item arms on the session scene now.
+		deluge::ui::scenes::session::session_scene().exit_midi_learn();
 		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH); // armed by `View::midiLearnFlash`
 		view.shouldSaveSettingsAfterMidiLearn = saved_should_save;
 		view.thingPressedForMidiLearn = saved_pressed;
@@ -1813,7 +1817,7 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 	// control's job is to say the press really filed, so the subject's effect is attributable to the
 	// arm and not to a press that never landed.
 	//
-	// `SessionView::gridModeActive` and `previousGridModeActive` are private (`gui/views/session_view.h`), so the half of
+	// `SessionView::gridModeActive` and `previousGridModeActive` are private (`origin/main:src/deluge/gui/views/session_view.h`), so the half of
 	// `enterMidiLearnMode`/`enterMacrosConfigMode` that moves them is asserted only through the state that is
 	// reachable -- `currentUIMode` and `currentSong->persistentView.sessionLayout` -- and the window through the guest's
 	// stack.
@@ -1922,11 +1926,28 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		deluge::gui::ui::dispatchShellActions();
 
 		// `MidiLearn::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`): the song actions'
-		// `enter_midi_learn` -> `SessionView::enterMidiLearnMode` -> `View::startMIDILearn`, whose one globally
-		// visible write is `currentUIMode = UI_MODE_MIDI_LEARN`, then the window, since the mode took.
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_MIDI_LEARN));
+		// `enter_midi_learn` -> the session scene's learn (the port of `View::startMIDILearn`), then the window, since
+		// the mode took.
+		expect(deluge::ui::scenes::session::session_scene().learning()).to_be_true();
 		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_true();
 		expect(scene().take_action().engaged()).to_be_false();
+		// `View::startMIDILearn`'s `blinkLed(LEARN, 255, 1)`: LEARN on the fast blink while the window is up. The window
+		// is the top scene, so it says so over the song menu beneath, which puts LEARN out outside its own learn.
+		deluge::ui::widgets::core::LedFrame leds;
+		deluge::ui::scenes::context_menu::context_menu_scene().leds(leds);
+		std::optional<deluge::ui::widgets::core::LedState> learn_led;
+		for (const auto& [id, state] : leds.entries()) {
+			if (id == static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Learn)) {
+				learn_led = state;
+			}
+		}
+		expect(learn_led.has_value()).to_be_true();
+		if (learn_led) {
+			expect(static_cast<int>(learn_led->kind))
+			    .to_equal(static_cast<int>(deluge::ui::widgets::core::LedState::Kind::Shared));
+			expect(static_cast<int>(learn_led->rate))
+			    .to_equal(static_cast<int>(deluge::ui::widgets::core::BlinkRate::Fast));
+		}
 	});
 
 	it("OpenSongMidiLearn: opens no window when another UI mode keeps MIDI learn from arming (D214)", _ {
@@ -1935,17 +1956,28 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		MidiLearnGuard learn_guard;
 		Rig r;
 		setRootUILowLevel(&sessionView);
-		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself.
-		const SessionGridMode grid_mode_before = sessionView.gridMode();
-		const bool learning_before = sessionView.learningFromMenu();
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-		expect(press_child_leaving_request(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
-		deluge::gui::ui::dispatchShellActions();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_SAVE_BUTTON));
+		(void)sessionView.opened();
+		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself: SAVE held is a mode of its own.
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		(void)sessionView.buttonAction(deluge::hid::button::SAVE, true);
+		(void)sessionView.timerCallback();
+		expect(scene.idle()).to_equal(false);
+		const auto grid_mode_before = scene.present_grid().modes.active;
+		const bool learning_before = scene.learning();
+		// The song menu's item asks the song actions, which refuse while the session is not idle (a menu opened over
+		// the session ends its own holds, so the refusal is the song actions' to make).
+		const auto armed = deluge::gui::shell_host::song_actions().enter_midi_learn();
+		expect(armed.has_value()).to_be_false();
+		if (!armed) {
+			expect(static_cast<int>(armed.error()))
+			    .to_equal(static_cast<int>(deluge::ui::scenes::bind::Refusal::ModeNotAvailable));
+		}
 		expect(song_window_up(deluge::ui::scenes::context_menu::DescriptorId::MidiLearnMode)).to_be_false();
-		// Nothing of the mode is left behind: the song view's grid mode and its learning flag stay as they were.
-		expect(static_cast<int>(sessionView.gridMode())).to_equal(static_cast<int>(grid_mode_before));
-		expect(sessionView.learningFromMenu()).to_equal(learning_before);
+		// Nothing of the mode is left behind: the session's grid mode and its learning stay as they were.
+		expect(static_cast<int>(scene.present_grid().modes.active)).to_equal(static_cast<int>(grid_mode_before));
+		expect(scene.learning()).to_equal(learning_before);
+		(void)sessionView.buttonAction(deluge::hid::button::SAVE, false);
+		(void)sessionView.timerCallback();
 		currentUIMode = UI_MODE_NONE;
 	});
 

@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
@@ -111,8 +112,7 @@ void SessionScene::restart_pulse(project::ClipAddress clip) {
 }
 
 void SessionScene::grid_select(project::ClipAddress clip, const UiContext& ctx) {
-	restart_pulse(clip);
-	pulse_due_ms_ = ctx.now_ms + kPulseMs;
+	restart_pulse(clip); // the progress restarts; the pulse's timer keeps its phase, as legacy's does
 	hold(HeldClip{.clip = clip,
 	              .x = grid_first_ ? grid_first_->x : uint8_t{0},
 	              .y = grid_first_ ? grid_first_->y : uint8_t{0},
@@ -532,7 +532,6 @@ void SessionScene::land_grid_track(project::ClipAddress clip, bool enter, bool s
 		return;
 	}
 	restart_pulse(clip);
-	pulse_due_ms_ = now_ms_ + kPulseMs;
 	if (enter) {
 		launch->toggle(clip, true); // a new track starts playing at once
 	}
@@ -569,16 +568,61 @@ void SessionScene::grid_copy(uint8_t x, uint8_t y) {
 	grid_second_.reset();
 }
 
+void SessionScene::advance_pulse() {
+	const bind::SessionFacts* const f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	// `selectLayout` and `focusRegained` start it whenever the grid shows with the view current, the clip forgotten
+	// and the progress reset until the first step.
+	if (!pulse_running_) {
+		if (f->grid_layout() && f->frontmost() && !f->transitioning()) {
+			stop_pulse();
+			pulse_running_ = true;
+			pulse_due_ms_ = now_ms_ + kPulseMs;
+		}
+		return;
+	}
+	// One step per firing, re-armed from the firing, as `uiTimerManager.setTimer(SELECTED_CLIP_PULSE, kPulseRate)`.
+	if (static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
+		pulse_due_ms_ = now_ms_ + kPulseMs;
+		pulse_step();
+	}
+}
+
+void SessionScene::stop_pulse() {
+	pulse_running_ = false;
+	pulse_clip_.reset();
+	pulse_progress_ = kMinProgress;
+	pulse_forward_ = true;
+	pulse_colour_ = RGB{};
+}
+
 void SessionScene::pulse_step() {
-	// Legacy's `gridPulseSelectedClip`: the held clip (the song's current one, which a copy moves to the copy) pulses,
-	// only while held and not in the arming view or its arm flash, and only on screen; it becomes the clip drawn in
+	// Legacy's `gridPulseSelectedClip`. It stops once the view is not the current UI, the rows show or the way into a
+	// clip animates (`gridCheckForPulseStop`). It steps with no mode up, a clip held or a clip being made
+	// (`isUIModeWithinRange(pulseUIModes)`, which no mode passes too), not in the arming view or its arm flash, and
+	// only on screen: the song's current clip (the held one, which a copy moves to the copy) becomes the clip drawn in
 	// the pulse's colour.
 	const bind::SessionFacts* const f = facts();
-	if (f == nullptr || !f->grid_layout() || !held_ || launch_.arming_view()) {
+	if (f == nullptr) {
+		return;
+	}
+	if (!f->grid_layout() || !f->frontmost() || f->transitioning()) {
+		stop_pulse();
+		return;
+	}
+	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
+	if (launch_.held_section() || launch_.status_held() || launch_.arming_view() || x_enc_held_ || learning()
+	    || controls_mode || picker_) {
+		return;
+	}
+	const std::optional<project::ClipAddress> current = f->current_clip();
+	if (!current) {
 		return;
 	}
 	for (const bind::SessionClipFact& c : f->clips()) {
-		if (c.clip != held_->clip) {
+		if (c.clip != *current) {
 			continue;
 		}
 		if (c.output_hue == 0 || (f->arm_flash_on() && c.armed)) {

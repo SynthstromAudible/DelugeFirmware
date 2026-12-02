@@ -27,7 +27,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -359,7 +359,7 @@ void PlaybackHandler::recordButtonPressed() {
 					bool anyClipsRemoved = currentSong->deletePendingOverdubs(nullptr, nullptr, true);
 					if (anyClipsRemoved) {
 						// use root UI in case this is called from performance view
-						sessionView.requestRendering(getRootUI());
+						sessionRequestRendering(getRootUI());
 					}
 				}
 				else {
@@ -2666,10 +2666,13 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
 	if ((currentUI == &sessionView || (currentUI == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW))
 	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		sessionView.lastDisplayedTempo = tempoBPM;
-		getTempoStringForOLED(tempoBPM, text);
-		sessionView.displayTempoBPM(deluge::hid::display::OLED::main, text, true);
-		deluge::hid::display::OLED::markChanged();
+		// The session's own screen draws the tempo as it moves (its graphics routine); the arranger's borrowed one
+		// has it drawn over it here.
+		if (currentUI != &sessionView) {
+			getTempoStringForOLED(tempoBPM, text);
+			sessionDrawTempo(deluge::hid::display::OLED::main, text.c_str(), true);
+			deluge::hid::display::OLED::markChanged();
+		}
 	}
 	else {
 		text.append("Tempo: ");
@@ -3133,7 +3136,7 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 				session.toggleClipStatus(clip, &c, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
 
 				// use root UI in case this is called from performance view
-				sessionView.requestRendering(getRootUI(), 0, 0xFFFFFFFF);
+				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 			}
 			foundAnything = true;
 		}
@@ -3443,7 +3446,7 @@ probablyExitRecordMode:
 		// TODO: this traverses all Clips. So does further down. This could be combined
 		session.launchSchedulingMightNeedCancelling();
 		// use root UI in case this is called from performance view
-		sessionView.requestRendering(getRootUI());
+		sessionRequestRendering(getRootUI());
 
 		goto probablyExitRecordMode;
 	}
@@ -3473,9 +3476,9 @@ doCreateNextOverdub:
 
 			// If we're holding down a Clip in Session View, prioritize that
 			if (getRootUI() == &sessionView && currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
-				clipToCreateOverdubFrom = sessionView.getClipForLayout();
-				clipIndexToCreateOverdubFrom = sessionView.getClipIndexForLayout();
-				sessionView.performActionOnPadRelease = false;
+				clipToCreateOverdubFrom = sessionClipForLayout();
+				clipIndexToCreateOverdubFrom = sessionClipIndexForLayout();
+				sessionKeepPressFromActing();
 			}
 
 			// Otherwise, prioritize the currentClip - so long as it's not arrangement-only

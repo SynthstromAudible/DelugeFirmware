@@ -1070,6 +1070,14 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 void ShellHostUI::tickShell(uint32_t now) {
 	runtime_.tick(now, this);
 	refreshOledUnderneath();
+	// The root scene under the menu redrew pads the menu leaves: the root view's, drawn the way a legacy root view drew
+	// itself under `SoundEditor`, through legacy's walk down from the top (which this UI answers "not mine" for them).
+	using deluge::ui::shell::holds;
+	using deluge::ui::shell::PadRegions;
+	if (const PadRegions redrawn = surfaces().take_root_redraws(); redrawn != PadRegions::None) {
+		uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
+		                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
+	}
 }
 
 void ShellHostUI::uisTakenDown() {

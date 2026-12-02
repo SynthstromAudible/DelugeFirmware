@@ -49,11 +49,6 @@ enum class PresetConsumer : uint8_t {
 	                        ///< delegates to View and uses ViewNavigateClipPreset instead.
 	SessionNewTrack,        ///< SessionView::padAction()'s empty-pad "create a clip here" gesture
 	                        ///< (Rows layout only -- Grid pads go to gridHandlePads()).
-	SessionNewTrackEnter,   ///< SessionView::finishGridNewTrackClip()'s ENTER continuation: the grid
-	                        ///< new-track gesture that creates, plays and transitions into the clip.
-	SessionNewTrackSelect,  ///< SessionView::finishGridNewTrackClip()'s SELECT continuation: the grid
-	                        ///< new-track gesture that creates and selects the clip. Distinct from
-	                        ///< SessionNewTrackEnter because the two post-create tails differ.
 	SessionNewTrackGrid,    ///< The session scene's grid new-track column: the clip made and placed in
 	                        ///< `targetSection`; the scene takes it when it lands.
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
@@ -119,8 +114,6 @@ constexpr bool isCreationConsumer(PresetConsumer consumer) {
 	switch (consumer) {
 	case PresetConsumer::ArrangerNewInstrument:
 	case PresetConsumer::SessionNewTrack:
-	case PresetConsumer::SessionNewTrackEnter:
-	case PresetConsumer::SessionNewTrackSelect:
 	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::MinderNewInstrument:
@@ -187,17 +180,6 @@ struct PresetRequest {
 	/// @note Snapshotted rather than re-derived, because the completion's own insertAndResyncNewClip()
 	///       can advance songViewYScroll before the value is used.
 	int32_t clipIndex{};
-	/// @brief SessionNewTrackEnter/Select only: the grid press coordinates, packed `y << 16 | x`.
-	/// @note Already the shape the create-and-place half takes, and already carried across the
-	///       clip-type picker's wait as `pendingGridClipXY`.
-	uint32_t packedXY{};
-	/// @brief SessionNewTrackEnter/Select only: whether the pad that started the gesture was STILL
-	///        pressed when the gesture dispatched.
-	/// @note Snapshotted, never re-read: the dispatching caller runs clipPressEnded() ->
-	///       gridResetPresses() the instant it returns, so a completion comparing `packedXY` against
-	///       the live gridFirstPressedX/Y would always conclude "released" and take a different branch
-	///       than the synchronous path did.
-	bool padStillPressed{};
 	/// @brief SessionNewTrack only: whether SHIFT was held when the pad went down.
 	/// @note Snapshotted like every other input. The completion uses it for `clipWasSelectedWithShift`
 	///       (a colour choice); reading Buttons::isShiftButtonPressed() live from there was faithful to

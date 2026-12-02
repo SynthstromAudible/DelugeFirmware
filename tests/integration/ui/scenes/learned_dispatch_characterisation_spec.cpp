@@ -8,7 +8,7 @@
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"

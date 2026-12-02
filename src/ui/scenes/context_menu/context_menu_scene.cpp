@@ -714,6 +714,13 @@ constexpr std::array kForSavingLeds{
     LedSetting{.led = led(ButtonId::Load), .state = kLedOff},
 };
 
+/// The song menu's MIDI LEARN window: `View::startMIDILearn`'s `blinkLed(LEARN, 255, 1)`, the fast blink, over the song
+/// menu beneath (which puts LEARN out outside its own learn).
+constexpr std::array kMidiLearnLeds{
+    LedSetting{.led = led(ButtonId::Learn),
+               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast)},
+};
+
 constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescriptors{{
     // All five resets share `ResetSettings`'s own heading and option list; only the action differs, which is exactly
     // what `ResetSettingsAction` selects in legacy.
@@ -759,6 +766,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kExitOptions,
      .accept = accept_midi_learn,
      .pad = session_mode_pad<exit_midi_learn>,
+     .leds = kMidiLearnLeds,
      .on_back = exit_midi_learn,
      .session_beneath = true,
      .greyout = {.cols = 0x01, .rows = 0}},
@@ -766,6 +774,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .options = kExitOptions,
      .accept = accept_macros,
      .footer = footer_macro_kind,
+     .footer_style = deluge::ui::widgets::oled::OptionFooter::Plain,
      .pad = session_mode_pad<exit_macros>,
      .on_back = exit_macros,
      .session_beneath = true,

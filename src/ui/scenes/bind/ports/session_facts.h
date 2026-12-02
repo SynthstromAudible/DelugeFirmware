@@ -155,6 +155,11 @@ public:
 	[[nodiscard]] virtual project::TrackKind new_clip_kind(std::optional<project::TrackKind> last) const = 0;
 	/// @brief Whether the arm flash, which the transport runs while clips are armed, is in its dark phase.
 	[[nodiscard]] virtual bool arm_flash_on() const = 0;
+	/// @brief The song's current clip (`currentSong->getCurrentClip()`), which the grid's pulse follows, or none.
+	[[nodiscard]] virtual std::optional<project::ClipAddress> current_clip() const = 0;
+	/// @brief Whether the session view is the current UI (`getCurrentUI() == &sessionView`): the grid's pulse stops
+	///        under any other (`SessionView::gridCheckForPulseStop`).
+	[[nodiscard]] virtual bool frontmost() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace deluge::ui::scenes::services {
 
@@ -144,8 +145,9 @@ void MidiLearn::begin() {
 	should_save_settings_ = false;
 	active_ = true;
 	flash_step(); // `midiLearnFlash()`
-	              // `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` -- declarative here; see
-	              // `leds()`.
+	blink_restart_ = true;
+	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` -- declarative here; see
+	// `leds()`.
 }
 
 void MidiLearn::end() {
@@ -161,6 +163,7 @@ void MidiLearn::end() {
 		}
 	}
 	flash_remaining_ms_.reset(); // `unsetTimer(TimerName::MIDI_LEARN_FLASH)`
+	flash_started_ = false;
 	flash_on_ = false;
 	// `getRootUI()->midiLearnFlash()` is the root view's grid repaint. Here that is
 	// `timer_repaints()`'s grid claim, which `Shell::tick` has already armed for the deadline this
@@ -400,6 +403,9 @@ Result MidiLearn::handle(const UiEvent& event, const UiContext& /*ctx*/) {
 		// returns `DEALT_WITH` for it whether the press started or ended the mode.
 		if (event.on) {
 			begin();
+			// Routed inside a tick, at its time: none of that tick's `dt_ms` is after the press. (A host's `begin`
+			// between ticks, the song menu's MIDI LEARN, is not: part of the next tick's time is after it.)
+			flash_started_ = active_;
 		}
 		else {
 			end();
@@ -449,12 +455,16 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		// declares LEARN too and outranks this: `LedCompose::compose` runs every service before
 		// every scene (`ui/shell/leds.h`).
 		(void)frame.set(led(ButtonId::Learn), kOff);
+		blink_restart_ = false; // a press and release inside one tick: no blink to restart
 		return;
 	}
 
 	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn` in `gui/views/view.cpp`):
 	// forever, on the fast blink every `blinkingType` 1 LED shares -- legacy drives this LED from that blinker phase,
 	// NOT from `midiLearnFlashOn`.
+	if (std::exchange(blink_restart_, false)) {
+		frame.restart(deluge::ui::widgets::core::BlinkRate::Fast); // `blinkLed`'s `ledBlinkState[1] = initialState`
+	}
 	(void)frame.set(led(ButtonId::Learn),
 	                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 
@@ -485,6 +495,11 @@ void MidiLearn::flash_step() {
 
 void MidiLearn::tick(uint32_t /*now_ms*/, uint32_t dt_ms) {
 	if (!flash_remaining_ms_.has_value()) {
+		return;
+	}
+	// The shell routes a tick's input before it ticks the services with all the time since the last tick, so the tick
+	// that brought the press which began the flash counts from the press: none of its `dt_ms`.
+	if (std::exchange(flash_started_, false)) {
 		return;
 	}
 	// A countdown against `dt_ms`, not a deadline against a `now`: `Service::tick`'s `now_ms` is

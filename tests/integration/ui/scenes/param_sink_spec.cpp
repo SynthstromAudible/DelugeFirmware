@@ -9,7 +9,7 @@
 #include "ui/scenes/bind/target.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"

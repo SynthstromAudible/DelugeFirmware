@@ -80,12 +80,14 @@ std::vector<Pair> pairs() {
 	};
 }
 
-/// @brief The launch log and the song after @p steps fed to legacy.
-std::string legacy_after(ss::LegacySide& legacy, const std::vector<diff::Step>& steps) {
+/// @brief The launch log and the song after @p steps fed to the session view, a frame (its tick) after each.
+std::string legacy_after(ss::ShimSide& legacy, const std::vector<diff::Step>& steps) {
 	legacy.enter();
 	uint32_t at = diff::kFirstFrameMs;
+	(void)legacy.frame(at);
 	for (const diff::Step& s : steps) {
 		legacy.feed(s, ++at);
+		(void)legacy.frame(at); // a frame after each step, as the differential reads them
 	}
 	return ss::song_digest() + " | " + ss::launch_log();
 }
@@ -93,11 +95,12 @@ std::string legacy_after(ss::LegacySide& legacy, const std::vector<diff::Step>& 
 } // namespace
 
 // clang-format off
-describe clip_launch("scenes/session the host's LaunchActions against legacy's pads", $ {
-	it("leaves the launch log legacy's press leaves, stopped and playing", _ {
+describe clip_launch("scenes/session the host's LaunchActions against the session view's pads", $ {
+	it("leaves the launch log the session view's press leaves, stopped and playing", _ {
 		ss::Rig rig;
 		g_rig = &rig;
-		ss::LegacySide legacy{enter_eight_clips};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide legacy{enter_eight_clips, popups};
 		for (const bool playing : {false, true}) {
 			g_playing = playing;
 			for (const Pair& pair : pairs()) {

@@ -339,7 +339,9 @@ describe performance_differential("scenes/performance PerformanceScene against P
 			if (!frames) {
 				continue; // reported above
 			}
-			{
+			// The grid jump leaves for the session, a root the scene's own shell cannot show (it stays on the performance
+			// view's last frame): its way out is compared through the root view below, as the device takes it.
+			if (!lc.c.name.starts_with("session_grid_jump")) {
 				diff::FrozenSide legacy{*frames};
 				perf::SceneSide scene{reseed_song, rig.popups};
 				expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});

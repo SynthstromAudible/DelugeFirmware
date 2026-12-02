@@ -53,6 +53,23 @@ bool has_untargeted_fact(const base::notify::DirtySet& dirty) {
 	return false;
 }
 
+/// @brief Darken the columns of \p regions in \p grid: the main columns for `Main`, the sidebar's for `Sidebar`.
+void clear_regions(ui::gfx::grid::PadGrid& grid, PadRegions regions) {
+	const ui::gfx::grid::GridDimensions dims = grid.dims();
+	const bool main = holds(regions, PadRegions::Main);
+	const bool sidebar = holds(regions, PadRegions::Sidebar);
+	if (!main && !sidebar) {
+		return;
+	}
+	const uint8_t first = main ? 0 : dims.main_cols;
+	const uint16_t last = sidebar ? dims.cols() : dims.main_cols;
+	for (uint8_t y = 0; y < dims.rows; y++) {
+		for (uint16_t x = first; x < last; x++) {
+			grid.set(static_cast<uint8_t>(x), y, RGB{});
+		}
+	}
+}
+
 /// @brief Assemble column pair \p pair_index's 16 pad colours from \p grid.
 ///
 /// Legacy order (`PadLEDs::sortLedsForCol`, `hid/led/pad_leds.cpp`): column
@@ -784,7 +801,7 @@ void Shell::tick_stack(uint32_t now_ms, uint32_t dt_ms) {
 	// timer starts when it opens.
 	for (size_t k = scenes.size(); k-- > 0;) {
 		const bool pushed_since = std::ranges::find(up_at_last_tick_, scenes[k]) == up_at_last_tick_.end();
-		scenes[k]->tick(pushed_since ? 0 : dt_ms);
+		scenes[k]->tick_at(now_ms, pushed_since ? 0 : dt_ms);
 		// A scene that covers the grid completely is the only thing anyone can see, so nothing
 		// beneath it needs its clock advanced -- legacy's `PadLEDs::renderingLock` era kept every
 		// UI running underneath and paid for it in wasted work.
@@ -962,6 +979,9 @@ void Shell::render_grid(uint32_t now_ms) {
 
 	if (has_overlay) {
 		for (size_t k = base + 1; k < scenes.size(); k++) {
+			// A region an overlay draws is its own, dark where it paints nothing: what is beneath shows only in the
+			// regions it leaves (`SaveUI::opened` clears the sidebar, `QwertyUI::drawKeys` the main pads).
+			clear_regions(grid, scenes[k]->pad_regions());
 			const widgets::core::InputMask mask =
 			    scenes[k] == focus ? widgets::core::InputMask::all() : widgets::core::InputMask::none();
 			ui::widgets::grid::GridFrame frame =

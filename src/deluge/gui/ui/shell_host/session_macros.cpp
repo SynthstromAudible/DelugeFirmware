@@ -1,6 +1,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -76,7 +76,7 @@ public:
 			}
 			if (press.affect_entire) {
 				if (getCurrentClip() != clip) {
-					sessionView.transitionToViewForClip(clip);
+					sessionTransitionToViewForClip(clip);
 				}
 			}
 			else {

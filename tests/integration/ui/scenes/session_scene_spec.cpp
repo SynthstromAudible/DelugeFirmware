@@ -48,6 +48,8 @@ struct CountdownFacts final : bind::SessionFacts {
 	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
+	[[nodiscard]] bool frontmost() const override { return true; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
@@ -82,6 +84,8 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress clip) const override { return plays.at(clip.clip_id - 1); }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
+	[[nodiscard]] bool frontmost() const override { return true; }
 	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };

@@ -194,6 +194,14 @@ public:
 	/// @brief Whether legacy has the main columns (`hold_main_columns`).
 	[[nodiscard]] bool main_columns_held() const { return mainHeld_; }
 
+	/// @brief The regions of the shell grid a root scene beneath an input scene (a menu over the root view) changed
+	///        since the last call. Those pads are the root view's (`owned_regions`), so `send_columns` leaves them; the
+	///        root view copies them out through its own `renderMainPads`/`renderSidebar` once the host asks legacy to
+	///        draw them. Read from the composed grid, not the sends, so the pad-output budget does not hide a change.
+	/// @return None on the first call under a menu (legacy has just drawn all of them), and whenever no root scene is
+	///         beneath an input scene.
+	[[nodiscard]] deluge::ui::shell::PadRegions take_root_redraws();
+
 private:
 	/// @brief Is column pair @p pair_index in a region @p owned holds?
 	/// @param owned The regions the guest draws.
@@ -216,6 +224,12 @@ private:
 	std::optional<deluge::ui::gfx::oled::Rect> oledFootprint_;
 	/// Legacy's scroll has the main columns (`hold_main_columns`).
 	bool mainHeld_ = false;
+	/// The root scene's pads, as `take_root_redraws` last saw them under an input scene; none while no root scene is
+	/// beneath one.
+	std::optional<std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight>> rootSeen_;
+
+	/// @brief Is the stack's bottom scene a root scene with an input scene above it (a menu over the root view)?
+	[[nodiscard]] bool root_beneath_input() const;
 };
 
 } // namespace deluge::gui::ui

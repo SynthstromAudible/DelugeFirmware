@@ -18,11 +18,13 @@
 #pragma once
 
 /// @file
-/// @brief The session view as `SessionScene` hosted on the shared shell: its traits and the halves of its focus and
-///        graphics routine the scene cannot take. Until the flip, legacy's `SessionView` is still `sessionView`; the
-///        hosted view is a separate instance the specs drive.
+/// @brief The session view as `SessionScene` hosted on the shared shell: its traits, the halves of its focus and
+///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
+///        a clip's view and back.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 
@@ -31,12 +33,17 @@ class SessionScene;
 }
 class Clip;
 class UI;
+namespace deluge::hid::display::oled_canvas {
+class Canvas;
+}
+namespace deluge::project {
+enum class SessionMacroKind : int8_t;
+}
 
-/// @brief The session scene as a legacy root view, the instance the specs drive before the flip makes it
-///        `sessionView`.
-[[nodiscard]] deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene>& sessionRootForTest();
+/// @brief The session view, which legacy code roots (`changeRootUI(&sessionView)`) and compares against.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene> sessionView;
 
-/// @brief The hosted session view's own graphics routine (`SessionView::graphicsRoutine`'s halves outside the scene):
+/// @brief The session view's own graphics routine (`SessionView::graphicsRoutine`'s halves outside the scene):
 ///        the compressor's LEDs, the VU meter and the tempo the screen shows, and the rows' tick squares sent beside
 ///        the frame.
 void sessionRootGraphicsRoutine();
@@ -77,4 +84,45 @@ void sessionSetLedStates();
 ///        MIDI transpose's `lastDisplayedRootNote` check): the screen drawn again when the root note has changed.
 /// @return Whether the view showed it (otherwise the caller pops it up).
 bool sessionShowRootNoteAndScale();
+/// @brief The arranger's pressed instance handed to the session as its held clip (`goToSongView` with a row
+///        pressed): @p clip held by the pad (@p x, @p y) on row @p row.
+void sessionHoldClipFromArranger(Clip* clip, uint8_t x, uint8_t y, int32_t row);
+/// @brief The launch's repeats moved by @p offset while the arranger waits on a session launch
+///        (`editNumRepeatsTilLaunch`), the screen drawn again while the count stays in range.
+void sessionEditNumRepeatsTilLaunch(int32_t offset);
+/// @brief A song macro kind's name as the macros config shows it (`getMacroKindString`).
+[[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
+/// @}
+
+/// @name The session's resting screen as legacy drew it, which the arranger borrows (it still draws through the
+///       legacy canvas) and the playback side and the song draw parts of over it.
+/// @{
+/// @brief The whole screen (`SessionView::renderOLED` under the arranger): a held clip's track name, otherwise the
+///        tempo, the song's name and its root note and scale; over it a session launch's countdown or the resampling
+///        notice.
+void sessionDrawRestingScreen(deluge::hid::display::oled_canvas::Canvas& canvas);
+/// @brief The tempo @p text at the screen's top right with the metronome icon (`displayTempoBPM`), the area cleared
+///        first when @p clearArea.
+void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
+/// @brief The root note and scale @p text on the screen's bottom line (`displayCurrentRootNoteAndScaleName`), the
+///        line cleared first when @p clearArea.
+void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
+/// @}
+
+/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), driving `PadLEDs`, the
+///       session's pads drawn by its scene.
+/// @{
+/// @brief Into @p clip's view, or back into the current clip's with null (`transitionToViewForClip`): the rows'
+///        expand or the grid's explode.
+void sessionTransitionToViewForClip(Clip* clip = nullptr);
+/// @brief Back from the current clip's view (`transitionToSessionView`): the rows' collapse or the grid's implode.
+void sessionTransitionToSessionView();
+/// @brief A transition back has ended (`finishedTransitioningHere`): the session the root, fading in from the store.
+void sessionFinishedTransitioningHere();
+/// @brief The rows layout's row @p yDisplay as the session draws it, into @p row and @p occupancy (`renderRow`, for
+///        the audio clip's collapse onto it).
+void sessionTransitionRow(uint8_t yDisplay, RGB row[kDisplayWidth + kSideBarWidth],
+                          uint8_t occupancy[kDisplayWidth + kSideBarWidth]);
+/// @brief Where @p clip scrolls to for @p overviewScroll at @p xZoom: its last screen at most (`getClipLocalScroll`).
+[[nodiscard]] uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom);
 /// @}

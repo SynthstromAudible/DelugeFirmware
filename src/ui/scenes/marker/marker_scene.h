@@ -50,7 +50,7 @@
 ///     `...ZoomedOut` have exactly one caller each: `PadLEDs::renderAudioClipCollapseAnimation`
 ///     (`hid/led/pad_leds.cpp`) and `PadLEDs::renderAudioClipExplodeAnimation`, driven
 ///     by `sessionView`/`arrangerView` setting `collapseAnimationToWhichRow`
-///     (`gui/views/session_view.cpp`, several sites). **`SampleMarkerEditor` never reaches
+///     (`origin/main:src/deluge/gui/views/session_view.cpp`, several sites). **`SampleMarkerEditor` never reaches
 ///     either**, so this is not this scene's to port -- not a judgement call, a call-graph fact.
 ///
 /// @par The zoom slide and the playhead

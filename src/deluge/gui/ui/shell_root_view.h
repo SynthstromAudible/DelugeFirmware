@@ -23,6 +23,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -112,6 +113,8 @@ public:
 			return false;
 		}
 		rt.setRootHost(this);
+		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
+		refreshShellRootFacts();
 		rt.shell().boot();
 		greyout_ = {};
 		focusRegained();
@@ -129,6 +132,7 @@ public:
 			return;
 		}
 		rt.setRootHost(this);
+		refreshShellRootFacts();
 		greyout_ = {};
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
@@ -401,10 +405,11 @@ private:
 	/// @return Whether this view is the current UI (nothing open over it).
 	[[nodiscard]] bool current() const { return getCurrentUI() == this; }
 
-	/// @return The root scene's greyout while this view is current, else nothing.
+	/// @return While this view is current, the greyout of the topmost scene on its shell that greys (legacy's top-down
+	///        `getUIGreyoutColsAndRows`): a menu the guest pushed over the root, else the root scene's own; nothing
+	///        while a legacy UI is over the view (that UI answers).
 	[[nodiscard]] deluge::ui::widgets::grid::GreyoutMask greyoutMask() const {
-		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
-		return current() && root != nullptr ? root->greyout_mask() : deluge::ui::widgets::grid::GreyoutMask{};
+		return current() ? runtime_().shell().stack().topmost_greyout() : deluge::ui::widgets::grid::GreyoutMask{};
 	}
 
 	/// @brief Tell the pad driver when the greyout changed, as legacy's views do through `reassessGreyout`: at once

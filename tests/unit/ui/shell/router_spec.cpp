@@ -208,8 +208,8 @@ describe shell_router("shell::Router", $ {
 	// refusal and `View` -- which is what `services.mod_knobs` ports -- is the fallback. Six UIs
 	// override the first (`SoundEditor`, `gui/views/arranger_view.h`,
 	// `gui/views/automation_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
-	// `gui/views/session_view.h`, `gui/views/instrument_clip_view.h`) and two override the
-	// second (`gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`).
+	// `origin/main:src/deluge/gui/views/session_view.h`, `gui/views/instrument_clip_view.h`) and two override the
+	// second (`origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`).
 	//
 	// It has to be proved BOTH ways round, because either half alone passes on a broken chain: a
 	// service-first router still lets a declining service fall through to the scene, and a router
@@ -487,7 +487,7 @@ describe shell_router("shell::Router", $ {
 		// `getCurrentUI()->modEncoderButtonAction(n, on)`, whose base implementation (`UI::modEncoderButtonAction`,
 		// `gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs
 		// (`gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
-		// `origin/main:src/deluge/gui/ui/sound_editor.h`, `gui/views/session_view.h`,
+		// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
 		// `origin/main:src/deluge/gui/views/performance_view.h`, `gui/views/automation_view.h`).
 		//
 		// `mod_knobs` must not exclude these two on the observation that legacy reaches them only after the current UI:

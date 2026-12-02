@@ -1,6 +1,7 @@
 #pragma once
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/popup.h"
 
 #include <cstdint>
 #include <optional>
@@ -19,6 +20,8 @@ struct ContextMenuWindow {
 	uint8_t selected = 0;                      ///< The selected option, an index into `options`.
 	uint8_t first = 0;                         ///< The first visible row, an index into `options`.
 	std::optional<std::string_view> footer;    ///< The line under the rows, or none.
+	/// How the footer is drawn: pointed at by an arrow, or plain under the heading's column.
+	widgets::oled::OptionFooter footer_style = widgets::oled::OptionFooter::Pointed;
 };
 
 /// @brief What the window claimed this frame: the two presses a context menu answers.

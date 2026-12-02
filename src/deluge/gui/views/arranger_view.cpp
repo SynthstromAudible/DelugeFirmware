@@ -33,7 +33,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/buttons.h"
@@ -180,7 +180,7 @@ void ArrangerView::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas)
 		view.displayOutputName(output);
 	}
 	else {
-		sessionView.renderOLED(canvas);
+		sessionDrawRestingScreen(canvas);
 	}
 }
 
@@ -238,17 +238,12 @@ void ArrangerView::moveClipToSession() {
 
 		goToSongView();
 
+		// The rows hold the clip under the pad still pressed, its release doing nothing; the grid holds none.
+		currentUIMode = UI_MODE_NONE;
 		if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows) {
-			currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
-			sessionView.selectedClipYDisplay = yPressedEffective;
-			sessionView.selectedClipPressYDisplay = yPressedActual;
-			sessionView.selectedClipPressXDisplay = xPressed;
+			sessionHoldClipFromArranger(clip, static_cast<uint8_t>(xPressed), static_cast<uint8_t>(yPressedActual),
+			                            yPressedEffective);
 		}
-		else {
-			currentUIMode = UI_MODE_NONE;
-		}
-
-		sessionView.performActionOnPadRelease = false;
 		view.setActiveModControllableTimelineCounter(clip);
 	}
 }
@@ -2708,7 +2703,7 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 		if (playbackHandler.playbackState) {
 			if (currentPlaybackMode == &session) {
 				if (session.launchEventAtSwungTickCount && session.switchToArrangementAtLaunchEvent) {
-					sessionView.editNumRepeatsTilLaunch(offset);
+					sessionEditNumRepeatsTilLaunch(offset);
 				}
 			}
 
@@ -3295,11 +3290,11 @@ static const uint32_t autoScrollUIModes[] = {UI_MODE_HOLDING_HORIZONTAL_ENCODER_
 void ArrangerView::graphicsRoutine() {
 	UI* ui = getCurrentUI();
 
-	sessionView.potentiallyUpdateCompressorLEDs();
+	deluge::gui::shell_host::updateCompressorLeds();
 
 	view.potentiallyRenderAndSendVUMeter();
 
-	sessionView.displayPotentialTempoChange(this);
+	sessionDisplayPotentialTempoChange(this);
 
 	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
 

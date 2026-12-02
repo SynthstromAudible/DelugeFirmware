@@ -11,7 +11,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_stack.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 
 #include "effects/reverb_presets.h"
@@ -59,7 +59,9 @@
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
+#include "base/notify/dirty_set.h"
 #include "cppspec.hpp"
+#include "gui/ui/shell_host/shell_host.h"
 
 #include "support/spec_main.h"
 
@@ -537,12 +539,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const project::ParamAddress owner = *ui::controls::knob_owner(view.knobFocus());
 
-		enterUIMode(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW);
+		// The session's held clip let go: the scene sends the knobs back to the song, which ends the stutter.
+		deluge::gui::shell_host::session_edits().focus_clip(project::ClipAddress{.clip_id = f.clip->id()});
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
-		(void)sessionView.padAction(kDisplayWidth - 1, kDisplayHeight - 1, 0);
+		deluge::gui::shell_host::session_edits().focus_clip(std::nullopt);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
-		exitUIMode(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW);
 
 		enterUIMode(UI_MODE_HOLDING_ARRANGEMENT_ROW);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
@@ -1012,7 +1014,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			}
 			return repaints;
 		};
+		// The session asks for its pads through the shell's dirty set, which the guest's next tick repaints.
 		setRootUILowLevel(&sessionView);
+		(void)deluge::base::notify::dirty().drain();
+		(void)turn_past_decay();
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
+		setRootUILowLevel(&instrumentClipView);
 		expect(turn_past_decay()).to_equal(1);
 		setRootUILowLevel(&keyboardScreen);
 		expect(turn_past_decay()).to_equal(0);

@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -323,7 +323,7 @@ justDoArp:
 
 	if (anyChangeToSessionClipsPlaying) {
 		// use root UI in case this is called from performance view
-		sessionView.requestRendering(getRootUI(), 0, 0xFFFFFFFF);
+		sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
 
 	// If nothing further in the arrangement, we usually just stop playing

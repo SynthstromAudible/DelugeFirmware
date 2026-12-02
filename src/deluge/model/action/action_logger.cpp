@@ -22,7 +22,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
@@ -566,11 +566,11 @@ otherOption:
 		}
 
 		else if (whichAnimation == Animation::CLIP_MINDER_TO_SESSION) {
-			sessionView.transitionToSessionView();
+			sessionTransitionToSessionView();
 		}
 
 		else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER) {
-			sessionView.transitionToViewForClip(action->currentClip);
+			sessionTransitionToViewForClip(action->currentClip);
 			goto currentClipSwitchedOver; // Skip the below - our call to transitionToViewForClip will switch it over
 			                              // for us
 		}
@@ -743,7 +743,7 @@ currentClipSwitchedOver:
 				}
 			}
 			else if (getCurrentUI() == &sessionView) {
-				sessionView.setLedStates();
+				sessionSetLedStates();
 			}
 			if (auto* timelineView = getCurrentUI()->toTimelineView()) {
 				timelineView->setTripletsLEDState();

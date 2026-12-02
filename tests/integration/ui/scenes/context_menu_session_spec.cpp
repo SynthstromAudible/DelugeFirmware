@@ -22,6 +22,9 @@
 #include "support/mocks/fake_surfaces.h"
 
 #include "cppspec.hpp"
+#include "gui/ui/shell_runtime.h"
+#include "gui/views/session_root.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include <vector>
 
@@ -128,12 +131,21 @@ describe context_menu_session("scenes/session the clip settings and launch style
 	it("hands the held status pad's release to the session view, which ends its hold", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		ShellRig r;
-		currentUIMode = UI_MODE_HOLDING_STATUS_PAD;
+		// The status pad held on the session view, as SELECT with it held opens the menu.
+		auto& session = deluge::ui::scenes::session::session_scene();
+		setRootUILowLevel(&sessionView);
+		(void)sessionView.opened();
+		(void)sessionView.padAction(kDisplayWidth, 4, 64);
+		(void)sessionView.timerCallback();
+		expect(session.idle()).to_equal(false);
 		r.open(clip_context(4), cm::DescriptorId::ClipSettings);
 		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, 16, 4, 0}, r.at);
 		r.step();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		(void)sessionView.timerCallback();
+		expect(session.idle()).to_equal(true);
 		expect(r.menu_up()).to_equal(true);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
 	});
 
 	it("converts an instrument clip to an audio clip and closes", _ {

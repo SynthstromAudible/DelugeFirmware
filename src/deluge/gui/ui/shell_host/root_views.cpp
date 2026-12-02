@@ -8,7 +8,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
@@ -123,10 +123,10 @@ void sessionAsRoot() {
 
 void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 	if (!address) {
-		sessionView.transitionToViewForClip();
+		sessionTransitionToViewForClip();
 	}
 	else if (::Clip* clip = currentSong->clipForId(address->clip_id); clip != nullptr) {
-		sessionView.transitionToViewForClip(clip);
+		sessionTransitionToViewForClip(clip);
 	}
 }
 

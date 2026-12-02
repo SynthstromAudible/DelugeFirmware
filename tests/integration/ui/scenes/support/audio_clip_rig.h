@@ -46,7 +46,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -305,7 +305,7 @@ struct Rig {
 		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::clearTickSquares(/*shouldSend=*/false);
 		playbackHandler.playbackState = 0;
-		currentPlaybackMode = &session;
+		currentPlaybackMode = &::session;
 		// The app's ports, which act on the current song: the fixture's.
 		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
 	}

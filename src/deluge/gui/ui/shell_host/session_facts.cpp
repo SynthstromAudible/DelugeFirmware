@@ -5,7 +5,9 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_view.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -33,10 +35,10 @@ namespace deluge::gui::shell_host {
 
 namespace {
 
-using ui::scenes::bind::RowImage;
-using ui::scenes::bind::SectionFact;
-using ui::scenes::bind::SessionClipFact;
-using ui::scenes::bind::SessionScreen;
+using deluge::ui::scenes::bind::RowImage;
+using deluge::ui::scenes::bind::SectionFact;
+using deluge::ui::scenes::bind::SessionClipFact;
+using deluge::ui::scenes::bind::SessionScreen;
 
 project::TrackKind kind_of(OutputType type) {
 	switch (type) {
@@ -53,7 +55,7 @@ project::TrackKind kind_of(OutputType type) {
 	}
 }
 
-ui::scenes::bind::PadColour pad_colour(RGB c) {
+deluge::ui::scenes::bind::PadColour pad_colour(RGB c) {
 	return {.r = c.r, .g = c.g, .b = c.b};
 }
 
@@ -91,7 +93,7 @@ SessionClipFact fact_of(::Clip& clip) {
 	return currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
 }
 
-class HostSessionFacts final : public ui::scenes::bind::SessionFacts {
+class HostSessionFacts final : public deluge::ui::scenes::bind::SessionFacts {
 public:
 	[[nodiscard]] std::vector<SessionClipFact> clips() const override {
 		std::vector<SessionClipFact> out;
@@ -159,9 +161,10 @@ public:
 		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(clip);
 		const auto& view = currentSong->persistentView;
 		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
-		out.complete = clip->renderAsSingleRow(
-		    stack, &sessionView, sessionView.getClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom), zoom, image,
-		    occupancy, true);
+		// Any view taking triplets draws the row as the session did: the scroll and zoom are passed in.
+		out.complete = clip->renderAsSingleRow(stack, &instrumentClipView,
+		                                       sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom), zoom,
+		                                       image, occupancy, true);
 		std::ranges::transform(std::span{image}.first(kDisplayWidth), out.pads.begin(), pad_colour);
 		return out;
 	}
@@ -210,9 +213,9 @@ public:
 		return currentSong != nullptr && currentSong->getAnyClipsSoloing();
 	}
 
-	[[nodiscard]] ui::scenes::bind::GridSettings grid_settings() const override {
-		using Mode = ui::scenes::bind::GridSettings::DefaultMode;
-		return ui::scenes::bind::GridSettings{
+	[[nodiscard]] deluge::ui::scenes::bind::GridSettings grid_settings() const override {
+		using Mode = deluge::ui::scenes::bind::GridSettings::DefaultMode;
+		return deluge::ui::scenes::bind::GridSettings{
 		    .default_mode = FlashStorage::defaultGridActiveMode == GridDefaultActiveModeGreen  ? Mode::Launch
 		                    : FlashStorage::defaultGridActiveMode == GridDefaultActiveModeBlue ? Mode::Edit
 		                                                                                       : Mode::Selection,
@@ -292,6 +295,13 @@ public:
 		return out;
 	}
 
+	[[nodiscard]] std::optional<project::ClipAddress> current_clip() const override {
+		const ::Clip* const clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+		return clip != nullptr ? std::optional{project::ClipAddress{.clip_id = clip->id()}} : std::nullopt;
+	}
+
+	[[nodiscard]] bool frontmost() const override { return getCurrentUI() == &sessionView; }
+
 	[[nodiscard]] bool transitioning() const override {
 		// Exclusive modes, which a held button's mode bits ORed in do not end.
 		for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
@@ -334,7 +344,7 @@ public:
 
 } // namespace
 
-const ui::scenes::bind::SessionFacts& session_facts() {
+const deluge::ui::scenes::bind::SessionFacts& session_facts() {
 	static constinit HostSessionFacts facts;
 	return facts;
 }

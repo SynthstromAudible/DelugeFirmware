@@ -1,6 +1,7 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
@@ -75,6 +76,7 @@ void SessionScene::reset() {
 	grid_mode_ = widgets::grid::GridMode::Edit;
 	grid_mode_selected_ = widgets::grid::GridMode::Edit;
 	grid_mode_used_ = false;
+	pulse_running_ = false;
 	pulse_clip_.reset();
 	pulse_colour_ = RGB{};
 	pulse_progress_ = 0;
@@ -129,6 +131,10 @@ void SessionScene::end_held_clip() {
 	type_led_clip_.reset(); // `clipPressEnded`'s `setCentralLEDStates`
 }
 
+void SessionScene::on_resume() {
+	end_held_clip();
+}
+
 bool SessionScene::idle() const {
 	// LOAD or SAVE held are the global controls' modes, legacy's `UI_MODE_HOLDING_LOAD_BUTTON` and its twin.
 	const bool controls_mode = controls_ != nullptr && (controls_->holding_load() || controls_->holding_save());
@@ -163,6 +169,20 @@ void SessionScene::land_pending_track() {
 	}
 	if (!pending_track_) {
 		return;
+	}
+	// The load over and no clip of it: nothing is made, the press forgotten (`completeNewTrack`'s refusal).
+	if (const bind::PresetLoad* const load = ports_ != nullptr ? ports_->preset_load : nullptr;
+	    load == nullptr || !load->in_flight()) {
+		const bind::SessionFacts* const f = facts();
+		const std::vector<bind::SessionClipFact> clips =
+		    f != nullptr ? f->clips() : std::vector<bind::SessionClipFact>{};
+		const bool landed = std::ranges::any_of(clips, [&](const bind::SessionClipFact& c) {
+			return std::ranges::find(pending_track_->tracks_before, c.output_id) == pending_track_->tracks_before.end();
+		});
+		if (!landed) {
+			pending_track_.reset();
+			return;
+		}
 	}
 	// It lands at the session index pressed, clamped into the session (`completeNewTrack`).
 	const bind::SessionFacts* const f = facts();
@@ -631,7 +651,9 @@ void SessionScene::show_scroll_position(int32_t x_scroll) const {
 	}
 	const timeline::BarsBeats b =
 	    timeline::TimelineState::bars_and_beats(static_cast<uint32_t>(x_scroll), one_bar, /*count_from_one=*/true);
-	base::notify::notice_text(std::format("{} : {} : {}", b.bar, b.beat, b.sub_beat));
+	using widgets::oled::detail::int_text;
+	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
+	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
 }
 
 Result SessionScene::rows_horizontal(int8_t offset, const UiContext& ctx) {
@@ -699,7 +721,7 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 			const bool to_grid = !facts()->grid_layout();
 			edits()->set_layout(to_grid);
 			if (!to_grid) {
-				pulse_clip_.reset(); // the rows have no pulse (legacy's `gridStopSelectedClipPulsing`)
+				stop_pulse(); // the rows have no pulse (legacy's `gridStopSelectedClipPulsing`)
 			}
 			base::notify::notice_text(to_grid ? "Grid" : "Rows");
 			return repaint();
@@ -815,12 +837,16 @@ Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx
 
 std::optional<uint32_t> SessionScene::next_timer() const {
 	std::optional<uint32_t> due = launch_.next_due_ms();
-	if (held_ && pulse_clip_ && facts() != nullptr && facts()->grid_layout()) {
+	if (pulse_running_) {
 		due = due ? std::min(*due, pulse_due_ms_) : pulse_due_ms_;
 	}
-	// A grid new track's preset being read: looked for each graphics routine, so its clip is taken (held, named) and
-	// drawn as it lands, as legacy's completion draws it.
-	if (pending_grid_track_) {
+	else if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout() && f->frontmost()) {
+		due = now_ms_; // the grid showing with the view current: the pulse starts at once (`focusRegained`)
+	}
+	// A new track's preset being read (the rows' or the grid's): looked for each graphics routine, so its clip is taken
+	// (held, named) and drawn as it lands, as legacy's completion took it; found only at the next press, a hold that
+	// began at the landing would read that press's release as a tap.
+	if (pending_grid_track_ || pending_track_) {
 		const uint32_t poll = now_ms_ + shell::kGraphicsRoutineMs;
 		due = due ? std::min(*due, poll) : poll;
 	}
@@ -892,15 +918,24 @@ bool SessionScene::frame_driven() const {
 	return f != nullptr && (f->session_playing() || f->arrangement_playing());
 }
 
+void SessionScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	// The shell's own clock: the interval since the last tick would count again the time an input routed at this
+	// tick's time already set, or lose what passed after an input routed between ticks (a hold landing then reads a
+	// long press as a tap).
+	now_ms_ = now_ms;
+	advance();
+}
+
 void SessionScene::tick(uint32_t dt_ms) {
 	now_ms_ += dt_ms;
+	advance();
+}
+
+void SessionScene::advance() {
 	land_pending_track();
 	follow_linear_recording();
 	(void)launch_.tick(now_ms_, record_held_);
-	while (held_ && pulse_clip_ && static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
-		pulse_step();
-		pulse_due_ms_ += 50;
-	}
+	advance_pulse();
 }
 
 void SessionScene::leds(widgets::core::LedFrame& frame) {
@@ -908,10 +943,11 @@ void SessionScene::leds(widgets::core::LedFrame& frame) {
 	using widgets::core::LedState;
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
-	(void)frame.set(static_cast<LedId>(ButtonId::Session), LedState{LedState::Kind::On, 0, 0});
-	// A held clip's track type blinks (legacy's `displayOutputName` with its blink, an audio track's none); with no
-	// clip held the type LEDs are out (`setCentralLEDStates`). KEYBOARD, SCALE and CROSS SCREEN are out either way.
-	// The hold's clip, or the clip a tap went into (legacy's transition leaves the blink up).
+	// SESSION is the knobs' LED, not the view's: `View::setModLedStates` lights it with the knobs on the song, puts it
+	// out with them on a held clip and blinks it while the arrangement records, and the scene leaves it to that. A held
+	// clip's track type blinks (legacy's `displayOutputName` with its blink, an audio track's none); with no clip held
+	// the type LEDs are out (`setCentralLEDStates`). KEYBOARD, SCALE and CROSS SCREEN are out either way. The hold's
+	// clip, or the clip a tap went into (legacy's transition leaves the blink up).
 	const std::optional<project::ClipAddress> blinking = held_ ? std::optional{held_->clip} : type_led_clip_;
 	std::optional<project::TrackKind> held_kind;
 	if (blinking && facts() != nullptr) {

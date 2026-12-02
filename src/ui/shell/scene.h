@@ -482,6 +482,15 @@ public:
 	/// @param dt_ms Milliseconds since this scene was last ticked.
 	virtual void tick(uint32_t dt_ms) {}
 
+	/// @brief The shell's tick, with the clock it ran at: @p now_ms, and @p dt_ms since this scene's last tick (0 for a
+	///        scene pushed since). A scene that keeps its own clock from its inputs' times (`UiContext::now_ms`) and
+	///        its ticks takes the absolute time here: an input routed at a tick's time, or between ticks, would
+	///        otherwise have the following interval counted again or lost. By default, `tick(dt_ms)`.
+	virtual void tick_at(uint32_t now_ms, uint32_t dt_ms) {
+		(void)now_ms;
+		tick(dt_ms);
+	}
+
 	/// @name Lifecycle
 	/// @{
 	/// @brief Called when this scene is pushed or otherwise becomes the top.

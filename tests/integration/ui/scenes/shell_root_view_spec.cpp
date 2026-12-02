@@ -27,6 +27,7 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -763,12 +764,15 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 });
 // clang-format on
 
+/// @brief The side rows legacy has yet to draw (`uiNeedsRendering`, `gui/ui/ui.cpp`).
+extern uint32_t whichSideRowsNeedRendering;
+
 namespace {
 
 /// @brief The session's root view as the shared shell's root, over the eight-clip song.
 bool open_session_root() {
-	setRootUILowLevel(&sessionRootForTest());
-	return sessionRootForTest().opened();
+	setRootUILowLevel(&sessionView);
+	return sessionView.opened();
 }
 
 /// @brief Whether the eight-clip song's audio clip (row 7) plays when nothing solos.
@@ -794,13 +798,13 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kSessionSceneKind);
-		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionRootForTest()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionView));
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
 		expect(stack().root()->kind()).to_equal(kSessionSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
-		expect(address(getCurrentUI())).to_equal(address(&sessionRootForTest()));
+		expect(address(getCurrentUI())).to_equal(address(&sessionView));
 	});
 
 	it("toggles from a status pad at the press, and gives a status pad to the menu over it, not the live path", _ {
@@ -809,10 +813,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		// Stopped, a status pad's press toggles its clip at once (the same-moment path).
 		const bool before = audio_clip_plays();
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
+		(void)sessionView.padAction(kDisplayWidth, 7, 64);
+		(void)sessionView.padAction(kDisplayWidth, 7, 0);
 		expect(audio_clip_plays()).to_equal(!before);
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.timerCallback();
 		// With a menu over the session the pad reaches the menu first, as every pad reaches the current UI: it does not
 		// take the session's live path, so the clip stays as it is at the press.
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
@@ -834,15 +838,49 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(shellRuntime().surfaces().owned_regions()).to_equal(session_scene().pad_regions());
 	});
 
+	it("asks legacy for its own redraw under a menu over it: a scroll the menu hands on moves the sidebar's pads", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		currentSong->persistentView.songViewYScroll = 0;
+		expect(open_session_root()).to_be_true();
+		(void)sessionView.timerCallback();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		(void)shellHostUI.timerCallback();
+		// The status column as the root view draws it for legacy (`renderSidebar`), packed per row.
+		const auto status_column = [] {
+			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			(void)sessionView.renderSidebar(0xFFFFFFFFu, image, nullptr);
+			std::vector<uint32_t> column;
+			for (int32_t y = 0; y < kDisplayHeight; y++) {
+				const RGB c = image[y][kDisplayWidth];
+				column.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
+			}
+			return column;
+		};
+		const std::vector<uint32_t> before = status_column();
+		clearPendingUIRendering();
+		// Legacy's session view scrolled under the song menu and drew at once (`SessionView::verticalScrollOneSquare`
+		// -> `uiNeedsRendering(this)`): the rows move one clip up, so the column moves with them.
+		(void)sessionView.verticalEncoderAction(1);
+		(void)shellHostUI.timerCallback();
+		expect(currentSong->persistentView.songViewYScroll).to_equal(1);
+		expect(whichSideRowsNeedRendering).to_equal(0xFFFFFFFFu);
+		std::vector<uint32_t> moved(before.begin() + 1, before.end());
+		moved.push_back(status_column().back());
+		expect(status_column()).to_equal(moved);
+		clearPendingUIRendering();
+		shellHostUI.closeNow();
+	});
+
 	it("answers the session view's own traits: the song's knobs, no clip screen, the session's type, triplets", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
-		expect(static_cast<int>(sessionRootForTest().getUIModControllableContext()))
+		expect(static_cast<int>(sessionView.getUIModControllableContext()))
 		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
-		expect(static_cast<const void*>(sessionRootForTest().toClipMinder())).to_equal(static_cast<const void*>(nullptr));
-		expect(static_cast<int>(sessionRootForTest().getUIType())).to_equal(static_cast<int>(UIType::SESSION));
-		expect(sessionRootForTest().supportsTriplets()).to_be_true();
+		expect(static_cast<const void*>(sessionView.toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(sessionView.getUIType())).to_equal(static_cast<int>(UIType::SESSION));
+		expect(sessionView.supportsTriplets()).to_be_true();
 	});
 
 	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
@@ -855,7 +893,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kSessionSceneKind);
-		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionRootForTest()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&sessionView));
 	});
 
 	it("names the held clip and its session index to the playback side, and keeps a used press from acting", _ {
@@ -864,8 +902,8 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		expect(static_cast<const void*>(sessionClipForLayout())).to_equal(static_cast<const void*>(nullptr));
 		expect(sessionClipIndexForLayout()).to_equal(-1);
-		(void)sessionRootForTest().padAction(3, 5, 64);
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.padAction(3, 5, 64);
+		(void)sessionView.timerCallback();
 		Clip* const held = sessionClipForLayout();
 		expect(static_cast<const void*>(held)).not_().to_equal(static_cast<const void*>(nullptr));
 		const int32_t index = sessionClipIndexForLayout();
@@ -873,11 +911,89 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		    .to_equal(static_cast<const void*>(held));
 		// The press used (the playback side's `performActionOnPadRelease = false`): its tap goes nowhere.
 		sessionKeepPressFromActing();
-		(void)sessionRootForTest().padAction(3, 5, 0);
-		(void)sessionRootForTest().timerCallback();
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.padAction(3, 5, 0);
+		(void)sessionView.timerCallback();
+		(void)sessionView.timerCallback();
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-		expect(address(getRootUI())).to_equal(address(&sessionRootForTest()));
+		expect(address(getRootUI())).to_equal(address(&sessionView));
+	});
+
+	it("leaves SESSION to the knobs: out under a UI opened over a held clip, lit again when the hold ends", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		(void)sessionView.timerCallback();
+		const auto session_led = [] { return indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::SESSION_VIEW)]; };
+		expect(session_led()).to_be_true();
+		// `View::setModLedStates`: the knobs on the held clip put SESSION out (`origin/main:src/deluge/gui/views/view.cpp`),
+		// and a UI opened over the view then (the preset browser, from LOAD and a type button) leaves it out.
+		(void)sessionView.padAction(3, 5, 64);
+		(void)sessionView.timerCallback();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		(void)shellHostUI.timerCallback();
+		expect(session_led()).to_be_false();
+		(void)getCurrentUI()->padAction(3, 5, 0);
+		shellHostUI.closeNow();
+		(void)sessionView.timerCallback();
+		expect(session_led()).to_be_true();
+	});
+
+	it("pulses the song's current clip in the grid with no clip held, and stops under a menu", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		currentSong->setCurrentClip(currentSong->live.clips.session_clips[0]);
+		expect(open_session_root()).to_be_true();
+		// The main pads as the root view draws them for legacy, packed.
+		const auto main_pads = [] {
+			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			(void)sessionView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
+			std::vector<uint32_t> pads;
+			for (int32_t y = 0; y < kDisplayHeight; y++) {
+				for (int32_t x = 0; x < kDisplayWidth; x++) {
+					const RGB c = image[y][x];
+					pads.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
+				}
+			}
+			return pads;
+		};
+		const auto after_ms = [](uint32_t ms) {
+			AudioEngine::audioSampleTimer += ms * (kSampleRate / 1000);
+			(void)sessionView.timerCallback();
+		};
+		// `SessionView::gridPulseSelectedClip`: its mode gate, `isUIModeWithinRange(pulseUIModes)`, holds with no mode
+		// up too, so the current clip pulses every `kPulseRate` (50 ms) from the layout's first focus.
+		after_ms(60);
+		const std::vector<uint32_t> first = main_pads();
+		after_ms(200);
+		expect(main_pads()).not_().to_equal(first);
+		// Under a menu the pulse stops (`gridCheckForPulseStop`: not the current UI): the pads hold still.
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		AudioEngine::audioSampleTimer += 60 * (kSampleRate / 1000);
+		(void)shellHostUI.timerCallback();
+		const std::vector<uint32_t> under = main_pads();
+		AudioEngine::audioSampleTimer += 200 * (kSampleRate / 1000);
+		(void)shellHostUI.timerCallback();
+		expect(main_pads()).to_equal(under);
+		shellHostUI.closeNow();
+	});
+
+	it("holds no clip once a UI over it closes that took the held pad's release", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_be_true();
+		(void)sessionView.padAction(3, 5, 64);
+		(void)sessionView.timerCallback();
+		expect(static_cast<const void*>(sessionClipForLayout())).not_().to_equal(static_cast<const void*>(nullptr));
+		// A UI opened over the session while the pad is held (the preset browser LOAD and a type button open), and the
+		// release reaching it: `SessionView::focusRegained` shows no held clip after (`selectedClipYDisplay = 255`).
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		(void)getCurrentUI()->padAction(3, 5, 0);
+		shellHostUI.closeNow();
+		(void)sessionView.timerCallback();
+		expect(static_cast<const void*>(sessionClipForLayout())).to_equal(static_cast<const void*>(nullptr));
+		expect(session_scene().idle()).to_be_true();
 	});
 
 	it("enters and leaves the song menu's macros config and MIDI learn, and answers the selected macro", _ {
@@ -886,10 +1002,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		sessionEnterMacrosConfigMode();
 		expect(sessionSelectedMacro()).to_equal(-1);
-		(void)sessionRootForTest().padAction(kDisplayWidth, 2, 64);
-		(void)sessionRootForTest().timerCallback();
-		(void)sessionRootForTest().padAction(kDisplayWidth, 2, 0);
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.padAction(kDisplayWidth, 2, 64);
+		(void)sessionView.timerCallback();
+		(void)sessionView.padAction(kDisplayWidth, 2, 0);
+		(void)sessionView.timerCallback();
 		expect(sessionSelectedMacro()).to_equal(2);
 		// Left, the selection stays for the next config, as legacy's `selectedMacro` does.
 		sessionExitMacrosConfigMode();
@@ -897,14 +1013,14 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		// Learning, a status pad is a learn target, not a launch: the clip stays as it is.
 		expect(sessionEnterMidiLearnMode()).to_be_true();
 		const bool before = audio_clip_plays();
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.padAction(kDisplayWidth, 7, 64);
+		(void)sessionView.padAction(kDisplayWidth, 7, 0);
+		(void)sessionView.timerCallback();
 		expect(audio_clip_plays()).to_equal(before);
 		sessionExitMidiLearnMode();
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 64);
-		(void)sessionRootForTest().padAction(kDisplayWidth, 7, 0);
-		(void)sessionRootForTest().timerCallback();
+		(void)sessionView.padAction(kDisplayWidth, 7, 64);
+		(void)sessionView.padAction(kDisplayWidth, 7, 0);
+		(void)sessionView.timerCallback();
 		expect(audio_clip_plays()).to_equal(!before);
 	});
 
@@ -914,7 +1030,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		using deluge::base::notify::Dirty;
 		(void)deluge::base::notify::dirty().drain();
-		sessionRequestRendering(&sessionRootForTest(), 0, 0xFFFFFFFF);
+		sessionRequestRendering(&sessionView, 0, 0xFFFFFFFF);
 		const auto asked = deluge::base::notify::dirty().drain();
 		expect(asked.has(Dirty::GridSidebar)).to_be_true();
 		expect(asked.has(Dirty::GridMain)).to_be_false();
@@ -942,10 +1058,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		shellHostUI.closeNow();
 		// The tempo moved past half a beat a minute: the screen shows it again, once.
 		(void)deluge::base::notify::dirty().drain();
-		sessionDisplayPotentialTempoChange(&sessionRootForTest());
-		sessionDisplayPotentialTempoChange(&sessionRootForTest());
+		sessionDisplayPotentialTempoChange(&sessionView);
+		sessionDisplayPotentialTempoChange(&sessionView);
 		(void)deluge::base::notify::dirty().drain();
-		sessionDisplayPotentialTempoChange(&sessionRootForTest());
+		sessionDisplayPotentialTempoChange(&sessionView);
 		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
 	});
 });

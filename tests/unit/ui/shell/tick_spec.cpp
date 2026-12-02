@@ -269,6 +269,7 @@ public:
 	}
 
 	bool is_grid_overlay() const override { return overlay; }
+	deluge::ui::shell::PadRegions pad_regions() const override { return regions.value_or(Scene::pad_regions()); }
 	bool passes_pads_beneath() const override { return passes_pads; }
 	bool occludes_grid() const override { return occludes; }
 	bool oled_transparent(SurfaceRole) const override { return transparent; }
@@ -279,6 +280,8 @@ public:
 	static constexpr int32_t kBoxX = 60, kBoxY = 20;
 
 	bool overlay = true, occludes = false, transparent = false;
+	/// What `pad_regions()` answers, or the scene's default when unset.
+	std::optional<deluge::ui::shell::PadRegions> regions;
 	/// What `passes_pads_beneath()` answers.
 	bool passes_pads = false;
 	/// What `input_transparent()` answers: a notice-like layer that takes no input.
@@ -443,6 +446,23 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(g.at(0, 0)).to_equal(kOverlayColour);
 		expect(g.at(1, 0)).to_equal(kBaseColour);
 		expect(g.at(17, 7)).to_equal(kBaseColour);
+	});
+
+	it("an overlay that draws a region draws all of it: the base shows only in the regions the overlay leaves", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		// `SaveUI::opened` clears the sidebar and the browser leaves it dark; `QwertyUI::drawKeys` clears the main pads
+		// before the keys: what an overlay answers for is its own, not the view's beneath with the overlay on top.
+		r.overlay.regions = deluge::ui::shell::PadRegions::Sidebar;
+		r.shell.init({kBase, 0});
+		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
+
+		r.shell.tick(0);
+		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
+		expect(g.at(0, 0)).to_equal(kOverlayColour);
+		expect(g.at(1, 0)).to_equal(kBaseColour);
+		expect(g.at(16, 0)).to_equal(RGB{});
+		expect(g.at(17, 7)).to_equal(RGB{});
 	});
 
 	it("greyout mask from the stack is applied", _ {

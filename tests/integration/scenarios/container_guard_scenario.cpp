@@ -31,6 +31,7 @@
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -43,7 +44,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/app.h"
@@ -505,7 +506,7 @@ InstrumentClip* makeSynthClip() {
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
-	Clip* clip = sessionView.createNewInstrumentClipAcquired(OutputType::SYNTH, kAppendY, &acquired);
+	Clip* clip = scenario_session::new_instrument_clip(OutputType::SYNTH, kAppendY, &acquired);
 	if (clip == nullptr) {
 		setupFailed("the new-clip gesture made no clip");
 		return nullptr;
@@ -550,7 +551,7 @@ InstrumentClip* makeKitClip() {
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = kit;
 	acquired.loadedFromFile = true;
-	Clip* clip = sessionView.createNewInstrumentClipAcquired(OutputType::KIT, kAppendY, &acquired);
+	Clip* clip = scenario_session::new_instrument_clip(OutputType::KIT, kAppendY, &acquired);
 	if (clip == nullptr) {
 		setupFailed("the new-clip gesture made no kit clip");
 		return nullptr;
@@ -765,7 +766,7 @@ bool setupLeg() {
 	}
 	if (g_leg == Leg::ModFxClone) {
 		// An audio track whose chain runs chorus with its depth above minimum, so the chorus is on.
-		Clip* clip = sessionView.createNewAudioClipForHarness(kAppendY);
+		Clip* clip = scenario_session::new_audio_clip(kAppendY);
 		if (clip == nullptr || clip->type != ClipType::AUDIO) {
 			return setupFailed("no audio clip");
 		}
@@ -794,7 +795,7 @@ bool setupLeg() {
 	switch (g_leg) {
 	case Leg::StutterHandoff: {
 		// An audio track to stutter before the kit takes the stutter over.
-		Clip* clip = sessionView.createNewAudioClipForHarness(kAppendY);
+		Clip* clip = scenario_session::new_audio_clip(kAppendY);
 		if (clip == nullptr || clip->type != ClipType::AUDIO) {
 			return setupFailed("no audio clip");
 		}
@@ -979,7 +980,7 @@ void editLeg() {
 		g_step = "cloneClip";
 		const int32_t index = currentSong->live.clips.session_clips.getIndexForClip(g_clip);
 		const int32_t y = index - currentSong->persistentView.songViewYScroll;
-		sessionView.cloneClip(static_cast<uint8_t>(y), static_cast<uint8_t>(y + 1));
+		scenario_session::clone_clip(static_cast<uint8_t>(y), static_cast<uint8_t>(y + 1));
 		break;
 	}
 	case Leg::Arrange: {

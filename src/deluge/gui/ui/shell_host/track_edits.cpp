@@ -9,7 +9,8 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/views/session_view.h"
+#include "gui/ui/shell_host/session_model.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
@@ -92,7 +93,7 @@ public:
 		}
 		// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
 		if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-			sessionView.completeChangeOutputType(type, instrument);
+			deluge::gui::session_model::complete_change_output_type(type, instrument, nullptr);
 			return {};
 		}
 		storage::PresetRequest request{
@@ -137,7 +138,7 @@ public:
 		Output* old = clip->output;
 		// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 		if (old->type == OutputType::MIDI_OUT || old->type == OutputType::CV) {
-			sessionView.completeNavigate(offset, old);
+			deluge::gui::session_model::complete_navigate(offset, old, nullptr);
 			return;
 		}
 		storage::PresetRequest request{

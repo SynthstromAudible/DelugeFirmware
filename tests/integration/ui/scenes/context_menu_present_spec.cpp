@@ -67,6 +67,22 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		expect(w.footer.has_value()).to_be_false();
 		expect(std::string{w.heading}).to_equal(text(String::STRING_FOR_AUDIO_SOURCE));
 	});
+
+	it("draws the macros' footer plain, as ConfigureSongMacros does, and the input selector's pointed", _ {
+		// `ConfigureSongMacros::renderOLED` draws the selected macro's kind from x 22 with no arrow;
+		// `AudioInputSelector::renderOLED` points an L arrow at the track's name from x 35.
+		constexpr std::array<uint8_t, 1> available{0};
+		cm::WindowText storage{};
+		const auto macros = cm::present_window(cm::descriptor(cm::DescriptorId::SongMacros),
+		                                       deluge::ui::scenes::menu::MenuContext{}, available, {}, storage);
+		expect(static_cast<int>(macros.footer_style))
+		    .to_equal(static_cast<int>(deluge::ui::widgets::oled::OptionFooter::Plain));
+		cm::WindowText source_storage{};
+		const auto source = cm::present_window(cm::descriptor(cm::DescriptorId::AudioSource),
+		                                       deluge::ui::scenes::menu::MenuContext{}, available, {}, source_storage);
+		expect(static_cast<int>(source.footer_style))
+		    .to_equal(static_cast<int>(deluge::ui::widgets::oled::OptionFooter::Pointed));
+	});
 });
 // clang-format on
 

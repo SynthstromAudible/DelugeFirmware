@@ -5,7 +5,7 @@
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -71,7 +71,8 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		ss::Rig rig;
 		g_rig = &rig;
 		g_playing = false;
-		ss::LegacySide legacy{enter_eight_clips};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide legacy{enter_eight_clips, popups};
 		legacy.enter();
 		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
 		expect(facts.clips()[7].active).to_equal(true);
@@ -102,10 +103,14 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		expect(kit_second.value_or(SessionClipFact{}).clip.clip_id).to_equal(clips[4].clip.clip_id);
 		expect(facts.clip_at(clips[3].output_id, 2).has_value()).to_equal(false);
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		for (size_t x = 0; x < tracks.size(); ++x) {
-			Output* legacy_track = sessionView.getOutputFromPad(static_cast<int32_t>(x), 0);
-			expect(tracks[x]).to_equal(legacy_track != nullptr ? legacy_track->id().value_or(0) : 0u);
+		// Legacy's grid order (`gridTrackIndexFromTrack`): the tracks with a clip, the last output first.
+		std::vector<uint32_t> legacy_order;
+		for (Output* o = currentSong->live.media.first_output; o != nullptr; o = o->next) {
+			if (o->getActiveClip() != nullptr) {
+				legacy_order.insert(legacy_order.begin(), o->id().value_or(0));
+			}
 		}
+		expect(std::vector<uint32_t>(tracks.begin(), tracks.end())).to_equal(legacy_order);
 	});
 
 	it("reads the sections' colours and repeats and the resting screen", _ {
@@ -120,24 +125,6 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		expect(screen.root_and_scale).not_().to_equal(std::string{});
 		expect(facts.any_soloing()).to_equal(false);
 		expect(facts.arrangement_playing()).to_equal(false);
-	});
-
-	it("draws a clip's row as legacy's rows layout draws it", _ {
-		ss::Rig rig{ss::SongKind::EightClips};
-		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)sessionView.renderMainPads(0xFF, PadLEDs::image, occupancy, true);
-		const auto clips = facts.clips();
-		for (size_t i = 0; i < clips.size(); ++i) {
-			const auto row = facts.row_image(clips[i].clip);
-			for (size_t x = 0; x < 16; ++x) {
-				const RGB legacy = PadLEDs::image[i][x];
-				expect(row.pads[x].r).to_equal(legacy.r);
-				expect(row.pads[x].g).to_equal(legacy.g);
-				expect(row.pads[x].b).to_equal(legacy.b);
-			}
-		}
 	});
 });
 // clang-format on

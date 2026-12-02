@@ -22,7 +22,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "host/chains/params.h"
@@ -399,7 +399,7 @@ Clip* MidiFollow::getSelectedClip() {
 	switch (uiType) {
 	case UIType::SESSION:
 		// if you're in session view, check if you're pressing a clip to control that clip
-		clip = sessionView.getClipForLayout();
+		clip = sessionClipForLayout();
 		break;
 	case UIType::ARRANGER:
 		clip = arrangerView.getClipForSelection();

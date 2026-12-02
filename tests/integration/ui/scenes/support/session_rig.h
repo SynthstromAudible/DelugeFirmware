@@ -27,7 +27,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/context_menu/clip_settings/new_clip_type.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -39,7 +38,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -103,7 +101,7 @@ using deluge::ui::shell::ButtonId;
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
 	char r = '?';
-	if (root == &sessionView || root == &sessionRootForTest()) {
+	if (root == &sessionView) {
 		r = 's';
 	}
 	else if (root == &arrangerView) {
@@ -155,10 +153,7 @@ inline std::string legacy_leds();
 
 inline std::string model_digest() {
 	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
-	// New Clip Type is the exception: its LEDs (the option's type, BACK) are the scene's picker's.
-	if (g_digest_leds
-	    && (getCurrentUI() == &sessionView || getCurrentUI() == &sessionRootForTest()
-	        || getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType)
+	if (g_digest_leds && getCurrentUI() == &sessionView
 	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
 		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), legacy_leds());
 	}
@@ -338,219 +333,11 @@ inline constexpr const char* kOtherRoot = "(another root view)";
 
 /// @brief Whether the session is still the root view (a transition has not opened another).
 [[nodiscard]] inline bool session_is_root() {
-	return getRootUI() == &sessionView || getRootUI() == &sessionRootForTest();
+	return getRootUI() == &sessionView;
 }
 
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
-
-/// @brief Legacy's `SessionView`, driven through its own hooks with legacy's held-button state set first, read back
-///        through its render hooks; its UI timer runs when a step's wait passes its time.
-class LegacySide final : public diff::Side {
-public:
-	/// @param enter_view Runs the view's entry for a case: a fresh song of the case's kind, the view opened on it.
-	explicit LegacySide(void (*enter_view)()) : enter_view_(enter_view) {}
-	/// @brief The popups this side records, which the scene side shares (one capture is the display at a time).
-	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() { return popups_; }
-
-	void enter() override {
-		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
-		reset_legacy_leds();
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		currentUIMode = UI_MODE_NONE;
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
-		// The view's own latches (held clip, section and pad-release markers, grid mode and presses): a fresh view.
-		std::destroy_at(&sessionView);
-		std::construct_at(&sessionView);
-		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
-		AudioEngine::audioSampleTimer = base_samples_;
-		// The view's MIDI learn state, which outlives a view: none held, the flash off.
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
-		view.thingPressedForMidiLearn = MidiLearn::NONE;
-		view.learnedThing = nullptr;
-		view.midiLearnFlashOn = false;
-		enter_view_();
-		loads_.begin();
-		(void)static_cast<UI&>(sessionView).opened();
-		if (after_enter != nullptr) {
-			after_enter();
-		}
-		popups_.clear();
-	}
-
-	/// @brief Run after each entry, when a case sets it: a mode the song menu enters (MIDI learn, the macros).
-	void (*after_enter)() = nullptr;
-
-	/// @brief One input to New Clip Type over the session, which hands its pads and buttons back to the view.
-	static void feed_picker(const diff::Step& s) {
-		UI* const ui = getCurrentUI();
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			(void)ui->buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				ui->selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)ui->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)ui->verticalEncoderAction(s.detents);
-			}
-			break;
-		default:
-			break;
-		}
-	}
-
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		advance(at_ms);
-		// Once the root is another view, or a UI is open over the session, the input is theirs. New Clip Type, the
-		// grid's new-track picker, takes it as the device hands it on: the scene's own picker answers it.
-		if (session_is_root() && getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType) {
-			feed_picker(s);
-			return;
-		}
-		if (!session_is_root() || getCurrentUI() != &sessionView) {
-			return;
-		}
-		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			if (s.button == ButtonId::Play) {
-				if (s.down) {
-					if (playbackHandler.playbackState != 0) {
-						playbackHandler.endPlayback();
-					}
-					else {
-						Rig::play();
-					}
-				}
-				break;
-			}
-			(void)sessionView.buttonAction(legacy_button(s.button), s.down);
-			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)sessionView.padAction(s.x, s.y, s.down ? 64 : 0);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				sessionView.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)sessionView.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)sessionView.verticalEncoderAction(s.detents);
-			}
-			break;
-		}
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		advance(at_ms);
-		(void)loads_.at(at_ms);
-		Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
-		if (timer.active && static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer) < 0) {
-			timer.active = false;
-			(void)sessionView.timerCallback();
-		}
-		// The horizontal zoom and scroll slides, which `PadLEDs` ends within a frame or two on the device and nothing
-		// runs here: their modes would refuse every later input. The scene draws the end state at once.
-		for (const uint32_t slide : {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL}) {
-			if (isUIModeActive(slide)) {
-				exitUIMode(slide);
-			}
-		}
-		// The view's graphics routine, as the device runs it each frame: its tick squares (painted from `PadLEDs`'
-		// slow-flash squares below) and its follow of a linear recording.
-		if (session_is_root() && getCurrentUI() == &sessionView) {
-			sessionView.graphicsRoutine();
-		}
-		// MIDI learn's flash, stepped once a frame and re-armed from it, as the scene's learn service steps it.
-		if (Timer& flash = uiTimerManager.getTimer(TimerName::MIDI_LEARN_FLASH);
-		    flash.active && static_cast<int32_t>(flash.triggerTime - AudioEngine::audioSampleTimer) <= 0) {
-			flash.active = false;
-			view.midiLearnFlash();
-		}
-		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		static_cast<UI&>(sessionView).renderOLED(deluge::hid::display::OLED::main);
-		// New Clip Type over the view: its window on the view's screen, the view's pads beneath (no greyout), as the
-		// scene draws its picker.
-		const bool picker_over = getCurrentUI() == &deluge::gui::context_menu::clip_settings::newClipType;
-		if (picker_over) {
-			getCurrentUI()->renderOLED(deluge::hid::display::OLED::main);
-		}
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)sessionView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)sessionView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		// The greyout as it stands at the end of its fade, in or out: nothing here runs `PadLEDs`' ramp, and the
-		// scene's shell greys at full strength at once; on the device both fade through that ramp.
-		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		if (getCurrentUI() != &sessionView && !picker_over) {
-			out.oled = kUiOverView;
-			out.pads = {};
-		}
-		if (!session_is_root()) {
-			out.oled = kOtherRoot;
-			out.pads = {};
-		}
-		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
-		popups_.clear();
-		return out;
-	}
-
-	/// @brief Back from the clip a case entered, as the clip view's way out runs (`ClipMinder::transitionToSession`):
-	///        the collapse or implode set up, then its end, the session the root again.
-	void come_back() {
-		if (session_is_root() && currentUIMode == UI_MODE_NONE) {
-			return; // nothing was entered
-		}
-		// Time passes in the clip view: the grid's pulse timer fires under the explode (or the other view) and stops
-		// the pulse, as it does on the device within a pulse's 50 ms.
-		if (Timer& pulse = uiTimerManager.getTimer(TimerName::SELECTED_CLIP_PULSE); pulse.active) {
-			pulse.active = false;
-			sessionView.gridPulseSelectedClip();
-		}
-		currentUIMode = UI_MODE_NONE;
-		sessionView.transitionToSessionView();
-		sessionView.finishedTransitioningHere();
-		currentUIMode = UI_MODE_NONE;
-	}
-
-private:
-	LoadSettler loads_;
-	static constexpr uint32_t kSamplesPerMs = 44;
-	void advance(uint32_t at_ms) { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
-	void (*enter_view_)();
-	deluge::ui::scenes::spec::PopupCapture popups_;
-	uint32_t base_samples_ = 0;
-};
 
 /// @brief `SessionScene` on a shell of its own over the fake board, read back from the fake's panel and grid. Pads take
 ///        the live path (they reach the scene at the press); the knob, control and learn services sit behind it in
@@ -707,14 +494,14 @@ public:
 		return out;
 	}
 
-	/// @brief Back from the clip a case entered: the clip view's way out (the host's collapse or implode, shared with
-	///        legacy), then the session the root again, the scene entered afresh on its shell as a root returns.
+	/// @brief Back from the clip a case entered: the clip view's way out (the host's collapse or implode), then the
+	///        session the root again, the scene entered afresh on its shell as a root returns.
 	void come_back() {
 		if (session_is_root() && currentUIMode == UI_MODE_NONE) {
 			return;
 		}
 		currentUIMode = UI_MODE_NONE;
-		sessionView.transitionToSessionView();
+		sessionTransitionToSessionView();
 		currentUIMode = UI_MODE_NONE;
 		setRootUILowLevel(&sessionView);
 		// As `ShellRootView::opened` re-roots its scene: the stack's root replaced, every surface repainted.
@@ -769,7 +556,7 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `SessionScene` hosted as a legacy root view (`sessionRootForTest`, `gui/views/session_root.h`) on the
+/// @brief `SessionScene` hosted as the session view (`sessionView`, `gui/views/session_root.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (the shell's screen, the pads
 ///        through the pad driver, greyout included), with the LEDs legacy's indicators hold.
@@ -832,9 +619,9 @@ public:
 		std::construct_at(&scene);
 		deluge::gui::ui::wireShellGuestServices();
 		scene.reset();
-		setRootUILowLevel(&sessionRootForTest());
-		(void)sessionRootForTest().opened();
-		(void)sessionRootForTest().timerCallback();
+		setRootUILowLevel(&sessionView);
+		(void)sessionView.opened();
+		(void)sessionView.timerCallback();
 		if (after_enter != nullptr) {
 			after_enter();
 		}
@@ -843,10 +630,10 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		if (!session_is_root() || getCurrentUI() != &sessionRootForTest()) {
+		if (!session_is_root() || getCurrentUI() != &sessionView) {
 			return;
 		}
-		auto& root = sessionRootForTest();
+		auto& root = sessionView;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
@@ -886,7 +673,7 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		auto& root = sessionRootForTest();
+		auto& root = sessionView;
 		if (session_is_root()) {
 			(void)root.timerCallback();
 		}

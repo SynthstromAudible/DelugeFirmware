@@ -48,7 +48,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
@@ -86,6 +86,7 @@
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include <optional>
 #include <utility>
@@ -786,7 +787,9 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
 		expect(getRootUI()).to_equal(&sessionView);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(shellHostUI.shell().stack().depth()).to_equal(0u); // closed now, not at the next tick
+		// The menu closed now, not at the next tick: the session's scene is all the shell holds, its root.
+		expect(shellHostUI.shell().stack().depth()).to_equal(1u);
+		expect(shellHostUI.shell().stack().top().kind()).to_equal(deluge::ui::scenes::session::kSessionSceneKind);
 
 		GlobalGuestGuard::empty_guest_stack();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = 0;

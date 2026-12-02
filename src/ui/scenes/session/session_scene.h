@@ -12,6 +12,7 @@
 
 #include "project/clip_address.h"
 #include "project/track_kind.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
@@ -134,6 +135,9 @@ public:
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
+	/// @brief Input back after a UI over the view took it (`SessionView::focusRegained`): a clip held then is held no
+	///        more (`selectedClipYDisplay = 255`, `setCentralLEDStates`), its release having gone to that UI.
+	void on_resume() override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief Legacy's `getGreyoutColsAndRows`: in the record-arming view every column but the status column, over
 	///        the rows whose clip is not record-armed; while the arrangement plays, the sidebar.
@@ -143,8 +147,19 @@ public:
 	[[nodiscard]] bool frame_driven() const override;
 	/// @brief The timers, a new track landing, and the screen following a linear recording.
 	void tick(uint32_t dt_ms) override;
+	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 
 	[[nodiscard]] const std::optional<HeldClip>& held_clip() const { return held_; }
+	/// @brief Whether MIDI learn is on, held LEARN's or the song menu's.
+	[[nodiscard]] bool learning() const;
+	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
+	[[nodiscard]] bool idle() const;
+	/// @brief The arranger's pressed instance handed over as the rows layout's held clip (legacy's writes into the
+	///        session's held-clip fields after `goToSongView`): @p clip held by the pad (@p x, @p y), on row @p row,
+	///        its release doing nothing more.
+	void take_held_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t row) {
+		hold(HeldClip{.clip = clip, .x = x, .y = y, .row = row, .since_ms = now_ms_, .release_acts = false});
+	}
 	/// @brief The held clip's release does nothing more (legacy's `performActionOnPadRelease = false`, which the
 	///        playback side and the gold knobs set once the press has been used).
 	void keep_press_from_acting() {
@@ -153,6 +168,10 @@ public:
 		}
 	}
 	/// @brief The grid layout as the present step draws it.
+	/// @brief The session's pads as the scene draws them now, main and sidebar, for a transition into or out of a clip
+	///        (legacy's `renderMainPads` and `renderSidebar` into `PadLEDs::imageStore`, and `renderRow` for one row of
+	///        the rows layout's collapse).
+	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	[[nodiscard]] views::grid::SessionGrid present_grid() const;
 	/// @brief The playhead: in the grid, the launch countdown over the top row (legacy's
 	///        `potentiallyRenderClipLaunchPlayhead`, with the community setting on); in the rows, each clip's tick
@@ -186,7 +205,12 @@ private:
 	void grid_select(project::ClipAddress clip, const shell::UiContext& ctx);
 	void grid_end_press();
 	void grid_default_mode();
+	/// @brief The grid's selected-clip pulse on the scene's clock (`SessionView::gridPulseSelectedClip` on its timer):
+	///        started whenever the grid shows with the view current, one step each time its 50 ms come due.
+	void advance_pulse();
 	void pulse_step();
+	/// @brief Stop the pulse, forgetting its clip and colour (`gridStopSelectedClipPulsing`).
+	void stop_pulse();
 	void restart_pulse(project::ClipAddress clip);
 	/// @brief New Clip Type opened from the grid's new-track pad (@p x, @p y), when the column before it holds a track.
 	/// @return Whether it opened.
@@ -232,13 +256,13 @@ private:
 	void land_pending_track();
 	/// @brief The rows' screen moved on to a linear recording past its right edge, and back when it ends.
 	void follow_linear_recording();
-	/// @brief No hold, no arming view, X not held, not learning: legacy's `UI_MODE_NONE`.
-	[[nodiscard]] bool idle() const;
+	/// @brief The time-based state moved on to `now_ms_`: a landed track taken, a linear recording followed, the
+	///        launches' timers and the selected clip's pulse stepped.
+	void advance();
 	shell::Result session_button(bool on, const shell::UiContext& ctx);
 	/// @name MIDI learn and the macros (`session/learn.cpp`)
 	/// @{
 	/// @brief MIDI learn is engaged, held or from the song menu.
-	[[nodiscard]] bool learning() const;
 	/// @brief Learn's flash is in its on phase.
 	[[nodiscard]] bool learn_flash() const;
 	/// @brief @p target is what learn holds.
@@ -316,6 +340,7 @@ private:
 	widgets::grid::GridMode grid_mode_ = widgets::grid::GridMode::Edit;
 	widgets::grid::GridMode grid_mode_selected_ = widgets::grid::GridMode::Edit;
 	bool grid_mode_used_ = false;
+	bool pulse_running_ = false; ///< legacy's `gridSelectedClipPulsing`
 	std::optional<project::ClipAddress> pulse_clip_;
 	RGB pulse_colour_{};
 	int32_t pulse_progress_ = 0;

@@ -47,6 +47,7 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "session_clips.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/load/cancel_result.h"
@@ -59,7 +60,7 @@
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -306,7 +307,7 @@ void runTick() {
 		changeRootUI(&sessionView);
 		// Give the song its sample BEFORE the save, through the same gesture the session view's own
 		// new-audio-clip does. The saved document then names the file, and loading it back has to bind it.
-		if (auto* clip = static_cast<AudioClip*>(sessionView.createNewAudioClipForHarness(0)); clip != nullptr) {
+		if (auto* clip = static_cast<AudioClip*>(scenario_session::new_audio_clip(0)); clip != nullptr) {
 			clip->sampleHolder.filePath = kSongSample;
 			(void)clip->sampleHolder.loadFile(false, false, true);
 			clip->syncSampleRecordFromEngine(); // the save writes the clip's record, not the holder

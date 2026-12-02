@@ -46,7 +46,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
@@ -80,6 +80,7 @@
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
+#include "ui/scenes/session/session_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
 #include <algorithm>
@@ -104,52 +105,75 @@ DELUGE_SCENARIO_DECLARE(preset_load);
 /// Drives SessionView's and ArrangerView's acquisition gestures for the AQ legs: the private state a pad or encoder
 /// handler reads is written as a user's press leaves it, and then the handler itself is called.
 class PresetAcquireProbe {
+	/// @brief The track kind the scene asks the host for, for @p type.
+	static deluge::project::TrackKind kindOf(OutputType type) {
+		using deluge::project::TrackKind;
+		switch (type) {
+		case OutputType::KIT:
+			return TrackKind::KIT;
+		case OutputType::MIDI_OUT:
+			return TrackKind::MIDI_OUT;
+		case OutputType::CV:
+			return TrackKind::CV;
+		case OutputType::AUDIO:
+			return TrackKind::AUDIO;
+		default:
+			return TrackKind::SYNTH;
+		}
+	}
+
 public:
-	/// An empty pad pressed in Rows layout: the new-track gesture, making a track of @p type.
-	static void pressEmptyRow(int32_t yDisplay, OutputType type = OutputType::SYNTH, int32_t velocity = 1) {
+	/// An empty pad pressed in Rows layout: the new-track gesture, making a track of @p type (the session scene's
+	///        call into the host for it).
+	static void pressEmptyRow(int32_t yDisplay, OutputType type = OutputType::SYNTH, int32_t /*velocity*/ = 1) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
-		FlashStorage::defaultUseLastClipType = true;
-		sessionView.lastTypeCreated = type;
-		(void)sessionView.padAction(0, yDisplay, velocity);
+		(void)deluge::gui::shell_host::session_edits().create_clip(
+		    kindOf(type), deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
 
-	/// The pad at @p yDisplay let go, in Rows layout.
-	static void releaseRow(int32_t yDisplay) { (void)sessionView.padAction(0, yDisplay, 0); }
+	/// The pad at @p yDisplay let go, in Rows layout: the scene's press, nothing of the host's.
+	static void releaseRow(int32_t /*yDisplay*/) {}
+
+	/// An empty row's pad pressed on the session view, which makes a synth track there (its press, ticked).
+	static void pressRowOnView(int32_t yDisplay) {
+		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+		currentSong->persistentView.songViewYScroll = 0;
+		FlashStorage::defaultUseLastClipType = false;
+		FlashStorage::defaultNewClipType = OutputType::SYNTH;
+		(void)sessionView.padAction(0, yDisplay, 64);
+		(void)sessionView.timerCallback();
+	}
+
+	/// The session view's row pad at @p yDisplay let go (its release, ticked).
+	static void releaseRowOnView(int32_t yDisplay) {
+		(void)sessionView.padAction(0, yDisplay, 0);
+		(void)sessionView.timerCallback();
+	}
 
 	/// Let go of whatever clip press a gesture left held, and go back to Rows layout.
 	static void releasePress() {
-		sessionView.clipPressEnded();
-		sessionView.gridResetPresses(true, true);
 		currentUIMode = UI_MODE_NONE;
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 	}
 
-	/// @p source's grid pad copied into the first empty track column, in its own section.
+	/// @p source copied onto the grid's new-track column, in its own section (the scene's call into the host).
 	static bool cloneIntoEmptyColumn(Clip* source) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		currentUIMode = UI_MODE_NONE;
-		const Cartesian from = sessionView.gridXYFromClip(*source);
-		const auto column = static_cast<int32_t>(sessionView.gridTrackCount());
-		if (from.x < 0 || from.y < 0 || column >= kDisplayWidth) {
-			return false;
-		}
-		sessionView.gridClonePad(from.x, from.y, column, from.y);
+		(void)deluge::gui::shell_host::session_edits().clone_clip(
+		    deluge::project::ClipAddress{.clip_id = source->id()},
+		    deluge::ui::scenes::bind::ClipPlace{.section = static_cast<uint8_t>(source->section())});
 		return true;
 	}
 
-	/// The select encoder turned while @p clip's grid pad is held.
+	/// The select encoder turned while @p clip's grid pad is held: its track's preset stepped (the scene's call into
+	///        the host).
 	static bool turnInGrid(Clip* clip, int8_t offset) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		const Cartesian xy = sessionView.gridXYFromClip(*clip);
-		sessionView.gridFirstPressedX = xy.x;
-		sessionView.gridFirstPressedY = xy.y;
-		if (sessionView.getClipForLayout() != clip) {
-			return false;
-		}
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
-		sessionView.selectEncoderAction(offset);
+		deluge::gui::shell_host::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = clip->id()},
+		                                                       offset);
 		return true;
 	}
 
@@ -1876,22 +1900,23 @@ bool actAcquire() {
 		changeRootUI(&sessionView);
 		g_tapRow = emptyRow();
 		g_tapReleased = false;
-		PresetAcquireProbe::pressEmptyRow(g_tapRow);
+		PresetAcquireProbe::pressRowOnView(g_tapRow);
 		if (g_aqAct != 1) {
 			if (g_aqAct == 2) {
 				AudioEngine::audioSampleTimer += kShortPressTime + 1;
 			}
-			PresetAcquireProbe::releaseRow(g_tapRow);
+			PresetAcquireProbe::releaseRowOnView(g_tapRow);
 			g_tapReleased = true;
 			if (!deluge::gui::presetAcquirer.inFlight()) {
 				g_report.fail("AQ-TAP the acquisition landed before the pad was let go, so nothing was tested");
 			}
 		}
 		if (g_aqAct == 3) {
-			(void)sessionView.padAction(0, 0, 1);
+			(void)sessionView.padAction(0, 0, 64);
+			(void)sessionView.timerCallback();
 		}
 		if (g_aqAct == 4) {
-			PresetAcquireProbe::pressEmptyRow(g_tapRow + 1);
+			PresetAcquireProbe::pressRowOnView(g_tapRow + 1);
 		}
 		return true;
 	case Leg::AqClone:
@@ -2254,9 +2279,14 @@ void checkAcquireAct() {
 		const size_t wantAdded = (g_aqAct == 4) ? 2 : 1;
 		// The queued act's held press is the second track's; every other act's press is the only track's.
 		Clip* const made = (added.size() == wantAdded) ? added[wantAdded - 1] : nullptr;
+		// The session scene takes what landed at its tick: held while its pad is down, entered after a tap (the
+		// host's transition into the clip), nothing after a long press let go.
+		(void)sessionView.timerCallback();
+		const auto& sessionHeld = deluge::ui::scenes::session::session_scene().held_clip();
 		const bool current = made != nullptr && currentSong->getCurrentClip() == made;
 		const bool entered = current && currentUIMode == UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		const bool held = current && currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		const bool held = made != nullptr && sessionHeld && sessionHeld->clip.clip_id == made->id();
+		const bool otherHeld = sessionHeld && (made == nullptr || sessionHeld->clip.clip_id != made->id());
 		printf("AQ-TAP gesture=%s clipsAdded=%d released=%d entered=%d held=%d mode=%d runs=%d name=%s\n",
 		       kTapGestures[g_aqAct], static_cast<int32_t>(added.size()), g_tapReleased ? 1 : 0, entered ? 1 : 0,
 		       held ? 1 : 0, static_cast<int>(currentUIMode), runs,
@@ -2274,8 +2304,7 @@ void checkAcquireAct() {
 			g_report.fail(
 			    "AQ-TAP a new-track pad let go slowly before its preset landed entered or held the clip once it did");
 		}
-		else if (g_aqAct == 3
-		         && (currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW || currentSong->getCurrentClip() == made)) {
+		else if (g_aqAct == 3 && (!otherHeld || entered)) {
 			g_report.fail(
 			    "AQ-TAP a new-track tap whose preset landed while another clip was held took the UI from that "
 			    "gesture");
@@ -2285,9 +2314,13 @@ void checkAcquireAct() {
 			    "AQ-TAP a queued new-track press still held when its preset landed did not hold its own clip: "
 			    "the first track's completion took its press");
 		}
-		if (g_aqAct == 1) {
-			PresetAcquireProbe::releaseRow(g_tapRow);
+		if (g_aqAct == 1 || g_aqAct == 4) {
+			PresetAcquireProbe::releaseRowOnView(g_aqAct == 4 ? g_tapRow + 1 : g_tapRow);
 		}
+		if (g_aqAct == 3) {
+			PresetAcquireProbe::releaseRowOnView(0);
+		}
+		deluge::ui::scenes::session::session_scene().reset();
 		PresetAcquireProbe::releasePress();
 		changeRootUI(&sessionView);
 		currentUIMode = UI_MODE_NONE;

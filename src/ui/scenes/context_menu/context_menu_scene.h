@@ -25,6 +25,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 
@@ -47,7 +48,8 @@ namespace deluge::ui::scenes::context_menu {
 /// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
 /// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
 /// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
-/// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from `session_view.cpp`.
+/// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from
+/// `origin/main:src/deluge/gui/views/session_view.cpp`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
@@ -205,6 +207,8 @@ struct Descriptor {
 	///                ignored by a hook returning a static or model-owned string.
 	/// @return The footer text, or nothing for none.
 	FooterFn footer = nullptr;
+	/// @brief How the footer is drawn: `AudioInputSelector`'s arrow by default, `ConfigureSongMacros`' plain line.
+	deluge::ui::widgets::oled::OptionFooter footer_style = deluge::ui::widgets::oled::OptionFooter::Pointed;
 
 	/// @brief `isCurrentOptionAvailable()`, or null for a menu whose every option always is.
 	///

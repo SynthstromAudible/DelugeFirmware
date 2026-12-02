@@ -24,6 +24,7 @@ deluge::ui::views::oled::ContextMenuWindow present_window(const Descriptor& d, c
 	    .selected = sel.option,
 	    .first = sel.scroll,
 	    .footer = d.footer != nullptr ? d.footer(ctx, std::span{text.footer}) : std::nullopt,
+	    .footer_style = d.footer_style,
 	};
 }
 

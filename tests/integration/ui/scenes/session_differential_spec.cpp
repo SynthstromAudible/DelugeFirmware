@@ -124,9 +124,16 @@ std::vector<LedgerCase> cases() {
 		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row, mode});
 	};
 	// A case whose synth or kit reads its preset off the card, which lands across its waits.
-	auto add_loading = [&](std::string name, K song, int row, Steps steps) {
-		out.push_back({{.name = std::move(name), .steps = std::move(steps.s)}, song, row, Mode::None, true});
+	auto add_loading = [&](std::string name, K song, int row, Steps steps, diff::Mask mask = {}) {
+		out.push_back(
+		    {{.name = std::move(name), .steps = std::move(steps.s), .mask = mask}, song, row, Mode::None, true});
 	};
+	// The grid's new track, selected where it lands at (6, 7): legacy draws it in the pulse's colour, reset to black by
+	// `gridSelectClipForPulsing`, and the capture rig that froze these frames never fired `SELECTED_CLIP_PULSE`, so
+	// that pad stays black in them; the scene pulses it every 50 ms, as the device does (x86 s01-session-grid). Left
+	// out for these cases alone (a rig artifact, no D-row).
+	diff::Mask unfired_pulse;
+	unfired_pulse.mask_pad(6, 7, 0);
 	// S1-S5: the status pads.
 	add("status_tap", K::EightClips, 1, Steps{}.pad(16, 7).pad(16, 6).pad(16, 7));
 	add("status_shift", K::EightClips, 2, Steps{}.hold(ButtonId::Shift).pad(16, 5).release(ButtonId::Shift));
@@ -249,15 +256,18 @@ std::vector<LedgerCase> cases() {
 	add("grid_new_track_gap", K::EightClips, 75, Steps{}.layout().pad(17, 7).pad(7, 7).pad(0, 0));
 	// A synth or kit reads its preset off the card first: each case gives it 400 ms to land.
 	add_loading("grid_new_track_synth", K::EightClips, 75,
-	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).wait(400).up(6, 7).pad(1, 1));
+	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).wait(400).up(6, 7).pad(1, 1),
+	            unfired_pulse);
 	// F1: a synth or kit that lands after its pad is up is selected, not left held, whether a type button or the
 	// pad's release chose it.
 	add_loading("grid_new_track_synth_let_go", K::EightClips, 75,
-	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).up(6, 7).wait(400).pad(1, 1));
+	            Steps{}.layout().pad(17, 7).down(6, 7).tap(ButtonId::Synth).up(6, 7).wait(400).pad(1, 1),
+	            unfired_pulse);
 	add_loading("grid_new_track_synth_release", K::EightClips, 75,
-	            Steps{}.layout().pad(17, 6).down(6, 7).up(6, 7).wait(400).pad(1, 1));
+	            Steps{}.layout().pad(17, 6).down(6, 7).up(6, 7).wait(400).pad(1, 1), unfired_pulse);
 	add_loading("grid_new_track_kit_launch", K::EightClips, 75,
-	            Steps{}.layout().pad(17, 7).down(6, 7).turn(EncoderRole::Select, 1).up(6, 7).wait(400).pad(0, 0));
+	            Steps{}.layout().pad(17, 7).down(6, 7).turn(EncoderRole::Select, 1).up(6, 7).wait(400).pad(0, 0),
+	            unfired_pulse);
 	// S82-S84: macros and learn.
 	add("learn_held", K::EightClips, 85, Steps{}.hold(ButtonId::Learn).pad(16, 7).pad(17, 6).release(ButtonId::Learn));
 	add("learn_held_input", K::EightClips, 85,
@@ -424,24 +434,6 @@ std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
 }
 
-/// @brief Legacy's entry to @p mode, as the song menu's item enters it.
-void (*legacy_mode(Mode mode))() {
-	switch (mode) {
-	case Mode::MenuLearn:
-		return +[] { (void)sessionView.enterMidiLearnMode(); };
-	case Mode::MenuLearnGrid:
-		return +[] {
-			currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-			(void)sessionView.enterMidiLearnMode();
-		};
-	case Mode::Macros:
-		return +[] { sessionView.enterMacrosConfigMode(); };
-	case Mode::None:
-		break;
-	}
-	return nullptr;
-}
-
 /// @brief The scene's entry to @p mode, which the song menu's item reaches through `SongActions`.
 void (*scene_mode(Mode mode))() {
 	switch (mode) {
@@ -458,22 +450,6 @@ void (*scene_mode(Mode mode))() {
 		break;
 	}
 	return nullptr;
-}
-
-/// @brief Play @p lc into @p legacy, a frame after each step.
-void play_into(const LedgerCase& lc, ss::LegacySide& legacy) {
-	g_song = lc.song;
-	ss::g_settle_loads = lc.loads;
-	legacy.after_enter = legacy_mode(lc.mode);
-	legacy.enter();
-	uint32_t at = diff::kFirstFrameMs;
-	(void)legacy.frame(at);
-	for (const diff::Step& s : lc.c.steps) {
-		at += 1;
-		legacy.feed(s, at);
-		at += s.wait_ms;
-		(void)legacy.frame(at);
-	}
 }
 
 /// @brief A seeded walk over the view's whole input: every pad, the buttons the view and its services take, the three
@@ -607,7 +583,6 @@ struct Exit {
 	const char* name;
 	Mode mode;
 	Steps before;
-	void (*legacy_exit)();
 	void (*scene_exit)();
 	Steps after;
 };
@@ -615,148 +590,16 @@ struct Exit {
 std::vector<Exit> mode_exits() {
 	return {
     {"learn from the grid's edit mode", Mode::MenuLearnGrid, Steps{}.pad(17, 6),
-     +[] { sessionView.exitMidiLearnMode(); },
      +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.pad(1, 7)},
-    {"learn in the rows", Mode::MenuLearn, Steps{}.down(16, 2), +[] { sessionView.exitMidiLearnMode(); },
+    {"learn in the rows", Mode::MenuLearn, Steps{}.down(16, 2),
      +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.up(16, 2).pad(16, 2)},
     {"macros back to the rows", Mode::Macros, Steps{}.pad(16, 3).pad(0, 7),
-     +[] { sessionView.exitMacrosConfigMode(); },
      +[] { deluge::ui::scenes::session::session_scene().exit_macros_config(); }, Steps{}.pad(3, 7)},
 };
 }
 
 describe session_differential("scenes/session SessionScene against SessionView's frames", $ {
 	write_presets_once();
-	it("plays every open case into legacy, stopped and playing, which shows a frame for each step", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		ss::LegacySide legacy{enter_legacy_view};
-		for (const bool playing : {false, true}) {
-			g_playing = playing;
-			for (const LedgerCase& lc : cases()) {
-				if (!ported(lc)) {
-					play_into(lc, legacy);
-				}
-				expect(lc.ledger_row).to_be_greater_than(0);
-			}
-		}
-		g_playing = false;
-		g_rig = nullptr;
-	});
-
-	it("agrees with legacy on every ported case, stopped and playing", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		for (const bool playing : {false, true}) {
-			g_playing = playing;
-			for (const LedgerCase& lc : cases()) {
-				if (!ported(lc)) {
-					continue;
-				}
-				g_song = lc.song;
-				ss::g_settle_loads = lc.loads;
-				legacy.after_enter = legacy_mode(lc.mode);
-				scene.after_enter = scene_mode(lc.mode);
-				diff::Case c = lc.c;
-				c.name += playing ? " (playing)" : " (stopped)";
-				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
-			}
-		}
-		g_playing = false;
-		g_rig = nullptr;
-	});
-
-	it("agrees with legacy on seeded walks over the whole input, both songs, stopped and playing", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		for (const bool playing : {false, true}) {
-			g_playing = playing;
-			for (uint32_t seed = 1; seed <= 8; ++seed) {
-				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
-					g_song = song;
-					diff::Case c{.name = std::format("walk {} {} ({})", seed, song == ss::SongKind::Boot ? "boot" : "eight",
-					                                 playing ? "playing" : "stopped"),
-					             .steps = walk(seed * 2 + (song == ss::SongKind::Boot ? 1 : 0), 60)};
-					expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
-				}
-			}
-		}
-		g_playing = false;
-		g_rig = nullptr;
-	});
-
-	it("agrees with legacy on every ported case through the session's root view on the shared shell, LEDs included", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::ShimSide shim{enter_legacy_view, legacy.popups()};
-		ss::g_digest_leds = true;
-		for (const bool playing : {false, true}) {
-			g_playing = playing;
-			for (const LedgerCase& lc : cases()) {
-				// Transposing shows the new root note as a popup unless `getRootUI() == &sessionView` (`Song`'s own
-				// arm, an outside caller): the hosted view is that object from the flip on, compared there.
-				if (!ported(lc) || lc.c.name == "transpose") {
-					continue;
-				}
-				g_song = lc.song;
-				ss::g_settle_loads = lc.loads;
-				legacy.after_enter = legacy_mode(lc.mode);
-				shim.after_enter = scene_mode(lc.mode);
-				diff::Case c = lc.c;
-				c.name += playing ? " (playing, root view)" : " (stopped, root view)";
-				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
-			}
-		}
-		ss::g_digest_leds = false;
-		g_playing = false;
-		g_rig = nullptr;
-	});
-
-	it("records legacy's frames, LEDs and launch log for every case and walk, stopped and playing, when asked to", _ {
-		ss::g_settle_loads = false;
-		const char* const out = std::getenv("SESSION_ORACLE_OUT");
-		if (out == nullptr || *out == '\0') {
-			return; // freezing is a one-off: `SESSION_ORACLE_OUT=<dir>` writes the files
-		}
-		ss::Rig rig;
-		g_rig = &rig;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::g_digest_leds = true;
-		const auto write = [&](const diff::Case& c) {
-			std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(c.name)}
-			    << diff::frozen_encode(diff::record(c, legacy));
-		};
-		for (const bool playing : {false, true}) {
-			g_playing = playing;
-			for (const LedgerCase& lc : cases()) {
-				g_song = lc.song;
-				ss::g_settle_loads = lc.loads;
-				legacy.after_enter = legacy_mode(lc.mode);
-				write(diff::Case{.name = run_name(lc.c.name, playing), .steps = lc.c.steps});
-			}
-			ss::g_settle_loads = false;
-			legacy.after_enter = nullptr;
-			for (uint32_t seed = 1; seed <= 8; ++seed) {
-				for (const ss::SongKind song : {ss::SongKind::EightClips, ss::SongKind::Boot}) {
-					g_song = song;
-					write(walk_case(seed, song, playing));
-				}
-			}
-		}
-		ss::g_digest_leds = false;
-		g_playing = false;
-		g_rig = nullptr;
-	});
-
 	it("holds legacy's frames frozen for every ported case and walk, one frame before the steps and one after each", _ {
 		for (const bool playing : {false, true}) {
 			for (const LedgerCase& lc : cases()) {
@@ -806,7 +649,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				g_song = lc.song;
 				ss::g_settle_loads = lc.loads;
 				scene.after_enter = scene_mode(lc.mode);
-				compare(diff::Case{.name = run_name(lc.c.name, playing), .steps = lc.c.steps});
+				compare(diff::Case{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask});
 			}
 			ss::g_settle_loads = false;
 			scene.after_enter = nullptr;
@@ -831,8 +674,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		for (const bool playing : {false, true}) {
 			g_playing = playing;
 			for (const LedgerCase& lc : cases()) {
-				// Transposing pops the root note up unless `getRootUI() == &sessionView`: compared from the flip on.
-				if (!ported(lc) || lc.c.name == "transpose") {
+				if (!ported(lc)) {
 					continue;
 				}
 				const std::string name = run_name(lc.c.name, playing);
@@ -844,95 +686,12 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				ss::g_settle_loads = lc.loads;
 				shim.after_enter = scene_mode(lc.mode);
 				diff::FrozenSide legacy{*frames};
-				const diff::Case c{.name = name + " (root view)", .steps = lc.c.steps};
+				const diff::Case c{.name = name + " (root view)", .steps = lc.c.steps, .mask = lc.c.mask};
 				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
 			}
 		}
 		ss::g_digest_leds = false;
 		g_playing = false;
-		g_rig = nullptr;
-	});
-
-	it("comes back from each kind of clip view in either layout with the session's scroll, layout and current clip as they were", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		g_song = ss::SongKind::EightClips;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		const std::vector<Way> ways = back_ways();
-		for (const Way& way : ways) {
-			g_prepare = way.prepare;
-			diff::Frame back[2];
-			int i = 0;
-			for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
-				side->enter();
-				uint32_t at = diff::kFirstFrameMs;
-				(void)side->frame(at);
-				for (const diff::Step& step : way.steps.s) {
-					side->feed(step, ++at);
-					at += step.wait_ms;
-					(void)side->frame(at);
-				}
-				at += 1;
-				if (side == &legacy) {
-					legacy.come_back();
-				}
-				else {
-					scene.come_back();
-				}
-				back[i++] = side->frame(at + 1);
-			}
-			const std::string name = way.name;
-			if (const char* out = std::getenv("SESSION_ORACLE_OUT"); out != nullptr && *out != '\0') {
-				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name("back " + name)}
-				    << diff::frozen_encode({back[0]});
-			}
-			expect(name + " " + back[1].model).to_equal(name + " " + back[0].model);
-			expect(name + "\n" + diff::describe_pads(back[1], {})).to_equal(name + "\n" + diff::describe_pads(back[0], {}));
-			expect(name + "\n" + back[1].oled).to_equal(name + "\n" + back[0].oled);
-			expect(back[0].model).to_contain("root=s anim=- ");
-		}
-		g_prepare = nullptr;
-		g_rig = nullptr;
-	});
-
-	it("leaves the song menu's MIDI learn and macros as legacy does: the grid's mode and the layout as they were", _ {
-		ss::g_settle_loads = false;
-		ss::Rig rig;
-		g_rig = &rig;
-		g_song = ss::SongKind::EightClips;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		const std::vector<Exit> exits = mode_exits();
-		for (const Exit& e : exits) {
-			legacy.after_enter = legacy_mode(e.mode);
-			scene.after_enter = scene_mode(e.mode);
-			diff::Frame last[2];
-			int i = 0;
-			for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
-				side->enter();
-				uint32_t at = diff::kFirstFrameMs;
-				for (const diff::Step& step : e.before.s) {
-					side->feed(step, ++at);
-					(void)side->frame(at);
-				}
-				(side == &legacy ? e.legacy_exit : e.scene_exit)();
-				for (const diff::Step& step : e.after.s) {
-					side->feed(step, ++at);
-					(void)side->frame(at);
-				}
-				last[i++] = side->frame(++at);
-			}
-			const std::string name = e.name;
-			if (const char* out = std::getenv("SESSION_ORACLE_OUT"); out != nullptr && *out != '\0') {
-				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name("exit " + name)}
-				    << diff::frozen_encode({last[0]});
-			}
-			expect(name + " " + last[1].model).to_equal(name + " " + last[0].model);
-			expect(name + "\n" + diff::describe_pads(last[1], {}))
-			    .to_equal(name + "\n" + diff::describe_pads(last[0], {}));
-		}
 		g_rig = nullptr;
 	});
 
@@ -1006,15 +765,16 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		g_rig = nullptr;
 	});
 
-	it("reaches the grid layout on both sides when SESSION is held and SELECT turned", _ {
+	it("reaches the grid layout when SESSION is held and SELECT turned, on its own shell and through the root view", _ {
 		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
-		ss::LegacySide legacy{enter_legacy_view};
-		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_legacy_view, popups};
+		ss::ShimSide shim{enter_legacy_view, popups};
 		const std::vector<diff::Step> to_grid = Steps{}.layout().s;
-		for (diff::Side* side : {static_cast<diff::Side*>(&legacy), static_cast<diff::Side*>(&scene)}) {
+		for (diff::Side* side : {static_cast<diff::Side*>(&scene), static_cast<diff::Side*>(&shim)}) {
 			side->enter();
 			uint32_t at = diff::kFirstFrameMs;
 			for (const diff::Step& step : to_grid) {
@@ -1024,6 +784,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		g_rig = nullptr;
 	});
+
 
 	it("claims the rows layout's status and section pads for the same-moment path, and no main pad", _ {
 		ss::g_settle_loads = false;
@@ -1041,24 +802,25 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		ss::Rig rig;
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
-		ss::LegacySide legacy{enter_legacy_view};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide side{enter_legacy_view, popups};
 		g_playing = false;
-		legacy.enter();
-		const diff::Frame stopped = legacy.frame(diff::kFirstFrameMs);
-		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
-		const diff::Frame toggled = legacy.frame(diff::kFirstFrameMs + 2);
+		side.enter();
+		const diff::Frame stopped = side.frame(diff::kFirstFrameMs);
+		side.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
+		side.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		const diff::Frame toggled = side.frame(diff::kFirstFrameMs + 2);
 		// The pad's row is the eight-clip song's last clip, its audio clip.
 		expect(stopped.model).to_contain(" 7aA----/0/0 ");
 		expect(toggled.model).to_contain(" 7a-----/0/0 ");
 		expect(diff::describe_pads(toggled, {})).not_().to_equal(diff::describe_pads(stopped, {}));
 
 		g_playing = true;
-		legacy.enter();
-		(void)legacy.frame(diff::kFirstFrameMs);
-		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
-		const diff::Frame armed = legacy.frame(diff::kFirstFrameMs + 2);
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+		side.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
+		side.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		const diff::Frame armed = side.frame(diff::kFirstFrameMs + 2);
 		expect(armed.model).to_contain(" 7aAo---/0/0 ");
 		expect(armed.model).not_().to_contain("queued=0 ");
 		g_playing = false;
@@ -1071,12 +833,13 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
 		g_playing = false;
-		ss::LegacySide legacy{enter_legacy_view};
-		legacy.enter();
-		const diff::Frame rest = legacy.frame(diff::kFirstFrameMs);
-		legacy.feed(diff::Step::pad(17, 5, true), diff::kFirstFrameMs + 1);
-		const diff::Frame pressed = legacy.frame(diff::kFirstFrameMs + 1);
-		const diff::Frame held = legacy.frame(diff::kFirstFrameMs + 400);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide side{enter_legacy_view, popups};
+		side.enter();
+		const diff::Frame rest = side.frame(diff::kFirstFrameMs);
+		side.feed(diff::Step::pad(17, 5, true), diff::kFirstFrameMs + 1);
+		const diff::Frame pressed = side.frame(diff::kFirstFrameMs + 1);
+		const diff::Frame held = side.frame(diff::kFirstFrameMs + 400);
 		expect(pressed.popups).to_equal(rest.popups);
 		expect(held.popups).to_equal(std::string{"popup Repeats: infinite\n"});
 		g_rig = nullptr;

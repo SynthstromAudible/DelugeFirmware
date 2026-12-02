@@ -7,11 +7,13 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -475,11 +477,58 @@ std::expected<Clip*, EditRefusal> grid_new_track(OutputType type, uint32_t secti
 	return grid_place_new_clip(*made, section, nullptr, nullptr, acquired);
 }
 
+namespace {
+
+/// @brief The session redrawn for a song a landed preset changed, at a tick this wakes.
+void redraw_landed() {
+	base::notify::raise(base::notify::Dirty::OutputChanged);
+	gui::ui::ShellRuntime::armTickSoon();
+}
+
+} // namespace
+
+void complete_new_track(OutputType type, int32_t index, const storage::AcquireResult* acquired) {
+	if (create_instrument_clip(type, index, acquired)) {
+		redraw_landed();
+	}
+}
+
+void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired) {
+	Instrument* const instrument = acquired != nullptr ? currentSong->applyChangeOutputType(old, *acquired)
+	                                                   : currentSong->changeOutputType(old, type);
+	if (instrument != nullptr) {
+		// The held clip has the new instrument now: its name, and the knobs on it.
+		view.displayOutputName(instrument, true, instrument->getActiveClip());
+		view.setActiveModControllableTimelineCounter(instrument->getActiveClip());
+	}
+	redraw_landed();
+}
+
+void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired) {
+	Output* const output = acquired != nullptr
+	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
+	                           : currentSong->navigateThroughPresetsForInstrument(old, offset, sessionClipForLayout());
+	if (output != old) {
+		view.setActiveModControllableTimelineCounter(output->getActiveClip());
+		redraw_landed();
+	}
+}
+
+void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired) {
+	(void)grid_create_clip(section, nullptr, source, acquired);
+	display->popupTextTemporary("COPIED");
+	redraw_landed();
+}
+
 void focus_clip(Clip* clip) {
 	if (clip != nullptr) {
 		currentSong->setCurrentClip(clip);
 		view.setActiveModControllableTimelineCounter(clip);
 		return;
+	}
+	// The knobs leave the clip a press held: a stutter on it ends with the press (legacy's `clipPressEnded`).
+	if (isUIModeActive(UI_MODE_STUTTERING)) {
+		view.endKnobsStutter();
 	}
 	view.setActiveModControllableTimelineCounter(currentSong);
 }
@@ -740,7 +789,7 @@ std::expected<project::ClipAddress, EditRefusal> address_of(std::expected<::Clip
 	return project::ClipAddress{.clip_id = (*made)->id()};
 }
 
-class HostSessionEdits final : public ui::scenes::bind::SessionEdits {
+class HostSessionEdits final : public deluge::ui::scenes::bind::SessionEdits {
 public:
 	std::expected<project::ClipAddress, EditRefusal> create_clip(project::TrackKind kind, ClipPlace place) override {
 		const OutputType type = output_type_of(kind);
@@ -751,8 +800,7 @@ public:
 		if (type == OutputType::SYNTH || type == OutputType::KIT) {
 			// The preset comes off the card: the acquisition's completion makes the clip.
 			storage::PresetRequest request{
-			    .consumer = place.row ? storage::PresetConsumer::SessionNewTrack
-			                          : storage::PresetConsumer::SessionNewTrackSelect,
+			    .consumer = storage::PresetConsumer::SessionNewTrack,
 			    .outputType = type,
 			    .availability = Availability::INSTRUMENT_UNUSED,
 			    .clipIndex = index.value_or(0),
@@ -773,6 +821,25 @@ public:
 			return address_of(sm::clone_rows(*source, *place.row, *place.row < source_index));
 		}
 		Output* target = place.track ? output_for(*place.track) : nullptr;
+		// Onto the new-track column, a synth or kit's copy needs a preset for its new track, off the card: the
+		// acquisition's completion copies it and says "COPIED" (legacy's `gridClonePad`).
+		if (target == nullptr && source->type == ClipType::INSTRUMENT
+		    && (source->output->type == OutputType::SYNTH || source->output->type == OutputType::KIT)) {
+			if (source->getCurrentlyRecordingLinearly()) {
+				return std::unexpected{EditRefusal::CantCloneRecording};
+			}
+			storage::PresetRequest request{
+			    .consumer = storage::PresetConsumer::SessionNewTrackClone,
+			    .outputType = source->output->type,
+			    .availability = Availability::INSTRUMENT_UNUSED,
+			    .targetSection = place.section,
+			    // The source's liveness is re-checked when the preset lands: a clip deleted meanwhile is not read.
+			    .oldInstrument = static_cast<Instrument*>(source->output),
+			    .sourceClip = source,
+			};
+			return presetAcquirer.dispatch(request) ? std::unexpected{EditRefusal::Pending}
+			                                        : std::unexpected{EditRefusal::NothingThere};
+		}
 		return address_of(sm::grid_create_clip(place.section, target, source, nullptr));
 	}
 
@@ -811,7 +878,7 @@ public:
 		    *source, row, continuous_layering ? OverDubType::ContinuousLayering : OverDubType::Normal));
 	}
 
-	std::expected<ui::scenes::bind::ArrangementPlacement, EditRefusal>
+	std::expected<deluge::ui::scenes::bind::ArrangementPlacement, EditRefusal>
 	insert_into_arrangement(project::ClipAddress address, int32_t pressed_x, int32_t pressed_y) override {
 		::Clip* clip = clip_for(address);
 		if (clip == nullptr) {
@@ -888,7 +955,12 @@ public:
 	void convert_to_audio(project::ClipAddress address) override {
 		// The session view's own convert: the model's edit, then the new clip takes the knobs and its name shows.
 		if (::Clip* clip = clip_for(address)) {
-			sessionView.replaceInstrumentClipWithAudioClip(clip);
+			if (const auto made = sm::convert_to_audio(*clip); made) {
+				view.setActiveModControllableTimelineCounter(*made);
+				view.displayOutputName((*made)->output, true, *made);
+				base::notify::raise(base::notify::Dirty::OutputChanged);
+				gui::ui::ShellRuntime::armTickSoon();
+			}
 		}
 	}
 };
@@ -900,7 +972,7 @@ public:
 	return menus;
 }
 
-ui::scenes::bind::SessionEdits& session_edits() {
+deluge::ui::scenes::bind::SessionEdits& session_edits() {
 	static constinit HostSessionEdits edits;
 	return edits;
 }

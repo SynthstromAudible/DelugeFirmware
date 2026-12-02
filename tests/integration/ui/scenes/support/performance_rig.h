@@ -30,7 +30,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/session_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -210,9 +210,7 @@ struct Rig {
 		actionLogger.deleteAllLogs();
 		Song* const previous = f.song;
 		g_session_digest = session_song.has_value();
-		// The session beneath as a fresh view: legacy's latches and the scene's holds from an earlier case gone.
-		std::destroy_at(&sessionView);
-		std::construct_at(&sessionView);
+		// The session beneath afresh: the scene's holds from an earlier case gone.
 		deluge::ui::scenes::session::session_scene().reset();
 		if (session_song) {
 			session::build_song(f, session_song->kind);
@@ -302,6 +300,9 @@ public:
 		}
 		currentUIMode = UI_MODE_NONE;
 		nullifyUIs();
+		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
+		// hands it to whatever root is up by then.
+		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		reseed_();
 		deluge::gui::ui::wireShellGuestServices();
@@ -321,25 +322,26 @@ public:
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
+		// Input reaches the current UI, as the device hands it: the session's once a jump left for it.
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
-			(void)performanceView.buttonAction(legacy_button(s.button), s.down);
+			(void)getCurrentUI()->buttonAction(legacy_button(s.button), s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)performanceView.padAction(s.x, s.y, s.down ? 64 : 0);
+			(void)getCurrentUI()->padAction(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
 			if (s.encoder == widgets::core::EncoderRole::Select) {
-				performanceView.selectEncoderAction(s.detents);
+				getCurrentUI()->selectEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)performanceView.horizontalEncoderAction(s.detents);
+				(void)getCurrentUI()->horizontalEncoderAction(s.detents);
 			}
 			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)performanceView.verticalEncoderAction(s.detents);
+				(void)getCurrentUI()->verticalEncoderAction(s.detents);
 			}
 			break;
 		}
@@ -347,8 +349,9 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		// The guest's timer: the shell draws and sends its frame.
-		(void)performanceView.timerCallback();
+		// The root's timer (the performance view's, or the session's once a jump left for it): the shell draws and
+		// sends its frame.
+		(void)getRootUI()->timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -359,7 +362,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)performanceView.timerCallback();
+			(void)getRootUI()->timerCallback();
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
@@ -368,8 +371,8 @@ public:
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)performanceView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)performanceView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		(void)getRootUI()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)getRootUI()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 				const RGB c =
