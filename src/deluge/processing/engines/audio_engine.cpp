@@ -577,8 +577,12 @@ deluge::AudioOwnedList<Sound, deluge::fast_vector<Sound*>> sounds;
 std::atomic<bool> renderDrivenByTier{false};
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
+namespace {
+void registerLegacySounds();
+} // namespace
+
 void init() {
-	std::ignore = cullParticipants.add(&kLegacySounds, &kLegacyBudget);
+	registerLegacySounds();
 	paramManagerForSamplePreview = new ((void*)paramManagerForSamplePreviewMemory) ParamManagerForTimeline();
 	paramManagerForSamplePreview->setupWithPatching(); // Shouldn't be an error at init time...
 	Sound::initParams(paramManagerForSamplePreview);
@@ -726,6 +730,11 @@ const clap_plugin_t kLegacySounds{};
 
 /// The cull walks every budget participant: the legacy sounds first, then each hosted instrument.
 deluge::audio::CullParticipants cullParticipants;
+
+/// The legacy sounds join the cull's walk first, at engine start.
+void registerLegacySounds() {
+	std::ignore = cullParticipants.add(&kLegacySounds, &kLegacyBudget);
+}
 
 /// Culls one voice of the participant whose victim rates highest. @return Whether there was one.
 bool cullOne(bool skipLeaving, deluge::plugin::CullKind kind) {
