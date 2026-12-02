@@ -76,13 +76,14 @@ public:
 
 	/// @brief One voice part.
 	struct Part {
-		NoteOn on{};           ///< What it started from.
-		VoiceId voice = 0;     ///< Its voice.
-		uint32_t order = 0;    ///< When its note started, across every sound (the steal order).
-		bool released = false; ///< Its note is off.
-		bool leaving = false;  ///< Stolen or culled: it fades over one block, then retires.
-		bool faded = false;    ///< Its fade block has rendered.
-		Address at{};          ///< Its lane.
+		NoteOn on{};             ///< What it started from.
+		VoiceId voice = 0;       ///< Its voice.
+		uint32_t order = 0;      ///< When its note started, across every sound (the steal order).
+		bool released = false;   ///< Its note is off.
+		bool leaving = false;    ///< Stolen or culled: it fades over one block, then retires.
+		bool faded = false;      ///< Its fade has rendered: it retires at the next edge.
+		uint8_t fade_blocks = 0; ///< Blocks rendered since it began leaving.
+		Address at{};            ///< Its lane.
 	};
 
 	/// @return The bytes a pool of @p capacity parts needs.
@@ -104,6 +105,7 @@ public:
 		live_ = place<bool>(storage, l.live, capacity);
 		moves_ = place<bool>(storage, l.moves, capacity);
 		retired_ = place<VoiceId>(storage, l.retired, capacity);
+		dropped_ = place<VoiceId>(storage, l.dropped, capacity);
 		for (auto& bank : poly4_) {
 			bank.part.fill(kEmpty);
 		}
@@ -165,7 +167,10 @@ public:
 		}
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && parts_[s].leaving) {
-				parts_[s].faded = true;
+				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
+				// leaves it sounding); one that cannot say retires after one block. kMaxFadeBlocks bounds the wait.
+				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
+				parts_[s].faded = !kChainFinishes || parts_[s].fade_blocks >= kMaxFadeBlocks;
 			}
 		}
 	}
@@ -239,7 +244,8 @@ public:
 		return 0.f;
 	}
 
-	/// @return The voices whose last part retired at the last render's edge.
+	/// @return The voices gone at the last render's edge: those whose last part retired, and those dropped (stolen,
+	/// faded) before they started.
 	[[nodiscard]] std::span<const VoiceId> retired_voices() const { return retired_.first(retired_count_); }
 
 	/// @brief Adds every live part's last block, times its slot's gains, into @p left and @p right, in slot order.
@@ -284,6 +290,10 @@ public:
 
 private:
 	static constexpr int16_t kEmpty = -1;
+	/// Whether a stage of the chain says when a part has finished (so a leaving part is held until its fade has).
+	static constexpr bool kChainFinishes = (has_finished<Stages> || ...);
+	/// The most blocks a leaving part is held for its fade.
+	static constexpr int kMaxFadeBlocks = 8;
 
 	/// One lane's every stage part, as scalars: what a lane move copies.
 	struct Lane {
@@ -328,6 +338,7 @@ private:
 		std::size_t live = 0;
 		std::size_t moves = 0;
 		std::size_t retired = 0;
+		std::size_t dropped = 0;
 		std::size_t end = 0;
 	};
 	[[nodiscard]] static constexpr Layout layout_for(std::size_t capacity) {
@@ -346,6 +357,7 @@ private:
 		l.live = take(alignof(bool), capacity);
 		l.moves = take(alignof(bool), capacity);
 		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
+		l.dropped = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
 		l.end = at;
 		return l;
 	}
@@ -636,20 +648,28 @@ private:
 			if (live_[s] && !parts_[s].leaving && parts_[s].voice == voice) {
 				parts_[s].leaving = true;
 				parts_[s].faded = false;
+				parts_[s].fade_blocks = 0;
 				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane); });
 				++taken;
 			}
 		}
 		std::size_t kept = 0;
+		bool dropped = false;
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
 			if (waiting_[w].voice == voice) {
 				++taken;
+				dropped = true;
 			}
 			else {
 				waiting_[kept++] = waiting_[w];
 			}
 		}
 		waiting_count_ = kept;
+		// A voice that never started is gone now: the next edge names it retired, as it names a voice whose parts
+		// finished.
+		if (dropped && !voice_sounds_elsewhere(voice, capacity_) && dropped_count_ < capacity_) {
+			dropped_[dropped_count_++] = voice;
+		}
 		return taken;
 	}
 
@@ -671,6 +691,10 @@ private:
 	/// Frees the parts that finished in the last block, and the leaving parts whose fade has rendered.
 	void retire() {
 		retired_count_ = 0;
+		for (std::size_t d = 0; d < dropped_count_; ++d) {
+			retired_[retired_count_++] = dropped_[d];
+		}
+		dropped_count_ = 0;
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (!live_[s]) {
 				continue;
@@ -729,6 +753,8 @@ private:
 	std::span<Part> waiting_;    ///< Parts noted on since the last edge, in order.
 	std::span<VoiceId> retired_; ///< The voices whose last part the last edge retired.
 	std::size_t retired_count_ = 0;
+	std::span<VoiceId> dropped_; ///< Voices dropped before they started, named retired at the next edge.
+	std::size_t dropped_count_ = 0;
 	std::size_t waiting_count_ = 0;
 	VoiceId last_voice_ = 0;
 	Shapes shapes_{};

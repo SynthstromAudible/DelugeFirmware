@@ -335,6 +335,33 @@ describe voice_pool_spec_body("float voice pool", ${
 			pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == b) { b_live = true; } });
 			expect(b_live).to_equal(true);
 		});
+		it("names a voice that was dropped before it started", _ {
+			HeapPool heap{1};
+			heap.pool.set_shared(kShared);
+			const auto first = heap.pool.note_on({.note = 60.f}, 1);
+			const auto second = heap.pool.note_on({.note = 62.f}, 2); // steals the first while it waits
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(heap.pool.retired_voices()[0]).to_equal(first);
+			heap.pool.fade(second);
+			heap.pool.render(kBlock, fake_controls);
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(heap.pool.retired_voices()[0]).to_equal(second);
+		});
+		it("holds a leaving part until its fade has finished, however short the blocks", _ {
+			Pool pool;
+			pool.set_shared(kShared); // the Gate fades over 8 samples
+			const auto a = pool.note_on({.note = 60.f}, 1);
+			pool.render(kBlock, fake_controls);
+			pool.fade(a);
+			pool.render(4, fake_controls); // half the fade
+			pool.render(4, fake_controls); // the part was still sounding at this edge: kept
+			expect(pool.live_parts()).to_equal(std::size_t{1});
+			pool.render(4, fake_controls); // the fade finished in the last block: retired at this edge
+			expect(pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(pool.live_parts()).to_equal(std::size_t{0});
+		});
 		it("mixes each part by its gains, the same in every packing", _ {
 			for (const std::size_t parts : {std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{5}}) {
 				Pool pool;
