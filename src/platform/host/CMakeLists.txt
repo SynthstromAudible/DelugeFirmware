@@ -77,6 +77,8 @@ set(CMAKE_CXX_EXTENSIONS ON)
 cmake_path(SET SHARED_INCLUDE ${REPO_ROOT}/src)
 # Vendored headers (<gsl/gsl>) come from third_party/, as system includes.
 include_directories(SYSTEM ${REPO_ROOT}/third_party)
+# The CLAP headers (<clap/...>): the instrument boundary's ABI.
+include_directories(SYSTEM ${REPO_ROOT}/third_party/clap)
 
 # ---------------------------------------------------------------------------
 # Target matrix. DELUGE_SIM_NEON_NATIVE: the SIMD backend is real NEON (<arm_neon.h> exists)

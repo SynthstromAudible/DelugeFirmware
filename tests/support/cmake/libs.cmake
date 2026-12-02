@@ -14,6 +14,8 @@ set(_deluge_libs ${CMAKE_BINARY_DIR}/libs)
 cmake_path(SET SHARED_INCLUDE ${_deluge_src})
 # Vendored headers (<gsl/gsl>) come from third_party/, as system includes.
 include_directories(SYSTEM ${DELUGE_REPO_ROOT}/third_party)
+# The CLAP headers (<clap/...>): the instrument boundary's ABI.
+include_directories(SYSTEM ${DELUGE_REPO_ROOT}/third_party/clap)
 # The firmware's standard and warning set (DELUGE_CXX_STANDARD, DELUGE_COMMON_COMPILE_OPTIONS), read by every library
 # below as the device build reads them, so each builds here at the standard and with the warnings it ships with. A root
 # that has already included them (the host tree) keeps its own.

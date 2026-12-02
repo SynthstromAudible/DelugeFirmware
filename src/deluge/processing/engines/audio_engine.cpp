@@ -75,6 +75,7 @@
 #include "playback/render_requests.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
+#include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
 #include "processing/sound/sound.h"
@@ -577,6 +578,7 @@ std::atomic<bool> renderDrivenByTier{false};
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
 void init() {
+	std::ignore = cullParticipants.add(&kLegacySounds, &kLegacyBudget);
 	paramManagerForSamplePreview = new ((void*)paramManagerForSamplePreviewMemory) ParamManagerForTimeline();
 	paramManagerForSamplePreview->setupWithPatching(); // Shouldn't be an error at init time...
 	Sound::initParams(paramManagerForSamplePreview);
@@ -671,66 +673,122 @@ Sound* soundToCull(const deluge::fast_vector<Sound*>& all, bool skipCullFading) 
 	}
 	return best;
 }
+
+/// The legacy sounds as one budget participant: its rating is the sound soundToCull() picks, kept for the cull that
+/// follows under the same exclusion; its cull is that sound's, as each kind always culled it.
+Sound* legacyPicked = nullptr;
+
+const deluge::plugin::clap::DelugeBudget kLegacyBudget{
+    // The legacy sounds book their notes through admitVoice() themselves.
+    .marginal_cost = [](const clap_plugin_t* /*plugin*/) { return 0U; },
+    .cull_rating =
+        [](const clap_plugin_t* /*plugin*/, bool skipCullFading, uint32_t* rating) {
+	        return sounds.walk([&](const auto& all) {
+		        legacyPicked = soundToCull(all, skipCullFading);
+		        if (legacyPicked == nullptr) {
+			        return false;
+		        }
+		        *rating = *legacyPicked->cullRating(skipCullFading);
+		        return true;
+	        });
+        },
+    .cull =
+        [](const clap_plugin_t* /*plugin*/, uint8_t kind) {
+	        Sound* sound = std::exchange(legacyPicked, nullptr);
+	        sounds.walk([&](const auto& all) {
+		        if (sound == nullptr || std::ranges::find(all, sound) == all.end()) {
+			        return;
+		        }
+		        switch (static_cast<deluge::plugin::CullKind>(kind)) {
+		        case deluge::plugin::CullKind::IMMEDIATE:
+			        sound->cull(deluge::synth::CullKind::IMMEDIATE);
+			        break;
+		        case deluge::plugin::CullKind::FAST_RELEASE:
+			        sound->cull(deluge::synth::CullKind::FAST_RELEASE, 2 * kSoftCullIncrement);
+			        break;
+		        case deluge::plugin::CullKind::SPEED_UP:
+			        sound->cull(deluge::synth::CullKind::SPEED_UP);
+			        break;
+		        }
+	        });
+        },
+    .voice_count =
+        [](const clap_plugin_t* /*plugin*/) {
+	        return sounds.walk([](const auto& all) {
+		        return static_cast<uint32_t>(std::transform_reduce(
+		            all.cbegin(), all.cend(), 0, std::plus{}, [](const Sound* s) { return s->numActiveVoices(); }));
+	        });
+        },
+};
+
+/// The legacy sounds' plugin: only an address for the walk; it is never called as a plugin.
+const clap_plugin_t kLegacySounds{};
+
+/// The cull walks every budget participant: the legacy sounds first, then each hosted instrument.
+deluge::audio::CullParticipants cullParticipants;
+
+/// Culls one voice of the participant whose victim rates highest. @return Whether there was one.
+bool cullOne(bool skipLeaving, deluge::plugin::CullKind kind) {
+	AudioExcludedSection section; // the pick and the cull see the same voices
+	const std::optional<std::size_t> pick = cullParticipants.best(skipLeaving);
+	if (!pick) {
+		return false;
+	}
+	cullParticipants.cull(*pick, kind);
+	return true;
+}
 } // namespace
+
+void registerBudgetParticipant(const clap_plugin_t* plugin, const deluge::plugin::clap::DelugeBudget* budget) {
+	AudioExcludedSection section;
+	std::ignore = cullParticipants.add(plugin, budget);
+}
+
+void unregisterBudgetParticipant(const clap_plugin_t* plugin) {
+	AudioExcludedSection section;
+	cullParticipants.remove(plugin);
+}
 
 /// Force a voice to stop within this render window. Will click slightly, especially if multiple are stopped in the
 /// same render. Will stop an audio clip if there are no voices to kill
 void killOneVoice(size_t num_samples) {
 	logAction("kill");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		Sound* sound = soundToCull(all, false);
-		if (sound == nullptr) {
-			// no active voices found, try to cull an audio clip instead
-			if (currentSong) {
-				currentSong->cullAudioClipVoice();
-			}
-			return;
+	if (!cullOne(false, deluge::plugin::CullKind::IMMEDIATE)) {
+		// no active voices found, try to cull an audio clip instead
+		if (currentSong) {
+			currentSong->cullAudioClipVoice();
 		}
-		sound->cull(deluge::synth::CullKind::IMMEDIATE);
-
-		D_PRINTLN("killed 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", num_samples,
-		          getNumVoices(), getNumAudio());
-	});
+		return;
+	}
+	D_PRINTLN("killed 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", num_samples, getNumVoices(),
+	          getNumAudio());
 }
 
 /// Force a voice to release very quickly - will be almost instant but not click
 void terminateOneVoice(size_t numSamples) {
 	logAction("terminate");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every
-		// cull in the window.
-		Sound* sound = soundToCull(all, true);
-		if (sound == nullptr) {
-			return;
-		}
-		sound->cull(deluge::synth::CullKind::FAST_RELEASE, 2 * kSoftCullIncrement);
-
-		D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples,
-		          getNumVoices(), getNumAudio());
-	});
+	// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every cull
+	// in the window.
+	if (!cullOne(true, deluge::plugin::CullKind::FAST_RELEASE)) {
+		return;
+	}
+	D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples, getNumVoices(),
+	          getNumAudio());
 }
 
 /// Force a voice to release, or speed up its release if the oldest voice is already releasing
 void forceReleaseOneVoice(size_t num_samples) {
 	logAction("force release");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		// Don't spend another soft cull on a voice that's already disappearing at the cull fade rate. FAST_RELEASE has
-		// a high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
-		// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its
-		// release is sped up toward that rate, so a slow fade does not linger under load.
-		Sound* sound = soundToCull(all, true);
-		if (sound == nullptr) {
-			return;
-		}
-		sound->cull(deluge::synth::CullKind::SPEED_UP);
-
-		D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "
-		          "left: %d",
-		          num_samples, getNumVoices(), getNumAudio());
-	});
+	// Don't spend another soft cull on a voice that's already disappearing at the cull fade rate. FAST_RELEASE has a
+	// high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
+	// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its release
+	// is sped up toward that rate, so a slow fade does not linger under load.
+	if (!cullOne(true, deluge::plugin::CullKind::SPEED_UP)) {
+		return;
+	}
+	D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "
+	          "left: %d",
+	          num_samples, getNumVoices(), getNumAudio());
 }
 
 int32_t getNumAudio() {
@@ -738,10 +796,8 @@ int32_t getNumAudio() {
 }
 
 int32_t getNumVoices() {
-	return sounds.walk([](const auto& all) {
-		return std::transform_reduce(all.cbegin(), all.cend(), 0, std::plus{},
-		                             [](const Sound* sound) { return sound->numActiveVoices(); });
-	});
+	AudioExcludedSection section;
+	return static_cast<int32_t>(cullParticipants.voices());
 }
 
 void runRoutine() {
