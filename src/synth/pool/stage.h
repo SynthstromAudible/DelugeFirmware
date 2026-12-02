@@ -21,8 +21,10 @@
 #include "dsp/core/sample.h"
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 
 /// @file
 /// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in
@@ -69,5 +71,39 @@ template <class S>
 concept has_finished = requires(const S::template StateT<dsp::f32>& state) {
 	{ S::finished(state) } -> std::same_as<bool>;
 };
+
+/// @brief No values prepared per block: what begin() returns for a stage that prepares none.
+struct NoStep {
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` as every pool type declares it.
+	static constexpr auto fields = std::tuple<>{};
+};
+
+namespace detail {
+/// @brief Accepts any stepper: what steppable_stage hands with_stepper to check it.
+struct AnyStepper {
+	template <class T>
+	void operator()(const T& /*stepper*/) const {}
+};
+} // namespace detail
+
+/// @brief A stage that also renders one sample at a time, as dsp::Chain steps its parts, so a bank can run it fused
+/// with its neighbours.
+/// @details `begin(shared, coefficients, block, state, n)` prepares a bank's block (`StepT`, often NoStep);
+/// `run_length(shared, coefficients, state, n)` is the samples, at most @p n, before any lane changes (n for a stage
+/// without runs); `prepare_run(shared, coefficients, state, m)` enters the run that starts here; `with_stepper(shared,
+/// f)` calls `f(stepper)` once, the stepper's `step<V>(coefficients, block, prepared, state, x) -> V` having the
+/// stage's mode fixed (a moded stage chooses it from Shared there, once a block). A generator ignores x. Its
+/// render_block is the same steps: begin, then the runs.
+template <class S>
+concept steppable_stage =
+    pool_stage<S>
+    && requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+                const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::size_t n) {
+	       typename S::template StepT<dsp::f32>;
+	       { S::begin(shared, coefficients, block, state, n) } -> std::same_as<typename S::template StepT<dsp::f32>>;
+	       { S::run_length(shared, coefficients, state, n) } -> std::same_as<std::size_t>;
+	       S::prepare_run(shared, coefficients, state, n);
+	       S::with_stepper(shared, detail::AnyStepper{});
+       };
 
 } // namespace deluge::synth::fp

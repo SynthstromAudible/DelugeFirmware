@@ -412,6 +412,18 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(pool.marginal_cost(1)).to_equal(25.f); // → Poly4 + Poly2
 		});
 	});
+
+	context("steppable stages", _ {
+		it("knows which stages step and which render only whole blocks", _ {
+			expect(steppable_stage<pool_fake::Ramp>).to_equal(true);
+			expect(steppable_stage<pool_fake::Gate>).to_equal(true);
+			expect(steppable_stage<pool_fake::Countdown>).to_equal(true);
+			expect(steppable_stage<pool_fake::BlockOnly<pool_fake::Gate>>).to_equal(false);
+			expect(pool_stage<pool_fake::BlockOnly<pool_fake::Gate>>).to_equal(true);
+			expect(has_fade<pool_fake::BlockOnly<pool_fake::Gate>>).to_equal(true);
+			expect(has_release<pool_fake::BlockOnly<pool_fake::Ramp>>).to_equal(false);
+		});
+	});
 });
 // clang-format on
 DELUGE_SPEC(voice_pool_spec, voice_pool_spec_body)
