@@ -400,30 +400,31 @@ using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 
 /// @brief One bank of the warp voice (a saw with FM phase from a triangle and a fold, through the SVF and amplifier),
 /// cycles per sample on the A9 at n = 128: the `float_pool_warp` bench list (`fp_pool_warp_1`, 2 × `fp_pool_warp_2`,
-/// 4 × `fp_pool_warp_4`), measured 2026-11-29 with the mipmapped band tables; docs/dev/a9_dsp_performance.md.
-inline constexpr CostTable kWarpVoiceCosts{.mono = 686.13f, .poly2 = 820.30f, .poly4 = 1048.52f};
+/// 4 × `fp_pool_warp_4`), the SVF and amplifier fused after the warp stage, measured 2026-12-02 (every table here);
+/// docs/dev/a9_dsp_performance.md, "The fused bank render".
+inline constexpr CostTable kWarpVoiceCosts{.mono = 602.76f, .poly2 = 795.82f, .poly4 = 1018.40f};
 
 /// @brief One bank of a SUPER sound alone (osc 1 a saw with seven copies, osc 2 a triangle, at 1×), cycles per sample
-/// on the A9 at n = 128: `fp_pool_warp_super_{1,2,4}` in the `float_pool_warp` bench list, measured 2026-11-30 with the
-/// copy step inline and one voice's copies in lanes beside a read warp.
-inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 526.42f, .poly2 = 920.82f, .poly4 = 1264.68f};
+/// on the A9 at n = 128: `fp_pool_warp_super_{1,2,4}` in the `float_pool_warp` bench list, with the copy step inline
+/// and one voice's copies in lanes beside a read warp.
+inline constexpr CostTable kWarpSuperVoiceCosts{.mono = 504.29f, .poly2 = 894.52f, .poly4 = 1245.28f};
 /// @brief One bank of a SUPER sound beside a warp (as kWarpSuperVoiceCosts, osc 1 with FM phase from osc 2 too, at
-/// 2×): `fp_pool_warp_super_pm_{1,2,4}`, measured 2026-11-30 as kWarpSuperVoiceCosts.
-inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1463.03f, .poly2 = 2494.04f, .poly4 = 3138.56f};
+/// 2×): `fp_pool_warp_super_pm_{1,2,4}`.
+inline constexpr CostTable kWarpSuperWarpedVoiceCosts{.mono = 1442.53f, .poly2 = 2467.70f, .poly4 = 3100.36f};
 
 /// @brief One bank of a wavetable voice at its costliest recipe: osc 1 the WAVETABLE shape (64 frames) with FM linear
 /// from osc 2 at wet 0.5 (a second, dry read each sample) and SCAN from osc 2 (the position moving every sample, so no
 /// held-frame path), osc 2 a triangle, at 2×; cycles per sample on the A9 at n = 128: `fp_pool_warp_wt_{1,2,4}` in the
-/// `float_pool_warp` bench list, measured 2026-12-01 (three rounds within 0.25 %); docs/dev/a9_dsp_performance.md.
-inline constexpr CostTable kWarpWavetableVoiceCosts{.mono = 1013.36f, .poly2 = 1380.60f, .poly4 = 1922.96f};
+/// `float_pool_warp` bench list; docs/dev/a9_dsp_performance.md.
+inline constexpr CostTable kWarpWavetableVoiceCosts{.mono = 989.23f, .poly2 = 1337.42f, .poly4 = 1811.36f};
 /// @brief As kWarpWavetableVoiceCosts with osc 1 WAVETABLE_2D at 45° on a 256-frame table: `fp_pool_warp_wt2d_{1,2,4}`.
-inline constexpr CostTable kWarpWavetable2dVoiceCosts{.mono = 1203.08f, .poly2 = 1996.24f, .poly4 = 3714.56f};
+inline constexpr CostTable kWarpWavetable2dVoiceCosts{.mono = 1181.45f, .poly2 = 1956.12f, .poly4 = 3686.44f};
 /// @brief Osc 1 WAVETABLE_2D (45°, 256 frames) with SUPER (seven copies) alone, at 1×: `fp_pool_warp_wt_super_{1,2,4}`.
 /// Booked for SUPER on either wavetable shape in a 1× sound (SUPER's reads take no held path).
-inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1629.83f, .poly2 = 2361.62f, .poly4 = 3583.88f};
+inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1605.46f, .poly2 = 2310.76f, .poly4 = 3550.88f};
 /// @brief As kWarpSuperWavetableVoiceCosts with FM linear from osc 2 at wet 0.5 (each copy's dry read too), at 2×:
 /// `fp_pool_warp_wt_super_warped_{1,2,4}`. Booked for SUPER on either wavetable shape in a 2× sound.
-inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 6264.12f, .poly2 = 8451.58f, .poly4 = 12220.76f};
+inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 6051.46f, .poly2 = 8400.82f, .poly4 = 12236.84f};
 
 namespace detail {
 /// Each lane count's @p a + @p b.

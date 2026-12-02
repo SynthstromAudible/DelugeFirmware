@@ -322,7 +322,8 @@ void write_blocks(const BlepVoiceControls& controls, Blocks& blocks) {
 }
 
 /// @brief One bank of the BLEP voice, cycles per sample on the A9 at n = 128: the `float_pool` bench list
-/// (`fp_pool_blep_1`, 2 × `fp_pool_blep_2`, 4 × `fp_pool_blep_4`), measured 2026-11-29; docs/dev/a9_dsp_performance.md.
-inline constexpr CostTable kBlepVoiceCosts{.mono = 115.58f, .poly2 = 159.90f, .poly4 = 196.00f};
+/// (`fp_pool_blep_1`, 2 × `fp_pool_blep_2`, 4 × `fp_pool_blep_4`), the bank fused, measured 2026-12-02;
+/// docs/dev/a9_dsp_performance.md, "The fused bank render".
+inline constexpr CostTable kBlepVoiceCosts{.mono = 89.06f, .poly2 = 105.26f, .poly4 = 193.44f};
 
 } // namespace deluge::synth::fp

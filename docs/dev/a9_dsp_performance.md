@@ -1139,6 +1139,37 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
   worst 0x1.2p-21 on x86 and on the A9 under qemu. Without the envelope, and for a part alone in a Mono bank, it is
   bit for bit.
 
+### The fused bank render
+
+A bank renders its leading block-only stages a whole block each, then its steppable stages fused, one sample at a
+time through every stage (`synth::fp::steppable_stage`; each stage keeps its own runs). The BLEP voice is all
+steppable; the warp voice's `WarpStage` is block-only, its SVF and amplifier fused after it. `render_into` adds each
+bank's lanes into the stereo mix inside that loop. Cycles per voice-sample at n = 128, medians of three rounds on the
+rig alternating the image before (`3d09e67a0`) and after, each round's spread within ±0.6 (2026-12-02):
+
+| case | stage by stage | fused | change |
+|---|---|---|---|
+| fp_voice_blep_sustain_mono (`dsp::Chain`) | 79.70 | 79.62 | — |
+| fp_pool_blep_1 | 113.51 | 89.06 | −21.5 % |
+| fp_pool_blep_2 | 86.00 | 52.63 | −38.8 % |
+| fp_pool_blep_3 | 65.92 | 61.64 | −6.5 % |
+| fp_pool_blep_4 | 51.68 | 48.36 | −6.4 % |
+| fp_pool_blep_5 | 63.52 | 55.76 | −12.2 % |
+| fp_pool_blep_8 | 51.28 | 47.88 | −6.6 % |
+| fp_pool_blep_churn (per pool-sample) | 290.15 | 276.72 | −4.6 % |
+| fp_pool_warp_1 | 633.66 | 602.76 | −4.9 % |
+| fp_pool_warp_2 | 420.05 | 397.91 | −5.3 % |
+| fp_pool_warp_4 | 264.82 | 254.60 | −3.9 % |
+| fp_pool_warp_dire_4 | 157.63 | 146.20 | −7.3 % |
+
+The narrow banks gain most: a Mono bank's lone lane and a Poly2 bank's two no longer store and reload each stage's
+block. A lone BLEP part is now 12 % over the fused chain (89.06 against 79.62), from 42 %; the rest is the pool's
+per-block configure (≈ 970 cycles per part) and the sink's store. Stepping from local copies of the bank's block and
+coefficient values (so the sink's stores cannot alias them) changed a Mono bank by +0.2 % and cost the Poly4 banks up
+to +4.4 %: not kept. The SUPER and wavetable warp cases gain 0.4 to 4.9 % (their oscillators dominate). The bank
+tables (`kBlepVoiceCosts`, `kWarpVoiceCosts` and the SUPER and wavetable tables) are these figures times each bank's
+lanes.
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
@@ -1879,10 +1910,24 @@ n = 128, three runs on the rig (2026-12-02, spread within ±0.5):
 | `fp_instrument_warp_4` (CLAP) | 315.92 | +44.8 (+16.5 %) |
 
 The **boundary** (CLAP's ABI and the adapter: the block's process call, its event list and the split into pieces) costs
-1.3 cycles per voice-sample with four voices, about 690 cycles a 128-sample block: negligible. The **shell** costs
-43 cycles per voice-sample at four voices: each part's controls (the warp row's pitch, a note lookup and the stage
-blocks, per block) and the mixdown, which reads each part's samples one at a time through the pool's lane addressing.
-The mixdown is the larger lever: a bank-at-a-time mix (TODO.md).
+1.3 cycles per voice-sample with four voices, about 690 cycles a 128-sample block: negligible. The **shell** cost
+43 cycles per voice-sample at four voices, most of it the mixdown, which read each part's samples one at a time through
+the pool's lane addressing.
+
+**With the mix in the fused loop** (`VoicePool::render_into`, "The fused bank render"; medians of three rounds
+alternating with the image before, 2026-12-02):
+
+| case | cycles | over the pool |
+|---|---|---|
+| `fp_pool_warp_1` | 619.11 | — |
+| `fp_instrument_warp_1` (CLAP) | 657.10 | +38.0 (+6.1 %) |
+| `fp_pool_warp_4` | 272.76 | — |
+| `fp_instrument_direct_4` | 280.24 | +7.5 (+2.7 %) |
+| `fp_instrument_warp_4` (CLAP) | 281.76 | +9.0 (+3.3 %) |
+
+At four voices the shell is a fifth of what it was; what is left is each part's controls (the warp row's pitch, a
+note lookup and the stage blocks, per block). At one voice it is the block's fixed work (events, the note map, the
+layer's values) spread over one part. The bare pool's figures differ from its own list's by image layout (±3 %).
 
 The pool's runtime capacity costs nothing measurable: `float_pool_warp`'s pool cases at the commit before it
 (`79be6d12f`) and after it, alternated three times each, differ by −1.5 % to +1.4 % case by case, both signs.
