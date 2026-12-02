@@ -70,6 +70,8 @@ struct WarpRow {
 	using Blocks = std::tuple<synth::fp::WarpStage::BlockT<dsp::f32>, synth::fp::SvfStage::BlockT<dsp::f32>,
 	                          synth::fp::AmpStage::BlockT<dsp::f32>>;
 
+	/// @brief Builds the saw and triangle bands the warp oscillator reads (once; off the audio tier).
+	static void prepare();
 	/// @return The row's params, ids 0 to kWarpParamCount − 1.
 	[[nodiscard]] static std::span<const plugin::FloatParam> params();
 	/// @return The pool's Shared for @p sound, the envelope from @p values.

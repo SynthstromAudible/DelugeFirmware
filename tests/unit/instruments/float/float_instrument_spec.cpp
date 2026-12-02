@@ -1,0 +1,249 @@
+// The float instrument shell, played directly and through CLAP's ABI (the two the same bit for bit): notes sound and
+// end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
+// pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
+
+#include "instruments/float/float_instrument.h"
+#include "instruments/float/rows/warp_row.h"
+#include "synth/pool/owned_pool.h"
+
+#include "test_host.h"
+
+#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+using namespace spec_float;
+namespace sfp = deluge::synth::fp;
+namespace warp = deluge::dsp::fp::warp;
+
+[[nodiscard]] sfp::WarpSound routed_sound() {
+	sfp::WarpSound s;
+	s.osc[0] = {.shape = warp::Shape::SAW,
+	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OTHER_OSC},
+	                      sfp::WarpSlotSound{.mode = warp::Mode::FOLD}}};
+	s.osc[1] = {.shape = warp::Shape::TRIANGLE,
+	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::RING, .modulator = sfp::Modulator::NOISE},
+	                      sfp::WarpSlotSound{}}};
+	return s;
+}
+
+[[nodiscard]] Direct::State state_of(const sfp::WarpSound& sound, uint8_t polyphony = 8) {
+	Direct::State s;
+	s.layers[0].engine = sound;
+	s.layers[0].polyphony = polyphony;
+	return s;
+}
+
+[[nodiscard]] plugin::Event note_on(uint32_t at, plugin::NoteId id, int16_t key, float velocity = 1.f) {
+	return {.offset = at, .body = plugin::NoteOn{.note_id = id, .key = key, .velocity = velocity}};
+}
+[[nodiscard]] plugin::Event note_off(uint32_t at, plugin::NoteId id, int16_t key = plugin::kAnyKey) {
+	return {.offset = at, .body = plugin::NoteOff{.note_id = id, .key = key}};
+}
+[[nodiscard]] plugin::Event param(WarpParam p, float value, uint32_t layer = 0) {
+	return {.offset = 0,
+	        .body = plugin::ParamValue{.id = plugin::ParamId{static_cast<uint32_t>(p) + (layer << kLayerShift)},
+	                                   .value = value}};
+}
+
+/// Runs @p script on both paths and checks they agree; returns the direct run.
+Run both(const Direct::State& state, const Script& script, std::size_t blocks) {
+	DirectRig direct{state};
+	ClapRig clap{state};
+	Run a = run(direct, script, blocks);
+	const Run b = run(clap, script, blocks);
+	for (std::size_t i = 0; i < a.left.size(); ++i) {
+		a.paths_differ += (a.left[i] != b.left[i] || a.right[i] != b.right[i]) ? 1 : 0;
+	}
+	a.paths_differ += a.ends.size() != b.ends.size() ? 1 : 0;
+	return a;
+}
+
+[[nodiscard]] std::vector<float> defaults() {
+	std::vector<float> v;
+	for (const auto& p : WarpRow::params()) {
+		v.push_back(p.default_value);
+	}
+	return v;
+}
+
+} // namespace
+
+// clang-format off
+describe float_instrument("the float instrument", ${
+	it("is an instrument", _ {
+		expect(plugin::instrument<Direct, TestHost>).to_equal(true);
+	});
+
+	it("is silent and asleep with no notes", _ {
+		const Run r = both(state_of(routed_sound()), {}, 2);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, r.left.size())).to_equal(0.f);
+		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+	});
+
+	it("sounds a note and ends it after its release", _ {
+		Script s;
+		s[0] = {note_on(0, 7, 60)};
+		s[2] = {note_off(0, 7)};
+		const Run r = both(state_of(routed_sound()), s, 200);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, kBlock, 2 * kBlock)).to_be_greater_than(0.f);
+		expect(r.ends.size()).to_equal(std::size_t{1});
+		expect(r.ends[0].note_id).to_equal(7);
+		expect(r.ends[0].key).to_equal(int16_t{60});
+		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+	});
+
+	it("releases by key when the note id is a wildcard", _ {
+		Script s;
+		s[0] = {note_on(0, 3, 62)};
+		s[1] = {note_off(0, plugin::kAnyNote, 62)};
+		const Run r = both(state_of(routed_sound()), s, 200);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(r.ends.size()).to_equal(std::size_t{1});
+		expect(r.ends[0].note_id).to_equal(3);
+	});
+
+	it("plays a centred note as the pool alone, bit for bit", _ {
+		auto values = defaults();
+		values[static_cast<uint32_t>(WarpParam::OSC2_LEVEL)] = 0.4f;
+		Script s;
+		s[0] = {param(WarpParam::OSC2_LEVEL, 0.4f), note_on(0, 1, 60)};
+		const Run r = both(state_of(routed_sound()), s, 8);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+
+		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
+		sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+		const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
+		pool.set_shared(shared);
+		std::ignore = pool.note_on({.note = 60.f, .velocity = 1.f}, 1);
+		std::size_t differ = 0;
+		for (std::size_t b = 0; b < 8; ++b) {
+			pool.render(kBlock, [&](const auto& part, auto& blocks) {
+				WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks);
+			});
+			pool.for_each_part([&](std::size_t slot, const auto& /*part*/) {
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					const float want = pool.output(slot, i);
+					differ += (r.left[(b * kBlock) + i] != want || r.right[(b * kBlock) + i] != want) ? 1 : 0;
+				}
+			});
+		}
+		expect(differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, r.left.size())).to_be_greater_than(0.f);
+	});
+
+	it("applies a param on the next block", _ {
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		s[4] = {param(WarpParam::OSC1_LEVEL, 0.f), param(WarpParam::OSC2_LEVEL, 0.f), param(WarpParam::NOISE_LEVEL, 0.f)};
+		const Run r = both(state_of(routed_sound()), s, 10);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 3 * kBlock, 4 * kBlock)).to_be_greater_than(0.01f);
+		expect(peak(r.left, 6 * kBlock, 10 * kBlock)).to_be_less_than(1e-6f);
+	});
+
+	it("rebuilds the envelope when its params change", _ {
+		Script slow;
+		slow[0] = {param(WarpParam::ATTACK, 1.f), note_on(0, 1, 60)};
+		const Run r = both(state_of(routed_sound()), slow, 1);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		Script quick;
+		quick[0] = {note_on(0, 1, 60)};
+		const Run q = both(state_of(routed_sound()), quick, 1);
+		expect(q.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, kBlock)).to_be_less_than(0.05f);
+		expect(peak(q.left, 0, kBlock)).to_be_greater_than(0.3f);
+	});
+
+	it("lands a state at a block edge, fading the pool it replaces", _ {
+		DirectRig rig{state_of(routed_sound(), 8)};
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		Run before = run(rig, s, 4);
+		const std::size_t allocated = rig.host.allocations.size();
+		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true);
+		expect(rig.host.allocations.size()).to_equal(allocated + 1); // the new pool
+		Run after = run(rig, {}, 2);
+		const float held = peak(before.left, 3 * kBlock, 4 * kBlock);
+		expect(std::abs(after.left[kBlock - 1])).to_be_less_than(held * 0.01f); // faded within the block
+		expect(peak(after.left, kBlock, 2 * kBlock)).to_equal(0.f);              // the note was the old pool's
+		expect(after.ends.size()).to_equal(std::size_t{1});
+		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true); // frees the retired generation
+		expect(rig.host.allocations.size()).to_equal(allocated);
+	});
+
+	it("keeps a pool across a state that changes only its sound", _ {
+		DirectRig rig{state_of(routed_sound(), 8)};
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		std::ignore = run(rig, s, 2);
+		const std::size_t allocated = rig.host.allocations.size();
+		sfp::WarpSound triangle = routed_sound();
+		triangle.osc[0].shape = warp::Shape::TRIANGLE;
+		expect(rig.inst.set_state(state_of(triangle, 8))).to_equal(true);
+		expect(rig.host.allocations.size()).to_equal(allocated); // no new pool
+		const Run after = run(rig, {}, 2);
+		expect(peak(after.left, kBlock, 2 * kBlock)).to_be_greater_than(0.01f); // the note plays on
+		expect(after.ends.size()).to_equal(std::size_t{0});
+	});
+
+	it("routes notes to layers by key range", _ {
+		Direct::State st = state_of(routed_sound());
+		st.layer_count = 2;
+		st.layers[0].keys = {.low = 0, .high = 59};
+		st.layers[1].engine = routed_sound();
+		st.layers[1].keys = {.low = 60, .high = 127};
+		DirectRig rig{st};
+		Script s;
+		s[0] = {note_on(0, 1, 48)};
+		std::ignore = run(rig, s, 1);
+		expect(rig.inst.voice_count()).to_equal(1U);
+		Script t;
+		t[0] = {note_on(0, 2, 72)};
+		std::ignore = run(rig, t, 1);
+		expect(rig.inst.voice_count()).to_equal(2U);
+		Script mute;
+		mute[0] = {{.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{kLevelParam + (1U << kLayerShift)},
+		                                                     .value = 0.f}}};
+		const Run quiet = run(rig, mute, 2);
+		// layer 1 muted: only key 48 sounds; muting layer 0 too silences it all
+		Script both_mute;
+		both_mute[0] = {{.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{kLevelParam}, .value = 0.f}}};
+		const Run silent = run(rig, both_mute, 2);
+		expect(peak(quiet.left, kBlock, 2 * kBlock)).to_be_greater_than(0.f);
+		expect(peak(silent.left, kBlock, 2 * kBlock)).to_equal(0.f);
+	});
+
+	it("frees all it allocated, and asked for fast memory", _ {
+		auto rig = std::make_unique<DirectRig>(state_of(routed_sound()));
+		expect(rig->host.allocations.size()).to_equal(std::size_t{1});
+		expect(rig->host.allocations.begin()->second.placement == plugin::Placement::FAST).to_equal(true);
+		TestHost& host = rig->host;
+		rig->inst.deactivate();
+		expect(host.allocations.size()).to_equal(std::size_t{0});
+	});
+
+	it("round-trips its state through the codec", _ {
+		Direct::State st = state_of(routed_sound(), 5);
+		st.layers[0].keys = {.low = 12, .high = 96};
+		st.layers[0].velocities = {.low = 0.25f, .high = 0.75f};
+		st.layers[0].wavetables[1].set("WT/BASIC.wav");
+		std::get<sfp::WarpSound>(st.layers[0].engine).osc[0].super_count = 5;
+		const auto value = Direct::encode(st, {});
+		Direct::State back;
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
+		expect(back.layers[0].polyphony).to_equal(uint8_t{5});
+		expect(back.layers[0].keys == st.layers[0].keys).to_equal(true);
+		expect(back.layers[0].velocities == st.layers[0].velocities).to_equal(true);
+		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"WT/BASIC.wav"});
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(float_instrument)

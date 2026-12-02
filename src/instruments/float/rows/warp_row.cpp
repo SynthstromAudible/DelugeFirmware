@@ -18,6 +18,8 @@
 #include "instruments/float/rows/warp_row.h"
 
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/tri_bands.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 
@@ -125,6 +127,11 @@ synth::fp::WarpPartControls detail::warp_controls(std::span<const float> values,
 	c.level2 = at(values, WarpParam::OSC2_LEVEL);
 	c.noise_level = at(values, WarpParam::NOISE_LEVEL);
 	return c;
+}
+
+void WarpRow::prepare() {
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
 }
 
 std::span<const FloatParam> WarpRow::params() {

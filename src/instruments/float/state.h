@@ -1,0 +1,87 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "plugin/types/param.h"
+#include "plugin/types/voice_priority.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <variant>
+
+/// @file
+/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony), which picks
+/// code and memory. Continuous values are params.
+namespace deluge::instruments::fp {
+
+inline constexpr std::size_t kMaxLayers = 4;     ///< Layers in one instrument.
+inline constexpr std::size_t kMaxPolyphony = 16; ///< Voices in one layer.
+inline constexpr std::size_t kMaxRowParams = 32; ///< Params one engine row may publish.
+inline constexpr std::size_t kPathLength = 64;   ///< A resource path's longest form, with its terminator.
+inline constexpr uint32_t kLayerShift = 16;      ///< A layer's params are its row's ids plus layer << kLayerShift.
+inline constexpr uint32_t kLevelParam = 0x100;   ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
+inline constexpr uint32_t kPanParam = 0x101;     ///< A layer's pan, −1 to 1 (plus layer << kLayerShift).
+
+/// @brief The keys a layer plays, inclusive.
+struct KeyRange {
+	uint8_t low = 0;    ///< 0 to 127.
+	uint8_t high = 127; ///< 0 to 127.
+	bool operator==(const KeyRange&) const = default;
+};
+/// @brief The velocities a layer plays, inclusive.
+struct VelocityRange {
+	float low = 0.f;  ///< 0 to 1.
+	float high = 1.f; ///< 0 to 1.
+	bool operator==(const VelocityRange&) const = default;
+};
+
+/// @brief A resource path, fixed-size so a state copies between tiers without allocating; empty is none.
+struct Path {
+	std::array<char, kPathLength> text{};
+	[[nodiscard]] std::string_view view() const { return {text.data(), std::string_view{text.data()}.size()}; }
+	[[nodiscard]] bool empty() const { return text[0] == '\0'; }
+	/// @brief Sets @p path, cut to kPathLength − 1 characters.
+	void set(std::string_view path) {
+		text = {};
+		const std::size_t n = path.size() < kPathLength - 1 ? path.size() : kPathLength - 1;
+		for (std::size_t i = 0; i < n; ++i) {
+			text[i] = path[i];
+		}
+	}
+	bool operator==(const Path&) const = default;
+};
+
+/// @brief The instrument's state over the engine rows Rows.
+template <class... Rows>
+struct State {
+	/// @brief One layer: an engine row's sound, the notes it plays and its voices.
+	struct Layer {
+		std::variant<typename Rows::Sound...> engine{}; ///< Which row plays the layer, and its sound.
+		KeyRange keys{};
+		VelocityRange velocities{};
+		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
+		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
+	};
+	std::array<Layer, kMaxLayers> layers{};
+	uint8_t layer_count = 1; ///< 1 to kMaxLayers.
+	plugin::VoicePriority priority = plugin::VoicePriority::MEDIUM;
+};
+
+} // namespace deluge::instruments::fp

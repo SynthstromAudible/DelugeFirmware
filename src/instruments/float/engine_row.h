@@ -52,7 +52,8 @@ struct RowContext {
 /// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage settings, built from
 /// the sound and the params that live in it (shared_param); Blocks one part's block controls. params() are the
 /// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
-/// the instrument's state (decode keeps what the value lacks; false on a value it cannot read).
+/// the instrument's state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what
+/// the row's voices read and no one else does yet (tables), once, off the audio tier; a second call does nothing.
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values, const PartInput& part,
