@@ -6,6 +6,9 @@
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -116,6 +119,54 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		}
 		g_playing = false;
 		g_rig = nullptr;
+	});
+
+	it("launches the same from a status press that waits behind another event as from one that goes live at once", _ {
+		// Review Focus 1, at the granularity the host rig has: its transport does not advance with the clock, so the
+		// launch tick a device bench would time is out of reach here. What the shell itself adds under load is pinned: a
+		// claimed status pad goes live at the press unless input is already waiting in the tick, when it is routed at
+		// the frame instead (`Shell::live_pad_open`). Both must leave the same launch, stopped and playing, plain and
+		// with SHIFT (the immediate launch). The press going live at once is legacy's, by `session_differential_spec`.
+		const auto log_after = [](bool playing, bool shift, bool behind_another) {
+			deluge::ui::test::session::Rig r{ss::SongKind::EightClips};
+			if (playing) {
+				ss::Rig::play();
+			}
+			setRootUILowLevel(&sessionView);
+			(void)sessionView.opened();
+			(void)sessionView.timerCallback();
+			if (shift) {
+				(void)sessionView.buttonAction(deluge::hid::button::SHIFT, true);
+				if (!behind_another) {
+					(void)sessionView.timerCallback();
+				}
+			}
+			else if (behind_another) {
+				// An unrelated event in the same tick: Y_ENC's press, which the session takes as nothing on its own.
+				(void)sessionView.buttonAction(deluge::hid::button::Y_ENC, true);
+			}
+			matrixDriver.padStates[kDisplayWidth][5] = true;
+			(void)sessionView.padAction(kDisplayWidth, 5, 64);
+			(void)sessionView.timerCallback();
+			matrixDriver.padStates[kDisplayWidth][5] = false;
+			(void)sessionView.padAction(kDisplayWidth, 5, 0);
+			(void)sessionView.timerCallback();
+			if (shift) {
+				(void)sessionView.buttonAction(deluge::hid::button::SHIFT, false);
+			}
+			else if (behind_another) {
+				(void)sessionView.buttonAction(deluge::hid::button::Y_ENC, false);
+			}
+			(void)sessionView.timerCallback();
+			return ss::song_digest() + " | " + ss::launch_log();
+		};
+		for (const bool playing : {false, true}) {
+			for (const bool shift : {false, true}) {
+				const std::string at_once = log_after(playing, shift, false);
+				const std::string behind = log_after(playing, shift, true);
+				expect(behind).to_equal(at_once);
+			}
+		}
 	});
 
 	it("clamps a section's repeats to legacy's range", _ {
