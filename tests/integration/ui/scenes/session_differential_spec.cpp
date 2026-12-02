@@ -576,6 +576,55 @@ void write_presets_once() {
 	}
 }
 
+/// @brief A way into a clip's view and back: the steps that enter it, and what the case sets up first.
+struct Way {
+	const char* name;
+	void (*prepare)();
+	Steps steps;
+};
+/// @brief Every way into a clip's view and back that Review Focus 4 names, in either layout.
+std::vector<Way> back_ways() {
+	static Clip* (*const clip0)() = +[] { return currentSong->live.clips.session_clips[0]; };
+	return {
+    {"rows synth", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 1)},
+    {"rows kit", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 4)},
+    {"rows midi", nullptr, Steps{}.pad(3, 5)},
+    {"rows cv", nullptr, Steps{}.pad(3, 6)},
+    {"rows audio", nullptr, Steps{}.pad(3, 7)},
+    {"rows keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; }, Steps{}.pad(3, 0)},
+    {"rows automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.pad(3, 0)},
+    {"grid synth", nullptr, Steps{}.layout().pad(17, 6).turn(EncoderRole::Horizontal, 1).pad(0, 6)},
+    {"grid kit", nullptr, Steps{}.layout().pad(17, 6).pad(2, 7)},
+    {"grid audio", nullptr, Steps{}.layout().pad(17, 6).pad(5, 7)},
+    {"grid keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; },
+     Steps{}.layout().pad(17, 6).pad(0, 7)},
+    {"grid automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.layout().pad(17, 6).pad(0, 7)},
+};
+}
+
+/// @brief A way out of the song menu's MIDI learn or macros: what is pressed before and after it.
+struct Exit {
+	const char* name;
+	Mode mode;
+	Steps before;
+	void (*legacy_exit)();
+	void (*scene_exit)();
+	Steps after;
+};
+/// @brief The ways out of learn and macros whose grid mode and layout are checked.
+std::vector<Exit> mode_exits() {
+	return {
+    {"learn from the grid's edit mode", Mode::MenuLearnGrid, Steps{}.pad(17, 6),
+     +[] { sessionView.exitMidiLearnMode(); },
+     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.pad(1, 7)},
+    {"learn in the rows", Mode::MenuLearn, Steps{}.down(16, 2), +[] { sessionView.exitMidiLearnMode(); },
+     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.up(16, 2).pad(16, 2)},
+    {"macros back to the rows", Mode::Macros, Steps{}.pad(16, 3).pad(0, 7),
+     +[] { sessionView.exitMacrosConfigMode(); },
+     +[] { deluge::ui::scenes::session::session_scene().exit_macros_config(); }, Steps{}.pad(3, 7)},
+};
+}
+
 describe session_differential("scenes/session SessionScene against SessionView's frames", $ {
 	write_presets_once();
 	it("plays every open case into legacy, stopped and playing, which shows a frame for each step", _ {
@@ -811,27 +860,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		g_song = ss::SongKind::EightClips;
 		ss::LegacySide legacy{enter_legacy_view};
 		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		struct Way {
-			const char* name;
-			void (*prepare)();
-			Steps steps;
-		};
-		static Clip* (*const clip0)() = +[] { return currentSong->live.clips.session_clips[0]; };
-		const std::vector<Way> ways{
-		    {"rows synth", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 1)},
-		    {"rows kit", nullptr, Steps{}.turn(EncoderRole::Vertical, -1).pad(3, 4)},
-		    {"rows midi", nullptr, Steps{}.pad(3, 5)},
-		    {"rows cv", nullptr, Steps{}.pad(3, 6)},
-		    {"rows audio", nullptr, Steps{}.pad(3, 7)},
-		    {"rows keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; }, Steps{}.pad(3, 0)},
-		    {"rows automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.pad(3, 0)},
-		    {"grid synth", nullptr, Steps{}.layout().pad(17, 6).turn(EncoderRole::Horizontal, 1).pad(0, 6)},
-		    {"grid kit", nullptr, Steps{}.layout().pad(17, 6).pad(2, 7)},
-		    {"grid audio", nullptr, Steps{}.layout().pad(17, 6).pad(5, 7)},
-		    {"grid keyboard", +[] { static_cast<InstrumentClip*>(clip0())->onKeyboardScreen = true; },
-		     Steps{}.layout().pad(17, 6).pad(0, 7)},
-		    {"grid automation", +[] { clip0()->onAutomationClipView = true; }, Steps{}.layout().pad(17, 6).pad(0, 7)},
-		};
+		const std::vector<Way> ways = back_ways();
 		for (const Way& way : ways) {
 			g_prepare = way.prepare;
 			diff::Frame back[2];
@@ -855,6 +884,10 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				back[i++] = side->frame(at + 1);
 			}
 			const std::string name = way.name;
+			if (const char* out = std::getenv("SESSION_ORACLE_OUT"); out != nullptr && *out != '\0') {
+				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name("back " + name)}
+				    << diff::frozen_encode({back[0]});
+			}
 			expect(name + " " + back[1].model).to_equal(name + " " + back[0].model);
 			expect(name + "\n" + diff::describe_pads(back[1], {})).to_equal(name + "\n" + diff::describe_pads(back[0], {}));
 			expect(name + "\n" + back[1].oled).to_equal(name + "\n" + back[0].oled);
@@ -871,24 +904,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		g_song = ss::SongKind::EightClips;
 		ss::LegacySide legacy{enter_legacy_view};
 		ss::SceneSide scene{enter_legacy_view, legacy.popups()};
-		struct Exit {
-			const char* name;
-			Mode mode;
-			Steps before;
-			void (*legacy_exit)();
-			void (*scene_exit)();
-			Steps after;
-		};
-		const std::vector<Exit> exits{
-		    {"learn from the grid's edit mode", Mode::MenuLearnGrid, Steps{}.pad(17, 6),
-		     +[] { sessionView.exitMidiLearnMode(); },
-		     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.pad(1, 7)},
-		    {"learn in the rows", Mode::MenuLearn, Steps{}.down(16, 2), +[] { sessionView.exitMidiLearnMode(); },
-		     +[] { deluge::ui::scenes::session::session_scene().exit_midi_learn(); }, Steps{}.up(16, 2).pad(16, 2)},
-		    {"macros back to the rows", Mode::Macros, Steps{}.pad(16, 3).pad(0, 7),
-		     +[] { sessionView.exitMacrosConfigMode(); },
-		     +[] { deluge::ui::scenes::session::session_scene().exit_macros_config(); }, Steps{}.pad(3, 7)},
-		};
+		const std::vector<Exit> exits = mode_exits();
 		for (const Exit& e : exits) {
 			legacy.after_enter = legacy_mode(e.mode);
 			scene.after_enter = scene_mode(e.mode);
@@ -909,10 +925,84 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				last[i++] = side->frame(++at);
 			}
 			const std::string name = e.name;
+			if (const char* out = std::getenv("SESSION_ORACLE_OUT"); out != nullptr && *out != '\0') {
+				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name("exit " + name)}
+				    << diff::frozen_encode({last[0]});
+			}
 			expect(name + " " + last[1].model).to_equal(name + " " + last[0].model);
 			expect(name + "\n" + diff::describe_pads(last[1], {}))
 			    .to_equal(name + "\n" + diff::describe_pads(last[0], {}));
 		}
+		g_rig = nullptr;
+	});
+
+	it("comes back from each kind of clip view in either layout as legacy's frozen frame has it", _ {
+		ss::g_settle_loads = false;
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_legacy_view, popups};
+		for (const Way& way : back_ways()) {
+			const std::string name = way.name;
+			const std::optional<std::vector<diff::Frame>> frozen_back = frozen("back " + name);
+			expect(frozen_back.has_value()).to_be_true(name + " is frozen");
+			if (!frozen_back || frozen_back->empty()) {
+				continue;
+			}
+			g_prepare = way.prepare;
+			scene.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			(void)scene.frame(at);
+			for (const diff::Step& step : way.steps.s) {
+				scene.feed(step, ++at);
+				at += step.wait_ms;
+				(void)scene.frame(at);
+			}
+			at += 1;
+			scene.come_back();
+			const diff::Frame back = scene.frame(at + 1);
+			const diff::Frame& want = frozen_back->front();
+			expect(name + " " + back.model).to_equal(name + " " + want.model);
+			expect(name + "\n" + diff::describe_pads(back, {})).to_equal(name + "\n" + diff::describe_pads(want, {}));
+			expect(name + "\n" + back.oled).to_equal(name + "\n" + want.oled);
+		}
+		g_prepare = nullptr;
+		g_rig = nullptr;
+	});
+
+	it("leaves the song menu's MIDI learn and macros as legacy's frozen frame has it", _ {
+		ss::g_settle_loads = false;
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_legacy_view, popups};
+		for (const Exit& e : mode_exits()) {
+			const std::string name = e.name;
+			const std::optional<std::vector<diff::Frame>> frozen_exit = frozen("exit " + name);
+			expect(frozen_exit.has_value()).to_be_true(name + " is frozen");
+			if (!frozen_exit || frozen_exit->empty()) {
+				continue;
+			}
+			scene.after_enter = scene_mode(e.mode);
+			scene.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			for (const diff::Step& step : e.before.s) {
+				scene.feed(step, ++at);
+				(void)scene.frame(at);
+			}
+			e.scene_exit();
+			for (const diff::Step& step : e.after.s) {
+				scene.feed(step, ++at);
+				(void)scene.frame(at);
+			}
+			const diff::Frame last = scene.frame(++at);
+			const diff::Frame& want = frozen_exit->front();
+			expect(name + " " + last.model).to_equal(name + " " + want.model);
+			expect(name + "\n" + diff::describe_pads(last, {})).to_equal(name + "\n" + diff::describe_pads(want, {}));
+		}
+		scene.after_enter = nullptr;
 		g_rig = nullptr;
 	});
 
