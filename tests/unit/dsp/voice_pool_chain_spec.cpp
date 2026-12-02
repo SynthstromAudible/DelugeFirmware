@@ -84,6 +84,15 @@ struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness() : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{}, dry_controls} {}
 };
 
+/// The voice's controls for a Twin, whose two pools' parts differ in type.
+constexpr auto kVoiceControls = [](const auto& part, Pool::Blocks& blocks) {
+	write_blocks(controls_for(part.on), blocks);
+};
+/// The BLEP voice stage by stage.
+using StagedPool = OwnedPool<std::tuple<pool_harness::BlockOnly<BlepStage>, pool_harness::BlockOnly<SvfStage>,
+                                        pool_harness::BlockOnly<AmpStage>>,
+                             16, kBlock>;
+
 /// Grows to six parts one every other block, spreads a three-part voice, then fills the pool and steals: every
 /// packing the pool takes on the way.
 template <class H>
@@ -135,6 +144,30 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		for (int b = 0; b < 6; ++b) { h.block(); }
 		expect(h.pool.live_parts()).to_equal(std::size_t{0}); // every release ran out and retired
 		expect(h.worst).to_be_less_than(kBound);
+	});
+	it("steps every stage, so a bank runs the whole voice fused", _ {
+		expect(steppable_stage<BlepStage>).to_equal(true);
+		expect(steppable_stage<SvfStage>).to_equal(true);
+		expect(steppable_stage<AmpStage>).to_equal(true);
+		expect(Pool::kFusedFrom).to_equal(std::size_t{0});
+	});
+	it("fuses as it renders stage by stage, through growth, steals and releases", _ {
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls};
+		grow_spread_steal(h);
+		h.block();
+		std::vector<Pool::VoiceId> held;
+		h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { held.push_back(p.voice); });
+		for (const Pool::VoiceId v : held) { h.release(v); }
+		for (int b = 0; b < 6; ++b) { h.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{2000});
+		expect(h.differing).to_equal(std::size_t{0});
+		expect(h.pool.layout_differs).to_equal(std::size_t{0});
+	});
+	it("fuses as it renders stage by stage in short blocks", _ {
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls, 7};
+		grow_spread_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{500});
+		expect(h.differing).to_equal(std::size_t{0});
 	});
 	it("costs the BLEP voice from its measured bank table", _ {
 		Pool pool{kBlepVoiceCosts};

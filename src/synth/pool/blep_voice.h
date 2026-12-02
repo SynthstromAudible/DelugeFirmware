@@ -67,14 +67,46 @@ struct BlepStage {
 	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) {
 		return Kernel::coefficients(settings);
 	}
+	/// @brief Nothing prepared per block.
+	template <class V>
+	using StepT = NoStep;
+	template <class V>
+	[[nodiscard]] static NoStep begin(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
+	                                  const BlockT<V>& /*block*/, const StateT<V>& /*state*/, std::size_t /*n*/) {
+		return {};
+	}
+	/// @brief No runs: the whole block.
+	template <class V>
+	[[nodiscard]] static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
+	                                            const StateT<V>& /*state*/, std::size_t n) {
+		return n;
+	}
+	template <class V>
+	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/, StateT<V>& /*state*/,
+	                        std::size_t /*m*/) {}
+	/// @brief One sample of the waveform @p M.
+	template <Kernel::Mode M>
+	struct Stepper {
+		template <class V>
+		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& /*coefficients*/,
+		                                                const BlockT<V>& block, const NoStep& /*prepared*/,
+		                                                StateT<V>& state, V /*x*/) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			return Kernel::template step<M, V>(block, dsp::EmptyBlock{}, state);
+		}
+	};
+	/// @brief Calls @p f with the stepper of the sound's waveform.
+	template <class F>
+	static void with_stepper(const Shared& shared, const F& f) {
+		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> { f(Stepper<M>{}); });
+	}
 	/// @brief One block of the waveform into @p io.
 	template <class V>
-	static void render_block(const Shared& shared, const CoefficientsT<V>& /*coefficients*/, const BlockT<V>& block,
+	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> {
+		with_stepper(shared, [&]<class St>(const St& /*stepper*/) {
 			for (V& y : io) {
-				y = Kernel::template step<M, V>(block, dsp::EmptyBlock{}, state);
+				y = St::template step<V>(coefficients, block, NoStep{}, state, y);
 			}
 		});
 	}
@@ -104,14 +136,46 @@ struct SvfStage {
 	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) {
 		return Kernel::coefficients(settings);
 	}
+	/// @brief Nothing prepared per block.
+	template <class V>
+	using StepT = NoStep;
+	template <class V>
+	[[nodiscard]] static NoStep begin(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
+	                                  const BlockT<V>& /*block*/, const StateT<V>& /*state*/, std::size_t /*n*/) {
+		return {};
+	}
+	/// @brief No runs: the whole block.
+	template <class V>
+	[[nodiscard]] static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
+	                                            const StateT<V>& /*state*/, std::size_t n) {
+		return n;
+	}
+	template <class V>
+	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/, StateT<V>& /*state*/,
+	                        std::size_t /*m*/) {}
+	/// @brief One sample filtered by response @p M.
+	template <Kernel::Mode M>
+	struct Stepper {
+		template <class V>
+		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& /*coefficients*/,
+		                                                const BlockT<V>& block, const NoStep& /*prepared*/,
+		                                                StateT<V>& state, V x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			return Kernel::template step<M, V>(block, dsp::EmptyBlock{}, state, x);
+		}
+	};
+	/// @brief Calls @p f with the stepper of the sound's response.
+	template <class F>
+	static void with_stepper(const Shared& shared, const F& f) {
+		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> { f(Stepper<M>{}); });
+	}
 	/// @brief @p io filtered in place.
 	template <class V>
-	static void render_block(const Shared& shared, const CoefficientsT<V>& /*coefficients*/, const BlockT<V>& block,
+	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> {
+		with_stepper(shared, [&]<class St>(const St& /*stepper*/) {
 			for (V& y : io) {
-				y = Kernel::template step<M, V>(block, dsp::EmptyBlock{}, state, y);
+				y = St::template step<V>(coefficients, block, NoStep{}, state, y);
 			}
 		});
 	}
@@ -162,21 +226,54 @@ struct AmpStage {
 	[[nodiscard]] static bool finished(const StateT<dsp::f32>& state) {
 		return state.index < 0.f && !(state.gap_left > 0.f);
 	}
-	/// @brief @p io times the envelope, times the gain.
+	/// @brief The envelope's block values.
 	template <class V>
-	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
-	                         StateT<V>& state, std::span<V> io) {
+	using StepT = dsp::EmptyBlock;
+	/// @brief The envelope's block, prepared for @p n samples.
+	template <class V>
+	[[nodiscard]] static dsp::EmptyBlock begin(const Shared& /*shared*/, const CoefficientsT<V>& coefficients,
+	                                           const BlockT<V>& /*block*/, StateT<V>& state, std::size_t n) {
+		return dsp::kernel_ops::prepare_block<Envelope>(coefficients, state, n);
+	}
+	/// @brief The envelope's run: at most @p n samples before any lane's segment changes.
+	template <class V>
+	[[nodiscard]] static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& coefficients,
+	                                            const StateT<V>& state, std::size_t n) {
+		return dsp::kernel_ops::run_length<Envelope>(coefficients, state, n);
+	}
+	/// @brief Enters the envelope's run of @p m samples.
+	template <class V>
+	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& coefficients, StateT<V>& state,
+	                        std::size_t m) {
+		dsp::kernel_ops::prepare_run<Envelope>(coefficients, state, m);
+	}
+	/// @brief One sample times the envelope, times the gain.
+	struct Stepper {
+		template <class V>
+		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& coefficients, const BlockT<V>& block,
+		                                                const dsp::EmptyBlock& prepared, StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			return (x * Envelope::template step<V>(coefficients, prepared, state)) * block.gain;
+		}
+	};
+	template <class F>
+	static void with_stepper(const Shared& /*shared*/, const F& f) {
+		f(Stepper{});
+	}
+	/// @brief @p io times the envelope, times the gain: begin, then the runs, each stepping a loop copy of what the
+	/// step touches (as Poly does, so it stays in registers).
+	template <class V>
+	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
+	                         StateT<V>& state, std::span<V> io) {
 		const std::size_t n = io.size();
-		const dsp::EmptyBlock b = dsp::kernel_ops::prepare_block<Envelope>(coefficients, state, n);
+		const dsp::EmptyBlock b = begin(shared, coefficients, block, state, n);
 		std::size_t i = 0;
 		while (i < n) {
-			const std::size_t m = dsp::kernel_ops::run_length<Envelope>(coefficients, state, n - i);
-			dsp::kernel_ops::prepare_run<Envelope>(coefficients, state, m);
-			// The loop steps a copy of what the step touches, as Poly's does, so it stays in registers
+			const std::size_t m = run_length(shared, coefficients, state, n - i);
+			prepare_run(shared, coefficients, state, m);
 			StateT<V> looped = dsp::detail::looped(state);
 			for (const std::size_t end = i + m; i < end; ++i) {
-				io[i] = (io[i] * Envelope::template step<V>(coefficients, b, looped)) * block.gain;
+				io[i] = Stepper::step<V>(coefficients, block, b, looped, io[i]);
 			}
 			dsp::detail::copy_stepped(state, looped);
 		}

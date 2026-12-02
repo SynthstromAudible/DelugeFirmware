@@ -278,42 +278,6 @@ struct Countdown {
 	}
 };
 
-/// @p S without its step form: the same stage rendered only a whole block at a time, the fused render's reference.
-template <class S>
-struct BlockOnly {
-	using Shared = S::Shared;
-	template <class V>
-	using CoefficientsT = S::template CoefficientsT<V>;
-	template <class V>
-	using BlockT = S::template BlockT<V>;
-	template <class V>
-	using StateT = S::template StateT<V>;
-	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on) {
-		return S::coefficients(shared, on);
-	}
-	static StateT<f32> start(const Shared& shared, const NoteOn& on) { return S::start(shared, on); }
-	template <class V>
-	static void render_block(const Shared& shared, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
-	                         std::span<V> io) {
-		S::render_block(shared, c, b, st, io);
-	}
-	static void release(const Shared& shared, const CoefficientsT<f32>& c, StateT<f32>& st)
-	requires deluge::synth::fp::has_release<S>
-	{
-		S::release(shared, c, st);
-	}
-	static void fade(const Shared& shared, StateT<f32>& st)
-	requires deluge::synth::fp::has_fade<S>
-	{
-		S::fade(shared, st);
-	}
-	static bool finished(const StateT<f32>& st)
-	requires deluge::synth::fp::has_finished<S>
-	{
-		return S::finished(st);
-	}
-};
-
 using Chain = std::tuple<Ramp, Gate>;
 
 } // namespace pool_fake

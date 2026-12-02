@@ -18,6 +18,8 @@
 
 // The voice pool specs' reference: Solo renders one part alone through a chain's stages over f32, as a Mono bank
 // does; Harness runs a pool beside a Solo per part and counts where they differ, and by how much.
+// BlockOnly<S> hides a stage's step form, and Twin runs a fused pool beside its BlockOnly twin: the fused render's
+// reference.
 
 #include "dsp/core/sample.h"
 #include "synth/pool/stage.h"
@@ -28,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <set>
 #include <span>
 #include <tuple>
@@ -150,6 +153,90 @@ struct Harness {
 				}
 				worst = std::max(worst, std::fabs(got - want[i]));
 				peak = std::max(peak, std::fabs(want[i]));
+			}
+		});
+	}
+};
+
+/// @p S without its step form: the same stage rendered only a whole block at a time, the fused render's reference.
+template <class S>
+struct BlockOnly {
+	using Shared = S::Shared;
+	template <class V>
+	using CoefficientsT = S::template CoefficientsT<V>;
+	template <class V>
+	using BlockT = S::template BlockT<V>;
+	template <class V>
+	using StateT = S::template StateT<V>;
+	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on) {
+		return S::coefficients(shared, on);
+	}
+	static StateT<f32> start(const Shared& shared, const NoteOn& on) { return S::start(shared, on); }
+	template <class V>
+	static void render_block(const Shared& shared, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
+	                         std::span<V> io) {
+		S::render_block(shared, c, b, st, io);
+	}
+	static void release(const Shared& shared, const CoefficientsT<f32>& c, StateT<f32>& st)
+	requires deluge::synth::fp::has_release<S>
+	{
+		S::release(shared, c, st);
+	}
+	static void fade(const Shared& shared, StateT<f32>& st)
+	requires deluge::synth::fp::has_fade<S>
+	{
+		S::fade(shared, st);
+	}
+	static bool finished(const StateT<f32>& st)
+	requires deluge::synth::fp::has_finished<S>
+	{
+		return S::finished(st);
+	}
+};
+
+/// Two pools whose chains have the same types, @p A fused and @p B stage by stage (its stages wrapped in BlockOnly),
+/// fed alike through `pool` (note_on, release, for_each_part as the Harness's pool) and compared slot for slot each
+/// block: the fused render's reference.
+template <class A, class B, std::size_t kBlock, class Controls>
+struct Twin {
+	/// Both pools, driven as one.
+	struct Both {
+		std::unique_ptr<A> a = std::make_unique<A>();
+		std::unique_ptr<B> b = std::make_unique<B>();
+		std::size_t layout_differs = 0; ///< Notes given different voices, or blocks with different live counts.
+		typename A::VoiceId note_on(NoteOn on, uint32_t order) {
+			const auto va = a->note_on(on, order);
+			layout_differs += va != b->note_on(on, order) ? 1 : 0;
+			return va;
+		}
+		void release(typename A::VoiceId voice) {
+			a->release(voice);
+			b->release(voice);
+		}
+		template <class F>
+		void for_each_part(const F& f) const {
+			a->for_each_part(f);
+		}
+		[[nodiscard]] std::size_t live_parts() const { return a->live_parts(); }
+	};
+	Twin(const typename A::Shared& shared, Controls c, std::size_t n = kBlock) : controls{c}, block_length{n} {
+		pool.a->set_shared(shared);
+		pool.b->set_shared(shared);
+	}
+	Both pool;
+	Controls controls;
+	std::size_t block_length;
+	std::size_t compared = 0;  ///< Samples compared.
+	std::size_t differing = 0; ///< Samples whose bits differ.
+	void release(typename A::VoiceId voice) { pool.release(voice); }
+	void block() {
+		pool.a->render(block_length, controls);
+		pool.b->render(block_length, controls);
+		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
+		pool.a->for_each_part([&](std::size_t slot, const typename A::Part& /*part*/) {
+			for (std::size_t i = 0; i < block_length; ++i) {
+				++compared;
+				differing += pool.a->output(slot, i) != pool.b->output(slot, i) ? 1 : 0;
 			}
 		});
 	}

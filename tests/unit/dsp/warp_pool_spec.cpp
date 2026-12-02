@@ -151,15 +151,29 @@ struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness()
 	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kShared, SvfStage::Shared{}}, dry_controls<kShared>} {}
 };
+/// The voice's sound over @p kShared: an ADSR and a one-block steal fade.
+template <const WarpStage::Shared& kShared>
+Pool::Shared voice_sound() {
+	return {kShared, SvfStage::Shared{},
+	        AmpStage::Shared{
+	            .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}),
+	            .fade_samples = static_cast<f32>(kBlock)}};
+}
 template <const WarpStage::Shared& kShared>
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
-	VoiceHarness()
-	    : pool_harness::Harness<Pool, kBlock>{
-	          Pool::Shared{kShared, SvfStage::Shared{},
-	                       AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(
-	                                            {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}),
-	                                        .fade_samples = static_cast<f32>(kBlock)}},
-	          voice_controls<kShared>} {}
+	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound<kShared>(), voice_controls<kShared>} {}
+};
+
+/// The warp voice stage by stage.
+using StagedPool = OwnedPool<std::tuple<pool_harness::BlockOnly<WarpStage>, pool_harness::BlockOnly<SvfStage>,
+                                        pool_harness::BlockOnly<AmpStage>>,
+                             8, kBlock>;
+/// The voice's controls for a Twin, whose two pools' parts differ in type.
+template <const WarpStage::Shared& kShared>
+constexpr auto kTwinControls = [](const auto& part, Pool::Blocks& blocks) {
+	std::get<0>(blocks) = WarpStage::block(kShared, part_controls(part.on));
+	std::get<1>(blocks) = SvfStage::block({.cutoff = 0.05f + ((part.on.note - 40.f) * 0.002f), .q = 1.2f});
+	std::get<2>(blocks).gain = part.on.velocity * 0.8f;
 };
 
 /// Grows to five parts one every other block, then a two-part unison voice, then fills to eight and steals.
@@ -258,6 +272,19 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 			VoiceHarness<kSuperFlatShared> h;
 			bounded(h);
 		}
+	});
+	it("renders the warp stage a whole block and fuses the filter and amplifier after it", _ {
+		expect(steppable_stage<WarpStage>).to_equal(false);
+		expect(Pool::kFusedFrom).to_equal(std::size_t{1});
+		expect(DryPool::kFusedFrom).to_equal(std::size_t{1});
+	});
+	it("fuses as it renders stage by stage, through growth and steals", _ {
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> h{
+		    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+		grow_and_steal(h);
+		expect(h.compared).to_be_greater_than(std::size_t{1000});
+		expect(h.differing).to_equal(std::size_t{0});
+		expect(h.pool.layout_differs).to_equal(std::size_t{0});
 	});
 	it("orders its measured bank costs as lanes should", _ {
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);
